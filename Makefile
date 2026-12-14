@@ -16,7 +16,7 @@ TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
-	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+	TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
@@ -41,17 +41,41 @@ faces-check:
 setup-browsers:
 	cd frontend && npm run test:e2e:install
 
-# The ceilings are a gate, not a style note: no file may grow past its recorded budget, and a file
-# already over its ceiling must shrink when it is touched. Generated code and dev-only experiments are
-# exempt by name in scripts/check_sizes.py.
+# The ceilings are a gate, not a style note: no file may grow past its recorded budget, and a new
+# file starts at its ceiling. A file already over a ceiling at its recorded budget is named debt, not
+# a failure (docs/decisions.md rule 4). Generated code and dev-only experiments are exempt by name in
+# scripts/check_sizes.py.
 check-sizes:
 	uv run python scripts/check_sizes.py
 
+# A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
+# files this change grew (its verdict), then the branch's counts as debt that never enters the exit
+# code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
+# to make the branch line the whole branch. Never add it to `verify-static`: the PR gate must still
+# see the whole tree.
+check-sizes-changed:
+	uv run python scripts/check_sizes.py --changed $(BASE)
+
+# A lane's number as a table, without the gate: for the changed files only, `now N  budget B
+# ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
+# opinion, and never in `verify-static`. Exit 0 at or under budget - including a file already
+# over budget at BASE and not grown, which prints `debt, unchanged` and is the reason it exists -
+# 1 grown past budget or outside every scope, 2 nothing to compare. `make explain
+# ARGS=check-sizes-delta` says the same to a stranger.
+check-sizes-delta:
+	uv run python scripts/check_sizes_delta.py --base $(BASE)
+
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
-BASE ?= HEAD
+# Attribution base. Defaults to the integration ref, because HEAD only
+# answers "is this red mine compared with my last commit?" and silently
+# hides failures committed earlier on the branch (a blind trial proved
+# that produced a confidently wrong answer). Override for any other ref.
+BASE ?= $(shell git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || echo main)
+BASE := origin/$(BASE)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
+	uv run python scripts/check_doc_citations.py
 	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
@@ -67,18 +91,167 @@ export SCRIPTS_TESTS := scripts/tests
 warm-compose:
 	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
 
-verify-fast: warm-compose faces-check
-	uv run ruff check .
-	uv run ruff format --check .
+# The static lane of verify-fast, on its own: lint, format, types and file
+# sizes in seconds, with no test suite, corpus warm-up or frontend install.
+# Run `make verify-static` before committing type or style changes so type
+# errors die locally instead of in CI. verify-fast depends on this target, so
+# the commands live in exactly one place; keep new static checks here.
+#
+# Two forms, one command list. Empty FILES is the repo-wide PR gate (verify-fast
+# runs it). FILES="a.py b.py" — usually via `make verify-static-changed` — is the
+# lane form: a lane tests smart over the files it touched instead of paying a
+# whole-tree scan, and the PR gate still sees the whole tree before merge.
+# The lane form skips the two checks that read whole-tree facts — vulture's whitelist
+# and the repo-wide size budgets; the size answer for a lane's own files is
+# `make check-sizes-changed`, a filter rather than a smaller ceiling.
+FILES ?=
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
 # subsetting) that imports build-time-only deps not in the project env.
-	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
-	uv run lint-imports
+PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
+# The lane form's commands, one owner for both targets below. Deliberately one
+# physical line: it is expanded into a recipe, and a newline there would end the
+# recipe line, so the next command would run in a fresh shell with the file list
+# empty and check the whole repo instead. Chained with && so the first red step
+# stops the lane.
+# Last: two doc sweeps, and neither takes a file list, because a doc's loss is a fact about a base
+# and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
+# stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
+# a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py
+
+.PHONY: verify-static verify-static-changed verify-static-delta
+verify-static:
+ifeq ($(strip $(FILES)),)
+	uv run ruff check .
+	uv run ruff format --check .
+# Vulture at 100% only: 100% means statically provable dead code (unused
+# parameters/variables — the class the spike census actually found).
+# Unused functions rate 60% (they could be called dynamically) and @60
+# measured ~30% precision on backend/app (530 findings, spike verdict) —
+# nightly-triage material, never a gate. False positives are suppressed
+# by name in backend/vulture_whitelist.py, one entry per mechanism.
+	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+	uv run pyrefly check . $(PYREFLY_EXCLUDES)
 	uv run python scripts/check_sizes.py
-	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
-	cd frontend && npm run check
+else
+	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
+	$(call SCOPED_STATIC,$(FILES))
+endif
+
+# The lane's own gate: the scoped form above over the python files this branch
+# added (tracked or untracked), copied, modified or renamed against HEAD.
+# Attribution: "is this red mine?" answered by set-difference instead of
+# archaeology. Runs the same four checks at BASE and here, and fails only on
+# failures this tree introduces (pre-existing reds are reported, not fatal).
+# Cheap enough to run habitually: one throwaway checkout plus eight checker
+# runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
+# need to know whose failure it is.
+# The two doc sweeps are the steps that must run even when no python file changed: the incidents
+# they exist for were docs-only commits, and the early exit below would have skipped them.
+# SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
+# discovery, which reads that line), so the two lines are deliberately identical: edit both or
+# neither.
+verify-static-delta:
+	@echo "verify-static-delta: comparing $(BASE) with the working tree"
+	uv run python scripts/static_delta.py --base $(BASE)
+
+verify-static-changed:
+	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \
+	set -- $$files; \
+	if [ $$# -eq 0 ]; then \
+		echo "verify-static-changed: no python changed — the linters are skipped, not passed"; \
+		uv run python scripts/check_doc_headings.py || exit $$?; \
+		uv run python scripts/check_doc_freshness.py || exit $$?; \
+		echo "verify-static-changed: green"; \
+		exit 0; \
+	fi; \
+	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
+	$(call SCOPED_STATIC,$$files) && \
+	uv run python scripts/check_sizes.py --changed && \
+	echo "verify-static-changed: green"
+
+# Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
+# suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
+# verdict at that sha says `UNKNOWN: no run in the lake`. On 14 Dec a pre-existing `ruff format` red
+# in a file no lane had touched sat behind these prerequisites and blinded the whole clause.
+# So no stage is a prerequisite here: each one runs, prints its own exit, and the target exits with
+# the worst of them (scripts/verify_stages.py owns that rule). A red is never swallowed. warm-compose
+# and faces-check warm a cache and prove committed assets rather than measure the tree, so they are
+# advisory: reported, and never the reason this target is red. When the compose warm-up is cold this
+# target is a whole-suite run, not a lint check - `make verify-static` is still the seconds answer.
+verify-fast:
+	uv run python scripts/verify_stages.py \
+	  --advisory "warm-compose=$(MAKE) --no-print-directory warm-compose" \
+	  --advisory "faces-check=$(MAKE) --no-print-directory faces-check" \
+	  --stage "static=$(MAKE) --no-print-directory verify-static" \
+	  --stage "imports=uv run lint-imports" \
+	  --stage "suite=uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "frontend=cd frontend && npm run check"
+
+# The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
+# every page of both shot through the reader, and an index that stands them side by side with the
+# difference named. It is the command a composition lane reuses for a visual review:
+#
+#   make engine-ab                                     # the pin at the step the ladder chose
+#   make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes and the wrong step
+#   make engine-ab ARGS="--expect identical"           # an identity claim, red if a page moves
+#   make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"   # any style knob as the B
+#   make engine-ab ARGS="--render-only"                # re-print and re-render the last run's row
+#
+# The command prints the index path it wrote, from a worktree too (its default is the main
+# checkout, where the owner reads it); `AB_OUT=<dir>` moves it. The echo that used to restate that
+# path here was a second owner of it and named the wrong file the moment --out was passed.
+AB_DAY ?= live-2026-11-16
+AB_OUT ?=
+.PHONY: engine-ab
+engine-ab:
+	uv run python scripts/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
+
+# --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
+# A compose is 90-180 s and every art question paid another one, though the composer had already
+# written the answer to disk. These three read it and answer in about a second.
+#
+#   make judge PLAN=harness-local/cache/compose/<key>/day-2026-12-01-a4.json
+#   make judge ARGS="--plan shots/plan-a4.json --pages 22,28 --rule cover"
+#   make cover DAY=2026-12-01 FRAME=a4
+#   make cover DAY=2026-12-01 FRAME=phone ARGS="--pages 1,2"
+#   make page-end PLAN=harness-local/cache/compose/<key>/day-2026-12-01.json ARGS="--frame a4"
+#
+# `judge` is the critic offline: the fit search's badness, every decision row the composer
+# recorded, and each page's foot, air and largest mid-column hole. `cover` is the front in one
+# screen: its band count and depth, the display step and the rung of the style's own ladder that
+# step took, the `layout.cover.type_led` row the colophon prints, then the same three numbers per
+# page. Both take a station bundle or a bare per-frame plan; --frame picks inside a bundle.
+# `page-end` is the funnel below that: why each page ended where it did (scripts/page_end.py).
+#
+# The three numbers are `engine_ab_space.spaces`, the stated owner of them — never a second
+# derivation. A field a plan does not carry prints NOT MEASURED with the reason and never a zero.
+# With no PLAN, `cover` reads this tree's own compose entry for the day and frame (the key
+# `compose_days.input_key` computes, second pass included) and says STALE with the key it did read
+# when that entry does not exist. Neither target decides anything: git, the lake and the paper
+# are all unread, exit 2 only says a fact was not measured, and `make explain ARGS=judge` says so.
+PLAN ?=
+DAY ?=
+FRAME ?= a4
+.PHONY: judge cover page-end
+judge:
+	uv run python scripts/judge.py $(if $(PLAN),--plan $(PLAN),) $(ARGS)
+
+cover:
+	uv run python scripts/cover.py $(if $(DAY),--day $(DAY),) --frame $(FRAME) $(ARGS)
+
+# `page-end` is why a page ended where it did, one line per page and frame: its desk, whether its
+# run ended (and the page that carries it on), its end mark, interior air, the material its desk
+# left unprinted, the share the ladder measured, the outcome it chose and the foot it left. It
+# reads the composer's own rows (`page_end.band_form`, `.band_rationed`, `.designed_air`), so it
+# needs no compose; `desks` and so `desk_unprinted` are exact only from a station bundle. A ladder
+# row names a page by number and one desk can own several holes, so a row is matched to the page
+# holding its ink and the distance prints as `offset` — never a constant (`make explain
+# ARGS=page-end`).
+page-end:
+	uv run python scripts/page_end.py $(if $(PLAN),--plan $(PLAN),) $(ARGS)
 
 .PHONY: reel reel-warm reel-serve reel-tests
 reel:
@@ -109,6 +282,18 @@ verify-full: verify-fast
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
+# One job, one table: every proof for one commit, in a detached tree at that commit, printed as one
+# line per proof with its exit code and its cost. The alternative that cost five background jobs
+# (measured 14 Dec 2026) is what this replaces. A reader, not a gate (`make explain
+# ARGS=verify-commit`): the verdict is in the text; the exit code only says the table was produced.
+#
+# `VC_BASE`, not `BASE`: line 73 makes `BASE` origin/-prefixed, so `BASE=origin/main` would arrive
+# as `origin/origin/main` — the trap recon records against `verify-static-delta`.
+VC_BASE ?= origin/main
+.PHONY: verify-commit
+verify-commit:
+	uv run python scripts/verify_commit.py --sha "$(SHA)" --base "$(VC_BASE)" $(ARGS)
+
 # Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
 # reporter flags to the native command and records pytest/JUnit evidence under the ignored
 # .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with
@@ -119,6 +304,144 @@ test-visible:
 		uv run python harness/bin/observe run test-visible -- \
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
+
+# --- One pytest selection, one line, and a lake row (scripts/tests_cmd.py) -------------------
+# The command lanes actually type, with its five defects closed: it exits with the child's own
+# code (the old shape ended in `| tail -5`, so a red suite read green); the counts come from
+# pytest's own buckets, so a collection **error** is a number instead of nothing; a `--deselect`
+# with no WHY= is refused by name; the MEM cap is priced from the memory lake or said to be
+# guessed; and the run lands in the lake as a `receipt` row even though it never went through
+# `observe run`, so `make verdict` can name it in WHAT RAN instead of answering UNKNOWN because
+# nobody measured. In a worktree, point TDT_VISIBILITY_HOME at the clone's runs to reach its lake.
+# A receipt is evidence that something ran, never evidence of what passed: it carries peak,
+# seconds, command, exit and sha, and no per-test rows. The gate over the tree is still
+# `verify-fast`; this one answers for the selection *you* chose. See docs/testing-visibility.md.
+FILES ?=
+WHY ?=
+MEM ?= 4000
+TIMEOUT ?= 600
+DESELECT ?=
+EXTRA ?=
+.PHONY: tests
+tests:
+	@TDT_TESTS_FILES='$(FILES)' TDT_TESTS_WHY='$(WHY)' TDT_TESTS_MEM='$(MEM)' \
+	TDT_TESTS_TIMEOUT='$(TIMEOUT)' TDT_TESTS_DESELECT='$(DESELECT)' TDT_TESTS_ARGS='$(EXTRA)' \
+		uv run python scripts/tests_cmd.py
+
+
+# --- Flake hunting (scripts/flake_hunt.py; docs/development-setup.md, command table) ---
+# "Is this suite flaky?" as a command the repo owns, not a /tmp script that dies with the
+# session. Each file runs RUNS times, one process each, node order shuffled and PYTHONHASHSEED
+# fresh; with DBT each run clones that database and drops it in a `finally`. Exit 1 means a node
+# changed its outcome, 2 means the sweep measured nothing (read that before believing a green),
+# 3 means the selftest failed. Bare `make flake-test` runs --selftest: seconds, and it must be
+# green before any sweep you intend to quote. A 20-file sweep belongs under memguard — see the
+# script's docstring for the command.
+FILE ?=
+RUNS ?= 10
+DBT ?=
+# The server scratch databases live on: TEST_DATABASE_URL's server by default, which is unset in
+# an env-stripped lane or a checkout whose test database has drifted. Named here so a lane never
+# has to export a variable to run the target.
+SERVER ?=
+# One physical line: a newline inside this would end the recipe, and the rest of the flags would
+# be handed to a fresh shell with nothing to hunt.
+FLAKE_ARGS = $(if $(strip $(DBT)),--db-template $(DBT)) $(if $(strip $(SERVER)),--server-url $(SERVER)) $(if $(strip $(FILES)),--files $(FILES),$(if $(strip $(FILE)),--files $(FILE),--selftest))
+.PHONY: flake-test
+flake-test:
+	uv run python scripts/flake_hunt.py --runs $(RUNS) $(FLAKE_ARGS)
+
+# --- Quarantine: a flaky test gets a deadline, not an exemption -------------------------------
+# `flake-test` names the flake and files a fix brief; nothing stopped it failing runs meanwhile,
+# and an inbox of fix briefs is where things go to die. So the flake is written down in
+# harness/quarantine.toml -- nodeid, one sentence of why, the date it expires, the run that first
+# showed it -- and the suite skips it until then. The day after that date the entry is not an
+# exemption: the test runs and a failure is a real failure, with no daemon to enforce it.
+# `make verdict` prints the count. The writer refuses no reason, no nodeid, a nodeid no test
+# matches, and DAYS past its maximum (scripts/quarantine.py states it): an entry that says nothing
+# or never lapses is territory, not a reminder.
+NODEID ?=
+WHY ?=
+DAYS ?=
+# The run that first showed it (a `make flake-test` work dir, a CI run id). Optional: the entry
+# records today and HEAD when it is absent, so a lane never has to invent one.
+RUN ?=
+# One physical line, for the reason FLAKE_ARGS is one: a newline inside a recipe variable ends it.
+QUARANTINE_ARGS = $(if $(strip $(NODEID)),--nodeid "$(strip $(NODEID))",) $(if $(strip $(WHY)),--why "$(strip $(WHY))",) $(if $(strip $(DAYS)),--days "$(strip $(DAYS))",) $(if $(strip $(RUN)),--run "$(strip $(RUN))",) $(ARGS)
+.PHONY: flake-quarantine
+flake-quarantine:
+	uv run python scripts/quarantine.py $(QUARANTINE_ARGS)
+
+# --- Env-stripped lane ---
+# The matte class: code that reads the developer's environment (MATTE_MODEL_DIR,
+# MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) passes on one machine and
+# skips or errors differently on another. This lane proves the env-sensitive
+# subset behaves with NO inherited environment: only PATH and HOME survive
+# `env -i` (uv resolves its cache and `~` expansion needs HOME; nothing else
+# is kept -- no DATABASE_URL, no SECRETS_KEY, no ambient TDT_*). Model-gated
+# tests must skip cleanly here (exit 0, skips shown by -rs), never error.
+# The corpus-absent segment below adds only the three corpus knobs
+# (TDT_CORPUS_DIR / TDT_REFETCHED_CORPUS / TDT_MEASURED_CORPUS, exempted from
+# conftest's env scrubbing), pointed at NONEXISTENT paths under a tmp dir the
+# recipe creates and removes: an existing empty dir would make is_dir() true
+# and the corpus tests would run. The knobs share one nonexistent `absent/`
+# parent because test_facts_discussion derives its measured path from
+# CORPUS.parent. Swept files import CORPUS from app.curated.dev.review /
+# day_source MEASURED. Measured at landing (corpus absent, per file): all
+# under 3s except test_facts_chrome_blocks (~29s, almost all synthetic tests;
+# its corpus tests skip) -- one combined invocation, under the 60s budget.
+# DB-free by construction: matte/picture plus corpus-gated files only.
+.PHONY: test-env-stripped
+test-env-stripped:
+	env -i PATH="$$PATH" HOME="$$HOME" uv run pytest -q -rs \
+		backend/tests/test_matte.py \
+		backend/tests/test_picture_sizes.py \
+		backend/tests/test_picture_quality.py \
+		backend/tests/test_picture_kind.py \
+		backend/tests/test_picture_facts_10.py
+	tmp="$$(mktemp -d)" || exit 1; \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	env -i PATH="$$PATH" HOME="$$HOME" \
+		TDT_CORPUS_DIR="$$tmp/absent/real" \
+		TDT_REFETCHED_CORPUS="$$tmp/absent/refetched" \
+		TDT_MEASURED_CORPUS="$$tmp/absent/measured" \
+		uv run pytest -q -rs \
+		backend/tests/test_curated_hash_order.py \
+		backend/tests/test_curated_colophon_determinism.py \
+		backend/tests/test_curated_editor_corpus.py \
+		backend/tests/test_curated_form.py \
+		backend/tests/test_curated_form_facts.py \
+		backend/tests/test_curated_page_compositions.py \
+		backend/tests/test_curated_stories_phase2.py \
+		backend/tests/test_facts_brief.py \
+		backend/tests/test_facts_chrome_blocks.py \
+		backend/tests/test_facts_discussion.py
+
+# Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
+# runs auto-ingest already; this backfills older run dirs and syncs spans).
+# REPORT selects a canned report (observe report --list); default slowest.
+REPORT ?= slow
+.PHONY: visibility-ingest visibility-report
+visibility-ingest:
+	uv run python harness/bin/observe ingest
+
+visibility-report:
+	uv run python harness/bin/observe report $(REPORT)
+
+# MTTC: the harness's own number — a test file's first red to the run that attributed it
+# (docs/testing-visibility.md §1). The tool has four states and four codes; make returns 2 for
+# ANY failing recipe, so the tool's own code is printed on the last line this target prints.
+MTTC_LEGEND ?= 0 = measured report; 3 = UNKNOWN, insufficient history; 2 = measured nothing; 1 = broken lake
+.PHONY: mttc
+mttc:
+	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
+
+# Fault-injection drills: prove stated fallbacks under injected faults
+# (absent corpus, absent models, shrunk ceiling knob, drifted DB) — env-level
+# only, fully restored. Nightly-worthy (~15s); D4 needs a reachable Postgres.
+.PHONY: drills
+drills:
+	uv run python scripts/run_drills.py
 
 # --- Harness shortcuts ---
 .PHONY: docs docs-openapi docs-validate docs-drift
@@ -140,3 +463,226 @@ docs: docs-openapi docs-validate
 # cannot block the drift check.
 docs-drift: docs-openapi
 	git diff --exit-code openapi.json frontend/src/lib/api/generated
+
+# Sabotage: prove every guard *can* fail. Each entry mutates one file, asserts
+# the gate goes red for that guard's own reason string, restores the file byte
+# for byte (hash before/after, asserted) and asserts green again; the run then
+# asserts `git status --porcelain` is unchanged. Discovery fails the run when a
+# new guard has no mutation, so a guard cannot arrive unproven.
+# Run it in your own worktree: a mutation is a real edit for the length of one
+# gate command. ~32 s warm on this tree. Exit 0 = every guard bit, 1 = a guard
+# is silent, 2 = nothing was proved (see `uv run python scripts/sabotage.py -h`).
+# Nightly: run this as its own job step, in a detached worktree of the night's
+# revision (`git coworktree add`), so a red names the guard that stopped biting
+# instead of hiding inside an hour-long suite. `--selftest` proves the tool's own
+# verdicts and belongs in the same job.
+.PHONY: sabotage
+sabotage:
+	uv run python scripts/sabotage.py $(ARGS)
+
+# --- Mutation score: would the tests notice if this code broke? ---
+# Measures detection, not execution: one break at a time, run only the test files the lake recorded
+# for that line, restore the exact bytes. MODULE is the file to probe; ARGS passes --max/--timeout.
+# Deliberately not PATH: make exports the variable to the recipe, so `PATH=<module>` would stop
+# `uv`, `git` and `python3` resolving -- a lane lost two runs to exactly that.
+.PHONY: mutation-score
+mutation-score:
+	$(or $(wildcard .venv/bin/python),python3) scripts/mutation_probe.py $(MODULE) $(ARGS)
+
+# --- Test value: what each test is worth, joined from four signals (docs/test-value.md) ---
+# Seconds, not minutes: kill maps are JSON under .cache/tdt-visibility/test-value/kill-map and
+# the nodeid collection is cached; --refresh-collect re-measures the denominator.
+#   make test-value                              # the table, by class
+#   make test-value ARGS=--prune-candidates      # ranked by cost per unit of value
+#   make test-value ARGS='--kill-map backend/app/core/matte.py --max 12'   # one module's map
+.PHONY: test-value
+test-value:
+	uv run python scripts/test_value.py $(or $(ARGS),--report)
+
+# --- Test health: validity and freshness beside worth (docs/test-value.md) ---
+# Joins test-value's classes with what a value model cannot see: a golden mean pinned as one
+# number, an import or route that no longer resolves, a test no mutant kills and the lake never
+# names, a corpus day pinned past its stated lifetime. Seconds: static reads plus cost from the
+# lake; kill maps are the same JSON test-value uses. Report only - nothing is deleted.
+#   make test-health                                  # must-update vs delete candidates
+#   make test-health ARGS='--today 2026-12-14'        # the day a pin's age is measured from
+.PHONY: test-health
+test-health:
+	uv run python scripts/test_health.py --report $(ARGS)
+# --- One page a stranger can read (scripts/report.py) ---
+# Every row is a fact read from an artefact: the defect corpus, a kill map, the static delta, the
+# size ledger, the example sweep, `make explain`'s census and the studies' own status. Fast facts
+# are measured on every run (about 3 s); the slow ones (the example sweep is 50 s, a mutation probe
+# is minutes) are captured into harness/report/sources with the command and sha they were taken at.
+# A fact it cannot measure prints NOT MEASURED with the reason and the page exits 2 — never a zero.
+# A reader, not a gate: `make explain ARGS=report` says why, and no target runs it.
+#   make report                    # write harness/report/report.{html,md}, print the markdown
+#   make report ARGS=--capture     # re-take the slow artefacts first (about a minute)
+#   make report ARGS=--check       # regenerate and fail when the committed page has drifted
+#   make report ARGS=--md          # print the markdown only, write nothing
+REPORT_LEGEND ?= 0 every fact measured; 1 --check found drift; 2 a fact this page could not measure
+.PHONY: report
+report:
+	uv run python scripts/report.py $(ARGS); rc=$$?; echo "report: exit $$rc — $(REPORT_LEGEND)" >&2; exit $$rc
+
+# --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
+# The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
+# line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or
+# log-rule id, `--list`, or `--from-log <path|->` (a saved pytest/gate log; ANSI and OSC-8 colour
+# is stripped first - that colour once produced a false PASS, commit 9e4ea688).
+ARGS ?=
+.PHONY: explain
+explain:
+	uv run python scripts/explain.py $(ARGS)
+
+# --- Private feedback: the one command every brief carries (harness/README.md) ---
+# A lane files 'obstacle → cost → smallest fix' the moment a real obstacle costs it time, so the
+# observation is searchable and owned instead of a chat message that dies with the session. This is
+# a thin alias, never a second path: `harness.py friction` validates the shape, redacts a secret
+# and a home path, and writes the one private record. `@` because make would otherwise echo the
+# observation itself onto the terminal.
+OBS ?=
+.PHONY: friction
+friction:
+	@OBS='$(OBS)' uv run harness/bin/harness.py friction "$$OBS"
+	@d="$$(git rev-parse --git-common-dir)/tea-friction"; echo "inbox: $$d ($$(ls -1 "$$d" 2>/dev/null | wc -l | tr -d " ") record(s))"
+
+# --- The concept index (ADR-0190 stage 0) ---
+# The first question a lane asks: does a thing for this already exist? `make find` reads the whole
+# index (shared and single-consumer) from .cache in well under a second; `make concepts ARGS=--write`
+# regenerates docs/concepts.md from the tree (bare `make concepts` is the check), and the staleness
+# test in scripts/tests fails until it is regenerated. Neither target moves, renames or unifies
+# anything: the detector reports.
+# `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
+TERM ?=
+.PHONY: concepts find who
+concepts:
+	uv run python scripts/concepts.py $(ARGS)
+
+find:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
+	uv run python scripts/concepts.py --find "$(TERM)"
+
+# --- Who owns this fact (scripts/who.py) ---
+# The question a lane asks next, once `make find` has said a thing exists: where the value comes
+# from, who reads it, who asserts it, what breaks if it changes and what gate the change hits.
+# Every role comes from an index already on disk -- `git grep`, the import graph behind `make
+# find`, `harness/harness.toml` and the visibility lake -- so one call costs about half a second.
+# Its docstring names what it cannot see, the run prints that line last, and a lake table with no
+# row prints `NOT MEASURED` rather than `0` (an empty table is not an absence).
+NAME ?=
+who:
+	@test "$(origin NAME)" = "command line" || { echo 'usage: make who NAME=<fact-or-component>'; exit 2; }
+	@uv run python scripts/who.py "$(NAME)"
+
+# --- Memory map: what a selection costs per file, before you pay it (scripts/mem_profile.py) ---
+# FILES unset prints what the lake already knows, which is free. FILES="<dir|glob|file>" measures
+# one file per process under scripts/memguard.sh and appends a row to
+# .cache/tdt-visibility/memory.jsonl, so "which file owns the 10 GB" has a per-file answer instead
+# of a kill. MEM_CAP_MB caps each file; the 330 s outer cap is also the shard hint: a selection
+# that does not fit is `--shard 1/3`, 2/3, 3/3. It reuses the FILES variable the lane checks
+# already use (and is already safe from the `PATH=` trap: make exports a command-line variable into
+# the recipe, so FILES= is the right name and PATH= would stop `uv` resolving).
+# It measures each file whole. verify-fast also passes `-m "not slow"`; to mirror that, pass
+# `--extra -m --extra "not slow"` straight to the tool. The target does not, because a slow file's
+# price is exactly what a lane wants to see before paying for it.
+MEM_CAP_MB ?= 3072
+MEM_ARGS = $(if $(strip $(FILES)),$(foreach f,$(FILES),--globs "$(f)") --cap-mb $(MEM_CAP_MB),--report)
+.PHONY: mem-map
+mem-map:
+	sh scripts/memguard.sh $(MEM_CAP_MB) 330 uv run python scripts/mem_profile.py $(MEM_ARGS)
+
+# --- The merge verdict: one block that answers "should I merge this change?" --------------
+# `make explain` answers "what is this red for?"; this answers the question a lane actually
+# asks, in one block whose first line is the answer and whose body is the basis for it.
+# Three states, because two would lie: SAFE TO MERGE / NOT SAFE: <one reason> / UNKNOWN:
+# <what is missing>. A gate that did not run, a suite run that covered part of the tree, a
+# changed file outside every scope and a red with no base run to attribute it all say UNKNOWN
+# -- so an absence can never read as a pass. Absence is UNKNOWN and never NOT SAFE, and a
+# gate that ran vacuous ("nothing changed") is reported without manufacturing a verdict
+# (ADR-0194). It runs none of the work again: static delta and the size gate run (~5 s), the
+# suite comes from the runs the lake already recorded at this sha, coverage measured
+# against verify_tally's own file list. Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN (the observer's
+# "no evidence" code), 3 usage. ARGS carries --base <ref>, --json, or --slow, which adds the
+# mutation (sabotage) guard set. The base is the sha this lane's claim recorded when it
+# claimed these paths, so a lane inside a stack diffs its own work and not its siblings';
+# BASE=<ref> or LANE=<name> overrides, the way `make lanes LANE=` names a lane.
+# `$(origin BASE)` is the guard, not `$(BASE)`: a global `BASE ?=` above sets it for every
+# target, so reading it unconditionally would pass --base origin/main on a bare `make verdict`
+# and silently undo the lane's base -- the substitution this change removes.
+# See docs/testing-visibility.md.
+#
+# `make` returns 2 for ANY failed recipe, so `$?` cannot tell NOT SAFE (1) from UNKNOWN (2):
+# the tool's own code is printed on the last line this target prints (the mttc rule), to
+# stderr so that ARGS=--json keeps its output parseable.
+VERDICT_LEGEND ?= 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage
+.PHONY: verdict
+verdict:
+	@uv run python scripts/verdict.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
+
+# --- Defect replay: how many shipped defects would this suite have caught? -------------------
+# Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
+# the suite missed, and the test it added proves the fix was real. This replays each one backwards
+# — the parent tree plus only the test side — and reports CAUGHT / MISSED / an error class. One
+# replay is ~10 s (0.3 s worktree, 0.9 s `uv sync`, ~4 s pytest under memguard, 1.3 s teardown) on
+# this tree; the counts, which do not move with load, sit beside every clock. `--sample 0` prints
+# the dataset alone. Refresh the checked-in corpus with:
+#   make defect-replay ARGS='--sample 20 --control --corpus scripts/defect_corpus.json'
+# `scripts/tests/test_defect_corpus.py` fails if an entry's sha stops resolving or a `caught`
+# entry loses its recorded red run.
+.PHONY: defect-replay
+defect-replay:
+	uv run python scripts/defect_replay.py $(ARGS)
+
+# --- Cost: what a selection costs, before you pay it (scripts/cost.py) ---
+# CMD is the command a lane is about to type. make expands it into the recipe and sh word-splits
+# it, so quote the whole value: `make cost CMD='pytest backend/tests -m "not slow"'`. ARGS passes
+# the tool's own flags: ARGS='--cap 2000' answers the question that kills lanes -- fits / would be
+# killed at 2000 MB / unknown while a file has no recorded peak -- and ARGS=--record measures each
+# file under scripts/memguard.sh first, then answers both halves. It prices a pytest selection,
+# not a gate (`make explain ARGS=<gate>` owns that), names every file it cannot price instead of
+# printing 0, and exits 2 when it measured nothing. make turns any failing recipe into its own
+# exit 2, so the tool's own code (1 = some files unknown) is the last line it prints; `uv run
+# python scripts/cost.py -- <cmd>` returns it as a code.
+CMD ?=
+.PHONY: cost
+cost:
+	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS="--cap 2000|--record"]'; exit 2; }
+	uv run python scripts/cost.py $(ARGS) -- $(CMD)
+# --- The lane registry: who is editing what, right now (docs/lanes.md) ---
+# Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
+# file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,
+# expiring claim on 1-5 files; ARGS='--check <path>' names the holder and since when (exit 0 free,
+# 1 someone else holds it, 2 usage); ARGS='--release' drops this lane's claim and ARGS='--prune'
+# the stale ones (90 min by default, or when the claiming lane is gone). The ledger is one per
+# clone, in <git-common-dir>/tea-lanes: every worktree of a clone shares it and nothing about it is
+# committed. Advisory by design — a check never blocks a write. The interpreter is the checkout's
+# own when it exists: `uv run` costs ~30 ms a call on a command that is a file read, and this one is
+# run before every write to a shared file. (`PATH=` must never be the variable name: make exports a
+# command-line variable into the recipe, so `PATH=<path>` would stop `uv` and `git` resolving.)
+LANE ?=
+CLAIM ?=
+.PHONY: lanes
+lanes:
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
+
+# --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
+# `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
+# no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
+# when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
+# markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
+# read-first doc at or above 4 096 B, 2 when it measured nothing.
+.PHONY: briefs-lint
+briefs-lint:
+	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
+
+# --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
+# Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which
+# reviewer question each path answers — harness, lake, art — and this replays the branch's own
+# commits as slices on top of origin/main: messages kept, `Slice of <sha>.` appended. No argument
+# classifies and prints the plan and writes nothing; ARGS=--apply (re)builds the three branches
+# with plumbing only, safe from a lane's checkout; ARGS=--paths lists every file's stack. Exit 3
+# means a path no rule names — the split would drop it — and the run prints it.
+.PHONY: pr-stack
+pr-stack:
+	uv run python scripts/pr_stack.py $(ARGS)

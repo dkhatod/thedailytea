@@ -1,4 +1,4 @@
-"""The gate over the names nothing calls (`docs/studies/composition-decisions.md`).
+"""The gate over the names nothing calls (ADR-0077).
 
 `allowed_looks` was defined, exported and called by nobody, and the suite was green. The same class
 produced the drawer's page copy and `plan_sequence`: a name that reads as a safeguard the tree does
@@ -87,7 +87,7 @@ def test_no_name_in_the_tree_is_defined_and_unconsumed(sweep: Any, report: list[
             "",
             "Delete it, wire it, or add a row to REGISTER in scripts/check_dead_names.py naming",
             "the caller it is for. A name that reads as a safeguard it does not have is the",
-            "defect this gate exists for (`docs/studies/composition-decisions.md`).",
+            "defect this gate exists for (ADR-0077).",
         ]
     )
 

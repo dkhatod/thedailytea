@@ -2,9 +2,12 @@
 
 Gated path (ADR-0089 is the ADR). Three things must be true of a disposable database, not
 of the developer's: the upgrade reaches the new CHECK and the new table, the CHECK refuses
-an engine nobody defined, and the downgrade returns the schema to 0019 — refusing the
-downgrade is only acceptable for a paper that already names the curated engine, and this
-test starts from an empty database, so the downgrade runs.
+an engine nobody defined, and the downgrade returns the schema to 0025, the revision
+before this migration — refusing the downgrade is only acceptable for a paper that
+already names the curated engine, and this test starts from an empty database, so the
+downgrade runs. (0025, not the 0019 this test named before the weather/curated merge
+renumbered the chain in 0031: 0019 is now weather prefs on the other branch, where
+`profiles_composer_known` does not exist yet — it is created by 0025.)
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ from tests.db_server import migrate, migration_database, migration_schema_templa
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
+
+BEFORE = "000000000025"  # composer-engine revision, down_revision of 0026
 
 
 def composer_check(engine: object) -> str:
@@ -45,7 +50,7 @@ def page_plan_columns(engine: object) -> list[str]:
         return [row[0] for row in rows]
 
 
-@pytest.mark.parametrize("migration_database", ["000000000019"], indirect=True)
+@pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)
 def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     migration_database: URL,
 ) -> None:
@@ -66,7 +71,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
         "created_at",
     ]
 
-    assert migrate(url, "downgrade", "000000000019").returncode == 0
+    assert migrate(url, "downgrade", BEFORE).returncode == 0
     assert "'curated'" not in composer_check(engine)
     assert page_plan_columns(engine) == []
     engine.dispose()

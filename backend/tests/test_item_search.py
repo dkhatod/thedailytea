@@ -300,7 +300,9 @@ async def test_latest_ties_and_textual_blocks(
         },
     )
     assert response.status_code == 200
-    assert response.json()["items"][0]["item_version_id"] == str(max(versions))
+    # Equal fetched_at ties resolve by revision (observation order, slice B),
+    # not by random uuid: the second-inserted version is the latest.
+    assert response.json()["items"][0]["item_version_id"] == str(versions[1])
     assert (
         await api.post("/v1/items/search", json={"query": "objectneedle", "seen_only": False})
     ).json()["items"] == []

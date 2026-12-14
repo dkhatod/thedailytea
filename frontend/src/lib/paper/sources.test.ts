@@ -20,6 +20,7 @@ import {
 	groupSources,
 	isAdded,
 	lastSuccessText,
+	lastSuccessOf,
 	parseTags,
 	seedTagFor,
 	setupPlugins,
@@ -241,6 +242,15 @@ describe('last successful fetch', () => {
 
 	it('formats a time with the given formatter', () => {
 		expect(lastSuccessText('2026-10-23T10:00:00Z', (d) => String(d.getUTCHours()))).toBe('10');
+	});
+
+	it('finds the open card\'s own row, and answers null when there is no clock to show', () => {
+		const rows = [src({ id: 'a', last_success_at: '2026-10-23T10:00:00Z' }), src({ id: 'b' })];
+		expect(lastSuccessOf(rows, 'a')).toBe('2026-10-23T10:00:00Z');
+		// A row that exists but never worked, and a row that is gone: both say Never.
+		expect(lastSuccessOf(rows, 'b')).toBeNull();
+		expect(lastSuccessOf(rows, 'missing')).toBeNull();
+		expect(lastSuccessOf(rows, null)).toBeNull();
 	});
 });
 

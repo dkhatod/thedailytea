@@ -24,9 +24,21 @@ from .errors import FlowError
 SKIPPED_ROLES = frozenset({"cover", "contents", "colophon"})
 
 
-def _pages_by_desk(pages: Sequence[Page]) -> dict[str, set[int]]:
-    """Which page numbers belong to which desk, from the groups the pages print."""
+def _pages_by_desk(pages: Sequence[Page], ledger: Ledger) -> dict[str, set[int]]:
+    """Which page numbers belong to which desk, from the groups the pages print.
+
+    A feature page (`mixed`, `article`) carries no `desk:` group — only the desk's
+    opening page does — so a desk whose stories pour as features would count only the
+    opener page's items. The ledger's `desk.<id>.held` numbers name each desk's own
+    items; a body page carrying one of them is that desk's page too.
+    """
     by_desk: dict[str, set[int]] = defaultdict(set)
+    held_by_item: dict[str, str] = {}
+    for key, number in ledger.numbers.items():
+        if key.startswith("desk.") and key.endswith(".held"):
+            desk_id = key[len("desk.") : -len(".held")]
+            for item_id in number.item_ids:
+                held_by_item.setdefault(item_id, desk_id)
     for page in pages:
         if page.role in SKIPPED_ROLES or str(page.section) == "more":
             continue
@@ -36,6 +48,8 @@ def _pages_by_desk(pages: Sequence[Page]) -> dict[str, set[int]]:
                 by_desk[group.split(":", 2)[1]].add(page.n)
             elif group.startswith("rundown:desk:"):
                 by_desk[group.split(":", 3)[2]].add(page.n)
+            if primitive.item_id and primitive.item_id in held_by_item:
+                by_desk[held_by_item[primitive.item_id]].add(page.n)
     return by_desk
 
 
@@ -87,7 +101,7 @@ def restated_details(
     `desk.<id>.left` marker (the cover's own desk line) is left alone.
     """
     words = style.labels.get("desk.in_more", " · {n} in More")
-    by_desk = _pages_by_desk(pages)
+    by_desk = _pages_by_desk(pages, ledger)
     printed: dict[str, set[str]] = defaultdict(set)
     for page in pages:
         for desk_id in by_desk:

@@ -16,6 +16,12 @@ uncommitted work only.
 
 Exit codes: 0 = advisory (never fails) or gate passed; 1 = gate failure;
 2 = missing/invalid `--base` or seam configuration in gate mode.
+
+`touched_seams()` is the typed classification API other tools consume (e.g.
+`scripts/seam_impact.py`): one `SeamTouch` per input path, built on the
+`env.CFG` tables above -- never a re-parse of `harness.toml` by the caller.
+`check` prints one compact receipt line per touched seam from the same
+records, without changing any verdict.
 """
 
 from __future__ import annotations
@@ -23,6 +29,8 @@ from __future__ import annotations
 import shlex
 import subprocess
 import sys
+from dataclasses import dataclass, field
+from pathlib import Path
 
 import env
 from gitutil import paths_since, uncommitted_paths
@@ -59,6 +67,118 @@ def seam_checks_for(path: str) -> list[str]:
     if not isinstance(commands, list):
         return []
     return [c for c in commands if isinstance(c, str) and c.strip()]
+
+
+# Binding strength of the doc-trigger tiers: when several `doc_triggers`
+# rules match one path, `spec` (stop for ADR + human review) binds over
+# `gated` (ADR/human review), which binds over `auto` (regenerates alone).
+_TIER_RANK = {"auto": 0, "gated": 1, "spec": 2}
+
+
+@dataclass(frozen=True)
+class SeamTouch:
+    """How one path lands in the configured seam tables.
+
+    `domain` is `None` when no `[domain_paths]` prefix matches; `tier` is
+    the strongest matching `doc_triggers` tier (or `None`), with every
+    matching tier kept in `tiers`; `seam_warn` marks a `[seam_warn]` hit;
+    `checks` are the configured `[seam_checks]` commands for the path.
+    Unknown paths are represented, not dropped: all-empty fields.
+    """
+
+    path: str
+    domain: str | None
+    tier: str | None
+    seam_warn: bool
+    checks: list[str]
+    # All matching tiers behind `tier`; derived detail, excluded from
+    # equality/repr so the five public fields above are the record's identity.
+    _tiers: tuple[str, ...] = field(default=(), compare=False, repr=False)
+
+    @property
+    def tiers(self) -> tuple[str, ...]:
+        """Every matching doc tier, sorted; `tier` is the strongest of these."""
+        return self._tiers
+
+    def receipt(self) -> str:
+        """Compact one-line receipt: path, domain, tier, checks."""
+        checks = "; ".join(self.checks) or "none"
+        return (
+            f"{self.path} — domain: {self.domain or 'unmapped'}, "
+            f"tier: {self.tier or 'none'}, checks: {checks}"
+        )
+
+
+def _warn_paths() -> list[str]:
+    warn = env.CFG.get("seam_warn", {})
+    # A disabled [seam_warn] warns about nothing (the gate in `cmd_check`
+    # additionally refuses to run at all on such a config).
+    if not isinstance(warn, dict) or warn.get("enabled") is not True:
+        return []
+    warn_paths = warn.get("warn_paths", [])
+    if not isinstance(warn_paths, list):
+        return []
+    return [w for w in warn_paths if isinstance(w, str) and w]
+
+
+def _doc_tiers_for_path(path: str) -> tuple[str, ...]:
+    triggers = env.CFG.get("doc_triggers", {})
+    rules = triggers.get("rule", []) if isinstance(triggers, dict) else []
+    if not isinstance(rules, list):
+        return ()
+    tiers: set[str] = set()
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        tier = rule.get("tier")
+        prefixes = rule.get("paths", [])
+        if not isinstance(tier, str) or not isinstance(prefixes, list):
+            continue
+        if any(isinstance(p, str) and path.startswith(p) for p in prefixes):
+            tiers.add(tier)
+    return tuple(sorted(tiers))
+
+
+def _classify(paths: list[str]) -> list[SeamTouch]:
+    warn_paths = _warn_paths()
+    touches: list[SeamTouch] = []
+    for path in paths:
+        tiers = _doc_tiers_for_path(path)
+        touches.append(
+            SeamTouch(
+                path=path,
+                domain=domain_for_path(path),
+                tier=(max(tiers, key=lambda t: (_TIER_RANK.get(t, -1), t)) if tiers else None),
+                seam_warn=any(path.startswith(w) for w in warn_paths),
+                checks=seam_checks_for(path),
+                _tiers=tiers,
+            )
+        )
+    return touches
+
+
+def touched_seams(paths, root: str | Path | None = None) -> list[SeamTouch]:
+    """Classify `paths` against the seam tables: one `SeamTouch` per path.
+
+    Input order is preserved and no path is dropped -- callers filter on
+    `seam_warn`/`tier` for the notion of "seam" they enforce. With `root`,
+    that checkout's `harness.toml` is loaded through `env.configure` (the
+    one config loader) for the call and the caller's `env.ROOT`/`env.CFG`
+    are restored afterwards; without it, the currently configured `env.CFG`
+    is used as-is.
+    """
+    path_list = list(paths)
+    if root is None:
+        return _classify(path_list)
+    root_path = Path(root).resolve()
+    if root_path == env.ROOT:
+        return _classify(path_list)
+    prev_root, prev_cfg = env.ROOT, env.CFG
+    try:
+        env.configure(root_path)
+        return _classify(path_list)
+    finally:
+        env.ROOT, env.CFG = prev_root, prev_cfg
 
 
 def _run_check(command: str) -> tuple[bool, str]:
@@ -127,38 +247,40 @@ def cmd_check(a) -> int:
         print("no seam touches detected (seam_warn disabled)")
         return 0
 
-    hits = [(p, domain_for_path(p)) for p in paths if any(p.startswith(w) for w in warn_paths)]
-    if not hits:
+    touches = [t for t in touched_seams(paths) if t.seam_warn]
+    if not touches:
         print("no seam touches detected")
         return 0
 
+    # Receipt only: the lines below extend the old `- path [domain]` listing
+    # with tier and checks; verdicts, exit codes and error texts are unchanged.
     print("seam touches detected:", file=sys.stderr)
-    for path, domain in hits:
-        suffix = f" [{domain}]" if domain else ""
-        print(f"  - {path}{suffix}", file=sys.stderr)
+    for touch in touches:
+        print(f"  - {touch.receipt()}", file=sys.stderr)
 
     if not gate:
         # Advisory mode: never fail. Show each seam's executable check.
         print("", file=sys.stderr)
-        for command in dict.fromkeys(c for path, _ in hits for c in seam_checks_for(path)):
+        for command in dict.fromkeys(c for touch in touches for c in touch.checks):
             print(f"seam check: {command}", file=sys.stderr)
         return 0
 
     failures: list[str] = []
     executed: dict[str, tuple[bool, str]] = {}
     checked_domains: set[str] = set()
-    for path, domain in hits:
+    for touch in touches:
+        domain = touch.domain
         if domain is None:
             failures.append(
-                f"[error] no domain mapping for touched seam path: {path} "
+                f"[error] no domain mapping for touched seam path: {touch.path} "
                 "(add it to [domain_paths] in harness/harness.toml)"
             )
             continue
-        commands = seam_checks_for(path)
+        commands = touch.checks
         if not commands:
             failures.append(
                 f"[error] no executable seam check configured for touched seam: "
-                f"{path} [{domain}] (add [seam_checks] in harness/harness.toml)"
+                f"{touch.path} [{domain}] (add [seam_checks] in harness/harness.toml)"
             )
             continue
         checked_domains.add(domain)

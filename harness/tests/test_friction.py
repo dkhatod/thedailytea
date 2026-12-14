@@ -20,7 +20,9 @@ import pytest
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(BIN))
+# Appended, never inserted at 0: `harness/bin/harness.py` would shadow the `harness`
+# package, and a full-directory run then fails to import `harness.core` (13 Dec).
+sys.path.append(str(BIN))
 
 import env  # noqa: E402
 import friction  # noqa: E402
@@ -63,7 +65,9 @@ def _load(path: Path) -> dict:
 
 
 def test_one_private_file_per_report_and_no_echo(root: Path, capsys: pytest.CaptureFixture) -> None:
-    rc = friction.cmd_friction(SimpleNamespace(summary="  café broke\nsecond line  "))
+    rc = friction.cmd_friction(
+        SimpleNamespace(summary="  café broke → lost a minute → pin the encoding\nsecond line  ")
+    )
     captured = capsys.readouterr()
     assert rc == 0
     assert captured.out == "" and captured.err == ""  # no echo of the summary, or anything
@@ -73,8 +77,8 @@ def test_one_private_file_per_report_and_no_echo(root: Path, capsys: pytest.Capt
     assert sorted(_dir(root).iterdir()) == records  # no temp files left behind
     uuid.UUID(records[0].stem)  # independent record, named by uuid
     data = _load(records[0])
-    assert set(data) == {"ts", "summary"}
-    assert data["summary"] == "café broke\nsecond line"  # stripped, stored verbatim inside
+    assert set(data) == {"ts", "branch", "summary"}
+    assert data["summary"] == "café broke → lost a minute → pin the encoding\nsecond line"
     assert data["ts"].endswith("+00:00")
     if sys.platform != "win32":
         assert records[0].stat().st_mode & 0o777 == 0o600
@@ -125,13 +129,13 @@ def test_unwritable_target_fails_without_echo(root: Path, capsys: pytest.Capture
         "not a directory", encoding="utf-8"
     )  # .git exists, tea-friction is a file
     marker = "do-not-echo-on-error"
-    assert friction.cmd_friction(SimpleNamespace(summary=marker)) == 1
+    assert friction.cmd_friction(SimpleNamespace(summary=f"{marker} → cost → fix")) == 1
     assert marker not in "".join(capsys.readouterr())
 
 
 def test_unencodable_summary_fails_without_echo(root: Path, capsys: pytest.CaptureFixture) -> None:
     marker = "lone-surrogate-marker"
-    assert friction.cmd_friction(SimpleNamespace(summary=f"\udcff {marker}")) == 1
+    assert friction.cmd_friction(SimpleNamespace(summary=f"\udcff {marker} → cost → fix")) == 1
     assert marker not in "".join(capsys.readouterr())
     assert _records(root) == []
 
@@ -148,7 +152,8 @@ _WORKER = textwrap.dedent(
     from friction import cmd_friction
 
     for i in range(4):
-        rc = cmd_friction(SimpleNamespace(summary=f"worker-{sys.argv[3]}-report-{i}"))
+        summary = f"worker-{sys.argv[3]} obstacle → cost → fix-{i}"
+        rc = cmd_friction(SimpleNamespace(summary=summary))
         assert rc == 0, rc
     """
 )
@@ -172,20 +177,22 @@ def test_concurrent_processes_each_get_an_independent_record(root: Path) -> None
     assert len(records) == 32
     assert sorted(_dir(root).iterdir()) == records  # complete files only, no partials/temps
     summaries = {_load(p)["summary"] for p in records}
-    assert summaries == {f"worker-{w}-report-{i}" for w in range(8) for i in range(4)}
+    assert summaries == {
+        f"worker-{w} obstacle → cost → fix-{i}" for w in range(8) for i in range(4)
+    }
 
 
 def test_friction_records_are_git_ignored(root: Path) -> None:
     shutil.copytree(BIN, root / "harness/bin", ignore=shutil.ignore_patterns("__pycache__"))
     result = subprocess.run(
-        [sys.executable, "harness/bin/harness.py", "friction", "private report"],
+        [sys.executable, "harness/bin/harness.py", "friction", "private obstacle → cost → fix"],
         cwd=root,
         check=True,
         capture_output=True,
     )
     assert result.stdout == result.stderr == b""
     (record,) = _records(root)
-    assert _load(record)["summary"] == "private report"
+    assert _load(record)["summary"] == "private obstacle → cost → fix"
     assert not (root / "harness-local" / "friction").exists()  # never stored in the worktree
     status = subprocess.run(
         ["git", "status", "--porcelain", "--", "harness-local"],
@@ -254,11 +261,11 @@ def test_report_survives_linked_worktree_removal(tmp_path: Path) -> None:
     main = _init_repo(tmp_path / "main")
     linked = tmp_path / "linked"
     _git(main, "worktree", "add", "-q", "--detach", str(linked))
-    result = _deliver(linked, "synthetic-survives-worktree-removal")
+    result = _deliver(linked, "synthetic-survives → cost → fix")
     assert result.returncode == 0 and result.stdout == "" and result.stderr == ""
     assert _common_dir(linked) == _common_dir(main)  # one shared store for all worktrees
     (record,) = _records(main)
-    assert _load(record)["summary"] == "synthetic-survives-worktree-removal"
+    assert _load(record)["summary"] == "synthetic-survives → cost → fix"
     assert not (linked / "harness-local" / "friction").exists()
     if sys.platform != "win32":
         assert record.stat().st_mode & 0o777 == 0o600
@@ -266,17 +273,17 @@ def test_report_survives_linked_worktree_removal(tmp_path: Path) -> None:
     _git(main, "worktree", "remove", "--force", str(linked))
     assert not linked.exists()
     assert _records(main) == [record]
-    assert _load(record)["summary"] == "synthetic-survives-worktree-removal"
+    assert _load(record)["summary"] == "synthetic-survives → cost → fix"
 
 
 def test_separate_clones_do_not_contaminate_each_other(tmp_path: Path) -> None:
     clone_a = _init_repo(tmp_path / "clone-a")
     clone_b = _init_repo(tmp_path / "clone-b")
     assert _common_dir(clone_a) != _common_dir(clone_b)
-    assert _deliver(clone_a, "synthetic-clone-a").returncode == 0
-    assert _deliver(clone_b, "synthetic-clone-b").returncode == 0
-    assert [_load(p)["summary"] for p in _records(clone_a)] == ["synthetic-clone-a"]
-    assert [_load(p)["summary"] for p in _records(clone_b)] == ["synthetic-clone-b"]
+    assert _deliver(clone_a, "synthetic-clone-a → cost → fix").returncode == 0
+    assert _deliver(clone_b, "synthetic-clone-b → cost → fix").returncode == 0
+    assert [_load(p)["summary"] for p in _records(clone_a)] == ["synthetic-clone-a → cost → fix"]
+    assert [_load(p)["summary"] for p in _records(clone_b)] == ["synthetic-clone-b → cost → fix"]
 
 
 def test_outside_git_fails_closed_and_stores_nothing(
@@ -286,7 +293,7 @@ def test_outside_git_fails_closed_and_stores_nothing(
     plain.mkdir()
     monkeypatch.setattr(env, "ROOT", plain)
     marker = "synthetic-outside-git"
-    assert friction.cmd_friction(SimpleNamespace(summary=marker)) == 1
+    assert friction.cmd_friction(SimpleNamespace(summary=f"{marker} → cost → fix")) == 1
     assert marker not in "".join(capsys.readouterr())
     assert list(plain.rglob("*.json")) == []
     assert not (plain / "harness-local").exists()
@@ -301,8 +308,137 @@ def test_git_environment_cannot_redirect_report_to_another_repo(
     monkeypatch.setenv("GIT_WORK_TREE", str(other))
     monkeypatch.chdir(other)
     marker = "synthetic-not-redirected"
-    assert friction.cmd_friction(SimpleNamespace(summary=marker)) == 0
+    assert friction.cmd_friction(SimpleNamespace(summary=f"{marker} → cost → fix")) == 0
     assert marker not in "".join(capsys.readouterr())
-    assert [_load(p)["summary"] for p in _records(root)] == [marker]
+    assert [_load(p)["summary"] for p in _records(root)] == [f"{marker} → cost → fix"]
     assert _records(other) == []
     assert not _dir(other).exists()
+
+
+# --- the record a lane's observation becomes ---------------------------------
+# `make friction OBS='obstacle → cost → smallest fix'` is the one command a brief
+# carries; these prove what it writes, what it refuses, and what it never copies
+# out of the reporter's machine.
+
+
+def _branch(at: Path) -> str:
+    return subprocess.run(
+        ["git", "-C", str(at), "symbolic-ref", "--short", "-q", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def test_a_well_formed_record_is_readable_back_with_the_branch(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TDT_CANARY_ENVIRONMENT_DUMP", "canary-value-not-for-a-record")
+    summary = "  setup paths disagree → lost a test run → link both to the tested command  "
+    assert friction.cmd_friction(SimpleNamespace(summary=summary)) == 0
+    (record,) = _records(root)
+    raw = record.read_text(encoding="utf-8")
+    data = _load(record)
+    assert set(data) == {"ts", "branch", "summary"}  # no environment dump, ever
+    assert data["summary"] == summary.strip()
+    assert data["branch"] == _branch(root)  # the clone's branch, not the caller's cwd
+    assert data["ts"].endswith("+00:00")
+    assert "canary-value-not-for-a-record" not in raw
+
+
+def test_a_summary_without_the_obstacle_cost_fix_shape_is_rejected(
+    root: Path, capsys: pytest.CaptureFixture
+) -> None:
+    marker = "tests-are-slow-and-unowned"
+    assert friction.cmd_friction(SimpleNamespace(summary=f"the suite is slow {marker}")) == 2
+    err = capsys.readouterr().err
+    assert "obstacle → cost → smallest fix" in err  # names the shape, so the next try works
+    assert marker not in err
+    assert _records(root) == []
+
+
+@pytest.mark.parametrize("summary", [" → ", "obstacle →  ", "→ the fix"])
+def test_an_arrow_with_no_words_on_one_side_is_rejected(
+    root: Path, capsys: pytest.CaptureFixture, summary: str
+) -> None:
+    assert friction.cmd_friction(SimpleNamespace(summary=summary)) == 2
+    assert "obstacle → cost → smallest fix" in capsys.readouterr().err
+    assert _records(root) == []
+
+
+def test_a_secret_and_a_home_path_are_redacted_before_storage(root: Path) -> None:
+    leaked = "SECRETS_KEY=sk-test-0123456789abcdef"
+    # Assembled from parts: the repository's pre-push scrub reads a literal home path as an
+    # identifier, and a fixture for that shape is not one.
+    home = "/".join(["", "Users", "synthetic-user", "Documents", "tea"])
+    summary = f"{leaked} printed at {home} → lost a run → redact"
+    assert friction.cmd_friction(SimpleNamespace(summary=summary)) == 0
+    (record,) = _records(root)
+    stored = json.dumps(_load(record), ensure_ascii=False)
+    assert "sk-test-0123456789abcdef" not in stored  # the token never lands on disk
+    assert "synthetic-user" not in stored  # nor the absolute home path
+    assert "SECRETS_KEY=[redacted]" in stored
+    assert "~/Documents/tea" in stored
+    assert "→ lost a run → redact" in stored  # the fix the maintainer needs survives
+
+
+# --- the alias: `make friction` runs the one command, with no path ------------
+
+
+def _make_repo(tmp_path: Path) -> Path:
+    """A throwaway checkout with the real Makefile and harness, so the shipped recipe runs."""
+    repo = _init_repo(tmp_path / "make-repo")
+    shutil.copy2(REPO / "Makefile", repo / "Makefile")
+    shutil.copytree(BIN, repo / "harness/bin", ignore=shutil.ignore_patterns("__pycache__"))
+    return repo
+
+
+def _make(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    """Run `make` with a `uv` shim that drops `run` and execs this interpreter.
+
+    The shipped recipe says `uv run harness/bin/harness.py friction "$(OBS)"`; the shim
+    keeps that line verbatim while the fixture needs no project environment or network.
+    """
+    shim_dir = repo / ".shim"
+    shim_dir.mkdir()
+    uv = shim_dir / "uv"
+    uv.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+    uv.chmod(0o755)
+    path = os.pathsep.join([str(shim_dir), os.environ.get("PATH", "")])
+    return subprocess.run(
+        ["make", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PATH": path},
+        timeout=120,
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the recipe is one POSIX shell line")
+def test_make_friction_files_one_well_formed_record(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path)
+    summary = "no brief names the inbox → complaints stay in chat → alias it as one command"
+    result = _make(repo, "friction", f"OBS={summary}")
+    assert result.returncode == 0, result.stderr
+    # The command answers "did that land?" without echoing the summary: a lane that sees
+    # no output cannot tell an append from a no-op and files the same thing twice.
+    assert "inbox:" in result.stdout and "1 record(s)" in result.stdout, result.stdout
+    assert summary not in result.stdout + result.stderr  # silent, like the command it wraps
+    (record,) = _records(repo)
+    data = _load(record)
+    assert data["summary"] == summary
+    assert data["branch"] == _branch(repo)
+    assert data["ts"].endswith("+00:00")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the recipe is one POSIX shell line")
+@pytest.mark.parametrize("args", [["OBS=tests are slow"], []])
+def test_make_friction_rejects_an_unshaped_or_empty_observation(
+    tmp_path: Path, args: list[str]
+) -> None:
+    repo = _make_repo(tmp_path)
+    result = _make(repo, "friction", *args)
+    assert result.returncode != 0
+    assert "obstacle → cost → smallest fix" in result.stderr
+    assert "tests are slow" not in result.stdout  # never echo the observation
+    assert _records(repo) == []

@@ -20,10 +20,16 @@ from datetime import datetime
 from fractions import Fraction
 from html import unescape
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from app.curated.contracts.facts import UNMEASURABLE_MAX_PX, ItemFacts, has_still
+from app.curated.contracts.facts import (
+    UNMEASURABLE_MAX_PX,
+    BodyEditKind,
+    ItemFacts,
+    has_still,
+)
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import site_menu
 from app.curated.facts.clean import chrome_kind, promotion_kind
@@ -102,7 +108,12 @@ def test_every_picture_size_agrees_with_its_shape(built: list[tuple[str, ItemFac
                 continue
             assert picture.px_h is not None
             ratio = Fraction(picture.px_w, picture.px_h)
-            assert picture.aspect == f"{ratio.numerator}:{ratio.denominator}"
+            # A stated shape must agree with the stated size. Unstated is a
+            # designed state, not a disagreement: the facts state an aspect
+            # when the source did, and `flow.picture_width.aspect_of` derives
+            # the shape from the pixels when the label is absent.
+            if picture.aspect is not None:
+                assert picture.aspect == f"{ratio.numerator}:{ratio.denominator}"
 
 
 def test_every_block_word_count_is_the_block_it_counts(built: list[tuple[str, ItemFacts]]) -> None:
@@ -259,16 +270,10 @@ def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> 
 
 def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> None:
     """Every drop is a fact with one of the kinds the contract states."""
-    kinds = {
-        "chrome",
-        "promo",
-        "links",
-        "duplicate_picture",
-        "beacon",
-        "source_chrome",
-        "author_divider",
-        "source_furniture",
-    }
+    # The contract is the owner; a copy here drifted once (it lost `duplicate_paragraph`, which is
+    # declared and emitted) and the test failed for its own transcription rather than for the code.
+    # `type X = Literal[...]` is a TypeAliasType: get_args needs the value behind the alias.
+    kinds = set(get_args(BodyEditKind.__value__))
     for _, facts in built:
         for edit in facts.body_edits:
             assert edit.kind in kinds

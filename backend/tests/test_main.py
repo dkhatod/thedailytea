@@ -36,7 +36,7 @@ def make_settings(**overrides: object) -> Settings:
     return Settings(**base)
 
 
-@pytest.fixture()
+@pytest.fixture()  # Local, not `api`: a sync TestClient over a settings-only app, no database.
 def client() -> Iterator[TestClient]:
     from app.main import create_app
 

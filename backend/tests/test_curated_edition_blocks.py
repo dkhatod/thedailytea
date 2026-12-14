@@ -272,14 +272,18 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
     what is left of that lead is its reasons' notes and its pairing line. The `watch` block
     still serves a video that is not the lead, which the style names per section.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.dev.review import CORPUS, _real_days
     from app.curated.flow import book
     from app.curated.flow.book import cuts_for
     from app.curated.flow.desk_words import head_name
     from app.curated.flow.section_types import SECTION_LEAD
 
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent")
     style = load_style()
-    watching = next(day for day in _real_days() if day[0].startswith("watching"))
+    watching = next((day for day in _real_days() if day[0].startswith("watching")), None)
+    if watching is None:
+        pytest.skip("no watching day in the private corpus")
     _name, plan, pool = watching
     facts = {item.item_id: item for item in pool}
     lead_id = plan.lead

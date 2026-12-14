@@ -58,6 +58,14 @@ Keep the [house hand](art-direction.md) recognizable across papers. The printed 
 - **Design for unfamiliar interests.** Test *People who notice things I miss* alongside a familiar desk like *Watching*. A long name, missing artwork or an unrecognized subject must still get a composed, readable treatment. An illustration library cannot define which interests are possible.
 - **Design for different lives.** A first source, twelve specialist journals and a thousand mixed subscriptions each deserve a complete experience. A phone-only reader must be able to file, inspect and correct without a mouse. Never use collection size or time spent as a measure of personal growth.
 
+## A garden worth keeping without the newspaper
+
+A reader finds a photograph they can keep on the web, clips a detail, writes beside it and puts it on a moodboard. They never follow the site. Years later they can still use the clipping in an essay. **Web clipping comes first.** Leave room for a reader’s own photographs, documents and connected libraries without making imports a prerequisite. Notebook is a place for unfinished thoughts and finished writing, usable without Obsidian.
+
+Automate maintenance and leave curation to the reader. Atlas might show that six saved images share a subject and let the reader explore why. It should not create a shelf or retrain tomorrow’s editor by implication. Let someone ask for a forgotten quotation or enjoy an occasional photograph from their own collection without a streak, a score or an obligation to respond.
+
+Later, a reader might give an editor a standing brief, publish a private paper automatically or share one carefully chosen board with friends. Delegating a task is a choice, not the price of getting a good newspaper. See [reader memory and delegation](product-architecture.md#reader-memory-and-delegation).
+
 ## What remains open
 
 Explore the Atlas as a map of people, works and connections. Keep the geography recognizable when the reader switches from what they follow to what printed or what they kept. Selecting a line should reveal the works or choices behind it. The drawing style, workspace layout, names of controls, other priority levels, preview mechanics and formats for keepsakes remain open. Named times such as dawn and dusk are color studies, not additional preference modes. This direction does not authorize new tracking, retention, access to external content or changes to published editions.

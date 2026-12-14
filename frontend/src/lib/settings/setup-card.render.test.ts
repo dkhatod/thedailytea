@@ -129,6 +129,7 @@ describe('the AllEvents settings card, from its own schema', () => {
 		render(SourceSettingsCard, {
 			props: {
 				settings,
+				lastSuccessAt: null,
 				result: null,
 				action: '?/save',
 				closeHref: '/sources'

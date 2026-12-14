@@ -9,9 +9,10 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 
+from app.curated.contracts.absence import withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
@@ -87,6 +88,7 @@ def compose(
     sequence_reason: Callable[[PagePlan], Reason] | None = None,
     cut_ends: Mapping[str, int] | None = None,
     strict: bool = True,
+    cannot_serve: Collection[str] = (),
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -105,6 +107,8 @@ def compose(
     prints those words over the pages they take and re-decides none of them (ruling D134).
     """
     require_current_inputs(style, plan, facts)
+    withdrawal = withdraw(facts, cannot_serve)
+    facts = withdrawal.items
     frame = next((f for f in style.frames if f.frame_id == frame_id), None)
     if frame is None:
         raise FlowError(f"the style has no frame `{frame_id}`")
@@ -264,7 +268,14 @@ def compose(
         cut_ends=cut_ends,
     )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
-    return printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
+    paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
+    if not withdrawal.reasons:
+        return paper
+    # What the material could not give, in the material's own kind of reason: one per picture this
+    # run could not serve, so the colophon can say why the page it printed is text-led (ADR-0121
+    # amendment 01). Stated once, on the paper that prints, after every search and settle: a
+    # finding added earlier would be recomposed away by a later pass.
+    return paper.model_copy(update={"findings": [*paper.findings, *withdrawal.reasons]})
 
 
 def _compose_at(

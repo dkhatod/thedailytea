@@ -5,6 +5,7 @@
 	import { intrinsicSize } from './settingsMotion';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import PropertyIcon from './PropertyIcon.svelte';
+	import { fetchFormat, lastSuccessText } from '../paper/sources';
 	import {
 		clearName, configWithDefaults, fieldName, formFields, secretName,
 		valueOf, withValue, type Config, type FormField, type SourceSettings
@@ -14,6 +15,8 @@
 	let {
 		settings,
 		knownTags = [],
+		/** The host page's own row for this source: when its fetch last worked. */
+		lastSuccessAt,
 		result = null,
 		action = '?/save',
 		closeHref,
@@ -23,6 +26,12 @@
 		settings: SourceSettings;
 		/** Tags the paper already uses, offered while typing. */
 		knownTags?: string[];
+		/**
+		 * `SourceOut.last_success_at`, which the page that opened this card already
+		 * holds. Null (never fetched, or the row is gone) reads as "Never".
+		 * Required so no surface can open this card and leave the fact out.
+		 */
+		lastSuccessAt: string | null;
 		result?: { message?: string; errors?: FieldError[]; saved?: boolean } | null;
 		action?: string;
 		closeHref?: string;
@@ -236,37 +245,42 @@
 		</div>
 	</header>
 
-	{#if identity.length || tagField.trim()}
-		<section class="identity-band" aria-label="Source identity">
-			{#each identity as field (field.name)}
-				<div class="property-row identity-row">
-					<PropertyIcon kind={field.kind} readOnly />
-					<span class="field-label">{field.label}<span> · read-only</span></span>
-					<span class="identity-value">{field.kind === 'secret' ? (currentSettings.secrets[field.name]?.set ? 'Stored' : 'Not set') : display(field) || '—'}</span>
-				</div>
-			{/each}
+	<!-- The band is never empty: every source states when it last fetched, and
+	     one that has never fetched says so rather than showing a blank cell. -->
+	<section class="identity-band" aria-label="Source identity">
+		{#each identity as field (field.name)}
 			<div class="property-row identity-row">
-				<PropertyIcon kind="tags" />
-				<label class="field-label" for={`${uid}-tags`}>Tags</label>
-				<div class="tags-field">
-					<input
-						id={`${uid}-tags`}
-						bind:value={tagField}
-						placeholder="e.g. Tech, Local"
-						maxlength="320"
-						disabled={!hydrated}
-						autocomplete="off"
-						list={`${uid}-known-tags`}
-					/>
-					<datalist id={`${uid}-known-tags`}>
-						{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
-					</datalist>
-					<!-- Saved with the card's own save, so one click commits both. -->
-					<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
-				</div>
+				<PropertyIcon kind={field.kind} readOnly />
+				<span class="field-label">{field.label}<span> · read-only</span></span>
+				<span class="identity-value">{field.kind === 'secret' ? (currentSettings.secrets[field.name]?.set ? 'Stored' : 'Not set') : display(field) || '—'}</span>
 			</div>
-		</section>
-	{/if}
+		{/each}
+		<div class="property-row identity-row">
+			<PropertyIcon kind="health" />
+			<span class="field-label">Last successful fetch</span>
+			<span class="identity-value">{lastSuccessText(lastSuccessAt, fetchFormat)}</span>
+		</div>
+		<div class="property-row identity-row">
+			<PropertyIcon kind="tags" />
+			<label class="field-label" for={`${uid}-tags`}>Tags</label>
+			<div class="tags-field">
+				<input
+					id={`${uid}-tags`}
+					bind:value={tagField}
+					placeholder="e.g. Tech, Local"
+					maxlength="320"
+					disabled={!hydrated}
+					autocomplete="off"
+					list={`${uid}-known-tags`}
+				/>
+				<datalist id={`${uid}-known-tags`}>
+					{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
+				</datalist>
+				<!-- Saved with the card's own save, so one click commits both. -->
+				<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
+			</div>
+		</div>
+	</section>
 
 	<div class="card-body">
 		{#if feedback?.message}

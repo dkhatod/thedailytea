@@ -58,12 +58,17 @@ class CuratedHistoryRepo(BaseRepository):
             ),
             {"user_id": self.user_id, "profile_id": profile_id, "since": since},
         )
+        # Opened is this paper's evidence, reached through the edition the
+        # reader actually opened: an open in another paper (even of the same
+        # version) must never enter this paper's history (slice D).
         opened = await self.session.execute(
             text(
-                "SELECT DISTINCT item_id FROM item_reads"
-                " WHERE user_id = :user_id AND read_at >= :since"
+                "SELECT DISTINCT ir.item_id FROM item_reads ir"
+                " JOIN editions e ON e.id = ir.edition_id"
+                " WHERE ir.user_id = :user_id AND e.user_id = :user_id"
+                "   AND e.profile_id = :profile_id AND ir.read_at >= :since"
             ),
-            {"user_id": self.user_id, "since": since},
+            {"user_id": self.user_id, "profile_id": profile_id, "since": since},
         )
         return CuratedMemory(
             featured={str(row["item_id"]): row["printed_on"] for row in featured.mappings()},

@@ -47,16 +47,21 @@ async def test_first_edition_refresh_waits_for_every_source(
     )
 
 
-def test_only_a_first_edition_waits_for_a_fetch() -> None:
-    """A normal compose prints the pool as it stands; refreshing here cost 20 s every time.
+def test_every_manual_press_fetches_before_compose() -> None:
+    """A manual press fetches, first edition or not (ADR-0009; docs/user-flows.md §2a).
 
-    The reader's "compose now" used to re-fetch every source and cancel it at the deadline, so
-    the paper waited on work whose result it mostly threw away (measured 2026-12-02: 20 s of a
-    95 s compose, every source cancelled mid-flight). The scheduler's ingest job fetches at
-    slot - lead, and one source can be fetched from its own screen, so the compose owes nothing.
+    "Generate now" waits for the fetch inside the job: a press on an empty pool prints
+    the reader's posts, a second press prints what arrived since the last fetch, and a
+    failing source states `failed`/`unreachable`. Narrowing this to first editions
+    (2026-12-02, to save the ~20 s refresh) broke all three: the press composed the
+    pool as it stood — empty editions and a source failure that was never stated
+    (test_generate_now_db.py). Scheduled composes still do not fetch: the scheduler's
+    ingest job fetched at slot - lead. `first_edition` selects the refresh budget
+    (see test_first_edition_refresh_waits_for_every_source), not whether to fetch.
     """
     from app.worker import refreshes_before_compose
 
     assert refreshes_before_compose(trigger="manual", first_edition=True), "the pool is empty"
-    assert not refreshes_before_compose(trigger="manual", first_edition=False)
+    assert refreshes_before_compose(trigger="manual", first_edition=False), "every press"
     assert not refreshes_before_compose(trigger="schedule", first_edition=False)
+    assert not refreshes_before_compose(trigger="schedule", first_edition=True)

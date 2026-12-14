@@ -16,7 +16,6 @@ softer result on this art; the comparison is in ADR-0094 amendment 04). Tiles ar
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -40,16 +39,6 @@ FULL_BLEED_LONG_EDGE = 1600
 #: 2026-12-01), so the product budget is two a run and a tool that measures a whole day passes
 #: `--no-enlarge`.
 MAX_ENLARGED_PER_RUN = 2
-
-
-@dataclass(frozen=True)
-class Enlarged:
-    """One enlarged picture: its new size, the size it came from, and what it cost."""
-
-    width: int
-    height: int
-    from_width: int
-    from_height: int
 
 
 @lru_cache(maxsize=1)

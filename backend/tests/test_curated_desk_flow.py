@@ -163,12 +163,24 @@ def test_an_empty_desk_takes_one_contents_line_and_no_page() -> None:
     by_id = {item.item_id: item for item in pool}
     composed = compose(style=STYLE, plan=plan, facts=by_id)
     texts = _texts(composed)
+    # §14.7 (owner, 18 November; pinned by test_curated_contents_desks): the contents
+    # indexes the active day — an empty desk prints no row and no page, and the quiet
+    # desks share one line built from their `no_new_items` reasons. A desk the style
+    # mutes when quiet (`mute_when_quiet` in desks.json) is not named even there.
+    contents = [
+        text for page in composed.pages if page.role == "contents" for text in texts_of(page)
+    ]
+    muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
     for desk in empty:
         number = [one.desk_id for one in plan.desks].index(desk.desk_id) + 1
         assert not [text for text in texts if text.startswith(f"Desk {number} · ")], desk.name
-        assert any(desk.name in text for text in texts), f"{desk.name} keeps its line"
-    quiet = [text for text in texts if "nothing new today" in text.lower()]
-    assert len(quiet) <= len(empty), "an empty section prints one quiet line, or none when full"
+        assert not [page for page in composed.pages if page.desk == desk.desk_id], desk.name
+        if desk.desk_id in muted:
+            assert not any(desk.name in text for text in contents), desk.name
+        else:
+            assert any(desk.name in text for text in contents), f"{desk.name} keeps its line"
+    quiet = [text for text in contents if "quiet today" in text.lower()]
+    assert len(quiet) <= 1, "the quiet desks share one line, or none when full"
 
 
 def test_a_plan_without_desks_builds_the_legacy_sections() -> None:

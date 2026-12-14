@@ -53,7 +53,7 @@ class PictureScopeRepo(BaseRepository):
             text(
                 "SELECT v.payload FROM item_versions v JOIN items i ON i.id = v.item_id"
                 " WHERE i.id = :item AND i.user_id = :user_id"
-                " ORDER BY v.fetched_at DESC NULLS LAST, v.id DESC"
+                " ORDER BY v.revision DESC"
             ),
             {"item": item_id, "user_id": self.user_id},
         )

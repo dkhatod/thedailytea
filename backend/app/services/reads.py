@@ -20,9 +20,17 @@ async def list_reads(
 
 
 async def mark_read(
-    session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    edition_id: uuid.UUID,
+    item_id: uuid.UUID,
+    generation: int | None = None,
+    paper_generation: int | None = None,
 ) -> bool:
-    return await ReadRepository(session, user_id=user_id).mark(edition_id, item_id)
+    return await ReadRepository(session, user_id=user_id).mark(
+        edition_id, item_id, generation=generation, paper_generation=paper_generation
+    )
 
 
 async def mark_unread(
@@ -42,6 +50,8 @@ async def record_act(
     passed: bool = False,
     depth_bp: int | None = None,
     dismissed: bool = False,
+    generation: int | None = None,
+    paper_generation: int | None = None,
 ) -> bool:
     """One act of the reader on one printed piece; False when it is not on their edition."""
     return await ReadRepository(session, user_id=user_id).record(
@@ -52,6 +62,8 @@ async def record_act(
         passed=passed,
         depth_bp=depth_bp,
         dismissed=dismissed,
+        generation=generation,
+        paper_generation=paper_generation,
     )
 
 

@@ -237,8 +237,7 @@ when magnified, a swipe pans across both pages before an outward swipe at the
 edge can turn the leaf. At fitted size, dragging the outer edge follows the
 finger and a deliberate horizontal swipe elsewhere completes one turn. Back and
 front of the leaf show the correct outgoing/incoming pages. Do not transplant
-a book demo's cover/leaf order unchanged; the throwaway
-The historical study `docs/mockups/reader/study-reader-gestures.html` illustrates a sliced double-sided
+a book demo's cover/leaf order unchanged; a throwaway gesture study illustrated a sliced double-sided
 curl, to be adapted for first spread A1–A2 and the odd final page. That study
 is not proof of the final motion or a required implementation technique.
 Respect `prefers-reduced-motion` and the saved reduced-motion preference: an immediate, readable page replacement remains available.
@@ -418,10 +417,9 @@ all persistence is scoped to the logged-in user.
 [ADR-0015](adr/0015-reader-rebuild.md) records the accepted reader preference contract. For persistence see [reader state](adr/0014-reader-state.md); for routes see [auth and API](auth-and-api.md). This design does not override the composer’s placement contract.
 
 Use `docs/mockups/reader/reader-lab.html` and
-`docs/mockups/reader/newspaper-2x2-zoom.html` for paper tone and shelf navigation;
-`docs/mockups/reader/study-reader-rebuild.html` is an **earlier** UI exploration and
-`docs/mockups/reader/study-reader-gestures.html` a **throwaway** gesture spike.
-Neither is the required **final mockup**. The integrated review mockup is
+`docs/mockups/reader/newspaper-2x2-zoom.html` for paper tone and shelf navigation.
+Earlier UI explorations and gesture spikes were deleted with the study mockups;
+none is the required **final mockup**. The integrated review mockup is
 `docs/mockups/reader/reader-rebuild-review.html`, approved by the owner on
 2026-10-19 (TASK-DK0032). It demonstrates: warm compact
 bar and scrollable page tabs; Newspaper shelf/focus snap and trackpad movement;

@@ -4,8 +4,9 @@ Read-only. Every statement filters by `user_id`. The caller has already
 resolved the paper through `ProfileRepository.get`, so another user's paper is
 `NotFoundError` before these run.
 
-Scheduled compose jobs are found by their dedupe key, `compose:{paper}:{slot}`
-(`app.services.jobs.enqueue`); `compose:{paper}:manual` is the reader's own
+Scheduled compose jobs are found by their dedupe key,
+`compose:{user}:{paper}:{slot}` (`app.services.jobs.dedupe_key`); the
+`manual` slot is the reader's own
 "Generate my paper" and is not a scheduled edition.
 """
 
@@ -16,6 +17,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core.job_keys import dedupe_key
 from app.core.paper_status import ComposeJob, LatestEdition
 from app.repositories.base import BaseRepository
 
@@ -35,8 +37,8 @@ class PaperStatusRepository(BaseRepository):
             ),
             {
                 "u": self.user_id,
-                "prefix": f"compose:{profile_id}:%",
-                "manual": f"compose:{profile_id}:manual",
+                "prefix": f"compose:{self.user_id}:{profile_id}:%",
+                "manual": dedupe_key("compose", self.user_id, profile_id, "manual"),
                 "now": now,
             },
         )

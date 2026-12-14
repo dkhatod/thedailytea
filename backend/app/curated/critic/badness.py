@@ -46,11 +46,16 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     # A picture without its headline is the owner's first real-morning complaint.
     "picture_binding": 40,
     "colour": 40,
+    # Owner ruling, 14 Dec 2026: a story shows two of its quotations large, and a page that
+    # shows a third reads as shouting. The same tier as a repeated name or a stray rule.
+    "quotes": 40,
     "hole": 30,
     "air": 30,
     "touch": 25,
     "picfill": 25,
     "slack": 20,
+    # A room past the paper's own floor is a gap the reader sees, not air.
+    "room": 30,
     "balance": 20,
     # A decimal minute or a masthead that leaves the ledger breaks the same promise.
     "minute": 100,

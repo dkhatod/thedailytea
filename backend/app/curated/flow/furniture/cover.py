@@ -24,13 +24,13 @@ from ..blocks import Part
 from ..desks import has_still
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key
-from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown
-from .cover_air import above_folio, quiet_air, to_the_foot
+from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown, cover_step
+from .cover_air import above_folio, glue_px, one_band, quiet_air, to_the_foot
+from .cover_blocks import lead_block, type_cast
 from .cover_cast import Cast
 from .cover_quiet import quiet_block
 from .cover_rundown import rundown_page
 from .covers import (
-    CoverLayout,
     covers_for,
     floor_family,
     lead_family,
@@ -40,27 +40,9 @@ from .head import PageBox, cover_box
 from .page import Owner, blank, own, render, stack, written
 from .words import cover_words, fact, lead_words, section_of
 
-#: The display steps a type-led cover tries, largest first. Style data names the blocks;
-#: a cover shape absent here is already set at display weight (the quiet fold) or carries a
-#: still. The fit keeps the first step whose lead, opening, plate and foot all stand.
-TYPE_LED_STEPS: Mapping[str, tuple[str, ...]] = {
-    "type-only": ("cover-lead-type-opening-big", "cover-lead-type-opening"),
-    "sections": ("cover-lead-type-sections", "cover-sections-compact"),
-}
-
 #: Re-exported for the consumer tests that learned these names from `cover`.
 RUNDOWN_FILL_ROWS = cover_rundown.RUNDOWN_FILL_ROWS
 breathe = cover_air.breathe
-
-
-def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
-    """The block a cover prints for this item: the kind's own when the style has one.
-
-    A video's credit carries no length, because its still's badge prints it (§8.0), so the
-    style names `<block>-video` and a style without it prints the plain block.
-    """
-    own_block = f"{block}-{item.kind}"
-    return own_block if own_block in style.blocks else block
 
 
 def cover_page(
@@ -128,21 +110,21 @@ def cover_page(
     if not honest_picture:
         # A refused still is not a smaller still: the front is a designed typographic event.
         lead = lead.model_copy(update={"picture": None})
+    #: A front this page *sets in type*: the family designs the lead as type (`picture: false` in
+    #: `covers.json`), and it is not the quiet fold, whose two stated fields are its whole
+    #: composition (`cover_quiet`). A picture family whose still this run cannot serve keeps the
+    #: pictured front's air: it is that design with its plate missing, not a type front.
+    type_front = not layout.picture and layout.name != "quiet"
     room = above_folio(box, style).height_px
-    # A type-only front opens on the lead's own paragraphs; the sections and briefing
-    # families keep their room for the lead's deck and the cast.
-    opening: list[Part] = (
-        cover_opening.compose(style, lead, cuts, frame)
-        if not honest_picture and layout.name == "type-only"
-        else []
-    )
     plate: list[Part] = []
     front: list[list[Part]] = [head]
     # One lead owns the front. The block comes from the chosen family's style row; the
-    # typographic families try their larger display step when the page can still hold it.
-    block = quiet_block(style, layout, frame) or _lead_block(style, layout, lead)
+    # *step* comes from that row's own type role, which states its fit ladder and line cap
+    # (`TypeSpec.sizes`), so the largest step this frame allows is data and the front sets the
+    # same words at the same size whether or not its picture printed.
+    block = quiet_block(style, layout, frame) or lead_block(style, layout, lead)
 
-    def body_of(block_name: str | None = None) -> list[Part]:
+    def body_of(block_name: str | None = None, sheet: Style | None = None) -> list[Part]:
         credit = {
             "creator": lead.creator.name,
             "source_name": lead.source_name or lead.creator.name,
@@ -166,7 +148,7 @@ def cover_page(
         if deck and (deck in title or title in deck):
             values["item.deck"] = ""
         return render(
-            style,
+            sheet or style,
             block_name or block,
             values,
             frame.content_px,
@@ -176,18 +158,6 @@ def cover_page(
         )
 
     body = body_of()
-    if not honest_picture and layout.name in TYPE_LED_STEPS:
-        steps = [name for name in TYPE_LED_STEPS[layout.name] if name in style.blocks]
-        extras = [band for band in (opening, plate) if band]
-        for candidate in steps:
-            trial = body_of(candidate)
-            if height_of(stack([*front, trial, *extras])) <= room:
-                block, body = candidate, trial
-                break
-        else:
-            if steps:
-                block = steps[-1]
-                body = body_of(block)
     # A title that needs more display lines than the style allows gives the room back
     # to its cast: the smaller step is still display type, not a demotion to a list.
     if not honest_picture:
@@ -210,7 +180,7 @@ def cover_page(
     if cast.rows:
         head_band = render(
             style,
-            "cover-cast-head",
+            type_cast(style, "cover-cast-head", type_front),
             {"cover.label": style.labels.get("cover.also_today", "Also today")},
             frame.content_px,
             cuts,
@@ -234,6 +204,7 @@ def cover_page(
                 if frame.frame_id == "phone"
                 else "cover-cast-row-picture"
             )
+        row_block = type_cast(style, row_block, type_front)
         trial = render(
             style,
             row_block,
@@ -280,6 +251,56 @@ def cover_page(
             code="fit.cover_lead_cut",
             params={"frame": frame.frame_id, "display": "row"},
         )
+
+    # A type front opens on the lead's own words: its stated deck prints in the block's deck
+    # line, and when it states none its first whole paragraphs are the standfirst (printed rule
+    # 10 asks a standfirst to say something the headline and the first paragraph do not, and a
+    # lead whose summary is its own title has nothing else to offer). How many paragraphs is the
+    # page's answer, not a constant: the front keeps the largest run its room still holds, so a
+    # front with a deep cast prints two and a front with a short one prints six (ADR-0121: the
+    # material offers, the layout asks). The one band is reserved before the words are asked for,
+    # so a front with a body spends its room on the story and still breathes once. Before this,
+    # only the `type-only` family composed it, so a `sections` day - the common one - printed a
+    # headline and nothing under it.
+    # The page reserves its own gaps before it asks for words: one band under the masthead and one
+    # `glue_px` step between each pair of bands below it. A cover that reserves neither prints a
+    # standfirst that runs into "Also today" (measured on the first draft of this rule). The count
+    # is taken from the stack the trial would print, not from a guess at it: a block is not a band.
+    # Two heights, and the difference between them is the rule: `air` is what the page needs with
+    # its band and its stated steps paid for, `bare` is the same page with no air at all. A short
+    # front spends its air before it spends its story, never the other way round.
+    def air(trial: list[Part], sheet: list[Part]) -> int:
+        return cover_step.reserved(stack([*front, sheet, trial, *lines, tail]), head, style)
+
+    def bare(trial: list[Part], sheet: list[Part]) -> int:
+        return height_of(stack([*front, sheet, trial, *lines, tail]))
+
+    def room_for(trial: list[Part]) -> int:
+        return air(trial, body)
+
+    opening: list[Part] = []
+    if type_front:
+        opening = cover_opening.compose(
+            style, lead, cuts, frame, fits=lambda trial: room_for(trial) <= room
+        )
+        if not opening:
+            # A front too short for its own air prints the story with less air, not a smaller
+            # story: the band and the steps are the first things a full front gives up.
+            opening = cover_opening.compose(
+                style, lead, cuts, frame, fits=lambda trial: bare(trial, body) <= room
+            )
+        # The display step is the largest rung of the block's own ladder that leaves the page
+        # standing *with* the lead's opening: a headline may not spend the room the story needs
+        # (the type cover's promise, `test_a_type_lead_opens_with_the_story_its_own_facts_carry`;
+        # measured on `fullstory-2026-11-16`, whose 46 px rung refused the lead its own words).
+        if opening:
+            body = cover_step.largest_rung(
+                style,
+                block,
+                body_of,
+                opening,
+                lambda trial, opening: air(opening, trial) <= room or bare(opening, trial) <= room,
+            )
     extra: list[list[Part]] = [band for band in (opening, plate) if band]
     fixed: list[list[Part]] = [*front, body, *extra, pairing]
     # The opening and the plate are the type cover's chosen air, but they are not more
@@ -313,12 +334,40 @@ def cover_page(
         # A quiet cover's air is NAMED air: at most two stated fields (after the masthead
         # and above the closing furniture), each no deeper than a quarter of the page. The
         # spare is never spread evenly between every part, which read as loose, not quiet.
+        band = 0
         closing = len(more) + (len(tail) if keep_end else 0)
         parts, short = quiet_air(parts, len(head), closing, room, frame)
         if short > 0 and finding is None:
             finding = Reason(kind="limit", code="fit.cover_short", params={"spare_px": short})
-    else:
+    elif honest_picture:
+        # A pictured front's parts may each take a breath: the picture is the mass, and the
+        # air around it is the composition.
         parts = to_the_foot(parts, room)
+        band = 0
+    else:
+        # A type front has no mass to hold the eye, so its air is a single band between the
+        # masthead and the lead; spread over eleven gaps it read as floating lines, not a front.
+        parts, band = one_band(parts, head, room, glue_px(style))
+    # The colophon says how this front was designed, in the numbers a reader can check: the step it
+    # set the lead at, the one band it breathed in (and how deep), and whether anything stands under
+    # the headline. One reason per type front, naming the family it was drawn as.
+    if findings is not None and type_front:
+        standfirst = bool(opening) or any(part.role == "deck" and part.lines for part in body)
+        findings.append(
+            Reason(
+                kind="layout",
+                code="layout.cover.type_led",
+                params={
+                    "family": layout.name,
+                    "step": int(
+                        max((part.size_px or 0 for part in body if part.role == "title"), default=0)
+                    ),
+                    "bands": 1 if band else 0,
+                    "band_px": band,
+                    "deck": "summary" if standfirst else "none",
+                },
+            )
+        )
     # A cast picture and its headline carry the same item id and group, so the critic can
     # prove the still belongs to the story it sits beside. No dev index or why-line survives.
     kept_owners: list[Owner] = [owner for band in line_owners[: len(kept)] for owner in band]
@@ -359,13 +408,6 @@ def cover_page(
         },
         finding=finding,
     )
-
-
-def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
-    """The style block that prints the lead, from the layout and, else, from the item's kind."""
-    if layout.lead_block in style.blocks:
-        return layout.lead_block
-    return _for_kind(style, "cover-lead", lead)
 
 
 def _desk_front(

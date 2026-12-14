@@ -1,0 +1,272 @@
+"""Citations in the docs and the scripts name code that still exists there.
+
+A split moved the clears out of `reads.py` and the edition writes out of `editions.py`; the docs
+and one provenance string kept pointing at the old file and the old lines, so a reader following
+evidence landed on `cuts_for` where the table promised `compose`. Nothing measured it, because a
+wrong line number is still a valid Markdown link.
+
+The sweep reads every citation in `docs/` and in the scripts and checks three cheap facts, with no
+Python parse:
+
+* **the file** — `path.py` resolves to exactly one file, trying the source roots a doc writes from
+  (`flow/pour.py` means `backend/app/curated/flow/pour.py`) and then a bare-name lookup, so
+  `reads.py` naming four files is a finding rather than a coin toss;
+* **the range** — a cited line range exists in that file;
+* **the symbol** — in the durable form `path.py::symbol`, the symbol appears in the file. This is
+  the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not.
+
+Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
+survives only the first two checks, so a moved function inside a surviving file passes it — say
+what you mean, not where you saw it. The Makefile is cited the same way, as a target you can type:
+`Makefile::verify-fast`. `Makefile:3` read as `verify-fast` for months while line 3 was a setup
+recipe, so a line there is a finding named `fragile`.
+
+    uv run python scripts/check_doc_citations.py
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
+    sys.path.insert(0, str(SCRIPTS))
+
+import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+
+#: Where a doc may write a path from. A doc names the module, not the repository's folders:
+#: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
+SOURCES = (
+    "backend/app/curated/",
+    "backend/app/",
+    "backend/",
+    "scripts/",
+    "harness/",
+    "frontend/src/",
+)
+
+IGNORED = {
+    ".git",
+    ".node_modules",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    "htmlcov",
+    "dist",
+    "build",
+}
+
+#: A test's fixture strings are inputs, not citations: the sweep skips a directory named `tests`.
+TEST_DIR = "tests"
+
+DOC_SUFFIXES = (".md", ".html", ".txt")
+SCRIPT_SUFFIXES = (".py", ".md")
+
+CITATION = re.compile(
+    r"(?<![\w/])(?P<path>[A-Za-z0-9_][\w./-]*\.py)"
+    r"(?:::(?P<symbol>[A-Za-z_]\w*))?"
+    r"(?::(?P<start>\d+)(?:-(?P<end>\d+))?)?"
+    r"(?![\w])"
+)
+
+#: `Makefile::verify-fast` is a name you can type, so it is checkable; `Makefile:3` is a line, and
+#: that one read as `verify-fast` for months while line 3 was a setup recipe — so a line number is
+#: a finding named `fragile`. The `(?![:\w])` refuses the sabotage catalogue's guard strings
+#: (`Makefile::TARGET::command`), which name a variable and a command, not a target.
+MAKEFILE = re.compile(
+    r"(?<![\w/])Makefile(?:::(?P<target>[A-Za-z0-9_.-]+)(?![:\w])|:(?P<line>\d+)(?!\w))"
+)
+
+
+def _targets(root: Path) -> set[str] | None:
+    """Every name `make` accepts here, or None without a readable Makefile.
+
+    The parser is `scripts/explain_targets.makefile_targets`, the one owner of what a target is,
+    so this sweep and `make explain` cannot disagree about which names exist. None is not
+    `set()`: a tree with no Makefile is not a tree whose targets are all missing.
+    """
+    try:
+        text = (root / "Makefile").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return set(explain_targets.makefile_targets(text))
+
+
+#: Citations of code that was deliberately deleted, or never written. Keyed by the doc and the
+#: citation as written, so moving a line does not silently renew the licence.
+#:
+#: `harness-local/` is gitignored (a lane's work notes are never committed), so a citation into
+#: it names a probe no clone holds. Licensed by name rather than skipped by prefix: a new one is
+#: still a finding, and the sweep stays green in a checkout that has no private tree - which is
+#: what lets `make sabotage` run in the nightly's detached worktree at all.
+HISTORICAL: dict[tuple[str, str], str] = {
+    (
+        "docs/adr/0088-amendment-12-what-the-paper-printed.md",
+        "harness-local/agent-workflow/evidence/merge/probe_truth_minutes.py:48",
+    ): "a lane's private counting probe in the gitignored evidence tree",
+    (
+        "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
+        "harness-local/agent-workflow/evidence/anilist-art/render-round7.py:66-99",
+    ): "a lane's private render probe in the gitignored evidence tree",
+    (
+        "docs/composition-engine-gaps.md",
+        "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
+    ): "the test was deleted as stale in bcba7ef7; the row records the gap it found",
+    (
+        "docs/composition-engine-gaps.md",
+        "backend/tests/test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
+    ): "the test was deleted as stale in bcba7ef7; the row records the gap it found",
+    (
+        "docs/adr/0100-sections-are-records.md",
+        "backend/tests/test_curated_desk_records.py::test_the_six_default_records_reproduce_every_corpus_day",
+    ): "named when ADR-0100 was accepted (4345e897) and never written; the claim needs its test",
+}
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One citation whose target is not there."""
+
+    doc: str
+    line: int
+    cited: str
+    problem: str
+
+
+def _python_index(root: Path) -> dict[str, list[Path]]:
+    index: dict[str, list[Path]] = {}
+    for path in root.rglob("*.py"):
+        if IGNORED & set(path.parts):
+            continue
+        index.setdefault(path.name, []).append(path.relative_to(root))
+    return index
+
+
+def _documents(root: Path) -> list[Path]:
+    found: list[Path] = []
+    for folder, suffixes in ((root / "docs", DOC_SUFFIXES), (root / "scripts", SCRIPT_SUFFIXES)):
+        for path in sorted(folder.rglob("*")):
+            if path.suffix not in suffixes or not path.is_file():
+                continue
+            if IGNORED & set(path.parts) or TEST_DIR in path.relative_to(root).parts:
+                continue
+            if path.resolve() == Path(__file__).resolve():
+                continue  # this file states the citations it licenses: they are its input
+            found.append(path)
+    return found
+
+
+def _resolve(root: Path, index: dict[str, list[Path]], cited: str) -> tuple[Path | None, str]:
+    direct = root / cited
+    if direct.is_file():
+        return direct, ""
+    for source in SOURCES:
+        written = root / source / cited
+        if written.is_file():
+            return written, ""
+    named = index.get(Path(cited).name, [])
+    if not named:
+        return None, "missing file"
+    if len(named) > 1:
+        return None, "ambiguous file"
+    return root / named[0], ""
+
+
+def _defines(text: str, symbol: str) -> bool:
+    """Is the symbol *there*, or only talked about?
+
+    A file that mentions `forget` in prose while the method lives next door is exactly the split
+    this sweep is for, so the name has to sit where code puts a name: after `def`/`class`/`type`,
+    or at the start of a line as a constant, a re-export (`MAX as MAX`) or an alias.
+    """
+    name = re.escape(symbol.split(".")[-1])
+    return bool(
+        re.search(rf"(?m)^\s*(?:async\s+)?(?:def|class|type)\s+{name}\b", text)
+        or re.search(rf"(?m)^\s*{name}\b", text)
+    )
+
+
+def _walk(root: Path) -> Iterator[tuple[Path, int, re.Match[str]]]:
+    """Every citation the sweep reads: the doc, its line number, and the match."""
+    for doc in _documents(root):
+        text = doc.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            for match in CITATION.finditer(line):
+                if match.group("symbol") or match.group("start"):
+                    yield doc, number, match
+            for match in MAKEFILE.finditer(line):
+                yield doc, number, match
+
+
+def _check(
+    root: Path, index: dict[str, list[Path]], doc: Path, number: int, match: re.Match[str]
+) -> Finding | None:
+    """What is wrong with one citation, or nothing."""
+    cited = match.group(0)
+    if (doc.relative_to(root).as_posix(), cited) in HISTORICAL:
+        return None
+    if match.re is MAKEFILE:
+        return _check_makefile(root, doc, number, match)
+    path, problem = _resolve(root, index, match.group("path"))
+    where = (str(doc.relative_to(root)), number, cited)
+    if path is None:
+        return Finding(*where, problem)
+    text = path.read_text(encoding="utf-8", errors="replace")
+    start = match.group("start")
+    end = match.group("end") or start
+    if start and (int(end) > len(text.splitlines()) or int(end) < int(start)):
+        return Finding(*where, "range past the file")
+    symbol = match.group("symbol")
+    if symbol and not _defines(text, symbol):
+        return Finding(*where, "no such symbol")
+    return None
+
+
+def _check_makefile(root: Path, doc: Path, number: int, match: re.Match[str]) -> Finding | None:
+    """A target citation must name a target; a line citation is fragile and says so."""
+    where = (str(doc.relative_to(root)), number, match.group(0))
+    if match.group("line"):
+        return Finding(*where, "fragile: cite the target (`Makefile::verify-fast`), not a line")
+    targets = _targets(root)
+    if targets is None:
+        return Finding(*where, "this tree has no readable Makefile")
+    return None if match.group("target") in targets else Finding(*where, "no such target")
+
+
+def seen(root: Path = ROOT) -> int:
+    """How many citations the sweep read. A collector that sees nothing is green forever."""
+    return sum(1 for _ in _walk(root))
+
+
+def scan(root: Path = ROOT) -> list[Finding]:
+    """Every citation in the docs and the scripts whose target is not there."""
+    index = _python_index(root)
+    found = (_check(root, index, doc, number, match) for doc, number, match in _walk(root))
+    return [one for one in found if one is not None]
+
+
+def format(findings: list[Finding]) -> list[str]:
+    """The triage table: one line per citation, the problem last so it scans."""
+    return [f"{one.doc}:{one.line}  {one.cited}  — {one.problem}" for one in findings]
+
+
+def main() -> int:
+    findings = scan()
+    if not findings:
+        print("doc citations: every pointer names code that is there")
+        return 0
+    print("\n".join(format(findings)))
+    print(
+        f"\n{len(findings)} citations name code that is not there. "
+        "Write the file and the symbol, or `Makefile::target`."
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

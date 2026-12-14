@@ -123,6 +123,16 @@ PRODUCT_RULES: dict[str, str] = {
         "ADR-0088 amendment 17: a plan may not claim more detail than a picture's pixels hold. "
         "The critic reads the scale fact on the plan, never the drawing or a source fetch."
     ),
+    "quotes": (
+        "Owner ruling, 14 December 2026: a story shows two of its own quotations large and the "
+        "rest in the reading measure. The knob is the style's `quotes_displayed`, so a page that "
+        "shows more is a page that disobeyed its own paper."
+    ),
+    "room": (
+        "Page kit §7.5 and the style's own `pour.max_trailing_slack_px`: a room past the floor "
+        "is a gap the reader sees, not air, so a page that leaves one owes an account. The pour "
+        "already reads the number; no rule asked it until this one."
+    ),
     "picture_binding": (
         "THE-PAINTING §Reading: a picture prints inside its story's block or not at all. "
         "A desk cell's picture and its own headline must share a group on the page."

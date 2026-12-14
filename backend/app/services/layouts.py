@@ -26,8 +26,7 @@ from typing import Any
 from app.composition.arrange import HEIGHTS
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
-from app.composition.page_bounds import EDITION_PAGES_MAX
-from app.composition.pin import PinShapeError, read_pin
+from app.composition.page_bounds import edition_pages_max
 from app.composition.pipeline import window_delta
 from app.composition.sheet import (
     MARGIN_MAX_MM,
@@ -43,7 +42,7 @@ from app.rankers import RANKERS
 
 # --- The vocabulary the composer reads -------------------------------------
 
-LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections", "overflow", "pin"})
+LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections", "overflow"})
 # What a section does when it runs past its page allowance (ADR-0047). Absent
 # means "strict", so a paper saved before the key existed keeps its shape:
 # `continue` prints the extra items at the back of the paper instead of cutting
@@ -170,6 +169,7 @@ def validate_layout(layout: object) -> None:
     if not isinstance(layout, Mapping):
         raise InvalidLayoutError([{"field": "layout", "code": "type"}])
 
+    _nul_strings(layout, "", errors)
     _keys(layout, LAYOUT_KEYS, "", errors)
     if layout.get("schema") != LAYOUT_SCHEMA:
         errors.append({"field": "schema", "code": "bad_value"})
@@ -177,12 +177,11 @@ def validate_layout(layout: object) -> None:
     _type_spec(layout.get("type"), errors)
     if "overflow" in layout and layout.get("overflow") not in OVERFLOW_VALUES:
         errors.append({"field": "overflow", "code": "bad_value"})
-    _pin(layout.get("pin"), errors)
 
     sections = layout.get("sections")
     if not isinstance(sections, Sequence) or isinstance(sections, (str, bytes)):
         errors.append({"field": "sections", "code": "required"})
-        raise InvalidLayoutError(errors)
+        raise InvalidLayoutError(_without_duplicates(errors))
     if not sections:
         errors.append({"field": "sections", "code": "required"})
 
@@ -206,11 +205,50 @@ def validate_layout(layout: object) -> None:
         _text(section.get("empty"), f"{field}.empty", EMPTY_MAX, errors, required=False)
         _blocks(section.get("blocks"), field, errors, later=_later_keys(sections, index))
 
-    if fixed_pages > EDITION_PAGES_MAX:
+    if fixed_pages > edition_pages_max():
         errors.append({"field": "sections", "code": "out_of_range"})
 
     if errors:
-        raise InvalidLayoutError(errors)
+        raise InvalidLayoutError(_without_duplicates(errors))
+
+
+def _without_duplicates(errors: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Drop an exact `{field, code}` repeated once the NUL scan and a field
+    rule have both reported the same fault (e.g. a closed-set value carrying
+    a NUL is `bad_value` to both). Order is kept."""
+    seen: set[tuple[str, str]] = set()
+    unique: list[dict[str, str]] = []
+    for error in errors:
+        pair = (error["field"], error["code"])
+        if pair not in seen:
+            seen.add(pair)
+            unique.append(error)
+    return unique
+
+
+def _nul_strings(value: object, field: str, errors: list[dict[str, str]]) -> None:
+    """Refuse a NUL byte in any string in the document, keys included.
+
+    Postgres text/jsonb cannot store NUL (`\\u0000` cannot be converted to
+    text), and a validated layout is stored verbatim — legacy `span`/`style`
+    values included, which no field rule reads. One whole-document scan
+    reports each `bad_value` at its field instead of letting it reach the
+    insert as a 500; the value itself is never reported.
+    """
+    if isinstance(value, str):
+        if "\x00" in value:
+            errors.append({"field": field, "code": "bad_value"})
+        return
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            at = f"{field}.{key}" if field else str(key)
+            if isinstance(key, str) and "\x00" in key:
+                errors.append({"field": at, "code": "bad_value"})
+            _nul_strings(item, at, errors)
+        return
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        for index, item in enumerate(value):
+            _nul_strings(item, f"{field}[{index}]", errors)
 
 
 def _keys(
@@ -270,7 +308,7 @@ def _pages(value: object, field: str, last: bool, errors: list[dict[str, str]]) 
     if not isinstance(value, int) or isinstance(value, bool):
         errors.append({"field": field, "code": "type"})
         return 0
-    if value < PAGES_MIN or value > EDITION_PAGES_MAX:
+    if value < PAGES_MIN or value > edition_pages_max():
         errors.append({"field": field, "code": "out_of_range"})
         return 0
     return value
@@ -364,24 +402,6 @@ def _cap(value: object, field: str, errors: list[dict[str, str]]) -> None:
 def _flag(value: object, field: str, errors: list[dict[str, str]]) -> None:
     if value is not None and not isinstance(value, bool):
         errors.append({"field": field, "code": "type"})
-
-
-def _pin(value: object, errors: list[dict[str, str]]) -> None:
-    """One edition's exception (`TASK-DK0326`), checked by the reader that consumes it.
-
-    The shape is `composition.pin.read_pin`'s, not a second copy of it: a setting this validator
-    accepts is a pin the composer can honour, and one it refuses is a pin the composer would
-    have refused later, after the paper had already been planned.
-    """
-    if value is None:
-        return
-    try:
-        read_pin({"pin": value})
-    except PinShapeError as reason:
-        field = f"pin.{reason.key}" if reason.key else "pin"
-        errors.append({"field": field, "code": "bad_value", "detail": str(reason)})
-    except ValueError as reason:
-        errors.append({"field": "pin", "code": "bad_value", "detail": str(reason)})
 
 
 def _later_keys(sections: Sequence[object], index: int) -> frozenset[str]:

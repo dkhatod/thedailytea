@@ -13,6 +13,7 @@ import copy
 
 import pytest
 
+from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.core.papers import DEFAULT_LAYOUT, layout_preset
 from app.services.layouts import InvalidLayoutError, validate_layout, without_legacy_feed_keys
 
@@ -33,6 +34,29 @@ def _errors(layout: object) -> list[dict[str, str]]:
 def test_the_default_preset_is_valid() -> None:
     """The paper the engine ships must pass the editor's own gate."""
     validate_layout(DEFAULT_LAYOUT)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "field"),
+    [
+        (lambda layout: layout.update(name="The \x00Daily"), "name"),
+        (lambda layout: layout["sections"][0].update(title="Front \x00Page"), "sections[0].title"),
+        (lambda layout: layout["sections"][0].update(key="fr\x00ont"), "sections[0].key"),
+        (
+            lambda layout: layout["sections"][0].update(feed={"tags": ["ne\x00ws"]}),
+            "sections[0].feed.tags[0]",
+        ),
+        # `span`/`style` values are not read by the composer, so no field rule
+        # checks them; the NUL scan covers the whole document regardless.
+        (lambda layout: layout["sections"][0].update(span="wide\x00"), "sections[0].span"),
+    ],
+)
+def test_a_string_containing_a_nul_byte_is_refused_wherever_it_sits(mutate, field) -> None:
+    """Postgres text/jsonb cannot store NUL, so a layout carrying one must
+    be refused here (422) instead of failing the insert as a 500."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    mutate(layout)
+    assert _errors(layout) == [{"field": field, "code": "bad_value"}]
 
 
 def test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid() -> None:
@@ -107,7 +131,7 @@ def test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_
     assert _errors(clean) == [{"field": "sections[0].feed.colour", "code": "unknown_key"}]
 
 
-@pytest.mark.parametrize("pages", [0, -1, 25])
+@pytest.mark.parametrize("pages", [0, -1, EDITION_PAGES_MAX + 1])
 def test_a_section_page_budget_must_be_in_range(pages: object) -> None:
     assert _errors(_layout(pages=pages)) == [{"field": "sections[0].pages", "code": "out_of_range"}]
 
@@ -125,7 +149,7 @@ def test_only_the_last_section_may_be_dynamic() -> None:
 def test_the_fixed_page_budgets_may_not_promise_more_than_an_edition_prints() -> None:
     """`EDITION_PAGES_MAX` is a ceiling on the paper, not on one section."""
     layout = copy.deepcopy(DEFAULT_LAYOUT)
-    layout["sections"][0]["pages"] = 24
+    layout["sections"][0]["pages"] = EDITION_PAGES_MAX
     layout["sections"][1] = {
         "key": "latest",
         "title": "Latest",

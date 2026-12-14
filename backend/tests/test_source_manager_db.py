@@ -148,6 +148,11 @@ async def test_removing_a_source_keeps_past_editions_and_leaves_the_next_without
 ) -> None:
     paper, source_id = await _follow(api, users)
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
+    # A manual compose prints the pool as it stands (refreshing on every
+    # manual compose was measured away, 2026-12-02): fetch first, as the
+    # reader's Fetch-now button does, then generate.
+    fetched = await _fetch_now(api, database, web, plugins, source_id)
+    assert fetched.status_code == 200, fetched.text
     await _generate(api, database, web, plugins, paper)
     first = (await _editions(api, paper))[0]
     before = (await api.get(f"/v1/editions/{first['id']}")).json()

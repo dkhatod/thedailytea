@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
@@ -18,13 +17,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import Database
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.source_plugins import SourcePluginRepo
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -36,15 +34,6 @@ PLAN: dict[str, object] = {
     "frame_id": "a4",
     "pages": [],
 }
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
@@ -158,6 +147,55 @@ async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession
         profile_id=profile_id, since=NOW.replace(day=1)
     )
     assert stranger.featured == {} and stranger.opened == frozenset()
+
+
+async def test_opened_in_another_paper_is_not_this_papers_history(
+    session: AsyncSession,
+) -> None:
+    """Slice D: the same version printed in papers A and B, opened only in
+    B, is B's history — never A's. Featured (printed) is per paper too."""
+    user = await make_user(session)
+    paper_a, edition_a = await edition(session, user_id=user)
+    paper_b, edition_b = await edition(session, user_id=user)
+    source_id = await seed_source(session, user_id=user, alias="shared")
+    item_id, version_id = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="shared-1",
+        title="Shared piece",
+        url="https://example.test/shared",
+        published_at=NOW,
+    )
+    for edition_id in (edition_a, edition_b):
+        await EditionWriteRepo(session).add_items(
+            [
+                {
+                    "edition_id": edition_id,
+                    "user_id": user,
+                    "section_key": "read",
+                    "position": 0,
+                    "item_version_id": version_id,
+                    "display": {},
+                    "reasons": [{"kind": "limit", "code": "printed", "params": {}}],
+                }
+            ]
+        )
+    await session.execute(
+        text(
+            "INSERT INTO item_reads (user_id, edition_id, item_id, read_at)"
+            " VALUES (:u, :e, :i, :at)"
+        ),
+        {"u": user, "e": edition_b, "i": item_id, "at": NOW},
+    )
+    repo = CuratedHistoryRepo(session, user_id=user)
+    since = NOW.replace(day=1)
+    memory_a = await repo.read(profile_id=paper_a, since=since)
+    memory_b = await repo.read(profile_id=paper_b, since=since)
+    assert memory_a.featured == {str(item_id): NOW.date()}
+    assert memory_b.featured == {str(item_id): NOW.date()}
+    assert memory_a.opened == frozenset()
+    assert memory_b.opened == frozenset({str(item_id)})
 
 
 async def test_a_preview_does_not_become_feature_history(session: AsyncSession) -> None:

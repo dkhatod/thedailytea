@@ -1429,10 +1429,12 @@ def test_a_sections_cover_prints_each_pick_once(monkeypatch) -> None:
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     text = [line.text for one in page.primitives for line in one.lines]
+    # The pick's rung is the sheet's own list-row row (`row-title`), so the pin follows the page.
+    row_step = style.types["row-title"].size_px
     picks = [
         one
         for one in page.primitives
-        if one.type == "text" and one.group_id == "cover:cast" and (one.size_px or 0) == 24
+        if one.type == "text" and one.group_id == "cover:cast" and (one.size_px or 0) == row_step
     ]
     assert picks, "the sections cover prints no ranked picks"
     other = next(feature.item_id for feature in plan.features if feature.item_id != plan.lead)

@@ -78,22 +78,6 @@ def reading_minutes(ledger: Ledger | None, desk_id: str, fallback: float) -> flo
     return ledger.number(key).value if ledger is not None and key in ledger.numbers else fallback
 
 
-def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] | None:
-    """The page each desk starts on, or None when the plan has no desks.
-
-    A desk whose items print nowhere has no page, and the contents gives it its one line
-    instead (DK0382). The cover's index and the contents read this one mapping.
-    """
-    if not plan.desks:
-        return None
-    out: dict[str, int] = {}
-    for desk in plan.desks:
-        page = desk_page(desk, pages)
-        if page is not None:
-            out[desk.desk_id] = page
-    return out
-
-
 def desk_page(desk: DeskPlan, pages: Mapping[str, int]) -> int | None:
     """The page a desk starts on: the first page any of its items prints on.
 

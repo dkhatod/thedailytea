@@ -570,7 +570,7 @@ def test_the_editions_page_ceiling_says_why_the_tail_stopped(
 
     text = _long_story(13)
     thin = _story("Thin one", None)
-    monkeypatch.setattr(sheet, "EDITION_PAGES_MAX", 2)
+    monkeypatch.setattr(sheet, "edition_pages_max", lambda: 2)
     plan = solve(
         sections=[Section(key="front", pages=None, blocks=(Block(key="one", items=(text, thin)),))],
         geometry=PageGeometry(),

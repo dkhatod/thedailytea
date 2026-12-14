@@ -1,0 +1,4 @@
+# via: harness-local/agent-workflow/STUDIES.md
+# sha: 4900a321c
+# at: 2026-12-14
+4 rows known, 1 reproducible, 2 UNSCORABLE Partial

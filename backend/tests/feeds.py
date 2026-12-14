@@ -1,7 +1,8 @@
 """Shared helpers for tests that ingest feeds through the real stack.
 
 Only the network is faked: `FakeWeb` serves feed bodies through the fetch-layer guard,
-answers DNS with a public address, and `conftest.py` holds the fixtures."""
+answers DNS with a public address, and `fixtures_db.py`/`fixtures_app.py` hold
+the fixtures, imported by `conftest.py`."""
 
 from __future__ import annotations
 

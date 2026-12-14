@@ -348,6 +348,10 @@ def main(argv: list[str] | None = None) -> int:
             style_hash=style,
             cache_dir=scratch,
             desks=True,
+            # The warm directory the shooter serves from: a picture it holds no file for is absent
+            # material, and the page re-negotiates rather than printing a frame nobody can fill
+            # (ADR-0121 am.01). The count below still names every one of them.
+            picture_cache=Path(args.cache).expanduser().resolve(),
         )
     finally:
         if args.no_cache:

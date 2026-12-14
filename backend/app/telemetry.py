@@ -1,4 +1,11 @@
-"""Experimental local performance recorder, not yet wired into the worker.
+"""Local performance recorder: one store, two span kinds.
+
+`span` records a job pipeline stage (the worker); `http_span` records one HTTP
+request (the API). Both land as fixed-shape rows in the same private DuckDB
+file, so `observe ingest` copies them into the visibility lake and the canned
+reports answer "what is slow, and did this change make it worse?" from data.
+A request span answers what a reader feels: which route (template, never a raw
+path), how long it took, how many queries it needed, how many rows came back.
 
 Only fixed fields enter the store. The database owner answers fixed reports over
 an owner-only Unix socket; other processes never open the active DuckDB file.
@@ -33,6 +40,13 @@ _SOURCE_STAGES = frozenset({"source", "fetch", "store"})
 _ALLOWED = frozenset({"refresh", "pictures", "compose", "persist", "job"}) | _SOURCE_STAGES
 _OUTCOMES = frozenset({"ok", "partial", "skipped", "failed", "cancelled"})
 _QUEUE_SIZE = 2048
+# Request spans outnumber job stages by orders of magnitude; a bounded queue
+# plus `dropped` keeps a traffic spike from becoming unbounded memory.
+_PRODUCT_QUEUE_SIZE = 8192
+_PRODUCT_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+# A route template as FastAPI writes it. Anything else (a raw path with an id,
+# a client-chosen string) is refused: cardinality is a contract here.
+_ROUTE = re.compile(r"/[A-Za-z0-9_{}/.\-<>:]*")
 _MAX_BYTES = 64 * 1024 * 1024
 _SEGMENT_BYTES = 8 * 1024 * 1024
 _MIN_FREE_BYTES = 256 * 1024 * 1024
@@ -40,8 +54,28 @@ _RETENTION_SECONDS = 7 * 24 * 60 * 60
 _SAMPLE_INTERVAL_SECONDS = 2.0
 
 
+def _create_tables(conn: duckdb.DuckDBPyConnection) -> None:
+    """Create the fixed tables; called once per segment, including on rotation."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS spans "
+        "(job_id VARCHAR, stage VARCHAR, duration_ms BIGINT, outcome VARCHAR, "
+        "source_id VARCHAR, ended_unix_ms BIGINT)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS product_spans "
+        "(span_id VARCHAR, method VARCHAR, route VARCHAR, status INTEGER, "
+        "duration_ms DOUBLE, query_count BIGINT, rows_returned BIGINT, "
+        "response_bytes BIGINT, ended_unix_ms BIGINT, "
+        "PRIMARY KEY (span_id, ended_unix_ms))"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS resource_samples "
+        "(unix_ms BIGINT, rss_bytes BIGINT, cpu_percent DOUBLE, window_ms BIGINT)"
+    )
+
+
 class PerformanceRecorder:
-    """A best-effort recorder; errors and overload never escape to the worker."""
+    """A best-effort recorder; errors and overload never escape to the caller."""
 
     def __init__(self, directory: Path, *, worker_id: str) -> None:
         self.directory = directory
@@ -50,6 +84,9 @@ class PerformanceRecorder:
         self.socket_path = directory / f"{name}.sock"
         self._queue: queue.Queue[tuple[str, str, int, str, str | None, int]] = queue.Queue(
             _QUEUE_SIZE
+        )
+        self._product_queue: queue.Queue[tuple[str, str, str, int, float, int, int, int, int]] = (
+            queue.Queue(_PRODUCT_QUEUE_SIZE)
         )
         self._stop = threading.Event()
         self._ready = threading.Event()
@@ -100,6 +137,49 @@ class PerformanceRecorder:
         except queue.Full:
             self.dropped += 1
 
+    def http_span(
+        self,
+        *,
+        method: str,
+        route: str,
+        status: int,
+        duration_ms: float,
+        query_count: int,
+        rows_returned: int,
+        response_bytes: int,
+    ) -> None:
+        """Record one HTTP request; anything off the fixed shape is dropped.
+
+        The id is ours and random: it makes the row unique for the lake's
+        dedupe and carries nothing a client chose.
+        """
+        if (
+            method not in _PRODUCT_METHODS
+            or not isinstance(route, str)
+            or len(route) > 200
+            or _ROUTE.fullmatch(route) is None
+            or not isinstance(status, int)
+            or not 0 <= status <= 599
+        ):
+            self.dropped += 1
+            return
+        try:
+            self._product_queue.put_nowait(
+                (
+                    uuid.uuid4().hex,
+                    method,
+                    route,
+                    status,
+                    max(0.0, float(duration_ms)),
+                    max(0, int(query_count)),
+                    max(0, int(rows_returned)),
+                    max(0, int(response_bytes)),
+                    time.time_ns() // 1_000_000,
+                )
+            )
+        except queue.Full:
+            self.dropped += 1
+
     def close(self) -> None:
         self._stop.set()
         if self._thread:
@@ -134,15 +214,7 @@ class PerformanceRecorder:
             bound = True
             os.chmod(self.socket_path, 0o600)
             conn = duckdb.connect(str(self.database_path))
-            conn.execute(
-                "CREATE TABLE IF NOT EXISTS spans "
-                "(job_id VARCHAR, stage VARCHAR, duration_ms BIGINT, outcome VARCHAR, "
-                "source_id VARCHAR, ended_unix_ms BIGINT)"
-            )
-            conn.execute(
-                "CREATE TABLE IF NOT EXISTS resource_samples "
-                "(unix_ms BIGINT, rss_bytes BIGINT, cpu_percent DOUBLE, window_ms BIGINT)"
-            )
+            _create_tables(conn)
             server.listen(4)
             server.settimeout(0.1)
             self._ready.set()
@@ -177,7 +249,11 @@ class PerformanceRecorder:
                     size < _MAX_BYTES and shutil.disk_usage(self.directory).free >= _MIN_FREE_BYTES
                 )
 
-            while not self._stop.is_set() or not self._queue.empty():
+            while (
+                not self._stop.is_set()
+                or not self._queue.empty()
+                or not self._product_queue.empty()
+            ):
                 wrote = False
                 now = time.monotonic()
                 if now >= next_prune:
@@ -211,11 +287,25 @@ class PerformanceRecorder:
                         batch.append(self._queue.get_nowait())
                     except queue.Empty:
                         break
-                if batch:
+                product_batch = []
+                while len(product_batch) < 100:
+                    try:
+                        product_batch.append(self._product_queue.get_nowait())
+                    except queue.Empty:
+                        break
+                if batch or product_batch:
                     if not within_budget():
-                        self.dropped += len(batch)
+                        self.dropped += len(batch) + len(product_batch)
                     else:
-                        conn.executemany("INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)", batch)
+                        if batch:
+                            conn.executemany("INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)", batch)
+                        if product_batch:
+                            conn.executemany(
+                                "INSERT INTO product_spans (span_id, method, route, status,"
+                                " duration_ms, query_count, rows_returned, response_bytes,"
+                                " ended_unix_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                product_batch,
+                            )
                         wrote = True
                 if wrote:
                     segment_size = sum(
@@ -235,15 +325,7 @@ class PerformanceRecorder:
                         with maintenance_lock(self.directory):
                             lease = acquire_lease(self.directory, new_name)
                         conn = duckdb.connect(str(self.database_path))
-                        conn.execute(
-                            "CREATE TABLE spans (job_id VARCHAR, stage VARCHAR, "
-                            "duration_ms BIGINT, outcome VARCHAR, source_id VARCHAR, "
-                            "ended_unix_ms BIGINT)"
-                        )
-                        conn.execute(
-                            "CREATE TABLE resource_samples (unix_ms BIGINT, rss_bytes BIGINT, "
-                            "cpu_percent DOUBLE, window_ms BIGINT)"
-                        )
+                        _create_tables(conn)
                 try:
                     client, _ = server.accept()
                 except TimeoutError:
