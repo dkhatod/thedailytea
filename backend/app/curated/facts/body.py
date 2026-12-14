@@ -944,14 +944,10 @@ def _one_block(entry: object) -> BodyBlock | None:
                 )
             )
         header_raw = entry.get("header")
-        header = (
-            [prose(str(cell)) for cell in header_raw] if isinstance(header_raw, list) else []
-        )
+        header = [prose(str(cell)) for cell in header_raw] if isinstance(header_raw, list) else []
         caption_raw = entry.get("caption")
         caption = (
-            prose(caption_raw)
-            if isinstance(caption_raw, str) and caption_raw.strip()
-            else None
+            prose(caption_raw) if isinstance(caption_raw, str) and caption_raw.strip() else None
         )
         block = BodyBlock(kind=kind, header=header, rows=rows, caption=caption)
         words = block_words(kind, None, None, block.extra_word_texts())

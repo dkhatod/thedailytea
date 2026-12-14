@@ -252,9 +252,7 @@ def body_items(
             # a chunk height (header repeated). Never its words as prose.
             if items:
                 items.append(gap(before))
-            items.extend(
-                table_items(style, block, index, facts, cuts, measure_px, type_scale)
-            )
+            items.extend(table_items(style, block, index, facts, cuts, measure_px, type_scale))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that

@@ -40,7 +40,9 @@ type ItemKind = Literal[
 ]
 
 #: The kinds of body block a source can carry (design §11, page kit §5).
-type BlockKind = Literal["paragraph", "heading", "quote", "list", "image", "code", "divider", "table"]
+type BlockKind = Literal[
+    "paragraph", "heading", "quote", "list", "image", "code", "divider", "table"
+]
 
 #: The block kinds whose words a reader reads as prose. One definition, owned by the
 #: contracts, so the facts counter and the printed-atom counter cannot drift.

@@ -40,7 +40,15 @@ class Break(CuratedModel):
 def divider_block_problem(block: Any) -> str | None:
     """The reason a body block breaks the divider rule, or None when it keeps it."""
     if block.kind == "divider":
-        content = (block.text, block.items, block.by, block.level, block.picture, block.header, block.rows)
+        content = (
+            block.text,
+            block.items,
+            block.by,
+            block.level,
+            block.picture,
+            block.header,
+            block.rows,
+        )
         if any(value not in (None, "", []) for value in content):
             return "a divider carries no content"
     elif block.divider_copies is not None:

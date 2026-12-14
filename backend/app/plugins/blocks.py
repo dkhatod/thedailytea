@@ -375,7 +375,10 @@ class _BlockBuilder(HTMLParser):
             # Words after the last cell print as a final band row: counted
             # and drawn, never flattened into a paragraph.
             self._trows.append(
-                {"cells": [{"text": stray, "colspan": 1, "rowspan": 1, "header": False}], "foot": False}
+                {
+                    "cells": [{"text": stray, "colspan": 1, "rowspan": 1, "header": False}],
+                    "foot": False,
+                }
             )
             block = _table_block(self._trows, caption)
             if block is None:
@@ -665,6 +668,7 @@ def _table_block(raw_rows: list[dict[str, object]], caption: str) -> dict[str, o
         grids.append((grid, len(sources) == 1, sources))
     if width == 0:
         return None
+
     def is_band(entry: tuple[list[str], bool, list[dict[str, object]]]) -> bool:
         grid, single, sources = entry
         if width <= 1 or not single:
@@ -678,6 +682,7 @@ def _table_block(raw_rows: list[dict[str, object]], caption: str) -> dict[str, o
         # A lone all-bold cell over a wider table is a section band (the
         # Latent Space bands); a lone plain cell is a ragged row, padded.
         return bool(sources[0].get("bold"))
+
     header_at: int | None = None
     for at, entry in enumerate(grids):
         if is_band(entry):
