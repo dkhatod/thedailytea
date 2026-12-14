@@ -8,9 +8,9 @@ every target in one of them?*
 
 - **the catalogue** (`scripts/explain_gates.py`, read by `make explain`): every gate, with the
   decision it changes and the smallest fix. Tracked, and re-derived by `test_explain.py`.
-- **the kit** (`harness-local/agent-workflow/briefs/HEAD.md`): five question → command pairs, the
-  shelf a lane can actually hold. Gitignored by design, so this test skips that half in a fresh
-  clone and says so rather than passing quietly.
+- **the kit** (`docs/harness/HEAD.md`): five question → command pairs, the
+  shelf a lane can actually hold. Tracked since 14 Dec, so a fresh clone reads the same five
+  pairs a lane does.
 - **the declarations** (`scripts/explain_targets.py`): every other target, as an alias that
   composes gates or a non-gate whose line says what it does and why it decides nothing. The
   `catalogue-drift` lane classified all 27 that were only on the frozen list, so the list is now
@@ -41,7 +41,9 @@ import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
-KIT_DOC = REPO / "harness-local" / "agent-workflow" / "briefs" / "HEAD.md"
+#: Tracked since the standard moved (owner ruling, 14 Dec 2026): the kit is a page that ships now,
+#: and the old `harness-local/` path is a three-line pointer that would parse as zero pairs.
+KIT_DOC = REPO / "docs" / "harness" / "HEAD.md"
 
 
 # --- the three sources, each read by its own shape ---------------------------------------------
@@ -115,7 +117,7 @@ def test_the_kit_is_five_runnable_pairs() -> None:
     copies it at 2 a.m.
     """
     if not KIT_DOC.exists():
-        pytest.skip(f"{KIT_DOC.relative_to(REPO)} is gitignored: a fresh clone cannot see the kit")
+        pytest.skip(f"{KIT_DOC.relative_to(REPO)} is absent: nothing to read the kit from")
     pairs = _kit()
     assert len(pairs) == 5, f"the kit is five pairs, not {len(pairs)}: {pairs}"
     targets, questions = [target for _, target, _ in pairs], [question for question, _, _ in pairs]

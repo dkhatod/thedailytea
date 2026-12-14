@@ -247,7 +247,7 @@ def build(root: Path = ROOT, run: Runner | None = None) -> Page:
             ),
             Row(
                 "unscored channels",
-                "harness-local/agent-workflow/STUDIES.md",
+                "docs/harness/STUDIES.md",
                 (
                     report_facts.mttc(measure, root),
                     report_facts.s2_specificity(root),

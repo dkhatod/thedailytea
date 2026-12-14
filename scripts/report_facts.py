@@ -355,7 +355,7 @@ def s2_specificity(root: Path) -> Cell:
 def s4_discovery(root: Path) -> Cell:
     """No owner: S4's status is prose in STUDIES.md and nothing writes it as data. A finding."""
     return _captured(
-        root, "s4-discovery.txt", "harness-local/agent-workflow/STUDIES.md", lambda line: line
+        root, "s4-discovery.txt", "docs/harness/STUDIES.md", lambda line: line
     )
 
 
@@ -492,11 +492,11 @@ def _capture_studies(root: Path) -> dict[str, tuple[str, str]]:
         )
     except OSError:
         taken["s2-specificity.txt"] = ("no RESULT.md on this tree", "the study has no result file")
-    studies = root / "harness-local/agent-workflow/STUDIES.md"
+    studies = root / "docs/harness/STUDIES.md"
     try:
         said = studies.read_text(encoding="utf-8", errors="replace")
         taken["s4-discovery.txt"] = (
-            "harness-local/agent-workflow/STUDIES.md",
+            "docs/harness/STUDIES.md",
             next(
                 (
                     line.split("|")[3].strip().replace("**", "").replace("[[", "").replace("]]", "")
