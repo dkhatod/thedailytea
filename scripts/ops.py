@@ -642,10 +642,19 @@ def render(
         "## The three numbers that moved",
         "- " + " · ".join(three_numbers(by_key)),
         "",
-        "## The landing queue (measured, never merged)",
     ]
     queue_rows = [r for r in queue.facts.get("rows", []) if isinstance(r, dict)]
-    for row in queue_rows[:2]:
+    # Landable first: the morning question is "what can I land", and this page used to open with
+    # three branches that cannot. Ordering is a decision about the reader, not about the branch.
+    queue_rows.sort(key=lambda r: (r.get("verdict") != "LANDABLE", -int(r.get("ahead", 0))))
+    shown, rest = queue_rows[:2], max(0, len(queue_rows) - 2)
+    lines.append(
+        "## The landing queue (measured, never merged) — "
+        f"{queue.facts.get('landable', 0)} landable of "
+        f"{queue.facts.get('candidates', len(queue_rows))} ahead"
+        + (f", +{rest} more in `--json`" if rest else "")
+    )
+    for row in shown:
         # Cap the row: the third branch's git conflict dump ran to 800 characters and pushed the
         # owner's list off the page. The full text stays in `--json`, which is where a lander who
         # wants the conflict paths goes; the page keeps the decision.
@@ -655,8 +664,6 @@ def render(
         lines.append(
             f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, {why}"
         )
-    if len(queue_rows) > 2:
-        lines.append(f"- +{len(queue_rows) - 2} more in `make ops ARGS=--json`")
     lines += ["", "## What needs the owner"]
     escalations_ = escalations(by_key, queue, today)
     lines += [f"{i}. {row}" for i, row in enumerate(escalations_[:3], 1)]
