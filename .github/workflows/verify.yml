@@ -318,6 +318,61 @@ jobs:
           fi
           exit "$gate_rc"
 
+  # The five checks `make verify-static` and `make verify-docs` run that no job ran
+  # before this one. A blind review (evidence/blind-workflow/REVIEW.md §5) found a PR
+  # could be fully green while both targets were red on the same commit: `check_sizes`,
+  # the ceiling AGENTS.md calls non-negotiable, ran nowhere, and the repo's own merge
+  # question (`make verdict`) was not a CI check either.
+  #
+  # Cheapest first, so the likeliest break (a format slip) names itself in under a
+  # minute instead of queueing behind the 20-minute suite. Measured on 1084f1eaa, one
+  # run each: format 0.1 s, vulture @100 1.1 s, check_sizes 0.3 s, scrub 1.3 s,
+  # check_doc_citations 1.0 s -- 3.8 s of work, so the 5-minute ceiling is the install
+  # and the cold cache, not the checks. No Postgres service and no Node: every one of
+  # them reads the tree.
+  #
+  # Not here, and why (named holes, never a green):
+  #   scripts/tests -- red at 1084f1eaa: test_report.py's committed page records a
+  #     static-delta value the tool no longer prints ("committed 50 introduced", live
+  #     0). `make report` and one commit fix it; until then a job would red every PR
+  #     for a reason no PR caused.
+  #   scripts/edition_reel/tests -- test_page_shots.py's render does not finish within
+  #     25 s on a dev machine, so this lane could not vouch for it under a runner.
+  #   make verdict -- reads the visibility lake at this sha. A PR runner starts with no
+  #     lake, so it exits 2 UNKNOWN by design (ADR-0194); enforcing it needs the
+  #     backend job's uploaded lake downloaded here (`needs: backend`, artifact merge).
+  # harness/tests/test_verification_workflow.py keeps this list honest: a deleted or
+  # renamed step, or a second copy of a check, fails in the same commit.
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The formatter gate `verify-static` runs and the CI copy of ruff never did.
+      - name: Python formatter drift (ruff format --check)
+        run: uv run ruff format --check .
+      # @100 is the gate (statically provable dead code, false positives whitelisted by
+      # name). Nightly's @60 set-diff against backend/vulture_baseline.txt is the triage
+      # ratchet -- a different check that happens to share the command name.
+      - name: Dead code at 100% confidence (vulture)
+        run: uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+      # Repo-wide, never `--changed`: the PR gate must see the whole tree even when the
+      # change grew nothing (AGENTS.md: never raise a ceiling).
+      - name: File size budgets (check_sizes)
+        run: uv run python scripts/check_sizes.py
+      - name: PII scrub (harness scrub)
+        run: uv run harness/bin/harness.py scrub
+      - name: Doc citations resolve (check_doc_citations)
+        run: uv run python scripts/check_doc_citations.py
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -359,6 +414,7 @@ jobs:
       # still happen on red. A green Vitest run the observer could not vouch
       # for is therefore never mistakable for a green gate.
       - name: Vitest (observed)
+        id: frontend-vitest
         run: |
           ci_frontend_rc=0
           uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
@@ -405,17 +461,31 @@ jobs:
       # svelte-check) keeps the job red regardless of this step's exit code.
       - name: Test gate verdict (observed rc)
         if: always()
+        env:
+          # The measurement step's own outcome: a skipped step and a gate that read
+          # nothing are different failures. The backend gate learned this from run
+          # 49331920870 and its twin here did not (blind review §2.1), so a failed
+          # `npm ci` produced two annotations, both naming a cause that was not the
+          # cause. One measurement step, so one outcome to read.
+          VITEST_OUTCOME: ${{ steps.frontend-vitest.outcome }}
         run: |
           # Missing is not green: an unset rc means the observed step never reported a
           # verdict (skipped, renamed, partial re-run) and nothing measured the suite.
           gate_rc=$(printenv CI_FRONTEND_RC || true)
           case "$gate_rc" in
             ''|*[!0-9]*)
-              echo "::error title=visibility gate did not run::CI_FRONTEND_RC is unset or non-numeric ('${gate_rc}'), so this job cannot vouch for the frontend tests. A missing measurement is not a pass."
+              if [ "$VITEST_OUTCOME" = "skipped" ] || [ "$VITEST_OUTCOME" = "failure" ]; then
+                echo "::error title=frontend gate did not run::CI_FRONTEND_RC is unset because the 'Vitest (observed)' step was $VITEST_OUTCOME (a prior step failed and named the failure above); this gate did not fail, that step did."
+              else
+                echo "::error title=frontend gate did not run::CI_FRONTEND_RC is unset or non-numeric ('${gate_rc}'), so this job cannot vouch for the frontend tests. A missing measurement is not a pass."
+              fi
               gate_rc=2;;
           esac
-          if [ "$gate_rc" = "2" ]; then
-            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          # rc=2 has two meanings and only one of them is the observer's: claim
+          # "untrustworthy" only when the measurement step ran and said so. Before this
+          # line every failure upstream of Vitest was also called an observer fault.
+          if [ "$gate_rc" = "2" ] && [ "$VITEST_OUTCOME" = "success" ]; then
+            echo "::error title=frontend observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
           fi
           exit "$gate_rc"
 

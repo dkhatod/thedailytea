@@ -19,6 +19,11 @@
 # coverage lands in the same lake (PR runs collect nothing).
 #
 # A failure here is a report, not a merge gate. Nothing waits on it.
+#
+# No push trigger by design: `on:` is a schedule and a manual dispatch, and this file runs
+# nothing per commit. GitHub still lists sub-second `push` runs against this workflow (run
+# 49340597371: `createdAt == updatedAt`, zero jobs) and they read as breakage; they are not.
+# Read the scheduled run, or dispatch this one.
 name: nightly
 
 on:
