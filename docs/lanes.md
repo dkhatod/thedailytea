@@ -251,7 +251,11 @@ discover  scripts/verdict_answer.py
   tests   2 test file(s) of 672 test file(s) scanned (that name it; `make verdict` measures which ran) — …
   gate    0 check(s) in harness/harness.toml [seam_checks] (no domain/no tier doc trigger; no prefix in that table matches this path)
   near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make find TERM=<word>` lists them) — Verdict · scripts/verdict_answer.py (this file), …
+  next    make explain ARGS=<gate> — harness: what does the gate that owns this prove?
 ```
+
+`make fact` is on an unlanded branch, so on this base that claim prints one verb and not two: the
+line appears with the target, and not before (see the guard below).
 
 | answer | the source that owns it | what it cannot see |
 | --- | --- | --- |
@@ -273,6 +277,48 @@ block says `NOT MEASURED` rather than failing it.
 The block is also excluded from its own test census: `scripts/tests/test_claim_kit.py` names real
 files to measure them, so counting it would report every path it names as reached.
 
+### The verbs: up to three, chosen by what was claimed
+
+The four answers say what a claim *touches*; a lane still has to know which command answers it.
+The record is blunt about that gap (`harness-local/agent-workflow/ADOPTION.md`): the claim kit is
+run by **4 of 4** lanes, and `make find`, `make explain` and `make cost` were reported `not_known`
+**4, 3 and 4** times in 107 rows of 22 work logs (that audit is untracked, under
+`harness-local/agent-workflow/`) — presence was never the problem, **naming at the moment of need**
+is. So the same command ends with at most **three** verbs, one line each, each with the question it
+answers. Three is the ceiling because a wall of verbs is the failure mode, not the fix.
+
+| the paths claimed | the verbs, in this order | why |
+| --- | --- | --- |
+| `backend/` `frontend/` `plugins/` | `make verdict ARGS='--base <ref>'`, `make cost CMD=<command>` | a merge and a killed machine are the two mistakes that cannot be undone |
+| `scripts/` `harness/` | `make explain ARGS=<gate>`, `make fact ID=<id>` | which gate owns this file, and what was already ruled about it |
+| `docs/` or any `.md` | `make fact ID=<id>`, `make find TERM=<term>` | does the citation still hold, and has this page been written already |
+
+Three rules make it safe to read:
+
+- **A verb is printed only if this checkout's `Makefile` declares the target.** The hint is
+  measured against the source of truth (`claim_kit.targets`), never asserted: `make fact` lives on
+  an unlanded branch, so on a base without it a `.md` claim prints `make find` alone and the
+  `make fact` line appears by itself the day the target lands. A hint naming a missing target is
+  worse than no hint.
+- **Silence is legal.** A path matching no row — `alembic.ini`, `compose.yaml`, a `README` —
+  prints no line at all, rather than a guess. A `README` is the map these verbs would send the lane
+  to read, so naming them beside it says nothing.
+- **The order is the table's, not the shape of the claim.** Widening a claim changes *which* lines
+  appear, never the order they appear in, so a lane learns one order and stops re-reading.
+
+The mapping is data — `claim_kit.VERBS`, one row per class of path — and the printing is code, so a
+fourth class (or a verb landing) is a row and no new branch. `make lanes` prints the same lines
+whether the answers were measured or not: a broken index costs a `NOT MEASURED`, never the claim.
+
+    uv run python scripts/claim_kit.py --dry-run docs/lanes.md      # the lines a claim would print
+    uv run python scripts/claim_kit.py --dry-run --makefile /tmp/other/Makefile docs/x.md
+
+**What it cannot see.** The row a path falls in is decided by its **prefix or suffix alone**, so a
+path that lives in two worlds takes the first row it matches (`scripts/tests/test_x.py` is
+`scripts/`, not product). It knows nothing about what the lane intends to *do* with the file: a doc
+claimed only to fix a typo still gets the doc row. And it knows nothing about the target's health —
+`make cost` may have no receipts for the command you have in mind.
+
 ## What a claim cannot be
 
 A **sixth code path** is refused with exit 2 and nothing written — a `.md` may come along free, but
@@ -290,7 +336,7 @@ number is a design ceiling rather than a debt):
 | module | what it owns |
 | --- | --- |
 | `scripts/lanes.py` | the command line: parse, dispatch, and the contract in the docstring |
-| `scripts/lanes_claims.py` | claim · check · listing · release, what may be claimed, the four answers a claim prints |
+| `scripts/lanes_claims.py` | claim · check · listing · release, what may be claimed, the four answers and three verbs a claim prints |
 | `scripts/lanes_ledger.py` | resolution: where the ledger is, who the lanes are, reading a row, how old it is and whether it still holds |
 | `scripts/lanes_stale.py` | when a claim stops holding, in words (`clock`, `expiry`, `expiring`), and `prune`, the one command that forgets |
 | `scripts/lanes_content.py` | the bytes behind the names: `blobs`, `content changed`, `content gone` |

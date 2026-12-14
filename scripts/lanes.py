@@ -40,6 +40,11 @@ because two of two reinstated lanes never ran `make find` before designing. The
 answers come from `scripts/claim_kit.py`; a claim whose answers cannot be measured still
 succeeds and says `NOT MEASURED`.
 
+**And up to three verbs, which is the half the record says was missing.** A tool that arrives with
+the block is one a lane reads; a tool it must remember is one it never runs. So the same claim ends
+with the commands that fit what was claimed — at most three, one line each, and none of them a
+target this checkout's Makefile does not declare.
+
 **Where the ledger lives.** `$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes`
 of the clone this checkout belongs to: the same shared store `harness/bin/friction.py` uses
 for its inbox. Every linked worktree of a clone therefore reads and writes one ledger, and
