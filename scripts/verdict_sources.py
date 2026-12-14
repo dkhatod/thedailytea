@@ -27,10 +27,13 @@ STATIC_COMMAND = "uv run python scripts/static_delta.py --base {base}"
 SIZES_COMMAND = "uv run python scripts/check_sizes.py --changed {base} --base {base}"
 LAKE_COMMAND = 'uv run python harness/bin/observe sql "SELECT ... FROM runs JOIN git_snapshots"'
 
-#: `render()` in static_delta prints one header per check: the counts, not the names.
+#: `render()` in static_delta prints one header per check: the counts, then the tool's own exit
+#: note in parentheses (`(ruff check exit 1, base ruff check exit 1)`). The note is prose for a
+#: human reading the gate; this reader takes the counts and ignores it, because a parser that
+#: insists on the whole line goes blind the day the gate says one more true thing.
 STATIC_CHECK = re.compile(
     r"^(?P<check>ruff|format|pyrefly|sizes): (?P<introduced>\d+) introduced, "
-    r"(?P<preexisting>\d+) pre-existing, (?P<fixed>\d+) fixed$"
+    r"(?P<preexisting>\d+) pre-existing, (?P<fixed>\d+) fixed(?: \([^)]*\))?$"
 )
 #: A signature inside an INTRODUCED block: `path|CODE` for ruff and pyrefly, `path` alone
 #: for the two that name a file rather than a rule.

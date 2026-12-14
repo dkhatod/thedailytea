@@ -1590,7 +1590,7 @@
   "scripts/setup.py": 1168,
   "scripts/shape_sheet.py": 196,
   "scripts/showcase_png.py": 376,
-  "scripts/static_delta.py": 273,
+  "scripts/static_delta.py": 315,
   "scripts/tests/test_check_doc_citations.py": 126,
   "scripts/tests/test_check_sizes.py": 353,
   "scripts/tests/test_compose_overlay.py": 70,
@@ -1609,7 +1609,7 @@
   "scripts/tests/test_refetch_predating.py": 127,
   "scripts/tests/test_run_drills_watchdog.py": 220,
   "scripts/tests/test_sabotage.py": 250,
-  "scripts/tests/test_static_delta.py": 50,
+  "scripts/tests/test_static_delta.py": 158,
   "scripts/tests/test_verify_tally.py": 191,
   "scripts/verify_tally.py": 504
 }

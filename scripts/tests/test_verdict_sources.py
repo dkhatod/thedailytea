@@ -61,6 +61,31 @@ def test_static_delta_names_what_it_introduced_from_its_own_output() -> None:
     assert read.explained
 
 
+STATIC_WITH_EXIT_NOTE = """static_delta vs HEAD
+
+ruff: 0 introduced, 1 pre-existing, 0 fixed (ruff check exit 1, base ruff check exit 1)
+format: 1 introduced, 6 pre-existing, 0 fixed (ruff format exit 1, base ruff format exit 1)
+  INTRODUCED:
+    scripts/probe.py
+
+static_delta: FAIL - this tree introduces 1 static failure(s)
+"""
+
+
+def test_the_tool_exit_note_beside_a_count_does_not_blind_the_reader() -> None:
+    """`static_delta` names the tool's exit code on every header; the counts must still parse.
+
+    This reader required the header to end at `fixed`, so one more true sentence on that line
+    would have made every check read as zero -- the gate's own bug class, in its consumer
+    (14 Dec).
+    """
+    read = sources.read_static(STATIC_WITH_EXIT_NOTE, 1)
+
+    assert read.preexisting == 7  # 1 + 6, still attributed with the note present
+    assert [red.name for red in read.introduced] == ["scripts/probe.py"]
+    assert read.explained
+
+
 def test_a_static_delta_that_could_not_run_is_unexplained_not_clean() -> None:
     """Exit 2 is "cannot check out the base": no evidence, so nothing may read it as green."""
     read = sources.read_static("static_delta: cannot check out nope: fatal: invalid reference\n", 2)
