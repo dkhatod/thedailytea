@@ -34,6 +34,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
 - Split unrelated responsibilities before growing a module. About 700 Python
   lines or 1,900 per Svelte surface; `make check-sizes` enforces budgets. Never
   raise a ceiling or compress code to pass. Review coupling as well as correctness.
+  `check_sizes.py --write` records a **budget** (this file's current length, i.e. debt)
+  and is the documented path for intentional growth; the **700 ceiling** is the hard line and
+  moving it is what "never raise a ceiling" forbids.
 - A setting must change a perceptible outcome, have a good default and take
   one sentence to explain. Show automated decisions and why.
 - For hot paths, compare representative work before/after (queries per issue,
