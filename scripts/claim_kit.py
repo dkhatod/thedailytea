@@ -363,13 +363,14 @@ VERBS: tuple[Row, ...] = (
     ),
 )
 
-#: Verbs the mapping names that **this** base does not have. The line is dropped, never faked:
-#: `make fact` is on the unlanded `facts` branch (`ADOPTION.md` lists `facts` among the
-#: instruments with zero uses because no lane's base carries it), so today a `.md` claim prints
-#: `make find` alone, and the `make fact` line appears by itself the day the target lands.
-UNLANDED: dict[str, str] = {
-    "fact": "`make facts` is unlanded; the row prints nothing until the target exists",
-}
+#: Verbs the mapping names that **this** base does not have. The line is dropped, never faked.
+#: Empty at `330aa53fd`: `fact` was the only row and `c489c200b` (`feat(facts): make facts`)
+#: landed the target, so a `.md` claim now prints `make fact` **and** `make find`. The row went
+#: stale silently — the only thing that complained was the test written for it,
+#: `test_the_unlanded_list_only_holds_targets_this_tree_lacks`, which read the Makefile and named
+#: `fact`. Add a row only for a verb whose target is genuinely absent, and drop that row in the
+#: landing that adds the target.
+UNLANDED: dict[str, str] = {}
 
 #: Three at most. Past three a lane reads none of them, which is the state this replaces.
 MAX_NEXT = 3
