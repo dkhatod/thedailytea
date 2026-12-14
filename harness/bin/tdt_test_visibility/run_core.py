@@ -49,7 +49,7 @@ from .progress import note_kill
 from .progress import start as start_progress
 from .pytest_runner import selection_ids as pytest_selection_ids
 from .render_markdown import render_for_run
-from .runner_common import write_snapshot
+from .runner_common import run_line, write_snapshot
 from .summary import build_summary, with_staleness
 
 USAGE = (
@@ -543,7 +543,7 @@ def run_command(args: list[str]) -> int:
             run_path=run_path,
             native_path=native_path,
         )
-        print(f"{run_id} {summary['verdict']} {summary['wall_ms']}ms", flush=True)
+        print(run_line(run_id, summary, run_path), flush=True)
         if observer_code != 0 or summary["verdict"] != "green":
             message = (
                 f"child exited 0 but observation is {summary['verdict']}"

@@ -622,9 +622,10 @@ def test_green_run_prints_only_one_line_and_publishes_last_pointer(
 
     lines = result.stdout.splitlines()
     assert len(lines) == 1, lines
-    run_id, verdict, wall = lines[0].split()
+    run_id, verdict, wall = lines[0].split()[:3]
     assert verdict == "green"
     assert wall.endswith("ms") and wall[:-2].isdigit()
+    assert lines[0].endswith(" blobs: 0 recorded (clean tree)"), lines[0]
     assert result.stderr == "", result.stderr
     assert_last_pointer(
         stage_pointer(tmp_path, "compact-green"),
@@ -651,9 +652,10 @@ def test_red_run_stderr_is_compact_and_pointer_binds_summary(
 
     lines = result.stdout.splitlines()
     assert len(lines) == 1, lines
-    run_id, verdict, wall = lines[0].split()
+    run_id, verdict, wall = lines[0].split()[:3]
     assert verdict == "red"
     assert wall.endswith("ms")
+    assert " blobs: " in lines[0], lines[0]
 
     block = result.stderr.splitlines()
     assert len(block) <= 7, block
