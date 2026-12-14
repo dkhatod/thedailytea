@@ -720,6 +720,16 @@ def loop(
         facts: dict[str, object] = {}
         if step.key == "selftest":
             facts = selftest_facts(ran)
+            # The instrument's own printed count outranks its exit code, because a `2` ("could not
+            # vouch: dirty tree") can be reported *by a run that already judged 3 instruments red*.
+            # That is LAW-QUEUE 41 exactly -- a correct refusal masking another refusal -- and it
+            # made the halt unfireable: `make ops` on a dirty worktree saw `exit 2` here, called it
+            # NOT MEASURED, and spent 20 s producing numbers from a ruler it had been told was
+            # broken. Three reds is a red no matter which code carries it.
+            red = facts.get("reds")
+            if isinstance(red, int) and red > 0:
+                status = RED
+                detail = f"exit {ran.code} — {red} red(s): {ran.tail(2)}"
         elif step.key == "reds":
             facts = reds_facts(ran)
         elif step.key == "claims":

@@ -379,3 +379,29 @@ def test_target_absence_is_proved_against_head_not_the_working_tree() -> None:
     reason = ops.target_absent("flakes")
     assert "no `flakes:` recipe" in reason
     assert "git show HEAD:Makefile" in reason, "the claim carries the command that made it"
+
+
+def test_a_dirty_tree_exit_code_does_not_hide_three_red_instruments(
+    monkeypatch: pytest.MonkeyPatch, page_dir: Path
+) -> None:
+    """The bug this test was written for: `exit 2` carrying `3 red(s)` ran the whole night.
+
+    `selftest`'s legend says `1` = an instrument failed and `2` = it could not vouch. But a run can
+    exit 2 *after* judging instruments red (a dirty worktree with `--allow-dirty` still measures),
+    so classification by exit code alone called it NOT MEASURED and the hard stop never fired --
+    twenty seconds of numbers from a ruler the loop had been told was broken. LAW-QUEUE 41: a
+    correct refusal must not mask another refusal.
+    """
+    fake = full(
+        ("make selftest", ops.Ran(code=2, seconds=1.0, out="selftest: exit 1 — 3 red(s)\n"))
+    )
+    monkeypatch.setattr(ops, "run", fake)
+
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+
+    assert outcome.code == ops.EXIT_HARD, "three reds is a red whatever code carries it"
+    selftest = next(m for m in outcome.measures if m.key == "selftest")
+    assert selftest.status == ops.RED, "the printed count decides, not the exit code"
+    assert not fake.ran("make report"), "a broken ruler must not price the pages"
+    assert not fake.ran("make reds")
+    assert "`selftest` is red" in (page_dir / "2026-12-14.md").read_text()
