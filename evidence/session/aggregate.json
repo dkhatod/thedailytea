@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "scope": "me",
+  "sources": {
+    "receipts": {
+      "errored": 39,
+      "failed": 39,
+      "kills": 0,
+      "lanes_resolved": 1,
+      "lanes_unresolved": 84,
+      "pin": {
+        "bytes": 24157,
+        "sha256": "441c95273108f40e"
+      },
+      "runs": 85,
+      "seconds_measured": 85,
+      "seconds_p50": 2,
+      "status": "measured",
+      "tool_mix": {
+        "guarded-run": 85
+      },
+      "torn_lines": 0
+    },
+    "telemetry": {
+      "env": "TDT_TELEMETRY",
+      "path": "/Users/dkat/.local/state/tdt/telemetry.jsonl",
+      "reason": "no telemetry source installed",
+      "rows": null,
+      "sessions": null,
+      "status": "not_measured"
+    },
+    "worklogs": {
+      "dir": "/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/worklogs/lanes",
+      "lanes": 15,
+      "pin": {
+        "bytes": 152689,
+        "digest": "4772f1d9fd4a50b2",
+        "files": 15
+      },
+      "status": "measured"
+    }
+  },
+  "study": {
+    "dominant_skip": "not_needed",
+    "first_move": {
+      "re-derived": 12,
+      "routed": 3,
+      "unknown": 0
+    },
+    "lanes_with_sec10": 8,
+    "sentences": [
+      "Reached for first in 3 of 15 lanes whose first move is readable (20%), and 7 of 15 work logs never considered it at all.",
+      "Skipped inside lanes that did use it: 39 skip rows across 8 lanes, and every `not_known` names the page that failed to say so.",
+      "`not_needed` dominates at 20 of 39 rows, and that class is the fix: a correct choice -- the fix is to stop counting it as a miss."
+    ],
+    "silent_lanes": 7,
+    "silent_lanes_of_known": 295,
+    "skip_classes": {
+      "blocked": 2,
+      "not_known": 10,
+      "not_needed": 20,
+      "wrong_shape": 7
+    },
+    "skip_rows": 39,
+    "verbs": {
+      "cost": 18,
+      "evidence": 4,
+      "find": 15,
+      "lanes": 30,
+      "verdict": 18
+    },
+    "worklogs": 15
+  }
+}

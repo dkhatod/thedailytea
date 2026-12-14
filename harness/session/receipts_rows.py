@@ -32,6 +32,10 @@ from . import schema
 #: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
 TOOL = "guarded-run"
 
+#: A run the guard killed at its cap. `exit` rides on the row because `tool_ok: false` cannot tell a
+#: kill from a failing test, and a report that counts kills must not call a timeout an error.
+KILL_EXITS = (124, 137)
+
 
 @dataclass(slots=True)
 class Receipts:
@@ -43,9 +47,17 @@ class Receipts:
     bad: int = 0
 
 
+def _lane_from_branch(branch: object) -> str | None:
+    """`lane/<name>` is the registry's own spelling, so the branch is the second resolution step."""
+    if not isinstance(branch, str) or not branch.startswith("lane/"):
+        return None
+    name = branch.removeprefix("lane/").split("/")[0].strip()
+    return name or None
+
+
 def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, Any]:
     """One guarded run, expressed as one contract row."""
-    lane = receipt.get("lane") or None
+    lane = receipt.get("lane") or _lane_from_branch(receipt.get("branch"))
     missing = ["tokens", "turn"]
     if lane is None:
         missing.append("lane")
@@ -54,7 +66,10 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
         seconds = None
         missing.append("seconds")
     exit_code = receipt.get("exit")
-    tool_ok = None if not isinstance(exit_code, int) or isinstance(exit_code, bool) else exit_code == 0
+    killed = exit_code in KILL_EXITS
+    if killed:
+        missing.append("tool_ok")  # a killed run did not fail a test; it never got to run one
+    tool_ok = None if killed or not isinstance(exit_code, int) or isinstance(exit_code, bool) else exit_code == 0
     if tool_ok is None:
         missing.append("tool_ok")
     return {
@@ -76,6 +91,7 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
         "tool_ok": tool_ok,
         "lane": lane,
         "seconds": seconds,
+        "exit": exit_code,
         "missing": missing,
     }
 

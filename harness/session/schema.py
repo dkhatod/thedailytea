@@ -42,7 +42,7 @@ REQUIRED = ("schema", "source", "ts", "role", "missing")
 #: Keys whose null must be explained in `missing`. `turn` is here because a rows-per-turn harness
 #: and a rows-per-session one disagree about it, and that difference must be visible. `seconds` is
 #: the one optional measure: a guarded run has a duration and no turn number, a turn has neither.
-NULLABLE = ("tokens", "tool", "tool_ok", "lane", "turn", "seconds")
+NULLABLE = ("tokens", "tool", "tool_ok", "lane", "turn", "seconds", "exit")
 
 #: A token count a harness exposes but this file does not carry is named `tokens.<key>`: that is
 #: how `cache_write` absent on one harness stays visible instead of becoming a 0.
