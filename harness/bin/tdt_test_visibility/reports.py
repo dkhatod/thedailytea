@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import importlib
 import re
-from collections.abc import Collection
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -42,7 +41,22 @@ from typing import Any
 from .reports_sql import REPORTS, ReportSpec
 from .reports_sql._shared import DEFAULT_LIMITS, EMPTY_NOTES
 
-__all__ = ["REPORTS", "ReportSpec", "has_breach", "list_reports", "run_report", "run_sql"]
+# Reading a rendered page back lives in tablemd (one walk, two readers) and the
+# terminal scrubber in terminal (one ANSI pattern, the repo's). Re-exported
+# here because `reports` is where readers and the CLI already look for them.
+from .tablemd import has_breach, measured_rows
+from .terminal import scrub_control
+
+__all__ = [
+    "REPORTS",
+    "ReportSpec",
+    "has_breach",
+    "list_reports",
+    "measured_rows",
+    "run_report",
+    "run_sql",
+    "scrub_control",
+]
 
 MAX_ROWS = 200
 DEFAULT_LIMIT = 50
@@ -80,10 +94,13 @@ def _duck_connect(path: Any) -> Any:
     return duckdb.connect(str(path), read_only=True)
 
 
-def _connect() -> tuple[Any | None, bool]:
-    """Open a read-only lake connection; return ``(conn, owned)``.
+def _connect() -> tuple[Any | None, bool, str | None]:
+    """Open a read-only lake connection; return ``(conn, owned, path)``.
 
-    Never raises: ``(None, False)`` means no lake is available. Prefers
+    Never raises: ``(None, False, path)`` means no lake is available, with
+    ``path`` the file that was looked for (so the page can name it). The path
+    is a return value, not a module global: a reader must never have to guess
+    which file answered. Prefers
     ``lake.connect(...)``; falls back to opening ``lake_path()`` directly
     with DuckDB when the reports-level path was redirected (tests) or the
     lake module is absent but the file exists.
@@ -105,36 +122,37 @@ def _connect() -> tuple[Any | None, bool]:
         except Exception:
             chosen = None
     if chosen is not None and str(chosen) not in ("", ":memory:") and not Path(chosen).exists():
-        return None, False  # missing lake file -> "no lake data yet"
+        return None, False, str(chosen)  # missing lake file -> "no lake data yet"
     if lake is not None:
         theirs: Any = None
         try:
             theirs = lake.lake_path()
         except Exception:
             theirs = None
+        named = str(mine or theirs or ":memory:")
         if mine is not None and theirs is not None and Path(mine) != Path(theirs):
             try:
-                return _duck_connect(mine), True
+                return _duck_connect(mine), True, str(mine)
             except Exception:
-                return None, False
+                return None, False, str(mine)
         for args, kwargs in (
             ((), {"read_only": True}),
             ((True,), {}),
             ((), {}),
         ):
             try:
-                return lake.connect(*args, **kwargs), True
+                return lake.connect(*args, **kwargs), True, named
             except TypeError:
                 continue
             except Exception:
-                return None, False
-        return None, False
+                return None, False, named
+        return None, False, named
     if mine is not None and Path(mine).exists():
         try:
-            return _duck_connect(mine), True
+            return _duck_connect(mine), True, str(mine)
         except Exception:
-            return None, False
-    return None, False
+            return None, False, str(mine)
+    return None, False, None if mine is None else str(mine)
 
 
 def _as_int(value: Any, default: int) -> int:
@@ -172,13 +190,20 @@ def _fmt_cell(value: Any) -> str:
         text = str(int(value)) if value.is_integer() else f"{value:.2f}".rstrip("0").rstrip(".")
     else:
         text = str(value)
-    return text.replace("\r", " ").replace("\n", " ").replace("|", "\\|")
+    # One cell is one table row: flatten line breaks, then scrub (colour and
+    # hyperlinks stripped, other controls visible). Every rendered cell --
+    # header, data, takeaway, error detail -- passes through here, so no other
+    # call site has to remember to.
+    flat = text.replace("\r", " ").replace("\n", " ")
+    return scrub_control(flat).replace("|", "\\|")
 
 
 def _error_budget_takeaway(headers: list[str] | tuple[str, ...], rows: list[tuple]) -> str:
     verdict_idx = list(headers).index("verdict") if "verdict" in headers else 3
     breaches = [
-        str(row[0]) for row in rows if len(row) > verdict_idx and str(row[verdict_idx]) == "BREACH"
+        _fmt_cell(row[0])
+        for row in rows
+        if len(row) > verdict_idx and str(row[verdict_idx]) == "BREACH"
     ]
     if breaches:
         return f"**Takeaway:** BUDGET BREACH: {', '.join(breaches)}."
@@ -199,6 +224,7 @@ def _render(
     empty_note: str | None = None,
     truncated: bool = False,
     report_name: str | None = None,
+    source: str | None = None,
 ) -> str:
     lines = [f"# {title}", ""]
     if description:
@@ -225,7 +251,8 @@ def _render(
         if empty_note:
             lines.append(f"_{empty_note}_")
             lines.append("")
-    footer = "_Source: DuckDB visibility lake (read-only). At most 200 rows shown."
+    footer = f"_Source: {source or 'DuckDB visibility lake'} (read-only)."
+    footer += " At most 200 rows shown."
     if truncated:
         footer += " Result truncated at 200 rows."
     footer += "_"
@@ -234,22 +261,26 @@ def _render(
     return "\n".join(lines) + "\n"
 
 
-def _no_lake_md(title: str, detail: str = "") -> str:
+def _no_lake_md(title: str, detail: str = "", path: str | None = None) -> str:
     # A bare "lake unavailable" (no file yet) is routine; a named failure is
     # not — it takes over the takeaway so it can never read as an empty lake.
+    # Either way the file that was looked for is named: `TDT_VISIBILITY_HOME`
+    # names the runs directory and the lake is its sibling, so a wrong home
+    # silently reads a different file one level up.
+    looked_for = f"\n_Source: no lake file at {path}._\n" if path else ""
     if detail and detail != "lake unavailable":
         return (
             f"# {title}\n\n"
             f"**Takeaway:** {_NO_LAKE} — query failed: {_fmt_cell(detail)}.\n\n"
             "The visibility lake answered with an error instead of rows. "
-            "Fix the lake (or the report SQL) and retry.\n"
+            "Fix the lake (or the report SQL) and retry.\n" + looked_for
         )
     suffix = f" ({_fmt_cell(detail)})" if detail else ""
     return (
         f"# {title}\n\n"
         f"**Takeaway:** {_NO_LAKE}.\n\n"
         f"The visibility lake is unavailable or has no matching tables yet{suffix}. "
-        "Run the suite with the observer enabled, then retry.\n"
+        "Run the suite with the observer enabled, then retry.\n" + looked_for
     )
 
 
@@ -260,6 +291,15 @@ def _headers_of(cursor: Any, fallback: tuple[str, ...]) -> list[str]:
         if names:
             return names
     return list(fallback)
+
+
+def _lake_label(path: str | None) -> str:
+    """The `_Source:` leader: which file answered, in the reader's words."""
+    if path is None:
+        return "DuckDB visibility lake (in-memory)"
+    if path == ":memory:":
+        return "DuckDB visibility lake (in-memory; no lake file)"
+    return f"DuckDB visibility lake {path}"
 
 
 def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
@@ -273,11 +313,17 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
         )
     owned = False
     active = conn
-    try:
+    path: str | None = None
+    if active is None:
+        active, owned, path = _connect()
         if active is None:
-            active, owned = _connect()
-            if active is None:
-                return _no_lake_md(spec.title, "lake unavailable")
+            return _no_lake_md(spec.title, "lake unavailable", path=path)
+    source = (
+        "DuckDB visibility lake (caller-supplied connection)"
+        if conn is not None
+        else _lake_label(path)
+    )
+    try:
         bound = _bind_params(spec.sql_template, _coerce_params(name, params))
         cursor = active.execute(spec.sql_template, bound)
         rows = [tuple(row) for row in cursor.fetchall()][:MAX_ROWS]
@@ -289,65 +335,14 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
             rows,
             empty_note=EMPTY_NOTES.get(name),
             report_name=name,
+            source=source,
         )
     except Exception as exc:  # missing tables, unavailable lake, bad conn
-        return _no_lake_md(spec.title, f"{type(exc).__name__}: {exc}"[:200])
+        return _no_lake_md(spec.title, f"{type(exc).__name__}: {exc}"[:200], path=path)
     finally:
         if owned and active is not None:
             with suppress(Exception):
                 active.close()
-
-
-def has_breach(markdown: str, metrics: Collection[str] | None = None) -> bool:
-    """True when a rendered table row's verdict cell is exactly ``BREACH``.
-
-    Header-aware: the verdict column index comes from the header row
-    (case-insensitive), so prose (e.g. the error-budget takeaway line)
-    and BREACH-looking text in other cells never count, and a table with
-    no verdict column never breaches. Only error-budget emits BREACH
-    verdicts today, so a strict check on other reports is a no-op.
-    Escaped pipes (``\\|``, as ``_fmt_cell`` emits) do not split cells,
-    and 'insufficient history' verdicts are not ``BREACH``.
-
-    Scoped form: when ``metrics`` is given, only rows whose first cell
-    (the metric column, as ``_error_budget_takeaway`` reads ``row[0]``)
-    is exactly in ``metrics`` count; ``None`` is the unscoped any-BREACH
-    check and an empty collection never breaches.
-    """
-    wanted: set[str] | None = None if metrics is None else set(metrics)
-    verdict_idx: int | None = None
-    at_table_start = True
-    for line in markdown.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            verdict_idx = None
-            at_table_start = True
-            continue
-        # Leading pipe makes the first split piece empty; a trailing pipe
-        # makes the last piece empty. Drop only those artifacts.
-        cells = re.split(r"(?<!\\)\|", stripped)[1:]
-        if stripped.endswith("|") and cells and cells[-1] == "":
-            cells = cells[:-1]
-        cells = [cell.strip() for cell in cells]
-        lowered = [cell.lower() for cell in cells]
-        if at_table_start:
-            # Only the first row of a table is its header; a data cell that
-            # merely says 'verdict' must not move the column.
-            at_table_start = False
-            if "verdict" in lowered:
-                verdict_idx = lowered.index("verdict")
-            continue
-        if verdict_idx is None or not cells:
-            continue
-        if all(cell and set(cell) <= {"-"} for cell in cells):
-            continue  # separator row (---)
-        if (
-            len(cells) > verdict_idx
-            and cells[verdict_idx] == "BREACH"
-            and (wanted is None or cells[0] in wanted)
-        ):
-            return True
-    return False
 
 
 def list_reports() -> str:
@@ -498,9 +493,9 @@ def run_sql(query: str) -> str:
             f"**Takeaway:** rejected — {_fmt_cell(reason)}.\n\n"
             "Only a single read-only SELECT/WITH statement is allowed.\n"
         )
-    conn, owned = _connect()
+    conn, owned, path = _connect()
     if conn is None:
-        return _no_lake_md("SQL result", "lake unavailable")
+        return _no_lake_md("SQL result", "lake unavailable", path=path)
     try:
         cursor = conn.execute(cleaned)
         fetched = cursor.fetchmany(MAX_ROWS + 1)
@@ -515,6 +510,7 @@ def run_sql(query: str) -> str:
             headers,
             rows,
             truncated=truncated,
+            source=_lake_label(path),
         )
     except Exception as exc:
         return (

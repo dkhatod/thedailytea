@@ -447,4 +447,4 @@ def test_cli_ingest_no_args_keeps_plain_output_shape(
 ) -> None:
     _home(tmp_path, monkeypatch, "target")
     assert cli.main(["ingest"]) == 0
-    assert capsys.readouterr().out.strip() == "ingested=0 spans=0 pruned=0"
+    assert capsys.readouterr().out.splitlines()[:1] == ["ingested=0 spans=0 pruned=0"]

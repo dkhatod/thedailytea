@@ -144,20 +144,6 @@ def test_sql_command_rejects_mutation(tmp_path: Path) -> None:
     assert "rejected" in (done.stdout + done.stderr).lower()
 
 
-def test_agent_routes_dispatch_generically_from_registry(tmp_path: Path) -> None:
-    """observe <route> needs no COMMANDS entry: agentloop.ROUTES is the registry."""
-    done = subprocess.run(
-        [str(PY), str(OBSERVE), "quarantine"],
-        capture_output=True,
-        text=True,
-        env=_env(tmp_path),
-        cwd=ROOT,
-        timeout=60,
-    )
-    assert done.returncode == 0
-    assert "quarantine" in done.stdout.lower()
-
-
 def _seed_strict_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, flaky: bool) -> None:
     """Seed 3 complete runs in a tmp lake via ``lake.connect`` (mirrors the
     ``_seed_small_lake`` inserts in test_visibility_reports.py).

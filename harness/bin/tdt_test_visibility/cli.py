@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import digest_bytes, read_json, run_root
+from .provenance import dirty_tree_warning, lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
 from .run_core import USAGE
@@ -168,6 +169,9 @@ def show_command(args: list[str]) -> int:
     elif summary.get("summary_md", {}).get("status") == "unsupported":
         sys.stdout.write("UNSUPPORTED RENDERER: no summary rendered\n")
     else:
+        # Who ended it, in one line above the frozen v2 row (which stays byte-identical).
+        if summary.get("killer_line"):
+            sys.stdout.write(str(summary["killer_line"]) + "\n")
         sys.stdout.write(render_for(summary, run_path))
     return 0
 
@@ -235,7 +239,10 @@ def _report_command(args: list[str]) -> int:
     valid = ", ".join(_ERROR_BUDGET_METRICS)
     if strict_metrics is None:
         # Only error-budget emits BREACH verdicts today; --strict on other
-        # reports is a no-op exit 0, and insufficient-history never breaches.
+        # reports can never fail a *breach* -- but see the gate below.
+        if strict and (refusal := nothing_measured(markdown)):
+            print(refusal, file=sys.stderr)
+            return 2
         return 1 if strict and has_breach(markdown) else 0
     # Scoped strict. Precedence: when both --strict and --strict-metric
     # are given the metric list wins — it alone defines the breach — so
@@ -261,6 +268,9 @@ def _report_command(args: list[str]) -> int:
             f"valid metrics for error-budget: {valid}",
             file=sys.stderr,
         )
+        return 2
+    if refusal := nothing_measured(markdown):
+        print(refusal, file=sys.stderr)
         return 2
     return 1 if has_breach(markdown, metrics=strict_metrics) else 0
 
@@ -311,6 +321,7 @@ def _ingest_command(args: list[str]) -> int:
             print(f"observer error: ingest failed: {exc}", file=sys.stderr)
             return 2
         print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
+        print(f"_Source: {lake_path_text()}.")
         _churn_best_effort()
         return 0
     try:
@@ -419,10 +430,15 @@ def _affected_command(args: list[str]) -> int:
         return 2
     finally:
         conn.close()
+    if not selection.changed_files:
+        warning = dirty_tree_warning(root, base, selection.head)
+        if warning:
+            print(warning, file=sys.stderr)
     if as_json:
         print(
             json.dumps(
                 {
+                    "lake": lake_path_text(),
                     "mode": selection.mode,
                     "base": selection.base,
                     "head": selection.head,
@@ -444,8 +460,10 @@ def _affected_command(args: list[str]) -> int:
         # coverage-backed when piped.
         stale = "true" if selection.stats.get("stale_coverage") else "false"
         usable = "true" if selection.stats.get("coverage_usable") else "false"
+        # One `_Source:` line, on stderr: stdout stays pipeable nodeids.
         print(
-            f"mode={selection.mode} stale={stale} coverage_usable={usable}",
+            f"_Source: {lake_path_text()} — mode={selection.mode}"
+            f" stale={stale} coverage_usable={usable}.",
             file=sys.stderr,
         )
         for nid in selection.nodeids():
@@ -484,48 +502,15 @@ COMMANDS = {
 
 
 def _route_fallback(argv: list[str]) -> int:
-    """Dispatch agent-loop routes generically from agentloop.ROUTES.
+    """Dispatch agent-loop routes; the contract lives in `routes.dispatch`.
 
     New routes scaffold themselves: appending one ROUTES entry in agentloop
-    makes `observe <name>` work here with no cli.py change. The import is
-    lazy so core commands never pay for the agent-loop/lake import graph.
+    makes `observe <name>` work here. The import is lazy so core commands
+    never pay for the agent-loop/reports import graph.
     """
-    try:
-        from .agentloop import ROUTES
-    except Exception:
-        print(USAGE, file=sys.stderr)
-        return 2
-    spec = ROUTES.get(argv[0])
-    if spec is None:
-        print(USAGE, file=sys.stderr)
-        return 2
-    rest = argv[1:]
-    kwargs: dict[str, object] = {
-        "files": [a for a in rest if not a.startswith("--")] or None,
-        "dry_run": "--dry-run" in rest,
-        "post": "--post" in rest,
-    }
-    for flag, key in (("--pr", "pr"), ("--min-seen", "min_seen")):
-        if flag in rest:
-            try:
-                kwargs[key] = int(rest[rest.index(flag) + 1])
-            except (ValueError, IndexError):
-                print(USAGE, file=sys.stderr)
-                return 2
-    try:
-        result = spec.handler(**kwargs)
-    except Exception as exc:
-        print(f"observer error: route {argv[0]} failed: {exc}", file=sys.stderr)
-        return 2
-    _record_usage("route", argv[0])
-    if isinstance(result, str):
-        sys.stdout.write(result if result.endswith("\n") else result + "\n")
-        return 0
-    if isinstance(result, list):
-        for item in result:
-            print(item)
-        return 0
-    return int(result) if isinstance(result, int) else 0
+    from .routes import dispatch
+
+    return dispatch(argv, USAGE)
 
 
 def main(argv: list[str]) -> int:
