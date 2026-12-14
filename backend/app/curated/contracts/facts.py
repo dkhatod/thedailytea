@@ -110,6 +110,7 @@ type BodyEditKind = Literal[
     "duplicate_picture",
     "duplicate_paragraph",
     "beacon",
+    "promotional_mark",
     "source_chrome",
     "author_divider",
     "source_furniture",
@@ -122,11 +123,11 @@ class BodyEdit(CuratedModel):
     A feed prints its own navigation into the body it sends: "Comments", "Read
     full article". Those labels are not the publisher's sentence, so the paper
     does not print them — and because the removal changes what the source sent,
-    it is a fact, the way a `TitleEdit` is (`facts.clean`). A picture removed as a
-    **beacon** (`facts/pictures.is_beacon`) is recorded here too: it is a picture the
-    source sent and the paper does not print. `source_chrome` names the stronger refusal:
-    a video's branded thumbnail, a writer's portrait or an account avatar — the source's
-    furniture, not the story's picture.
+    it is a fact, the way a `TitleEdit` is (`facts.clean`). A picture the paper does not
+    print is recorded here too, by the one class that refused it: `beacon` for a counter,
+    `promotional_mark` for a brand's or an institution's own mark (owner ruling, decisions
+    row 28 — it reads like an ad), and `source_chrome` for the source's furniture, which is
+    a branded thumbnail, a writer's portrait or an account avatar.
     """
 
     kind: BodyEditKind
@@ -479,7 +480,7 @@ class ItemFacts(ShapeFacts):
     def _episode_fields_agree(self) -> Self:
         """One rule: an episode states its number and the series' total together."""
         if self.schema_version == "1" and any(
-            edit.kind == "source_chrome" for edit in self.body_edits
+            edit.kind in ("source_chrome", "promotional_mark") for edit in self.body_edits
         ):
             raise ValueError("source_chrome requires facts schema version 2")
         if self.kind == "episode":
@@ -569,9 +570,8 @@ def recorded_refusal(item: ItemFacts) -> Refusal | None:
     refusal = refusal_of(item)
     if item.picture is not None or refusal != "no_picture":
         return refusal
-    if any(edit.kind == "source_chrome" for edit in item.body_edits):
-        return "source_chrome"
-    return refusal
+    dropped = [e.kind for e in item.body_edits if e.kind in ("source_chrome", "promotional_mark")]
+    return dropped[0] if dropped else refusal
 
 
 def can_dominate(picture: Picture) -> bool:

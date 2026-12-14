@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.picture_facts import PictureCapacity, measured_refusal
 from app.curated.facts.body import cleaned
 from app.curated.facts.pictures import is_beacon
 
@@ -47,9 +48,21 @@ def body_of(*urls: str) -> list[dict[str, object]]:
     ]
 
 
-@pytest.mark.parametrize("url", AVATARS + LOGOS + BADGES + PLACEHOLDERS)
+@pytest.mark.parametrize("url", AVATARS + BADGES + PLACEHOLDERS)
 def test_furniture_is_not_a_picture(url: str) -> None:
     assert is_beacon(url) is True
+
+
+@pytest.mark.parametrize("url", LOGOS)
+def test_a_logotype_is_a_promotional_mark_and_not_a_beacon(url: str) -> None:
+    """The owner's ruling (decisions row 28): a mark reads like an ad, and it is not a counter.
+
+    Both classes drop the picture and neither may borrow the other's name: `is_beacon` says
+    ``False`` here, and the refusal the colophon prints is `promotional_mark`.
+    """
+    assert is_beacon(url) is False
+    capacity = PictureCapacity(px_w=800, px_h=300)
+    assert measured_refusal(url=url, capacity=capacity) == "promotional_mark"
 
 
 def test_a_stated_forty_pixel_frame_is_not_a_picture() -> None:
