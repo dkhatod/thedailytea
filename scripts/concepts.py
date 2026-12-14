@@ -6,8 +6,12 @@ components, two `Sheet.svelte` in different folders, and no `ui/`. It grepped, f
 assumed they were local, and wrote a fourth. This script makes that question one call:
 
     make find TERM=card              # is there already a thing for this?
-    make concepts                    # regenerate docs/concepts.md from the tree
+    make concepts                    # check docs/concepts.md against HEAD
+    make concepts ARGS=--write       # regenerate docs/concepts.md from HEAD
     make concepts ARGS=--families    # families with >= 2 members: the UNHOMED signal
+
+**Which tree it measures** is `tree_source`: the commit by default, the working index behind
+`--worktree` (`--find` and `--families` always read the index). That is one decision in one place.
 
 The detector reports and never moves a file: naming a concept is a judgement, and the ≥2 rule in
 the ADR decides *when* something is a concept, not this script.
@@ -24,7 +28,8 @@ What this index cannot see, and therefore never claims:
   string does not (`~`, tsconfig `paths`, package `exports`);
 * **dynamic imports** — `importlib.import_module`, `getattr(module, name)`, `__import__`, Vite's
   `import.meta.glob`, Svelte `{#await import(...)}`;
-* **untracked files** — the file list is `git ls-files`, so a new file is invisible until staged;
+* **untracked files** — the file list is the measured tree (`git ls-tree -r HEAD`), so nothing
+  new is visible until it is committed; `--worktree` measures the index and sees staged files;
 * **plugins** — loaded by path at startup, never imported by name, so they have no import edges;
 * **TypeScript modules** — read for a component's consumers, never indexed as concepts themselves.
 
@@ -32,7 +37,7 @@ Counting rules, so a number can be argued with: a consumer is a distinct file th
 (`from m import Name`, aliases included) or uses it qualified through an import alias
 (`import m as x` … `x.Name`). Text matches outside an import are not consumers.
 
-Usage: `python scripts/concepts.py [--check | --find TERM | --families]`.
+Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families] [--worktree]`.
 """
 
 from __future__ import annotations
@@ -47,6 +52,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import concept_scan  # pyrefly: ignore[missing-import]
+import tree_source  # pyrefly: ignore[missing-import]
 from concept_scan import (  # pyrefly: ignore[missing-import]
     area_of,
     first_sentence,
@@ -110,16 +116,14 @@ class Survey:
 # scripts/mutation_probe.py). pyrefly owns its own search path in pyproject.
 sys.path.insert(0, str(ROOT))
 
-from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-
 
 def tracked_files() -> list[str]:
-    """Every file git tracks, repo-relative. The one git call; no network, no history."""
-    ran = proc.run(("git", "ls-files", "-z"), cwd=ROOT)
-    if ran.code != 0:
-        raise SystemExit(f"concepts: git ls-files failed ({ran.code}): {ran.stderr.strip()}")
-    out = ran.stdout
-    return sorted(one for one in out.split("\0") if one)
+    """Every file this run measures, repo-relative: `HEAD`'s tree unless `--worktree` says else."""
+    return tree_source.files(ROOT)
+
+
+#: What `survey` reads: the text kinds that can define or import a concept.
+TEXT_SUFFIXES = (".py", ".svelte", ".ts")
 
 
 def _span(node: ast.stmt | ast.expr) -> int:
@@ -133,12 +137,8 @@ def _parse(text: str, path: str) -> ast.Module:
 
 
 def survey() -> Survey:
-    """Read every tracked text once, then the import graph out of it."""
-    files = tracked_files()
-    texts = {}
-    for path in files:
-        if path.endswith((".py", ".svelte", ".ts")):
-            texts[path] = (ROOT / path).read_text(encoding="utf-8", errors="replace")
+    """Read every text this run measures once, then the import graph out of it."""
+    texts = tree_source.texts(ROOT, [p for p in tracked_files() if p.endswith(TEXT_SUFFIXES)])
     modules = module_index([path for path in texts if path.endswith(".py")])
     found = Survey(texts=texts)
     for path, text in texts.items():
@@ -447,8 +447,8 @@ An index that claims completeness it lacks is worse than none, so:
   import path a bundler resolves but this string comparison cannot;
 - **dynamic imports** — `importlib.import_module`, `getattr(module, name)`, `__import__`,
   `import.meta.glob`, Svelte `{{#await import(...)}}`;
-- **untracked files** — the file list is `git ls-files`, so nothing new is visible until it is
-  staged;
+- **untracked files** — the file list is the measured tree (`git ls-tree -r HEAD`), so nothing new
+  is visible until it is committed; `make concepts ARGS=--worktree` measures the index instead;
 - **plugins** — loaded by path at startup, never imported by name, so they carry no edges;
 - **TypeScript modules** — read for component consumers, never indexed as concepts themselves.
 
@@ -493,11 +493,26 @@ def write() -> int:
     return 0
 
 
-def check() -> int:
-    """Exit 1 when the committed ledger is not what the tree renders."""
+def ledger_text() -> str | None:
+    """The ledger this run compares against: `HEAD`'s copy, or the file on disk in `--worktree`.
+
+    A neighbour's uncommitted `--write` leaves a foreign ledger on disk; comparing against that
+    would turn a clean revision red for rows nobody committed.
+    """
+    if not tree_source.working_index(ROOT) and CONCEPTS_MD.is_relative_to(ROOT):
+        rel = CONCEPTS_MD.relative_to(ROOT).as_posix()
+        # a path HEAD does not carry answers None, and a missing ledger is a stale one
+        return tree_source.one(ROOT, rel)
     try:
-        written = CONCEPTS_MD.read_text(encoding="utf-8")
+        return CONCEPTS_MD.read_text(encoding="utf-8")
     except FileNotFoundError:
+        return None
+
+
+def check() -> int:
+    """Exit 1 when the committed ledger is not what the measured revision renders."""
+    written = ledger_text()
+    if written is None:
         print("docs/concepts.md is missing — run `make concepts`")
         return 1
     if written != render(index()):
@@ -508,7 +523,9 @@ def check() -> int:
 
 
 def _signature() -> str:
-    """A digest of the tracked file list and every file's size and timestamp."""
+    """The identity of what this run measured: `HEAD`'s commit, or the files' sizes and stamps."""
+    if not tree_source.working_index(ROOT):
+        return f"head:{tree_source.head(ROOT)}"
     digest = hashlib.sha256()
     for path in tracked_files():
         digest.update(path.encode())
@@ -652,7 +669,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="regenerate docs/concepts.md (the only mode that writes a tracked file)",
     )
+    parser.add_argument(
+        "--worktree",
+        action="store_true",
+        help="measure the working index (staged files) instead of HEAD; for a lane about to commit",
+    )
     options = parser.parse_args(argv)
+    # `find` and `families` answer *what is in front of me right now*, so they read the working
+    # index; the two modes that decide green or write a tracked file measure the revision.
+    tree_source.WORKING_INDEX = options.worktree or bool(options.find or options.families)
     if options.find:
         return find(options.find, options.limit)
     if options.families:

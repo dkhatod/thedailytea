@@ -21,6 +21,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import concepts  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 #: One module with four kinds of top-level name: an imported class, an imported function, a
 #: function nobody imports, and a private one. The docstrings carry a second sentence on purpose:
@@ -58,6 +59,31 @@ def scratch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, st
     monkeypatch.setattr(concepts, "tracked_files", lambda: sorted(files))
     monkeypatch.setattr(concepts, "CACHE", tmp_path / ".cache" / "concepts.json")
     monkeypatch.setattr(concepts, "CONCEPTS_MD", tmp_path / "docs" / "concepts.md")
+    return tmp_path
+
+
+def git(repo: Path, *args: str) -> None:
+    """A fixture's own git call: loud on failure, because a broken fixture measures nothing."""
+    done = proc.run(("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo)
+    assert done.ok, f"git {' '.join(args)} failed: {done.output}"
+
+
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> Path:
+    """A real git repository pointed at as the detector's root, with `files` committed.
+
+    Same wiring as `scratch`, minus the monkeypatched file list: the whole point of the ledger
+    tests below is which list the script asks git for.
+    """
+    for rel, text in files.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(concepts, "ROOT", tmp_path)
+    monkeypatch.setattr(concepts, "CACHE", tmp_path / ".cache" / "concepts.json")
+    monkeypatch.setattr(concepts, "CONCEPTS_MD", tmp_path / "docs" / "concepts.md")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-qm", "seed")
     return tmp_path
 
 
@@ -374,6 +400,49 @@ def test_check_reports_stale_when_a_concept_is_added(tmp_path, monkeypatch):
     monkeypatch.setattr(concepts, "tracked_files", lambda: sorted({*LEDGER, stranger}))
 
     assert concepts.main(["--check"]) == 1, "a file the ledger has not seen makes it stale"
+
+
+def test_a_neighbours_staged_file_is_not_this_revisions_ledger(tmp_path, monkeypatch):
+    """The gate measures the revision, so another lane's staging cannot move it.
+
+    Measured on 14 Dec in the shared checkout: `git ls-files` lists staged-but-uncommitted files,
+    so `--check` read a neighbour's five new quote names as this tree's contents and `--write`
+    would have put their rows in a commit. Here the foreign concept is staged and never committed:
+    the check stays green, and the working index is reachable only through `--worktree`.
+    """
+    root = repo(tmp_path, monkeypatch, LEDGER)
+    assert concepts.main(["--write"]) == 0
+    git(root, "add", "docs/concepts.md")
+    git(root, "commit", "-qm", "ledger")
+    committed = (root / "docs" / "concepts.md").read_text(encoding="utf-8")
+    assert concepts.main(["--check"]) == 0, "a ledger rendered from HEAD is green at HEAD"
+
+    stranger = "backend/app/core/quote_display.py"
+    (root / stranger).write_text(
+        '"""Another lane\'s quotation."""\n\n\n'
+        'def quote_display() -> None:\n    """Not this lane\'s."""\n',
+        encoding="utf-8",
+    )
+    for importer in ("backend/app/core/one.py", "backend/app/core/two.py"):
+        path = root / importer
+        path.write_text(
+            path.read_text(encoding="utf-8") + "from app.core.quote_display import quote_display\n",
+            encoding="utf-8",
+        )
+    git(root, "add", "-A")
+
+    assert concepts.main(["--check"]) == 0, (
+        "a staged file is not in the revision, and the ledger must not go red for it"
+    )
+    assert concepts.main(["--write"]) == 0
+    assert (root / "docs" / "concepts.md").read_text(encoding="utf-8") == committed, (
+        "a write from the revision is byte-identical to the committed ledger"
+    )
+
+    assert concepts.main(["--write", "--worktree"]) == 0
+    assert "quote_display" in (root / "docs" / "concepts.md").read_text(encoding="utf-8"), (
+        "--worktree is the documented opt-in for a lane about to commit its own staged files"
+    )
 
 
 # --- the one-call question ------------------------------------------------------
