@@ -41,6 +41,13 @@ original bytes and proves it with sha256 before the next mutant. The tool refuse
 that differs from HEAD, so a mutation can never land on somebody's uncommitted work; run it from a
 `git coworktree` of your own. A mutant that survives the whole run is a hole in the tests, printed
 with file:line and the code, not a number.
+
+**A kill cannot run `finally`.** `scripts/memguard.sh` ends a runaway run with `kill -9`, so the
+restore above is not the last word: a marker is written before the first mutation and removed after
+the last restore (`mutation_residue.py`), any later run refuses at exit 2 naming the file and the
+sha it expects, and `--restore` puts the original bytes back and proves them. One mutated line left
+in a checkout is worse than a failed run: the next lane measures a repository that is not the one it
+thinks it has.
 """
 
 from __future__ import annotations
@@ -65,6 +72,7 @@ HARNESS = ROOT / "harness" / "bin"
 sys.path.insert(0, str(ROOT))
 
 import kill_map  # noqa: E402  # pyrefly: ignore[missing-import]
+import mutation_residue  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import ids, proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from mutation_catalogue import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Mutation,
@@ -308,8 +316,13 @@ def probe(
     run: Callable[[Sequence[str]], tuple[int, str]],
     now: Callable[[], float],
     deadline_s: float,
+    residue: mutation_residue.Residue | None = None,
 ) -> Report:
-    """Break each mutation in turn, judge it, and put the file back before the next one."""
+    """Break each mutation in turn, judge it, and put the file back before the next one.
+
+    `residue` is the marker that outlives a SIGKILL: noted just before a mutant is written, cleared
+    only once the last restore has been proved.
+    """
     original = module.read_bytes()
     digest = hashlib.sha256(original).hexdigest()
     text = original.decode("utf-8")
@@ -328,6 +341,8 @@ def probe(
                     Outcome(one, "survived", "no covering test", (), 0, 0.0, source)
                 )
                 continue
+            if residue is not None:
+                residue.note(one, text)
             began = now()
             failure, code, output = _attempt(module, one, files, run, text, digest)
             if code == TIMEOUT_EXIT and not failure:
@@ -346,6 +361,8 @@ def probe(
         if sha256(module) != digest:
             restore(module, text)
         _prove(module, digest)
+        if residue is not None:
+            residue.done()
     return report
 
 
@@ -411,6 +428,7 @@ def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
         ),
         now=time.monotonic,
         deadline_s=args.deadline,
+        residue=mutation_residue.Residue(root, module, deadline_s=args.deadline),
     )
     for one in report.outcomes:
         print(_describe(one))
@@ -469,12 +487,26 @@ def _summary(report: Report, module: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("path", nargs="+", help="module (or directory of modules) to mutate")
+    parser.add_argument("path", nargs="*", help="module (or directory of modules) to mutate")
     parser.add_argument("--max", type=int, default=24, help="mutants per module (default 24)")
     parser.add_argument("--timeout", type=float, default=60.0, help="seconds per attempt")
     parser.add_argument("--deadline", type=float, default=240.0, help="seconds per module")
+    parser.add_argument(
+        "--restore",
+        action="store_true",
+        help="put back the bytes an interrupted run left mutated, prove the sha, clear the marker",
+    )
     kill_map.add_arguments(parser)
     args = parser.parse_args(argv)
+
+    if args.restore:
+        code, message = mutation_residue.restore(ROOT)
+        print(message)
+        return code
+    standing = mutation_residue.refusal(ROOT)
+    if standing:
+        print(standing, end="")
+        return 2
 
     modules: list[Path] = []
     for name in args.path:

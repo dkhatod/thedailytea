@@ -81,3 +81,26 @@ measurement, kept here as the method rather than as a script, because a script i
 folder is a command nobody else can run. When you find a row where the model was wrong, fix the signal
 in `scripts/test_value.py` and add the failing test to `scripts/tests/test_test_value.py`; do not
 soften the report.
+
+## If the run is killed: the marker and `--restore`
+
+`scripts/memguard.sh` ends a runaway probe with `kill -9`, and a `finally` does not run under
+SIGKILL — so before the first mutation the probe writes one small JSON beside its cache
+(`.cache/tdt-visibility/mutation-probe/residue.json`: ignored, per worktree, never a tracked file)
+naming the file, the original sha256, the mutant and its sha256, the pid and the start. It is removed
+only after the last restore has been proved. Any later run in that checkout refuses at **exit 2**
+and prints the file, both shas and the command; it never repairs silently. Then:
+
+```sh
+uv run python scripts/mutation_probe.py --restore
+```
+
+writes HEAD's bytes back only when the file on disk is still the recorded mutant and those bytes
+still hash to the recorded original, clears the marker, and prints the sha it proved. A marker whose
+pid is gone, or that is older than the run's own `--deadline`, says `this looks abandoned` and still
+refuses.
+
+It cannot see: a file edited on top of the mutant, or a mutant someone committed — `--restore`
+refuses and keeps the marker, because those bytes are a human's call; and a marker inside a worktree
+someone deleted (or a cleared `.cache/`) is gone with it, so `--restore` is only ever the repair for
+the checkout that was killed.
