@@ -18,6 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
+
 def _load(name: str):
     """Load harness/core/<name>.py by path.
 
@@ -29,15 +30,20 @@ def _load(name: str):
     """
     import importlib.util as _ilu
 
-    spec = _ilu.spec_from_file_location(f"harness_core_{name}", REPO / "harness" / "core" / f"{name}.py")
+    path = REPO / "harness" / "core" / f"{name}.py"
+    spec = _ilu.spec_from_file_location(f"harness_core_{name}", path)
+    # Two statements, not one `and`: pyrefly narrows on each assert, not across a conjunction.
+    assert spec is not None, path
+    assert spec.loader is not None, path
     module = _ilu.module_from_spec(spec)
     sys.modules.setdefault(f"harness_core_{name}", module)
-    spec.loader.exec_module(module)  # pyrefly: ignore[missing-attribute]
+    spec.loader.exec_module(module)
     return module
+
 
 sys.path.insert(0, str(REPO))
 
-proc = _load("proc")  # noqa: E402 - by path; see _load
+proc = _load("proc")
 
 
 def test_the_childs_own_exit_code_passes_through() -> None:

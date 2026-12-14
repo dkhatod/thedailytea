@@ -24,6 +24,7 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 #: Our own sentinel for a child we killed at its budget. Never a child's own code.
 TIMEOUT = 124
@@ -59,23 +60,36 @@ def run(
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
     timeout: float | None = None,
+    to_log: Path | None = None,
 ) -> Ran:
     """Run `argv` to completion, both streams captured as text.
 
     `env` replaces the environment when given (a child that must not inherit a lane's variables
     says so); `None` inherits ours. There is no shell: every word of `argv` is the caller's.
+
+    `to_log` sends both streams to a file instead of memory, and the returned `Ran` carries the
+    code and the argv only. That is for a child whose log is bigger than the caller's interest in
+    it (a guarded pytest run writes megabytes); capturing it would double the memory the caller is
+    measuring.
     """
     command = [str(word) for word in argv]
+    streams: dict[str, Any] = {"capture_output": True, "text": True}
+    handle = None
+    if to_log is not None:
+        handle = to_log.open("w")
+        streams = {"stdout": handle, "stderr": subprocess.STDOUT, "text": True}
     try:
         done = subprocess.run(  # noqa: S603 - argv, no shell, every word written by the caller
             command,
             cwd=cwd,
             env=None if env is None else dict(env),
-            capture_output=True,
-            text=True,
             timeout=timeout,
             check=False,
+            **streams,
         )
     except subprocess.TimeoutExpired:
         return Ran(TIMEOUT, "", "", tuple(command))
+    finally:
+        if handle is not None:
+            handle.close()
     return Ran(done.returncode, done.stdout or "", done.stderr or "", tuple(command))

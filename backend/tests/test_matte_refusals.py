@@ -162,6 +162,7 @@ def test_the_minimum_is_the_most_permissive_row_not_the_strictest(
     heavy = _row(_model(tmp_path, "heavy.onnx"), model="photo-heavy", min_px=400, peak_mb=12000)
     tools_file([light, heavy])
     row, why = matte.choice(url=None, picture_kind=None, width=200)
+    assert row is not None  # matte.choice refuses with (None, reason); a row here is the claim
     assert (row.model, why) == ("photo-light", None)
 
 
@@ -171,6 +172,7 @@ def test_a_row_exactly_at_the_machines_ceiling_is_a_row_it_can_spare(
     """`cmp@212#0`: the ceiling is `>`, so a row that costs exactly the budget still runs."""
     tools_file([_row(_model(tmp_path, "photo.onnx"), peak_mb=2600)])
     row, why = matte.choice(url=None, picture_kind=None, width=2040, peak_mb=2600)
+    assert row is not None, why
     assert (row.model, why) == ("photo-light", None)
 
 

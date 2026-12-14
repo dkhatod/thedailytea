@@ -32,7 +32,7 @@ from sqlalchemy.engine import make_url
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import flake_hunt
+import flake_hunt  # noqa: E402  # pyrefly: ignore[missing-import] - SCRIPTS on the path
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 COUNTER = """\

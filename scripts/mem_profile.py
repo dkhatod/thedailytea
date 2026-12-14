@@ -57,7 +57,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
@@ -65,6 +64,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
 GUARD = REPO / "scripts" / "memguard.sh"
 GIT = shutil.which("git") or "git"  # full path: a partial name is what S607 is about
 LAKE = REPO / ".cache" / "tdt-visibility" / "memory.jsonl"
@@ -194,14 +197,10 @@ def _slug(path: str) -> str:
 def _git_commit(cwd: Path) -> str:
     """The commit the number belongs to: a peak is only comparable within one tree."""
     try:
-        done = subprocess.run(  # noqa: S603 - fixed argv, our own git, no shell
-            [GIT, "-C", str(cwd), "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=30,
-        )
-    except (OSError, subprocess.SubprocessError):
+        done = proc.run((GIT, "-C", str(cwd), "rev-parse", "--short", "HEAD"), timeout=30)
+    except OSError:
+        return "unknown"
+    if done.code != 0:
         return "unknown"
     return done.stdout.strip() or "unknown"
 
@@ -240,10 +239,7 @@ def profile_file(
         *extra,
     ]
     started = time.monotonic()
-    with log_path.open("w") as log:
-        subprocess.run(  # noqa: S603 - argv built here; the file list is the caller's own
-            cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, check=False
-        )
+    proc.run(cmd, cwd=cwd, env=env, to_log=log_path)
     # Wall clock here, not the receipt's: the guard's clock is whole seconds, so every fast
     # file would read 0 s. This is the cost of running the file, guard startup included.
     seconds = round(time.monotonic() - started, 1)

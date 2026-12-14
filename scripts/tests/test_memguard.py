@@ -23,12 +23,14 @@ REPO = Path(__file__).resolve().parents[2]
 GUARD = REPO / "scripts" / "memguard.sh"
 
 
-def run(guard_args: list[str], receipt: Path, timeout_env: dict[str, str] | None = None) -> tuple[int, str]:
+def run(
+    guard_args: list[str], receipt: Path, timeout_env: dict[str, str] | None = None
+) -> tuple[int, str]:
     env = {"MEMGUARD_RECEIPT": str(receipt), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
     if timeout_env:
         env.update(timeout_env)
-    done = subprocess.run(
-        ["sh", str(GUARD), *guard_args],
+    done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
+        ["sh", str(GUARD), *guard_args],  # noqa: S607 - `sh` from PATH, exactly as the guard does
         capture_output=True,
         text=True,
         check=False,
@@ -76,9 +78,8 @@ def test_a_timeout_names_timeout_and_exits_124(tmp_path: Path) -> None:
 
 
 def test_bad_usage_is_rejected_rather_than_guessing(tmp_path: Path) -> None:
-    receipt = tmp_path / "receipt.txt"
-    done = subprocess.run(
-        ["sh", str(GUARD), "--abort-on-timeout=abc", "256", "10", "true"],
+    done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
+        ["sh", str(GUARD), "--abort-on-timeout=abc", "256", "10", "true"],  # noqa: S607
         capture_output=True,
         text=True,
         check=False,
@@ -91,8 +92,8 @@ def test_bad_usage_is_rejected_rather_than_guessing(tmp_path: Path) -> None:
 @pytest.mark.parametrize("guard", [GUARD])
 def test_the_guard_is_tracked_because_a_fresh_clone_must_have_it(guard: Path) -> None:
     """It lived under gitignored `harness-local/`, so every new agent re-invented `timeout`."""
-    tracked = subprocess.run(
-        ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(guard.relative_to(REPO))],
+    tracked = subprocess.run(  # noqa: S603 - this repo's git, fixed argv, no shell
+        ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(guard.relative_to(REPO))],  # noqa: S607
         capture_output=True,
         text=True,
         check=False,

@@ -28,7 +28,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import]
+import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - SCRIPTS on the path
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REPO = SCRIPTS.parent
 
@@ -121,21 +122,19 @@ def test_a_missing_receipt_file_is_an_error_not_a_zero(tmp_path: Path) -> None:
 def test_the_real_guard_writes_a_line_this_parser_reads(tmp_path: Path) -> None:
     """Format drift, caught at the source: the guard's own output, parsed."""
     receipt = tmp_path / "real.receipt"
-    import subprocess
-
-    done = subprocess.run(  # noqa: S603 - the tracked guard, fixed argv, no shell
-        [str(mem_profile.GUARD), "512", "30", "true"],
+    # Through the shared primitive, not a raw runner: the ratchet in
+    # harness/tests/test_primitive_duplication.py is about one owner per primitive, and a test is
+    # not exempt from it (it caught this file on the night it was written).
+    done = proc.run(
+        (str(mem_profile.GUARD), "512", "30", "true"),
         env={
             "MEMGUARD_RECEIPT": str(receipt),
             "MEMGUARD_QUIET": "1",
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         },
-        capture_output=True,
-        text=True,
-        check=False,
         timeout=60,
     )
-    assert done.returncode == 0, done.stderr
+    assert done.code == 0, done.stderr
     got = mem_profile.load_receipt(receipt)
     # `true` can finish inside one 0.5 s sample, so its honest peak is 0 MB: a measured
     # zero, not an unmeasured hole. The end-to-end test below is what proves a real peak.
