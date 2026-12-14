@@ -358,3 +358,20 @@ concepts:
 find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
+
+# --- Memory map: what a selection costs per file, before you pay it (scripts/mem_profile.py) ---
+# FILES unset prints what the lake already knows, which is free. FILES="<dir|glob|file>" measures
+# one file per process under scripts/memguard.sh and appends a row to
+# .cache/tdt-visibility/memory.jsonl, so "which file owns the 10 GB" has a per-file answer instead
+# of a kill. MEM_CAP_MB caps each file; the 330 s outer cap is also the shard hint: a selection
+# that does not fit is `--shard 1/3`, 2/3, 3/3. It reuses the FILES variable the lane checks
+# already use (and is already safe from the `PATH=` trap: make exports a command-line variable into
+# the recipe, so FILES= is the right name and PATH= would stop `uv` resolving).
+# It measures each file whole. verify-fast also passes `-m "not slow"`; to mirror that, pass
+# `--extra -m --extra "not slow"` straight to the tool. The target does not, because a slow file's
+# price is exactly what a lane wants to see before paying for it.
+MEM_CAP_MB ?= 3072
+MEM_ARGS = $(if $(strip $(FILES)),$(foreach f,$(FILES),--globs "$(f)") --cap-mb $(MEM_CAP_MB),--report)
+.PHONY: mem-map
+mem-map:
+	sh scripts/memguard.sh $(MEM_CAP_MB) 330 uv run python scripts/mem_profile.py $(MEM_ARGS)
