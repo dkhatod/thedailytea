@@ -449,6 +449,16 @@ def release(lane: str | None) -> int:
         targets = [
             claim_ for claim_ in claims if claim_.get("host") == HOST and claim_["pid"] == me
         ]
+        if len(targets) > 1:
+            # Every subagent of one session shares the session's pid, so ancestry cannot tell
+            # two lanes apart -- and releasing "mine" dropped a running lane's five paths three
+            # times tonight. Ambiguity is refused, not resolved by guessing.
+            named = ", ".join(sorted(claim_["lane"] for claim_ in targets))
+            return fail(
+                f"{len(targets)} claims belong to this process tree ({named}): releasing all of "
+                f"them is how a lane loses a file it is editing. Name one: "
+                f"make lanes ARGS='--release --lane <name>'"
+            )
         if not targets:
             foreign = sorted(claim_["lane"] for claim_ in claims)
             if not foreign:

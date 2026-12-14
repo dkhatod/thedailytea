@@ -173,6 +173,28 @@ def test_a_second_claim_in_the_same_lane_widens_it_instead_of_replacing_it(
     assert json.loads((ledger(root) / "lane-a.json").read_text())["paths"] == [X, Y]
 
 
+def test_a_bare_release_refuses_when_the_session_owns_several_lanes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect this test exists for: every subagent shares the session's pid, so a bare
+    `--release` deleted three running lanes' claims in one night. Ambiguity is refused."""
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), pid=lanes.owner())
+    write_claim(root, "lane-b", (Y,), pid=lanes.owner())
+
+    code, out, _ = run(capsys, "--release")
+
+    assert code == 2, "a refusal is a usage error (2), not a failed release"
+    assert "2 claims belong to this process tree" in out and "lane-a, lane-b" in out
+    assert (ledger(root) / "lane-a.json").is_file(), "nothing was released"
+    assert (ledger(root) / "lane-b.json").is_file()
+
+    code, out, _ = run(capsys, "--release", "--lane", "lane-a")
+    assert code == 0 and "released lane-a" in out
+    assert not (ledger(root) / "lane-a.json").exists()
+    assert (ledger(root) / "lane-b.json").is_file(), "the named release touched only its own"
+
+
 def test_the_ledger_follows_the_common_dir_so_every_worktree_shares_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
