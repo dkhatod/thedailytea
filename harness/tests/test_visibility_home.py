@@ -8,6 +8,7 @@ checkout with neither answer terminates at the clone rather than searching for o
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def test_a_linked_worktree_reads_the_clone_it_came_from(
     Six `NOT MEASURED` rows in one lane's page were a lake that existed a directory away. The
     `.git` pointer file is the whole evidence that a directory is a linked worktree.
     """
-    monkeypatch.delenv("TDT_VISIBILITY_HOME", raising=False)
+    monkeypatch.delenv("VISIBILITY_HOME", raising=False)
     clone, linked = linked_worktree(tmp_path)
 
     assert home.clone_root(linked) == clone
@@ -51,7 +52,7 @@ def test_the_checkout_with_the_lake_registers_itself_for_every_worktree(
     The main checkout is not the answer on a machine with 120 worktrees: the lakes are wherever
     the lanes work, so the fact is recorded once in the shared git dir, beside `tea-lanes`.
     """
-    monkeypatch.delenv("TDT_VISIBILITY_HOME", raising=False)
+    monkeypatch.delenv("VISIBILITY_HOME", raising=False)
     clone, worker = linked_worktree(tmp_path)
     (worker / ".cache" / "tdt-visibility").mkdir(parents=True)
     (worker / ".cache" / "tdt-visibility" / "visibility.duckdb").write_text("")
@@ -65,8 +66,40 @@ def test_a_worktree_with_no_lake_and_no_record_falls_back_to_the_clone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The fallback is honest and terminates: no lake, no record, so the clone's own path."""
-    monkeypatch.delenv("TDT_VISIBILITY_HOME", raising=False)
+    monkeypatch.delenv("VISIBILITY_HOME", raising=False)
     clone, linked = linked_worktree(tmp_path)
 
     assert home.shared_checkout(linked) == clone
     assert not (clone / ".git" / home.POINTER).exists(), "an empty checkout registers nothing"
+
+
+def test_the_runs_home_is_a_name_the_app_accepts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`Settings` dies on any unknown `TDT_*` name, so the knob lives outside that namespace.
+
+    The falsifier is the old name: with `TDT_VISIBILITY_HOME` exported, every process that then
+    imported the app raised `unknown environment variable(s)` (`backend/app/config.py`), and
+    `make test-visible` could not collect `harness/tests`. `VISIBILITY_HOME` is accepted and
+    binds to no settings field.
+    """
+    backend = Path(__file__).resolve().parents[2] / "backend"
+    if str(backend) not in sys.path:
+        sys.path.append(str(backend))  # a checkout without the editable install
+    from app.config import Settings
+
+    # The subject is the knob's namespace, not the calling shell: every other unknown `TDT_`
+    # name is hidden first, so a caller's own tool knobs cannot answer for this one.
+    known = {f"TDT_{name.upper()}" for name in Settings.model_fields}
+    for name in sorted(os.environ):
+        if name.startswith("TDT_") and name not in known and name != "TDT_VISIBILITY_HOME":
+            monkeypatch.delenv(name)
+
+    app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path))
+    with pytest.raises(ValueError, match=r"unknown environment variable\(s\): TDT_VISIBILITY_HOME"):
+        Settings(performance_dir="", **app_settings)
+
+    monkeypatch.delenv("TDT_VISIBILITY_HOME")
+    monkeypatch.setenv(home.HOME_ENV, str(tmp_path))
+    assert not hasattr(Settings(performance_dir="", **app_settings), "visibility_home")

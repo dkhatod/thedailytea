@@ -204,7 +204,7 @@ def seed_run(
 @pytest.fixture()
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     runs = tmp_path / "runs"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(runs))
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     return runs
 
 
@@ -1080,8 +1080,8 @@ def test_ingest_all_pending_warns_on_parent_home(tmp_path: Path, monkeypatch, ca
     parent = tmp_path / "vis-home"
     runs = parent / "runs"
     seed_run(runs, "20260101T100000-aaaa0001")
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(parent))  # one level too high
+    monkeypatch.setenv("VISIBILITY_HOME", str(parent))  # one level too high
     assert lake.ingest_all_pending() == []
     err = capsys.readouterr().err
-    assert "TDT_VISIBILITY_HOME" in err
+    assert "VISIBILITY_HOME" in err
     assert str(runs) in err

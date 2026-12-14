@@ -314,7 +314,7 @@ def seed_run(base: Path, run_id: str) -> Path:
 @pytest.fixture()
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     runs = tmp_path / "runs"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(runs))
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     return runs
 
 
@@ -504,7 +504,7 @@ def test_observe_run_end_to_end_skip_reason_reaches_lake_and_census(tmp_path: Pa
         env=dict(os.environ),
     )
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env.pop("TDT_RUN_DIR", None)
     result = _run(
         [OBSERVE, "run", "clean", "--", PY, "-m", "pytest", "-q"],

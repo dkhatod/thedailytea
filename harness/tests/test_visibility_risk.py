@@ -346,7 +346,7 @@ def test_auto_ingest_asks_for_churn_and_survives_its_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The post-run upkeep refreshes churn; a churn failure is only a warning."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility import cli
 
     monkeypatch.setattr(lake, "ingest_all_pending", lambda: [])
@@ -364,7 +364,7 @@ def test_auto_ingest_asks_for_churn_and_survives_its_failure(
 
 def test_ingest_command_refreshes_churn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`observe ingest` is the nightly refresh path; it must ask for churn."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility import cli
 
     asked: list[str] = []

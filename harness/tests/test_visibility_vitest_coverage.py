@@ -44,7 +44,7 @@ STARTED = "2026-01-01T12:00:00.000000Z"
 @pytest.fixture()
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     runs = tmp_path / "runs"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(runs))
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     return runs
 
 

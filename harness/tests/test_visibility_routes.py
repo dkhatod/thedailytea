@@ -285,8 +285,8 @@ def test_owners_maps_every_route_of_the_real_app_to_a_source_file() -> None:
 def test_load_app_survives_the_tools_own_tdt_environment(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """`observe ingest` runs under TDT_VISIBILITY_HOME; the app rejects it."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    """`observe ingest` runs with `VISIBILITY_HOME` and the tool's own `TDT_*` names set."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     monkeypatch.setenv("TDT_TOOL_ONLY_TYPO", "1")
     app = route_map.load_app(ROOT)
     assert ("/healthz", "GET", "backend/app/main.py") in route_map.owners(app, ROOT)
@@ -368,7 +368,7 @@ def test_route_map_refreshes_only_when_the_lake_has_product_spans(
 
     calls.clear()
     off = seed_conn(tmp_path / "telemetry-off.duckdb")
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     perf = tmp_path / "perf"
     perf.mkdir()
     try:

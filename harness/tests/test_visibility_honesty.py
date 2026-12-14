@@ -7,7 +7,7 @@ route audit, which found five routes exiting 0 with nothing measured:
   no breach, so the strictest mode was the only guaranteed pass.
 - `observe affected --base HEAD` answers for the committed tree while the tree
   is dirty, byte-identical to "nothing changed" and with no warning.
-- the tool never named the lake it read, and `TDT_VISIBILITY_HOME` names the
+- the tool never named the lake it read, and `VISIBILITY_HOME` names the
   *runs* directory (the lake is its sibling), so a wrong home reads a
   different file one level up without a word.
 - five bare routes exited 0 with nothing measured.
@@ -43,13 +43,13 @@ insert_run = _seedutil.insert_run
 
 def _env(tmp_path: Path) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "vis")
+    env["VISIBILITY_HOME"] = str(tmp_path / "vis")
     return env
 
 
 def _seed_empty_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A lake that exists and holds nothing: measured, and found empty."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility.lake import connect
 
     connect().close()
@@ -74,14 +74,14 @@ def _run_cli(
     """Run one `observe` command in-process: (rc, stdout, stderr)."""
     from tdt_test_visibility import cli
 
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(home))
+    monkeypatch.setenv("VISIBILITY_HOME", str(home))
     rc = cli.main(list(args))
     captured = capsys.readouterr()
     return rc, captured.out, captured.err
 
 
 def _lake_file(home: Path) -> Path:
-    """The lake for a TDT_VISIBILITY_HOME: it names the *runs* dir; the lake is its sibling."""
+    """The lake for a VISIBILITY_HOME: it names the *runs* dir; the lake is its sibling."""
     return home.parent / "visibility.duckdb"
 
 

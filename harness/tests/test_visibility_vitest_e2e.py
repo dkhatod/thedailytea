@@ -93,7 +93,7 @@ def make_repo(tmp_path: Path) -> Path:
 
 def observer_env(tmp_path: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     for name in ("TDT_RUN_DIR", "TDT_VITEST_NODE_VERSION"):
         env.pop(name, None)
     for name in [key for key in env if key.startswith("TDTOBS_")]:
@@ -201,7 +201,7 @@ def test_vitest_execute_run_is_red_in_summary_show_and_lake(
     human = (run_path / "summary.md").read_text(encoding="utf-8")
     assert "renderer=v3" in human
 
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     conn = lake.connect(read_only=True)
     try:
         run_row = conn.execute(
@@ -457,7 +457,7 @@ def test_vitest_parameterized_tests_expand_without_orphans(
     # The observer -> lake path records the expanded rows, not the template.
     from tdt_test_visibility import lake
 
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     conn = lake.connect(read_only=True)
     try:
         rows = conn.execute(

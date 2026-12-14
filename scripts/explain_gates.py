@@ -278,7 +278,7 @@ GATES: tuple[Gate, ...] = (
         causes=(
             "0 of N owner test(s) executed with a run recorded for this content: run `make"
             " test-visible`, which writes the lake row this gate reads",
-            "no lake at this sha (a worktree has none): point TDT_VISIBILITY_HOME at the clone's"
+            "no lake at this sha (a worktree has none): point VISIBILITY_HOME at the clone's"
             " runs, or run the observed cut once - this is UNKNOWN, never NOT SAFE",
             "an escalated path (schema, auth, concurrency, composition core, the lake): the gate"
             " cannot answer and names `make verify-fast`, which is the answer, not a failure",
@@ -717,7 +717,7 @@ GATES: tuple[Gate, ...] = (
         causes=(
             "rc 2 read as 'the tests passed': it means they passed and the observation is "
             "not evidence",
-            "TDT_VISIBILITY_HOME pointed elsewhere, so the run landed in a lake nobody reads",
+            "VISIBILITY_HOME pointed elsewhere, so the run landed in a lake nobody reads",
             "a killed or timed-out child: that run is unknown, not green",
         ),
         fix=(

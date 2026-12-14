@@ -38,9 +38,9 @@ insert_run = _seedutil.insert_run
 
 
 def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> Path:
-    """Point TDT_VISIBILITY_HOME at tmp_path/<name>/runs; the lake sits beside it."""
+    """Point VISIBILITY_HOME at tmp_path/<name>/runs; the lake sits beside it."""
     runs = tmp_path / name / "runs"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(runs))
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     return runs
 
 

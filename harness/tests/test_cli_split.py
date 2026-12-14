@@ -76,7 +76,7 @@ def make_repo(tmp_path: Path) -> Path:
 
 def probe(tmp_path: Path, script: str, *, runner_args: tuple[str, ...] = ()) -> dict:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env.pop("TDT_RUN_DIR", None)
     result = subprocess.run(
         [str(PY), "-c", script, str(TOOL_DIR), *runner_args],
@@ -202,7 +202,7 @@ def test_unknown_runner_fails_closed_without_adapter_imports(
     # monkeypatch, not os.environ: a bare assignment leaked the knob into every
     # later test in the same process (test_visibility_lake's knobs probe failed
     # only when these files ran together in one process).
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     assert cli.main(["run", "split", "--runner", "nope", "--", "true"]) == 2
     assert "observer error: unknown runner: nope" in capsys.readouterr().err
 
@@ -212,7 +212,7 @@ FORBIDDEN_SCRIPT_LIST = repr(list(FORBIDDEN))
 ROOT_SCRIPT = """
 import json, os, sys
 from pathlib import Path
-os.environ.pop("TDT_VISIBILITY_HOME", None)
+os.environ.pop("VISIBILITY_HOME", None)
 os.environ.pop("TDT_RUN_DIR", None)
 sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import common, home
@@ -260,7 +260,7 @@ def fresh_show_probe(tmp_path: Path, ref: str) -> dict:
     """Keep CLI stdout separate from the fresh interpreter's module probe."""
     info = tmp_path / f"show-{ref.replace('/', '_')}.json"
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env.pop("TDT_RUN_DIR", None)
     result = subprocess.run(
         [str(PY), "-c", SHOW_SCRIPT, str(TOOL_DIR), ref, str(info)],
@@ -483,7 +483,7 @@ def test_forced_pytest_runner_without_token_publishes_structured_rc2(
     from tdt_test_visibility import cli
 
     monkeypatch.chdir(make_repo(tmp_path))
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     monkeypatch.delenv("TDT_RUN_DIR", raising=False)
     assert cli.main(["run", "split", "--runner", "pytest", "--", "true"]) == 2
     captured = capsys.readouterr()
@@ -562,7 +562,7 @@ def direct_run(
 ) -> subprocess.CompletedProcess[str]:
     """Drive the public wrapper without a fresh-interpreter probe banner."""
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env.pop("TDT_RUN_DIR", None)
     args = (
         str(PY),

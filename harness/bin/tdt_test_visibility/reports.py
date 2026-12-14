@@ -276,7 +276,7 @@ def _render(
 def _no_lake_md(title: str, detail: str = "", path: str | None = None) -> str:
     # A bare "lake unavailable" (no file yet) is routine; a named failure is
     # not — it takes over the takeaway so it can never read as an empty lake.
-    # Either way the file that was looked for is named: `TDT_VISIBILITY_HOME`
+    # Either way the file that was looked for is named: `VISIBILITY_HOME`
     # names the runs directory and the lake is its sibling, so a wrong home
     # silently reads a different file one level up.
     looked_for = f"\n_Source: no lake file at {path}._\n" if path else ""

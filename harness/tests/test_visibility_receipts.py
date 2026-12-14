@@ -133,7 +133,7 @@ def test_the_receipts_file_is_beside_the_run_dirs_the_observer_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One destination, `common.run_root()`, so the guard and the lake cannot disagree."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
 
     assert lake_receipts.receipts_path() == tmp_path / "runs" / "receipts.jsonl"
 

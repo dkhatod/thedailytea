@@ -22,6 +22,12 @@ from pathlib import Path
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
 
+#: The runs-root override, read by every process this tool starts. Deliberately NOT
+#: `TDT_`-prefixed: `app.config.Settings` rejects every unknown `TDT_*` name as a deployment
+#: typo (`backend/app/config.py`), so exporting a `TDT_`-named home killed any child that then
+#: imported the app -- `make test-visible` could not even collect `harness/tests`.
+HOME_ENV = "VISIBILITY_HOME"
+
 
 def git_dir(root: Path | None = None) -> Path | None:
     """The clone's shared git dir, from either kind of checkout, without running git.
@@ -116,8 +122,8 @@ def shared_checkout(root: Path | None = None) -> Path:
 
 
 def run_root() -> Path:
-    """Every run dir the observer writes and reads: `TDT_VISIBILITY_HOME`, else the shared one."""
-    override = os.environ.get("TDT_VISIBILITY_HOME")
+    """Every run dir the observer writes and reads: `HOME_ENV`, else the shared one."""
+    override = os.environ.get(HOME_ENV)
     if override:
         return Path(override).resolve()
     return shared_checkout() / ".cache" / "tdt-visibility" / "runs"

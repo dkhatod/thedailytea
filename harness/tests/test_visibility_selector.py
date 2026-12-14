@@ -407,7 +407,7 @@ def test_cli_affected_pipeable_json_and_record(
 ) -> None:
     root, base = _repo(tmp_path)
     vis_home = tmp_path / "vis"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(vis_home))
+    monkeypatch.setenv("VISIBILITY_HOME", str(vis_home))
     env = dict(os.environ)
     conn = lake.connect()
     try:
@@ -695,7 +695,7 @@ def test_coverage_import_channel_selects_importer_of_changed_module(
 
 def _cli_affected_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     """Fresh visibility home whose lake is seeded cold (fallback mode)."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     live = lake.connect()
     try:
         _seed_lake(live, coverage=False)
@@ -745,7 +745,7 @@ def test_cli_affected_plain_mode_reports_mode_on_stderr(
 ) -> None:
     root, base = _repo(tmp_path)
     # Coverage-seeded lake (not the fallback helper above).
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     env = dict(os.environ)
     live = lake.connect()
     try:
