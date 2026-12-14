@@ -597,22 +597,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
     path = Path(args.events).resolve() if args.events else events_path(root)
-    context: dict[str, Any] = {
-        "claims": 0,
-        "merges": 0,
-        "runs": 0,
-        "flips": 0,
-        "first_reds": 0,
-        "unattributed_merges": 0,
-        "covered": [],
-        "wip": [],
-        "classes": {},
-    }
-    if not args.no_append:
-        rows, context = derive(root)
-        fresh = append(path, rows)
-        if fresh:
-            print(f"appended {len(fresh)} new event(s) to {path}", file=sys.stderr)
+    # Derive every time, append only when allowed: `--no-append` renders the file's own numbers,
+    # and the source counts on the page must not read 0 because this pass skipped the read.
+    rows, context = derive(root)
     events = read_events(path)
     if not events:
         print(
@@ -621,16 +608,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    if not context["covered"]:
-        # A render with no derivation still needs the context facts the page prints.
-        claims = read_claims(root)
-        context["covered"] = landings(
-            [m for m in read_merges(root) if _lane_of(str(m.get("subject") or ""))[0] is not None],
-            root,
-        )
-        context["wip"] = wip(root)
-        context["claims"] = len(claims)
-        context["classes"] = {str(c.get("lane")): lane_class(c.get("paths") or []) for c in claims}
+    if not args.no_append:
+        fresh = append(path, rows)
+        if fresh:
+            print(f"appended {len(fresh)} new event(s) to {path}", file=sys.stderr)
     lines, facts = page(events, context, path)
     if args.json:
         print(json.dumps(facts, indent=1, sort_keys=True, default=str))
