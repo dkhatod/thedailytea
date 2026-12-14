@@ -469,7 +469,7 @@ def test_no_receipts_at_all_is_measured_nothing_not_an_empty_table(tmp_path: Pat
     done = proc.run(
         [sys.executable, "-m", "harness.core.capacity", "report"],
         cwd=REPO,
-        env={"TDT_VISIBILITY_HOME": str(tmp_path / "runs"), "PATH": "/usr/bin:/bin"},
+        env={"VISIBILITY_HOME": str(tmp_path / "runs"), "PATH": "/usr/bin:/bin"},
         timeout=120,
     )
     assert done.code == 2, done.output
@@ -484,7 +484,7 @@ def test_the_cli_reports_json_from_a_real_receipts_file(tmp_path: Path) -> None:
     done = proc.run(
         [sys.executable, "-m", "harness.core.capacity", "report", "--json"],
         cwd=REPO,
-        env={"TDT_VISIBILITY_HOME": str(runs), "PATH": "/usr/bin:/bin"},
+        env={"VISIBILITY_HOME": str(runs), "PATH": "/usr/bin:/bin"},
         timeout=120,
     )
     assert done.code == 0, done.output
@@ -501,7 +501,7 @@ def _guard(runs: Path, *guard_args: str, extra: dict[str, str] | None = None) ->
     env = {
         "MEMGUARD_RECEIPTS": str(runs / "receipts.jsonl"),
         "MEMGUARD_QUIET": "1",
-        "TDT_VISIBILITY_HOME": str(runs),
+        "VISIBILITY_HOME": str(runs),
         "HOME": os.environ.get("HOME", tempfile.gettempdir()),
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
     }

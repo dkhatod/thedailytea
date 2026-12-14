@@ -135,7 +135,7 @@ def test_the_json_row_goes_to_the_runs_root_the_observer_reads(tmp_path: Path) -
     """One destination: `common.run_root()`. Two guesses about it is how a receipt is lost."""
     runs = tmp_path / "runs"
     env = {
-        "TDT_VISIBILITY_HOME": str(runs),
+        "VISIBILITY_HOME": str(runs),
         "MEMGUARD_QUIET": "1",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
     }

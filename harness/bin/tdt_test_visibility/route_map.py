@@ -122,10 +122,10 @@ def _app_settings() -> Any:
     """The app's settings, built with this tool's own ``TDT_`` names hidden.
 
     `app.config` refuses an unknown ``TDT_``-prefixed variable as a deployment
-    typo guard, but the visibility tool legitimately owns ``TDT_VISIBILITY_HOME``
-    and may be invoked under any tool environment — so the app's own field names
-    are read from ``Settings`` (never a hardcoded list) and everything else
-    ``TDT_``-prefixed is set aside while the app is built.
+    typo guard, but the visibility tool legitimately owns ``TDT_OBSERVER`` and
+    the rest of the run namespace, so the app's own field names are read from
+    ``Settings`` (never a hardcoded list) and everything else ``TDT_``-prefixed
+    is set aside. ``home.HOME_ENV`` needs no hiding: it is outside that namespace.
     """
     from app.config import Settings
 

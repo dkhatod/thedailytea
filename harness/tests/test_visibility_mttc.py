@@ -287,7 +287,7 @@ def test_a_pre_migration_lake_says_unknown_not_broken(tmp_path: Path) -> None:
 
 
 def _lake_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     (tmp_path / "vis").mkdir(parents=True, exist_ok=True)
     path = lake.lake_path()
     source = _main_lake()
@@ -320,7 +320,7 @@ def test_observe_mttc_exits_three_when_the_history_is_thin(
 def test_observe_mttc_on_an_empty_lake_exits_two_with_a_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     lake.connect().close()  # a lake that exists and holds nothing
     code = cli.main(["mttc"])
     captured = capsys.readouterr()
@@ -355,7 +355,7 @@ def test_observe_attribute_refuses_a_file_the_run_never_executed(
 def test_observe_attribute_bare_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     assert cli.main(["attribute"]) == 2
     assert capsys.readouterr().err.strip()
 

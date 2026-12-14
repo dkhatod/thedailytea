@@ -71,7 +71,7 @@ def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     `ROOT` and `BUDGETS` are module globals in `check_sizes` and `ROOT` is one in
     `verify_tally`, so pointing them at the scratch tree makes the size gate and the ownership
     pass run for real here (the same seam scripts/tests/test_check_sizes.py uses). The lake is
-    a file under `TDT_VISIBILITY_HOME`, which is what `verdict.open_lake` reads.
+    a file under `VISIBILITY_HOME`, which is what `verdict.open_lake` reads.
     """
     repo = tmp_path / "gate"
     (repo / "scripts").mkdir(parents=True)
@@ -99,7 +99,7 @@ def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
     monkeypatch.setattr(verify_tally, "ROOT", repo)
     monkeypatch.setattr(verdict, "gate", a_gate)
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     return repo
 
 
@@ -119,7 +119,7 @@ def a_gate(argv: Sequence[str], timeout: float) -> tuple[int, str]:
 
 def feed_the_lake(sha: str, tested: Sequence[str] = ()) -> None:
     """One clean `verify-fast` run at `sha` that executed `tested`: the row the join reads."""
-    conn = lake.connect()  # a writable connect creates the schema, under TDT_VISIBILITY_HOME
+    conn = lake.connect()  # a writable connect creates the schema, under VISIBILITY_HOME
     now = datetime.datetime(2026, 12, 14, 12, 0, 0)
     conn.execute(
         "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",

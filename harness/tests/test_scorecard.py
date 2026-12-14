@@ -100,7 +100,7 @@ def test_no_receipts_says_not_measured_and_names_the_path(tmp_path: Path) -> Non
 def test_the_reads_dir_is_the_existing_seam_not_a_hardcoded_path(
     tmp_path: Path, monkeypatch
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "elsewhere"))
     assert facts.receipts_path() == tmp_path / "elsewhere" / facts.RECEIPTS_NAME
 
 

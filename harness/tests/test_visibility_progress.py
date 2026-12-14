@@ -45,8 +45,8 @@ PROGRESS_RE = re.compile(
 
 def _env(home: Path, **extra: str) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(home)
-    env.pop("TDT_VISIBILITY_HOME_HINT", None)
+    env["VISIBILITY_HOME"] = str(home)
+    env.pop("VISIBILITY_HOME_HINT", None)
     env.update(extra)
     return env
 

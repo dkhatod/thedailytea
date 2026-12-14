@@ -1,7 +1,7 @@
 """DuckDB lake for observed test runs: one queryable file beside the runs.
 
 The lake lives at ``run_root().parent / "visibility.duckdb"`` so every
-``TDT_VISIBILITY_HOME`` gets its own lake. DuckDB is imported lazily inside
+``VISIBILITY_HOME`` gets its own lake. DuckDB is imported lazily inside
 the functions that open a database: importing this module (the runner's
 snapshot path does) stays stdlib-only and never slows or risks a test run.
 
@@ -384,7 +384,7 @@ def ingest_all_pending() -> list[str]:
     root = run_root()
     if not root.is_dir():
         return []
-    if os.environ.get("TDT_VISIBILITY_HOME"):
+    if os.environ.get("VISIBILITY_HOME"):
         sibling_runs = root / "runs"
         has_candidates = any(path.is_dir() and _has_run_sources(path) for path in root.iterdir())
         if (
@@ -393,8 +393,8 @@ def ingest_all_pending() -> list[str]:
             and any(path.is_dir() for path in sibling_runs.iterdir())
         ):
             print(
-                f"observer warning: no run dirs under TDT_VISIBILITY_HOME={root}; "
-                f"runs found under {sibling_runs} - set TDT_VISIBILITY_HOME to {sibling_runs}",
+                f"observer warning: no run dirs under VISIBILITY_HOME={root}; "
+                f"runs found under {sibling_runs} - set VISIBILITY_HOME to {sibling_runs}",
                 file=sys.stderr,
             )
             return []

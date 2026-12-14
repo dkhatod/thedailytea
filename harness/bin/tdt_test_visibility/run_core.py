@@ -81,8 +81,8 @@ GENERIC_COUNTS = {
 
 # Backend settings reject unknown TDT_* names. Drop only the names this tool
 # owns; other TDT_* variables may be real settings and must reach the child.
+# `home.HOME_ENV` is absent: the app accepts it, so the child keeps it.
 OBSERVER_OWNED_TDT_ENV = (
-    "TDT_VISIBILITY_HOME",
     "TDT_OBSERVER",
     "TDT_RUN_DIR",
     "TDT_RUN_ID",

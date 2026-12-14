@@ -179,7 +179,7 @@ def trace(tmp_path_factory: pytest.TempPathFactory) -> _Trace:
     ):
         subprocess.run(cmd, cwd=repo, capture_output=True, check=True, timeout=60)
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(base / "runs")
+    env["VISIBILITY_HOME"] = str(base / "runs")
     env.pop("TDT_RUN_DIR", None)
     # Invoke the observer through sys.executable (test_visibility_cli idiom):
     # its shebang resolves env python3, which may lack duckdb, and the
@@ -461,7 +461,7 @@ def test_uploaded_run_dir_alone_reingests_to_red(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
     assert not (tmp_path / "fresh-runs" / "visibility.duckdb").exists()
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(fresh_home))
+    monkeypatch.setenv("VISIBILITY_HOME", str(fresh_home))
     assert lake.ingest_all_pending() == [trace.run_dir.name]
     conn = lake.connect(read_only=True)
     try:

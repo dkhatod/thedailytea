@@ -192,7 +192,7 @@ def test_product_reports_are_registered() -> None:
 
 def test_sync_spans_copies_product_spans_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """`observe ingest` must pick request spans up, incrementally, by name."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     perf = tmp_path / "perf"
     perf.mkdir()
     source_path = perf / "a000000000000001.duckdb"

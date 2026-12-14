@@ -5,7 +5,7 @@ The red team put this exact string in a `test_coverage.source_file` row and
 NUL and a BEL. This repo already lost a verdict to colour defeating a regex
 (9e4ea688), and `explain.py` strips ANSI for that reason. One scrubber now
 stands between every rendered cell and the terminal, and every page ends with
-the lake file that answered -- `TDT_VISIBILITY_HOME` names the runs directory
+the lake file that answered -- `VISIBILITY_HOME` names the runs directory
 and the lake is its sibling, so a page that does not name its file leaves the
 reader guessing which file one level up it read.
 """

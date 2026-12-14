@@ -2,7 +2,7 @@
 
 Two quiet lies this module closes, both from one missing sentence:
 
-- `TDT_VISIBILITY_HOME` names the *runs* directory and the lake is its
+- `VISIBILITY_HOME` names the *runs* directory and the lake is its
   sibling, so a home set to a lake path reads a different file one level up.
   Every surface that reads the lake therefore prints the file it read.
 - A gate that measured nothing is not a pass. ``--strict`` "exits 1 on a
@@ -118,7 +118,7 @@ def no_lake_route(name: str, path: str) -> str:
     return (
         f"observer error: no lake at {path} — nothing to read, so {name} is not a"
         " verdict. Collect one with an observed run first (e.g. `observe run <stage>"
-        "> -- <test command>`), then retry. TDT_VISIBILITY_HOME names the runs"
+        "> -- <test command>`), then retry. VISIBILITY_HOME names the runs"
         " directory and the lake is its sibling."
     )
 

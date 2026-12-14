@@ -5,7 +5,7 @@ verified: 2026-12-14
 
 # Test visibility — query the lake before rerunning suites
 
-Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `TDT_VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed). Descriptions and budgets are owned by the live report output (`report --list` prints both); this page owns tasks and rationale, not copies of values.
+Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed). Descriptions and budgets are owned by the live report output (`report --list` prints both); this page owns tasks and rationale, not copies of values.
 
 ```sh
 OBS="uv run python harness/bin/observe"   # prefix used throughout, from the repo root
@@ -44,7 +44,7 @@ make test-visible  # first real evidence: observed verify-fast lane (auto-ingest
 $OBS show current  # the claim for that run; $OBS digest for its failure clusters
 ```
 
-If `show current` says `no CURRENT run`, no observed run has published yet in this home — check `TDT_VISIBILITY_HOME` (§11) before concluding the tool is broken.
+If `show current` says `no CURRENT run`, no observed run has published yet in this home — check `VISIBILITY_HOME` (§11) before concluding the tool is broken.
 
 ## I need X → run Y
 
@@ -373,7 +373,7 @@ node id matches nothing is **silently a no-op** in pytest, so the line says
 `--deselect matched nothing … those tests RAN` rather than reporting a skip that never happened.
 
 **A receipt is evidence that something ran, never evidence of what passed.** The guard appends one
-JSON line per run to `<runs>/receipts.jsonl` (`$TDT_VISIBILITY_HOME`, default on), and `observe
+JSON line per run to `<runs>/receipts.jsonl` (`$VISIBILITY_HOME`, default on), and `observe
 ingest` or `make tests` folds it into the lake as a `receipt` run row carrying peak, seconds,
 command, exit and sha. It has **no per-test rows**, so `make verdict` names it in `WHAT RAN` and
 cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
@@ -706,7 +706,7 @@ a static scan of `backend/app` and `backend/tests`, no database, no browser.
 
 | Thing | Path |
 |---|---|
-| Run dirs | `$TDT_VISIBILITY_HOME/<run-id>/` — `events.jsonl`, `manifest.json`, `summary.json/.md`, `native/`, `logs/` |
+| Run dirs | `$VISIBILITY_HOME/<run-id>/` — `events.jsonl`, `manifest.json`, `summary.json/.md`, `native/`, `logs/` |
 | Default home | `.cache/tdt-visibility/runs/` (repo root; `make test-visible` sets it explicitly) |
 | Lake (+ index) | sibling of runs root: `visibility.duckdb` (+ `visibility.duckdb.ingest-index.json`) |
 | Product request spans | the API's `TDT_PERFORMANCE_DIR` (`*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
@@ -731,7 +731,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
 | `memory.jsonl` (file) | one test **file** under `scripts/mem_profile.py`: `seconds`, `peak_mb` | `test_value` peak MB per test; `make mem-map` writes it |
 
-`TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Schema is only ever ensured on writable connects (ingest), never on read: a stale local lake is reset (`rm .cache/tdt-visibility/visibility.duckdb*`) then re-ingested, while CI lakes upgrade via `ensure_schema` on ingest. Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
+`VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). It is deliberately **not** `TDT_`-prefixed: `backend/app/config.py` fails the app on any unknown `TDT_*` name (`unknown environment variable(s)`), so a `TDT_`-named home killed every child that exported it and then imported the app. Observer-owned env (`TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through, and `VISIBILITY_HOME` is not policed at all because it is outside that namespace. Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Schema is only ever ensured on writable connects (ingest), never on read: a stale local lake is reset (`rm .cache/tdt-visibility/visibility.duckdb*`) then re-ingested, while CI lakes upgrade via `ensure_schema` on ingest. No daemon/server exists to start.
 
 ## 12. Catalogue + write routes
 

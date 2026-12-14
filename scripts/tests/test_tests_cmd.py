@@ -143,7 +143,7 @@ def test_a_green_selection_prints_one_line_and_folds_a_receipt_into_the_lake(
 ) -> None:
     """The whole chain: real pytest, the guard's row, the lake. Reverting the fold loses the row."""
     runs = tmp_path / "runs"
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(runs))
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     probe = a_test_file(tmp_path, "def test_ok():\n    assert True\n")
 
     code = tests_cmd.main(["--files", str(probe), "--mem", "1500", "--timeout", "120"])
@@ -162,7 +162,7 @@ def test_a_failing_selection_exits_one_and_the_line_counts_the_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The first defect: the old shape's status was `tail`'s, so this run read green."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     probe = a_test_file(tmp_path, "def test_bad():\n    assert False\n")
 
     code = tests_cmd.main(["--files", str(probe), "--mem", "1500", "--timeout", "120"])
@@ -180,7 +180,7 @@ def test_a_collection_error_is_a_number_not_silence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The second defect: `grep -E "passed|failed"` printed nothing for `1 error`."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     probe = a_test_file(tmp_path, "def test_broken(:\n    pass\n")
 
     code = tests_cmd.main(["--files", str(probe), "--mem", "1500", "--timeout", "120"])
@@ -195,7 +195,7 @@ def test_a_collection_error_is_a_number_not_silence(
 def test_the_deselect_line_appears_only_with_its_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     probe = a_test_file(tmp_path, "def test_ok():\n    assert True\ndef test_skip():\n    pass\n")
 
     code = tests_cmd.main(
@@ -279,7 +279,7 @@ def test_a_deselect_that_matched_nothing_says_so_on_the_summary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Silence here is a lane believing it skipped a test that actually ran."""
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     probe = tmp_path / "test_pair.py"
     probe.write_text("def test_ok():\n    assert True\ndef test_skip():\n    pass\n")
 

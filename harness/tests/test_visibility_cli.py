@@ -44,7 +44,7 @@ def test_fail():
 
 def _env(tmp_path: Path) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "vis")
+    env["VISIBILITY_HOME"] = str(tmp_path / "vis")
     return env
 
 
@@ -67,7 +67,7 @@ def test_command_registry_exposes_every_subcommand() -> None:
 def test_observed_run_lands_in_lake_without_explicit_ingest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     target = _write_suite(tmp_path)
     done = subprocess.run(
         [
@@ -112,7 +112,7 @@ def test_observed_run_lands_in_lake_without_explicit_ingest(
 def test_auto_ingest_failure_never_changes_run_exit_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility import cli, lake
 
     def _boom() -> list[str]:
@@ -153,7 +153,7 @@ def _seed_strict_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, flaky:
     otherwise. Duration drift stays 'insufficient history' (no prior
     window), isolating the flake_rate verdict.
     """
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility.lake import connect
 
     candidate = "test_strict.py::test_candidate"
@@ -306,7 +306,7 @@ def _seed_drift_only_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     lake: unscoped strict fails on drift alone, scoped strict on the two
     mature metrics must not.
     """
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility.lake import connect
 
     nodeids = [
@@ -559,7 +559,7 @@ def test_strict_metric_insufficient_history_exits_0(
 
 
 def _seed_empty_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility.lake import connect
 
     conn = connect()
@@ -607,7 +607,7 @@ def test_dispatch_records_report_sql_affected_and_route_usage(
 def test_usage_recording_skips_missing_lake_without_creating_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility import cli, lake
 
     # Subject: the recorder must not create a lake to file telemetry in. The

@@ -54,12 +54,12 @@ RUN_DIR_NAME = r"^\d{8}T\d{6}-[0-9a-f]{10}$"
 
 
 def run_home() -> Path:
-    """The observer's run root: `TDT_VISIBILITY_HOME`, else the repo's cache.
+    """The observer's run root: `VISIBILITY_HOME`, else the repo's cache.
 
     Spelled here rather than imported: the harness package moves (bin/ ->
     harness/tdt_test_visibility/) and a wire script must not break with it.
     """
-    override = os.environ.get("TDT_VISIBILITY_HOME")
+    override = os.environ.get("VISIBILITY_HOME")
     return Path(override) if override else ROOT / ".cache" / "tdt-visibility" / "runs"
 
 
@@ -148,7 +148,7 @@ def supervise(
     """
     started = time.monotonic()
     before = _run_names(home)
-    env = dict(os.environ, TDT_VISIBILITY_HOME=str(home))
+    env = dict(os.environ, VISIBILITY_HOME=str(home))
     child = subprocess.Popen(  # noqa: S603 - a fixed command
         list(observe_argv), cwd=cwd, env=env, start_new_session=True
     )
@@ -195,7 +195,7 @@ def _verdict(code: int | None) -> int:
 def resume_block(home: Path, run: str | None, *, cwd: Path) -> str:
     """`observe resume` for this shard, or the reason it cannot be measured."""
     argv = [sys.executable, str(OBSERVE), "resume", *([run] if run else [])]
-    done = proc_run(argv, cwd=cwd, env=dict(os.environ, TDT_VISIBILITY_HOME=str(home)), timeout=120)
+    done = proc_run(argv, cwd=cwd, env=dict(os.environ, VISIBILITY_HOME=str(home)), timeout=120)
     if done.code == 2:
         return f"no resume possible: {done.stderr.strip() or 'the run could not be measured'}\n"
     return done.stdout

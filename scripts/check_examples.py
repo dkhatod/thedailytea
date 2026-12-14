@@ -579,7 +579,7 @@ def isolated_env(root: Path) -> tuple[dict[str, str], Path]:
     """A child environment whose lake is a scratch file, never the shared one.
 
     `lake.py:108` puts the lake at `run_root().parent / "visibility.duckdb"`, so pointing
-    `TDT_VISIBILITY_HOME` at `<scratch>/runs` is the only way to keep a sweep off the lake every
+    `VISIBILITY_HOME` at `<scratch>/runs` is the only way to keep a sweep off the lake every
     lane reads. Pointing it at a bare scratch dir reads `<parent>/visibility.duckdb` — the shared
     file. That near-miss is why this line exists.
     """
@@ -587,7 +587,7 @@ def isolated_env(root: Path) -> tuple[dict[str, str], Path]:
     runs = scratch / "runs"
     runs.mkdir()
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(runs)
+    env["VISIBILITY_HOME"] = str(runs)
     # The docs' fresh-checkout story opens with `$OBS ingest`, which is a write and therefore
     # skipped. Give the children the state that line leaves behind — an empty lake *with a
     # schema* — or a dependent example reports a lake that is absent, not empty, as a failure.

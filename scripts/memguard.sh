@@ -75,12 +75,12 @@ case "${1:-}" in --abort-on-timeout|--abort-on-timeout=*) GRACE=$(abort_grace "$
 CMD=$(printf '%s ' "$@" | cut -c1-160)
 
 # The JSON run record's destination, defaulted to the same runs dir the observer reads (common.py's
-# `run_root`): TDT_VISIBILITY_HOME when set, else this checkout's .cache. MEMGUARD_RECEIPTS moves
+# `run_root`): VISIBILITY_HOME when set, else this checkout's .cache. MEMGUARD_RECEIPTS moves
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
 if [ -z "$RECEIPTS" ]; then
-  RECEIPTS=${TDT_VISIBILITY_HOME:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
+  RECEIPTS=${VISIBILITY_HOME:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
 fi
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""

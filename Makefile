@@ -298,7 +298,7 @@ verify-commit:
 # Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
 # reporter flags to the native command and records pytest/JUnit evidence under the ignored
 # .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with
-# an untrustworthy observation becomes observer rc 2. No `TDT_VISIBILITY_HOME=` here: the
+# an untrustworthy observation becomes observer rc 2. No `VISIBILITY_HOME=` here: the
 # observer resolves the CLONE's runs dir itself (`common.clone_root`), because pinning
 # `$(CURDIR)` wrote a worktree's runs into a lake nobody reads.
 .PHONY: test-visible
@@ -314,7 +314,7 @@ test-visible:
 # with no WHY= is refused by name; the MEM cap is priced from the memory lake or said to be
 # guessed; and the run lands in the lake as a `receipt` row even though it never went through
 # `observe run`, so `make verdict` can name it in WHAT RAN instead of answering UNKNOWN because
-# nobody measured. In a worktree, point TDT_VISIBILITY_HOME at the clone's runs to reach its lake.
+# nobody measured. In a worktree, point VISIBILITY_HOME at the clone's runs to reach its lake.
 # A receipt is evidence that something ran, never evidence of what passed: it carries peak,
 # seconds, command, exit and sha, and no per-test rows. The gate over the tree is still
 # `verify-fast`; this one answers for the selection *you* chose. See docs/testing-visibility.md.
