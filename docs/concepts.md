@@ -6,9 +6,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1131 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1265 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2396 either way.
+- **1128 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1289 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2417 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1220,7 +1220,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 13 | 16 |
-| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template and output columns. | 9 | 11 |
+| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template and output columns. | 10 | 11 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 8 | 2 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
@@ -1257,13 +1257,12 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `EventWriter` | `harness/bin/tdt_test_visibility/common.py::EventWriter` | Append events with (pid, local_sequence) identity, never a global seq. | 2 | 65 |
 | `JunitCase` | `harness/bin/tdt_test_visibility/vitest.py::JunitCase` | — | 2 | 6 |
 | `PAIR_LINES` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::PAIR_LINES` | One row per covered line of a ``pairs`` row. | 2 | 1 |
-| `_imports_of` | `harness/bin/tdt_test_visibility/selector_imports.py::_imports_of` | Every absolute module a python test file imports (AST, any nesting). | 2 | 18 |
-| `_module_of` | `harness/bin/tdt_test_visibility/selector_imports.py::_module_of` | Dotted import name for a python file, sys.path roots stripped. | 2 | 17 |
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `_redact_secrets` | `harness/bin/tdt_test_visibility/lake_ingest.py::_redact_secrets` | Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value). | 2 | 7 |
 | `_scrub_paths` | `harness/bin/tdt_test_visibility/lake_ingest.py::_scrub_paths` | — | 2 | 4 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
 | `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
+| `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 12 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 2 | 45 |
@@ -1294,6 +1293,4 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Found` | `scripts/verdict_answer.py::Found` | One thing a gate named, and the command whose output named it. | 2 | 6 |
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 2 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 2 | 16 |
-| `Unmeasurable` | `scripts/reach_partition.py::Unmeasurable` | Nothing was measured, so there is no report to believe. | 2 | 2 |
-| `_git` | `scripts/reach_partition.py::_git` | — | 2 | 6 |
 | `clocks` | `scripts/curated_store.py::clocks` | When the store wrote each version; `None` when the store cannot be asked. | 2 | 27 |

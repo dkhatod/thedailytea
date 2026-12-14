@@ -399,9 +399,10 @@ friction:
 
 # --- The concept index (ADR-0190 stage 0) ---
 # The first question a lane asks: does a thing for this already exist? `make find` reads the whole
-# index (shared and single-consumer) from .cache in well under a second; `make concepts` regenerates
-# docs/concepts.md from the tree, and the staleness test in scripts/tests fails until it is
-# regenerated. Neither target moves, renames or unifies anything: the detector reports.
+# index (shared and single-consumer) from .cache in well under a second; `make concepts ARGS=--write`
+# regenerates docs/concepts.md from the tree (bare `make concepts` is the check), and the staleness
+# test in scripts/tests fails until it is regenerated. Neither target moves, renames or unifies
+# anything: the detector reports.
 # `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
 TERM ?=
 .PHONY: concepts find
@@ -474,10 +475,6 @@ CMD ?=
 cost:
 	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS="--cap 2000|--record"]'; exit 2; }
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
-# --- Reach: what a diff can reach, before a lane pays for the suite (docs/reach.md) ---
-.PHONY: reach
-reach:
-	uv run python scripts/reach.py $(ARGS)
 # --- The lane registry: who is editing what, right now (docs/lanes.md) ---
 # Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
 # file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,

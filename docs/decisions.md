@@ -79,12 +79,26 @@ keeps failing meanwhile. The ledger has the shape `make lanes` proved — a reas
 deadline, expiring on its own — and `verdict` prints the count. An exemption that never expires is
 territory; one that does is a reminder.
 
-**Provisional — diff-based test selection may be deleted (14 December 2026).** `reach` partitions every
-Python test file and, for a config-only change, selects **57 of 5 517**; on four changes it missed **7 of
-7** real dependants. That is the ceiling of predicting impact from a diff, not a tuning problem, so the
-selector is being measured against a free replacement — ordering batches by `file_churn`, which the lake
-already holds — and the owner's rule applies: **delete it unless it earns its keep.** What would change
-this: an ordering that surfaces a red earlier than churn order does, at no maintenance cost.
+**Confirmed — `reach` is deleted, and the ordering it was meant to buy is not worth code (14 December 2026).**
+Two things were measured before deleting it. First, **nothing consumed it**: `git grep` finds its own
+`make reach` alias, its page and this file — no gate, no CI job, no script imports it. Second, **it never
+produced an order**: its ten flags are `--base --head --root --lake --json --explain --all --escapes
+--global --limit`, and its 14 `sorted()` calls all order a printed list, never a run, so the claim it was
+kept for (a red surfaces in batch 1, not batch 4) was never implemented, let alone measured. What it did
+print today on this tree: 658 python test files = 8 selected + 0 excluded + 650 unknown, because the lake
+holds no run of most files — the honest answer, and one `$OBS sql` already gives.
+
+The ordering question outlives it, so it is answered here instead. On the one recorded run with a
+complete universe and a red (`20261206T074325`, 461 pytest files, 36 red, 857 s) the first red sits at
+file **35** alphabetically and file **2** by `file_churn` — worth **one `-n auto` wave** of 18 files, about
+**33 s of 857 s (4 %)**, and **nothing at all on a green run**, which is every run that is not red. The
+other seven recorded red runs are not evidence: six were killed before their universe completed, the
+seventh was a one-file probe, and three of the six put churn *behind* alphabetical. `pytest --ff` already
+gives last-failed order for no code. So: no partition engine, and no two-line churn key either, until a
+gate consumes the order — `make verify-fast` runs `-x` over the whole tier today. Facts kept from the
+deleted page: a config-only change selects **57 of 5 517** nodeids, the always-core seam set, and on four
+changes it missed **7 of 7** real dependants. What would change this: a red run where the order moves the
+first red by more than one wave, at a consumer that uses it.
 
 **Confirmed — memoise compositions; do not pin the settle step (14 December 2026).** Measured over five
 days: pruning steps that cannot win saves **8 of 572 compositions (1.4 %)** because a day's cheapest
