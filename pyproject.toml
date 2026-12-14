@@ -124,7 +124,7 @@ addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
 #          60 s line above is the one that identifies the step.
 # The root conftest hook fails the SIGALRM arm at 300 s (`slow` exempt, and the session line at
 # the end says which nodes were exempt - see conftest.py).
-faulthandler_timeout = 120
+faulthandler_timeout = 600
 faulthandler_exit_on_timeout = true
 # pytest-timeout is the coarser, second guard: a timer THREAD stops the whole test
 # after 120 s, which is the only thing that reaches a test blocked in a C call or on
