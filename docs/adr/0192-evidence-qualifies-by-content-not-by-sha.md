@@ -1,6 +1,6 @@
 # ADR-0192: evidence qualifies by content, not by the sha it was measured at
 
-- **Status:** proposed (owner reviews; the gate keeps its current sha rule until this lands)
+- **Status:** accepted (landed: the gate joins by blob; owner reviews the wording)
 - **Date:** 2026-12-14
 - **Deciders:** owner, manager
 - **Related:** ADR-0191 (the merge gate asks for evidence about this change), `scripts/verdict_sources.py`,

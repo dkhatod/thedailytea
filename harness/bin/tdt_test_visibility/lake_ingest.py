@@ -446,7 +446,7 @@ def _run_stamps(
 
 def _env_git_rows(
     run_id: str, manifest: dict[str, Any], snapshot: dict[str, Any]
-) -> tuple[tuple[Any, ...], tuple[Any, ...], dict[str, Any]]:
+) -> tuple[tuple[Any, ...], tuple[Any, ...], dict[str, Any], dict[str, str | None] | None]:
     env_data = _dict_or_empty(snapshot.get("env"))
     env_extra = _dict_or_empty(env_data.get("extra"))
     git_data = _dict_or_empty(snapshot.get("git"))
@@ -474,7 +474,20 @@ def _env_git_rows(
         _str_or_none(git_data.get("subject")),
         _parse_ts(git_data.get("committed_at")),
     )
-    return env_row, git_row, env_extra
+    return env_row, git_row, env_extra, _recorded_overlay(git_data.get("worktree_blobs"))
+
+
+def _recorded_overlay(raw: Any) -> dict[str, str | None] | None:
+    """The run's recorded worktree content (``path -> blob``), or ``None`` when it recorded none.
+
+    ``None`` is *not recorded* -- a run from before this field existed -- and the merge gate reads
+    it as `unknown`. ``{}`` is ``the tree was clean``, which is a fact, so the two stay apart.
+    """
+    if not isinstance(raw, dict):
+        return None
+    return {
+        str(path): (None if blob is None else str(blob)) for path, blob in raw.items() if str(path)
+    }
 
 
 def _signatures_for(rows: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
@@ -501,6 +514,7 @@ def _write_run_tx(
     env_row: tuple[Any, ...],
     git_row: tuple[Any, ...],
     signatures: dict[str, tuple[str, str]],
+    worktree_blobs: dict[str, str | None] | None = None,
 ) -> None:
     """Write one run's runs/test_results/env/git/signatures rows in one tx."""
     conn.execute("BEGIN TRANSACTION")
@@ -541,6 +555,11 @@ def _write_run_tx(
             )
         conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))
         conn.execute("INSERT INTO git_snapshots VALUES (?, ?, ?, ?, ?, ?)", list(git_row))
+        if worktree_blobs:
+            conn.executemany(
+                "INSERT INTO run_blobs (run_id, path, blob) VALUES (?, ?, ?)",
+                [(run_id, path, blob) for path, blob in sorted(worktree_blobs.items())],
+            )
         for signature, (normalized, sample) in signatures.items():
             conn.execute(
                 """INSERT INTO signatures VALUES (?, ?, ?, ?, ?, 0)
@@ -583,7 +602,7 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
 
     stage = _run_stage(chosen, manifest, events)
     started, finished = _run_stamps(manifest, events)
-    env_row, git_row, env_extra = _env_git_rows(run_id, manifest, snapshot)
+    env_row, git_row, env_extra, worktree_blobs = _env_git_rows(run_id, manifest, snapshot)
     signatures = _signatures_for(rows)
 
     _write_run_tx(
@@ -599,6 +618,7 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         rows=rows,
         env_row=env_row,
         git_row=git_row,
+        worktree_blobs=worktree_blobs,
         signatures=signatures,
     )
     return run_id

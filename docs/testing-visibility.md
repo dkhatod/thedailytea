@@ -243,8 +243,12 @@ them a judgement:
 Exit codes: **0** evidence complete, **1** a named gap or an introduced red, **2** unmeasurable (no
 lake, no run at a qualifying sha, a red with no base run, or an escalated path), **3** usage — its
 own code, because `make` returns 2 for any failed recipe and a mistyped flag must never read as
-"could not measure". A trusted run at a sha that differs from HEAD **only outside** the changed
-paths counts: a doc-only commit invalidating an hour-old cut is how a gate earns a workaround.
+"could not measure". **The join key is the blob, not the sha** (ADR-0192): a run's evidence applies to a
+module when the blob id it measured equals HEAD's blob id for that module's file (`git cat-file`), one module
+at a time — the sha is only the locator — so a commit that leaves a module's content alone leaves its evidence
+standing, and one that touches a module refuses that module and nothing else. A run made from a dirty tree
+measured the *recorded* content in `run_blobs` instead of any commit's; a dirty row that recorded none predates
+the table, so it proves nothing and the block says so.
 
 It runs no suite: it runs the two cheap gates (`static_delta` and `check_sizes --changed`, about five
 seconds) and the ownership pass (0.08 s for seven modules; 2 s for this branch's 220), reads what the
@@ -596,6 +600,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `test_coverage` | one test's executed line ranges for one source file (`TDT_COVERAGE_NIGHTLY=1`) | `scripts/mutation_probe.py` selection (which test file ran the mutated line), `reach` |
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
+| `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted) | `make verdict`'s content join (ADR-0192) |
 | `selection_runs` | one shadow selector decision: selected nodeids + reasons + escapes | `reach`, selector backtests |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |

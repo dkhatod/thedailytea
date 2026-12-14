@@ -263,7 +263,7 @@ def test_the_lake_counts_the_test_files_a_suite_run_covered() -> None:
     read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
 
     assert read.covered == 1
-    assert read.suite_runs == ("r1",)
+    assert [run.run_id for run in read.runs] == ["r1"]
     assert not read.has_base
 
 
@@ -295,7 +295,10 @@ def test_the_newest_run_at_a_sha_decides_a_tests_outcome() -> None:
 
     read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
 
-    assert [row.outcome for row in read.here] == ["passed"]
+    assert [[row.outcome for row in run.rows] for run in read.runs] == [
+        ["passed"],
+        ["failed"],
+    ], "one entry per run, each carrying only its own rows, newest run first"
 
 
 def test_a_run_the_observer_called_unknown_is_not_evidence() -> None:
@@ -304,8 +307,7 @@ def test_a_run_the_observer_called_unknown_is_not_evidence() -> None:
 
     read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
 
-    assert read.suite_runs == ()
-    assert read.here == ()
+    assert read.runs == ()
     assert [one for one in read.other if one.startswith("verify-fast")]
 
 
@@ -315,7 +317,7 @@ def test_a_run_at_this_sha_in_another_stage_is_named_not_counted() -> None:
 
     read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
 
-    assert read.suite_runs == ()
+    assert read.runs == ()
     assert read.covered == 0
     assert read.other == ("fe-smoke/green",)
 
@@ -326,8 +328,8 @@ def test_a_dirty_run_is_read_and_marked_dirty() -> None:
 
     read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
 
-    assert read.dirty == ("r1",)
-    assert read.suite_runs == ("r1",)
+    assert [run.dirty for run in read.runs] == [True]
+    assert read.runs[0].overlay is None, "this lake recorded no content: unknown, not clean"
 
 
 # --- the exit code, which CI and a shell only ever see --------------------------------
@@ -529,5 +531,5 @@ def test_the_lake_reads_a_run_at_every_qualifying_sha() -> None:
     read = sources.read_lake(conn, ("aaaa", "cccc"), "bbbb", files=("backend/tests/test_probe.py",))
 
     assert read.covered == 1
-    assert set(read.suite_runs) == {"r1", "r2"}, "both qualifying shas are evidence"
+    assert {run.run_id for run in read.runs} == {"r1", "r2"}, "both candidate shas are read"
     assert not read.has_base

@@ -12,9 +12,10 @@ Nothing here runs a command. `verdict_gather` runs them; these read what came ba
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -297,8 +298,19 @@ RUN_QUERY = (
     "SELECT r.run_id, r.stage, r.verdict, g.sha, g.dirty"
     " FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
     " WHERE g.sha IN ({heads}) OR g.sha = ?"
+    # Newest first, because "the newest row wins" is the lake's rule for a re-run test: the
+    # caller keeps the first row it sees for a nodeid, so this ORDER BY is load-bearing.
+    " ORDER BY r.started_at DESC, r.run_id"
 )
 COVER_QUERY = "SELECT DISTINCT run_id, file FROM test_results WHERE run_id IN ({rows})"
+#: One run's own rows, not pooled: whether they may be read is a question about one run's
+#: measured content (ADR-0192), so pooling them first would lose the run they came from.
+RUN_ROWS_QUERY = (
+    "SELECT run_id, nodeid, file, outcome, signature FROM test_results WHERE run_id IN ({rows})"
+)
+#: What each run measured off-commit. A lake from before this table has none, which reads as
+#: "not recorded" -- `_overlays` turns that into nothing rather than an error.
+BLOBS_QUERY = "SELECT run_id, path, blob FROM run_blobs WHERE run_id IN ({rows})"
 #: Newest outcome per test, so a red a later run fixed is not red -- the "newest row wins"
 #: rule the memory lake states for a re-profiled file.
 OUTCOME_QUERY = (
@@ -310,15 +322,38 @@ OUTCOME_QUERY = (
 
 
 @dataclass(frozen=True)
+class RunRows:
+    """One run the lake recorded: what it executed, and what content it measured.
+
+    `overlay` is the run's *recorded worktree content*: for a run made with uncommitted edits,
+    `path -> blob` (None for a path the worktree had deleted), which no sha can reconstruct
+    afterwards. `None` means the run recorded none -- either a clean run (whose content is the
+    commit's, so nothing needed recording) or a row from before that table existed, which the
+    caller must read as `unknown` when `dirty` says the tree was not the commit.
+    """
+
+    run_id: str
+    sha: str
+    dirty: bool
+    files: tuple[str, ...] = ()
+    rows: tuple[TestRow, ...] = ()
+    overlay: Mapping[str, str | None] | None = None
+
+
+@dataclass(frozen=True)
 class LakeRead:
-    """What the runs the lake recorded at two shas say, and which of them count.
+    """What the runs the lake recorded say, one entry per run, and the base's rows.
 
     A run is *suite evidence* only when it covered a test file the fast gate names. That
     intersection is what keeps a two-file smoke run from standing in for the suite, and
     it needs no list of stage names: the file paths already say what was measured.
+
+    The rows are left *per run* (not pooled) because whether a run's evidence applies is now a
+    question about one changed module at a time (ADR-0192): the caller joins each run's content
+    to the tree it is asking about, so only it can say which runs' rows may be read.
     """
 
-    here: tuple[TestRow, ...] = ()
+    runs: tuple[RunRows, ...] = ()
     there: tuple[TestRow, ...] = ()
     has_base: bool = False
     suite_runs: tuple[str, ...] = ()
@@ -344,11 +379,13 @@ def _ids(conn: object, run_ids: Sequence[str], sql: str) -> list[dict[str, objec
 def read_lake(
     conn: object, head_shas: Sequence[str] | str, base_sha: str, *, files: Sequence[str]
 ) -> LakeRead:
-    """The lake's runs at each qualifying sha and the base, read by `files` -- the fast gate's list.
+    """The lake's suite runs at these candidate shas and the base, one entry per run.
 
-    `head_shas` is a list because a trusted run at a sha that differs from HEAD only *outside*
-    this change measured this change's files too (a doc-only commit invalidates nothing). The
-    caller decides which shas qualify; this reader only says what they recorded.
+    `head_shas` is the candidate list: every sha a run could be at. Which of those runs may be
+    read for a given changed module is the caller's question, because it needs the tree's blobs
+    (ADR-0192), not the lake's words; this reader only says what each run executed and which
+    content it recorded. `files` is the fast gate's manifest, which is what keeps a two-file
+    smoke run from standing in for the suite.
     """
     head_set = (head_shas,) if isinstance(head_shas, str) else tuple(head_shas)
     manifest = frozenset(files)
@@ -359,29 +396,64 @@ def read_lake(
     base_ids = [str(run["run_id"]) for run in trusted if run["sha"] == base_sha]
     here_suite = _suite_ids(conn, head_ids, manifest)
     there_suite = _suite_ids(conn, base_ids, manifest)
-    executed = _covered(conn, here_suite, manifest)
+    covered = _files_by_run(conn, here_suite, manifest)
+    ran = set().union(*covered.values()) if covered else set()
+    overlays = _overlays(conn, here_suite)
+    by_run = _ids(conn, sorted(here_suite), RUN_ROWS_QUERY)
+    kept = tuple(
+        RunRows(
+            run_id=str(run["run_id"]),
+            sha=str(run["sha"]),
+            dirty=bool(run["dirty"]),
+            files=covered.get(str(run["run_id"]), ()),
+            rows=tuple(_test_row(row) for row in by_run if str(row["run_id"]) == run["run_id"]),
+            overlay=overlays.get(str(run["run_id"])),
+        )
+        for run in trusted
+        if str(run["run_id"]) in here_suite
+    )
     return LakeRead(
-        here=tuple(_test_row(row) for row in _ids(conn, sorted(here_suite), OUTCOME_QUERY)),
+        runs=kept,
         there=tuple(_test_row(row) for row in _ids(conn, sorted(there_suite), OUTCOME_QUERY)),
         has_base=bool(there_suite),
-        suite_runs=tuple(str(run["run_id"]) for run in trusted if str(run["run_id"]) in here_suite),
         other=tuple(
             f"{run['stage']}/{run['verdict']}"
             for run in runs
             if str(run["run_id"]) not in here_suite | there_suite
         ),
-        covered=len(executed),
-        covered_files=tuple(sorted(executed)),
-        dirty=tuple(
-            str(run["run_id"]) for run in trusted if run["sha"] in head_set and run["dirty"]
-        ),
+        covered=len(ran),
+        covered_files=tuple(sorted(ran)),
     )
 
 
-def _covered(conn: object, run_ids: Iterable[str], manifest: frozenset[str]) -> set[str]:
-    """The fast gate's test files that some run in `run_ids` actually executed."""
-    rows = _ids(conn, sorted(run_ids), COVER_QUERY)
-    return {str(row["file"]) for row in rows if str(row["file"]) in manifest}
+def _files_by_run(
+    conn: object, run_ids: Iterable[str], manifest: frozenset[str]
+) -> dict[str, tuple[str, ...]]:
+    """Each run's executed test files, restricted to the fast gate's manifest."""
+    found: dict[str, set[str]] = {}
+    for row in _ids(conn, sorted(run_ids), COVER_QUERY):
+        run_id, file = str(row["run_id"]), str(row["file"])
+        if file in manifest:
+            found.setdefault(run_id, set()).add(file)
+    return {run_id: tuple(sorted(names)) for run_id, names in found.items()}
+
+
+def _overlays(conn: object, run_ids: Iterable[str]) -> dict[str, dict[str, str | None]]:
+    """Each run's recorded worktree content, or nothing when this lake never recorded any.
+
+    A lake written before `run_blobs` existed simply has no table: that is "not recorded", so
+    the caller reads a dirty run as `unknown`, never as "nothing differed". A failure to read
+    the table is therefore the same answer, not an error the gate has to refuse to answer over.
+    """
+    with contextlib.suppress(Exception):
+        recorded: dict[str, dict[str, str | None]] = {}
+        for row in _ids(conn, sorted(run_ids), BLOBS_QUERY):
+            blob = row.get("blob")
+            recorded.setdefault(str(row["run_id"]), {})[str(row["path"])] = (
+                None if blob is None else str(blob)
+            )
+        return recorded
+    return {}
 
 
 def _suite_ids(conn: object, run_ids: Sequence[str], manifest: frozenset[str]) -> set[str]:

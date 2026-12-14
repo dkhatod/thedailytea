@@ -34,6 +34,10 @@ from typing import NamedTuple
 
 #: Bumped when the layout changes in a way an older reader would silently mishandle.
 #: 2 adds `lake_meta` (the version row itself) to the 1 schema every earlier lake carries.
+#: `run_blobs` (ADR-0192) stays additive without a bump: an older *reader* merges by named-column
+#: intersection, so it drops the table and reads those runs as "content not recorded" -- the
+#: same honest `unknown` this file's own readers show for rows that predate it. Nothing is
+#: silently wrong.
 SCHEMA_VERSION = 2
 
 
@@ -95,6 +99,19 @@ TABLES: tuple[Table, ...] = (
         "CREATE TABLE IF NOT EXISTS git_snapshots (run_id VARCHAR PRIMARY KEY, sha VARCHAR,"
         " branch VARCHAR, dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
         pk=("run_id",),
+        travels=True,
+        per_run=True,
+    ),
+    # What a run measured, when its sha cannot say: one row per path whose content in the
+    # worktree differed from HEAD at run start, holding git's own blob id for it (NULL when the
+    # path was deleted). A run with no rows and `git_snapshots.dirty = false` measured the commit;
+    # a dirty run with no rows predates this table, so it proves nothing (ADR-0192: evidence joins
+    # by content, and an absence is `unknown`, never a guess).
+    Table(
+        "run_blobs",
+        "CREATE TABLE IF NOT EXISTS run_blobs (run_id VARCHAR, path VARCHAR, blob VARCHAR,"
+        " PRIMARY KEY (run_id, path))",
+        pk=("run_id", "path"),
         travels=True,
         per_run=True,
     ),

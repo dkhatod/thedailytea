@@ -126,6 +126,63 @@ def _str_or_none(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _z_paths(cwd: Path, *args: str) -> list[str] | None:
+    """One git command's NUL-separated path list, or ``None`` when git cannot answer."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(cwd), *args],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode != 0:
+        return None
+    return [piece.decode("utf-8", "surrogateescape") for piece in done.stdout.split(b"\0") if piece]
+
+
+def _worktree_blobs(cwd: Path) -> dict[str, str | None] | None:
+    """``path -> blob id`` for every path whose content in the worktree differs from HEAD.
+
+    A run's sha names a commit, but a lane that runs the suite with uncommitted edits measured
+    *this* content instead, and no sha can recover it afterwards -- which is how a gate blessed a
+    run that measured a tree nobody has (ADR-0192). So the run records it, as git's own blob id
+    (the same address ``git rev-parse HEAD:path`` gives for a committed file), so the merge gate
+    can compare identity against a blob instead of trusting a moved HEAD.
+
+    ``None`` when git cannot answer (not a repository, a timeout): the lake must then read the run
+    as *content not recorded*, never as *nothing differed*. ``{}`` means the tree was clean.
+    """
+    changed = _z_paths(cwd, "diff-index", "--name-only", "-z", "HEAD", "--")
+    if changed is None:
+        return None
+    untracked = _z_paths(cwd, "ls-files", "--others", "--exclude-standard", "-z") or []
+    paths = sorted({path for path in changed if path} | set(untracked))
+    present = [path for path in paths if (cwd / path).is_file()]
+    hashed: list[str] = []
+    if present:
+        fed = "".join(f"{path}\n" for path in present)
+        try:
+            done = subprocess.run(
+                ["git", "-C", str(cwd), "hash-object", "--stdin-paths"],
+                input=fed.encode("utf-8", "surrogateescape"),
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if done.returncode != 0:
+            return None
+        hashed = done.stdout.decode("ascii", "replace").split()
+        if len(hashed) != len(present):
+            return None
+    overlay: dict[str, str | None] = dict.fromkeys(paths)  # absent in the worktree: no blob
+    overlay.update(dict(zip(present, hashed, strict=True)))
+    return overlay
+
+
 # Snapshot probes: (key, callable(cwd) -> value) pairs merged into the
 # snapshot dict. A dotted key ("env.x" / "git.y") fills that sub-dict; a bare
 # key whose callable returns a dict ("git") merges the whole section.
@@ -142,6 +199,8 @@ PROBES: list[tuple[str, Callable[[Path], Any]]] = [
     ("env.knobs", lambda cwd: _knobs()),
     ("env.extra", lambda cwd: {"hostname": _hostname(), "cwd": str(cwd)}),
     ("git", _git_snapshot),
+    # After the block above, so it lands beside the sha it qualifies rather than replacing it.
+    ("git.worktree_blobs", _worktree_blobs),
 ]
 
 

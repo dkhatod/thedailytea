@@ -307,7 +307,7 @@ def ingest_vitest_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     counts = _ingest._runs_counts(chosen, rows)
     stage = _ingest._run_stage(chosen, manifest, events)
     started, finished = _ingest._run_stamps(manifest, events)
-    env_row, git_row, env_extra = _ingest._env_git_rows(run_id, manifest, snapshot)
+    env_row, git_row, env_extra, worktree_blobs = _ingest._env_git_rows(run_id, manifest, snapshot)
     _ingest._write_run_tx(
         conn,
         run_id,
@@ -321,6 +321,7 @@ def ingest_vitest_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         rows=rows,
         env_row=env_row,
         git_row=git_row,
+        worktree_blobs=worktree_blobs,
         signatures=_ingest._signatures_for(rows),
     )
     # Nightly file-level coverage rides along best-effort (its own tx): a
