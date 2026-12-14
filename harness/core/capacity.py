@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
-from harness.bin.tdt_test_visibility.common import run_root  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility.home import run_root  # pyrefly: ignore[missing-import]
 from harness.core.capacity_report import (  # pyrefly: ignore[missing-import]
     CLASS_NAMES,
     Report,

@@ -11,7 +11,8 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
-from .common import canonical, digest_bytes, digest_file, run_root
+from .common import canonical, digest_bytes, digest_file
+from .home import run_root
 
 VALUE_OPTIONS = {
     "-n",
