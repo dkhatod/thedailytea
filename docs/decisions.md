@@ -163,6 +163,14 @@ breathes once and prints the lead's own words under the headline. Measured on `2
 01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md) records the debate; the pictured
 cover is part-for-part unchanged. Awaiting the manager's acceptance.
 
+**Confirmed — the branch is reviewed as three stacked PRs, split by the reviewer's question.** 283
+commits and 680 changed files are not a review. `make pr-stack` generates `stack/1-harness` (instruments,
+gates, the docs that bind them), `stack/2-lake` (the evidence store) and `stack/3-art` (the paper), proves
+the last stack's tree equals the branch tip and that no stack touches a later stack's files, keeps each
+source commit's message with `Slice of <sha>.`, and **fails loudly (exit 3) on a path no rule names** —
+a split that drops a file is worse than an unsplit diff. The rules are data
+(`scripts/stack_rules.json`), so a disagreement with one of the ~30 judged paths is a one-line edit.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
