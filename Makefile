@@ -785,7 +785,8 @@ evidence:
 # The standard moved into tracked `docs/harness/` (owner ruling, 14 Dec 2026). This is the guard
 # that keeps it one copy: a pointer past five lines, a page citing its own old path, a live link to
 # a redirect, or a page over the 8 KB read cut with no five-line TL;DR. `verify-docs` runs it,
-# because the drift arrives with a doc edit. Declared non-gate in scripts/explain_targets.py: the
+# because the drift arrives with a doc edit. Declared non-gate in
+# scripts/explain_non_gates.py: the
 # redirect half lives in gitignored harness-local/, so a fresh clone measures the pages only.
 .PHONY: harness-docs
 harness-docs:
