@@ -19,6 +19,13 @@
 # --abort-on-timeout is the one exception: it starts the child as its own group leader (set -m)
 # and verifies pgid == child PID (and != memguard's own pgid) before signalling that group, so
 # no ancestor or sibling can be in it; if the check fails it falls back to per-PID SIGABRT.
+# A guard that prints `ok` for a command it never started is the failure this file exists to end
+# (blind reviewer, 14 Dec: `memguard.sh 900 600 $CMD` with CMD unset printed "ok: peak 0 MB ...
+# command:  " and exited 0).
+if [ $# -lt 3 ]; then
+  echo "usage: memguard.sh [--abort-on-timeout[=GRACE_S]] <limit_mb> <timeout_s> <command...>" >&2
+  exit 2
+fi
 ABORT=0; GRACE=5
 RECEIPT=${MEMGUARD_RECEIPT:-}
 say() { # one line, to stderr and to the receipt file; the file is what a redirected log keeps
@@ -107,8 +114,8 @@ wait $PID; rc=$?
 # Not "ok" when the child failed: a log scraper reading `MEMGUARD: ok:` beside exit 137 is the
 # same trap as a gate that prints success and exits non-zero (red team, 13 Dec).
 if [ "$rc" = "0" ]; then
-  say "MEMGUARD: ok: peak ${peak} MB of cap ${LIMIT} MB, $(( $(date +%s) - start ))s, exit 0; command: ${CMD}"
+  say "MEMGUARD: ok: peak ${peak} MB (sampled every 0.5 s) of cap ${LIMIT} MB, $(( $(date +%s) - start ))s, exit 0; command: ${CMD}"
 else
-  say "MEMGUARD: child failed: peak ${peak} MB of cap ${LIMIT} MB, $(( $(date +%s) - start ))s, exit ${rc}; command: ${CMD}"
+  say "MEMGUARD: child failed: peak ${peak} MB (sampled every 0.5 s) of cap ${LIMIT} MB, $(( $(date +%s) - start ))s, exit ${rc}; command: ${CMD}"
 fi
 exit $rc

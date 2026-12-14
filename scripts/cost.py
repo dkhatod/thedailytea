@@ -376,8 +376,16 @@ def _row(cell: Price, now: datetime) -> str:
     """One table line. `?` and `-` are the only things an unknown file may print."""
     peak = seconds = age = lake = tests = "-"
     if cell.mem is not None:
+        # A zero peak with a non-zero duration is not "costs nothing": the guard samples RSS every
+        # 0.5 s, so a child shorter than one sample reads 0. Printing the bare number would let
+        # "unmeasured" look like "free" (blind reviewer, 14 Dec).
+        shown = (
+            f"{cell.mem.peak_mb}"
+            if cell.mem.peak_mb or cell.mem.seconds < 0.5
+            else "<0.5 s sample"
+        )
         peak, seconds, age = (
-            f"{cell.mem.peak_mb}",
+            shown,
             f"{cell.mem.seconds:.1f}",
             _age_days(cell.mem.ts, now),
         )

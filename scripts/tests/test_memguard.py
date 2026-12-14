@@ -99,3 +99,23 @@ def test_the_guard_is_tracked_because_a_fresh_clone_must_have_it(guard: Path) ->
         check=False,
     )
     assert tracked.returncode == 0, tracked.stderr
+
+
+def test_no_command_is_usage_not_ok(tmp_path: Path) -> None:
+    """A guard that prints `ok` for a command it never started is the failure it exists to end.
+
+    A blind reviewer found `memguard.sh 900 600 $CMD` with CMD unset printing
+    "ok: peak 0 MB ... command:  " and exiting 0 -- the realistic accident, in the idiom both
+    AGENTS.md and harness/README.md hand a lane (14 Dec).
+    """
+    for argv in ([], ["900"], ["900", "600"]):
+        done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
+            ["sh", str(GUARD), *argv],  # noqa: S607 - `sh` from PATH, as the guard does
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert done.returncode == 2, (argv, done.stdout, done.stderr)
+        assert "usage: memguard.sh" in done.stderr
+        assert "ok:" not in done.stdout + done.stderr
