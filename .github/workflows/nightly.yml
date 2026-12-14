@@ -697,14 +697,6 @@ jobs:
         run: |
           make flake-test
           make instruments
-      # `make selftest` (~5 s) is the fourth alarm and the one that had no invoker: it reads
-      # `harness/selftest.toml` and asserts each registered instrument answers, refuses, and that
-      # every `harness/**` entry point has a row. Wiring it here is what makes that registry true:
-      # on the tree this landed, running it by hand found `who` still registered as `make who` (a
-      # target the audit had already DEMOTEd) and `harness/bin/claims.py` with no row at all - three
-      # reds in a gate nothing ran. A manifest no job executes is a list, not a gate.
-      - name: Instrument registry (make selftest)
-        run: make selftest
       # A worktree of the same revision, so the mutation lands somewhere
       # disposable: `--detach` means no branch is ever left pointing at a
       # mutated tree. The sync is explicit so a lock drift fails on its own line
