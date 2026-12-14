@@ -104,5 +104,11 @@ while kill -0 $PID 2>/dev/null; do
   sleep 0.5
 done
 wait $PID; rc=$?
-say "MEMGUARD: ok: peak ${peak} MB of cap ${LIMIT} MB, ${T}s of ${T}s allowed, exit ${rc}; command: ${CMD}"
+# Not "ok" when the child failed: a log scraper reading `MEMGUARD: ok:` beside exit 137 is the
+# same trap as a gate that prints success and exits non-zero (red team, 13 Dec).
+if [ "$rc" = "0" ]; then
+  say "MEMGUARD: ok: peak ${peak} MB of cap ${LIMIT} MB, exit 0; command: ${CMD}"
+else
+  say "MEMGUARD: child failed: peak ${peak} MB of cap ${LIMIT} MB, exit ${rc}; command: ${CMD}"
+fi
 exit $rc
