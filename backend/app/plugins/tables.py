@@ -11,8 +11,8 @@ Nested tables flatten: an inner table's cell words join the outer cell (with the
 kept, never dropped) — the nested shape is the stated refusal, the words are not.
 
 The words a table holds travel under `header`/`rows`/`cells`, never flattened into a
-paragraph, so `block_word_texts` in `blocks.py` (the one traversal every consumer uses)
-sees them.
+paragraph, so `block_word_texts` in `app.plugins.words` (the one traversal every consumer
+uses) sees them.
 """
 
 from __future__ import annotations
@@ -25,10 +25,11 @@ class TableParse:
 
     A table and a paragraph are two states of **one** walk: the same `handle_*`
     callbacks, the same bold and anchor counters. So this is a mixin, not a
-    collaborator: the prose walk's own four inline counters (`_bold`, `_bold_chars`,
-    `_href`, `_link_text`) are read and moved by both states, and a separate object
-    would need a host protocol to hand each of them over. Every attribute below is
-    table-scoped, so mixing it in cannot collide with a prose counter.
+    collaborator: the walk's four inline counters (`_bold`, `_bold_chars`, `_href`,
+    `_link_text` — the last two owned by `app.plugins.links`) are read and moved by
+    both states, and a separate object would need a host protocol to hand each of them
+    over. Every attribute below is table-scoped, so mixing it in cannot collide with a
+    counter that belongs to the walk or to the anchors.
     """
 
     # --- what this mixin asks of the prose walk (declared, so the seam is typed) ---
