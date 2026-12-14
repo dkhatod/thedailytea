@@ -163,6 +163,14 @@ cannot reproduce it, and the entry names what is missing), or `lesson` (the comm
 already true, so there was nothing to catch). `scripts/corpus_guard.py` holds those rules and
 refuses an entry a later fix over the same code, bringing its own test, may have superseded.
 
+**A check that reads another program's output prints that program's exit code beside its count.** A
+count of zero and a parser that matched nothing look identical, and tonight three gates were confidently
+wrong the same way: `static_delta`'s `format` check printed `0 failing` while ruff exited 1 (its regex
+matched an output format ruff had stopped printing), a `relpath` key made `introduced` and `fixed` fire
+on untouched files, and `observe sql` exited 0 on a lake nobody had measured. The rule that falls out of
+all three: **a gate must be able to show that it parsed something**, and a parser carries a recorded
+sample of the real output as its test.
+
 ## Check the change
 
 Use the actual integration ref, not necessarily `origin/main`. The gate

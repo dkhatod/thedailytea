@@ -63,6 +63,8 @@ __all__ = [
 
 REPORTER_PATH = Path(__file__).resolve().with_name("vitest_reporter.mjs")
 OBSERVER_REL = "native/vitest-observer.json"
+
+
 def _shape_error(code: str, params: dict[str, Any] | None = None) -> CommandShapeError:
     return CommandShapeError(
         code,
@@ -116,7 +118,6 @@ _COVERAGE_VALUE_FLAGS = {
     "--coverage.include",
     "--coverage.exclude",
 }
-
 
 
 def injected_execute_command(command: Sequence[str], run_path: Path) -> list[str]:

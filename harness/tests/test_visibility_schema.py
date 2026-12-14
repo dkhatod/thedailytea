@@ -1,16 +1,17 @@
 """One manifest owns the lake's tables, and a version a reader cannot read is refused.
 
 The lake's shape used to exist in three hand-mirrored copies: the DDL in `lake.SCHEMA`,
-`federation._MERGE_TABLES` and `lake_ingest._RUN_DELETE_SQL`/`_RUN_DELETE_IN_SQL`, each one annotated
-"mirrors the SCHEMA above" — and `tdt_test_visibility/__init__.py` declared `SCHEMA = 1`, read by
-nothing and colliding by name with the DDL tuple. Three copies cannot disagree the way a test can see.
+`federation._MERGE_TABLES` and `lake_ingest._RUN_DELETE_SQL`/`_RUN_DELETE_IN_SQL`, each one
+annotated "mirrors the SCHEMA above" — and `tdt_test_visibility/__init__.py` declared
+`SCHEMA = 1`, read by nothing and colliding by name with the DDL tuple. Three copies cannot
+disagree the way a test can see.
 
-`schema.TABLES` is the owner now. The first test adds ONE table to it and requires the DDL, the
-federation merge and the per-run delete to follow without editing a second file: an entry that reached
-only two of the three behaviours is the defect this file exists to catch. The other two pin the version
-gate in both directions — a lake written by a newer tool is refused with both numbers named, and a lake
-from before the version row existed still merges, because merging an older lake is what federation is
-for.
+`schema.TABLES` is the owner now. The first test adds ONE table to it and requires the DDL,
+the federation merge and the per-run delete to follow without editing a second file: an entry
+that reached only two of the three behaviours is the defect this file exists to catch. The other
+two pin the version gate in both directions — a lake written by a newer tool is refused with both
+numbers named, and a lake from before the version row existed still merges, because merging an
+older lake is what federation is for.
 """
 
 from __future__ import annotations
