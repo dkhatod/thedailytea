@@ -405,13 +405,25 @@ friction:
 # anything: the detector reports.
 # `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
 TERM ?=
-.PHONY: concepts find
+.PHONY: concepts find who
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
 
 find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
+
+# --- Who owns this fact (scripts/who.py) ---
+# The question a lane asks next, once `make find` has said a thing exists: where the value comes
+# from, who reads it, who asserts it, what breaks if it changes and what gate the change hits.
+# Every role comes from an index already on disk -- `git grep`, the import graph behind `make
+# find`, `harness/harness.toml` and the visibility lake -- so one call costs about half a second.
+# Its docstring names what it cannot see, the run prints that line last, and a lake table with no
+# row prints `NOT MEASURED` rather than `0` (an empty table is not an absence).
+NAME ?=
+who:
+	@test "$(origin NAME)" = "command line" || { echo 'usage: make who NAME=<fact-or-component>'; exit 2; }
+	@uv run python scripts/who.py "$(NAME)"
 
 # --- Memory map: what a selection costs per file, before you pay it (scripts/mem_profile.py) ---
 # FILES unset prints what the lake already knows, which is free. FILES="<dir|glob|file>" measures

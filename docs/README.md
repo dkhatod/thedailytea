@@ -55,6 +55,7 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (�
 | Prior implementations | [Home](homepage-design.md) separates current behavior from its earlier brief. [Paper Settings v5](paper-settings-v5-design.md) is a historical pointer. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
 | Investigations | [Known issues](KNOWN-ISSUES.md), [historical experiments](decisions-log.md), [earlier decisions](decisions.md) |
 | Find an existing concept before building one | [Concept index](concepts.md) — `make find TERM=<term>` | [The ADR that shapes it](adr/0190-concepts-have-homes.md); a row with one consumer stays inline |
+| Who owns a fact: origin, producer, contract, client, renderer, asserter, importers, gates | `make who NAME=<fact-or-component>` — `scripts/who.py`; every role comes from an index already on disk | Its docstring names the three lies it designs out: an empty lake table prints `NOT MEASURED`, never `0`; a fact is counted in every spelling (snake, camel, one `record["key"]` rename, its helpers); and an edge no index holds prints `unproved`, never a count |
 
 ## Expired documents
 

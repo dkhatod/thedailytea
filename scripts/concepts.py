@@ -86,6 +86,9 @@ class Concept:
     consumers: int
     lines: int
     area: str
+    #: The files behind `consumers`, sorted: a count a reader cannot expand is why lanes still
+    #: grep. Empty on a row written before this field existed -- `cached_index` rebuilds those.
+    consumer_files: tuple[str, ...] = ()
 
 
 @dataclass
@@ -175,8 +178,8 @@ def dotted_uses(surveyed: Survey, importer: str) -> set[str]:
     return cached
 
 
-def consumers_of(surveyed: Survey, path: str, name: str) -> int:
-    """Distinct files that import the name, or use it through an import alias."""
+def consumer_names(surveyed: Survey, path: str, name: str) -> set[str]:
+    """The files that import the name, or use it through an import alias."""
     found: set[str] = set()
     for importer in surveyed.imported_by.get(path, ()):
         if importer == path:
@@ -191,7 +194,12 @@ def consumers_of(surveyed: Survey, path: str, name: str) -> int:
             used = dotted_uses(surveyed, importer)
             if any(f"{prefix}.{name}" in used for prefix in prefixes):
                 found.add(importer)
-    return len(found)
+    return found
+
+
+def consumers_of(surveyed: Survey, path: str, name: str) -> int:
+    """Distinct files that import the name, or use it through an import alias."""
+    return len(consumer_names(surveyed, path, name))
 
 
 # --- concepts from the tree ---------------------------------------------------
@@ -233,6 +241,7 @@ def python_concepts(surveyed: Survey) -> list[Concept]:
                 continue
             if node.name not in names:
                 continue
+            who = sorted(consumer_names(surveyed, path, node.name))
             found.append(
                 Concept(
                     name=node.name,
@@ -240,7 +249,8 @@ def python_concepts(surveyed: Survey) -> list[Concept]:
                     symbol=node.name,
                     kind=kind,
                     purpose=first_sentence(ast.get_docstring(node) or ""),
-                    consumers=consumers_of(surveyed, path, node.name),
+                    consumers=len(who),
+                    consumer_files=tuple(who),
                     lines=_span(node),
                     area=area_of(path),
                 )
@@ -248,8 +258,13 @@ def python_concepts(surveyed: Survey) -> list[Concept]:
     return found
 
 
-def component_concepts(surveyed: Survey) -> list[Concept]:
-    """Every Svelte component, purposed by its leading docblock or its first comment."""
+def component_importers(surveyed: Survey) -> dict[str, set[str]]:
+    """Component path -> the `.svelte`/`.ts` files that import it.
+
+    The closest thing this tree has to a render tree, and not one: it says who *may* mount a
+    component, never which page renders it with which props. `scripts/who.py` prints that
+    difference rather than letting importers stand in for renderers.
+    """
     imported_by: dict[str, set[str]] = {}
     for importer, text in surveyed.texts.items():
         if not importer.endswith((".svelte", ".ts")):
@@ -258,6 +273,12 @@ def component_concepts(surveyed: Survey) -> list[Concept]:
             target = resolves_to(specifier, importer, surveyed.texts)
             if target and target.endswith(".svelte") and target != importer:
                 imported_by.setdefault(target, set()).add(importer)
+    return imported_by
+
+
+def component_concepts(surveyed: Survey) -> list[Concept]:
+    """Every Svelte component, purposed by its leading docblock or its first comment."""
+    imported_by = component_importers(surveyed)
     found: list[Concept] = []
     for path, text in sorted(surveyed.texts.items()):
         if not path.endswith(".svelte"):
@@ -267,6 +288,7 @@ def component_concepts(surveyed: Survey) -> list[Concept]:
             continue  # a route: its name is the router's, not a concept
         script = concept_scan.SVELTE_SCRIPT_DOC.search(text)
         comment = script or concept_scan.HTML_COMMENT.search(text)
+        who = sorted(imported_by.get(path, ()))
         found.append(
             Concept(
                 name=name,
@@ -274,7 +296,8 @@ def component_concepts(surveyed: Survey) -> list[Concept]:
                 symbol=name,
                 kind="component",
                 purpose=first_sentence(flatten_comment(comment.group(1))) if comment else "",
-                consumers=len(imported_by.get(path, ())),
+                consumers=len(who),
+                consumer_files=tuple(who),
                 lines=len(text.splitlines()),
                 area=area_of(path),
             )
@@ -361,6 +384,7 @@ def spec_concepts(surveyed: Survey) -> list[Concept]:
                     if isinstance(description, ast.Constant) and isinstance(description.value, str)
                     else ""
                 )
+                who = _files_naming(surveyed, path, key.value)
                 found.append(
                     Concept(
                         name=key.value,
@@ -368,7 +392,8 @@ def spec_concepts(surveyed: Survey) -> list[Concept]:
                         symbol=names[0],
                         kind="spec",
                         purpose=purpose,
-                        consumers=_named_in_other_files(surveyed, path, key.value),
+                        consumers=len(who),
+                        consumer_files=who,
                         lines=_span(call),
                         area=area_of(path),
                     )
@@ -376,13 +401,15 @@ def spec_concepts(surveyed: Survey) -> list[Concept]:
     return found
 
 
-def _named_in_other_files(surveyed: Survey, path: str, name: str) -> int:
-    """How many other files carry the name as a string: a spec is looked up, never imported."""
+def _files_naming(surveyed: Survey, path: str, name: str) -> tuple[str, ...]:
+    """The other files that carry the name as a string: a spec is looked up, never imported."""
     quoted = f'"{name}"'
-    return sum(
-        1
-        for other, text in surveyed.texts.items()
-        if other != path and other.endswith(".py") and quoted in text
+    return tuple(
+        sorted(
+            other
+            for other, text in surveyed.texts.items()
+            if other != path and other.endswith(".py") and quoted in text
+        )
     )
 
 
@@ -504,7 +531,14 @@ def cached_index() -> list[Concept]:
     except (OSError, ValueError):
         payload = None
     if isinstance(payload, dict) and payload.get("signature") == signature:
-        return [Concept(**row) for row in payload["concepts"]]
+        try:
+            rows = [Concept(**row) for row in payload["concepts"]]
+        except (KeyError, TypeError, ValueError):
+            rows = []
+        # A row that counts consumers it cannot name was written before this field existed. Serving
+        # it would print a number nobody can expand, which is the defect `find` was asked to fix.
+        if rows and all(one.consumers == 0 or one.consumer_files for one in rows):
+            return rows
     found = index()
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(
@@ -519,6 +553,15 @@ def _consumers_text(count: int) -> str:
     if count == 1:
         return "1 consumer — keep it inline unless a second appears"
     return f"{count} consumers"
+
+
+def _who_text(one: Concept, limit: int = 6) -> str:
+    """The files behind the count, so the reader does not have to grep for what we just counted."""
+    if not one.consumer_files:
+        return ""
+    shown = list(one.consumer_files[:limit])
+    rest = len(one.consumer_files) - len(shown)
+    return "    who: " + ", ".join(shown) + (f" (+{rest} more)" if rest else "")
 
 
 def _tier(one: Concept, term: str) -> int | None:
@@ -569,6 +612,8 @@ def find(term: str, limit: int = 10) -> int:
         where = f"{one.path}::{one.symbol}" if one.kind != "component" else one.path
         print(f"{one.name} · {_consumers_text(one.consumers)} · {where}")
         print(f"    {one.purpose or '— no purpose line; say what it is for (ADR-0190 §2)'}")
+        if who_text := _who_text(one):
+            print(who_text)
     if len(hits) > limit:
         print(f'\n{len(hits) - limit} more; ARGS="--find {term} --limit 50" shows them')
     return 0

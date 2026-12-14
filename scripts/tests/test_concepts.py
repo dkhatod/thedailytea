@@ -11,6 +11,7 @@ uses, so pointing them at a scratch tree makes each claim end-to-end without a g
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -83,6 +84,53 @@ def test_two_importers_give_two_consumers(tmp_path, monkeypatch):
     assert found["Card"].path == "backend/app/core/card.py"
     assert found["Card"].symbol == "Card"
     assert found["Card"].kind == "class"
+
+
+def test_find_names_the_consumers_it_counts(tmp_path, monkeypatch, capsys):
+    """A count a reader cannot expand is why lanes still grep: the names ship with the number."""
+    scratch(
+        tmp_path,
+        monkeypatch,
+        {
+            "backend/app/core/card.py": CARD,
+            "backend/app/one.py": "from app.core.card import Card\n",
+            "backend/app/two.py": "from app.core.card import Card as C\n",
+        },
+    )
+    assert concepts.find("Card") == 0
+
+    out = capsys.readouterr().out
+    assert "2 consumers" in out
+    assert "backend/app/one.py" in out, f"the count did not name its files:\n{out}"
+    assert "backend/app/two.py" in out, f"the alias consumer was not named:\n{out}"
+
+
+def test_a_cache_that_counts_consumers_it_cannot_name_rebuilds(tmp_path, monkeypatch):
+    """A count with no names is the defect this change fixes: an old cache must not serve one."""
+    scratch(
+        tmp_path,
+        monkeypatch,
+        {
+            "backend/app/core/card.py": CARD,
+            "backend/app/one.py": "from app.core.card import Card\n",
+        },
+    )
+    row = {
+        "name": "Stale",
+        "path": "backend/app/core/stale.py",
+        "symbol": "Stale",
+        "kind": "function",
+        "purpose": "",
+        "consumers": 3,
+        "lines": 1,
+        "area": "backend",
+    }
+    concepts.CACHE.parent.mkdir(parents=True, exist_ok=True)
+    concepts.CACHE.write_text(
+        json.dumps({"signature": concepts._signature(), "concepts": [row]}), encoding="utf-8"
+    )
+
+    assert [one.name for one in concepts.cached_index()] == ["Card"]
 
 
 def test_an_unimported_name_is_not_a_concept(tmp_path, monkeypatch):
