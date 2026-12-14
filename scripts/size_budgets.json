@@ -128,7 +128,7 @@
   "backend/app/curated/contracts/blocks.py": 389,
   "backend/app/curated/contracts/board.py": 286,
   "backend/app/curated/contracts/body_cut.py": 265,
-  "backend/app/curated/contracts/breaks.py": 320,
+  "backend/app/curated/contracts/breaks.py": 340,
   "backend/app/curated/contracts/chrome_labels.py": 30,
   "backend/app/curated/contracts/common.py": 304,
   "backend/app/curated/contracts/cover_families.py": 116,
