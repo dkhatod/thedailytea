@@ -20,7 +20,9 @@ way, and the report marks each uncovered code `declared` or `bare` — a bare co
 `assert`/comparison, in a `pytest.raises(match=...)`, or in the data of a name that an assert
 compares (`expected = {...}; assert actual == expected`). A comment, a docstring, or a test that
 merely calls the function does not cover anything: those are exactly the shapes that let the
-matte refusals ship untested.
+matte refusals ship untested. Neither does **naming** the code in the data a test feeds the
+product: `stated = FitCode(code="fit.more_last_page"); assert page(stated).codes("room") == []`
+asserts the absence of a different code, so it is a mention, not an emission assertion.
 
 **The ratchet.** `ALLOWLIST` is today's uncovered set, one line per code with the reason it is
 uncovered, so the list can only shrink: `test_every_reason_code_has_a_test_that_asserts_it`
@@ -207,12 +209,34 @@ def _docstrings(tree: ast.Module) -> set[int]:
     }
 
 
+#: Calls that only reshape the data an assert compares, so their arguments are still expected
+#: data. Every other call inside an assert returns the product's own answer, and a name used as its
+#: argument is the *input* the test handed it -- a mention, not a witness.
+PLUMBING = ("set", "sorted", "list", "tuple", "frozenset", "enumerate", "reversed")
+
+
 def _asserted_names(tree: ast.Module) -> set[str]:
-    """The names an assert compares, so data an assert reads is a witness too."""
+    """The names an assert compares, so data an assert reads is a witness too.
+
+    A test covers a code when it asserts the reason is *produced*: it walks each assert's own
+    expression and never descends into the arguments of a call -- what a test hands the product is
+    input, not expected data -- except for a pure data-plumbing call, whose arguments do reach the
+    comparison.
+    """
     names: set[str] = set()
+
+    def collect(node: ast.AST) -> None:
+        if isinstance(node, ast.Name):
+            names.add(node.id)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") not in PLUMBING:
+            collect(node.func)  # `result.code`: read off a result this test compares
+            return
+        for child in ast.iter_child_nodes(node):
+            collect(child)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Assert):
-            names.update(sub.id for sub in ast.walk(node) if isinstance(sub, ast.Name))
+            collect(node.test)
     return names
 
 
@@ -335,6 +359,10 @@ ALLOWLIST: dict[str, str] = {
     "story_coverage": "selection's coverage measure; needs a select test that measures coverage",
     # -- curated.flow: the composer's own fit notes -------------------------------------------
     "arrangement.chosen": "the composition a desk chose; no test reads the choice",
+    "article.cut": (
+        "2026-12-14 — fed as a More row's continuation input by test_curated_critic_membership; "
+        "needs a cut-trace test asserting the plan states it"
+    ),
     "art.crop.picked": "a crop the page kept; the crop tests assert boxes, not the reason",
     "art.crop.px_low": "a crop refused for pixels; needs a column with a low-px picture",
     "art.rendition.unstated_address": "a rendition with no address; needs a screen-picture case",
