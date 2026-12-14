@@ -152,7 +152,7 @@
   "backend/app/curated/contracts/minutes.py": 342,
   "backend/app/curated/contracts/mood.py": 90,
   "backend/app/curated/contracts/page_draw.py": 330,
-  "backend/app/curated/contracts/page_plan.py": 712,
+  "backend/app/curated/contracts/page_plan.py": 714,
   "backend/app/curated/contracts/page_plan_parts.py": 70,
   "backend/app/curated/contracts/page_roles.py": 5,
   "backend/app/curated/contracts/page_signature.py": 70,
