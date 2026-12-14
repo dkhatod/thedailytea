@@ -1,3 +1,8 @@
+---
+governs: backend/migrations/versions/ backend/app/repositories/
+verified: 2026-12-13
+---
+
 # Data model
 
 > **Partly expired (13 November 2026).** Legacy layout and placement fields

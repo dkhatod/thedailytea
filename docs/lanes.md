@@ -1,3 +1,8 @@
+---
+governs: scripts/lanes.py
+verified: 2026-12-14
+---
+
 # Lanes: who is editing what, right now
 
 Nine lanes shared one checkout and nothing anywhere said which paths were claimed. A finished

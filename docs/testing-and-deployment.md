@@ -1,3 +1,8 @@
+---
+governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
+verified: 2026-12-14
+---
+
 # Testing, deployment, observability
 
 > Source of truth for: CI gates, test strategy, deployment, observability.

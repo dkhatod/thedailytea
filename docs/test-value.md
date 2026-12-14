@@ -1,3 +1,8 @@
+---
+governs: scripts/test_value.py scripts/mutation_probe.py scripts/defect_replay.py
+verified: 2026-12-14
+---
+
 # What is a test worth? — the value model that makes pruning a measurement
 
 Run `make test-value` (or `uv run python scripts/test_value.py --report`). **Green means all four

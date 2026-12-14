@@ -1,3 +1,8 @@
+---
+governs: backend/migrations/versions/ backend/app/repositories/
+verified: 2026-12-13
+---
+
 # PostgreSQL architecture: what must be true at commit
 
 **Proposed target, PostgreSQL 17 — partially landed.** This began as a design for new work, not the live schema. Slices now implemented and proved through their consumers (see `data-model.md` §8 and `decisions.md`): per-paper membership + follow episodes, version revisions with locked/fenced stores, publication request identity with single-INSERT editions, stage-1 qualification evidence (printed/cut only), paper-scoped origins with frozen-id Atlas identity and honest clipping attribution, the reads clearing-generation fence, verified highlight capture with origin snapshots, and exact kept-source versions. Still proposed only: coverage revisions, evaluated/supply windows with attested completeness, version-body custody splits, library boards/creator discovery, projections with watermarks, lifetime/fan-out qualification runs, and any cross-account reuse. Anything not in that landed list must still be read as proposal, not operational fact. [Current storage](data-model.md) · [Reader scenarios and workload gates](postgres-design.md) · [Implementation brief](postgres-implementation-brief.md). Decisions: [private reuse](adr/0187-a-private-garden-with-reusable-public-work.md) and [evidence ownership](adr/0188-preserve-evidence-at-the-decision-boundary.md).

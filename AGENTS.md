@@ -1,3 +1,8 @@
+---
+governs: Makefile harness/harness.toml scripts/check_sizes.py
+verified: 2026-12-14
+---
+
 # The Daily Tea — personal newspapers from reader-chosen sources
 
 Own the outcome. Raise quality, not scope. Keep a rule only if it improves a

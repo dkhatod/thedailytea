@@ -1,3 +1,8 @@
+---
+governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
+verified: 2026-12-14
+---
+
 # Extension seams
 
 > **Partly expired (13 November 2026).** These sections describe the previous composition

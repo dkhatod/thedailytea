@@ -1,3 +1,8 @@
+---
+governs: Makefile scripts/who.py scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
+verified: 2026-12-14
+---
+
 # Documentation
 
 ## Start by task
@@ -20,6 +25,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Judge whether a test is worth keeping | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 names each lake table the cost comes from |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
+| Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |
 
 ## Read in this order
 
@@ -71,5 +77,5 @@ Use the [decision guide](decision-guide.md) to find a topic, then read the [reco
 - Cite code as the file and the symbol, `repositories/read_state.py::forget`, not a line range: a split moves the lines and leaves the number pointing at a different function. `make verify-fast` fails on a citation the code no longer answers (`scripts/check_doc_citations.py`).
 - Use searchable domain terms and exact identifiers where they differ. Keep personal plans and agent handoffs out of product docs.
 - Check consumers before changing tables or generated sections: the harness and CI read documentation.
+- A page a lane reads declares its evidence above the first heading: `governs:` the paths whose contract it states, `verified:` the calendar day a human last confirmed it against them. Code that moves under a governed path after that date is named on every run (`scripts/check_doc_freshness.py`, inside `make verify-static`) — a pointer to look at, not a failure; a page still unverified 14 days after its code moved is red. `uv run python scripts/check_doc_freshness.py --add docs/thing.md --governs backend/app/thing.py` writes the block; a page that already declares one is refused. Re-read the page and set a new date, or delete the page. Govern the module whose contract the page states, not every file it mentions in passing.
 - Never commit secrets. Use obviously fictional examples.
-| Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |

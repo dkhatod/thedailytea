@@ -1,3 +1,8 @@
+---
+governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verify_shard.py scripts/run_drills.py
+verified: 2026-12-14
+---
+
 # Test visibility — query the lake before rerunning suites
 
 Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `TDT_VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed). Descriptions and budgets are owned by the live report output (`report --list` prints both); this page owns tasks and rationale, not copies of values.

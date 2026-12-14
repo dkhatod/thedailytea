@@ -114,10 +114,11 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # recipe line, so the next command would run in a fresh shell with the file list
 # empty and check the whole repo instead. Chained with && so the first red step
 # stops the lane.
-# Last: `scripts/check_doc_headings.py` takes no file list, because a doc's loss is a fact about a
-# base and a tree, not about a path (2026-12-14: a stale whole-file copy took two sections out of
-# `harness/README.md`, 46 lines, and nothing was red).
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py
+# Last: two doc sweeps, and neither takes a file list, because a doc's loss is a fact about a base
+# and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
+# stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
+# a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py
 
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
@@ -146,11 +147,11 @@ endif
 # Cheap enough to run habitually: one throwaway checkout plus eight checker
 # runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
 # need to know whose failure it is.
-# The doc-heading check is the one step that must run even when no python file
-# changed: the incident it exists for was a docs-only commit, and the early exit
-# below would have skipped it. SCOPED_STATIC carries the same command for the
-# python-changed path (and for the sabotage discovery, which reads that line), so
-# the two lines are deliberately identical: edit both or neither.
+# The two doc sweeps are the steps that must run even when no python file changed: the incidents
+# they exist for were docs-only commits, and the early exit below would have skipped them.
+# SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
+# discovery, which reads that line), so the two lines are deliberately identical: edit both or
+# neither.
 verify-static-delta:
 	@echo "verify-static-delta: comparing $(BASE) with the working tree"
 	uv run python scripts/static_delta.py --base $(BASE)
@@ -161,6 +162,7 @@ verify-static-changed:
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: no python changed — the linters are skipped, not passed"; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
+		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		echo "verify-static-changed: green"; \
 		exit 0; \
 	fi; \

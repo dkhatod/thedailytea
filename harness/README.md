@@ -1,3 +1,8 @@
+---
+governs: harness/bin/ scripts/explain.py scripts/cost.py scripts/verdict.py scripts/defect_replay.py
+verified: 2026-12-14
+---
+
 # The Daily Tea harness
 
 Use [the engineering standard](../AGENTS.md) for decisions. No account,

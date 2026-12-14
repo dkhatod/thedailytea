@@ -1,3 +1,8 @@
+---
+governs: backend/app/curated/critic/art/ backend/app/curated/contracts/art.py backend/app/curated/contracts/type_ground.py
+verified: 2026-12-14
+---
+
 # Art direction: one paper, many voices
 
 | | |
