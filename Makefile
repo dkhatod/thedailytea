@@ -685,6 +685,16 @@ CLAIM ?=
 lanes:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
+# --- The claim register (claims.jsonl + harness/bin/claims.py) ---
+# A prediction written after the fact is a story, and a story cannot be wrong. `make claims` lists the
+# open predictions; ARGS goes straight through, so `make claims ARGS=--score` is the calibration and
+# `make claims ARGS='--judge ID=held --evidence path:line'` appends an outcome as a new row. The real
+# exit code is repeated on the last stderr line, because a failed recipe reports 2 whatever the tool
+# returned.
+.PHONY: claims
+claims:
+	@$(or $(wildcard .venv/bin/python),uv run python) harness/bin/claims.py $(ARGS); rc=$$?; echo "claims: exit $$rc" >&2; exit $$rc
+
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
 # no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
