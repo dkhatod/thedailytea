@@ -65,3 +65,30 @@ the 1.1 s fixture-only probe (`/tmp/probe_variety_one.py`) rather than the 300 s
 (`/tmp/wt-base`, at `1084f1eaa`, 0 dirty files): `1 failed in 366 s`, and the same pins —
 `material-weekend` 10 vs 12, `days-reading` 13 vs 11, `days-quiet-rundown` lead `title` vs
 `heading`. Pre-existing at base by two independent routes.
+
+## 3. Does the row move a live paper? No — measured (j340)
+
+Four real days composed in-process with the row and with it reverted
+(`git checkout 1084f1eaa -- blocks.py` … `git checkout HEAD -- blocks.py`):
+
+```
+fullstory-2026-11-16   pages=38  ('cover-lead-type', 'cover:opening', 'cover:cast')   both
+heavy-2026-11-14       pages=14  ('cover-lead', 'cover:cast')                         both
+live-2026-11-16        pages=42  ('cover-lead-type', 'cover:opening', 'cover:cast')   both
+live-2026-11-28-events pages=29  ('cover-lead-type', 'cover:opening', 'cover:cast')   both
+```
+
+Identical page counts and cover blocks either way, and three of the four print through
+`cover-lead-type` — the block this row fixes. So the change moves no page and no block: it
+changes the role recorded on that standfirst part (`body` → `deck`), which the page signature,
+the fill and contrast critics read. Stored editions keep the old role (append-only).
+
+## 4. Incident: `git stash` is repository-wide, and this lane paid for it
+
+A background run did `git stash push backend/.../blocks.py`, composed for 350 s, then
+`git stash pop`. Another lane pushed a stash in that window, so the pop applied **their** stash:
+six unmerged docs files (`AGENTS.md`, `CONTRIBUTING.md`, `docs/*`) in this worktree. Repaired with
+`git reset --hard HEAD` (nothing of mine was uncommitted: my work is committed); the foreign
+stash entry was left in place for its owner. Red/green was then re-proved without stash
+(`git checkout <ref> -- <file>` / `git checkout HEAD -- <file>`): 4 offenders → 34 passed.
+Filed as friction.
