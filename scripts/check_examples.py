@@ -18,6 +18,11 @@ The five rules that make it honest:
   nobody can expand is the same disease as a count nobody can parse.
 * **`make` does not preserve a child's exit code.** It returns 2 for any failed recipe, so
   `make mttc` printing `exit 3` arrives at a caller as 2. That is `make-masked`, its own count.
+  A printed code is quoted only when it is the block's **one** distinct value and that value is
+  nonzero: `make verdict`'s block is a table of *other* gates, so quoting its first `exit N`
+  named a sibling — the code moved from 0 to 1 when a lane crossed a size budget while the row
+  meant the same thing. Two codes => `make returned 2; the block prints 2 distinct codes, so none
+  is quoted`.
 * **A report, not a gate.** Exit 0 once anything was measured, 3 when nothing was; `--fail` is
   the whole difference.
 * **`--json PATH` writes the same run as data, not a second run.** Two runs of this sweep on one
@@ -399,9 +404,24 @@ def _verdict(example: Example, measured: int, output: str) -> tuple[str, str]:
     # Before the promise check: a code `make` flattens is a finding even when 2 is *also* a
     # documented code for another condition — which is exactly the `make mttc` trap.
     if measured == 2 and MAKE_CALL.match(example.command):
-        printed = re.search(r"\bexit (\d+)\b", output)
-        if printed and int(printed.group(1)) in example.promise and printed.group(1) != "2":
-            return "make-masked", f"the tool printed exit {printed.group(1)}; make returned 2"
+        # Every printed code, never the first: `make verdict`'s block is a table of *other*
+        # gates, so its first `exit N` is a sibling's — it moved from 0 to 1 when a lane crossed
+        # a size budget, and the row it described never changed.
+        printed = {int(code) for code in re.findall(r"\bexit (\d+)\b", output)}
+        # A code `make` swallowed cannot be 0 (a failed recipe) nor 2 (`make`'s own flattening),
+        # and it is named only when it is the block's one distinct value and the page promised it.
+        if (
+            len(printed) == 1
+            and (code := next(iter(printed))) not in {0, 2}
+            and code in example.promise
+        ):
+            return "make-masked", f"the tool printed exit {code}; make returned 2"
+        if printed - {2}:
+            count, plural = len(printed), "" if len(printed) == 1 else "s"
+            return "make-masked", (
+                f"make returned 2; the block prints {count} distinct code{plural}, "
+                "so none is quoted"
+            )
     if measured in example.promise:
         return "ok", ""
     return "disagreed", f"promised {sorted(example.promise)} ({example.promise_why})"

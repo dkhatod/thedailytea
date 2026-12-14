@@ -16,10 +16,14 @@ process and no test depends on what this machine happens to measure:
 - **a placeholder is named.** `TERM=<thing>` with no filler says `placeholder: <thing>`, and a
   filler substitutes rather than skips.
 - **`make` disguises the code the tool printed**, and the check says so in its own column.
+- **a sibling gate's code is never quoted as the tool's.** `make verdict` prints a table of
+  other gates, so a block with more than one distinct code names none of them, and the row's
+  verdict does not move when only a sibling's code does.
 - **measuring nothing is not green.** Every row skipped exits 3, never 0.
 
 Reverting this file leaves the tree unchanged; reverting the classifier makes
-`test_two_rows_one_disagreement` and `test_make_masked` red.
+`test_two_rows_one_disagreement`, `test_make_masked` and
+`test_a_sibling_gates_code_is_never_quoted_as_the_tools` red.
 """
 
 from __future__ import annotations
@@ -166,6 +170,61 @@ def test_make_masked() -> None:
     assert rows[0].measured == 2
     summary = ce.summary(rows)
     assert "make-masked" in summary
+
+
+def _verdict_block(*gates: tuple[str, int], own: int = 2) -> str:
+    """`make verdict`'s real block: a `WHAT RAN` table of *other* gates, then its own code."""
+    ran = "".join(f"  {gate:<14} exit {code}  0 introduced, 54 fixed\n" for gate, code in gates)
+    return (
+        "VERDICT: NOT SAFE: one module has no evidence   base db5085eb\n"
+        "\nBASE  db5085eb -> HEAD 320dd557  lane/exit-attrib  652 file(s) changed\n"
+        "\nWHAT RAN\n"
+        + ran
+        + f"\nverdict: exit {own} — 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage\n"
+    )
+
+
+def test_a_sibling_gates_code_is_never_quoted_as_the_tools() -> None:
+    """The first `exit N` in `make verdict`'s block is a sibling's, so no code is quoted.
+
+    Measured on `lane/exit-attrib`: three comment lines crossed a size budget and this row's
+    stated code changed from `exit 0` to `exit 1` — `verify-static`'s code, then `check-sizes`'.
+    """
+    block = _verdict_block(("verify-static", 0), ("check-sizes", 1))
+    examples = ce.docs_examples(_doc("make verdict"), "docs/fixture.md")
+    rows = ce.classify_all(examples, runner=_runner({"make verdict": (2, block)}))
+
+    assert rows[0].verdict == "make-masked"
+    assert rows[0].detail == "make returned 2; the block prints 3 distinct codes, so none is quoted"
+    assert "exit 0" not in rows[0].detail, "verify-static's code is not the verdict's"
+    assert "exit 1" not in rows[0].detail, "check-sizes' code is not the verdict's"
+
+
+def test_one_distinct_code_is_still_quoted() -> None:
+    """A block that prints exactly one code, nonzero, keeps the column `make mttc` needs."""
+    block = _verdict_block(("check-sizes", 1), own=1)
+    examples = ce.docs_examples(_doc("make verdict"), "docs/fixture.md")
+    rows = ce.classify_all(examples, runner=_runner({"make verdict": (2, block)}))
+
+    assert rows[0].verdict == "make-masked"
+    assert rows[0].detail == "the tool printed exit 1; make returned 2"
+
+
+def test_the_verdict_holds_at_two_budgets() -> None:
+    """Same command, same tree, one variable: a sibling goes red, the row's verdict may not move."""
+    rows: dict[str, ce.Row] = {}
+    for name, sizes in (("within", 0), ("over", 1)):
+        block = _verdict_block(("verify-static", 0), ("check-sizes", sizes))
+        examples = ce.docs_examples(_doc("make verdict"), "docs/fixture.md")
+        rows[name] = ce.classify_all(examples, runner=_runner({"make verdict": (2, block)}))[0]
+
+    assert rows["within"].verdict == rows["over"].verdict == "make-masked", (
+        "a sibling's code decides how the tool is described, never whether it is a finding"
+    )
+    assert "exit 0" not in rows["over"].detail and "exit 1" not in rows["over"].detail
+    assert rows["over"].detail == (
+        "make returned 2; the block prints 3 distinct codes, so none is quoted"
+    )
 
 
 def test_a_plain_make_failure_with_no_printed_code_is_a_disagreement() -> None:
