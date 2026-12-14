@@ -71,8 +71,9 @@ TLDR_MARKER = "tl;dr"
 #: Tracked trees that ship to a reader, so a citation there is a forwarding address, not a habit.
 #: The root `conftest.py` is here because it is a page a stranger reads, not because it is a root.
 LIVE_ROOTS = ("docs", "AGENTS.md", "conftest.py", "harness", "scripts")
-#: Rendered evidence, not law: a report page is the record of one run, like a receipt. It cites the
-#: path that existed when it was rendered, and repointing it would forge the record it exists to be.
+#: Rendered evidence, not law: a report page is the record of one run, like a receipt. Its `sources/`
+#: lines name the path as it was at the captured `# sha:` - a tree older than this move - and editing
+#: them would forge the record they exist to be. `make report` re-renders the page; nobody edits it.
 GENERATED = ("harness/report/",)
 
 
