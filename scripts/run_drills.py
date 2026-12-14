@@ -55,7 +55,9 @@ import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]  # scripts/ lives at repo root
-MEMGUARD = REPO / "harness-local/agent-workflow/memguard.sh"
+# One guard, one implementation: harness-local/agent-workflow/memguard.sh is a shim to this file
+# (it used to be a pre-receipt copy, so the documented path and the drills ran different code).
+MEMGUARD = REPO / "scripts" / "memguard.sh"
 LOGDIR = Path("/tmp/drills/logs")  # noqa: S108 - evidence scratch, never shipped
 WORK = Path(f"/tmp/drills/work-{os.getpid()}")  # noqa: S108 - drill scratch, never shipped
 
