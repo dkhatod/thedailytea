@@ -65,10 +65,19 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
     # Only `day-*.json` are editions; `export-status.json` is a manifest of fetches.
     days = [path.stem for path in corpus.glob("day-*.json")]
     if chosen is not None:
-        missing = sorted(set(chosen) - set(days))
+        # A person types the date (`2026-11-30`), the file is `day-2026-11-30.json`, and the corpus
+        # name (`live-2026-11-16`) is what the docstrings show. Accept both spellings rather than
+        # refusing the one every other tool takes -- the third lane to lose a cycle to a named
+        # interface that cannot succeed as named.
+        by_name = {name.removeprefix("day-"): name for name in days} | {name: name for name in days}
+        wanted = [by_name[name] for name in chosen if name in by_name]
+        missing = sorted(set(chosen) - set(by_name))
         if missing:
-            raise FileNotFoundError(f"no corpus day(s): {', '.join(missing)}")
-        days = [day for day in days if day in chosen]
+            near = ", ".join(sorted(by_name)[:6])
+            raise FileNotFoundError(
+                f"no corpus day(s): {', '.join(missing)} -- {len(days)} day(s) here, e.g. {near}"
+            )
+        days = [day for day in days if day in wanted]
     if not days:
         # A command that warmed nothing must not exit 0 and say it warmed nothing (G41): the
         # real nights live in `corpus/measured`, and a folder with no `day-*.json` is one the
