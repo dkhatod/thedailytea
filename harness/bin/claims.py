@@ -329,7 +329,7 @@ def _resolved(predictions: list[dict], judged: dict[str, dict], today: datetime.
     """Every claim the score may count: judged ones, plus expired-unjudged ones read as failed."""
     out = []
     for row in predictions:
-        ident = row.get("id")
+        ident = str(row.get("id", ""))
         verdict_row = judged.get(ident)
         conf = _confidence(row)
         if verdict_row is not None:

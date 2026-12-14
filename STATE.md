@@ -1,23 +1,26 @@
 # STATE — lane `claims-gate`
 
 Worktree `/tmp/wt-cgate`, branch `lane/claims-gate`, base `lane/claims` @ `673752b64`
-(**not** `land/queue` @ `3796715ab`: `harness/bin/claims.py` exists only on `lane/claims`, so the
-object this lane gates is not on the integration tip yet. Stacked on purpose — see the work log).
+(**not** `land/queue` @ `3796715ab`: the register exists only on `lane/claims` — `git merge-tree`
+says the two conflict in one place, the `Makefile`).
 
 ## Last thing that worked
-The gate is live and red: `python3 harness-local/agent-workflow/briefs/lint.py` names all 71 active
-briefs (none carries a `## CLAIMS` block or the opt-out line yet). `make claims ARGS='--check
---lane claims-gate'` prints `lane/claims-gate: 2 rows, 0 held, 2 open`; the retro-fit guard is red
-on my own row until this lane's commit exists — the honest state, not a bug.
+`make claims ARGS='--score --lane claims-gate'` → `lane/claims-gate: 2 rows, 2 held, 0 open`.
+45 tests green (`harness/tests/test_claims.py` + `scripts/tests/test_briefs_lint.py`),
+`static_delta --base 1084f1eaa` PASS, `check_sizes --changed 1084f1eaa` 0 over budget.
+The briefs gate is live and red: 72 active briefs in the manager checkout, 72 red on the claims rule.
 
 ## Next command
-`make claims ARGS='--score --lane claims-gate'` after the commit → expect the guard green, 2 open.
+`python3 harness-local/agent-workflow/briefs/lint.py | grep your-brief.md` — a new brief must carry a
+`## CLAIMS` block of 1–3 rows or the line `Predicts nothing (reason: …)`.
 
 ## Open question
-`--lane` applies to `--check`/`--score` only. Should lane close also require the tally line in the
-report (a lint rule on reports), or stay a paste-by-hand habit? Left out: that is a report-shape
-change, not a claims one.
+Should a lane close require the pasted `lane/<name>:` tally line in its report? Left undone: that is
+a report-shape rule, and this lane owns the register.
 
 ## Deleted / not done
-- No retro-fit of the other 70 briefs (each needs one `## CLAIMS` block or one opt-out line).
-- `scripts/tests/test_briefs_lint.py` skips where `harness-local/` is absent (CI), by design.
+- 30 pre-existing baseline defects and 72 claims-gate reds are **not** retro-fitted: each brief needs
+  one block or one opt-out line, and that is one writer per brief.
+- `lane/claims` is unlanded; this branch stacks on it and must land after it.
+- `lint.py` is unversioned by design (`.gitignore:12`); the edit was copied to the manager checkout
+  and the test lives in the versioned tree (`scripts/tests/test_briefs_lint.py`).

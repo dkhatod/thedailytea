@@ -33,7 +33,7 @@ TODAY = "2026-12-14"
 
 
 def row(ident: str = "c1", **over: object) -> dict:
-    base = {
+    base: dict[str, object] = {
         "id": ident,
         "lane": "lane-a",
         "claim": "the thing happens",
