@@ -14109,7 +14109,8 @@
               "faces",
               "mood",
               "body",
-              "accent"
+              "accent",
+              "material"
             ],
             "title": "Kind"
           },

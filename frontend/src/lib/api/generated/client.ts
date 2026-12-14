@@ -4533,7 +4533,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent";
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent" | "material";
             /** Code */
             code: string;
             /** Params */
