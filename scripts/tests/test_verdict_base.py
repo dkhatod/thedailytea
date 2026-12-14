@@ -33,7 +33,13 @@ sys.path.insert(0, str(SCRIPTS.parent))
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
-from verdict_answer import Basis, Missing, Ran, Red  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    Basis,
+    Escalated,
+    Missing,
+    Ran,
+    Red,
+)
 
 APP = "app.py"
 OTHER = "other.py"
@@ -381,22 +387,46 @@ def a_basis(**over: object) -> Basis:
     return Basis(**facts)  # type: ignore[arg-type]
 
 
-def test_every_state_carries_the_base_and_the_why_on_the_first_line() -> None:
-    """One block, one answer, one base: no state may be quoted without the ground it stands on."""
-    for basis, prefix in (
-        (a_basis(base_why="given by --base"), "VERDICT: SAFE TO MERGE"),
+def test_every_state_pins_the_first_line_and_the_json_line_to_the_character() -> None:
+    """One block, one answer, one base -- and the whole sentence is written out, not matched.
+
+    A prefix plus `"base 4f2a1c9d" in first` passed while the tail printed a second em dash
+    (`... — run verify-fast — base db5085eb (merge-base with origin/main)`), because the
+    answer was right about the state and wrong about the line. So the literal is pinned in
+    every state, the machine's `--json` `line` is the same characters, and no line may carry
+    two em dashes.
+    """
+    why = "merge-base with origin/main"
+    tail = "   base 4f2a1c9d (merge-base with origin/main)"
+    for basis, pinned in (
+        (a_basis(base_why=why), "VERDICT: SAFE TO MERGE" + tail),
         (
-            a_basis(introduced=(Red("scripts/probe.py", "ruff F401"),), base_why="why"),
-            "VERDICT: NOT SAFE: ",
+            a_basis(introduced=(Red("scripts/probe.py", "ruff F401"),), base_why=why),
+            "VERDICT: NOT SAFE: ruff F401 in scripts/probe.py" + tail,
         ),
         (
-            a_basis(missing=(Missing("verify-fast", "make verify-fast", "no run"),), base_why="w"),
-            "VERDICT: UNKNOWN: ",
+            a_basis(missing=(Missing("verify-fast", "make verify-fast", "no run"),), base_why=why),
+            "VERDICT: UNKNOWN: verify-fast: no run" + tail,
+        ),
+        (
+            a_basis(
+                escalated=(
+                    Escalated("backend/app/core/auth/service.py", "declared", "the declared list"),
+                ),
+                base_why=why,
+            ),
+            "VERDICT: UNKNOWN: escalated: backend/app/core/auth/service.py"
+            " — run verify-fast" + tail,
         ),
     ):
-        first = answer.render(answer.decide(basis), basis).splitlines()[0]
-        assert first.startswith(prefix), first
-        assert "base 4f2a1c9d" in first, first
+        said = answer.decide(basis)
+        first = answer.render(said, basis).splitlines()[0]
+
+        assert first == pinned, first
+        assert json.loads(answer.as_json(said, basis))["verdict"]["line"] == first, (
+            "the machine's line is the human's line, character for character"
+        )
+        assert first.count("—") <= 1, f"two em dashes in one line: {first}"
 
 
 def test_the_body_line_shows_a_sha_base_once() -> None:
@@ -411,12 +441,9 @@ def test_the_body_line_shows_a_sha_base_once() -> None:
 
 
 def test_json_carries_the_why_beside_the_base() -> None:
-    """A machine reader gets the same sentence: the why is a fact, not a rendering choice."""
+    """A machine reader gets the why as a field too: it is a fact, not a rendering choice."""
     basis = a_basis(base_why="42m ago")
 
     payload = json.loads(answer.as_json(answer.decide(basis), basis))
 
     assert payload["basis"]["base_why"] == "42m ago"
-    assert (
-        payload["verdict"]["line"] == answer.render(answer.decide(basis), basis).splitlines()[0]
-    ), "the machine's line is the human's line, base and why included"
