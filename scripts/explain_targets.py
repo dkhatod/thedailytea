@@ -424,6 +424,21 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="verify-commit",
+        does=(
+            "prints one line per proof for a commit — static delta, the touched tests, the "
+            "linters, sizes, the census, the doc guards, and a frontend row when it has "
+            "material — each with its exit code and its cost, measured in a detached tree at "
+            "that sha"
+        ),
+        because=(
+            "it exits 0 whenever the table is produced, whatever the verdict, because the answer "
+            "is the text — GREEN or RED with the first failing line quoted verbatim — and a lane "
+            "reads it to decide; only a tool failure (an unknown sha, a base this repository does "
+            "not have, no tree) exits non-zero"
+        ),
+    ),
+    NonGate(
         target="visibility-ingest",
         does="ingests observed runs into the visibility lake",
         because=(

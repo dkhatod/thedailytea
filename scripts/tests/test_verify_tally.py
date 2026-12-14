@@ -8,6 +8,8 @@ directory per run so a total can be read back without guessing which files are t
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -272,4 +274,89 @@ def test_a_bare_stem_is_not_a_module_name(tmp_path: Path) -> None:
 
     assert owners["backend/app/services/who.py"] == ("test_names_it.py",), (
         "only a file that names the module (its dotted or slash path) owns it"
+    )
+
+
+def test_the_selection_reads_each_test_file_once_however_many_modules_changed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Five changed modules and three test files cost three reads, not fifteen.
+
+    Measured 14 Dec 2026 on a PR-sized diff: `--changed` spent 17.7 s before the first test
+    started, because `tests_for` asked `owners_of` once per changed module and every call reads
+    every test file — 514 modules x 686 files. The union is identical either way, so the fix is
+    one pass over the files (`owners_of` already answers for many modules), and this is the
+    measurement that says so: a second pass is invisible in the answer and visible only here.
+    """
+    reads: list[str] = []
+    original = Path.read_text
+
+    def counted(self: Path, *args, **kwargs):
+        reads.append(self.name)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counted)
+    (tmp_path / "tests").mkdir()
+    for name in ("test_a", "test_b", "test_c"):
+        (tmp_path / "tests" / f"{name}.py").write_text("app/one.py\n", encoding="utf-8")
+    files = [f"tests/test_{one}.py" for one in ("a", "b", "c")]
+    modules = ["app/one.py", "app/two.py", "app/three.py", "app/four.py", "app/five.py"]
+
+    chosen = verify_tally.tests_for(modules, files, root=tmp_path)
+
+    assert chosen == files, "every file names app/one.py, so the union is all three"
+    assert len(reads) == len(files), (
+        f"{len(reads)} read(s) for {len(files)} file(s) and {len(modules)} module(s): the join is"
+        " one pass over the test files, never one pass per changed module"
+    )
+
+
+def _repo(tmp_path: Path) -> Path:
+    """A git repository with one commit: `git diff` needs a HEAD to answer against."""
+    git = shutil.which("git") or "git"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.py").write_text("one\n", encoding="utf-8")
+    (repo / "view.svelte").write_text("one\n", encoding="utf-8")
+    for command in (
+        ("init", "-q"),
+        ("config", "user.email", "lane@example.invalid"),
+        ("config", "user.name", "lane"),
+        ("add", "."),
+        ("commit", "-qm", "first"),
+    ):
+        subprocess.run((git, *command), cwd=repo, check=True, capture_output=True)  # noqa: S603
+    return repo
+
+
+def test_the_changed_set_is_read_from_the_tree_it_is_given(tmp_path: Path) -> None:
+    """`root=` is what lets a detached tree be measured: the shared checkout's diff is not it.
+
+    A commit proved in a tree at its own sha must not have the diff of the lane that happens to
+    share the checkout. Before this argument existed, `changed_paths` always ran git in
+    `verify_tally.ROOT`, so a selection computed for a `/tmp` worktree was the caller's own
+    uncommitted work — the pollution `make verify-commit` exists to remove.
+    """
+    repo = _repo(tmp_path)
+    (repo / "a.py").write_text("two\n", encoding="utf-8")
+    (repo / "view.svelte").write_text("two\n", encoding="utf-8")
+
+    assert verify_tally.changed_paths("HEAD", root=repo) == ["a.py"]
+    assert verify_tally.changed_paths("HEAD", root=repo, suffixes=(".svelte", ".ts")) == [
+        "view.svelte"
+    ], "a frontend row asks the same git question with a different suffix"
+
+
+def test_the_test_file_list_can_be_read_from_another_tree(tmp_path: Path) -> None:
+    """`test_files(root=)` reports the tree's own files, so an old sha selects files it has."""
+    for tree in ("backend/tests", "scripts/tests"):
+        (tmp_path / tree).mkdir(parents=True)
+        (tmp_path / tree / "test_one.py").write_text("", encoding="utf-8")
+
+    assert verify_tally.test_files(root=tmp_path) == [
+        "backend/tests/test_one.py",
+        "scripts/tests/test_one.py",
+    ], "same trees, same order, now relative to the root it was given"
+    assert verify_tally.test_files(root=tmp_path / "missing") == [], (
+        "a tree with no tests answers an empty list, never the caller's own files"
     )

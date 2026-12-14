@@ -1569,7 +1569,7 @@
   "scripts/explain.py": 499,
   "scripts/explain_gates.py": 948,
   "scripts/explain_shapes.py": 186,
-  "scripts/explain_targets.py": 441,
+  "scripts/explain_targets.py": 456,
   "scripts/export_faces.py": 145,
   "scripts/export_tokens.py": 254,
   "scripts/fetch_core_models.py": 64,
@@ -1634,9 +1634,11 @@
   "scripts/tests/test_tree_source.py": 83,
   "scripts/tests/test_verdict.py": 690,
   "scripts/tests/test_verdict_sources.py": 535,
-  "scripts/tests/test_verify_tally.py": 275,
+  "scripts/tests/test_verify_commit.py": 480,
+  "scripts/tests/test_verify_tally.py": 362,
   "scripts/tree_source.py": 158,
   "scripts/verdict.py": 753,
   "scripts/verdict_sources.py": 471,
-  "scripts/verify_tally.py": 550
+  "scripts/verify_commit.py": 565,
+  "scripts/verify_tally.py": 568
 }

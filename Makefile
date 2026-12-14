@@ -237,6 +237,18 @@ verify-full: verify-fast
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
+# One job, one table: every proof for one commit, in a detached tree at that commit, printed as one
+# line per proof with its exit code and its cost. The alternative that cost five background jobs
+# (measured 14 Dec 2026) is what this replaces. A reader, not a gate (`make explain
+# ARGS=verify-commit`): the verdict is in the text; the exit code only says the table was produced.
+#
+# `VC_BASE`, not `BASE`: line 73 makes `BASE` origin/-prefixed, so `BASE=origin/main` would arrive
+# as `origin/origin/main` — the trap recon records against `verify-static-delta`.
+VC_BASE ?= origin/main
+.PHONY: verify-commit
+verify-commit:
+	uv run python scripts/verify_commit.py --sha "$(SHA)" --base "$(VC_BASE)" $(ARGS)
+
 # Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
 # reporter flags to the native command and records pytest/JUnit evidence under the ignored
 # .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with

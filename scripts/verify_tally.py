@@ -64,12 +64,18 @@ PYTEST_FLAGS_ALL = ("-q", "-p", "no:randomly")
 PRINT = threading.Lock()
 
 
-def test_files() -> list[str]:
-    """Every test module the fast gate runs, in a stable order."""
+def test_files(*, root: Path = ROOT) -> list[str]:
+    """Every test module the fast gate runs in `root`, in a stable order.
+
+    `root` is the tree being asked about, which is not always this checkout's: a proof that runs
+    in a detached tree at an old sha must select the files *that* tree has, or pytest is handed a
+    path the tree does not contain and the row reads RED for the selector's mistake
+    (measured 14 Dec 2026).
+    """
     found: list[str] = []
     for tree in TREES:
         found.extend(
-            str(path.relative_to(ROOT)) for path in sorted((ROOT / tree).glob("test_*.py"))
+            str(path.relative_to(root)) for path in sorted((root / tree).glob("test_*.py"))
         )
     return found
 
@@ -257,17 +263,24 @@ def full_baseline(*, skip: Path) -> Path | None:
     return None
 
 
-def changed_paths(rev: str) -> list[str]:
+def changed_paths(
+    rev: str, *, root: Path = ROOT, suffixes: tuple[str, ...] = (".py",)
+) -> list[str]:
     """The product files this branch changed against `rev`, committed or not.
 
     `git diff <rev>` compares the revision to the working tree, so a lander's committed
     branch and an agent's uncommitted work are both measured — the question is "what did
     this branch touch", not "what did it commit".
+
+    `root` is the tree the question is asked *in*: a detached worktree at a sha, never the shared
+    checkout, whose diff also carries every other lane's uncommitted work. `suffixes` is the same
+    git question asked about another language (`(".svelte", ".ts")` is a frontend row), so the
+    "what changed" call has one owner instead of one per caller.
     """
-    result = proc.run(["git", "diff", "--name-only", rev], cwd=ROOT)
+    result = proc.run(["git", "diff", "--name-only", rev], cwd=root)
     if result.code != 0:
         raise SystemExit(f"verify-tally: cannot diff against {rev!r}: {result.stderr.strip()}")
-    return [line for line in result.stdout.splitlines() if line.endswith(".py")]
+    return [line for line in result.stdout.splitlines() if line.endswith(suffixes)]
 
 
 def _same_stem(module: str, test: str) -> bool:
@@ -344,11 +357,16 @@ def owners_of(
 
 
 def tests_for(paths: Sequence[str], files: Sequence[str], *, root: Path = ROOT) -> list[str]:
-    """The test files that reach any changed module: the union of `owners_of`, nothing else."""
-    found: set[str] = set()
-    for one in paths:
-        found.update(owners_of([one], files, root=root)[one])
-    return sorted(found)
+    """The test files that reach any changed module: the union of `owners_of`, nothing else.
+
+    One pass, not one pass per module: `owners_of` answers for many modules at once and reads
+    every test file to do it, so asking it per module multiplied the reads by the size of the
+    diff. On a PR-sized branch that was 514 modules x 686 files = **17.7 s before the first test
+    started** (measured 14 Dec 2026 by `verify-commit`); the union is the same answer either way,
+    which is why the cost was invisible in every output.
+    """
+    owners = owners_of(paths, files, root=root)
+    return sorted({one for found in owners.values() for one in found})
 
 
 #: Red names this run added over its baseline; `main` exits 1 when it is not empty.
