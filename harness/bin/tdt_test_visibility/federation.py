@@ -14,29 +14,49 @@ from typing import Any
 
 from . import lake as _lake
 from .lake_ingest import _refresh_signatures
+from .schema import SCHEMA_VERSION, LakeVersionError, merge_tables
 
 # --------------------------------------------------------------------------
 # Lake federation: merge another lake file into this one
 # --------------------------------------------------------------------------
 
-# Tables that travel between lakes, with their primary keys (mirrors the
-# SCHEMA above). Deliberately EXCLUDED, per manager decision: friction_filed
-# and selection_runs are operator-local state (a friction note or shadow
-# selection record describes this checkout's operator, not the test runs),
-# so merging a lake must never import them.
-_MERGE_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("runs", ("run_id",)),
-    ("test_results", ("run_id", "nodeid")),
-    ("signatures", ("signature",)),
-    ("env_snapshots", ("run_id",)),
-    ("git_snapshots", ("run_id",)),
-    ("spans", ("job_id", "stage", "ended_unix_ms")),
-    ("test_coverage", ("run_id", "nodeid", "source_file")),
-    ("coverage_runs", ("run_id",)),
-)
-# Tables whose PK collisions are probed for differing payload before insert.
+#: Tables whose PK collisions are probed for differing payload before insert. Which tables travel at
+#: all, and their keys, are `schema.merge_tables()` -- one owner, so a new table is one edit there.
 _CONFLICT_TABLES = ("runs", "test_results")
 _MERGE_ALIAS = "merge_src"
+
+
+def _source_version(conn: Any) -> int | None:
+    """The layout version the source lake was written with; ``None`` for a lake from before it.
+
+    A lake older than `lake_meta` predates versioning and is version 1: it merges what it has
+    (federation's whole purpose). A source *newer* than this tool is the hazard -- named-column
+    intersection would silently drop the columns only that tool knows -- so it is refused by
+    `merge_lake_file` rather than half-copied.
+    """
+    try:
+        row = conn.execute(
+            f"SELECT value FROM {_MERGE_ALIAS}.lake_meta WHERE key = 'schema_version'"  # noqa: S608
+        ).fetchone()
+    except Exception:  # no lake_meta: written before this version existed
+        return None
+    if row is None or row[0] is None:
+        return None
+    try:
+        return int(row[0])
+    except (TypeError, ValueError):
+        return SCHEMA_VERSION + 1  # an unreadable stamp is not a licence to guess
+
+
+def _refuse_newer(source: Path, conn: Any) -> None:
+    """Refuse a source lake this tool cannot read, before anything is inserted."""
+    version = _source_version(conn)
+    if version is not None and version > SCHEMA_VERSION:
+        raise LakeVersionError(
+            f"refused: {source.name} was written by lake schema version {version},"
+            f" and this tool reads up to {SCHEMA_VERSION}. Nothing was merged: columns only that"
+            " tool knows would have been dropped. Upgrade the reader, or re-ingest the runs here."
+        )
 
 
 def _quoted(name: str) -> str:
@@ -69,7 +89,7 @@ def _conflict_count(conn: Any, table: str, pk: tuple[str, ...], columns: list[st
         f"tgt.{_quoted(column)} IS DISTINCT FROM src.{_quoted(column)}" for column in compare
     )
     row = conn.execute(
-        f"SELECT COUNT(*) FROM main.{_quoted(table)} AS tgt"  # noqa: S608 - quoted identifiers from _MERGE_TABLES, no values
+        f"SELECT COUNT(*) FROM main.{_quoted(table)} AS tgt"  # noqa: S608 - quoted identifiers from schema.merge_tables(), no values
         f" JOIN {_MERGE_ALIAS}.{_quoted(table)} AS src ON {join}"
         f" WHERE {differs}"
     ).fetchone()
@@ -81,11 +101,15 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
 
     The target is ensure_schema-upgraded first (a writable ``connect()``
     when ``conn`` is not given; a caller's connection is left open). The
-    source is ATTACHed READ_ONLY and every federated table (``_MERGE_TABLES``)
+    source is ATTACHed READ_ONLY and every federated table (``schema.merge_tables()``)
     is copied in ONE transaction by named-column intersection with
     ``INSERT OR IGNORE`` semantics, so an older source missing newer
     columns (or whole tables) merges what exists and NULLs the rest.
-    ``friction_filed``/``selection_runs`` are operator-local, never imported.
+    Which tables travel, and why the operator-local ones do not, is
+    ``schema.TABLES`` -- one owner instead of a second hand-kept list here.
+    A source written by a *newer* tool is refused before any insert
+    (`LakeVersionError`, both versions named), because the intersection
+    would silently drop what only that tool knows.
 
     Before inserting, PK collisions with differing payload are probed on
     ``runs`` and ``test_results`` (full-row compare over intersected
@@ -104,21 +128,23 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
         # Merging the target lake into itself is the identity; ATTACHing
         # the open file would only raise a DuckDB handle conflict.
         return {
-            **dict.fromkeys((table for table, _pk in _MERGE_TABLES), 0),
+            **dict.fromkeys((table for table, _pk in merge_tables()), 0),
             "conflicts": dict.fromkeys(_CONFLICT_TABLES, 0),
         }
     own_conn = conn is None
     conn = _lake.connect() if own_conn else conn
+    federated = merge_tables()
     attached = False
     try:
         _lake.ensure_schema(conn)
         conn.execute(f"ATTACH ? AS {_MERGE_ALIAS} (READ_ONLY)", [str(source)])
         attached = True
+        _refuse_newer(source, conn)
         # Plan first (target-ordered column intersection per table), probe
         # conflicts before any insert, then copy everything atomically.
         plan: list[tuple[str, tuple[str, ...], list[str]]] = []
         conflicts: dict[str, int] = {}
-        for table, pk in _MERGE_TABLES:
+        for table, pk in federated:
             target_columns = _table_columns(conn, f"main.{_quoted(table)}") or []
             source_columns = _table_columns(conn, f"{_MERGE_ALIAS}.{_quoted(table)}")
             columns = (
@@ -128,7 +154,7 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
             if table in _CONFLICT_TABLES and columns:
                 conflicts[table] = _conflict_count(conn, table, pk, columns)
         conflicts = {t: conflicts.get(t, 0) for t in _CONFLICT_TABLES}
-        before = {table: _row_count(conn, table) for table, _pk in _MERGE_TABLES}
+        before = {table: _row_count(conn, table) for table, _pk in federated}
         conn.execute("BEGIN TRANSACTION")
         try:
             for table, _pk, columns in plan:
@@ -136,7 +162,7 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
                     continue
                 column_sql = ", ".join(_quoted(column) for column in columns)
                 conn.execute(
-                    f"INSERT INTO main.{_quoted(table)} ({column_sql})"  # noqa: S608 - quoted identifiers from _MERGE_TABLES, no values
+                    f"INSERT INTO main.{_quoted(table)} ({column_sql})"  # noqa: S608 - quoted identifiers from schema.merge_tables(), no values
                     f" SELECT {column_sql} FROM {_MERGE_ALIAS}.{_quoted(table)}"
                     " ON CONFLICT DO NOTHING"
                 )
@@ -155,7 +181,7 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
                 conn.execute("ROLLBACK")
             raise
         result: dict[str, Any] = {
-            table: _row_count(conn, table) - before[table] for table, _pk in _MERGE_TABLES
+            table: _row_count(conn, table) - before[table] for table, _pk in federated
         }
         result["conflicts"] = conflicts
         return result

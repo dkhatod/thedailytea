@@ -19,16 +19,8 @@ from typing import Any, cast
 
 from .common import canonical
 from .lake_vitest_ingest import ingest_vitest_run
+from .schema import delete_sql
 from .summary import build_summary, load_events, safe_location
-
-_RUN_DELETE_SQL = {
-    "test_results": "DELETE FROM test_results WHERE run_id = ?",
-    "test_coverage": "DELETE FROM test_coverage WHERE run_id = ?",
-    "coverage_runs": "DELETE FROM coverage_runs WHERE run_id = ?",
-    "env_snapshots": "DELETE FROM env_snapshots WHERE run_id = ?",
-    "git_snapshots": "DELETE FROM git_snapshots WHERE run_id = ?",
-    "runs": "DELETE FROM runs WHERE run_id = ?",
-}
 
 _UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
 _WIN_PATH_RE = re.compile(r"(?<![\w.:/])[A-Za-z]:\\(?:[^\s\\/'\"()\[\]]+\\)+([^\s\\/'\"()\[\]]+)")
@@ -521,7 +513,7 @@ def _write_run_tx(
                 [run_id],
             ).fetchall()
         ]
-        for delete in _RUN_DELETE_SQL.values():
+        for delete in delete_sql("= ?").values():
             conn.execute(delete, [run_id])
         conn.execute(
             "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -621,15 +613,6 @@ INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
     "generic": ingest_events_run,
     "pytest": ingest_events_run,
     "vitest": ingest_vitest_run,
-}
-
-_RUN_DELETE_IN_SQL = {
-    "test_results": "DELETE FROM test_results WHERE run_id IN ?",
-    "test_coverage": "DELETE FROM test_coverage WHERE run_id IN ?",
-    "coverage_runs": "DELETE FROM coverage_runs WHERE run_id IN ?",
-    "env_snapshots": "DELETE FROM env_snapshots WHERE run_id IN ?",
-    "git_snapshots": "DELETE FROM git_snapshots WHERE run_id IN ?",
-    "runs": "DELETE FROM runs WHERE run_id IN ?",
 }
 
 

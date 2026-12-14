@@ -29,7 +29,6 @@ from .coverage_collect import discover_data_files, ingest_coverage_data
 from .federation import merge_lake_file
 from .lake_churn import ingest_churn
 from .lake_ingest import (
-    _RUN_DELETE_IN_SQL,
     INGESTORS,
     _ingest_conn,
     _load_json,
@@ -38,11 +37,14 @@ from .lake_ingest import (
     normalize_failure,
 )
 from .runner_common import PROBES, build_snapshot, write_snapshot
+from .schema import SCHEMA_VERSION, TABLES, delete_sql, statements
 
 __all__ = [
     "INGESTORS",
     "PROBES",
     "SCHEMA",
+    "SCHEMA_VERSION",
+    "TABLES",
     "build_snapshot",
     "connect",
     "coverage_completeness",
@@ -62,98 +64,10 @@ __all__ = [
 
 REPO_ROOT = TOOL_DIR.parents[1]
 
-SCHEMA = (
-    "CREATE TABLE IF NOT EXISTS runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
-    " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
-    " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
-    "CREATE TABLE IF NOT EXISTS test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
-    " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT, total_us BIGINT,"
-    " attempt INTEGER, skip_reason VARCHAR, name_fingerprint VARCHAR,"
-    " PRIMARY KEY (run_id, nodeid))",
-    # Additive migration: pre-skip_reason lakes gain the column in place
-    # (rows keep NULL, which the census coalesces back to reason_code).
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS skip_reason VARCHAR",
-    # Additive migration: the durable per-test identity for runners whose
-    # nodeid embeds volatile location (vitest unit_key); NULL on old rows.
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS name_fingerprint VARCHAR",
-    # Additive migration: microsecond total (sub-ms tests truncate to 0 in
-    # total_ms); NULL on old/vitest rows, reports coalesce back to total_ms.
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS total_us BIGINT",
-    "CREATE TABLE IF NOT EXISTS signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
-    " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count BIGINT)",
-    "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"
-    " python_version VARCHAR, pillow_version VARCHAR, platform VARCHAR,"
-    " corpus_present BOOLEAN, model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
-    "CREATE TABLE IF NOT EXISTS git_snapshots (run_id VARCHAR PRIMARY KEY, sha VARCHAR,"
-    " branch VARCHAR, dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
-    "CREATE TABLE IF NOT EXISTS spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT,"
-    " outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT,"
-    " PRIMARY KEY (job_id, stage, ended_unix_ms))",
-    # Product runtime spans: one row per HTTP request, written by the API when
-    # TDT_PERFORMANCE_DIR is set (the worker's job spans share this lake but
-    # have no route or status). `route` is the template, never a raw path, so a
-    # group-by answers "which route" instead of "which request".
-    "CREATE TABLE IF NOT EXISTS product_spans (span_id VARCHAR, method VARCHAR,"
-    " route VARCHAR, status INTEGER, duration_ms DOUBLE, query_count BIGINT,"
-    " rows_returned BIGINT, response_bytes BIGINT, ended_unix_ms BIGINT,"
-    " PRIMARY KEY (span_id, ended_unix_ms))",
-    "CREATE INDEX IF NOT EXISTS product_spans_route_idx ON product_spans (route, ended_unix_ms)",
-    # Route ownership: the path template -> handler module key that joins the
-    # product's spans to the coverage tables. Derived from the FastAPI app at
-    # ingest (route_map.py) and replaced wholesale, so reports stay pure SQL and
-    # `observe sql` can reproduce the join by hand.
-    "CREATE TABLE IF NOT EXISTS route_owners (route VARCHAR, method VARCHAR,"
-    " source_file VARCHAR, PRIMARY KEY (route, method))",
-    "CREATE TABLE IF NOT EXISTS friction_filed (signature VARCHAR PRIMARY KEY,"
-    " filed_at TIMESTAMP, note VARCHAR)",
-    "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
-    # Nightly per-test coverage (TDT_COVERAGE_NIGHTLY): one row per
-    # (run, nodeid, source file); line_ranges is the flattened
-    # [start, end, ...] compression of the executed line numbers and sha
-    # is the source file's content digest at ingest (NULL when the file
-    # no longer exists). coverage_runs is the completeness marker: a row
-    # exists only when worker data files were discovered for the run.
-    # runner distinguishes the two producers sharing these tables: 'pytest'
-    # rows carry per-test nodeids, 'vitest' rows carry test-file nodeids
-    # (file-level aggregate coverage). Rows written before this column
-    # existed keep runner NULL, which readers treat as legacy 'pytest'.
-    "CREATE TABLE IF NOT EXISTS test_coverage (run_id VARCHAR, nodeid VARCHAR,"
-    " source_file VARCHAR, line_ranges INTEGER[], sha VARCHAR, runner VARCHAR,"
-    " PRIMARY KEY (run_id, nodeid, source_file))",
-    "ALTER TABLE test_coverage ADD COLUMN IF NOT EXISTS runner VARCHAR",
-    "CREATE INDEX IF NOT EXISTS test_coverage_run_idx ON test_coverage (run_id)",
-    "CREATE INDEX IF NOT EXISTS test_coverage_source_idx ON test_coverage (source_file)",
-    "CREATE TABLE IF NOT EXISTS coverage_runs (run_id VARCHAR PRIMARY KEY,"
-    " ok BOOLEAN, collected_at TIMESTAMP, runner VARCHAR)",
-    "ALTER TABLE coverage_runs ADD COLUMN IF NOT EXISTS runner VARCHAR",
-    # Churn: one row per path in the window, refreshed by `ingest_churn`
-    # (delete-then-insert; a materialised view, so history is not this
-    # table's job). last_sha/last_at name the newest commit touching the
-    # path, which is the second question a reader asks after a high count.
-    # The report multiplies it with coverage; `ingest_churn` is the only
-    # writer.
-    "CREATE TABLE IF NOT EXISTS file_churn (source_file VARCHAR PRIMARY KEY,"
-    " commits BIGINT, last_sha VARCHAR, last_at TIMESTAMP)",
-    # Shadow-mode selection log (phase 4 step 2): one row per recorded
-    # `observe affected --record`. reasons[i] is the ';'-joined reason list
-    # for selected_nodeids[i] (parallel arrays keep the row flat).
-    # escaped_* stay NULL until compute_escapes scores later runs.
-    "CREATE TABLE IF NOT EXISTS selection_runs (run_id VARCHAR, pr VARCHAR,"
-    " base_sha VARCHAR, head_sha VARCHAR, selected_nodeids VARCHAR[],"
-    " reasons VARCHAR[], changed_files VARCHAR[], mode VARCHAR,"
-    " escaped_nodeids VARCHAR[], escaped_signatures VARCHAR[],"
-    " created_at TIMESTAMP, PRIMARY KEY (run_id, pr))",
-    "CREATE INDEX IF NOT EXISTS selection_runs_pr_idx ON selection_runs (pr)",
-    # Report/route usage telemetry: one append row per executed report,
-    # sql, affected or agent-loop route (recorded best-effort by cli;
-    # names only, never the sql text or params). Interrogate with
-    # `observe sql "SELECT surface, name, COUNT(*) AS n FROM report_usage
-    # GROUP BY surface, name ORDER BY n DESC"` before pruning a surface.
-    "CREATE TABLE IF NOT EXISTS report_usage (invoked_at TIMESTAMP, surface VARCHAR,"
-    " name VARCHAR, via VARCHAR)",
-    "CREATE INDEX IF NOT EXISTS report_usage_name_idx ON report_usage (name)",
-)
+#: The DDL, re-exported for readers (tests, docs) from the owner in `schema.py`. A writable
+#: connect executes `schema.statements()` — the manifest as it is now, not this frozen tuple —
+#: so adding one table there is a complete change.
+SCHEMA = statements()
 
 
 _SOURCE_FILES = (
@@ -216,8 +130,20 @@ def connect(read_only: bool = False) -> Any:
 
 
 def ensure_schema(conn: Any) -> None:
-    for statement in SCHEMA:
+    """Create or migrate the lake's tables, then stamp the layout version.
+
+    The statements come from `schema.statements()` (the manifest, read now) rather than the frozen
+    :data:`SCHEMA` tuple, so one entry in `schema.TABLES` is the whole change. The stamp is an
+    upsert: a lake written by this tool reaches the current version on its next writable connect,
+    and a merge reads that row to refuse a lake from a newer tool.
+    """
+    for statement in statements():
         conn.execute(statement)
+    conn.execute(
+        "INSERT INTO lake_meta (key, value) VALUES ('schema_version', ?)"
+        " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [str(SCHEMA_VERSION)],
+    )
 
 
 def record_report_usage(surface: str, name: str, via: str = "cli") -> None:
@@ -650,7 +576,7 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
                     "SELECT DISTINCT signature FROM test_results WHERE signature IS NOT NULL"
                 ).fetchall()
             ]
-            for delete in _RUN_DELETE_IN_SQL.values():
+            for delete in delete_sql("IN ?").values():
                 conn.execute(delete, [sorted(candidates)])
         conn.execute("DELETE FROM spans WHERE ended_unix_ms < ?", [cutoff_ms])
         conn.execute("DELETE FROM product_spans WHERE ended_unix_ms < ?", [cutoff_ms])
