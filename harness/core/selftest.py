@@ -127,7 +127,7 @@ class Row:
 
     @property
     def needle(self) -> str:
-        """What `rg` looks for: the token an invoker must name.
+        """What the search looks for: the token an invoker must name.
 
         `make capacity-report` → `capacity-report`; an absolute path → its file name; a module →
         its dotted name. Derived rather than declared, so a row cannot choose a token that only it
