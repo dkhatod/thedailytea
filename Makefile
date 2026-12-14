@@ -171,10 +171,23 @@ verify-static-changed:
 	uv run python scripts/check_sizes.py --changed && \
 	echo "verify-static-changed: green"
 
-verify-fast: warm-compose faces-check verify-static
-	uv run lint-imports
-	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
-	cd frontend && npm run check
+# Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
+# suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
+# verdict at that sha says `UNKNOWN: no run in the lake`. On 14 Dec a pre-existing `ruff format` red
+# in a file no lane had touched sat behind these prerequisites and blinded the whole clause.
+# So no stage is a prerequisite here: each one runs, prints its own exit, and the target exits with
+# the worst of them (scripts/verify_stages.py owns that rule). A red is never swallowed. warm-compose
+# and faces-check warm a cache and prove committed assets rather than measure the tree, so they are
+# advisory: reported, and never the reason this target is red. When the compose warm-up is cold this
+# target is a whole-suite run, not a lint check - `make verify-static` is still the seconds answer.
+verify-fast:
+	uv run python scripts/verify_stages.py \
+	  --advisory "warm-compose=$(MAKE) --no-print-directory warm-compose" \
+	  --advisory "faces-check=$(MAKE) --no-print-directory faces-check" \
+	  --stage "static=$(MAKE) --no-print-directory verify-static" \
+	  --stage "imports=uv run lint-imports" \
+	  --stage "suite=uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
 # every page of both shot through the reader, and an index that stands them side by side with the

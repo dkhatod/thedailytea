@@ -95,8 +95,15 @@ GATES: tuple[Gate, ...] = (
         id="verify-fast",
         kind="make",
         decision="open a pull request, or find the one red of five checks in the same minutes",
-        proves="static checks, import contracts, svelte-check and the fast suite are green",
-        cost="a few minutes warm; 3-6 s of that is the compose warm-up",
+        proves=(
+            "static checks, import contracts, svelte-check and the fast suite are green, and "
+            "every one of those stages ran whatever the one before it said"
+        ),
+        cost=(
+            "a few minutes warm; 3-6 s of that is the compose warm-up. A red static stage no "
+            "longer saves the suite: the stage runner runs all of them by design, so a red costs "
+            "the suite's minutes. `make verify-static` is the seconds answer"
+        ),
         when="before opening a PR; CI runs its parts on every push",
         sha="203937b8",
         prevents=(
@@ -108,6 +115,10 @@ GATES: tuple[Gate, ...] = (
             "a red in a file you never touched: `make verify-static-delta` names the owner",
             "a corpus test times out at its 300 s guard on a cold cache: `make warm-compose`",
             "-x stops at the first red, so a second failure hides behind the first",
+            "the run continued past a red stage by design: the last line names every red stage "
+            "and the exit is the worst of them (scripts/verify_stages.py owns that rule). A "
+            "nested `make` answers 2 for any failed recipe, so exit 2 above may be `static` "
+            "rather than the observer's no-evidence - the `stage <label>: exit N` line says which",
         ),
         fix="`make verify-static-changed` first (seconds), then the one red file with -x -q",
         reproduce="make verify-fast",
