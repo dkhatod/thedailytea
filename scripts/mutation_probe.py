@@ -515,6 +515,10 @@ def _summary(report: Report, module: Path) -> int:
     for one in report.outcomes:
         if one.verdict == "invalid":
             print(f"INVALID   {module}:{one.mutation.line}  [{one.mutation.ident}] {one.detail}")
+    # A score exists but nothing was detected: 0% is not a pass, it is "nothing proved".
+    # The red team found `make mutation-score && echo ok` printing ok beside 0 killed / 3 judged.
+    if judged and not report.killed:
+        return 2
     return 0 if judged else 1
 
 

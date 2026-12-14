@@ -464,3 +464,20 @@ def test_a_red_baseline_refuses_to_print_a_score() -> None:
     report = probe.Report(module=Path("m.py"), baseline_failing=red)
     assert probe._summary(report, Path("m.py")) == 2
     assert report.judged == 0, "no mutant may be counted as killed by a red baseline"
+
+
+def test_a_score_of_zero_is_not_a_pass() -> None:
+    """`make mutation-score && echo ok` printed ok beside 0 killed / 3 judged (red team, 13 Dec).
+
+    Nothing detected is nothing proved: exit 2, so a chain cannot read the score as a pass.
+    """
+    mutation = probe.mutations("x = 1\n")[0]
+    report = probe.Report(module=Path("m.py"))
+    report.outcomes = [
+        probe.Outcome(mutation=mutation, verdict="survived", detail="no covering test")
+    ]
+    assert report.judged == 1 and report.killed == 0
+    assert probe._summary(report, Path("m.py")) == 2
+
+    report.outcomes.append(probe.Outcome(mutation=mutation, verdict="killed", detail="t"))
+    assert probe._summary(report, Path("m.py")) == 0

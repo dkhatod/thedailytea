@@ -136,7 +136,11 @@ def test_sql_command_rejects_mutation(tmp_path: Path) -> None:
         cwd=ROOT,
         timeout=60,
     )
-    assert done.returncode == 0  # graceful markdown, never an exception
+    # Graceful markdown, never an exception -- and never exit 0. This assertion used to demand 0,
+    # which made a rejected query indistinguishable from a successful one to any `|| fail` chain;
+    # the red team caught it on 13 Dec. Rendering is what "graceful" means, not success.
+    assert done.returncode == 2
+    assert "Traceback" not in (done.stdout + done.stderr)
     assert "rejected" in (done.stdout + done.stderr).lower()
 
 
@@ -685,3 +689,13 @@ def test_usage_recording_is_invisible_on_stdout_and_stderr(
 
     assert recorded.out == control.out
     assert recorded.err == control.err == ""
+
+
+def test_a_sql_error_exits_two_so_a_chain_cannot_read_it_as_green(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The body said "# SQL error" and the exit code said 0 (red team, 13 Dec)."""
+    from tdt_test_visibility.cli import _sql_command
+
+    assert _sql_command(["select * from no_such_table"]) == 2
+    assert "SQL error" in capsys.readouterr().out

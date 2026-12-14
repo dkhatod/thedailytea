@@ -460,7 +460,10 @@ def _sql_command(args: list[str]) -> int:
         output = run_sql(args[0])
         _record_usage("sql", "sql")
         sys.stdout.write(output)
-        return 0
+        # The body says error; the exit code must agree, or `observe ... || fail` is green on a
+        # broken lake (red team, 13 Dec).
+        failed = output.startswith(("# SQL error", "# SQL rejected"))
+        return 2 if failed else 0
     print(USAGE, file=sys.stderr)
     return 2
 
