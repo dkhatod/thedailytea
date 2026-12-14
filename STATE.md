@@ -1,41 +1,38 @@
-# STATE — lane `lanes-split` — COMPLETE
+# STATE — `land/queue3`, the third landing pass
 
-Base `1084f1eaa`; branch off main `27c2b20dc`. Worktree `/tmp/wt-lsplit`.
-Tooling: macOS has no `timeout`; `/tmp/bin/timeout` (a perl `alarm` shim) supplies one.
+Worktree `/tmp/wt-land3` (`git coworktree add`, branch `land/queue3`) from
+`origin/land/queue2` @ `39f532723`, verified before anything else.
 
-## Final measured state (the numbers in the commits above drifted by 4 lines)
+## The next command
 
-Library, 773 → 910 across five modules, all under the 700 ceiling:
-  scripts/lanes.py          116   the command line
-  scripts/lanes_claims.py   345   claim/check/listing/release + what may be claimed + the claim kit
-  scripts/lanes_ledger.py   259   resolution, identity, reading a row, how old, does it still hold
-  scripts/lanes_stale.py     89   when it lapses, in words + prune
-  scripts/lanes_content.py  101   the bytes behind the names
+`git merge --no-ff lane/no-compat` (candidate 1 of 4).
 
-Tests, 876 → 1009 across six modules + one fixture:
-  scripts/tests/lanes_harness.py       103   the scratch clone and four helpers
-  scripts/tests/test_lanes.py          301   seams 1·2·7
-  scripts/tests/test_lanes_content.py  220   seam 8
-  scripts/tests/test_lanes_check.py    124   seam 3
-  scripts/tests/test_lanes_refuse.py    89   seam 5
-  scripts/tests/test_lanes_release.py   88   seam 6
-  scripts/tests/test_lanes_prune.py     84   seam 4
+## The open question
 
-The +4 lines over the commits' bodies are the `# pyrefly: ignore[missing-import]` comments on
-sibling imports, which every other script in this repo carries.
+Whether `STATE.md` deserves to stay tracked. It conflicts **add/add on all ten
+candidate branches** because it is a per-lane scratch file and every lane writes
+its own; the integration branch neither reads nor contracts it. Resolution taken
+here: **`--ours`, every time**, so a merge never imports a lane's private state.
+The durable fix is `.gitignore` + delete, which is a change for an owner, not a
+lander.
 
-## Verified at this revision
+## What last worked
 
-- `pytest scripts/tests/test_lanes*.py -q` → **44 passed** (identical to unsplit); plus
-  `test_verdict_base` + `test_claim_kit` → **79 passed** together.
-- `ruff check` + `ruff format --check` clean on 15 touched files; `pyrefly` → 0 errors on 13.
-- `check_sizes --changed 1084f1eaa` → **0 over budget, 0 over ceiling** (11 of mine, 21 on branch).
-- `make explain` → **0 unclassified**.
-- Parity `bash …/lanes-split/parity.sh after` vs `before`: 8/8 sections identical after masking the
-  clock/age/pid/sha and the surveyed-corpus counts (698→703 test files, 2479→2502 concepts — the
-  claim kit measures the tree it surveys, and the tree gained five modules).
-- `check_doc_citations` / `check_doc_headings` / `check_doc_freshness`: green.
+Base gates on the untouched tree `39f532723`:
+`make explain` → `64 make targets · 23 with an entry · 1 alias · 40 declared
+non-gate · 0 unclassified`, exit 0 ·
+`check_sizes --changed 1084f1eaa` → 64 files, 0 over budget, 1 over ceiling
+(`harness/tests/test_cli_split.py`, recorded debt), exit 0 ·
+`static_delta --base 1084f1eaa` → **PASS**, 0 introduced.
 
-## Next command
+Tooling: no `timeout` on this host — `perl -e 'alarm N; exec @ARGV' N …`.
+`rg` present at `/Users/dkat/.pi/agent/bin/rg`.
 
-Nothing owed. If this lands: `git merge --ff-only lane/lanes-split` from main.
+## Decided before merge 1 (pre-flight, `merge-tree --write-tree --name-only`)
+
+Re-derived counts (the queue doc was stale on every one): no-compat **6**,
+harness-audit **9**, selftest **4**, knob-rename **1**, tables-shape-b **27**,
+upkeep 4, claims 3, claims-gate 7, impact-gate 9, explain-split 1.
+`knob-rename` and `explain-split` are the only clean merges; every other
+candidate's sole unavoidable conflict is `STATE.md`, and `harness-audit` /
+`claims*` / `impact-gate` additionally conflict in the **Makefile**.
