@@ -7,6 +7,11 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
+#        TDT_WEIGHT=<cores>       how many cores this run holds in the capacity queue (default 2).
+#        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
+#        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
+#        TDT_CAPACITY_NOWAIT=1    do not wait for a core: record bypass=true in the receipt.
+#        TDT_CAPACITY_POLICY=<p>  read the capacity rungs from another file (one-off measurement).
 #
 # Two records, two questions. The text line is the guard's *explanation*: what it measured, why it
 # killed, what to type next. The JSON line is the run's *record* -- peak, seconds, cap, exit, sha,
@@ -15,6 +20,19 @@
 # rest). ON by default: an env-gated record nobody sets had 0 files (measured 14 Dec).
 # A receipt is evidence that something ran, never evidence of *what* passed: it carries no per-test
 # rows, so `make verdict` cannot read it as an executed owner test.
+#
+# **One CPU reservation before the child starts** (`harness/core/capacity.py`). The guard hands its
+# command to that module's `guard` verb, which takes a `flock` slot (the kernel, never a metadata
+# file, decides whether a slot is free), holds it for the child's whole life, and measures the
+# child with `wait4` -- the only way a POSIX shell can learn `cpu_s`. That process is also what
+# caps `pytest -n` at the policy's `max_njobs`, so the argv the receipt records is the argv that
+# ran. The child's exit code is untouched (0, 3, 24 stay 0, 3, 24; a kill at the cap is still
+# 137), and when the queue cannot be used the run happens anyway and says so: `capacity=inert`
+# (a read-only checkout cannot write a lock file), `capacity=off` (`TDT_CAPACITY=0`) or
+# `capacity=bypass` (`TDT_CAPACITY_NOWAIT=1`). A guard that failed because it could not get a
+# core would be a guard that fails instead of measuring, which is the one thing it may never do.
+# Decisions reach this file through a flat `KEY=VALUE` side-channel in $TMPDIR, because the reader
+# here is a shell and a command line full of quotes is not JSON's business.
 #
 # Why the receipt exists: three separate lanes saw exit 137 or 124 with an empty log and had to
 # guess whether the memory cap, the timeout, the shell or their own mangled command killed them.
@@ -60,8 +78,8 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # `run_root`): TDT_VISIBILITY_HOME when set, else this checkout's .cache. MEMGUARD_RECEIPTS moves
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
 if [ -z "$RECEIPTS" ]; then
-  top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
   RECEIPTS=${TDT_VISIBILITY_HOME:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
 fi
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -77,13 +95,74 @@ fi
 json_escape() { # a JSON string body out of a shell string: backslash, quote, tab
   printf '%s' "$1" | tr '\t' ' ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
-record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
-  mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s"}\n' \
-    "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
-    "$DIRTY" "$(json_escape "$CMD")" >> "$RECEIPTS" 2>/dev/null || :
+json_label() { # a quoted JSON string, or null: a reader must tell "unnamed" from the word "null"
+  if [ -n "$1" ]; then printf '"%s"' "$(json_escape "$1")"; else printf 'null'; fi
 }
-"$@" & PID=$!
+# --- capacity: what the helper decided, and what the child actually cost -------------------------
+# Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
+# ran without the queue, which is already printed and already in the row as its own state.
+CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_NPROC=null; CAP_NICE=null
+CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
+CPU_S=null; LOAD_START=null; LOAD_END=null
+PLAN_DIR=${TMPDIR:-/tmp}/tdt-capacity-$$
+PLAN=$PLAN_DIR/plan; STATS=$PLAN_DIR/stats
+kv_get() { sed -n "s/^$1=//p" "${2:-$PLAN}" 2>/dev/null | head -1; }
+cap_read() { # merge the helper's last word into the row; never a reason to fail the guard
+  if [ -f "$PLAN" ]; then
+    v=$(kv_get cmd); [ -n "$v" ] && CMD=$v
+    v=$(kv_get weight); case "$v" in ''|*[!0-9]*) : ;; *) CAP_WEIGHT=$v ;; esac
+    v=$(kv_get label); [ -n "$v" ] && CAP_LABEL=$v
+    case "$(kv_get gate)" in true) CAP_GATE=true ;; esac
+    case "$(kv_get bypass)" in true) CAP_BYPASS=true ;; esac
+    v=$(kv_get capacity); case "$v" in pending|held|gate|bypass|inert|off|refused) CAP_STATE=$v ;; esac
+    v=$(kv_get njobs); [ -n "$v" ] && CAP_NJOBS=$v
+    v=$(kv_get nproc); [ -n "$v" ] && CAP_NPROC=$v
+    v=$(kv_get nice); [ -n "$v" ] && CAP_NICE=$v
+    v=$(kv_get load1_start); [ -n "$v" ] && LOAD_START=$v
+    v=$(kv_get cpu_s "$STATS"); [ -n "$v" ] && CPU_S=$v
+    v=$(kv_get load1_end "$STATS"); [ -n "$v" ] && LOAD_END=$v
+  fi
+  LABEL_JSON=$(json_label "$CAP_LABEL")
+  return 0
+}
+record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
+  cap_read
+  mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
+  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+    "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
+    "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" "$CAP_GATE" "$CAP_BYPASS" \
+    "$CAP_STATE" "$CAP_NJOBS" "$CPU_S" "$LOAD_START" "$LOAD_END" "$CAP_NPROC" "$CAP_NICE" \
+    >> "$RECEIPTS" 2>/dev/null || :
+}
+# The reservation, taken by the one process that can see both the lock and the child's rusage.
+# PYTHONPATH names this checkout so the helper is the branch's own module (not whatever is installed),
+# and the interpreter is the venv's when it exists; `python3` from PATH is enough for the stdlib path.
+cap_python() {
+  if [ -x "${top:-.}/.venv/bin/python" ]; then echo "${top:-.}/.venv/bin/python"; else echo python3; fi
+}
+CPY=$(cap_python)
+HELPER=no
+rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
+if [ -f "${top:-.}/harness/core/capacity.py" ] && command -v "$CPY" >/dev/null 2>&1; then
+  HELPER=yes
+  NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
+  PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" -m harness.core.capacity guard \
+    --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
+    --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" & PID=$!
+else
+  say "MEMGUARD: capacity helper unavailable (no harness/core/capacity.py or $(basename "$CPY")): running without the queue"
+  "$@" & PID=$!
+fi
+plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
+  [ "$HELPER" = yes ] || return 0
+  waited=0
+  while [ ! -f "$PLAN" ] && kill -0 "$PID" 2>/dev/null && [ "$waited" -lt 50 ]; do
+    sleep 0.1; waited=$((waited + 1))
+  done
+  cap_read
+  while [ "$CAP_STATE" = pending ] && kill -0 "$PID" 2>/dev/null; do sleep 0.2; cap_read; done
+  return 0
+}
 
 tree() { # print PID and every descendant, breadth first
   out=$1; todo=$1
@@ -116,6 +195,7 @@ abort_tree() { # SIGABRT (signal 6) the child's own process group only, after ve
   for p in $(tree $PID); do kill -6 $p 2>/dev/null; done
 }
 
+plan_wait || :
 start=$(date +%s); peak=0
 while kill -0 $PID 2>/dev/null; do
   # Largest RSS among the command and its descendants only (macOS `ps -g` does not filter by pgid,

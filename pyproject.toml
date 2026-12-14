@@ -211,6 +211,15 @@ ignore = [
 # The whole harness binary, not just the entry point: the split into fourteen modules did not
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
+# The capacity modules are also CLIs, and for the same reason: `scripts/memguard.sh` runs
+# `python -m harness.core.capacity guard` (the reserving process) and `make capacity-report` runs
+# `... report` (the profiler's page and its `--json`). stdout/stderr *are* that interface, and the
+# alternative -- moving the entry point into `harness/bin/` -- would put the module the receipt
+# schema names somewhere other than `harness/core/capacity.py`. No subprocess call is silenced
+# here: `S606` on `os.execvp` is a `noqa` at the one call, where the argv is the reason it exists.
+"harness/core/capacity.py" = ["T20"]
+"harness/core/capacity_guard.py" = ["T20"]
+"harness/core/capacity_report.py" = ["T20"]
 "scripts/**" = ["T20"]
 # The edition reel is a CLI with embedded HTML/CSS templates and fixed local argv
 # lists (`git`, `node`, `capture.py`). Long template lines and literal commands are

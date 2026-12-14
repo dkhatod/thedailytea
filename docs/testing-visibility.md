@@ -379,6 +379,38 @@ command, exit and sha. It has **no per-test rows**, so `make verdict` names it i
 cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
 never pretends to fill it.
 
+**The receipt can be priced in CPU (capacity lane).** `seconds` alone conflates a run asleep on IO
+with one that took four cores for the same wall time, and that conflation is how a profiler would
+recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
+`cpu_s` (`ru_utime + ru_stime` of the child, from `wait4` — the shell's `wait` cannot see it),
+`nproc`, `njobs` (the pytest worker count actually run, `null` for anything else), `load1_start`,
+`load1_end`, `nice`, and the admission verdict `weight` · `label` · `gate` · `bypass` · `capacity`
+(`held` · `gate` · `bypass` · `inert` · `off` · `refused`). The fields are **additive**: the schema
+version does not move for a new key, and every row written before them still parses (`cpu_s` is
+then absent, and the profiler says `tier from ram (no cpu_s in these rows)` rather than treating
+the absence as zero). `capacity=inert` is a read-only checkout that could not write a lock file and
+`capacity=off` is `TDT_CAPACITY=0`: a guard that failed because it could not get a core would fail
+instead of measuring, so the run happens and the row says which kind of unguarded it was.
+
+**Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (4
+cores of 18), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`, `load_ceiling` and
+`tier_overrides`; `harness/core/capacity.py` reads them, defaults the ones the file omits, and
+prints which file they came from. A reservation takes `flock` slot files under `<runs>/.capacity/`
+and holds them for the child's life, so the kernel — never the metadata inside the file — decides
+whether a core is free, and a `kill -9` frees it. `load_ceiling` ships **off** and that is a
+measurement, not a preference: this machine measured load1 31.13 at 18 cores, so `0.35 × nproc`
+(6.3) would have refused every guarded run.
+
+**`make capacity-report`** (`ARGS=--json` for the queue) prices `<runs>/receipts.jsonl` per command
+class from a printed mapping — n · peak p50/p95 · `cpu_s` p50/p95 · seconds p50/p95 · kills — and
+then prints the weight the queue books: `cpu_s p95 / seconds p50` cores at n ≥ 5, the named RAM
+tiers for classes whose rows predate `cpu_s`, and `tier unknown (0 receipts) — assuming 1 core` for
+a class with no rows, because an unmeasured class that is omitted reads as free. p95 appears only
+at n ≥ 5 (`n<5, not reported`); a row with a null peak is excluded from every column **and
+counted**; a kill is exit 124/137 or `seconds` within 2 s of the cap, and the page names which rule
+fired; a class whose runs all died of their cap says `p95 is a lower bound (all runs killed)` rather
+than presenting the cap as the work's duration. It exits 2 when it measured nothing.
+
 ## 3. Budget state
 
 ```sh

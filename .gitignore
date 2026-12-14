@@ -38,6 +38,12 @@ harness-local/
 .envrc
 .direnv/
 
+# Capacity queue slot files (`harness/core/capacity.py`). They are `flock` targets -- the kernel
+# decides who holds a core, the file's contents are only prose for a waiting line -- so they are
+# never part of a commit. This entry exists because one test reserves with `root=Path()`, which
+# puts the slots at the checkout root on purpose (the root is a parameter, not a discovery).
+.capacity/
+
 # Version-manager pins other than the committed ones. `.python-version` is
 # tracked on purpose (see the Python section); these are individual choices and
 # must not be forced on the rest of the team.
