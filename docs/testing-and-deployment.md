@@ -46,7 +46,10 @@
   half-restored edit, a `ruff --fix`, or an applied mutation. A read-only analysis lane may stay in
   the shared checkout; a lane that edits files on purpose may not. `git coworktree --help` prints
   "No manual entry for git-coworktree" because version 0.1.0 ships no man page: the subcommand
-  works, so do not fall back to `git worktree add` and lose the sharing.
+  works, so do not fall back to `git worktree add` and lose the sharing. Run `uv sync` in the
+  worktree before the first test: `uv run` there builds its own `.venv`, while the main
+  checkout's editable install points at the main tree — a worktree that borrows it silently
+  derives 0 routes from `load_app()` and fails four route tests that are not broken.
 - **Where the full Playwright suite runs.** Run `make verify-full` on the final
   combined revision before integration. On CI, pushes and PRs run
   only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
