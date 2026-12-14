@@ -239,17 +239,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="who",
-        does=(
-            "maps one fact across every index (`make who NAME=last_success_at`): origin, producer, "
-            "contract, client, renderer, asserter, importers, gate exposure"
-        ),
-        because=(
-            "a lookup like `find`: its exit 2 is a usage error, and an unmeasured column prints "
-            "NOT MEASURED - it never fails a build"
-        ),
-    ),
-    NonGate(
         target="find",
         does="searches the concept index for one term (`make find TERM=card`)",
         because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
@@ -321,14 +310,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "an oracle, not a verdict: it exits 2 only when it could measure nothing, and the "
             "answer is in the page (`NOT MEASURED (n 0 · no claim 16)` is a reading, not a "
             "failure). Making a missing end red would teach a lane to hide the lane it lost"
-        ),
-    ),
-    NonGate(
-        target="mem-map",
-        does="measures per-file peak MB, or prints the lake's ranking with `ARGS=--report`",
-        because=(
-            "a measurement oracle: the bare target reports and exits 0, and its exit 1 says a "
-            "file was killed at the cap - a number to plan a selection with, not a verdict"
         ),
     ),
     NonGate(

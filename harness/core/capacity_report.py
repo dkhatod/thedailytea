@@ -222,6 +222,20 @@ class Report:
                 return group
         return Group(name=name)
 
+    def cpu_unpriced(self) -> int:
+        """Rows whose class cannot report a `cpu_s` percentile: the rung the queue books."""
+        return sum(group.rows - group.cpu.n for group in self.groups)
+
+    def cpu_priced(self) -> bool:
+        """Whether *any* class can report a `cpu_s` percentile: whether CPU can price this page.
+
+        A page where every `cpu_s` column is `—` is not a cheap page: it is an unmeasured one, and
+        the tier table under it is then a RAM guess wearing a CPU heading. `cpu.reported` is the
+        same threshold the column uses (`p95` needs `P95_MIN_N` rows), so the answer here cannot
+        disagree with a number the reader can see.
+        """
+        return any(group.cpu.reported for group in self.groups)
+
     @staticmethod
     def mapping_text() -> str:
         """The class mapping, printed with every table: a number nobody can argue with."""
@@ -465,9 +479,11 @@ def read_rows(path: Path) -> tuple[list[dict[str, Any]], int]:
 def render(argv: Sequence[str], *, policy: Any) -> int:
     """`report [--json] [--path FILE]`: the page a person reads, or the same table for the queue.
 
-    The runs dir comes from `common.run_root()` (never a hardcoded path), exits 2 when there is no
-    row to price -- an empty table would read as "everything is cheap" -- and prints the policy the
-    numbers were derived under, so a table is never read without the rung that produced it.
+    The runs dir comes from `common.run_root()` (never a hardcoded path), exits 2 twice: when there
+    is no row to price -- an empty table would read as "everything is cheap" -- and when no row can
+    report a `cpu_s` percentile, because then the page's own heading is unmeasured and the RAM
+    fallback under it is a guess wearing a CPU label. In both cases the page is still printed: the
+    peak and the wall time are real, and a caller that wants them can read past the exit code.
     """
     as_json = "--json" in argv
     path: Path | None = None
@@ -492,4 +508,16 @@ def render(argv: Sequence[str], *, policy: Any) -> int:
     print(json.dumps(page.as_dict(), indent=2) if as_json else page.text())
     if not as_json:
         print(f"\n{policy.note()}", file=sys.stderr)
+    if not page.cpu_priced():
+        # The scorecard's standard, applied to the column this page exists for: a `—` in every
+        # cpu_s cell is not a measurement of nothing, it is the absence of the measurement the
+        # queue needs. Exit 2, so a caller cannot read the RAM fallback as a CPU price.
+        print(
+            f"capacity: NOT MEASURED — cpu_s in {page.rows - page.cpu_unpriced()} of "
+            f"{page.rows} rows, so no class can report a cpu_s percentile and the tier table is a "
+            "RAM guess. Re-run a command under scripts/memguard.sh (the guard writes wait4's "
+            "utime+stime), then price it again: an unmeasured CPU rung must not read as free",
+            file=sys.stderr,
+        )
+        return 2
     return 0

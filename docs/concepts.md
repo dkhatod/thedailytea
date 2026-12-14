@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1147 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1334 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2481 either way.
+- **1146 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1351 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2497 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -39,7 +39,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 29 | 335 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 30 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
@@ -1227,7 +1227,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `cmd_friction` | `harness/bin/friction.py::cmd_friction` | — | 2 | 41 |
 | `configure` | `harness/bin/env.py::configure` | Point the harness at `root` and load its config. | 2 | 9 |
-| `touched_seams` | `harness/bin/seams.py::touched_seams` | Classify `paths` against the seam tables: one `SeamTouch` per path. | 2 | 22 |
 
 ## harness/tdt_test_visibility
 
@@ -1240,11 +1239,12 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 8 | 87 |
-| `run_root` | `harness/bin/tdt_test_visibility/home.py::run_root` | Every run dir the observer writes and reads: `TDT_VISIBILITY_HOME`, else the shared one. | 7 | 6 |
+| `run_root` | `harness/bin/tdt_test_visibility/home.py::run_root` | Every run dir the observer writes and reads: `HOME_ENV`, else the shared one. | 7 | 6 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 288 |
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 4 | 19 |
 | `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 4 | 39 |
+| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 4 | 32 |
 | `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
 | `safe_location` | `harness/bin/tdt_test_visibility/summary.py::safe_location` | Reduce any path that may leave cwd to a bare basename. | 4 | 17 |
 | `write_json` | `harness/bin/tdt_test_visibility/common.py::write_json` | — | 4 | 2 |
@@ -1262,7 +1262,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `order-dependent` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates. | 3 | 37 |
 | `parse_list` | `harness/bin/tdt_test_visibility/vitest.py::parse_list` | — | 3 | 36 |
 | `read_json` | `harness/bin/tdt_test_visibility/common.py::read_json` | — | 3 | 2 |
-| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 3 | 32 |
 | `release-ledger` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none). | 3 | 115 |
 | `render_for_run` | `harness/bin/tdt_test_visibility/render_markdown.py::render_for_run` | Use the renderer bound to the run's manifest, never a summary claim. | 3 | 11 |
 | `risk-heatmap` | `harness/bin/tdt_test_visibility/reports_sql/risk.py::REPORTS_RISK` | Where to add tests next, per backend/app file: churn x thin coverage x failure history. | 3 | 70 |
