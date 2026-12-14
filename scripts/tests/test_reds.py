@@ -97,6 +97,25 @@ def test_both_reds_in_the_report_are_read_with_their_suite_and_plain_name(tmp_pa
     }
 
 
+def test_a_report_with_no_file_attribute_is_read_from_its_classname(tmp_path: Path) -> None:
+    """pytest 9 writes `classname` and `name` and no `file=`: a suite read from the dotted name.
+
+    Measured on this repo's own run: `<testcase classname="scripts.tests.test_report" name="…" />`
+    with no `file` attribute at all, so a reader that insists on `file` puts every red in `"./"`
+    and two suites with the same test name become one row.
+    """
+    body = JUNIT.replace('\n              file="scripts/tests/test_report.py"', "").replace(
+        '\n              file="harness/tests/test_visibility_honesty.py"', ""
+    )
+
+    found = reds.discover(a_report(tmp_path, body))
+
+    assert found == {
+        reds.Red(suite="scripts/tests", test="test_the_committed_page_is_current"),
+        reds.Red(suite="harness/tests", test="test_ingest_names_the_lake"),
+    }
+
+
 def test_a_parametrised_red_is_matched_by_its_function_name(tmp_path: Path) -> None:
     """`test_x[arm-1]` and `test_x[arm-2]` are one row: the cause is the test, not the arm."""
     found = reds.discover(

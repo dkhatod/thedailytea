@@ -181,17 +181,29 @@ def _bare(name: str) -> str:
     return name.split("[", 1)[0]
 
 
+def _suite_of(case: ET.Element) -> str:
+    """The tree a testcase ran in, from `file=` when it says one, else its dotted `classname=`.
+
+    pytest here writes `<testcase classname="scripts.tests.test_report" name="…" />` and no `file`
+    attribute at all (measured on this repo's own report), so a reader that insists on `file` puts
+    every red in `"."` and two suites that share a test name collapse into one row.
+    """
+    file = case.get("file") or ""
+    if "/" in file:
+        return str(Path(file).parent.as_posix())
+    classname = case.get("classname") or ""
+    if "." in classname:
+        return classname.rsplit(".", 1)[0].replace(".", "/")
+    return file or classname or "unknown"
+
+
 def discover(report: Path) -> set[Red]:
     """The reds in one pytest JUnit report: a `failure` or an `error`, by suite and plain name."""
-    suite_of = {}
     found: set[Red] = set()
     for case in ET.parse(report).getroot().iter("testcase"):
-        suite_of[case] = case.get("file") or case.get("classname") or ""
-    for case, file in suite_of.items():
         if not any(case.find(tag) is not None for tag in ("failure", "error")):
             continue
-        suite = str(Path(file).parent.as_posix()) if file else "unknown"
-        found.add(Red(suite=suite, test=_bare(case.get("name") or "unknown")))
+        found.add(Red(suite=_suite_of(case), test=_bare(case.get("name") or "unknown")))
     return found
 
 
