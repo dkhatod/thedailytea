@@ -87,7 +87,7 @@ def fake_zeroes(row: dict[str, Any]) -> list[str]:
     tokens = row.get("tokens")
     if not isinstance(tokens, dict):
         return []
-    return [k for k in TOKEN_KEYS if k in missing and tokens.get(k) == 0]
+    return [k for k in TOKEN_KEYS if f"tokens.{k}" in missing and tokens.get(k) == 0]
 
 
 def problems(row: dict[str, Any]) -> list[str]:
@@ -124,7 +124,10 @@ def problems(row: dict[str, Any]) -> list[str]:
         for key in TOKEN_KEYS:
             if key in tokens and tokens[key] is None and f"tokens.{key}" not in missing:
                 out.append(f"tokens.{key} is null but not named in missing")
-            if tokens.get(key) is not None and f"tokens.{key}" in missing:
+            named = f"tokens.{key}" in missing
+            # A `0` named in `missing` is the zero rule's case, not this one: reporting both would
+            # let a test pass on the wrong message, which is how a rule survives being deleted.
+            if tokens.get(key) is not None and named and not (tokens[key] == 0 and isinstance(tokens[key], int)):
                 out.append(f"tokens.{key} is named in missing but has a value")
     out += [f"missing names {k!r}, which is not a nullable field" for k in missing if k not in EXPLAINABLE]
     # Rule 1: a zero where the row itself says it could not measure.

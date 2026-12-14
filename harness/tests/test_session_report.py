@@ -48,7 +48,7 @@ def test_a_valid_row_has_no_problems() -> None:
 def test_a_zero_where_the_row_says_it_measured_nothing_is_a_contract_breach() -> None:
     """A `0` cache read would price a missing measure as a real one."""
     bad = row(tokens={"input": 10, "output": 2, "cache_read": 0}, missing=["tokens.cache_read"])
-    assert any("cache_read" in p for p in schema.problems(bad))
+    assert any("is 0 while missing names it" in p for p in schema.problems(bad))
 
 
 def test_a_null_must_be_explained() -> None:
