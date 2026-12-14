@@ -135,7 +135,7 @@ twice in one night. So a free answer joins `git worktree list --porcelain` to ea
 `HEAD` and names the copies that differ:
 
 ```
-free: scripts/mem_profile.py
+free: scripts/mem_profile.py (no target: run it, or see `evidence/audit/TARGETS.md`)
   modified in /private/tmp/wt-cost-mem (unclaimed, 8h 16m ago)
   modified in /private/tmp/wt-mem (unclaimed, 12h 7m ago)
 ```
@@ -237,7 +237,7 @@ target `1` and `2` are both non-zero. That is enough for `|| echo held`, and whe
 ## What a claim prints
 
 `CLAIM` writes the ledger row and then the four answers a lane would otherwise spend minutes
-grepping for. Two of two reinstated lanes never ran `make find` or `make who` before designing,
+grepping for. Two of two reinstated lanes never ran `make find` before designing,
 and one found the merge gate by `grep -rln` after twelve minutes of reading: a tool that must be
 remembered is a habit, and habits are the first thing lost under deadline. So the answers arrive
 with the command every lane types anyway.
@@ -255,7 +255,7 @@ discover  scripts/verdict_answer.py
 
 | answer | the source that owns it | what it cannot see |
 | --- | --- | --- |
-| who imports it | `concepts.survey().imported_by`, the graph `make who` reads | a `.ts` import, a render or runtime edge, a `.sql`/`.json` path |
+| who imports it | `concepts.survey().imported_by`, the import graph | a `.ts` import, a render or runtime edge, a `.sql`/`.json` path |
 | which tests reach it | `verify_tally.owners_of()`, the census the evidence gate reads | execution — `make verdict` measures that; a test that merely names the file counts |
 | the gate that owns it | `seams.touched_seams()`, the typed `harness/harness.toml [seam_checks]` API | the suite: ruff and pytest run on every Python file whatever the seams say |
 | nearest by concept | `concepts.cached_index()` + `rank()`, the ledger `make find` reads | a concept with no purpose line, and a name the index never saw imported |

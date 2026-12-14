@@ -113,7 +113,7 @@ def render_candidates(report: Report) -> str:
         lines.append("  none with a measured cost")
     lines.append(
         f"unranked: {len(found.unranked)} candidate(s) with no measured duration —"
-        " unknown cost is never ranked as cheap; run `make mem-map` to price them"
+        " unknown cost is never ranked as cheap; price them with `scripts/mem_profile.py --globs`"
     )
     return "\n".join(lines)
 
