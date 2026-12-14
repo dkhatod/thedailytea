@@ -220,6 +220,12 @@ ignore = [
 "harness/core/capacity.py" = ["T20"]
 "harness/core/capacity_guard.py" = ["T20"]
 "harness/core/capacity_report.py" = ["T20"]
+# `harness/core/selftest.py` is the same shape for the same reason: `make selftest` prints a
+# states table that *is* its output, and it runs each registered instrument as a subprocess from
+# a literal argv it composes from `harness/selftest.toml` — no user input, no shell. T20 and
+# S6xx are inherent to a runner, not defects, so they are silenced once here with the reason
+# instead of at six call sites.
+"harness/core/selftest.py" = ["T20", "S603", "S607"]
 # The session report is the same shape: `make session-report` runs
 # `python -m harness.session.report`, whose page and `--json` aggregate are stdout by
 # definition. It is the only module in `harness/session/` that prints -- the contract,

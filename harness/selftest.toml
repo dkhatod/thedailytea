@@ -1,0 +1,127 @@
+# The instrument registry — `make selftest` runs this file and nothing else.
+#
+# Registration is part of building. A gate is not done until it has a row here with a **valid**
+# input (it must answer), an **invalid** one (it must refuse), a `timeout` and an `invoker`;
+# `make selftest` reads those four facts and turns each into a judgement (harness/core/selftest.py).
+# The three defects this gate exists for were all live for hours because nothing ran the
+# instruments: `capacity-report` printed `—` with exit 0, bare `make reds` did not run, and
+# `scorecard` crashed where `studies: []` was refused.
+#
+# Every field is required; a missing field is a config error, not a default.
+#
+#   name     what the page prints
+#   entry    the file this row registers. Every `harness/*/**.py` command must appear here or in
+#            `[[registered]]` below, or it is `UNREGISTERED (new)` — a red. That is how the eighth
+#            instrument cannot hide.
+#   command  the exact command, as a person types it (`args` from the two inputs are appended)
+#   timeout  seconds one input may take. Over it is a finding, never a skip
+#   invoker  who runs it, in words. `manual: <reason>` is allowed only with the reason, because
+#            "nobody calls this" printed as a reason is the bug this file reports. Anything else
+#            is a claim the run checks: the command's token is searched for in the `Makefile`,
+#            `harness/harness.toml` and `.github/workflows/`, and a miss is a red.
+#   valid    { args, expect }  — `row` needs a line carrying a number; `text` needs any line
+#   invalid  { args, expect }  — `refuses` means exit != 0 with a line naming the absence, or
+#            `NOT MEASURED`. `exit 0` with `—` is the sin; a traceback is a crash, not a refusal.
+#            Two optional fields: `setup` (a shell line that provisions the input — the row gets
+#            its own `$TDT_VISIBILITY_HOME`, so this never writes the tree) and `note` (a refusal
+#            nobody can trigger cheaply: printed as `accepted`, never silent).
+#
+# What this file cannot see: whether the invoker *matters* (a target nothing calls counts as
+# invoked), whether an answer is *right* (only that it carries a value), and how long a real
+# workload takes — the cap is 90 s, so a slow instrument is priced by the timeout, not measured.
+
+[[instrument]]
+name = "capacity-report"
+entry = "harness/core/capacity.py"
+command = "make capacity-report"
+timeout = 20
+invoker = "the owner's read of `[capacity]` in harness/harness.toml: the CPU rung is set from this table"
+valid = { args = [], setup = '''
+mkdir -p "$TDT_VISIBILITY_HOME"
+cat > "$TDT_VISIBILITY_HOME/receipts.jsonl" <<'JSON'
+{"command": "pytest harness/tests/test_capacity.py -q", "seconds": 3.2, "peak_mb": 120.0, "cpu_s": 2.9, "exit": 0, "kill_rule": null}
+{"command": "pytest harness/tests/test_capacity.py -q", "seconds": 2.8, "peak_mb": 118.0, "cpu_s": 2.6, "exit": 0, "kill_rule": null}
+JSON
+''', expect = "row" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
+name = "who"
+entry = "scripts/who.py"
+command = "make who"
+timeout = 20
+invoker = "manual: a lane's second question — after `make find TERM=…` says the thing exists, this says who owns the fact. Nobody automates it; the reader is the implementer"
+valid = { args = ["NAME=capacity"], expect = "text" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
+name = "find"
+entry = "scripts/concepts.py"
+command = "make find"
+timeout = 20
+invoker = "manual: the first of the five commands every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
+valid = { args = ["TERM=capacity"], expect = "text" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
+name = "explain"
+entry = "scripts/explain.py"
+command = "make explain"
+timeout = 20
+invoker = "manual: the page a person opens when a gate is red; `make verdict` and the briefs cite it, no recipe runs it"
+valid = { args = ["ARGS=--list"], expect = "text" }
+invalid = { args = ["ARGS=no-such-gate"], expect = "refuses" }
+
+# --- entry points that are not gates: named once, with why they are not a row ------------------
+
+[[registered]]
+entry = "harness/bin/harness.py"
+why = """`check` is advisory (exit 0 whatever it finds) and `friction` writes the private inbox, so a
+row would file a record on every green run. Its one refusal shape is `[error] …` exit 1 from the
+`except` at the bottom, which is not a measured absence. The four subcommands are exercised by
+harness/tests/test_public_cli.py, which is where a gate belongs — selftest runs instruments, not
+tests."""
+
+[[registered]]
+entry = "harness/core/selftest.py"
+why = """the gate itself: `make selftest` runs it. A row that runs the gate is a recursion, and its
+refusal (exit 1 CONFIG on a manifest that cannot be run, exit 2 on a dirty tree) is the page's own
+first line, not a row. Registering it here is what keeps the scan honest about it."""
+
+# --- entry points that landed after this branch was cut, and are not yet instruments -----------
+# Discovered on this tree the moment pass two and pass three landed: two instruments arrived while
+# this branch was in the queue. They get a `[[registered]]` row and not an `[[instrument]]` row
+# because the row needs `valid` and `invalid` probes, and the shape of a correct refusal is the
+# instrument owner's knowledge, not the lander's. A registered row is the honest state: present,
+# not judged, and named here rather than left to hide as `UNREGISTERED (new)`.
+
+[[registered]]
+entry = "harness/scorecard/__init__.py"
+why = """`make scorecard` (`python -m harness.scorecard`) landed from lane/scorecard in pass two, after
+this branch was cut. It wants a row: its valid probe is a priced table from a non-empty lake and its
+invalid probe is the refusal for an empty one, and the second is exactly what the empty-lake fixture
+this branch built a defect over can supply. That row is the scorecard lane's to write."""
+
+[[registered]]
+entry = "harness/session/report.py"
+why = """`make session-report` (`python -m harness.session.report`) landed from lane/session-adapters in
+pass two, after this branch was cut. It is deliberately exit-0 on an absent source ("an absent source
+is a state of the world, not a failure"), so its refusal shape is a state, not a verdict - the row
+needs its owner's call on which of the two states counts as `valid`."""
+
+# --- gates the standard names that this tree does not carry -----------------------------------
+# Printed on every page, never silently skipped. Measured on 14 Dec against 60 local branch tips:
+# `git grep -l '^<name>:' <ref> -- Makefile`. Drop a row here when the gate lands with its own
+# `[[instrument]]` row; a row here is not a substitute for a row there.
+
+[[unlanded]]
+name = "reds"
+where = "landed on land/queue2 (pass two) with no [[instrument]] row yet - its valid/invalid probes are that lane's"
+
+[[unlanded]]
+name = "harness-docs"
+where = "landed on land/queue2 (pass three, lane/no-compat) with no [[instrument]] row yet"
+
+[[unlanded]]
+name = "census"
+where = "no make target on any of 60 local branch tips"

@@ -1,0 +1,354 @@
+"""Selftest: does the instrument set still answer, still refuse, and is it invoked?
+
+Every test here names the accident it makes impossible. Three of them happened tonight and stayed
+live for hours because **no gate ever ran the instruments**:
+
+| rule | the accident it prevents |
+| ---- | ------------------------ |
+| dash | `capacity-report` printing `—` with **exit 0** — a brochure that looks like a measurement |
+| crash | an `AttributeError` traceback passing as a "refusal", because a non-zero exit was enough |
+| no-invoker | an instrument routed by nothing: 0 hits in `Makefile`, `harness.toml`, CI |
+| unregistered | the eighth instrument hiding in `harness/` with no manifest row |
+| required | a missing manifest field defaulting to something, instead of being a config error |
+| empty-reason | `exit 1` with no line saying what is missing — indistinguishable from a crash |
+| dirty | a gate vouching for a tree it did not measure (exit 2, like `report --check`) |
+| budget | a 90 s gate that quietly becomes ten minutes |
+| capacity | the one instrument here: it must answer a priced row **and** refuse an empty lake |
+
+The tests drive the runner in-process (`audit`) against a sandbox tree of shell one-liners, except
+where the subject *is* a real row (`test_the_capacity_report_row_*`, `test_every_entry_point_*`):
+those read `harness/selftest.toml` from this checkout and are the reason a reintroduced defect is
+red on the next run rather than on the owner's read.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from harness.core.selftest import (  # pyrefly: ignore[missing-import]
+    ConfigError,
+    audit,
+    classify_tree,
+    discover_entry_points,
+    grade_answer,
+    grade_refusal,
+    load_manifest,
+    render,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _run(code: int, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=["sh"], returncode=code, stdout=out, stderr=err)
+
+
+# --- the three accidents, as graders ---------------------------------------------------------
+
+
+def test_a_dash_with_exit_0_is_not_an_answer() -> None:
+    """The exact sin this gate exists to stop: `—` and exit 0 read as a measurement."""
+    answered, detail = grade_answer(_run(0, "class n peak\nother — —\n"), "row")
+    assert answered is False
+    assert "dash" in detail, detail
+
+
+def test_a_traceback_is_a_crash_not_a_refusal() -> None:
+    """`AttributeError` on its way out is a crash: it proves nothing about the input refused."""
+    refused, detail = grade_refusal(
+        _run(
+            1,
+            "",
+            "Traceback (most recent call last):\n  File \"x\", line 1\nAttributeError: 'NoneType'"
+            " object has no attribute 'get'\n",
+        )
+    )
+    assert refused is False
+    assert "crash" in detail, detail
+
+
+def test_exit_0_when_asked_to_refuse_is_a_red() -> None:
+    refused, detail = grade_refusal(_run(0, "studies: []\n"))
+    assert refused is False
+    assert "exit 0" in detail, detail
+
+
+def test_exit_2_with_a_named_absence_is_a_refusal() -> None:
+    refused, detail = grade_refusal(
+        _run(2, "", "capacity: measured nothing — no receipt row in /tmp/x/receipts.jsonl\n")
+    )
+    assert refused is True
+    assert "exit 2" in detail, detail
+
+
+def test_not_measured_at_exit_0_is_a_refusal_because_it_names_the_absence() -> None:
+    """The repo's own pattern: `NOT MEASURED (…)` is a line a reader can act on, not a value."""
+    refused, detail = grade_refusal(_run(0, "who: NOT MEASURED (no edge in the import graph)\n"))
+    assert refused is True
+    assert "NOT MEASURED" in detail, detail
+
+
+def test_exit_1_with_no_line_is_a_red_not_a_refusal() -> None:
+    refused, detail = grade_refusal(_run(1, "", ""))
+    assert refused is False
+    assert "no reason" in detail, detail
+
+
+def test_a_row_with_a_number_is_an_answer() -> None:
+    answered, detail = grade_answer(_run(0, "class n peak\nother 2 118 MB\n"), "row")
+    assert answered is True
+    assert detail == "1 row(s)", detail
+
+
+def test_text_expect_accepts_a_line_without_numbers() -> None:
+    answered, _ = grade_answer(_run(0, "everything is fine\n"), "text")
+    assert answered is True
+    answered, _ = grade_answer(_run(0, "\n\n"), "text")
+    assert answered is False
+
+
+def test_a_failed_command_is_never_an_answer() -> None:
+    answered, detail = grade_answer(_run(2, "rows\n"), "text")
+    assert answered is False
+    assert "exit 2" in detail
+
+
+# --- the dirty tree --------------------------------------------------------------------------
+
+
+def test_a_dirty_tree_is_named_path_by_path_and_empty_is_clean() -> None:
+    """Exit 2 exists because the gate cannot vouch for a tree it did not measure."""
+    assert classify_tree("") == ()
+    assert classify_tree(" M Makefile\n?? harness/probe/\n") == ("Makefile", "harness/probe/")
+
+
+# --- registration: a missing field is a config error, never a default -----------------------
+
+
+def _manifest(tmp: Path, body: str) -> Path:
+    path = tmp / "selftest.toml"
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+PROBE = '''#!/usr/bin/env python3
+"""A sandbox instrument: answers with a priced row, refuses --bad by naming the absence."""
+
+import os
+import sys
+import time
+
+
+def main() -> int:
+    if "--bad" in sys.argv:
+        lake = os.environ.get("TDT_VISIBILITY_HOME", "?")
+        print(f"probe: measured nothing - no input row in {lake}/receipts.jsonl", file=sys.stderr)
+        return 2
+    if "--dash" in sys.argv:
+        print("class n peak")
+        print("\u2014 \u2014 \u2014")
+        return 0
+    if "--crash" in sys.argv:
+        raise AttributeError("'NoneType' object has no attribute 'get'")
+    if "--sleep" in sys.argv:
+        time.sleep(5)
+    print("other 2 118 MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+
+def _body(root: Path, invoker: str = '"manual: the sandbox has no Makefile"') -> str:
+    probe = root / "harness" / "probe" / "main.py"
+    return f'''
+[[instrument]]
+name = "probe"
+entry = "harness/probe/main.py"
+command = "{probe}"
+timeout = 5
+invoker = {invoker}
+valid = {{ args = [], expect = "row" }}
+invalid = {{ args = ["--bad"], expect = "refuses" }}
+'''
+
+
+GOOD = _body
+
+
+def test_a_missing_field_is_a_config_error_naming_it(tmp_path: Path) -> None:
+    body = _body(tmp_path).replace("timeout = 5\n", "")
+    with pytest.raises(ConfigError) as excinfo:
+        load_manifest(_manifest(tmp_path, body))
+    assert "timeout" in str(excinfo.value)
+
+
+def test_a_missing_args_field_is_a_config_error(tmp_path: Path) -> None:
+    body = _body(tmp_path).replace(
+        'valid = { args = [], expect = "row" }', 'valid = { expect = "row" }'
+    )
+    with pytest.raises(ConfigError) as excinfo:
+        load_manifest(_manifest(tmp_path, body))
+    assert "args" in str(excinfo.value)
+
+
+def test_an_unknown_expect_is_a_config_error(tmp_path: Path) -> None:
+    body = _body(tmp_path).replace('expect = "row"', 'expect = "looks_nice"')
+    with pytest.raises(ConfigError) as excinfo:
+        load_manifest(_manifest(tmp_path, body))
+    assert "looks_nice" in str(excinfo.value)
+
+
+def test_manual_invoker_without_a_reason_is_a_config_error(tmp_path: Path) -> None:
+    """`manual` is allowed only with a written reason — otherwise it is the bug it reports."""
+    body = _body(tmp_path, invoker='"manual"')
+    with pytest.raises(ConfigError) as excinfo:
+        load_manifest(_manifest(tmp_path, body))
+    assert "reason" in str(excinfo.value)
+
+
+# --- the run over a sandbox tree -------------------------------------------------------------
+
+
+def _sandbox(tmp_path: Path, *extra: str) -> Path:
+    """A tree with one real entry point and one real command, so the kill-path is exercised."""
+    (tmp_path / "harness" / "probe").mkdir(parents=True)
+    script = tmp_path / "harness" / "probe" / "main.py"
+    script.write_text(PROBE, encoding="utf-8")
+    script.chmod(0o755)
+    if extra:
+        (tmp_path / "Makefile").write_text("\n".join(extra) + "\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_a_row_that_answers_and_refuses_is_green(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    manifest = load_manifest(_manifest(root, _body(root)))
+    report = audit(manifest, root=root, allow_dirty=True)
+    row = report.rows[0]
+    assert (row.answer, row.refuse) == (True, True), render(report)
+    assert report.exit_code() == 0, render(report)
+
+
+def test_a_command_that_prints_a_dash_with_exit_0_is_a_red_page(tmp_path: Path) -> None:
+    """The real thing, end to end: the defect shows up as a red row and exit 1."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root).replace('args = [], expect = "row"', 'args = ["--dash"], expect = "row"')
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    assert report.rows[0].answer is False
+    assert "dash" in render(report), render(report)
+    assert report.exit_code() == 1
+
+
+def test_a_crashing_invalid_input_is_red_end_to_end(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root).replace('args = ["--bad"]', 'args = ["--crash"]')
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    assert report.rows[0].refuse is False
+    assert "crash" in render(report), render(report)
+
+
+def test_an_entry_point_in_no_row_is_unregistered_and_red(tmp_path: Path) -> None:
+    """The eighth instrument cannot hide: `harness/extra/main.py` is on disk and named nowhere."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    (root / "harness" / "extra").mkdir()
+    (root / "harness" / "extra" / "main.py").write_text(
+        "if __name__ == '__main__':\n    pass\n", encoding="utf-8"
+    )
+    report = audit(load_manifest(_manifest(root, _body(root))), root=root, allow_dirty=True)
+    assert report.unregistered == ("harness/extra/main.py",), render(report)
+    assert report.exit_code() == 1
+    assert "UNREGISTERED" in render(report)
+
+
+def test_an_entry_point_named_in_registered_is_not_unregistered(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = (
+        _body(root) + '\n[[registered]]\nentry = "harness/probe/main.py"\nwhy = "the row runs it"\n'
+    )
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    assert report.unregistered == (), render(report)
+
+
+def test_a_command_nothing_invokes_is_red(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path)
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"nobody"')
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    row = report.rows[0]
+    assert row.invoked is None
+    assert "no invoker" in " ".join(row.reds), render(report)
+    assert report.exit_code() == 1
+
+
+def test_an_invoker_in_the_search_paths_is_found(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "REPORT = harness/probe/main.py ARGS=--md")
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
+    row = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True).rows[0]
+    assert row.invoked == "Makefile", render(row.reds)
+
+
+def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: Path) -> None:
+    """Each input gets its own lake: this bug made the gate report `refuse ✗ exit 0` on day one."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root).replace(
+        'valid = { args = [], expect = "row" }',
+        "valid = { args = [], setup = 'echo 2 > \"$TDT_VISIBILITY_HOME/receipts.jsonl\"', "
+        'expect = "row" }',
+    )
+    manifest = load_manifest(_manifest(root, body))
+    report = audit(manifest, root=root, allow_dirty=True)
+    assert report.rows[0].answer is True, render(report)
+    assert report.rows[0].refuse is True, render(report)
+
+
+def test_an_over_budget_entry_is_a_finding_not_a_skip(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = (
+        _body(root)
+        .replace("timeout = 5", "timeout = 1")
+        .replace('args = [], expect = "row"', 'args = ["--sleep"], expect = "row"')
+    )
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    row = report.rows[0]
+    assert row.answer is False
+    assert "timeout" in row.answer_detail, render(report)
+
+
+def test_the_page_carries_the_counts_the_brief_promises(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    page = render(audit(load_manifest(_manifest(root, _body(root))), root=root, allow_dirty=True))
+    first = page.splitlines()[0]
+    assert first.startswith("selftest: 1 instrument · 1 answer · 1 refuse"), first
+    assert page.splitlines()[-1].startswith("selftest: exit 0"), page
+
+
+def test_discover_finds_a_main_guard_and_an_argparse_import_and_skips_tests(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path)
+    (root / "harness" / "tests").mkdir()
+    (root / "harness" / "tests" / "test_x.py").write_text("import argparse\n", encoding="utf-8")
+    found = discover_entry_points(root)
+    assert found == ("harness/probe/main.py",), found
+
+
+# --- the real tree: the one instrument that is on this base ---------------------------------
+
+
+def test_the_capacity_report_row_answers_and_refuses_on_this_tree() -> None:
+    """If the `—`-with-exit-0 defect returns, or the refusal loses its reason, this is red."""
+    manifest = load_manifest(ROOT / "harness" / "selftest.toml")
+    row = next(r for r in manifest.rows if r.name == "capacity-report")
+    report = audit(manifest, root=ROOT, allow_dirty=True, only=row.name)
+    graded = report.rows[0]
+    assert graded.answer is True, graded.answer_detail
+    assert graded.refuse is True, graded.refuse_detail
+
+
+def test_every_entry_point_on_disk_is_registered_in_the_manifest() -> None:
+    manifest = load_manifest(ROOT / "harness" / "selftest.toml")
+    report = audit(manifest, root=ROOT, allow_dirty=True, rows=False)
+    assert report.unregistered == (), render(report)
