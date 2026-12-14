@@ -49,17 +49,13 @@ One line each. Every one produced a wrong answer, not only a delay.
   command. If you redirect the child's stdout, set
   `MEMGUARD_RECEIPT=<the log>` so the log explains its own death — and prefer
   `> log 2>&1`, because stderr is where the guard talks.
-- **Restoring a mutated file with `cp` can leave the mutant running.** Python keys bytecode on
-  `(mtime, size)`, so a same-size restore inside the same second reuses the stale `.pyc` and a
-  published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore;
-  a lane lost three rounds to believing a false green this way (13 Dec).
-- **`ruff format <dir>` rewrites files you do not own.** Name the files (or scope by pathspec) —
-  a lane reverted two `vitest_*` files it had never touched (13 Dec). Same rule as commits: pathspec,
-  never a directory.
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main
   checkout's environment.
+- `ruff format <dir>` rewrites files you do not own: it reformatted two `vitest*`
+  modules in a worktree whose lane owned neither, and the diff looked like the
+  work. Name the files, as with `git add <paths>` never `git add -A`.
 
 ## Test visibility (observe)
 
@@ -69,52 +65,17 @@ One line each. Every one produced a wrong answer, not only a delay.
 different tools: `harness.py friction` (below) is the write-only human inbox;
 `observe friction` files per-signature entries from the lake.
 
-## What will this selection cost? (cost)
-
-`make cost CMD='pytest backend/tests/test_x.py'` joins the two records that already exist — per
-file peak MB and sequential seconds from `.cache/tdt-visibility/memory.jsonl` (`make mem-map`
-writes it), and per-file durations from the lake — and says how much of the answer it does not
-have. Every file it cannot price is named `UNKNOWN` beside a `?`, never 0 MB or 0 s, because a
-lane that reads 0 for an unmeasured file starts a 10 GB run. `mem s` and `lake s` are two
-different clocks (sequential guard-timed, contended parallel) and are never averaged.
-
-| exit | means |
-| ---- | ----- |
-| 0 | every file in the selection is known |
-| 1 | an estimate was produced; some files are unknown or duration-only, each one named |
-| 2 | **measured nothing** — no record for any file, or the command is not a pytest selection (a gate's cost is `make explain ARGS=<gate>`) |
-
-Read the last line it prints (`exit 0:` / `exit 1:` / `exit 2:`) as well as the code: `make`
-flattens any failing recipe to its own exit 2, so `uv run python scripts/cost.py -- …` is the
-form that hands you 1 (some files unknown) as a code.
-
-`-k`/`-m` keep the file set and label the answer an upper bound: resolving them means collecting,
-which pays the memory this tool prices. `ARGS=--record` measures each file under
-`scripts/memguard.sh` through `scripts/mem_profile.py`, then answers again.
-
-## How many shipped defects would this suite have caught? (defect replay)
-
-`scripts/defect_replay.py` treats git history as a labelled dataset: a `fix:` commit that also added
-a python test is a defect the suite did **not** catch, and the test it added is proof the fix was
-real. It applies only the *test side* of that fix to a throwaway worktree at the fix's parent, runs
-exactly the tests the fix added under `scripts/memguard.sh`, and reports **CAUGHT (red)**, **MISSED
-(green)** or a named error class, then writes `scripts/defect_corpus.json` — the defects that can be
-re-run forever by `uv run python scripts/defect_replay.py --sha <sha> --control`. Coverage counts
-lines and mutation counts mutants; this counts the bugs readers actually met. Read green as *the
-test ran on the parent tree and passed*, so the suite would not have noticed — a skip, a collection
-error, a missing node id or a kill is never green. `--control` re-runs the same test on the fix
-commit and must be green, or the red is a broken test and is reported as an error instead.
-
-Exit contract (the tool's own number, never a child's):
-
-| exit | means |
-| ---- | ----- |
-| 0 | at least one defect was replayed red or green: there is a number |
-| 2 | **measured nothing** — no candidate in the window, `--sample 0`, or every replay an error — printed with the reason and the error classes |
-| 2 | bad usage (argparse). Give `--sample N` with `N` larger than the candidates and it is exit 0, not an error: it replayed them all |
-
-A replay that needs a database needs `TEST_DATABASE_URL` exported (see `backend/AGENTS.md`); without
-it those tests skip and are reported `error: skipped`, never caught or green.
+A run you can read **while it runs and after it dies** (13 Dec): `observe run` prints
+`[progress 12s] w0 call backend/tests/test_x.py::test_y 5/60 done` to stderr and to
+`<run>/progress.txt` every 30 s (`--progress-every`, `0` off); its SIGTERM handler appends the
+same line marked `<- killed: SIGTERM`, so `tail -1` names the test that was running. `observe
+show` and `observe resume` then open with one line: `ended: exit 0, peak 812 MB, 12.4s` or
+`killed: cap 900s, peak 1188 MB, 900.4s` / `killed: memory 4000 MB cap, …` — a cap and a
+memory kill are both SIGKILL, so they are named from the `MEMGUARD_RECEIPT` the guard
+writes. A stuck test dumps `nodeid · phase · elapsed` plus all thread stacks every 60 s (the
+root `conftest.py`), before pytest's unnamed 120 s C-level backstop; and the session ends
+with `timeout guard: N nodes ran with no per-test alarm (slow): …`, so "no timeout fired"
+never reads as "no timeout existed". Full entry: §1b-i to §1b-iii of the doc above.
 
 ## Check the change
 

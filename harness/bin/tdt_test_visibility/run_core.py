@@ -25,7 +25,6 @@ from .binding import (
     build_binding,
     inspect_command,
     parse_inputs,
-    runner_versions,
 )
 from .common import (
     HEARTBEAT_SECONDS,
@@ -42,7 +41,12 @@ from .common import (
     write_json,
 )
 from .evidence_scrub import scrub_run_evidence
+from .killer import for_child
+from .manifest import build as build_manifest
 from .options import RunOptions, parse_run_options
+from .progress import finish as finish_progress
+from .progress import note_kill
+from .progress import start as start_progress
 from .pytest_runner import selection_ids as pytest_selection_ids
 from .render_markdown import render_for_run
 from .runner_common import write_snapshot
@@ -51,7 +55,7 @@ from .summary import build_summary, with_staleness
 USAGE = (
     "usage: observe run <stage> [--runner playwright --playwright-mode discovery|execute "
     "[--playwright-port PORT ...] | --runner vitest --vitest-mode discovery|execute] "
-    "[--input NAME=PATH ...] -- <command ...>\n"
+    "[--input NAME=PATH ...] [--progress-every SECONDS] -- <command ...>\n"
     "       observe show <run-id|current> [--json] | resume [<run-id>|current] [flags]\n"
     "       observe report <name|--list> [--limit N --runs-window N --threshold-ms N] "
     "[--strict|--strict-metric csv]\n"
@@ -240,6 +244,7 @@ def run_command(args: list[str]) -> int:
     prune_runs(root, keep=20, protected=protected_run_paths(root, run_path))
     writer: EventWriter | None = None
     child: subprocess.Popen[bytes] | None = None
+    reporter = None
     stop = threading.Event()
     heartbeat: threading.Thread | None = None
     termination: str | None = None
@@ -256,6 +261,7 @@ def run_command(args: list[str]) -> int:
     def on_signal(signum: int, _frame: Any) -> None:
         nonlocal termination
         termination = signal.Signals(signum).name
+        note_kill(reporter, termination)
         if child is not None and child.poll() is None:
             with suppress(ProcessLookupError):
                 os.killpg(child.pid, signum)
@@ -318,40 +324,20 @@ def run_command(args: list[str]) -> int:
         identifier = binding_id(binding, info)
         if options.runner == "vitest":
             identifier = runner_mod.identifier(identifier, versions)
-        manifest = {
-            "schema": 1,
-            "renderer": {"version": "2"},
-            "run": run_id,
-            "stage": stage,
-            "attempt": 1,
-            "binding_id": identifier,
-            "git_sha": binding["git_sha"],
-            "candidate_hash": binding["candidate_hash"],
-            "input_hashes": input_hashes,
-            "input_paths": {pair.partition("=")[0]: pair.partition("=")[2] for pair in input_pairs},
-            "command": command,
-            "command_digest": binding["command_digest"],
-            "selection_inputs": info.selection_inputs,
-            "workers": info.worker_class,
-            "worker_class": info.worker_class,
-            "retries": info.retry_class,
-            "retry_class": info.retry_class,
-            "runner_versions": {**runner_versions(), **versions},
-            "db_class": info.db_class,
-            "cache_class": info.cache_class,
-            "is_pytest": info.is_pytest,
-            "reporter_options": info.reporter_options,
-            "runner": info.runner,
-            "playwright_mode": options.playwright_mode,
-            "playwright_ports": list(options.playwright_ports),
-            "playwright": {},
-            "vitest_mode": options.vitest_mode,
-            "vitest": {},
-            "process_checks": [],
-            "native_files": (
-                [{"path": "native/pytest.xml", "role": "pytest-junit"}] if info.is_pytest else []
-            ),
-        }
+        manifest = build_manifest(
+            run_id=run_id,
+            stage=stage,
+            attempt=1,
+            identifier=identifier,
+            binding=binding,
+            input_hashes=input_hashes,
+            input_pairs=input_pairs,
+            command=command,
+            info=info,
+            options=options,
+            versions=versions,
+            memguard_receipt=os.environ.get("MEMGUARD_RECEIPT") or None,
+        )
         if options.runner == "playwright":
             runner_mod.update_manifest(manifest, options)
         elif options.runner == "vitest":
@@ -428,6 +414,7 @@ def run_command(args: list[str]) -> int:
                 owned = runner_mod.capture_owned(child.pid, child_pgid)
             heartbeat = threading.Thread(target=_heartbeat, args=(writer, stop), daemon=True)
             heartbeat.start()
+            reporter = start_progress(run_path, options.progress_every, started, info.is_pytest)
             while child.poll() is None:
                 if options.runner == "playwright" and options.playwright_ports:
                     snapshot = runner_mod.capture_owned(child.pid, child_pgid)
@@ -455,12 +442,23 @@ def run_command(args: list[str]) -> int:
         stop.set()
         if heartbeat is not None:
             heartbeat.join(timeout=2)
+        finish_progress(reporter)
+        reporter = None
         code = returncode if returncode >= 0 else 128 + abs(returncode)
         wall_ms = int((time.monotonic() - started) * 1000)
+        killer = for_child(returncode, wall_ms, manifest.get("memguard_receipt"))
         writer.emit("stage.end", payload={"exit": code, "wall_ms": wall_ms})
         writer.emit(
             "run.exit",
-            payload={"exit": code, "termination": termination, "wall_ms": wall_ms},
+            # `termination` keeps the SIGNAL NAME (or null), not the brief's vocabulary:
+            # `summary.py` reads any non-null as "terminated", so writing "exit" here would
+            # mark every clean run killed. That vocabulary lives in `killer`, field below.
+            payload={
+                "exit": code,
+                "termination": termination,
+                "killer": killer,
+                "wall_ms": wall_ms,
+            },
         )
         writer.emit("run.end", payload={"exit": code})
         stdout_handle.close()
@@ -600,6 +598,7 @@ def run_command(args: list[str]) -> int:
         return 2
     finally:
         stop.set()
+        finish_progress(reporter)
         if writer is not None:
             with suppress(OSError):
                 writer.close()

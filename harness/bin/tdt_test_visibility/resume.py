@@ -29,6 +29,9 @@ from pathlib import Path
 from typing import Any
 
 from .common import RUN_DIR_NAME, run_root
+from .killer import from_run_exit
+from .killer import line as killer_line
+from .killer import refine as refine_killer
 
 FINISHED = "done-pass"
 FAILED = "done-fail"
@@ -88,6 +91,9 @@ class Report:
     files: dict[str, FileState] = field(default_factory=dict)
     elapsed_s: float = 0.0
     command: list[str] = field(default_factory=list)
+    #: Who ended the run and what it cost (`killer.py`); empty only for a run that never
+    #: reported an exit and has no guard receipt either.
+    killer: dict[str, Any] = field(default_factory=dict)
 
     def named(self, status: str) -> list[str]:
         return sorted(path for path, state in self.files.items() if state.status == status)
@@ -204,14 +210,25 @@ def measure(run_path: Path) -> Report:
         raise ResumeError(f"run {run_path.name} measured no files")
 
     elapsed = (max(stamps) - min(stamps)).total_seconds() if len(stamps) > 1 else 0.0
+    record = refine_killer(from_run_exit(_exit_payload(events)), manifest.get("memguard_receipt"))
     report = Report(
         run=run_path.name,
         stage=str(manifest.get("stage") or "unknown"),
         files=files,
         elapsed_s=elapsed,
         command=resume_command(manifest, sorted(path for path, one in files.items() if one.owed)),
+        killer={**record, "elapsed_s": record.get("elapsed_s") or round(elapsed, 1)},
     )
     return report
+
+
+def _exit_payload(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """The last `run.exit` payload, or {} — a hard kill never writes one."""
+    for event in reversed(events):
+        if event.get("kind") == "run.exit":
+            payload = event.get("payload")
+            return payload if isinstance(payload, dict) else {}
+    return {}
 
 
 def resume_command(manifest: dict[str, Any], remaining: list[str]) -> list[str]:
@@ -240,6 +257,10 @@ def render(report: Report) -> str:
     }
     lines = [
         f"run: {report.run}  stage: {report.stage}",
+        # The question the lane could not answer: cap, timeout, memory, or the child itself.
+        killer_line(
+            {**report.killer, "termination": report.killer.get("termination") or "unreported"}
+        ),
         "files: "
         f"{len(report.files)} measured "
         f"({counts[FINISHED]} {FINISHED}, {counts[FAILED]} {FAILED}, "

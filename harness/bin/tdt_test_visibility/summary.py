@@ -11,6 +11,8 @@ from typing import Any
 
 from .binding import candidate_hash, git_sha
 from .common import canonical, digest_bytes, digest_file, raw_digest, read_json
+from .killer import for_run
+from .killer import line as killer_line
 from .native import NativeReport, junit_key, parse_junit
 from .reason_codes import VITEST_REASON_CODES
 
@@ -276,18 +278,23 @@ def build_summary(
     exit_code: int | None = None
     termination: str | None = None
     wall_ms = 0
+    exit_payload: dict[str, Any] = {}
     for event in events:
         if event.get("kind") == "run.exit":
             payload = event.get("payload", {})
             exit_code = payload.get("exit")
             termination = payload.get("termination")
             wall_ms = int(payload.get("wall_ms", 0))
+            exit_payload = payload if isinstance(payload, dict) else {}
     if exit_code is not None and not isinstance(exit_code, int):
         issues.append("bad_exit")
         exit_code = None
     for event in events:
         if event.get("kind") == "stage.end" and event.get("stage") == manifest.get("stage"):
             wall_ms = int(event.get("payload", {}).get("wall_ms", wall_ms))
+    # Who ended the run and what it cost (`killer.py`: a receipt refines a kill only).
+    receipt = manifest.get("memguard_receipt")
+    killer = for_run(exit_payload, receipt if isinstance(receipt, str) else None)
 
     if manifest.get("runner") == "vitest":
         from .vtsummary import VitestContext, build_vt_summary
@@ -492,6 +499,8 @@ def build_summary(
         },
         "exit": exit_code,
         "termination": termination,
+        "killer": killer,
+        "killer_line": killer_line(killer) if killer else "",
         "wall_ms": wall_ms,
         "counts": counts,
         "timing": timing,

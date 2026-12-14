@@ -116,8 +116,16 @@ xfail_strict = true
 # importlib import mode: `backend/tests` and `harness/tests` are both `tests`
 # packages, so the default prepend mode collides on the package name.
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
-# A stuck test dumps every thread's stack after 60 s; the root conftest hook fails it.
-faulthandler_timeout = 60
+# A stuck test names itself twice, and neither dump is a duplicate:
+#   60 s   the root conftest's watchdog: `nodeid · phase · elapsed`, then all stacks, repeated
+#          every 60 s within the phase. It prints; it never kills.
+#   120 s  this one, as the C-level backstop: it also dumps while a C call holds the GIL, where a
+#          Python thread cannot run, and `exit = true` ends that process. It names no test, so the
+#          60 s line above is the one that identifies the step.
+# The root conftest hook fails the SIGALRM arm at 300 s (`slow` exempt, and the session line at
+# the end says which nodes were exempt - see conftest.py).
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true
 # pytest-timeout is the coarser, second guard: a timer THREAD stops the whole test
 # after 120 s, which is the only thing that reaches a test blocked in a C call or on
 # a worker thread - the root conftest's SIGALRM alarm raises inside the test and

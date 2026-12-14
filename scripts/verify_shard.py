@@ -228,6 +228,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             str(OBSERVE),
             "run",
             "verify-shard",
+            # A shard is the run most often killed at its cap, and a cap kill is the case
+            # where `progress.txt` would otherwise be up to one period stale: 5 s, not the
+            # 30 s default. Costs 127 B per busy worker per line, ~179 KiB for a 900 s
+            # 8-worker shard (`docs/testing-visibility.md` §1b-i).
+            "--progress-every",
+            "5",
             "--",
             *shard_command(args.files, jobs=args.jobs),
         ],

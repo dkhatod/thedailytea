@@ -8,10 +8,15 @@ even though each passed alone. A root module is named `conftest` and cannot
 collide with either.
 """
 
+import faulthandler
 import os
 import signal
+import sys
 import threading
+import time
+from contextlib import suppress
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,30 +26,178 @@ IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 #: `TDT_TEST_TIMEOUT_SECONDS` is an internal probe override, not a reader setting.
 DEFAULT_TIMEOUT_S = 300.0
 
+# --- a stuck test says which test it is ---------------------------------------
+#
+# Two dumps, in this order, and they are not duplicates:
+#   60 s  this module's watchdog. It prints `nodeid · phase · elapsed · sample`, then every
+#         thread's stack, and repeats every 60 s *within* the phase. It prints and does not
+#         kill: an honest slow test survives being named.
+#   120 s pytest's built-in `faulthandler_timeout` (pyproject.toml), armed by pytest itself
+#         per test with `faulthandler_exit_on_timeout = true`. It is C-level, so it also
+#         dumps while a C call holds the GIL - the one case a Python watchdog cannot see -
+#         and it is unnamed, which is why the 60 s line comes first.
+#
+# Before 13 Dec 2026 only the second one existed: single-shot and unnamed. A lane lost 20
+# minutes auditing `page_end.py` because the dump read `dataclasses._replace` and
+# `<invalid frame>` and named no test at all. TDT_FAULTHANDLER_SECONDS (a probe knob, not a
+# reader setting) overrides the period; a value <= 0 disables this dump and leaves the
+# 120 s backstop alone.
+FAULTHANDLER_SECONDS = 60.0
+
+#: The test whose phase is running, for the watchdog to read. Cleared between tests.
+_STUCK: dict[str, Any] = {"nodeid": "", "phase": "", "started": 0.0, "dumps": 0, "fd": 2}
+_WATCHDOG: dict[str, Any] = {"stop": None, "thread": None}
+#: Nodes that ran with no per-test SIGALRM alarm, and why: nodeid -> reason.
+_EXEMPT: dict[str, str] = {}
+
+
+def _mark(item: pytest.Item, phase: str) -> None:
+    """Publish the step the watchdog names, and restart its window for this phase."""
+    _STUCK.update(nodeid=item.nodeid, phase=phase, started=time.monotonic(), dumps=0)
+
+
+def _dump(state: dict[str, Any], sample: int, elapsed: float) -> None:
+    """Name the step, then dump every thread's stack where the built-in dump goes."""
+    header = (
+        f"=== stuck test: nodeid={state['nodeid']} phase={state['phase'] or '?'} "
+        f"elapsed={elapsed:.0f}s sample={sample} pid={os.getpid()} ===\n"
+    )
+    fd = state["fd"]
+    with suppress(OSError):
+        os.write(fd, header.encode("utf-8", "replace"))
+    with suppress(Exception):
+        faulthandler.dump_traceback(file=fd, all_threads=True)
+
+
+def _watchdog(period: float, stop: threading.Event) -> None:
+    while not stop.wait(min(period, 0.5)):
+        state = dict(_STUCK)
+        if not state["nodeid"]:
+            continue
+        elapsed = time.monotonic() - state["started"]
+        due = int(elapsed // period)
+        if due <= state["dumps"]:
+            continue
+        _STUCK["dumps"] = due
+        _dump(state, due, elapsed)
+
+
+def _stderr_fd(config: pytest.Config) -> int:
+    """pytest's own dump fd, so both dumps land where a reader looks for them.
+
+    `sys.stderr` may be replaced or closed by the time a test hangs, and
+    `_pytest.faulthandler` keeps a `dup` for exactly this reason; reusing its stash keeps
+    the named dump and the 120 s backstop in one place instead of two.
+    """
+    with suppress(Exception):
+        from _pytest.faulthandler import fault_handler_stderr_fd_key
+
+        fd = config.stash.get(fault_handler_stderr_fd_key, None)
+        if isinstance(fd, int):
+            return fd
+    with suppress(Exception):
+        return os.dup(2)
+    return 2
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    period = float(os.environ.get("TDT_FAULTHANDLER_SECONDS", FAULTHANDLER_SECONDS))
+    if period <= 0:
+        return
+    _STUCK["fd"] = _stderr_fd(config)
+    _WATCHDOG["stop"] = threading.Event()
+    _WATCHDOG["thread"] = threading.Thread(
+        target=_watchdog, args=(period, _WATCHDOG["stop"]), name="tdt-stuck-test", daemon=True
+    )
+    _WATCHDOG["thread"].start()
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    stop = _WATCHDOG.get("stop")
+    if stop is not None:
+        stop.set()
+    thread = _WATCHDOG.get("thread")
+    if thread is not None:
+        thread.join(timeout=1)
+    _WATCHDOG.update(stop=None, thread=None)
+
+
+def _no_timeout_reason(item: pytest.Item, seconds: float) -> str | None:
+    """Why this node gets no per-test SIGALRM alarm, or None when it is armed."""
+    if seconds <= 0:
+        return f"TDT_TEST_TIMEOUT_SECONDS={seconds:g}"
+    if item.get_closest_marker("slow"):
+        return "slow"
+    if threading.current_thread() is not threading.main_thread():
+        return "not the main thread"
+    return None
+
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
     """Fail a test after its timeout with its node id; restore the signal handler."""
     seconds = float(os.environ.get("TDT_TEST_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_S))
-    if seconds <= 0 or item.get_closest_marker("slow"):
-        yield
-        return
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
+    reason = _no_timeout_reason(item, seconds)
+    if reason is not None:
+        # Recorded, not silent: "no timeout fired" must never read as "no timeout existed".
+        _EXEMPT[item.nodeid] = reason
+    previous: Any = None
+    old_timer: tuple[float, float] = (0.0, 0.0)
+    if reason is None:
 
-    def expire(_signum: int, _frame: object) -> None:
-        raise TimeoutError(f"{item.nodeid} timed out after {seconds:g}s")
+        def expire(_signum: int, _frame: object) -> None:
+            raise TimeoutError(f"{item.nodeid} timed out after {seconds:g}s")
 
-    previous = signal.signal(signal.SIGALRM, expire)
-    old_timer = signal.setitimer(signal.ITIMER_REAL, seconds)
+        previous = signal.signal(signal.SIGALRM, expire)
+        old_timer = signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
         yield
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
-        if old_timer[0]:
-            signal.setitimer(signal.ITIMER_REAL, *old_timer)
+        if previous is not None:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+            if old_timer[0]:
+                signal.setitimer(signal.ITIMER_REAL, *old_timer)
+        _STUCK["nodeid"] = ""
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    _mark(item, "setup")
+
+
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None = None) -> None:
+    _mark(item, "teardown")
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """One line saying which nodes had no per-test alarm, so a silent guard is not a guard.
+
+    The alarm above exempts `slow` items, a disabled guard and a worker thread - all
+    silently until now. A lane auditing a 12-minute corpus run read "no timeout fired" as
+    "no timeout existed" and found `pytest-timeout` (300 s, body only) only by reading
+    pyproject.toml. The count always prints; `-v` lists every node separately.
+    """
+    if not _EXEMPT:
+        return
+    nodes = sorted(_EXEMPT)
+    reasons = ", ".join(sorted(set(_EXEMPT.values())))
+    shown = ", ".join(nodes[:3]) + (f" +{len(nodes) - 3} more" if len(nodes) > 3 else "")
+    plural = "node" if len(nodes) == 1 else "nodes"
+    lines = [
+        f"timeout guard: {len(nodes)} {plural} ran with no per-test alarm ({reasons}): {shown}",
+        "timeout guard: pytest-timeout's 300 s body deadline still applies; the 60 s stack "
+        "dump still names the node.",
+    ]
+    if session.config.option.verbose > 0:
+        lines += [f"timeout guard:   {nodeid} - {_EXEMPT[nodeid]}" for nodeid in nodes]
+    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+    if terminal is not None:
+        terminal.write_line("")  # the progress line may be unterminated
+    for line in lines:
+        if terminal is not None:
+            terminal.write_line(line)
+        else:
+            sys.stderr.write(line + "\n")
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -89,6 +242,7 @@ def pytest_runtest_call(item: pytest.Item) -> None:
     *after* the path check, because under `harness/tests` the name `tests` is a
     different package.
     """
+    _mark(item, "call")
     if not isinstance(item, pytest.Function):
         return
     path = Path(str(item.path)).resolve()

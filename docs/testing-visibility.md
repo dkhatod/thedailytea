@@ -34,9 +34,9 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Need | Run |
 |---|---|
 | Last observed run | `$OBS show current` (`--json` for the claim as data) |
+| A killed run: what finished, what to run next | `$OBS resume [<run-id>|current]` — files per bucket, then a command for the rest; `scripts/verify_shard.py --cap 900 FILES…` runs a shard so this exists |
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
-| What will this selection cost, before I start it? | `make cost CMD='pytest backend/tests/test_x.py'` — per file peak MB, sequential seconds and the lake's duration; names every file it cannot price and never prints 0 for one (exit 1 = some unknown, 2 = nothing known). `ARGS=--record` measures them first |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
@@ -47,7 +47,6 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Debt by desk | `$OBS report desk-debt` |
 | Unused / never-invoked surfaces (the prune queue) | `$OBS report surface-usage` — 90-day window, never-recorded first |
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
-| Should I merge this change? | `make verdict` — one block, first line the answer, body the basis (§2b) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
@@ -76,6 +75,109 @@ $OBS sql "SELECT signature, count(*) AS n FROM test_results WHERE signature IS N
 $OBS sql "SELECT run_id, stage, verdict, passed, failed, skipped FROM runs ORDER BY started_at DESC LIMIT 20"
 ```
 
+## 1b. A killed run: resume, don't rerun
+
+A run that dies leaves no `summary.json` (that is written only on the finalize path), so
+`show` cannot answer for it. The events survive: `EventWriter.emit` is one unbuffered
+`os.write` per event, appended as each test starts and ends. `resume` reads those events
+alone and measures by **file**, because a file is what a shard re-runs.
+
+```sh
+$OBS resume                  # the newest run: done-pass / done-fail / done-partial / not-started,
+                             # the observed files/s, and the command for everything not done-pass
+$OBS resume <run-id> --write /tmp/rest.txt   # the file list, one per line
+$OBS resume <run-id> --print-command         # only the command (nothing when all files passed)
+uv run python scripts/verify_shard.py --cap 900 harness/tests/test_a.py …   # a shard that always prints this
+```
+
+Exit: `0` nothing to resume (every file done-pass), `1` files still owed, `2` the run was
+unknown or measured no files — an empty measurement is never a pass. `done-partial` is the
+bucket a plain "started / not started" reading loses: the process died inside that file, so
+it belongs in the resume command. Failed files are named and included too. The printed
+`files/s` is measured over the observed window, so a cap is computed from it.
+
+`scripts/verify_shard.py` runs one shard through `observe run`, kills it at `--cap`
+(default 900s), kills the pytest session with it, and prints the `resume` block on every
+path: exit `0` green, `1` red, `3` did not finish (cap or Ctrl-C), `2` measured nothing.
+There is deliberately no `make verify-shard` alias: `make` exits `2` for *any* failed
+recipe, which would collapse `3` (did not finish) into `2` (measured nothing) — the two
+answers a shard reader must never confuse.
+
+### 1b-i. While it runs: `progress.txt`, and the line the kill leaves
+
+`observe run` writes one line per busy worker every 30 s (`--progress-every SECONDS`, `0`
+disables) to **stderr and `<run>/progress.txt`**. It is derived from `events.jsonl`, so it
+names what the events name and nothing it invented:
+
+```
+[progress 12s] w0 call backend/tests/<file>.py::<test> 5/60 done 2 workers
+[progress 42s] w0 call backend/tests/<file>.py::<test> 18/60 done 2 workers <- killed: SIGTERM
+```
+
+Fields: elapsed, worker (`w0`… under xdist, `master` without), phase (setup/call/teardown),
+nodeid, and `done/total` — **distinct nodeids**, because every xdist worker collects the
+whole selection and a count of events would double with the worker count. A phase that opens
+with no nodeid prints `<unattributed>`, never a blank: an unnamed line is how a reader ends up
+auditing the wrong file.
+
+The second line above is the **SIGTERM handler's**: it prints the last observation, marked,
+before the child is signalled, so `tail -1 <run>/progress.txt` answers "what was it doing"
+without reading the event file. The observer then finishes normally (exit `143`), so the
+summary and `resume` still work. A `SIGKILL` gives the handler no chance — that is the one
+case `progress.txt` is up to one period stale, and a cap kill is exactly a `SIGKILL`.
+
+**So a shard runs at `--progress-every 5`** (`scripts/verify_shard.py` does), not the 30 s
+default: at a 900 s cap, 30 s of staleness is 30 s of a 12-minute shard the reader cannot
+account for, while 5 s costs 127 B per busy worker per line (measured: one line naming a
+long corpus nodeid is 127 chars). A 900 s 8-worker shard therefore writes **~179 KiB** of
+`progress.txt` at 5 s and **~30 KiB** at 30 s — both far under the `events.jsonl` they were
+derived from. Keep 30 s for an interactive run where a human is watching a terminal.
+
+### 1b-ii. Who killed it: `killed:` / `ended:`
+
+`observe show` and `observe resume` print one line above their report:
+
+```
+ended: exit 0, peak 812 MB, 12.4s                 # ran to the end
+killed: signal:15 (SIGTERM), peak 812 MB, 42.0s   # asked to stop; the handler above fired
+killed: cap 900s, peak 1188 MB, 900.4s            # memguard's timeout
+killed: memory 4000 MB cap, peak 4123 MB, 34s     # memguard's memory cap
+killed: unreported (no exit event and no guard receipt)
+```
+
+`observe run` records `termination` (`exit | signal:<n>`) and the peak RSS it reaped. A cap
+and a memory kill are both `SIGKILL`, so they can only be named by the guard that sent it:
+`run_core` writes `MEMGUARD_RECEIPT` onto the manifest at start, and `killer.py` reads that
+file's last `MEMGUARD: KILLED FOR …` line when `show`/`resume` ask. **A receipt may only
+refine a kill, never invent one** — a green run stays `ended: exit 0` however stale the
+receipt beside it, because a receipt is appended across runs and never truncated.
+
+### 1b-iii. A stuck test names itself
+
+Two dumps, in this order, and neither is a duplicate:
+
+| when | who | names the test? | kills? |
+|---|---|---|---|
+| 60 s, repeated every 60 s **within a phase** | root `conftest.py` watchdog | yes: `nodeid · phase · elapsed · sample`, then all threads' stacks | no |
+| 120 s, once per test | pytest's `faulthandler_timeout` (`pyproject.toml`) | no | yes (`faulthandler_exit_on_timeout`) |
+
+The 120 s one is C-level, so it dumps even while a C call holds the GIL — the one case a
+Python thread cannot see. Before 13 Dec 2026 it was the only one, single-shot and unnamed,
+which is why a lane spent 20 minutes auditing `page_end.py` from a dump reading
+`dataclasses._replace` and `<invalid frame>`. `TDT_FAULTHANDLER_SECONDS` overrides the 60 s
+period (a probe knob: a test uses `1` to prove the repeat cheaply; `<= 0` disables it).
+
+Finally, at the end of a session the root conftest prints one line for the nodes that ran
+with **no** per-test alarm:
+
+```
+timeout guard: 12 nodes ran with no per-test alarm (slow): backend/tests/<file>.py::<test> +9 more
+```
+
+The 300 s `SIGALRM` guard exempts `slow` items (and a disabled guard, and a worker thread).
+Silently, until now: a reader saw "no timeout fired" and read "no timeout existed".
+`pytest-timeout`'s 300 s body deadline still applies to those nodes, and the line says so.
+
 ## 2. Slow, flaky, order-dependent
 
 ```sh
@@ -90,36 +192,6 @@ $OBS report run-health                         # untrustworthy runs only; 0 rows
 ```
 
 `order-dependent` limits: needs alone runs in the lake to answer at all (its empty note says so); polluters are co-failing tests in the same runs — the schema has no per-run sequence, and ambient env-diff attribution is folded in, not invented. Treat both reports as leads to reproduce.
-
-## 2b. One block that answers "should I merge this change?" (`make verdict`)
-
-`$OBS report …` answers a question about the lake; `make verdict` answers the question a lane
-actually asks, and prints the basis for its answer under it. It runs no suite: it runs the two
-cheap gates (`static_delta` and `check_sizes --changed`, about five seconds), reads what the lake
-already recorded at this sha, and decides. `make verdict ARGS="--base origin/main"` (the default),
-`ARGS=--json` for a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
-sabotage's own closing line (`15/15 guards bit (15 BITE, 1 UNCOVERED)`), because a total
-with an uncovered guard is not a fully proved set.
-
-The first line is one of three, and the third exists so the other two cannot lie:
-
-    VERDICT: SAFE TO MERGE
-    VERDICT: NOT SAFE: ruff F401 in scripts/probe.py
-    VERDICT: UNKNOWN: no verify-fast run in the lake at 9152c466
-
-UNKNOWN is reachable by design and is never a variant of SAFE: a required gate with no evidence,
-a gate that ran vacuous ("nothing changed, so nothing was checked"), a suite run that covered none
-of the test files reaching this change, a changed file outside every scope, a red with no run at
-the base to attribute it, and a gate whose output the readers could not parse all say UNKNOWN. An
-introduced failure outranks all of them. Under the verdict: what ran with its command and exit,
-what did not run (every catalogue gate, named with its command), what was already red at base
-(attributed, not blocking), what sits outside every scope, and the named debt.
-
-Coverage is measured, not assumed: a run counts as suite evidence only if it executed a test file
-`verify_tally` names for the fast gate, and the bar is the test files that reach this change —
-with the suite-wide fraction printed beside it, so a green that is about 2 of 611 files says so.
-Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN. `make` itself exits 2 for any failed recipe, so a caller that
-reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py` directly.
 
 ## 3. Budget state
 
