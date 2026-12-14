@@ -1598,7 +1598,7 @@
   "scripts/tests/test_explain.py": 581,
   "scripts/tests/test_flake_hunt.py": 256,
   "scripts/tests/test_measure_printed.py": 253,
-  "scripts/tests/test_memguard.py": 100,
+  "scripts/tests/test_memguard.py": 118,
   "scripts/tests/test_morning_review_findings.py": 112,
   "scripts/tests/test_morning_review_marks.py": 84,
   "scripts/tests/test_morning_review_nightly.py": 122,

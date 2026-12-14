@@ -46,6 +46,8 @@ def test_a_green_run_leaves_a_receipt_with_its_peak_and_exit(tmp_path: Path) -> 
     rc, written = run(["256", "30", "true"], receipt)
     assert rc == 0, written
     assert "exit 0" in written and "peak" in written and "cap 256 MB" in written
+    # A pointer on every receipt is a banner nobody reads: only a cap kill names the next command.
+    assert "next:" not in written
 
 
 def test_the_child_exit_code_passes_through_so_a_red_test_stays_red(tmp_path: Path) -> None:
@@ -67,6 +69,8 @@ def test_a_memory_kill_names_memory_not_a_generic_137(tmp_path: Path) -> None:
     assert "KILLED FOR MEMORY" in written
     assert "cap 64 MB" in written
     assert "137" in written
+    # The kill said what happened; a lane also needs what to type now (hints.md, section 2).
+    assert "next: make cost" in written
 
 
 def test_a_timeout_names_timeout_and_exits_124(tmp_path: Path) -> None:
@@ -75,6 +79,8 @@ def test_a_timeout_names_timeout_and_exits_124(tmp_path: Path) -> None:
     assert rc == 124, (rc, written)
     assert "KILLED FOR TIMEOUT" in written
     assert "124" in written
+    # A timeout is not a cap: its own message says what to do, and the cost line would mislead.
+    assert "next: make cost" not in written
 
 
 def test_bad_usage_is_rejected_rather_than_guessing(tmp_path: Path) -> None:

@@ -19,6 +19,7 @@ import datetime as dt
 import os
 import re
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -167,6 +168,10 @@ def a_probe(name: str) -> tuple[Path, str]:
 def run_pytest(probe: Path, ledger: Path | None, timeout: float = 180) -> proc.Ran:
     """One real pytest run over the probe, with the ledger under test: the repo's one runner."""
     env = {**os.environ, "TDT_FAULTHANDLER_SECONDS": "0"}
+    # The next-step hint reads a previous-run record; isolate it per run, or the second identical
+    # run would end with "failed the previous run too" and stop being comparable
+    # (`harness/tests/test_next_step.py` owns that line).
+    env["TDT_NEXT_STEP_LEDGER"] = str(probe.parent / f"next-step-{uuid.uuid4().hex}.txt")
     if ledger is None:
         env.pop("TDT_QUARANTINE", None)
     else:

@@ -48,7 +48,9 @@ One line each. Every one produced a wrong answer, not only a delay.
   and **124** the timeout, and one receipt line states peak, cap and the
   command. If you redirect the child's stdout, set
   `MEMGUARD_RECEIPT=<the log>` so the log explains its own death — and prefer
-  `> log 2>&1`, because stderr is where the guard talks.
+  `> log 2>&1`, because stderr is where the guard talks. A cap kill now ends with
+  `next: make cost CMD='…' ARGS='--cap <MB>'`: the tool that answers the killed run's own
+  question (does it fit at a higher cap?) at the moment it is asked.
 - **Restoring a mutated file with `cp` can leave the mutant running.** Python keys bytecode on
   `(mtime, size)`, so a same-size restore inside the same second reuses the stale `.pyc` and a
   published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore;
@@ -92,7 +94,11 @@ memory kill are both SIGKILL, so they are named from the `MEMGUARD_RECEIPT` the 
 writes. A stuck test dumps `nodeid · phase · elapsed` plus all thread stacks every 60 s (the
 root `conftest.py`), before pytest's unnamed 120 s C-level backstop; and the session ends
 with `timeout guard: N nodes ran with no per-test alarm (slow): …`, so "no timeout fired"
-never reads as "no timeout existed". Full entry: §1b-i to §1b-iii of the doc above.
+never reads as "no timeout existed". A **red** run ends with one more line from the same conftest
+— `next: uv run python harness/bin/observe brief <the failing file>`, or `next: make flake-test
+FLAKE_ARGS='--files <file>'` when that node also failed the previous run — and a green or
+all-skipped run prints none, because a pointer that is always there is a banner nobody reads.
+Full entry: §1b-i to §1b-iii of the doc above.
 
 ## What will this selection cost? (cost)
 

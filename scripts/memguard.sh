@@ -89,6 +89,9 @@ while kill -0 $PID 2>/dev/null; do
   if [ $rss -gt $LIMIT ]; then
     say "MEMGUARD: KILLED FOR MEMORY after $(( $(date +%s) - start ))s: peak ${rss} MB > cap ${LIMIT} MB; exit 137; command: ${CMD}"
     say "MEMGUARD: the child's log holds whatever it printed before the kill. Fix: raise the cap, or run fewer files in one process (memory grows with collected tests, not with their failures)."
+    # What happened, then what to type: a lane that has just been killed is the one reader who needs
+    # the cost tool, and it will not think of it (hints.md, section 2). Only for this cap, never a timeout.
+    say "MEMGUARD: next: make cost CMD='<the command above>' ARGS='--cap <MB>' says whether a higher cap fits before you launch it again."
     kill_tree; wait $PID 2>/dev/null; exit 137
   fi
   if [ $(( $(date +%s) - start )) -gt $T ]; then

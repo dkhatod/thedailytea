@@ -311,7 +311,59 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             _EXPIRED.append(entry)
 
 
+# --- a red test names the next command ---------------------------------------
+#
+# A failing node ends the run with the question "what now?", and the tools that answer it are in
+# `harness-local/agent-workflow/briefs/HEAD.md` - which nobody reads at 2 a.m. So the line appears
+# where the reader already is, and only there: one line on red, none on green, none on skip (a
+# pointer that is always there is a banner nobody reads). A node that also failed the run before is
+# a *different* answer: hunt the flake rather than read about the file.
+_FAILED: list[str] = []
+#: The previous run's failures. `TDT_NEXT_STEP_LEDGER` is a probe knob, so a test never reads or
+#: writes the real one (`harness/tests/test_next_step.py`).
+LEDGER = Path(os.environ.get("TDT_NEXT_STEP_LEDGER", ROOT / ".cache" / "tdt-last-failures.txt"))
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Remember each node that failed, in any phase, once (a failed teardown is red too)."""
+    if report.failed and report.nodeid not in _FAILED:
+        _FAILED.append(report.nodeid)
+
+
+def _previous_failures() -> set[str]:
+    """Node ids the run before left in the ledger; unreadable means none, never an error."""
+    with suppress(OSError):
+        return set(LEDGER.read_text().split())
+    return set()
+
+
+def _next_step_line() -> str | None:
+    """The one command to type next: the file's brief, or the flake hunt for a repeat offender."""
+    if not _FAILED:
+        return None
+    repeated = [node for node in _FAILED if node in _previous_failures()]
+    with suppress(OSError):
+        LEDGER.parent.mkdir(parents=True, exist_ok=True)
+        LEDGER.write_text("".join(f"{node}\n" for node in _FAILED))
+    if repeated:
+        one = [node.split("::")[0] for node in repeated][:2]
+        return (
+            f"next: make flake-test FLAKE_ARGS='--files {' '.join(one)} --runs 10'"
+            f" - {repeated[0]} failed the previous run too"
+        )
+    files = list(dict.fromkeys(node.split("::")[0] for node in _FAILED))[:2]
+    return f"next: uv run python harness/bin/observe brief {' '.join(files)}"
+
+
 def pytest_terminal_summary(terminalreporter: Any) -> None:
+    """At most two lines, each only when it is true: the ledger, then the next command."""
+    _quarantine_line(terminalreporter)
+    next_step = _next_step_line()
+    if next_step is not None:
+        terminalreporter.write_line(next_step)
+
+
+def _quarantine_line(terminalreporter: Any) -> None:
     """One line: what the ledger did here. A quarantine nobody sees is an exemption."""
     if not (_HELD or _EXPIRED):
         return
