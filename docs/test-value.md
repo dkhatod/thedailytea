@@ -73,12 +73,11 @@ design: the first step is that the number exists and nobody can say it is taste.
 
 ## Prove it can be wrong (do this before trusting a class)
 
-```sh
-uv run python harness-local/agent-workflow/evidence/test-value/hand-check.py
-```
-
-It takes one `unproven` row, breaks every line that test executes, and runs the selection with and
-without it. Measured 2026-12-14: 4 mutants, **0 verdict changes** — the report was right on those
-lines, and the other killer was named. When you find a row where the model was wrong, fix the signal
+Take one `unproven` row, break every line that test executes, and run the selection with and without
+it: if the verdicts do not change, the report was right about that row; if they do, the row was a false
+`unproven` and the signal needs fixing. The first hand-check (14 Dec 2026) took four mutants on the two
+lines one test executes and found **0 verdict changes**, with the other killer named — it was a one-off
+measurement, kept here as the method rather than as a script, because a script in a gitignored evidence
+folder is a command nobody else can run. When you find a row where the model was wrong, fix the signal
 in `scripts/test_value.py` and add the failing test to `scripts/tests/test_test_value.py`; do not
 soften the report.

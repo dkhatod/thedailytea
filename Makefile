@@ -394,7 +394,7 @@ explain:
 OBS ?=
 .PHONY: friction
 friction:
-	@uv run harness/bin/harness.py friction "$(OBS)"
+	@OBS='$(OBS)' uv run harness/bin/harness.py friction "$$OBS"
 	@d="$$(git rev-parse --git-common-dir)/tea-friction"; echo "inbox: $$d ($$(ls -1 "$$d" 2>/dev/null | wc -l | tr -d " ") record(s))"
 
 # --- The concept index (ADR-0190 stage 0) ---

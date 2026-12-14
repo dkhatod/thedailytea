@@ -142,7 +142,9 @@ def test_a_claim_records_the_lane_the_paths_and_the_session(
 
     assert code == 0
     assert "claimed 2 path(s) as lane-a" in out
-    assert "make lanes ARGS=--release" in out
+    assert "make lanes ARGS='--release --lane <this lane>'" in out, (
+        "the hint must name the form that works in a multi-lane session: a bare --release refuses"
+    )
     record = json.loads((ledger(root) / "lane-a.json").read_text())
     assert set(record) == {"lane", "paths", "started", "host", "pid", "branch"}
     assert record["lane"] == "lane-a"

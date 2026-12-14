@@ -364,7 +364,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         f"{'widened to' if mine is not None else 'claimed'} {len(paths)} path(s) as {lane} "
         f"since {clock(started)}: {' '.join(paths)}"
     )
-    print("release with: make lanes ARGS=--release")
+    print("release with: make lanes ARGS='--release --lane <this lane>'")
     return 0
 
 
@@ -391,7 +391,7 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
         if mine(claim_, lane, owner()):  # only a held path needs to know whose it is
             print(
                 f"{path}: claimed by you ({claim_['lane']}) since {since} ({held}) - "
-                "release with: make lanes ARGS=--release"
+                "release with: make lanes ARGS='--release --lane <this lane>'"
             )
             return 0
         print(
@@ -431,7 +431,7 @@ def listing(ttl: float) -> int:
         print(
             f"you hold {len(claim_['paths'])} path(s) since {clock(claim_['started'])} as "
             f"{claim_['lane']}: {' '.join(claim_['paths'])} - "
-            "release with: make lanes ARGS=--release"
+            "release with: make lanes ARGS='--release --lane <this lane>'"
         )
     return 0
 
