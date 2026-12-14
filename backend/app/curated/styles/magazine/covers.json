@@ -181,7 +181,7 @@
             },
             {
               "type": "text",
-              "style": "deck",
+              "style": "longread-standfirst",
               "text": "{item.deck}",
               "glue": {
                 "min_px": 10,
@@ -194,17 +194,17 @@
               "style": "meta",
               "text": "{item.creator}",
               "glue": {
-                "min_px": 14,
-                "ideal_px": 14,
-                "max_px": 14
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             },
             {
               "type": "rule",
               "glue": {
-                "min_px": 18,
-                "ideal_px": 18,
-                "max_px": 18
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             }
           ]
@@ -1494,17 +1494,8 @@
           "type": "stack",
           "children": [
             {
-              "type": "rule",
-              "tone": "chalk",
-              "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
-              }
-            },
-            {
               "type": "text",
-              "style": "deck",
+              "style": "longread-standfirst",
               "text": "{cover.opening}"
             }
           ]
@@ -1826,6 +1817,68 @@
       ]
     },
     {
+      "id": "cover-cast-head-type",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "text",
+              "style": "cover-date",
+              "text": "{cover.label}",
+              "tone": "accent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-cast-row-type",
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            42,
+            0,
+            130
+          ],
+          "gap_px": 12,
+          "children": [
+            {
+              "type": "text",
+              "style": "contents-number",
+              "text": "{cast.number}",
+              "tone": "accent",
+              "align": "right"
+            },
+            {
+              "type": "text",
+              "style": "row-title",
+              "text": "{cast.title}"
+            },
+            {
+              "type": "text",
+              "style": "row-meta",
+              "text": "{cast.meta}",
+              "align": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "cover-cast-picture",
       "needs": [
         "picture"
@@ -1963,7 +2016,7 @@
             },
             {
               "type": "text",
-              "style": "deck",
+              "style": "longread-standfirst",
               "text": "{item.deck}",
               "glue": {
                 "min_px": 10,
@@ -1976,17 +2029,17 @@
               "style": "meta",
               "text": "{item.creator}",
               "glue": {
-                "min_px": 14,
-                "ideal_px": 14,
-                "max_px": 14
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             },
             {
               "type": "rule",
               "glue": {
-                "min_px": 18,
-                "ideal_px": 18,
-                "max_px": 18
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             }
           ]
@@ -2036,7 +2089,7 @@
             },
             {
               "type": "text",
-              "style": "deck",
+              "style": "longread-standfirst",
               "text": "{item.deck}",
               "glue": {
                 "min_px": 10,
@@ -2049,17 +2102,17 @@
               "style": "meta",
               "text": "{item.creator}",
               "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             },
             {
               "type": "rule",
               "glue": {
-                "min_px": 14,
-                "ideal_px": 14,
-                "max_px": 14
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             }
           ]
@@ -2094,7 +2147,7 @@
             },
             {
               "type": "text",
-              "style": "deck",
+              "style": "longread-standfirst",
               "text": "{item.deck}",
               "glue": {
                 "min_px": 10,
@@ -2107,17 +2160,17 @@
               "style": "meta",
               "text": "{item.creator}",
               "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             },
             {
               "type": "rule",
               "glue": {
-                "min_px": 14,
-                "ideal_px": 14,
-                "max_px": 14
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             }
           ]

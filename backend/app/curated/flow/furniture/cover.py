@@ -26,11 +26,11 @@ from ..pairing import pairing_items
 from ..pieces import item_words, src_key
 from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown, cover_step
 from .cover_air import above_folio, glue_px, one_band, quiet_air, to_the_foot
+from .cover_blocks import lead_block, type_cast
 from .cover_cast import Cast
 from .cover_quiet import quiet_block
 from .cover_rundown import rundown_page
 from .covers import (
-    CoverLayout,
     covers_for,
     floor_family,
     lead_family,
@@ -43,16 +43,6 @@ from .words import cover_words, fact, lead_words, section_of
 #: Re-exported for the consumer tests that learned these names from `cover`.
 RUNDOWN_FILL_ROWS = cover_rundown.RUNDOWN_FILL_ROWS
 breathe = cover_air.breathe
-
-
-def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
-    """The block a cover prints for this item: the kind's own when the style has one.
-
-    A video's credit carries no length, because its still's badge prints it (§8.0), so the
-    style names `<block>-video` and a style without it prints the plain block.
-    """
-    own_block = f"{block}-{item.kind}"
-    return own_block if own_block in style.blocks else block
 
 
 def cover_page(
@@ -132,7 +122,7 @@ def cover_page(
     # *step* comes from that row's own type role, which states its fit ladder and line cap
     # (`TypeSpec.sizes`), so the largest step this frame allows is data and the front sets the
     # same words at the same size whether or not its picture printed.
-    block = quiet_block(style, layout, frame) or _lead_block(style, layout, lead)
+    block = quiet_block(style, layout, frame) or lead_block(style, layout, lead)
 
     def body_of(block_name: str | None = None, sheet: Style | None = None) -> list[Part]:
         credit = {
@@ -190,7 +180,7 @@ def cover_page(
     if cast.rows:
         head_band = render(
             style,
-            "cover-cast-head",
+            type_cast(style, "cover-cast-head", type_front),
             {"cover.label": style.labels.get("cover.also_today", "Also today")},
             frame.content_px,
             cuts,
@@ -214,6 +204,7 @@ def cover_page(
                 if frame.frame_id == "phone"
                 else "cover-cast-row-picture"
             )
+        row_block = type_cast(style, row_block, type_front)
         trial = render(
             style,
             row_block,
@@ -417,13 +408,6 @@ def cover_page(
         },
         finding=finding,
     )
-
-
-def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
-    """The style block that prints the lead, from the layout and, else, from the item's kind."""
-    if layout.lead_block in style.blocks:
-        return layout.lead_block
-    return _for_kind(style, "cover-lead", lead)
 
 
 def _desk_front(

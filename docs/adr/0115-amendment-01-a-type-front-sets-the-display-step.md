@@ -98,3 +98,61 @@ single hard-coded step (`cover-title` 40 px, `cover-quiet-phone` 30 px). Two thi
   the two proofs, the falsifier)
 - `harness-local/agent-workflow/evidence/no-picture/SELF-REVIEW.md` (the read that named this defect)
 - `docs/curated-edition-design.md` §12.2 (the cover's law), §15 rules 9, 10 and 13
+
+## Addendum (14 December): the middle register
+
+The amendment above gave the type front a display step, one band and an opening. The review of the
+render it produced (`evidence/cover-hierarchy/ART-REVIEW.md`, native size beside a printed
+broadsheet) found the middle act flat: **byline 13.5 px, standfirst 17 px, "Also today" rows 24 px** —
+three things within a step or two of each other — so between a 64 px headline and body copy there
+was no second step, and the eye fell straight from one to the other. Two smaller accidents stood
+beside it: the label opened 24 px under the standfirst's last line (less than the standfirst's own
+29 px leading, so it read as that paragraph's last sentence), and the page printed two hairlines
+**37 px apart** — the lead block's closing rule and the opening band's own.
+
+Three decisions, all data, and one seam:
+
+6. **The middle register is the style's standfirst row.** A type front's opening prints
+   `longread-standfirst` (20 px / 29 px, the text face) instead of `deck` (17 px / 25 px), and the
+   lead's stated deck line takes the same row: one register, one rung, no size in the composer. The
+   step is the rung under the display and two rungs over the body, which is the review's bar.
+7. **A type front's cast group is its own two rows.** `cover-cast-row-type` prints its titles in
+   `row-title` (16 px, phone 16.5 px) so the list sits *under* the standfirst rather than level with
+   it, and `cover-cast-head-type` opens the group with its own rule and a band of air above it, in
+   the paper's flag register (`cover-date`, 15 px caps, accent) instead of a 12 px caption.
+   `cover_blocks.type_cast` picks `<block>-type` when the front sets its lead in type and the sheet
+   states it; the pictured front keeps `cover-cast-row`/`cover-cast-head`, which is why its page one
+   is unchanged (same plan, same png sha).
+8. **One rule per seam, and the credit on the headline's foot.** `cover-opening-text` no longer
+   prints a rule of its own (the lead block's rule separates the standfirst once), the type lead
+   block's credit and rule glues drop to 0 so the credit hangs one stated step (24 px) under the
+   headline, and a deck line the resolver refused no longer leaves its 10 px glue behind
+   (`block_layout.TYPE_LEAD_PREFIX`). Page one now prints rules at y=168, 594, 771 and 1065 — each
+   one opening a department — where it printed 168, 567, 604 and 1065: the gaps go from 399, **37**,
+   461 px to 426, **177**, 294 px, so no two hairlines stand under one band of air apart.
+
+Measured on `day-2026-12-01`, a4, at the same commit (`evidence/cover-hierarchy/after/`,
+`before/register/`):
+
+| | before | after |
+|---|---|---|
+| standfirst | 17 px / 25 px, 6 lines | **20 px / 29 px, 4 lines** |
+| cast rows | 24 px (`cover-line-title`) | **16 px (`row-title`)** |
+| rules on page one | 4, the closest pair 37 px apart | **4, the closest pair 177 px apart** |
+| credit → headline foot | 48 px | **24 px** |
+| standfirst foot → label | 24 px, no rule | **61 px, with the group's own rule** |
+| rows printed | 3 of 4 (`fit.cover_row`) | **4 of 4** |
+| band under the masthead | 53 px | **122 px** |
+
+The last row is the cost, stated: the front keeps a minimum band, so the room the tighter register
+freed went into the one band instead of a fifth sentence of the lead. Spending it needs a maximum
+band (`fit.cover_short`'s vocabulary) or a cheaper paragraph refusal — not done here; the colophon
+states `band_px` 122 so a reader can see the page's own answer.
+
+**Falsifier.** `test_the_front_has_a_second_register_between_the_headline_and_the_body` reads the
+three steps from the style and fails if the opening goes back to `deck` (17 px); on the composed
+page, `test_also_today_opens_a_department_under_the_standfirst`,
+`test_no_two_rules_on_the_front_stand_a_line_apart` and
+`test_the_credit_hangs_off_the_headline_it_credits` failed on the numbers above before the change
+and pass after it, and `test_the_pictured_cover_is_the_cover_it_was` (page one, part for part) never
+moved.

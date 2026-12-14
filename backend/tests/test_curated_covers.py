@@ -420,10 +420,14 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
     assert display, "the sections cover prints no display-weight lead"
     # Ranked picks at row weight: the numeral is now its OWN cell (owner decision 23 Nov),
     # so the number and the headline are two primitives of the same row, never one string.
+    # The pick's own rung comes from the sheet's list-row row (`row-title`): a type front sets
+    # its picks under the standfirst (the 14 December review), and one style row moves this pin
+    # with the page instead of a second owner of the number living here.
+    row_step = style.types["row-title"].size_px
     picks = [
         words
         for primitive, words in texts
-        if primitive.group_id == "cover:cast" and (primitive.size_px or 0) == 24
+        if primitive.group_id == "cover:cast" and (primitive.size_px or 0) == row_step
     ]
     ranks = [
         words

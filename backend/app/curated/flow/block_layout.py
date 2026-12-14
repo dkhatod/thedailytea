@@ -15,6 +15,12 @@ from .branch_layout import _place
 from .errors import FlowError
 from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
 
+#: A cover that sets its lead in type prints the lead's own words as its standfirst, so a deck line
+#: the resolver refused is an empty row: it must not leave its glue under the headline, where the
+#: credit hangs off the headline's foot (the 14 December review: 48 px, more than a line). The
+#: pictured front's `cover-lead` states no deck line at all, and it is not named here.
+TYPE_LEAD_PREFIX = "cover-lead-type"
+
 
 @dataclass(frozen=True)
 class RenderResult:
@@ -73,7 +79,7 @@ def render(
     box: tuple[int, int, int, int] | None = None,
 ) -> list[Part]:
     """The block's parts in reading order, each measured at `w_px` (or its column of a row)."""
-    if block_name in LEAD_HEAD_BLOCKS:
+    if block_name in LEAD_HEAD_BLOCKS or block_name.startswith(TYPE_LEAD_PREFIX):
         ctx = replace(ctx, omit_empty_deck_gap=True)
     block = style.blocks.get(block_name)
     if block is None:

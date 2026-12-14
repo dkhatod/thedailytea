@@ -369,9 +369,150 @@ def test_the_phone_front_takes_its_own_step_from_the_same_row(
     )
     # A phone front is 664 px of room, so it spends its air before its story: the standfirst prints
     # and the band shrinks. What must not happen is the inverse - a deep hole and no words.
-    assert any(part.role == "deck" for part in phone.pages[0].primitives), (
+    words = [
+        line.text
+        for part in phone.pages[0].primitives
+        if part.role in {"deck", "body"}
+        for line in part.lines or ()
+    ]
+    assert len(" ".join(words).split()) >= 12, (
         "the phone front printed a headline and nothing under it"
     )
     assert max(_gaps_of(phone)) <= max(STYLE.tokens.spacing_px) + 3 * STYLE.types["deck"].line_px, (
         f"the phone front leaves a hole: {max(_gaps_of(phone))} px"
+    )
+
+
+# ------------------------------------------------- 6. the middle register (14 December review)
+
+
+def _text_styles(primitives: list[Any]) -> list[str]:
+    """Every text style a run of primitives prints, in reading order."""
+    out: list[str] = []
+    for one in primitives:
+        if getattr(one, "type", "") == "text":
+            out.append(str(getattr(one, "style", "")))
+        out.extend(_text_styles(list(getattr(one, "children", ()) or ())))
+    return out
+
+
+def _one_style(primitives: list[Any]) -> str:
+    styles = _text_styles(primitives)
+    assert len(styles) == 1, f"the band prints {len(styles)} text rows, not one: {styles}"
+    assert styles[0] in STYLE.types, f"the band prints `{styles[0]}`, a style the sheet has not"
+    return styles[0]
+
+
+def test_the_front_has_a_second_register_between_the_headline_and_the_body() -> None:
+    """Three registers, read from the style: the standfirst is the rung under display type.
+
+    The review of the 64 px front measured byline 13.5 px, standfirst 17 px and rows 24 px — a
+    step or two apart — so between the headline and the body there was no second step at all and
+    the eye fell from 64 px straight into body copy. The rung is the style's own standfirst row,
+    never a size written into the composer: a composer that set 20 px itself would leave this
+    row unread, and reverting the row to `deck` puts the step back on the body's and fails here.
+    """
+    body = STYLE.types["body"]
+    display = STYLE.types["cover-lead-title"]
+    standfirst = STYLE.types[_one_style(STYLE.blocks["cover-opening-text"].primitives)]
+    assert body.size_px < standfirst.size_px < display.size_px, (
+        f"the standfirst sets at {standfirst.size_px} px: not a step between the body's "
+        f"{body.size_px} and the headline's {display.size_px}"
+    )
+    assert standfirst.size_px >= 20, (
+        f"the middle register is {standfirst.size_px} px: a rung of body copy, not a standfirst"
+    )
+    assert standfirst.cut == body.cut, (
+        f"the standfirst is set in {standfirst.cut}, the body in {body.cut}: a standfirst is text"
+    )
+    assert standfirst.line_px > body.line_px, "the standfirst sets tighter than the body it leads"
+
+
+def _primitives(paper: PagePlan) -> list[Any]:
+    return list(paper.pages[0].primitives)
+
+
+def _foot(part: Any) -> int:
+    return int(part.y_px or 0) + int(part.h_px or 0)
+
+
+def _standfirst(paper: PagePlan) -> Any:
+    """The words under the headline: the deepest body-size run above the page's label band."""
+    under = [
+        part
+        for part in _primitives(paper)
+        if part.type == "text" and part.role in {"deck", "body"} and part.lines
+    ]
+    assert under, "the text front printed a headline and nothing under it"
+    return max(under, key=lambda part: int(part.size_px or 0))
+
+
+def _labelled(paper: PagePlan, text: str) -> Any:
+    """The page's own label for a group, by the words it prints (case-insensitive)."""
+    for part in _primitives(paper):
+        printed = " ".join(line.text for line in part.lines or ()).strip()
+        if printed.casefold() == text.casefold():
+            return part
+    raise AssertionError(f"page one prints no {text!r} label")
+
+
+def _rules_between(paper: PagePlan, top: int, foot: int) -> list[int]:
+    return sorted(
+        int(part.y_px or 0)
+        for part in _primitives(paper)
+        if part.type == "rule" and top < int(part.y_px or 0) < foot
+    )
+
+
+def test_also_today_opens_a_department_under_the_standfirst(unpictured: PagePlan) -> None:
+    """A label band: its own rule and a band of air above it, never the standfirst's last line.
+
+    Before this lane the label stood 24 px under the standfirst's foot — less than the standfirst's
+    own 25 px leading — so it read as that paragraph's last sentence. A department opens with a
+    rule of its own and a band of air (`spacing_px`'s deepest step), then the group's rows.
+    """
+    standfirst = _standfirst(unpictured)
+    label = _labelled(unpictured, "also today")
+    band = int(label.y_px or 0) - _foot(standfirst)
+    assert band >= max(STYLE.tokens.spacing_px), (
+        f"the label stands {band} px under the standfirst: a paragraph's own leading, not a band"
+    )
+    assert len(_rules_between(unpictured, _foot(standfirst), int(label.y_px or 0))) == 1, (
+        "the label band prints no single rule of its own above it"
+    )
+
+
+def test_no_two_rules_on_the_front_stand_a_line_apart(unpictured: PagePlan) -> None:
+    """One rule per seam. Two hairlines a line-height apart read as an accident, not a pair.
+
+    Measured before this lane: page one printed rules at y=567 and y=604 — 37 px apart, the
+    lead block's closing rule under the opening band's own. A deliberate pair states its gap; a
+    gap under the style's deepest step states nothing.
+    """
+    rules = sorted(int(part.y_px or 0) for part in _primitives(unpictured) if part.type == "rule")
+    close = [(a, b) for a, b in pairwise(rules) if b - a < max(STYLE.tokens.spacing_px)]
+    assert not close, f"page one stands rules at {close[0]} — under one band of air apart"
+
+
+def test_the_credit_hangs_off_the_headline_it_credits(unpictured: PagePlan) -> None:
+    """A credit belongs to its headline: one stated step under it, and one rule to the story.
+
+    Before this lane the credit stood 48 px under the headline's foot and 42 px above the next
+    rule, so it belonged to neither: a byline floating between two bands. The gap the page may
+    spend under a credit is the front's own step (`cover_air.glue_px`), and the rule that
+    separates the standfirst prints once, between the credit and the story's first words.
+    """
+    from app.curated.flow.furniture.cover_air import glue_px
+
+    title = _title(unpictured)
+    credit = next(
+        part for part in _primitives(unpictured) if part.type == "text" and part.role == "credit"
+    )
+    step = glue_px(STYLE)
+    assert int(credit.y_px or 0) - _foot(title) <= step, (
+        f"the credit stands {int(credit.y_px or 0) - _foot(title)} px under the headline: "
+        f"more than the front's own {step} px step"
+    )
+    assert len(_rules_between(unpictured, _foot(credit), _foot(_standfirst(unpictured)))) == 1, (
+        "the rule between the credit and the standfirst prints zero or two times"
     )
