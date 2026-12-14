@@ -54,6 +54,8 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "touch": 25,
     "picfill": 25,
     "slack": 20,
+    # A room past the paper's own floor is a gap the reader sees, not air.
+    "room": 30,
     "balance": 20,
     # A decimal minute or a masthead that leaves the ledger breaks the same promise.
     "minute": 100,

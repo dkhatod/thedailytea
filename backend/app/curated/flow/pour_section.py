@@ -27,6 +27,12 @@ from .section_types import Section
 from .tempo import TEMPO_YIELD, held_over
 from .write import head_primitives, rule_primitive
 
+#: The room the style says a reader notices: above this many pixels an empty foot is a gap
+#: and not air (page kit §7.5). The style's `pour.max_trailing_slack_px` owns the number and
+#: the critic's `room` rule reads the same label; this is only the fallback for a style that
+#: states none, and `tests/test_curated_critic_space.py` holds it to the data.
+ROOM_FLOOR_PX = 220
+
 
 class _PourSection(_PourState):
     """One section's placement: its material, its head, and its stream, page by page."""
@@ -387,7 +393,9 @@ class _PourSection(_PourState):
         if room < min_room:
             return False
         slack_px = self._air_share() * (self.bottom - self.top)
-        max_slack = float(self.style.labels.get("pour.max_trailing_slack_px", "220") or 0)
+        max_slack = float(
+            self.style.labels.get("pour.max_trailing_slack_px", str(ROOM_FLOOR_PX)) or 0
+        )
         if max_slack and slack_px >= max_slack:
             return True
         return room >= (section.width_px or 0)
@@ -402,7 +410,9 @@ class _PourSection(_PourState):
         line between a page that ends with air and one that ends with a gap.
         """
         slack_px = self._air_share() * (self.bottom - self.top)
-        max_slack = float(self.style.labels.get("pour.max_trailing_slack_px", "220") or 0)
+        max_slack = float(
+            self.style.labels.get("pour.max_trailing_slack_px", str(ROOM_FLOOR_PX)) or 0
+        )
         if not max_slack or slack_px < max_slack:
             return False
         return self.page.y + self.style.tokens.spacing_px[2] * 2 + head_px <= self.bottom

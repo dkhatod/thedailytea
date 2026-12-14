@@ -545,6 +545,39 @@ column's fill and the widest empty band, and the band target is rule 13 of §15.
 day the edition printed `[r10 completion measures: N]` pages, and its worst internal hole was
 `[r10 completion measures: N]` px.
 
+**The floor, and the rule that asks for the account.** "If none works, the page ends short and
+the edition records why" is a promise a reader cannot check and, until now, no rule checked it.
+The owner's A/B ruling of 14 December is that foot slack alone cannot judge a page: the pane he
+rejected had a *smaller* foot than the one he kept (1 px against 12) and an 83 px hole down one
+column, 46 % more interior air. So the style states the floor, `pour.max_trailing_slack_px` at
+220 px — "a trailing room above it is a gap the reader sees, not air" (§7.5) — and
+`room.unexplained` measures a page **twice** against it: the room at its **foot**
+(`slack_px`) and the tallest **mid-column hole** (`hole_px`), the largest vertical gap in one
+column's ink. A column's ink is the union of the `y` intervals of every box that overlaps it, so
+a row whose pieces stand at different `x` is one band and not a hole, and the 34 px gutter
+between two columns can never be one. The rule names the page, both numbers, the floor and which
+measure it was (`cause`: `foot`, `hole` or `foot+hole`).
+
+An account is one of a closed set of codes the plan already writes: the field a composed
+department closed on (`fit.more_last_page`, `fit.end_field`, `fit.colophon_page`,
+`fit.colophon_sheet`), a room the pour shared (`layout.page_shared`) or a quote that needed a
+page (`layout.fill_needs_a_page`), or a close's own designed air (`page_end.designed_air`,
+`page_end.band_form`, `page_end.band_rationed`). A page that breathes owns its void (`air`
+judges it), the last page's room is the end panel's (`slack.last_page` judges it), and a page
+that reserved a frame the run cannot serve is the run's capability and not the page's
+(`material.picture.absent`, read by picture source identity — never by item, because such a page
+prints the item's body with no frame at all). The floor is narrower than the one-sixth law on
+purpose: `slack` owns the law and `room` owns the floor, so no two rules name one page for one
+number.
+
+*What the rule cannot see:* it reads the plan, never the drawing, so it cannot tell a page that
+ended short because the material ran out from one that ended short because the pour would not
+reflow; both are named, and the fix for a lawful one is a stated account, not a smaller page. It
+also cannot see a gap a page leaves **sideways** — the 1 Dec a4 paper's page 15 sets its second
+story at 168 px inside a 306 px column and leaves a 130 by 750 px strip no height measure finds.
+And it cannot see a room an automated decision made and did not record, which is the case it
+exists to surface.
+
 ### 12.5 Minutes
 
 The edition states its reading time as the sitting. Watching and listening time are

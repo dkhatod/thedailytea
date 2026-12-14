@@ -128,6 +128,11 @@ PRODUCT_RULES: dict[str, str] = {
         "rest in the reading measure. The knob is the style's `quotes_displayed`, so a page that "
         "shows more is a page that disobeyed its own paper."
     ),
+    "room": (
+        "Page kit §7.5 and the style's own `pour.max_trailing_slack_px`: a room past the floor "
+        "is a gap the reader sees, not air, so a page that leaves one owes an account. The pour "
+        "already reads the number; no rule asked it until this one."
+    ),
     "picture_binding": (
         "THE-PAINTING §Reading: a picture prints inside its story's block or not at all. "
         "A desk cell's picture and its own headline must share a group on the page."

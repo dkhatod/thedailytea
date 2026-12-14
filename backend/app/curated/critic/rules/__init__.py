@@ -55,6 +55,8 @@ RULES = {
     "colour": membership.colour,
     "picfill": membership.picfill,
     "slack": space.slack,
+    # Page kit §7.5: a room past the style's floor owes an account, and this rule asks.
+    "room": space.room,
     "balance": space.balance,
     "hole": space.hole,
     "fill": fill.closing_fields,
