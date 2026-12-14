@@ -31,11 +31,15 @@ outlive the prose that produced them:
 
 **What it cannot see.** It cannot prove absence — a reviewer who missed a defect is not evidence
 that there is none. It cannot tell whether a `trustworthy` verdict was earned, only that the
-reviewer signed one on bytes that still exist. And a `crit` row is recorded when the questions are
-printed, before the reviewer writes a word: an unanswered critique sits in the ledger as
-`not yet worth reading` until a human edits it or its expiry passes, and nothing here can force
-that edit. The page critique is the one artefact that can overrule a pixel count, and a row is not
-the looking.
+reviewer signed one on bytes that still exist. **The two questions live in two commands**: `--check`
+proves `subject_sha` exists and `--due` proves it is still current, so a `--check`-only run is green
+on a review of a tree that has moved — ask both, which is what `make verify-docs` does in a review
+lane. A `backfilled` row is bound by its expiry alone (`--due` does not ask whether its subject has
+moved), because its sha names the tree it was reviewed on rather than a claim about today. And a
+`crit` row is recorded when the questions are printed, before the reviewer writes a word: an
+unanswered critique sits in the ledger as `not yet worth reading` until a human edits it or its
+expiry passes, and nothing here can force that edit. The page critique is the one artefact that can
+overrule a pixel count, and a row is not the looking.
 
 Usage:
 
