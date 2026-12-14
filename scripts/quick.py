@@ -211,6 +211,26 @@ def porcelain() -> list[str]:
 # ------------------------------------------------------------------ stage 1: tree shape
 
 
+def exclusion(candidate: Candidate) -> str:
+    """The one line an excluded candidate gets: its measurement, and the fact that excluded it.
+
+    The measurement is printed as a measurement and **never as a comparison it did not win**:
+    `0.30 s > 5 s` was on this page for one revision because the wording assumed every exclusion
+    was a cost exclusion, and an excluded candidate that *cannot answer* (a missing `rg`) is a
+    different fact. A page that justifies a skip with a false inequality is the same defect as a
+    silent skip, one revision later.
+    """
+    over = (
+        f", over the {SHAPE_BUDGET:.0f} s budget"
+        if candidate.seconds >= SHAPE_BUDGET
+        else ", and it is not the budget that excluded it"
+    )
+    return (
+        f"{candidate.name}: excluded ({candidate.seconds:.2f} s at {candidate.where}{over})"
+        f" — {candidate.why}"
+    )
+
+
 def run_candidate(candidate: Candidate, cap: float) -> tuple[bool, float, str]:
     """(green, seconds, output) for one candidate. `cap` is the stage's own remaining budget."""
     argv = (
@@ -230,16 +250,10 @@ def stage_shape(*, base: str, cap: float, discover: bool) -> Stage:
     stage = Stage("shape", STAGE_BUDGET["shape"])
     started = time.perf_counter()
     for candidate in EXCLUDED:
-        stage.skipped.append(
-            f"{candidate.name}: excluded ({candidate.seconds:.2f} s > {SHAPE_BUDGET:.0f} s, "
-            f"measured at {candidate.where}) — {candidate.why}"
-        )
+        stage.skipped.append(exclusion(candidate))
     for candidate in CANDIDATES:
         if not discover and candidate.seconds >= SHAPE_BUDGET:
-            stage.skipped.append(
-                f"{candidate.name}: excluded ({candidate.seconds:.2f} s > {SHAPE_BUDGET:.0f} s, "
-                f"measured at {candidate.where}) — {candidate.why}"
-            )
+            stage.skipped.append(exclusion(candidate))
             continue
         spent = time.perf_counter() - started
         if spent >= cap:

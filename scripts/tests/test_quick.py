@@ -54,6 +54,23 @@ def test_an_excluded_candidate_is_over_the_budget_and_says_why() -> None:
         assert candidate.why, candidate.name
 
 
+def test_an_exclusion_never_claims_a_budget_it_did_not_win() -> None:
+    """`0.30 s > 5 s` was printed for one revision: a skip justified by a false inequality.
+
+    An exclusion is "too slow" or it is "cannot answer here", and the line must say which. The
+    assertion is on the emitted text, not on the code that emits it, because the defect was in the
+    text and every helper read as correct.
+    """
+    for candidate in quick.EXCLUDED:
+        line = quick.exclusion(candidate)
+        if candidate.seconds >= quick.SHAPE_BUDGET:
+            assert f"over the {quick.SHAPE_BUDGET:.0f} s budget" in line, line
+        else:
+            assert "over the" not in line, line
+            assert "not the budget that excluded it" in line, line
+        assert candidate.why in line, line
+
+
 def test_a_red_stage_names_the_candidate_and_its_line() -> None:
     """A red that says only 'shape' costs a lane the walk back through eight nodes."""
     stage = quick.Stage("shape", 20.0)
