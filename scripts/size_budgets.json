@@ -515,7 +515,7 @@
   "backend/app/plugins/errors.py": 26,
   "backend/app/plugins/feedparse.py": 738,
   "backend/app/plugins/feedpicture.py": 72,
-  "backend/app/plugins/fullstory.py": 552,
+  "backend/app/plugins/fullstory.py": 564,
   "backend/app/plugins/host.py": 121,
   "backend/app/plugins/manifest.py": 167,
   "backend/app/plugins/manifest_auth.py": 31,
