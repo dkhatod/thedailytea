@@ -335,7 +335,12 @@ def test_verify_workflow_error_budget_warn_only_step():
     # The final gate reads only the two recorded test/observer rcs and
     # never references the error-budget strict result.
     gate_block = backend[gate_start:]
-    assert 'for rc in "${CI_BACKEND_FAST_RC:-0}" "${CI_BACKEND_SLOW_RC:-0}"' in gate_block
+    # Since 13 Dec the gate reads each rc with `printenv` and refuses a MISSING one, so the
+    # `${VAR:-0}` form this test used to demand is exactly what was removed: `:-0` made a skipped
+    # or renamed step indistinguishable from green. The property is unchanged -- both rcs are
+    # read, nothing else is.
+    assert "CI_BACKEND_FAST_RC" in gate_block and "CI_BACKEND_SLOW_RC" in gate_block
+    assert ":-0}" not in gate_block, "a missing rc must fail the gate, not default to success"
     for leak in ("error-budget", "error_budget", "ERROR_BUDGET", "--strict"):
         assert leak not in gate_block
 

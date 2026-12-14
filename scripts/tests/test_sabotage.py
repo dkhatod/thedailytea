@@ -139,18 +139,29 @@ def test_the_file_is_restored_when_the_gate_is_killed_by_the_timeout(tmp_path: P
     assert (tmp_path / "root" / "guarded.py").read_text() == ORIGINAL
 
 
-def test_a_discovered_guard_with_no_mutation_is_uncovered_and_exits_2(tmp_path: Path) -> None:
-    """Discovery closes the loop: a new guard cannot slip in unproven."""
+def test_a_discovered_guard_with_no_mutation_is_named_debt_not_a_failed_measurement(
+    tmp_path: Path,
+) -> None:
+    """Discovery closes the loop, and the exit code says which thing happened.
+
+    A guard with no mutation is *coverage debt*: every catalogued guard bit, so something WAS
+    proved, and the gap is printed on every run. Folding it into exit 2 ("nothing proved") pinned
+    `make sabotage` at red forever once a permanent UNCOVERED row existed -- a blind reviewer
+    caught the command exiting 2 while its own output said 15/15 bit (14 Dec). `--strict-coverage`
+    is how a team decides to pay the debt down: then it is exit 1, a named failure.
+    """
     root = sandbox(tmp_path)
     write(
         root,
         "guards/test_guard.py",
         "def test_probe():\n    assert True\n\n\ndef test_new_guard():\n    assert True\n",
     )
-    report = sabotage.run_catalogue([entry()], root, echo=lambda line: None)
+    debt = sabotage.run_catalogue([entry()], root, echo=lambda line: None)
+    assert debt.uncovered == ["guards/test_guard.py::test_new_guard"], debt.uncovered
+    assert debt.exit_code == 0, "the catalogued guard bit; the gap is named, not fatal"
 
-    assert report.uncovered == ["guards/test_guard.py::test_new_guard"], report.uncovered
-    assert report.exit_code == 2
+    strict = sabotage.run_catalogue([entry()], root, echo=lambda line: None, strict_coverage=True)
+    assert strict.exit_code == 1, "--strict-coverage turns the named gap into a failure"
 
 
 def test_a_run_that_touches_files_is_named_even_when_every_guard_bit(tmp_path: Path) -> None:

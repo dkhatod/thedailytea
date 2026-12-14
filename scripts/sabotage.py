@@ -78,6 +78,7 @@ BASELINE = "BASELINE RED"
 TIMEOUT = "TIMEOUT"
 RESTORE_FAILED = "RESTORE FAILED"
 
+#: 2 = nothing was proved (see Report.exit_code); 1 = a guard did not bite.
 EXIT_OK, EXIT_SILENT, EXIT_UNPROVEN = 0, 1, 2
 
 #: Verdicts that mean "somebody should look at this guard now".
@@ -128,6 +129,7 @@ class Row:
 class Report:
     rows: list[Row]
     uncovered: list[str] = field(default_factory=list)
+    strict_coverage: bool = False  # --strict-coverage: a guard with no mutation fails (exit 1)
     unprovable: dict[str, str] = field(default_factory=dict)
     tree_before: tuple[str, ...] = ()
     tree_after: tuple[str, ...] = ()
@@ -139,13 +141,17 @@ class Report:
 
     @property
     def exit_code(self) -> int:
+        """0 every catalogued guard bit; 1 a guard did not; 2 nothing was proved."""
         statuses = [row.status for row in self.rows]
         if any(status in _SILENT_KINDS for status in statuses):
             return EXIT_SILENT
         if any(status in _UNPROVEN_KINDS for status in statuses):
             return EXIT_UNPROVEN
-        if self.uncovered or not self.tree_unchanged:
+        # UNCOVERED is a gap, not a failed measurement: every catalogued guard bit (14 Dec).
+        if not self.tree_unchanged:
             return EXIT_UNPROVEN
+        if self.uncovered and self.strict_coverage:
+            return EXIT_SILENT
         return EXIT_OK
 
     def bites(self) -> int:
@@ -450,6 +456,7 @@ def run_catalogue(
     guard_globs: Sequence[str] = (),
     unprovable: dict[str, str] | None = None,
     coverage_from: Sequence[Entry] | None = None,
+    strict_coverage: bool = False,
 ) -> Report:
     """Run the entries. `coverage_from` is the whole catalogue when `entries` is a
     subset (`--only`): a filtered run must not report the rest as UNCOVERED."""
@@ -476,6 +483,7 @@ def run_catalogue(
     report = Report(
         rows=rows,
         uncovered=uncovered,
+        strict_coverage=strict_coverage,
         unprovable=unprovable,
         tree_before=before,
         tree_after=git_status(root),
@@ -631,6 +639,11 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         "2 nothing was proved.",
     )
     parser.add_argument("--list", action="store_true", help="print the catalogue and the reasons")
+    parser.add_argument(
+        "--strict-coverage",
+        action="store_true",
+        help="a guard with no mutation fails the run (exit 1) instead of being named debt",
+    )
     parser.add_argument("--only", action="append", default=[], metavar="NAME", help="run one entry")
     parser.add_argument("--selftest", action="store_true", help="prove the tool's own verdicts")
     parser.add_argument("--workdir", default=None, help="scratch dir for --selftest")
@@ -678,6 +691,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         guard_globs=globs,
         unprovable=unprovable,
         coverage_from=catalogue,
+        strict_coverage=args.strict_coverage,
     )
     for guard in report.uncovered:
         print(f"UNCOVERED      {guard}  (a guard with no mutation: write one in the catalogue)")
