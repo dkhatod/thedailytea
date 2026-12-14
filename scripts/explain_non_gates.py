@@ -35,6 +35,22 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 # arrive from the census or from a red somebody blamed on the wrong thing.
 NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="claims",
+        does=(
+            "lists the open predictions soonest-expiry first; `--score` is the calibration (hit "
+            "rate + Brier per lane), `--judge` appends an outcome as a new row, `--check`"
+            " refuses a "
+            "claim with no falsifier, no expiry or a `written` later than its own commit"
+        ),
+        because=(
+            "a register, not a verdict on the tree: exit 1 from `--expired` or `--check` says a "
+            "prediction nobody measured, and the answer is the ledger (`claims.jsonl`) and the "
+            "number in it - no CI workflow and no `verify-*` gate runs it, so a green here would"
+            " be "
+            "claiming a review nobody did"
+        ),
+    ),
+    NonGate(
         target="upkeep",
         does=(
             "ranks every module by risk = churn/10 x lines/ceiling x (1 + fan-in/10) x contact, "

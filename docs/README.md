@@ -26,6 +26,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Judge whether a test is worth keeping | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 names each lake table the cost comes from |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
 | Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |
+| Score a prediction instead of asserting it | [Claims: register, then get scored](claims.md) | `make claims ARGS=--score` — Brier per lane, and the retro-fit guard |
 
 ## Read in this order
 

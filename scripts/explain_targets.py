@@ -97,6 +97,18 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance(
+        "claims",
+        "claims.jsonl",
+        0,
+        "manual",
+        declared="the register's only reader in code is the tool that writes it (`--check` "
+        "compares the file with itself, `--score` with the commits its rows name); the readers "
+        "that matter are a lane at its close (changelog 19 quotes `--score --lane`) and the "
+        "manager, "
+        "which are not code - so the row is manual with 0 and shows in the deletion queue until a "
+        "gate reads it",
+    ),
     Provenance("cost", "none", 2, "ci:nightly.yml"),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
     Provenance("defect-replay", "none", 0, "manual"),
