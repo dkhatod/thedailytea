@@ -2,12 +2,15 @@
 
     make explain                          # one line per gate: proves, cost, when it runs
     make explain ARGS=<gate-or-rule-id>   # what it prevents, the causes, the fix, the command
-    make explain ARGS="--from-log <path>"  # only the rules a saved pytest/gate log contains
-    make explain ARGS=--list              # machine-readable: id<TAB>kind, sorted
+    make explain ARGS="--from-log <path>"  # every rule and code a saved pytest/gate log contains
+    make explain ARGS=--list              # machine-readable: id<TAB>kind|rule, sorted
 
 (make eats a bare `--flag` or an unknown word before the recipe sees it, so an
 argument goes through ARGS - the same shape `make reel ARGS=...` uses. The script
 takes the flags directly: `uv run python scripts/explain.py --list`.)
+
+A name is resolved as the exact id, then by each word in it, so `ruff F401` and
+`observe run` reach the id lists instead of dying in argparse.
 
 The facts - every gate, every log signature, every classification of a CI step -
 live in `scripts/explain_gates.py`. This module only reads them, so there is no
@@ -18,7 +21,8 @@ once defeated a line regex and made a red tree read as clean (commit 9e4ea688),
 and the stripper that fix produced is reused here rather than written again.
 
 Exit codes: 0 explained; 1 a log with no known signature (it says so rather than
-staying silent); 2 an id this catalogue does not know.
+staying silent); 2 an id this catalogue does not know. `2` means two other things
+in this repo - `make explain` prints all three meanings.
 """
 
 from __future__ import annotations
@@ -35,13 +39,28 @@ from static_delta import ANSI  # pyrefly: ignore[missing-import]
 
 
 @dataclass(frozen=True)
+class Found:
+    """One distinct code (or file, or line) a rule matched, and how many times."""
+
+    label: str
+    count: int
+
+
+@dataclass(frozen=True)
 class Hit:
-    """One rule a saved log contained, and the line that proves it."""
+    """One rule a saved log contained, every code it matched, and how many times."""
 
     rule: str
     gate: str
     rank: int
-    evidence: str
+    count: int  # matching lines
+    found: tuple[Found, ...]  # distinct codes/files, first appearance first
+    unit: str  # what one distinct match is: "code", "file", "line"
+
+
+# Distinct codes printed per rule before `... and N more`; the count is always stated
+# and `--all` prints the rest. One code per rule was the bug that prompted the column.
+SHOWN = 8
 
 
 def strip_escapes(text: str) -> str:
@@ -49,24 +68,34 @@ def strip_escapes(text: str) -> str:
     return ANSI.sub("", text)
 
 
+def _line_at(clean: str, lines: list[str], match: re.Match[str]) -> str:
+    r"""The line a match starts on: `^\s*FAIL` starts on a blank line before the FAIL."""
+    content = match.start() + len(match.group(0)) - len(match.group(0).lstrip())
+    return lines[clean.count("\n", 0, content)]
+
+
 def scan_log(text: str) -> list[Hit]:
-    """The rules this log contains, worst first, one hit per rule."""
+    """The rules this log contains, worst first, every code of each grouped and counted."""
     clean = strip_escapes(text)
     lines = clean.splitlines()
     hits: list[Hit] = []
     for signature in explain_gates.SIGNATURES:
-        match = re.search(signature.pattern, clean)
-        if match is None:
+        matches = list(re.finditer(signature.pattern, clean))
+        if not matches:
             continue
-        # After the leading whitespace: `^\s*FAIL` starts on a blank line before the FAIL.
-        content = match.start() + len(match.group(0)) - len(match.group(0).lstrip())
-        line_number = clean.count("\n", 0, content)
+        counts: dict[str, int] = {}
+        for match in matches:
+            # A named `code` group is the durable label; otherwise the line itself is.
+            label = match.groupdict().get("code") or _line_at(clean, lines, match).strip()
+            counts[label] = counts.get(label, 0) + 1
         hits.append(
             Hit(
                 rule=signature.id,
                 gate=signature.gate,
                 rank=signature.rank,
-                evidence=lines[line_number].strip(),
+                count=len(matches),
+                found=tuple(Found(label, count) for label, count in counts.items()),
+                unit=signature.unit,
             )
         )
     return sorted(hits, key=lambda hit: hit.rank)
@@ -102,14 +131,43 @@ def _signature(rule_id: str) -> explain_gates.Signature | None:
     return None
 
 
+def resolve(query: str) -> explain_gates.Gate | explain_gates.Signature | None:
+    """The exact id, else the first single word of it that is one: `observe run` -> observe."""
+    for word in [query, *query.split()]:
+        found = _gate(word) or _signature(word)
+        if found is not None:
+            return found
+    return None
+
+
 def _wrapped(prefix: str, text: str) -> list[str]:
     """One labelled field, wrapped to 88 columns with the label indented to match."""
     return textwrap.wrap(text, width=88, initial_indent=prefix, subsequent_indent=" " * len(prefix))
 
 
+def render_exits(
+    exits: tuple[tuple[str, str], ...], prefix: str = "  ", mark: str = " "
+) -> list[str]:
+    """(code, meaning) rows, aligned: the answer when one number means several things.
+
+    `mark` keeps a comment block's `#` on a wrapped line, so the block stays one block.
+    """
+    width = max((len(code) for code, _ in exits), default=0)
+    lines: list[str] = []
+    for code, meaning in exits:
+        field = f"{prefix}{code:<{width}}  "
+        pad = mark + " " * (len(field) - len(mark))
+        lines += textwrap.wrap(meaning, width=88, initial_indent=field, subsequent_indent=pad)
+    return lines
+
+
 def render_gate(gate: explain_gates.Gate) -> str:
     """The full answer for one gate: what it prevents, what fools you, the fix, the command."""
     lines = [f"{gate.id} ({gate.kind})", ""]
+    if gate.exits:
+        lines.append("exit codes:")
+        lines += render_exits(gate.exits)
+        lines.append("")
     lines += _wrapped("what a green run proves: ", gate.proves)
     lines += _wrapped("when it runs: ", gate.when)
     lines += _wrapped("roughly its cost: ", gate.cost)
@@ -126,17 +184,20 @@ def render_map() -> str:
     titles = {
         "make": "# make targets: the gates you can run yourself",
         "ci": "# CI-only steps: no local target, the command is in `make explain ARGS=<id>`",
+        "tool": "# the tool the gates run through: no target of its own, and 2 is not just 'red'",
         "prep": "# prerequisites: they prepare a gate rather than judge the product",
         "other": "# gates of a kind this renderer did not expect",
     }
     lines = [
         "# what each gate proves, roughly what it costs, and when it runs",
         "# `make explain ARGS=<id>`: the failure it prevents, the false causes, the fix",
-        '# `make explain ARGS="--from-log <path>"`: only the rules a saved log contains',
-        "# `make explain ARGS=--list`: id<TAB>kind, sorted, for another tool to key on",
+        '# `make explain ARGS="--from-log <path>"`: every rule, code and count a saved log has',
+        "# `make explain ARGS=--list`: id<TAB>kind (or id<TAB>rule), sorted, for another tool",
+        "# exit codes, because 2 means three different things in this repository:",
+        *render_exits(explain_gates.EXIT_CODES, prefix="#   ", mark="#"),
         "",
     ]
-    known = ("make", "ci", "prep")
+    known = ("make", "ci", "tool", "prep")
     for kind in (*known, "other"):
         group = [
             gate
@@ -160,10 +221,10 @@ def render_map() -> str:
 
 
 def render_listing() -> str:
-    """`id<TAB>kind` per gate, sorted: the shape another agent can key on."""
-    return "\n".join(
-        f"{gate.id}\t{gate.kind}" for gate in sorted(explain_gates.GATES, key=lambda gate: gate.id)
-    )
+    """`id<TAB>kind` per gate and `id<TAB>rule` per log rule, sorted: what to key on."""
+    rows = [(gate.id, gate.kind) for gate in explain_gates.GATES]
+    rows += [(signature.id, "rule") for signature in explain_gates.SIGNATURES]
+    return "\n".join(f"{name}\t{kind}" for name, kind in sorted(rows))
 
 
 def render_unknown_id(name: str) -> str:
@@ -180,8 +241,8 @@ def render_unknown_id(name: str) -> str:
     )
 
 
-def render_from_log(path: str, hits: list[Hit]) -> str:
-    """Only the rules this log contains, worst first, each with its gate's full answer."""
+def render_from_log(path: str, hits: list[Hit], show_all: bool = False) -> str:
+    """Every rule this log contains, worst first, every code counted, then its gate's answer."""
     if not hits:
         return "\n".join(
             [
@@ -199,8 +260,18 @@ def render_from_log(path: str, hits: list[Hit]) -> str:
         )
     blocks: list[str] = []
     for hit in hits:
+        matches = "1 match" if hit.count == 1 else f"{hit.count} matches"
+        if hit.unit == "line":
+            distinct = ""
+        else:
+            unit = hit.unit if len(hit.found) == 1 else f"{hit.unit}s"
+            distinct = f" ({len(hit.found)} distinct {unit})"
+        blocks.append(f"# {hit.rule} ({hit.gate}) in {path}: {matches}{distinct}")
+        shown = hit.found if show_all else hit.found[:SHOWN]
+        blocks += [f"  {code.label}  x{code.count}" for code in shown]
+        if len(shown) < len(hit.found):
+            blocks.append(f"  ... and {len(hit.found) - len(shown)} more (--all prints them)")
         gate = _gate(hit.gate)
-        blocks.append(f"# {hit.rule} in {path}: {hit.evidence}")
         blocks.append(render_gate(gate) if gate else f"{hit.gate}: no entry in explain_gates.py")
         blocks.append("")
     return "\n".join(blocks)
@@ -226,8 +297,14 @@ def main(argv: list[str] | None = None) -> int:
         description="What a red gate is for, what fools you, and the smallest honest fix.",
     )
     parser.add_argument("name", nargs="?", help="a gate id or a log-rule id")
-    parser.add_argument("--list", action="store_true", help="id<TAB>kind per gate, sorted")
+    parser.add_argument(
+        "more",
+        nargs="*",
+        help="extra words: `ruff F401` reaches the id lists instead of dying in argparse",
+    )
+    parser.add_argument("--list", action="store_true", help="id<TAB>kind|rule, sorted")
     parser.add_argument("--from-log", metavar="PATH", help="read a saved log ('-' for stdin)")
+    parser.add_argument("--all", action="store_true", help="--from-log: every code, not 8 per rule")
     args = parser.parse_args(argv)
 
     if args.list:
@@ -235,24 +312,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.from_log is not None:
         hits = scan_log(_read_log(args.from_log))
-        _write(render_from_log(args.from_log, hits))
+        _write(render_from_log(args.from_log, hits, show_all=args.all))
         return 0 if hits else 1
     if args.name is None:
         _write(render_map())
         return 0
 
-    gate = _gate(args.name)
-    if gate is not None:
-        _write(render_gate(gate))
+    query = " ".join([args.name, *args.more])
+    found = resolve(query)
+    if found is None:
+        _write(render_unknown_id(query))
+        return 2
+    if found.id != query:
+        _write(f"# no id named {query!r}; showing {found.id!r}")
+    if isinstance(found, explain_gates.Gate):
+        _write(render_gate(found))
         return 0
-    signature = _signature(args.name)
-    if signature is not None:
-        found = _gate(signature.gate)
-        header = f"# rule {signature.id}: {signature.proves}\n# it belongs to the gate below\n"
-        _write(header + (render_gate(found) if found else signature.gate))
-        return 0
-    _write(render_unknown_id(args.name))
-    return 2
+    gate = _gate(found.gate)
+    header = f"# rule {found.id}: {found.proves}\n# it belongs to the gate below\n"
+    _write(header + (render_gate(gate) if gate else found.gate))
+    return 0
 
 
 if __name__ == "__main__":

@@ -119,7 +119,12 @@ def test_the_map_gives_one_line_per_gate_with_its_proof_cost_and_trigger() -> No
         [sys.executable, str(EXPLAIN), "--list"], capture_output=True, text=True, check=False
     )
     assert listed.returncode == 0, listed.stderr
-    ids = [line.split("\t")[0] for line in listed.stdout.splitlines() if line.strip()]
+    rows_listed = [line.split("\t") for line in listed.stdout.splitlines() if line.strip()]
+    # `--list` now carries two kinds: gate ids and log-rule ids. The map is one row per GATE,
+    # so the gate half must still be a subset of it - and every rule id it names must be
+    # findable in the map text (owned by its gate), or a tool is listing an id nobody explains.
+    ids = {row[0] for row in rows_listed if row[1] != "rule"}
+    rules = {row[0] for row in rows_listed if row[1] == "rule"}
 
     mapped = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
         [sys.executable, str(EXPLAIN)], capture_output=True, text=True, check=False
@@ -130,7 +135,9 @@ def test_the_map_gives_one_line_per_gate_with_its_proof_cost_and_trigger() -> No
         for line in mapped.stdout.splitlines()
         if not line.startswith((" ", "#")) and "\t" in line
     }
-    assert set(ids) <= set(rows), f"gates missing from the map: {sorted(set(ids) - set(rows))}"
+    assert ids <= set(rows), f"gates missing from the map: {sorted(ids - set(rows))}"
+    unseen = sorted(rule for rule in rules if rule not in mapped.stdout)
+    assert not unseen, f"log rules `--list` names that no gate row mentions: {unseen}"
     thin = [
         name for name, cells in rows.items() if len(cells) < 3 or not all(c.strip() for c in cells)
     ]
@@ -293,6 +300,66 @@ def test_a_rule_id_explains_its_gate_and_its_fix() -> None:
     assert "smallest honest fix" in told.stdout.lower()
 
 
+# The cold-start witness, rebuilt: a saved ruff log with three codes of one rule plus a
+# type error. Before the fix this printed the F401 block and silently dropped RUF100,
+# F541 and the rule below it - a reader fixed one lint, the gate stayed red, and the
+# tool had said the log was triaged.
+MANY_CODES_LOG = "\n".join(
+    [f"F401 [*] `mod{i}` imported but unused" for i in range(21)]
+    + ["RUF100 [*] Unused `noqa` directive (unused: `F401`)"] * 2
+    + ["F541 [*] f-string without any placeholders"]
+    + ["ERROR Cannot use `Engine` as a context manager [bad-context-manager]"]
+    + ["   --> backend/tests/db_server.py:158:10"]
+)
+
+
+def test_a_log_with_several_codes_of_one_rule_prints_every_code_and_its_count(
+    tmp_path: Path,
+) -> None:
+    """A confident partial answer is the worst shape: the log said 24 things, this said one."""
+    log = tmp_path / "witness.log"
+    log.write_text(MANY_CODES_LOG)
+    read = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "--from-log", str(log)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert read.returncode == 0, read.stderr
+    out = read.stdout
+    lines = [line.strip() for line in out.splitlines()]
+    for code in ("F401  x21", "RUF100  x2", "F541  x1"):
+        assert code in lines, f"{code} was in the log and never reached the reader: {lines[:9]}"
+    assert "24 matches" in out, out[:300]
+    assert "3 distinct codes" in out, out[:300]
+    assert "pyrefly-error" in out, "the second rule in the log was dropped"
+    assert out.index("F401") < out.index("pyrefly-error"), "worst rule first"
+
+
+def test_a_noisy_rule_states_the_count_it_did_not_print(tmp_path: Path) -> None:
+    """`and N more` is allowed; silence is not. --all prints the rest."""
+    log = tmp_path / "wide.log"
+    log.write_text("\n".join(f"F4{i:02d} [*] rule {i} fired" for i in range(12)))
+    capped = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "--from-log", str(log)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert capped.returncode == 0, capped.stderr
+    assert "12 distinct codes" in capped.stdout, capped.stdout[:300]
+    assert "and 4 more" in capped.stdout, capped.stdout[:600]
+    assert "F411" not in capped.stdout
+    whole = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "--from-log", str(log), "--all"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert whole.returncode == 0, whole.stderr
+    assert "F411" in whole.stdout and "and 4 more" not in whole.stdout
+
+
 # --- 5. one owner per fact ---------------------------------------------------------------------
 
 
@@ -314,6 +381,21 @@ def test_the_map_renders_the_data_and_not_a_second_copy_of_it(monkeypatch) -> No
     assert "dataless-proof" in explain.render_map()
 
 
+def test_the_listing_names_the_log_rules_too_so_a_tool_can_key_on_them() -> None:
+    """`--list` is the machine door: an id a tool cannot list is an id it cannot name."""
+    listed = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "--list"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert listed.returncode == 0, listed.stderr
+    rows = [tuple(line.split("\t")) for line in listed.stdout.splitlines() if line.strip()]
+    assert ("pytest-failed", "rule") in rows, rows[:3]
+    assert ("ruff-error", "rule") in rows
+    assert {row[0] for row in rows} == set(explain.explained_ids())
+
+
 def test_the_listing_is_machine_checkable_and_stable() -> None:
     """`--list` must be parseable by another agent: `id<TAB>kind`, sorted, exit 0."""
     listed = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
@@ -329,3 +411,58 @@ def test_the_listing_is_machine_checkable_and_stable() -> None:
     ids = [row[0] for row in rows]
     assert ids == sorted(ids)
     assert json.dumps(ids)  # every id is a plain string another tool can key on
+
+
+# --- 6. the observer's row, and a two-word id --------------------------------------------------
+
+
+def test_the_observer_lane_has_a_row_and_states_what_its_exit_codes_mean() -> None:
+    """The cold-start trial asked `make explain ARGS=observe` and got "unknown id".
+
+    The answer - red iff a test failed, rc=2 when the tests passed but the observation is
+    not evidence - existed as one clause under a *frontend* heading of
+    docs/testing-visibility.md, which is not where a newcomer looks for a gate.
+    """
+    for name in ("observe", "test-visible"):
+        told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+            [sys.executable, str(EXPLAIN), name], capture_output=True, text=True, check=False
+        )
+        assert told.returncode == 0, told.stdout + told.stderr
+        assert "exit codes" in told.stdout, told.stdout
+        assert "untrustworthy" in told.stdout, told.stdout
+
+
+def test_the_map_names_what_rc_two_means_in_each_place_it_means_it() -> None:
+    """Three different meanings of 2 in one repo; a reader who assumes one mis-reads two."""
+    out = explain.render_map()
+    assert "flake-test" in out, out[:400]
+    assert "untrustworthy" in out
+    assert "unknown" in out
+
+
+def test_two_words_reach_the_helpful_id_message_instead_of_argparse_dying() -> None:
+    """The cold-start witness: `make explain ARGS="ruff F401"` exited 2 from argparse.
+
+    The answer - the id lists, and that F401 is a code and not an id - never printed at all.
+    """
+    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "ruff", "F401"], capture_output=True, text=True, check=False
+    )
+    assert told.returncode == 2, told.stdout
+    assert told.stderr == "", told.stderr
+    assert "no gate or rule id" in told.stdout
+    assert "ruff F401" in told.stdout
+    assert "pytest-failed" in told.stdout, "the unknown-id message must teach the log-rule ids"
+
+
+def test_two_words_that_contain_a_known_id_explain_that_id() -> None:
+    """`observe run` is the spelling a reader types; the row must be reachable by it."""
+    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+        [sys.executable, str(EXPLAIN), "observe", "run"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert told.returncode == 0, told.stdout + told.stderr
+    assert "showing 'observe'" in told.stdout, told.stdout[:200]
+    assert "exit codes" in told.stdout

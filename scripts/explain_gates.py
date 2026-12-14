@@ -48,6 +48,8 @@ class Gate:
     causes: tuple[str, ...]  # common false causes: what usually fools you
     fix: str  # the smallest honest fix
     reproduce: str  # the exact command that shows the red locally
+    # (code, what it means) only where the rc is overloaded; empty for plain red/green.
+    exits: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,8 +59,9 @@ class Signature:
     id: str  # rule id, what `make explain <id>` accepts
     gate: str  # the gate the signature belongs to
     rank: int  # 1 = worst; scan_log() prints lower ranks first
-    pattern: str  # regex over the escape-stripped log
+    pattern: str  # regex over the escape-stripped log; a `code` group names one match
     proves: str  # one line for the --from-log output
+    unit: str = "line"  # what one distinct match is called when the log names it
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,19 @@ class StepRule:
     result: str  # a gate id, or SETUP
     reason: str  # why it is that gate, or why it is only setup
 
+
+# The exit contract of every gate that runs through the observer (run_core.py: child 0 +
+# green verdict -> 0; child 0 + any other verdict -> 2; otherwise the child's own code).
+# One owner: `observe`, `test-visible`, `verify-fast` and `verify-full` all cite this.
+OBSERVED_EXITS: tuple[tuple[str, str], ...] = (
+    ("0", "nothing failed, and the observation is trustworthy"),
+    ("1", "a test failed (the runner's own exit code, preserved)"),
+    (
+        "2",
+        "no evidence: the child passed but the observation is untrustworthy, or the "
+        "observer could not measure - read it as no evidence, never as a pass",
+    ),
+)
 
 GATES: tuple[Gate, ...] = (
     Gate(
@@ -90,6 +106,7 @@ GATES: tuple[Gate, ...] = (
         ),
         fix="`make verify-static-changed` first (seconds), then the one red file with -x -q",
         reproduce="make verify-fast",
+        exits=OBSERVED_EXITS,
     ),
     Gate(
         id="verify-full",
@@ -110,6 +127,7 @@ GATES: tuple[Gate, ...] = (
         ),
         fix="rerun the red's own file under the same marker before believing it is new",
         reproduce="make verify-full",
+        exits=OBSERVED_EXITS,
     ),
     Gate(
         id="verify-static",
@@ -497,6 +515,80 @@ GATES: tuple[Gate, ...] = (
         fix="read the job's Stack logs step, then run the smoke script on a booted stack",
         reproduce="./scripts/docker-smoke.sh",
     ),
+    Gate(
+        id="test-visible",
+        kind="make",
+        proves=(
+            "the verify-fast pytest command ran through the observer, and the recorded run "
+            "says the same thing the exit code does"
+        ),
+        cost="verify-fast's pytest cost plus a few seconds of observer bookkeeping",
+        when="opt-in and non-gating: when you want evidence from a run, not a verdict",
+        sha="41ff7e38",
+        prevents=(
+            "an observed run a reader could not tell from a verdict: the lane keeps the "
+            "child's exit code, so 2 is the observer's 'no evidence', never a pass"
+        ),
+        causes=(
+            "rc 2 read as 'the tests passed': it means they passed and the observation is "
+            "not evidence",
+            "TDT_VISIBILITY_HOME pointed elsewhere, so the run landed in a lake nobody reads",
+            "a killed or timed-out child: that run is unknown, not green",
+        ),
+        fix=(
+            "read the run, not the log: `uv run python harness/bin/observe show current` "
+            "names the verdict and the counts; fix the red it names, then re-run"
+        ),
+        reproduce="make test-visible",
+        exits=OBSERVED_EXITS,
+    ),
+    Gate(
+        id="observe",
+        kind="tool",
+        proves=(
+            "one run of a command is recorded - manifest, summary, events, native report - "
+            "and its exit code is its verdict"
+        ),
+        cost="a few seconds on top of the wrapped command",
+        when="every `make verify-fast`, `make test-visible` and CI suite run goes through it",
+        sha="4975fe0a",
+        prevents=(
+            "a green suite that read as unknown rc=2 five different ways - the [server] "
+            "project prefix, it.each templates, JSON-escaped titles, a trailing %s and "
+            "collapsed titles - so a trustworthy run looked untrustworthy"
+        ),
+        causes=(
+            "rc 2 assumed to mean one thing: it means three here, and `make explain` lists them",
+            "the child's nonzero rc read as 'the run failed to record' - both can happen at once",
+            "`observe show` with no CURRENT run: no observed run yet in this home, not a bug",
+        ),
+        fix=(
+            "trust the pair, not the number: `observe show <run>` prints verdict and counts; "
+            "rc 2 means no evidence, so re-run before you report green or red"
+        ),
+        reproduce="make test-visible, then: uv run python harness/bin/observe show current",
+        exits=(
+            *OBSERVED_EXITS,
+            (
+                "other",
+                "the child's own exit code, preserved - pytest 5 = no tests collected; a "
+                "child's own 2 (interrupted) lands on the observer's 2",
+            ),
+        ),
+    ),
+)
+
+# Exit codes a reader meets here. `2` means three different things in this repository,
+# so a reader who assumes one meaning mis-reads the other two; the cold-start trial that
+# prompted these rows met all three and this tool stated none of them.
+EXIT_CODES: tuple[tuple[str, str], ...] = (
+    ("make explain", "0 explained; 1 a saved log with no known signature; 2 the id is unknown"),
+    (
+        "observe run",
+        "0 green; 1 a test failed; 2 the tests passed but the observation is untrustworthy - "
+        "read it as no evidence; other child codes pass through (`make explain ARGS=observe`)",
+    ),
+    ("make flake-test", "2 the sweep measured nothing, which is not a pass"),
 )
 
 
@@ -509,8 +601,9 @@ SIGNATURES: tuple[Signature, ...] = (
         id="ruff-error",
         gate="verify-static",
         rank=1,
-        pattern=r"(?m)^[A-Z]{1,4}\d{3,5}\b",
+        pattern=r"(?m)^(?P<code>[A-Z]{1,4}\d{3,5})\b",
         proves="a ruff rule fired; the code starts the line once colour is stripped",
+        unit="code",
     ),
     Signature(
         id="ruff-format",
@@ -523,36 +616,44 @@ SIGNATURES: tuple[Signature, ...] = (
         id="pyrefly-error",
         gate="verify-static",
         rank=3,
-        pattern=r"(?m)^(?:ERROR|WARNING) .*\[[a-z][a-z0-9-]+\]",
+        pattern=r"(?m)^(?:ERROR|WARNING) .*\[(?P<code>[a-z][a-z0-9-]+)\]",
         proves="pyrefly named a type error, with its rule in brackets",
+        unit="rule",
     ),
     Signature(
         id="vulture-dead-code",
         gate="verify-static",
         rank=4,
-        pattern=r"(?m)^\S+\.py:\d+: unused (?:function|variable|import|parameter|class|method) ",
+        pattern=(
+            r"(?m)^(?P<code>\S+\.py:\d+): unused "
+            r"(?:function|variable|import|parameter|class|method) "
+        ),
         proves="vulture at 100% found code no path can reach",
+        unit="location",
     ),
     Signature(
         id="size-budget",
         gate="check-sizes",
         rank=5,
-        pattern=r"(?m)^size: \S+\.py: \d+ lines, ",
+        pattern=r"(?m)^size: (?P<code>\S+\.py): \d+ lines, ",
         proves="a file is over its recorded line budget",
+        unit="file",
     ),
     Signature(
         id="pytest-failed",
         gate="verify-fast",
         rank=6,
-        pattern=r"(?m)^FAILED \S+\.py",
+        pattern=r"(?m)^FAILED (?P<code>\S+\.py)",
         proves="pytest's short summary named a failing test",
+        unit="file",
     ),
     Signature(
         id="vitest-failed",
         gate="verify-full",
         rank=7,
-        pattern=r"(?m)^\s*FAIL\s+(?:\|[a-z]+\|\s+)?\S+\.test\.ts",
+        pattern=r"(?m)^\s*FAIL\s+(?:\|[a-z]+\|\s+)?(?P<code>\S+\.test\.ts)",
         proves="vitest named a failing test file",
+        unit="file",
     ),
 )
 

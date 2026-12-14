@@ -15,7 +15,7 @@ make visibility-report REPORT=slow         # = $OBS report slow
 2. Reports/`sql`/`affected`/`digest`/`brief` only read the DuckDB lake beside the run dirs (§11). None runs a test.
 3. Before the first ingest there is no lake file: reports and `sql` print `no lake data yet`, exit 0 — "no evidence", not "zero failures". One observed run or `$OBS ingest` creates it.
 4. **No `--help` anywhere:** empty argv, `--help`, `-h`, bogus subcommands, bad flags all print USAGE to stderr, exit 2. This page is the help.
-5. **A `run`'s exit code is its verdict:** red iff a test failed, and `2` when the tests passed but observation is untrustworthy (§10b) — read `2` as no evidence, never as a pass. A *usage* error also exits 2, but it prints USAGE and records no run.
+5. **A `run`'s exit code is its verdict:** red iff a test failed, and `2` when the tests passed but observation is untrustworthy (§10b) — read `2` as no evidence, never as a pass. A *usage* error also exits 2, but it prints USAGE and records no run. `make explain ARGS=observe` prints these three codes beside the other two meanings of `2` in this repo.
 
 ## First evidence on a fresh checkout (verified)
 
@@ -197,12 +197,12 @@ make verify-static FILES="a.py b.py"          # scoped by hand
 When the red is already saved as a log, read it instead of rerunning it:
 
 ```sh
-make explain ARGS="--from-log <saved.log>"   # only the gates that log's lines belong to
+make explain ARGS="--from-log <saved.log>"   # every rule and code it contains, with counts
 make explain                                              # every gate: what it proves, cost, when
-make explain ARGS=--list                                  # id<TAB>kind, for another tool
+make explain ARGS=--list                                  # id<TAB>kind or id<TAB>rule
 ```
 
-The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each cited gate then prints the failure it prevents, the false causes, the smallest honest fix and the command that reproduces it locally.
+The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each rule it does know prints every distinct code or file it matched with its count (`--all` prints past the first 8), worst rule first, then that gate's failure, false causes, smallest honest fix and the command that reproduces it locally.
 
 ## 5. Env-gated tests
 
