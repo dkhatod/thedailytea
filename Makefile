@@ -598,6 +598,21 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
+# --- The premise index (`evidence/facts.jsonl`) ---
+# 28 of 30 lanes recorded a false brief premise and 44 of 55 were mechanical (22 a path that was
+# not there, 13 a number that moved, 7 a `make` target that does not exist). Each is answerable by
+# ONE command before the lane starts, so the index is generated from the tree and checked against
+# it, never written by hand: a premise that stops being true is a red row naming itself rather
+# than a paragraph nobody rechecks. A brief pastes one line (`make fact ID=...`) instead of the
+# paragraph it used to write -- 54 267 B read vs 273 B routed for the run-dir question, 199x.
+FACT ?=
+.PHONY: facts fact
+facts:
+	uv run python scripts/facts.py $(ARGS)
+fact:
+	@test "$(origin FACT)" = "command line" || { echo 'usage: make fact ID=<fact-id>   # ids: cut -d\\" -f4 evidence/facts.jsonl'; exit 2; }
+	@uv run python scripts/facts.py --id "$(FACT)"
+
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 # from, who reads it, who asserts it, what breaks if it changes and what gate the change hits.

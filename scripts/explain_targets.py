@@ -380,6 +380,23 @@ NON_GATES: tuple[NonGate, ...] = (
         because="it prints a path and judges nothing: exit 2 is a usage question about REL",
     ),
     NonGate(
+        target="fact",
+        does="prints one `evidence/facts.jsonl` row - claim, source, and the command that proves it",
+        because=(
+            "a reader for a brief to paste from, not a measurement: exit 1 is 'no such id', and "
+            "the verdict on the tree belongs to `make facts ARGS=--check`"
+        ),
+    ),
+    NonGate(
+        target="facts",
+        does="regenerates evidence/facts.jsonl from the tree, or re-runs every row's verify",
+        because=(
+            "both modes can exit 1, but neither is wired into a verify target on purpose: a fact "
+            "that moves when another lane lands is a pre-write check for the lane that cites it, "
+            "not a repo-wide red, and that wiring is the owner's call to make"
+        ),
+    ),
+    NonGate(
         target="lanes",
         does="claims, lists or releases the advisory path ledger shared by every worktree",
         because=(
