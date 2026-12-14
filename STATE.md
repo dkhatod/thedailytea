@@ -47,10 +47,38 @@ into the budget in the same range, so `check_sizes` says "named debt, not growth
 **Revert the entry to 694** in its own commit that says why, and let the gate report the truth.
 Not splitting `pieces.py` here (own lane).
 
-## Next command
-
-`git merge --no-ff lane/claims-gate` and resolve the four from the recorded map.
-
 ## Progress
 
-- (nothing merged yet; base gates being measured)
+- **merge 2 `8384ebb9d`** — `lane/claims-gate`, 4 commits, 8 files, +445/−21. The four conflicts
+  resolved from the recorded classification and each re-checked:
+  `STATE.md` `--ours` · `claims.py` `--ours` (base's `isinstance(ident, str)` guard) ·
+  `explain_targets.py` `--ours` **because the row already exists** — `NON_GATES` moved to
+  `scripts/explain_non_gates.py` in the census-split, so the branch's insertion is a duplicate here
+  and only its `--lane` sentence is new, folded into that row · `docs/concepts.md` `--ours`, then
+  `scripts/concepts.py --write` (`852607ff7`: 1146→1147 shared, 1351→1359 single-consumer,
+  2497→2506 indexed).
+  **Rerere had replayed a resolution that dropped the census row** ("Staged 'scripts/explain_targets.py'
+  using previous resolution" — and `grep -c 'target="claims"'` on it was 0). A replayed resolution is
+  a claim, not evidence; the row is there because it was measured, not because git said so.
+  Gates on this tree: `make explain` → 67 targets · 24 with an entry · 1 alias · 42 declared
+  non-gate · **0 unclassified**, DELETION QUEUE (26), NOT YET AUDITED (0), exit 0;
+  `check_sizes --changed 1084f1eaa` → 139 changed, **0 over budget**, 11 over ceiling, exit 0;
+  `static_delta --base 1084f1eaa` → **PASS**, 0 introduced / 0 pre-existing / 0 fixed, exit 0;
+  `pytest harness/tests/test_claims.py scripts/tests/test_briefs_lint.py` → 27 passed, 1 skipped
+  (the briefs gate skips outside a versioned `harness-local/`); `scripts/tests/test_explain_targets.py`
+  + `harness/tests/test_cli_split.py` → 35 passed (12.2 s); `make claims ARGS='--score --lane
+  claims-gate'` → 2 rows, 100 %, exit 0 (the capability the merge claims, exercised).
+  Cross-check: `git diff 88a9ef985 -- <the four files>` **empty** — this reproduces the tree pass six
+  landed as `88a9ef985`, whose gates were never recorded.
+- **ruling 1 applied, `b56efd8c6`** — `scripts/size_budgets.json` pieces.py 701 → **694**. Same input,
+  two verdicts: before, `0 over budget` and pieces.py in "named debt, not growth"; after,
+  `pieces.py: 701 lines, budget 694` · `1 over budget` · exit 1. The 7 lines are kept (import 1 +
+  `POURED` edit 0 net + placement branch 6 = +8/−1); the ceiling is not. Owner: the `pieces.py`
+  split lane.
+- **`TDT_VISIBILITY_HOME`** (retired name): checked where the tests run — the four files this merge
+  runs name it 0 times, and neither `VISIBILITY_HOME` nor `TDT_VISIBILITY_HOME` is set in this
+  shell, so none of these greens came from the shared lake.
+
+## Next command
+
+`git merge --no-ff lane/cap-derive` — pre-flight `merge-tree` says one conflict, `STATE.md` only.
