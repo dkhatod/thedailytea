@@ -92,7 +92,17 @@ class Provenance:
 #: that is a target nobody decided about, which is the defect this table exists to name.
 PROVENANCE: tuple[Provenance, ...] = (
     Provenance("briefs-lint", "none", 0, "manual"),
-    Provenance("capacity-report", "none", 0, "manual"),
+    Provenance(
+        "capacity-report",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs "
+        "`make capacity-report` and requires a line carrying a number (valid) and a refusal "
+        "(invalid); `make selftest` is the invoker, wired into `nightly.yml`'s guards job. "
+        "Before that row was counted this read 0/manual and the report was only ever read by "
+        "the owner",
+    ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
     Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
     Provenance("check-sizes-delta", "none", 1, "manual"),
@@ -129,7 +139,16 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="it prints a path for a lane to paste, and nothing reads that path: the parents "
         "it creates are the record, and no code consumes them",
     ),
-    Provenance("explain", "none", 0, "manual"),
+    Provenance(
+        "explain",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row: `make selftest` runs "
+        "`make explain` and requires a catalogue page carrying a count and a refusal on an unknown "
+        "id. The same row's own `invoker` still says no recipe runs it, which was true until that "
+        "row became a reader - the census counts the consumer, not the prose about the consumer",
+    ),
     Provenance("faces", "frontend assets", 0, "manual"),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
     Provenance("find", "none", 1, "manual"),
@@ -190,10 +209,12 @@ PROVENANCE: tuple[Provenance, ...] = (
         "selftest",
         "none",
         0,
-        "manual",
-        declared="found by measurement, not by this table's first cut: no gate and no workflow "
-        "runs it, and no code reads the page it prints, so it is manual with 0 readers and shows "
-        "in the deletion queue on its first day - the report writes it down rather than hiding it",
+        "ci:nightly.yml",
+        declared="wired into `nightly.yml`'s guards job beside `make instruments`: the gate that "
+        "proves every instrument answers, refuses and is registered was itself run by nobody, so "
+        "its own `UNREGISTERED (new)` and its stale `who` row went red for four days unnoticed. "
+        "readers stays 0: it consumes other instruments' answers and prints its own page, and no "
+        "code reads that page - its invoker is what keeps it, not a reader",
     ),
     Provenance(
         "session-report",
