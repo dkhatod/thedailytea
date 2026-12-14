@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.curated.contracts.blocks import without_edge_dividers
+from app.curated.contracts.blocks import TableRow, without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
@@ -116,6 +116,7 @@ _KINDS: dict[str, tuple[str, ...]] = {
     "list": ("items",),
     "image": ("url",),
     "code": ("text",),
+    "table": ("rows",),
 }
 
 
@@ -887,7 +888,7 @@ def _shelf_end(blocks: list[BodyBlock], start: int) -> int:
 
 def _block_text(block: BodyBlock) -> str:
     """A block's words, wherever the block keeps them."""
-    return (block.text or " ".join(block.items)).strip()
+    return " ".join(block.word_texts()).strip()
 
 
 def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
@@ -928,6 +929,31 @@ def _one_block(entry: object) -> BodyBlock | None:
         stated = entry.get("figcaption")
         caption = readable(stated) if isinstance(stated, str) and stated.strip() else None
         return BodyBlock(kind=kind, picture=picture, words=0, caption=caption)
+    if kind == "table":
+        raw_rows = entry.get("rows")
+        if not isinstance(raw_rows, list) or not raw_rows:
+            return None
+        rows = []
+        for raw in raw_rows:
+            if not isinstance(raw, dict) or not isinstance(raw.get("cells"), list):
+                return None
+            rows.append(
+                TableRow(
+                    cells=[prose(str(cell)) for cell in raw["cells"]],
+                    band=bool(raw.get("band", False)),
+                )
+            )
+        header_raw = entry.get("header")
+        header = [prose(str(cell)) for cell in header_raw] if isinstance(header_raw, list) else []
+        caption_raw = entry.get("caption")
+        caption = (
+            prose(caption_raw) if isinstance(caption_raw, str) and caption_raw.strip() else None
+        )
+        table_block = BodyBlock(kind=kind, header=header, rows=rows, caption=caption)
+        words = block_words(kind, None, None, table_block.extra_word_texts())
+        if words == 0:
+            return None
+        return table_block.model_copy(update={"words": words})
     text = prose(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
     items = [prose(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)

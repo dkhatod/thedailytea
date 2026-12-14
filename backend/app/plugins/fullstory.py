@@ -54,6 +54,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from app.plugins.blocks import block_word_texts
 from app.plugins.feedparse import article_blocks, with_body_html
 from app.plugins.sdk import Item
 
@@ -254,14 +255,22 @@ _INVISIBLE = dict.fromkeys(
 
 
 def _clean_block(block: dict[str, Any]) -> dict[str, Any]:
-    """One block with its text, and each of its list items, made storable."""
-    out = dict(block)
-    if isinstance(out.get("text"), str):
-        out["text"] = _plain(out["text"])
-    items = out.get("items")
-    if isinstance(items, list):
-        out["items"] = [_plain(str(item)) for item in items]
-    return out
+    """One block with every reading string made storable (compound included).
+
+    Cleaned generically, so a future compound kind's nested cell words are
+    made storable without surgery here; addresses and hrefs are left alone.
+    """
+
+    def cleaned(value: Any, key: str = "") -> Any:
+        if isinstance(value, str):
+            return value if key in ("url", "href") else _plain(value)
+        if isinstance(value, list):
+            return [cleaned(entry, key) for entry in value]
+        if isinstance(value, dict):
+            return {k: cleaned(v, k) for k, v in value.items()}
+        return value
+
+    return cleaned(dict(block))
 
 
 def _absolute(base: str, address: object) -> str | None:
@@ -494,13 +503,16 @@ def _ends_in_continue(body: list[Any]) -> bool:
 
 
 def _body_words(body: list[Any]) -> int:
-    """The words a body holds, counted the way the facts builder counts them."""
+    """The words a body holds, counted the way the facts builder counts them.
+
+    The one traversal (`blocks.block_word_texts`) carries compound kinds:
+    a table's cell words count exactly once, as in facts.
+    """
     total = 0
     for block in body:
         if not isinstance(block, dict):
             continue
-        total += len(str(block.get("text") or "").split())
-        total += sum(len(str(item).split()) for item in block.get("items") or [])
+        total += sum(len(text.split()) for text in block_word_texts(block))
     return total
 
 

@@ -51,6 +51,7 @@ from .picture_moves import apply_treatment
 from .pictures import picture_aspect as picture_aspect
 from .pictures import pictures_of as pictures_of
 from .pictures import src_key as src_key
+from .table_part import table_items
 from .templates import BRIEF_BLOCK
 from .write import _pixel
 
@@ -71,7 +72,7 @@ COLUMN_ITEM = {
 #: structured finding, never refused: a real paper may carry a block nobody planned for
 #: (`fit.block_kind_not_poured`).
 POURED: frozenset[BlockKind] = frozenset(
-    {"paragraph", "heading", "quote", "image", "list", "code", "divider"}
+    {"paragraph", "heading", "quote", "image", "list", "code", "divider", "table"}
 )
 
 
@@ -246,6 +247,12 @@ def body_items(
             if items:
                 items.append(gap(twenty_four))
             items.append(_divider_item(style, index, facts, cuts, measure_px, type_scale))
+        elif block.kind == "table":
+            # A ruled table: its own measure, its own chunks when it runs past
+            # a chunk height (header repeated). Never its words as prose.
+            if items:
+                items.append(gap(before))
+            items.extend(table_items(style, block, index, facts, cuts, measure_px, type_scale))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that

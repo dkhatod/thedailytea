@@ -304,6 +304,17 @@ class BodyPicture(CuratedModel):
         return of(self.picture).affordance.unmeasured_reason
 
 
+class TableRow(CuratedModel):
+    """One grid row of a table block: its cells, and whether it is a band.
+
+    A band row carries one cell, drawn full-width; every other row carries
+    the table's width in cells (ragged rows padded with "" at parse).
+    """
+
+    cells: list[str]
+    band: bool = False
+
+
 class BodyBlock(CuratedModel):
     """One block of a source's body, in the source's order.
 
@@ -328,6 +339,8 @@ class BodyBlock(CuratedModel):
         description="The block's own word count, so a preview is priced from facts.",
     )
     divider_copies: int | None = Field(default=None, ge=1, description="Marks collapsed into one.")
+    header: list[str] = Field(default_factory=list, description="A table block's header cells.")
+    rows: list[TableRow] = Field(default_factory=list, description="A table block's rows.")
 
     @model_validator(mode="after")
     def _holds_what_its_kind_needs(self) -> Self:
@@ -340,6 +353,7 @@ class BodyBlock(CuratedModel):
             "image": ("picture",),
             "code": ("text",),
             "divider": (),
+            "table": ("rows",),
         }
         for name in needs[self.kind]:
             if getattr(self, name) in (None, "", []):
@@ -352,9 +366,43 @@ class BodyBlock(CuratedModel):
             raise ValueError(f"only a list block carries items, not a {self.kind}")
         if self.kind != "quote" and self.by is not None:
             raise ValueError("only a quote block carries an attribution")
-        if self.kind != "image" and self.caption is not None:
-            raise ValueError(f"only an image block carries a caption, not a {self.kind}")
+        if self.kind != "image" and self.kind != "table" and self.caption is not None:
+            raise ValueError(f"only an image or table block carries a caption, not a {self.kind}")
+        if self.kind != "table" and (self.header or self.rows):
+            raise ValueError(f"only a table block carries header/rows, not a {self.kind}")
+        if self.kind == "table" and self.text:
+            raise ValueError("a table block carries its words in header/rows, not text")
         return self
+
+    def word_texts(self) -> tuple[str, ...]:
+        """Every reading word-string of this block, compound kinds included.
+
+        The one traversal word counting uses: a future compound kind adds
+        its payload here (and only here) and the counters follow.
+        """
+        texts: list[str] = []
+        if self.text:
+            texts.append(self.text)
+        texts.extend(self.items)
+        texts.extend(self.header)
+        for row in self.rows:
+            texts.extend(row.cells)
+        if self.kind == "table" and self.caption:
+            texts.append(self.caption)
+        return tuple(text for text in texts if text)
+
+    def extra_word_texts(self) -> tuple[str, ...]:
+        """The compound payload beyond text/items, for `block_words`.
+
+        A table's words live in header/rows/caption; counting them here,
+        once, is what `breaks.block_words` adds to its text/items count.
+        """
+        texts = list(self.header)
+        for row in self.rows:
+            texts.extend(row.cells)
+        if self.kind == "table" and self.caption:
+            texts.append(self.caption)
+        return tuple(text for text in texts if text)
 
 
 def without_edge_dividers(blocks: Sequence[BodyBlock]) -> list[BodyBlock]:
