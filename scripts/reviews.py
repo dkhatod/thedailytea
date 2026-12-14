@@ -55,7 +55,6 @@ import argparse
 import datetime as dt
 import json
 import re
-import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -64,6 +63,9 @@ from typing import Any
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
+sys.path.insert(0, str(ROOT))
+
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The one record. Tracked, so a review has history and a reader can see who signed what.
 LEDGER = ROOT / "evidence" / "reviews.jsonl"
@@ -194,20 +196,16 @@ def _date(value: object) -> dt.date | None:
 
 
 def _git(root: Path, *args: str) -> tuple[int, str]:
-    """`git` in `root`: its exit code and its first stderr/stdout line, never a traceback."""
-    try:
-        done = subprocess.run(  # noqa: S603 - a fixed argv, no shell
-            ("git", *args),  # noqa: S607 - git on PATH
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        return 2, str(error)
-    said = (done.stderr or done.stdout).strip().splitlines()
-    return done.returncode, said[0] if said else ""
+    """`git` in `root`: its exit code and its first stderr/stdout line, never a traceback.
+
+    `harness.core.proc.run` rather than `subprocess`, because `harness/tests/`
+    `test_primitive_duplication` owns how many raw runners `scripts/` carries and its answer
+    is "no new ones". A repository that is not there comes back as a nonzero code, which is
+    exactly what the callers want to hear.
+    """
+    done = proc_run(("git", *args), cwd=root, timeout=60)
+    said = str(done.stderr or done.stdout).strip().splitlines()
+    return done.code, said[0] if said else ""
 
 
 def exists(root: Path, sha: str) -> bool:

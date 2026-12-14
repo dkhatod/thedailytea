@@ -22,7 +22,6 @@ scrapbook and this file is its cover.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -33,18 +32,16 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
 
 import reviews  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TODAY = "2026-12-14"
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - a fixed argv, no shell
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
-        cwd=repo,
-        check=True,
-        capture_output=True,
-        timeout=60,
+    done = proc_run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo, timeout=60
     )
+    assert done.ok, done.output
 
 
 @pytest.fixture()
@@ -59,15 +56,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _head(repo: Path) -> str:
-    done = subprocess.run(
-        ("git", "rev-parse", "--short=9", "HEAD"),  # noqa: S607 - on PATH
-        cwd=repo,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    return done.stdout.strip()
+    done = proc_run(("git", "rev-parse", "--short=9", "HEAD"), cwd=repo, timeout=60)
+    return str(done.stdout).strip()
 
 
 def _row(repo: Path, **over: object) -> dict[str, object]:
