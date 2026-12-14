@@ -6,8 +6,8 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1128 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1287 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+- **1129 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1286 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
   until a second consumer appears; `make find TERM=<term>` searches all 2415 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
@@ -1214,6 +1214,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `cmd_friction` | `harness/bin/friction.py::cmd_friction` | — | 2 | 41 |
 | `configure` | `harness/bin/env.py::configure` | Point the harness at `root` and load its config. | 2 | 9 |
+| `touched_seams` | `harness/bin/seams.py::touched_seams` | Classify `paths` against the seam tables: one `SeamTouch` per path. | 2 | 22 |
 
 ## harness/tdt_test_visibility
 
