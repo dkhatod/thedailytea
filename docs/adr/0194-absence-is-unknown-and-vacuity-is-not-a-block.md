@@ -70,3 +70,32 @@ advisory until it is re-measured.**
   clause order is wrong, not the threshold.
 - **Delete the gate:** rejected — its content join (ADR-0192) is the only reason a run eleven commits back counts,
   and the harness has no other merge question.
+
+## Amendment (14 Dec, after the six were opened one by one)
+
+**The "6 real false alarms" were not six of a kind.** Opening each row against its tree's own budget and its own
+tests re-classified them:
+
+| kind | rows | what it is |
+|---|---|---|
+| **true positive** | 2 (`54f265cc` 587→661 vs **that tree's own budget 587**; `7792be88` 153→155 vs 100) | the accepted change was **red by its own numbers** — the ratchet was merged over |
+| **absence-as-block** | 3 (`0afe7da5`, `54bad31f`, `7239b49d`) | nothing ran and failed; a naming gap reported as a block — this ADR's defect |
+| **drift** | 1 (`5421a5c3`, `ruff format` under the tree's resolved 0.16.10) | toolchain, not the change |
+
+So the residue **after** this ADR's fixes is **2 true positives + 0–1 drift = 10–15 % of 20**, which is *above* the
+≤ 5 % the ADR set. That bar was wrong, and the error was mine: it counted "blocked" as "wrong", when two of the
+six were the gate being **right**.
+
+**The promotion criterion, restated as a number that can be met:**
+
+1. **≤ 5 % false alarms computed on clean changes only** — true positives reported *beside* the rate, never inside it;
+2. **two strata**, because the deterministic clauses and the suite clause exercise different code: **20 artefact-free
+   clean rows** (as S2b ran) **plus ≥ 5 rows with a real `verify-fast` run in the lake at that sha** — n ≈ 25–30;
+3. the vacuity fix must be tested against **all five shapes** the study found, not one: `.gitignore` + a deleted
+   PNG, a workflow YAML, a Dockerfile, **a deletion-only change** (`--diff-filter=ACMR` makes it read vacuous for a
+   different reason), and a tracker `.md`;
+4. a re-run returning **2/20** has proved the fixes worked — failing that as a regression would repeat the mistake
+   this study exists to catch.
+
+Also carried forward as a defect in its own right: a **naming false negative** in `tests_for` on an old tree
+(`harness/bin/env.py` read `no test names it` while `harness/tests/test_friction.py:25` imports it).
