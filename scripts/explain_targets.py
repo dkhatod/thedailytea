@@ -332,6 +332,18 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="test-health",
+        does=(
+            "joins worth with validity and freshness: stale goldens, orphaned symbols/routes, "
+            "never-killed tests and dated fixtures past their lifetime, ranked into must-update "
+            "and delete candidates"
+        ),
+        because=(
+            "a report: nothing is deleted and no threshold turns it red. Its exit 2 says no test "
+            "file was parsed - an empty scan is not a clean tree - and that is the only verdict"
+        ),
+    ),
+    NonGate(
         target="reel",
         does="runs the edition reel: renders issue days into a bundle",
         because=(

@@ -76,6 +76,54 @@ The report is the ratchet. A new test that asserts nothing unique appears in `un
 next time a kill map covers its module, and the count is in the header. No gate fails on it yet, by
 design: the first step is that the number exists and nobody can say it is taste.
 
+## Validity and freshness: `make test-health`
+
+Worth answers *does this test prove anything?*. It cannot answer *is what it proves still true?*, so
+a test can be `load-bearing` and still be lying. `make test-health` joins the classes above with
+four signals the value model cannot see, and ranks two decisions apart. **Report only: nothing is
+deleted and no gate fails on it yet.**
+
+| signal | what it reads | where it can be wrong |
+|---|---|---|
+| `stale-golden` | a module constant pinned with `pytest.approx` that is the **mean** of a declared sample, when the pin is tighter than one draw's own standard error (`sd/√n`) | a mean of `n=5` spread `0.313..0.644` is pinned ±0.0005 although its standard error is 0.064: one composition change moves it. The report prints a band re-derived from those samples, `mean ± 2·se` |
+| `orphaned` | imports from `app.` that resolve to no module or name (`type X = …` counts as a name), and `client.get/post/…` paths absent from `openapi.json` | it is the docs citation checker pointed at tests: static imports only, HTTP verbs only, and no field names |
+| `never-killed` | `test-value`'s `unproven` rows the lake does not name as failing | decidable only where a kill map covers the module; a single recorded run reads `unknown`, so the claim is "the lake names no failure", not "it never failed" |
+| `aged-fixture` | a module-level constant holding a corpus day (`2026-11-10`), older than the lifetime, with no `expires:` in its comment block | a date in a test body is input data, not a fixture; the lifetime is a policy, not a measurement |
+
+```sh
+make test-health                                  # must-update, delete candidates, the five sections
+make test-health ARGS='--today 2026-12-14'        # the day a pin's age is measured from
+make test-health ARGS='--lifetime-days 30'        # how long a dated pin may be trusted
+```
+
+Exit **0** = at least one test file was parsed and every signal was read · **2** = no test file was
+found. An empty scan is not a clean tree. Worth is `test_value.measure`, not a second opinion: with
+no kill map the report prints `worth: UNMEASURED` and the command that builds one, and a missing
+lake prints `cost: UNKNOWN` — an absent signal is never a zero. It never runs the nodeid collection
+itself (measured over this tree: killed at a 3000 MB cap while `--collect-only` imported the suite);
+`make test-value` pays that once and caches the nodeids, and this report reuses them. One run of the
+static report costs 2 s and 36 MB, with or without the lake. **Delete candidates** are tests
+that earn nothing on a *measured* module and have a measured cost, ranked by that cost; `unmeasured`
+is excluded, because a deletion list built from blindness is the one thing this report must not
+print. **Must update** is the opposite: worth keeping (or worth unknown) and asserting something
+that is no longer true.
+
+### The rule for a fixture
+
+A test pinned to a captured corpus day, or to a recorded file, states both in the comment block
+above the constant it pins:
+
+```python
+#: provenance: captured from corpus/2026-11-10 (six days, owner's laptop)
+#: expires: 2026-12-10   # the last day the pin may be trusted (≤ 30 days, as harness/quarantine.toml)
+DAYS = {"quiet-2026-11-10": 0.333, ...}
+```
+
+A dated pin with no `expires:` is **aged** once it is older than the lifetime; an `expires:` already
+past is **expired** and belongs to whoever owns the fixture. A re-measured pin keeps the capture
+date it was recorded from, not the day it was edited — the number moves, the provenance does not.
+The lifetime matches the quarantine ledger's `MAX_DAYS` (30) so there is one policy, not two.
+
 ## Prove it can be wrong (do this before trusting a class)
 
 Take one `unproven` row, break every line that test executes, and run the selection with and without

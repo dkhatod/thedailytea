@@ -386,6 +386,17 @@ mutation-score:
 test-value:
 	uv run python scripts/test_value.py $(or $(ARGS),--report)
 
+# --- Test health: validity and freshness beside worth (docs/test-value.md) ---
+# Joins test-value's classes with what a value model cannot see: a golden mean pinned as one
+# number, an import or route that no longer resolves, a test no mutant kills and the lake never
+# names, a corpus day pinned past its stated lifetime. Seconds: static reads plus cost from the
+# lake; kill maps are the same JSON test-value uses. Report only - nothing is deleted.
+#   make test-health                                  # must-update vs delete candidates
+#   make test-health ARGS='--today 2026-12-14'        # the day a pin's age is measured from
+.PHONY: test-health
+test-health:
+	uv run python scripts/test_health.py --report $(ARGS)
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or
