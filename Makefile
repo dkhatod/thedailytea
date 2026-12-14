@@ -423,4 +423,20 @@ cost:
 .PHONY: reach
 reach:
 	uv run python scripts/reach.py $(ARGS)
+# --- The lane registry: who is editing what, right now (docs/lanes.md) ---
+# Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
+# file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,
+# expiring claim on 1-5 files; ARGS='--check <path>' names the holder and since when (exit 0 free,
+# 1 someone else holds it, 2 usage); ARGS='--release' drops this lane's claim and ARGS='--prune'
+# the stale ones (90 min by default, or when the claiming lane is gone). The ledger is one per
+# clone, in <git-common-dir>/tea-lanes: every worktree of a clone shares it and nothing about it is
+# committed. Advisory by design — a check never blocks a write. The interpreter is the checkout's
+# own when it exists: `uv run` costs ~30 ms a call on a command that is a file read, and this one is
+# run before every write to a shared file. (`PATH=` must never be the variable name: make exports a
+# command-line variable into the recipe, so `PATH=<path>` would stop `uv` and `git` resolving.)
+LANE ?=
+CLAIM ?=
+.PHONY: lanes
+lanes:
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 

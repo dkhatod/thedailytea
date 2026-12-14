@@ -1,0 +1,465 @@
+"""The lane registry's own falsifiers (`scripts/lanes.py`).
+
+The registry answers one question — *who is editing this path right now?* — in the
+shared checkout where a copied file cost a lane its work. It earns its place only if
+each of these is true, and each is a test with a scratch clone, real git, and a real
+ledger directory:
+
+- **measuring nothing is a legitimate green.** No ledger directory, and an empty one,
+  both print `no claims` and exit 0. Absence is the normal state of a fresh clone.
+- **it names the holder.** Two claims, and a check on the second lane's path names that
+  lane *and* since when; with `--lane` set, your own claim says `you` and exits 0.
+- **it forgets.** A claim older than the TTL, and a claim whose session is gone, both
+  read `free` (with `stale` beside them); `--prune` removes them. An advisory ledger
+  that never forgets is bureaucracy.
+- **it stays narrow.** A directory, a glob and a sixth path are refused with exit 2 and
+  nothing written: a claim is a promise about files, not a tree.
+- **it never guesses whose claim it deletes.** `--release` with no name releases only the
+  claims this session made; two foreign live claims are an exit-2 question, not a coin flip.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+
+X = "scripts/x.py"
+Y = "scripts/y.py"
+SIX = ("a.py", "b.py", "c.py", "d.py", "e.py", "f.py")
+#: A process that exists and is not this session: init/launchd, i.e. anyone else's lane.
+FOREIGN = 1
+
+
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A real git clone wired in as the tool's root, with a ledger git would ignore.
+
+    `--git-common-dir` is asked for real, so the ledger lands in `<root>/.git/tea-lanes`
+    exactly as it does in a lane's checkout: shared by every worktree, tracked by nothing.
+    """
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "backend" / "tests").mkdir(parents=True)
+    (root / X).write_text("")
+    (root / Y).write_text("")
+    git(root, "init", "-q")
+    git(root, "commit", "--allow-empty", "-qm", "init")
+    monkeypatch.setattr(lanes, "ROOT", root)
+    monkeypatch.delenv("TDT_LANES_DIR", raising=False)
+    return root
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(  # noqa: S603 - fixed git argv, no shell
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+def ledger(root: Path) -> Path:
+    return root / ".git" / "tea-lanes"
+
+
+def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
+    """One command as the shell sees it: exit code, stdout, stderr (argparse writes there)."""
+    code = lanes.main(list(argv))
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def write_claim(
+    root: Path,
+    lane: str,
+    paths: tuple[str, ...],
+    *,
+    minutes_ago: float = 0.0,
+    pid: int | None = None,
+    host: str | None = None,
+) -> Path:
+    """A claim as a lane would have left it, including one left behind by a dead session."""
+    started = dt.datetime.now() - dt.timedelta(minutes=minutes_ago)
+    record = {
+        "lane": lane,
+        "paths": list(paths),
+        "started": started.isoformat(timespec="seconds"),
+        "host": lanes.HOST if host is None else host,
+        "pid": lanes.owner() if pid is None else pid,
+        "branch": "lane/example",
+    }
+    ledger(root).mkdir(parents=True, exist_ok=True)
+    path = ledger(root) / f"{lane}.json"
+    path.write_text(json.dumps(record))
+    return path
+
+
+# --- 1. measuring nothing ----------------------------------------------------
+
+
+def test_a_fresh_clone_says_no_claims_and_exits_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    assert not ledger(root).exists()
+
+    code, out, _ = run(capsys)
+
+    assert (code, out.strip()) == (0, "no claims")
+
+
+def test_an_empty_ledger_is_the_same_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    ledger(root).mkdir(parents=True)
+
+    code, out, _ = run(capsys)
+
+    assert (code, out.strip()) == (0, "no claims")
+
+
+# --- 2. a claim says what it means ------------------------------------------
+
+
+def test_a_claim_records_the_lane_the_paths_and_the_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, out, _ = run(capsys, "--claim", f"{X} {Y}", "--lane", "lane-a")
+
+    assert code == 0
+    assert "claimed 2 path(s) as lane-a" in out
+    assert "make lanes ARGS=--release" in out
+    record = json.loads((ledger(root) / "lane-a.json").read_text())
+    assert set(record) == {"lane", "paths", "started", "host", "pid", "branch"}
+    assert record["lane"] == "lane-a"
+    assert record["paths"] == [X, Y]
+    assert record["host"] == lanes.HOST
+    assert record["pid"] == lanes.owner()
+    assert record["branch"] == git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    dt.datetime.fromisoformat(record["started"])  # a stranger can read when it started
+
+
+def test_the_ledger_follows_the_common_dir_so_every_worktree_shares_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), pid=FOREIGN)
+    worktree = tmp_path / "linked"
+    git(root, "worktree", "add", "-q", str(worktree), "-b", "lane/other")
+
+    monkeypatch.setattr(lanes, "ROOT", worktree)
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 1, "a claim made in the clone is visible from its linked worktree"
+    assert "claimed by lane-a" in out
+
+
+def test_a_claim_outlives_the_process_that_made_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect this test exists for: a claim whose pid is the command reads `stale` at once.
+
+    A lane makes its claim in one `make lanes` and asks in the next, so the recorded pid has to
+    name the lane — the agent or terminal above the command — not the `python` that ran it. The
+    claim here is made by a *separate process*, which is how every real claim is made.
+    """
+    root = repo(tmp_path, monkeypatch)
+    neighbour = dict(os.environ, TDT_LANES_DIR=str(ledger(root)))
+    subprocess.run(  # noqa: S603 - a fixed argv, and the tool under test
+        (sys.executable, str(SCRIPTS / "lanes.py"), "--claim", X, "--lane", "lane-a"),
+        cwd=root,
+        env=neighbour,
+        check=True,
+        capture_output=True,
+    )
+
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 0, "the lane that claimed one command ago still holds it"
+    assert "claimed by you (lane-a)" in out
+
+
+def test_the_escape_hatch_puts_the_ledger_somewhere_else(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    elsewhere = tmp_path / "elsewhere"
+    monkeypatch.setenv("TDT_LANES_DIR", str(elsewhere))
+
+    code, _, _ = run(capsys, "--claim", X, "--lane", "lane-a")
+
+    assert code == 0
+    assert (elsewhere / "lane-a.json").exists()
+    assert not ledger(root).exists()
+
+
+# --- 3. check names the holder ----------------------------------------------
+
+
+def test_a_check_names_the_holder_and_since_when(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), pid=FOREIGN)
+    write_claim(root, "lane-b", (Y,), minutes_ago=7, pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--check", Y)
+
+    assert code == 1, "claimed by someone else"
+    assert "claimed by lane-b" in out and "since" in out
+    assert "7m ago" in out, "how long they have held it, not only that they hold it"
+
+
+def test_your_own_claim_is_you_and_exits_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo(tmp_path, monkeypatch)
+    run(capsys, "--claim", X, "--lane", "lane-a")  # through the CLI, so the recorded pid is real
+
+    by_name, out_name, _ = run(capsys, "--check", X, "--lane", "lane-a")
+    by_session, out_session, _ = run(capsys, "--check", X)
+
+    assert (by_name, by_session) == (0, 0)
+    assert "claimed by you (lane-a)" in out_name
+    assert "claimed by you (lane-a)" in out_session, "the claiming session is you too"
+
+
+def test_a_path_nobody_claimed_is_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,))
+
+    code, out, _ = run(capsys, "--check", Y)
+
+    assert (code, out.strip()) == (0, f"free: {Y}")
+
+
+# --- 4. it forgets ----------------------------------------------------------
+
+
+def test_an_expired_claim_frees_the_path_and_prune_removes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-b", (X,), minutes_ago=lanes.DEFAULT_TTL_MIN + 10)
+
+    code, out, _ = run(capsys, "--check", X)
+    pruned, prune_out, _ = run(capsys, "--prune")
+    listed, list_out, _ = run(capsys)
+
+    assert code == 0, "an expired claim does not hold the path"
+    assert "free:" in out and "stale claim by lane-b" in out
+    assert "make lanes ARGS=--prune" in out, "the free answer says how to tidy it"
+    assert pruned == 0 and "pruned lane-b: 1 path(s) (age 1h 40m ago)" in prune_out
+    assert "pruned 1 stale claim(s)" in prune_out
+    assert not (ledger(root) / "lane-b.json").exists()
+    assert (listed, list_out.strip()) == (0, "no claims")
+
+
+def test_a_claim_whose_session_is_gone_reads_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-b", (X,), pid=9_999_999)  # no such process
+    write_claim(root, "lane-c", (Y,), pid=9_999_999, host="another-machine")
+
+    dead, dead_out, _ = run(capsys, "--check", X)
+    foreign, foreign_out, _ = run(capsys, "--check", Y)
+
+    assert dead == 0 and "stale claim by lane-b" in dead_out
+    assert "pid 9999999 gone" in dead_out, "the reason a claim is stale, not only that it is"
+    assert foreign == 1, "another machine's claim cannot be judged from this one"
+    assert "lane-c" in foreign_out
+
+
+def test_a_claim_just_under_the_ttl_still_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-b", (X,), minutes_ago=lanes.DEFAULT_TTL_MIN - 5, pid=FOREIGN)
+    write_claim(root, "lane-c", (Y,), pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 1 and "claimed by lane-b" in out
+
+
+def test_the_ttl_is_a_choice_not_a_constant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-b", (X,), minutes_ago=10, pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--check", X, "--ttl", "5")
+
+    assert code == 0 and "stale claim by lane-b" in out
+
+
+# --- 5. it stays narrow -----------------------------------------------------
+
+
+def test_a_directory_claim_is_refused_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    trailing, _, err_trailing = run(capsys, "--claim", "backend/tests/", "--lane", "lane-a")
+    existing, _, err_existing = run(capsys, "--claim", "backend", "--lane", "lane-a")
+    glob, _, err_glob = run(capsys, "--claim", "backend/**", "--lane", "lane-a")
+
+    assert (trailing, existing, glob) == (2, 2, 2)
+    assert "is a directory" in err_trailing
+    assert "is a directory" in err_existing, "a directory is a directory with or without the slash"
+    assert "not a pattern" in err_glob
+    assert not ledger(root).exists()
+
+
+def test_a_directory_that_does_not_exist_yet_is_still_a_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", "backend/not-yet/", "--lane", "lane-a")
+
+    assert code == 2, "the trailing slash is the only evidence a path is a tree before it exists"
+    assert "is a directory" in err
+    assert not ledger(root).exists()
+
+
+def test_more_than_five_paths_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", " ".join(SIX), "--lane", "lane-a")
+
+    assert code == 2
+    assert "at most 5 paths" in err
+    assert not ledger(root).exists()
+
+
+def test_a_path_outside_the_checkout_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", "/etc/passwd", "--lane", "lane-a")
+
+    assert code == 2 and "outside this checkout" in err
+    assert not ledger(root).exists()
+
+
+def test_a_second_claim_warns_with_the_holder_and_its_age(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), minutes_ago=40, pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-b")
+
+    assert code == 0, "advisory: the second claim is written, the holder is named"
+    assert "lane-a claims" in out and "40m ago" in out
+    assert (ledger(root) / "lane-b.json").exists()
+
+
+# --- 6. release never guesses -----------------------------------------------
+
+
+def test_release_removes_this_sessions_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    run(capsys, "--claim", X, "--lane", "lane-a")
+
+    code, out, _ = run(capsys, "--release")
+
+    assert code == 0 and "released lane-a" in out
+    assert not (ledger(root) / "lane-a.json").exists()
+
+
+def test_release_by_name_works_from_another_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), pid=9_999_999)
+
+    code, out, _ = run(capsys, "--release", "lane-a")
+
+    assert code == 0 and "released lane-a" in out
+
+
+def test_release_refuses_to_guess_between_two_foreign_claims(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), pid=FOREIGN)
+    write_claim(root, "lane-b", (Y,), pid=FOREIGN)
+
+    code, _, err = run(capsys, "--release")
+
+    assert code == 2
+    assert "lane-a" in err and "lane-b" in err
+    assert (ledger(root) / "lane-a.json").exists() and (ledger(root) / "lane-b.json").exists()
+
+
+def test_nothing_to_release_is_not_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo(tmp_path, monkeypatch)
+
+    code, out, _ = run(capsys, "--release")
+
+    assert (code, out.strip()) == (0, "no claim by this lane")
+
+
+# --- 7. the ledger cannot be corrupted into silence -------------------------
+
+
+def test_a_corrupt_claim_is_named_not_crashed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    ledger(root).mkdir(parents=True)
+    (ledger(root) / "bad.json").write_text("{not json")
+
+    listed, out, _ = run(capsys)
+    checked, check_out, _ = run(capsys, "--check", X)
+
+    assert listed == 0 and "unreadable claim bad.json" in out
+    assert checked == 0 and f"free: {X}" in check_out
+
+
+def test_claiming_without_a_lane_name_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", X)
+
+    assert code == 2 and "needs --lane" in err
+    assert not ledger(root).exists()
+
+
+def test_checking_without_a_path_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--check")
+
+    assert code == 2 and "--check" in err

@@ -201,3 +201,4 @@ not author; reproduce the costly or recurring ones. A single serious defect
 can warrant action. Prefer removing a step, fixing its cause, adding a test or
 correcting the source doc over adding a rule. Verify the improvement and
 retire stale guidance. Publish the fix, not the complaint.
+make lanes ARGS='--check <path>'                            # who is editing this file right now (docs/lanes.md)

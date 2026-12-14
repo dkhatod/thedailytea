@@ -71,3 +71,4 @@ Use the [decision guide](decision-guide.md) to find a topic, then read the [reco
 - Use searchable domain terms and exact identifiers where they differ. Keep personal plans and agent handoffs out of product docs.
 - Check consumers before changing tables or generated sections: the harness and CI read documentation.
 - Never commit secrets. Use obviously fictional examples.
+| Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |
