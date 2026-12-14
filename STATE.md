@@ -1,40 +1,42 @@
-# STATE — `land/queue3`, the third landing pass — COMPLETE
+# STATE — `lane/cap-derive`, the 300 s cap derived from measurement
 
-Worktree `/tmp/wt-land3` (`git coworktree add`, branch `land/queue3`) from
-`origin/land/queue2` @ `39f532723` (verified). Pushed as `origin/land/queue3`,
-head `965ad0f4d259`. The shared checkout was never written to; no OptMem.
+Worktree `/tmp/wt-cap` (`git coworktree add`, branch `lane/cap-derive`) from
+**`origin/land/queue3` @ `8eae9a4f1`**, not the briefed `origin/land/queue2` @
+`39f532723`: `git merge-base --is-ancestor 39f532723 8eae9a4f1` succeeds, so
+queue3 is strictly ahead of the named base and nothing was dropped.
 
-## Result: three of four landed, one reverted and reported BLOCKED
+## The node, and the number that decides it
 
-| # | branch | commits | outcome | sha |
-|---|---|---|---|---|
-| 1 | `lane/no-compat` | 6 | **landed** | `8eae9a4f1` |
-| 2 | `lane/harness-audit` | 9 | **reverted** — gate failed, not fixed forward | `514c5eba6` → `8818a802f` |
-| 3 | `lane/selftest` | 4 | **landed** (12 static failures repaired) | `4d09dd025` |
-| 4 | `lane/knob-rename` | 1 | **landed**, clean | `965ad0f4d` |
+`backend/tests/test_curated_opener.py::test_no_desk_page_prints_ink_past_the_content_foot[phone]`
+died at 300.0 s in one run and passed in 5.4 s in another, on one blob.
 
-Census `64 targets · 23 entry · 1 alias · 40 non-gate · 0 unclassified` →
-`65 · 23 · 1 · 41 · 0`.
+Measured here, same tree, minutes apart:
+
+| read of `_desk_days()` | wall | what it is |
+|---|---|---|
+| warm (`harness-local/cache/compose/` populated) | **4.2 s** | 12 dirs of `*-a4.json`/`*-phone.json` |
+| cold (no compose cache) | **353 s** | 12 unique desk days, mean 29.4 s, max 71.0 s |
+
+So the node is **not hung and not load-bound**: it composes twelve desk days
+whenever the checkout has no compose cache, and the compose cache is untracked
+and per-checkout. A fresh worktree pays 353 s; a warm one pays 4 s. `300 s` is
+`conftest.DEFAULT_TIMEOUT_S`, i.e. *below the cold cost* — the cap asserted
+nothing and fired on a cache-state accident. Same command, back to back in this
+worktree: 308 s killed, then 4.47 s passed. That is the flake, reproduced.
+
+## The fix
+
+Declare the node's measured cost instead of inheriting a cap it cannot meet:
+
+- `@pytest.mark.slow` — `verify-fast` runs `-m 'not slow'`, so the fast path
+  never pays 4 s or 353 s at random.
+- `@pytest.mark.timeout(DESK_READ_BUDGET_S)` = `2 × 353 s` = 706 s — `slow`
+  exempts only the SIGALRM; pytest-timeout's 300 s body deadline still applied,
+  so `slow` alone would still have been a red on a cold cache.
+- `conftest.py` prints the guard line honestly: a node that declares its own
+  deadline is no longer reported as covered by the 300 s default.
 
 ## The next command
 
-Nothing is blocking the branch. The owner's next three moves are in the report:
-split `scripts/explain_targets.py` (unblocks harness-audit), then land
-`lane/explain-split` (unblocks selftest's Gate row), then the deferred set.
-
-## The open question
-
-`STATE.md` is tracked and conflicts **add/add on all ten candidates** because it
-is a per-lane scratch file every lane writes. Resolved `--ours` every time, as a
-standing policy. The durable fix is `.gitignore` + delete — an owner's call, not
-a lander's.
-
-## What last worked
-
-Every gate on the final tree `965ad0f4d`: `make explain` 0 unclassified ·
-`check_sizes --changed 1084f1eaa` 0 over budget, 7 over ceiling (recorded debt,
-and exactly the 7 the knob-rename lane predicted) · `static_delta --base
-1084f1eaa` PASS · `make selftest` exit 0 · `observe run test-visible` green
-(`20261214T203145-40c74141fe`).
-
-Tooling: no `timeout` on this host — `perl -e 'alarm N; exec @ARGV' N …`.
+Prove it cold: clear the twelve desk-day bundle dirs and run the node under the
+new budget; then `pytest backend/tests -k "curated_opener or curated_spine"`.
