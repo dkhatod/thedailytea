@@ -7,7 +7,9 @@ surface is unchanged (`docs/plugins.md` §2).
 
 The block set is closed (ADR-0010): paragraph, heading, image, list, quote, code, table.
 A table is a compound block (rows + header + caption), in the same system as a list:
-its cells' words travel under `header`/`rows`, never flattened into a paragraph.
+its cells' words travel under `header`/`rows`, never flattened into a paragraph. Its own
+state machine and grid live in `app.plugins.tables`; this module walks prose and hands
+the table the three callbacks.
 Inline formatting flattens to text, except that an anchor's target is kept beside the
 text as evidence: `links: [{text, href, standalone, at}]` (ADR-0010 amendment 01). A
 link is not a verdict, so nothing here scores or excludes a block.
@@ -27,6 +29,8 @@ import re
 from collections.abc import Iterator
 from html.parser import HTMLParser
 
+from app.plugins.tables import TableParse
+
 _HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
 
 #: The elements that end one piece of prose and start the next. A page that writes its
@@ -40,8 +44,12 @@ _SUBHEAD_MAX_CHARS = 90
 _SUBHEAD_LEVEL = 3
 
 
-class _BlockBuilder(HTMLParser):
-    """Walks feed-body HTML and emits structured blocks in document order."""
+class _BlockBuilder(TableParse, HTMLParser):
+    """Walks feed-body HTML and emits structured blocks in document order.
+
+    A table is the one kind this walk hands off: `TableParse` owns its state machine
+    and answers for every callback while a table is open.
+    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -74,52 +82,12 @@ class _BlockBuilder(HTMLParser):
         self._caption: list[str] | None = None
         self._caption_block: dict[str, object] | None = None
         self._cite: list[str] | None = None
-        # Table state: one open table, its current row and cell. `_table_depth`
-        # counts nested tables: an inner table's cell words join the outer cell
-        # (flattened with their words kept, never dropped; the nested shape is
-        # the stated refusal, the words are not).
-        self._table: dict[str, object] | None = None
-        self._table_depth = 0
-        self._thead_depth = 0
-        self._tfoot_depth = 0
-        self._trows: list[dict[str, object]] = []
-        self._trow: list[dict[str, object]] | None = None
-        self._trow_header = False
-        self._cell: list[str] | None = None
-        self._cell_colspan = 1
-        self._cell_rowspan = 1
-        self._cell_header = False
-        self._caption_table: list[str] | None = None
-        self._table_links: list[dict[str, object]] = []
-        self._span_pending: dict[int, int] = {}
+        self._reset_tables()
 
     def handle_data(self, data: str) -> None:
         if self._skip:
             return
-        if self._table is not None and self._table_depth == 1:
-            if self._caption_table is not None:
-                self._caption_table.append(data)
-                return
-            if self._cell is not None:
-                self._cell.append(data)
-                if self._bold:
-                    self._bold_chars += len(data)
-                if self._href is not None:
-                    self._link_text.append(data)
-                return
-            if data.strip():
-                # Words between rows/cells belong to no cell: keep them with
-                # the next cell by holding them in the row-less buffer is
-                # wrong, so they join the table caption-less limbo and are
-                # appended to the following cell via `_cell` when it opens
-                # is not possible; instead stash on the table frame.
-                limbo = self._table.setdefault("limbo", [])
-                if isinstance(limbo, list):
-                    limbo.append(data)
-            return
-        if self._table is not None:  # nested table: words join the outer cell
-            if self._cell is not None:
-                self._cell.append(f" {data} " if data.strip() else data)
+        if self._table_data(data):
             return
         if self._caption is not None:
             self._caption.append(data)
@@ -148,7 +116,7 @@ class _BlockBuilder(HTMLParser):
         wrapped = " ".join("".join(self._link_text).split())
         self._link_text = []
         if wrapped:
-            record = {"text": wrapped, "href": self._href}
+            record: dict[str, object] = {"text": wrapped, "href": self._href}
             if self._table is not None:
                 self._table_links.append(record)
             else:
@@ -277,13 +245,6 @@ class _BlockBuilder(HTMLParser):
             image["figcaption"] = caption
             self._caption_block = image
 
-    # -- tables -------------------------------------------------------------
-    # A table parses to one compound block. Rowspan expands onto the grid
-    # (the spanning cell's words print once, on its first row; later rows
-    # carry "" in that column). A one-cell row in a wider table, or a cell
-    # with colspan > 1, is a band row. The first row is the header when no
-    # <thead>/<th> says otherwise (stated rule). <tfoot> rows print last.
-
     def _close_list_now(self) -> None:
         if self._list is None:
             return
@@ -296,96 +257,6 @@ class _BlockBuilder(HTMLParser):
         self._list_depth = 0
         self._in_item = False
         self._list_links = []
-
-    def _open_table(self) -> None:
-        self._close_list_now()
-        self._flush()
-        self._quote = False
-        self._table = {}
-        self._table_depth = 1
-        self._trows = []
-        self._thead_depth = 0
-        self._tfoot_depth = 0
-        self._span_pending = {}
-        self._table_links = []
-
-    def _open_cell(self, header: bool, attrs: dict[str, str | None]) -> None:
-        self._close_cell()
-        self._cell = []
-        limbo = self._table.get("limbo") if self._table else None
-        if isinstance(limbo, list) and limbo:
-            self._cell.append("".join(str(p) for p in limbo))
-            self._table["limbo"] = []
-        self._cell_header = header
-        self._cell_bold0 = self._bold_chars
-        try:
-            self._cell_colspan = max(1, int(attrs.get("colspan") or 1))
-        except ValueError:
-            self._cell_colspan = 1
-        try:
-            self._cell_rowspan = max(1, int(attrs.get("rowspan") or 1))
-        except ValueError:
-            self._cell_rowspan = 1
-
-    def _close_cell(self) -> None:
-        if self._cell is None:
-            return
-        text = " ".join("".join(self._cell).split())
-        if self._trow is None:
-            self._trow = []
-        letters = sum(1 for char in text if not char.isspace())
-        bold_only = letters > 0 and (self._bold_chars - getattr(self, "_cell_bold0", 0)) >= letters
-        self._trow.append(
-            {
-                "text": text,
-                "colspan": self._cell_colspan,
-                "rowspan": self._cell_rowspan,
-                "header": self._cell_header or self._trow_header,
-                "bold": bold_only,
-            }
-        )
-        self._cell = None
-
-    def _close_row(self) -> None:
-        self._close_cell()
-        if self._trow is None:
-            return
-        row, self._trow = self._trow, None
-        self._trows.append({"cells": row, "foot": bool(self._tfoot_depth)})
-
-    def _close_table(self) -> None:
-        if self._table is None:
-            return
-        self._close_row()
-        frame, self._table = self._table, None
-        self._table_depth = 0
-        caption = ""
-        if isinstance(frame.get("caption_text"), str):
-            caption = str(frame["caption_text"])
-        elif self._caption_table is not None:
-            caption = " ".join("".join(self._caption_table).split())
-            self._caption_table = None
-        block = _table_block(self._trows, caption)
-        self._trows = []
-        if block is None:
-            return
-        limbo = frame.get("limbo")
-        stray = " ".join("".join(str(p) for p in limbo).split()) if isinstance(limbo, list) else ""
-        if stray:
-            # Words after the last cell print as a final band row: counted
-            # and drawn, never flattened into a paragraph.
-            self._trows.append(
-                {
-                    "cells": [{"text": stray, "colspan": 1, "rowspan": 1, "header": False}],
-                    "foot": False,
-                }
-            )
-            block = _table_block(self._trows, caption)
-            if block is None:
-                return
-        if self._table_links:
-            block["links"] = self._table_links
-        self.blocks.append(block)
 
     @staticmethod
     def _is_subhead(text: str, bold_chars: int) -> bool:
@@ -407,60 +278,7 @@ class _BlockBuilder(HTMLParser):
             return
         if self._skip:
             return
-        if tag == "table":
-            if self._table is None:
-                self._open_table()
-            else:
-                self._table_depth += 1
-                if self._cell is not None:
-                    self._cell.append(" ")
-            return
-        if self._table is not None and self._table_depth > 1:
-            return  # nested table structure flattens; its words kept in the cell
-        if tag == "caption" and self._table is not None:
-            self._close_cell()
-            self._caption_table = []
-            return
-        if tag in ("thead", "tbody", "tfoot"):
-            if self._table is not None:
-                self._close_row()
-                if tag == "thead":
-                    self._thead_depth += 1
-                elif tag == "tfoot":
-                    self._tfoot_depth += 1
-            return
-        if tag == "tr" and self._table is not None:
-            self._close_row()
-            self._trow = []
-            self._trow_header = bool(self._thead_depth)
-            return
-        if tag in ("td", "th") and self._table is not None:
-            if self._trow is None:
-                self._trow = []
-                self._trow_header = bool(self._thead_depth)
-            self._open_cell(tag == "th", dict(attrs))
-            return
-        if self._table is not None:
-            # Inline inside a cell: text (and link text) is the payload.
-            # Lists/code/paragraphs inside a cell flatten to words with a
-            # space, stated; a picture becomes its alt words or a marker.
-            if tag == "img":
-                values = dict(attrs)
-                alt = (values.get("alt") or "").strip()
-                if self._cell is not None:
-                    self._cell.append(f" {alt} " if alt else " [image] ")
-                return
-            if tag == "a":
-                self._close_anchor()
-                href = dict(attrs).get("href")
-                self._href = href.strip() if href and href.strip() else None
-                self._link_text = []
-                return
-            if tag in ("strong", "b"):
-                self._bold += 1
-                return
-            if tag in ("p", "br", "li", "pre", "div") and self._cell is not None:
-                self._cell.append(" ")
+        if self._table_start(tag, attrs):
             return
         if tag == "figure":
             self._flush()
@@ -535,48 +353,7 @@ class _BlockBuilder(HTMLParser):
             return
         if self._skip:
             return
-        if tag == "table":
-            if self._table is not None:
-                if self._table_depth > 1:
-                    self._table_depth -= 1
-                    if self._cell is not None:
-                        self._cell.append(" ")
-                else:
-                    self._close_anchor()
-                    self._href = None
-                    self._close_table()
-            return
-        if self._table is not None and self._table_depth > 1:
-            return
-        if tag == "caption":
-            if self._caption_table is not None and self._table is not None:
-                self._table["caption_text"] = " ".join("".join(self._caption_table).split())
-                self._caption_table = None
-            return
-        if tag in ("thead", "tbody", "tfoot"):
-            if self._table is not None:
-                self._close_row()
-                if tag == "thead":
-                    self._thead_depth = max(0, self._thead_depth - 1)
-                elif tag == "tfoot":
-                    self._tfoot_depth = max(0, self._tfoot_depth - 1)
-            return
-        if tag == "tr":
-            if self._table is not None:
-                self._close_row()
-            return
-        if tag in ("td", "th"):
-            if self._table is not None:
-                self._close_cell()
-            return
-        if self._table is not None:
-            if tag == "a":
-                self._close_anchor()
-                self._href = None
-            elif tag in ("strong", "b"):
-                self._bold = max(0, self._bold - 1)
-            elif tag in ("p", "li") and self._cell is not None:
-                self._cell.append(" ")
+        if self._table_end(tag):
             return
         if tag == "figcaption":
             self._close_caption()
@@ -613,112 +390,6 @@ class _BlockBuilder(HTMLParser):
             self._href = None
         elif tag == "p" or (tag in _BLOCK_TAGS and not self._in_item):
             self._flush()
-
-
-def _expand_row(
-    sources: list[dict[str, object]], pending: dict[int, int]
-) -> tuple[list[str], dict[int, int], bool]:
-    """One raw row onto the grid; returns (cells, next pending, all-header)."""
-    grid: list[str] = []
-    following: dict[int, int] = {}
-    col = 0
-    index = 0
-    active = {c: n for c, n in pending.items() if n > 0}
-    while index < len(sources):
-        if col in active:
-            grid.append("")
-            col += 1
-            continue
-        source = sources[index]
-        index += 1
-        span = int(source.get("colspan") or 1)
-        rows_down = int(source.get("rowspan") or 1)
-        for part in range(span):
-            grid.append(str(source.get("text") or "") if part == 0 else "")
-            if rows_down > 1:
-                following[col] = rows_down - 1
-            col += 1
-    while active and col <= max(active):
-        grid.append("")
-        col += 1
-    carried = {c: n - 1 for c, n in active.items() if n > 1}
-    for col_no, left in following.items():
-        carried[col_no] = max(carried.get(col_no, 0), left)
-    header = bool(sources) and all(bool(s.get("header")) for s in sources)
-    return grid, carried, header
-
-
-def _table_block(raw_rows: list[dict[str, object]], caption: str) -> dict[str, object] | None:
-    """Raw rows to one table block, or None when it carries no words.
-
-    <tfoot> rows print last. A single-cell row in a wider table is a band
-    row. The header is the first <thead>/<th> row, else the first non-band
-    row by position (stated); extra header rows demote to body rows.
-    """
-    ordered = [r for r in raw_rows if not r.get("foot")] + [r for r in raw_rows if r.get("foot")]
-    pending: dict[int, int] = {}
-    grids: list[tuple[list[str], bool, list[dict[str, object]]]] = []
-    width = 0
-    for raw in ordered:
-        sources = raw.get("cells")
-        if not isinstance(sources, list):
-            continue
-        grid, pending, _ = _expand_row(sources, pending)
-        width = max(width, len(grid))
-        grids.append((grid, len(sources) == 1, sources))
-    if width == 0:
-        return None
-
-    def is_band(entry: tuple[list[str], bool, list[dict[str, object]]]) -> bool:
-        grid, single, sources = entry
-        if width <= 1 or not single:
-            return False
-        if sources and any(bool(s.get("header")) for s in sources):
-            return False  # an explicit header row is never a band
-        if int(sources[0].get("colspan") or 1) > 1:
-            return True  # an explicit span over a wider table is a band
-        if len(grid) != 1:
-            return False
-        # A lone all-bold cell over a wider table is a section band (the
-        # Latent Space bands); a lone plain cell is a ragged row, padded.
-        return bool(sources[0].get("bold"))
-
-    header_at: int | None = None
-    for at, entry in enumerate(grids):
-        if is_band(entry):
-            continue
-        sources = entry[2]
-        if sources and any(bool(s.get("header")) for s in sources):
-            header_at = at
-            break
-    if header_at is None:
-        for at, entry in enumerate(grids):
-            if not is_band(entry):
-                header_at = at
-                break
-    header: list[str] = []
-    rows: list[dict[str, object]] = []
-    any_words = bool(caption)
-    for at, entry in enumerate(grids):
-        grid, _, _sources = entry
-        if at == header_at:
-            header = (grid + [""] * width)[:width]
-            any_words = any_words or any(header)
-            continue
-        if is_band(entry):
-            text = next((c for c in grid if c), "")
-            rows.append({"cells": [text], "band": True})
-            any_words = any_words or bool(text)
-        else:
-            cells = (grid + [""] * width)[:width]
-            rows.append({"cells": cells, "band": False})
-            any_words = any_words or any(cells)
-    if not any_words:
-        return None
-    block: dict[str, object] = {"kind": "table", "header": header, "rows": rows}
-    if caption:
-        block["caption"] = caption
-    return block
 
 
 _WORD_KEYS = ("text", "items", "header", "rows", "cells", "caption")
