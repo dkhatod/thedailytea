@@ -323,7 +323,8 @@ remain among non-artefact rows are the gate being right: both trees were red by 
 size budgets. The gate is still **advisory** until the owner promotes it on a larger n.
 
 **`verify-fast` is advisory for a change, and nothing was deleted.** The suite is not less run: CI
-(`verify.yml`) still runs the observed backend cut on every push, the nightly job runs
+(`verify.yml`) still runs the observed backend cut on a pull request and on a push to `main` (a
+branch push with no PR runs nothing); the nightly job runs
 `backend/tests -m "not slow"` with coverage, and the weekly soak (`make verify-full`) runs the slow
 marks and vitest. *Advisory is about blocking a merge, not about running* — the suite is what turns
 a real assertion red (14 of the 19 replayed defects are caught by a test the fix had to write);
@@ -470,8 +471,9 @@ make explain ARGS=--list                                  # id<TAB>kind or id<TA
 
 `make explain` ends with the catalogue's census: how many gates name the decision they change, the
 two that declare `no call of their own` (with what keeping them costs — a delete list for the owner,
-not a deletion), and how many `make` targets have no entry at all (`28 of 46`, a target nobody can
-ask the question of). It exits **3** when a gate's decision is missing or only restates the tool, so
+not a deletion), and how many `make` targets have no entry at all
+(`57 make targets · 23 with an entry · … · 0 unclassified` — a target nobody can ask the question
+of). It exits **3** when a gate's decision is missing or only restates the tool, so
 the field cannot rot; `ARGS=<id>` prints that gate's decision above what a green run proves.
 
 The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each rule it does know prints every distinct code or file it matched with its count (`--all` prints past the first 8), worst rule first, then that gate's failure, false causes, smallest honest fix and the command that reproduces it locally.

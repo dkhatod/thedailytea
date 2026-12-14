@@ -264,7 +264,7 @@ make lanes ARGS='--check <path>'                            # who is editing thi
 ## Do the documented commands actually run? (example sweep)
 
 ```sh
-uv run python scripts/check_examples.py            # 177 examples, 52 ran, 125 skipped, 3 disagreed
+uv run python scripts/check_examples.py            # the full sweep: every read-only row executed
 uv run python scripts/check_examples.py --no-run   # the static layer only: zero children
 uv run python scripts/check_examples.py --json <path>   # the same run as data, for `make report`
 ```
@@ -277,13 +277,14 @@ and the document is what makes it checkable later. The text output is identical 
 the flag.
 
 Every command this repo tells a person to type is extracted — the fenced `sh` blocks in
-`docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and the 27 `make explain` gates'
-`reproduce` lines — and the read-only ones are run **once**, bounded, against a throwaway
+`docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and every `make explain` gate's
+`reproduce` line — and the read-only ones are run **once**, bounded, against a throwaway
 visibility lake that is never the shared one. Each row prints
-`source · command · exit · promised · verdict`, and the **177** is the first count this repo has
-had of its own executable documentation surface: 47 % of those lines carry a placeholder
-(`<gate>`, `…`, `$OBS`), which the sweep substitutes from one small table and otherwise **names**
-in the skip count rather than dropping.
+`source · command · exit · promised · verdict`, and the line `--no-run` prints last —
+`176 examples, 0 ran, 124 skipped (…), 0 unrunnable, 0 disagreed`, in 0.1 s — is the first count
+this repo has had of its own executable documentation surface. A line carrying a placeholder
+(`<gate>`, `…`, `$OBS`) is substituted from one small table and otherwise **named** in the skip
+count rather than dropping.
 
 `make brief` proves why the static layer runs first: it names a target that never existed, and
 the safety rule would have filed it as `skipped (not read-only)` and buried it.

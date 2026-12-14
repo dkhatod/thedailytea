@@ -125,7 +125,8 @@ test executed at this sha must appear in the lake, and no failing nodeid may be 
 base's recorded results. `scripts/escalation_paths.json` declares the five families (migrations,
 auth, concurrency, the composition core, the lake) whose change means the gate cannot answer and
 `make verify-fast` must. `verify-fast` is demoted from merge prerequisite to advisory. What does
-**not** change: `verify.yml` still runs the observed backend cut on every push, the nightly job runs
+**not** change: `verify.yml` still runs the observed backend cut on a pull request and on a push to
+`main`, the nightly job runs
 `backend/tests`, and the weekly soak runs `make verify-full` — *advisory is about blocking a merge,
 not about running*. Nothing is deleted; the debloat of superseded docs is its own pass.
 [docs/testing-visibility.md](testing-visibility.md) §2b owns the clauses and the exit codes.

@@ -89,8 +89,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   2 unmeasurable, 3 usage). `make verify-fast` is **advisory for a change**: run it when
   you want the suite, not as a merge prerequisite. The whole suite stays exercised by
   nightly (`backend/tests`, nightly.yml) and the weekly soak (`make verify-full` on the
-  final revision); CI runs the observed backend cut on every push, so *advisory* is about
-  blocking a merge, never about running.
+  final revision); CI runs the observed backend cut on a pull request and on a push to
+  `main` only, so *advisory* is about blocking a merge, never about running — a branch
+  pushed with no PR runs nothing, and the lake holds no row for it.
   Cite checks, counts and limits. Reproduce unrelated failures on the base
   (`make verify-static-delta` says whether a red is yours; never hand-build
   a clean worktree to find out).
