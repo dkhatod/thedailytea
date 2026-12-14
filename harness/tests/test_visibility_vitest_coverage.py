@@ -295,12 +295,9 @@ def test_vitest_coverage_from_frontend_cwd_lands_repo_relative_rows(
         rows = _rows(conn, RUN_ID)
         assert set(rows) == {(FILE, SRC_A), (FILE, SRC_B)}
         assert rows[(FILE, SRC_A)]["sha"] == hashlib.sha256((work / SRC_A).read_bytes()).hexdigest()
-        assert (
-            conn.execute(
-                "SELECT ok, runner FROM coverage_runs WHERE run_id = ?", [RUN_ID]
-            ).fetchone()
-            == (True, "vitest")
-        )
+        assert conn.execute(
+            "SELECT ok, runner FROM coverage_runs WHERE run_id = ?", [RUN_ID]
+        ).fetchone() == (True, "vitest")
     finally:
         conn.close()
 

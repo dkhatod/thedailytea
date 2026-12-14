@@ -496,7 +496,8 @@ def test_the_baseline_accepts_the_real_selector_shape() -> None:
         seen.append(list(files))
         return 0, "1 passed"
 
-    assert probe.baseline(
-        Path("m.py"), [mutation], lambda one: (("tests/test_a.py",), "lake"), run
-    ) == ""
+    assert (
+        probe.baseline(Path("m.py"), [mutation], lambda one: (("tests/test_a.py",), "lake"), run)
+        == ""
+    )
     assert seen == [["tests/test_a.py"]]

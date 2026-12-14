@@ -393,9 +393,7 @@ def _row(cell: Price, now: datetime) -> str:
         # 0.5 s, so a child shorter than one sample reads 0. Printing the bare number would let
         # "unmeasured" look like "free" (blind reviewer, 14 Dec).
         shown = (
-            f"{cell.mem.peak_mb}"
-            if cell.mem.peak_mb or cell.mem.seconds < 0.5
-            else "<0.5 s sample"
+            f"{cell.mem.peak_mb}" if cell.mem.peak_mb or cell.mem.seconds < 0.5 else "<0.5 s sample"
         )
         peak, seconds, age = (
             shown,

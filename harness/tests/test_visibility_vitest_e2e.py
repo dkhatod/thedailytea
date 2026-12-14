@@ -414,9 +414,7 @@ def test_vitest_written_titles_reconcile_like_the_real_suite(tmp_path: Path) -> 
     """Template literals and quoted titles: list prints source, run evaluates."""
     repo = make_repo(tmp_path)
     (repo / "written.test.ts").write_text(WRITTEN_SUITE, encoding="utf-8")
-    result = observe_vitest(
-        repo, tmp_path, "execute", ["npx", "vitest", "run", "written.test.ts"]
-    )
+    result = observe_vitest(repo, tmp_path, "execute", ["npx", "vitest", "run", "written.test.ts"])
     assert result.returncode == 0, result.stdout + result.stderr
 
     summary = read_json(current_run_dir(tmp_path) / "summary.json")
@@ -442,9 +440,7 @@ def test_vitest_parameterized_tests_expand_without_orphans(
     """
     repo = make_repo(tmp_path)
     (repo / "each.test.ts").write_text(EACH_SUITE, encoding="utf-8")
-    result = observe_vitest(
-        repo, tmp_path, "execute", ["npx", "vitest", "run", "each.test.ts"]
-    )
+    result = observe_vitest(repo, tmp_path, "execute", ["npx", "vitest", "run", "each.test.ts"])
     assert result.returncode == 0, result.stdout + result.stderr
 
     summary = read_json(current_run_dir(tmp_path) / "summary.json")
@@ -576,16 +572,14 @@ def test_list_text_carries_the_title_as_written_not_as_run(tmp_path: Path) -> No
     from tdt_test_visibility import vitest_adapter as adapter
 
     (tmp_path / "quoted.test.ts").write_text(
-        "it('heads the card \"Log In\" and the button \"Settle in\"', () => {});\n",
+        'it(\'heads the card "Log In" and the button "Settle in"\', () => {});\n',
         encoding="utf-8",
     )
     rows = adapter.rows_from_list_text(
         'quoted.test.ts > heads the card \\"Log In\\" and the button \\"Settle in\\"\n',
         tmp_path,
     )
-    assert [row["name"] for row in rows] == [
-        'heads the card "Log In" and the button "Settle in"'
-    ]
+    assert [row["name"] for row in rows] == ['heads the card "Log In" and the button "Settle in"']
     # The scan finds the leaf in the source, quotes and all.
     assert rows[0]["location"]["line"] == 1
 

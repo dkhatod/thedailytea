@@ -311,9 +311,7 @@ Limits of every number above. Quote one without these and it flatters itself.
   14 Dec: five curated files 2953 MB (bound 3067); four mixed files 241 MB (bound 281)."""
 
 
-def resolve(
-    specs: list[str], globs: list[str], cwd: Path = REPO
-) -> tuple[list[str], list[str]]:
+def resolve(specs: list[str], globs: list[str], cwd: Path = REPO) -> tuple[list[str], list[str]]:
     """Expand paths, directories (their `test_*.py`) and globs into file names.
 
     Returns `(files, unmatched)`. A spec matching nothing is **returned, not dropped**: a caller
