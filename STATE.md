@@ -1,58 +1,48 @@
-# STATE — land/queue6 (landing pass 6)
+# STATE — land/queue6 (the sixth landing pass)
 
-**Branch:** `land/queue6` from `origin/land/queue5` @ `6de507b4a` (verified `git rev-parse`).
-**Worktree:** `/tmp/wt-land6` (`git coworktree add`). Shared evidence:
-`/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/landing-6/`.
+**Where this pass ends:** `land/queue6`, cut from `origin/land/queue5` @ `6de507b4a`. **Two landings,
+one revert.** The census did not move, because neither landing adds a `make` target:
+`67 make targets · 24 with an entry · 1 alias · 42 declared non-gate · 0 unclassified`,
+`DELETION QUEUE (26)`, `NOT YET AUDITED (0)`.
 
-**Base census (verified before the first merge):** `67 make targets · 24 with an entry · 1 alias ·
-42 declared non-gate · 0 unclassified`, `DELETION QUEUE (26)`, `NOT YET AUDITED (0)`.
+| # | what | sha | commits |
+|---|---|---|---|
+| 1 | `lane/tables-verify` — the tables family, one decision | `f8951810b` | 29 |
+| 2 | `lane/claims-gate` — a brief that cannot say what it predicts fails lint | `88a9ef985` | 4 |
+| — | `docs(concepts)` — regenerated after the claims merge | `1d3d8af9d` | 1 |
+| 3 | `lane/cap-derive` — **landed, failed two gates, reverted** | `696eee6dc` → `1b3fc8fbb` | 2 |
 
-## Family decision (made first, with proof)
+## The family decision (made first)
 
-`lane/tables-split` (21) ⊂ `lane/tables-shape-b` (27) ⊂ `lane/tables-verify` (29) by tree.
-`git diff --name-status lane/tables-shape-b lane/tables-verify` → **`M STATE.md` only**.
-`git cherry -v lane/tables-verify lane/tables-split` → **empty** (21/21 patch-equivalent).
-`git cherry -v lane/tables-verify lane/tables-shape-b` → 2 `+`, both touching **`STATE.md` only**
-(lane-private, changelog 20). **Land `lane/tables-verify`; DROP the other two as subsumed.**
+`lane/tables-split` (21) ⊂ `lane/tables-shape-b` (27) ⊂ `lane/tables-verify` (29).
+`git diff --name-status lane/tables-shape-b lane/tables-verify` → **`M STATE.md`** alone.
+`git cherry -v lane/tables-verify lane/tables-split` → **empty**. Landed the superset; the other two
+are `DROP (subsumed)`.
 
-## Order, stopping after three
+## Why cap-derive was reverted
 
-1. `lane/tables-verify` — 29 commits, backend + render.
-2. `lane/claims-gate` — 4 commits.
-3. `lane/cap-derive` — 2 commits.
+`make explain` was green; `check_sizes --changed 1084f1eaa` said **2 over budget** and
+`static_delta --base 1084f1eaa` said **FAIL — 2 introduced**, both naming the same two files:
 
-## Per-merge gates
+```
+backend/tests/test_curated_opener.py   445 lines, budget 421   (+24, 421 at 1084f1eaa and at 6de507b4a)
+backend/tests/test_curated_spine.py    424 lines, budget 411   (+13, 411 at 1084f1eaa and at 6de507b4a)
+```
 
-`make explain` (0 unclassified) · `check_sizes --changed 1084f1eaa` (0 over budget) ·
-`static_delta --base 1084f1eaa` (PASS) · the branch's own test files. Never `verify-fast`.
+The branch touched no `size_budgets.json`, so the growth is unrecorded. Reverted `-m 1` rather than
+fixed forward (a budget is a design ceiling, and a lander that writes one is guessing). **One-line
+brief for the creator:** add the two `chore(sizes): accept …` rows `421 -> 445` and `411 -> 424` with
+the reason, in the same range as the code, and re-cut — the feature itself was not the problem.
 
-## Environment facts (measured here)
+## What is still unlanded
 
-- **no `rg`** on this machine → `grep -r` (a zero from a missing tool is not a zero).
-- **no `timeout`/`gtimeout`** → `/tmp/tmo N <cmd>` (`perl -e 'alarm N; exec @ARGV'`).
-- `.venv` is absent in a coworktree; `uv run` creates it in ~2 s.
-
-## Next command
-
-`git merge --no-ff lane/tables-verify` (pre-flight said one predicted conflict set: `STATE.md` add/add).
-
-## Progress
-
-- **merge 1 `f8951810b`** — `lane/tables-verify`, 21 files, +2055/−118. Conflicts: `STATE.md` add/add
-  only (resolved `--ours`, `git add`). Gates re-run on this tree:
-  `make explain` → 67·24·1·42·**0 unclassified**, DELETION QUEUE (26), NOT YET AUDITED (0), exit 0;
-  `check_sizes --changed 1084f1eaa` → **138 changed, 0 over budget**, 11 over ceiling, exit 0;
-  `static_delta --base 1084f1eaa` → **PASS**, exit 0; 35 table tests passed (1.05 s), 8 width tests
-  passed (0.11 s); render re-measured 68 blocks/0 table → 1 block `table`, 883 px at a646 & phone330,
-  17 ruled `{1,2}`, 16 rows; base red `test_curated_style_fixture.py` = `1 failed, 33 passed` on BOTH.
-- **pending:** consumer suite j355 (11 files) before merge 2 — it reads this worktree, so merging
-  under it would make its green a green over a half-merged tree.
+`lane/impact-gate` (12, 8 weeks of drift — rebase first), `lane/facts-preempt` (9),
+`lane/gate-refusal` (5) and `lane/deadends` (5, same base — they will contend), `lane/flake-guard` (5),
+`lane/cap-derive` (2, blocked on the two budget rows above).
+**`lane/no-reexport` must NOT be re-landed**: its content shipped as `c151ea314`, its tip is not an
+ancestor, and a merge duplicates history.
 
 ## Next command
 
-`git merge --no-ff lane/claims-gate` → 4 predicted conflicts, all four already read:
-`STATE.md` (add/add, `--ours`) · `docs/concepts.md` (two regenerated count lines → ours, then
-`uv run python scripts/concepts.py --write` AFTER the commit) · `scripts/explain_targets.py` (pure
-insertion of the `NonGate(target="claims")` block → additive) · `harness/bin/claims.py` (two fixes
-for one pyrefly complaint: base's `isinstance(ident, str)` guard vs branch's `str(row.get("id",""))`
-→ take ours, prove with `pyrefly` + `harness/tests/test_claims.py`).
+`git merge --no-ff lane/impact-gate` — but rebase it first (merge-base `27c2b20dc`, twelve commits
+behind a base that has moved three queues since).
