@@ -336,10 +336,6 @@ def test_the_diptych_masthead_is_a_sibling_of_the_plate_row() -> None:
         for child in node.get("children", []):
             yield from walk(child, inside_layer or node.get("type") == "layer")
 
-    flags = [
-        node
-        for node in walk(regions["head"])
-        if node.get("style") == "diptych.flag"
-    ]
+    flags = [node for node in walk(regions["head"]) if node.get("style") == "diptych.flag"]
     assert len(flags) == 1, flags
     list(walk(regions["group"]))  # every plate layer: no flag inside, checked while walking

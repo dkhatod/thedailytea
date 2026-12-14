@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.qualifications import QualificationRepo
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse edition sweep
 from tests.support import make_user
-from tests.test_pictures_api import _no_committed_row_leaks  # noqa: F401 - autouse edition sweep
 
 pytestmark = pytest.mark.slow
 
@@ -86,9 +86,7 @@ async def _seed(
     )
 
 
-async def test_same_version_evaluated_once_per_paper(
-    session: AsyncSession
-) -> None:
+async def test_same_version_evaluated_once_per_paper(session: AsyncSession) -> None:
     """One version, two papers: two independent decisions, matches in both."""
     user = await make_user(session)
     paper_a, source_a = await _paper(session, user_id=user)
@@ -128,23 +126,29 @@ async def test_same_version_evaluated_once_per_paper(
     )
 
 
-async def test_recompose_cannot_inflate_decisions(
-    session: AsyncSession
-) -> None:
+async def test_recompose_cannot_inflate_decisions(session: AsyncSession) -> None:
     """Same instructions, second edition: the first version's decision is
     stored once; the new version's decision carries the same fingerprint."""
     user = await make_user(session)
     paper, source_id = await _paper(session, user_id=user)
     _i1, v1 = await _seed(
-        session, user_id=user, source_id=source_id, external_id="a1",
-        title="Alpha one", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="a1",
+        title="Alpha one",
+        published_at=NOW - timedelta(hours=1),
     )
     await session.commit()
     await _compose(session, paper)
 
     _i2, v2 = await _seed(
-        session, user_id=user, source_id=source_id, external_id="a2",
-        title="Alpha two", published_at=NOW - timedelta(minutes=30),
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="a2",
+        title="Alpha two",
+        published_at=NOW - timedelta(minutes=30),
     )
     await session.commit()
     await _compose(session, paper)
@@ -162,7 +166,7 @@ async def test_recompose_cannot_inflate_decisions(
 
 
 async def test_changing_only_this_papers_instructions_mints_a_new_decision(
-    session: AsyncSession
+    session: AsyncSession,
 ) -> None:
     """Priority change in B only: the re-evaluated version gets a new
     decision under the new fingerprint; as-of then still answers with the
@@ -174,12 +178,20 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
         session, user_id=user, profile_id=paper_b, source_id=source_a, alias="alpha", priority=3
     )
     _i_old, v_old = await _seed(
-        session, user_id=user, source_id=source_a, external_id="old",
-        title="Old story", published_at=NOW - timedelta(hours=2),
+        session,
+        user_id=user,
+        source_id=source_a,
+        external_id="old",
+        title="Old story",
+        published_at=NOW - timedelta(hours=2),
     )
     _i_new, _v_new = await _seed(
-        session, user_id=user, source_id=source_a, external_id="new",
-        title="New story", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=source_a,
+        external_id="new",
+        title="New story",
+        published_at=NOW - timedelta(hours=1),
     )
     await session.commit()
     # Cap 1: the new story prints, the old one is cut — and being cut, it is
@@ -207,9 +219,7 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
     assert {m["code"] for m in history[0].matches} == {"cut_cap"}
     assert "matched_feed" in {m["code"] for m in history[1].matches}
 
-    as_of_then = (
-        await repo.as_of(profile_id=paper_b, item_version_ids=[v_old], at=then)
-    )[v_old]
+    as_of_then = (await repo.as_of(profile_id=paper_b, item_version_ids=[v_old], at=then))[v_old]
     assert as_of_then.qualification_id == history[0].qualification_id
     as_of_now = (
         await repo.as_of(
@@ -231,27 +241,38 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
     )
 
 
-async def test_database_rejects_wrong_parent_decisions(
-    session: AsyncSession
-) -> None:
+async def test_database_rejects_wrong_parent_decisions(session: AsyncSession) -> None:
     """The key proof at the DB level: wrong item, wrong source, foreign
     paper, and a match hanging off another reader's decision all fail."""
     user = await make_user(session)
     paper, source_id = await _paper(session, user_id=user)
     other_source = await seed_source(session, user_id=user, alias="other")
     item_id, version_id = await _seed(
-        session, user_id=user, source_id=source_id, external_id="a1",
-        title="Alpha one", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="a1",
+        title="Alpha one",
+        published_at=NOW - timedelta(hours=1),
     )
     other_item, _other_version = await _seed(
-        session, user_id=user, source_id=other_source, external_id="b1",
-        title="Beta one", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=other_source,
+        external_id="b1",
+        title="Beta one",
+        published_at=NOW - timedelta(hours=1),
     )
     await session.commit()
     await _compose(session, paper)
 
     base = {
-        "u": user, "p": paper, "s": source_id, "i": item_id, "v": version_id, "k": "proof",
+        "u": user,
+        "p": paper,
+        "s": source_id,
+        "i": item_id,
+        "v": version_id,
+        "k": "proof",
     }
     insert_q = (
         "INSERT INTO qualifications (user_id, profile_id, source_id, item_id,"

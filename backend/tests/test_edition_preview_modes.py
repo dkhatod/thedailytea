@@ -25,29 +25,18 @@ from __future__ import annotations
 
 import copy
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.page_bounds import EDITION_PAGES_MAX
-from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 def _layout() -> dict:

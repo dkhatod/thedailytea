@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
@@ -18,13 +17,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import Database
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.source_plugins import SourcePluginRepo
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -36,15 +34,6 @@ PLAN: dict[str, object] = {
     "frame_id": "a4",
     "pages": [],
 }
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:

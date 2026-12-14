@@ -54,9 +54,7 @@ def _cover() -> Picture:
                     "accent": "#e4a128",
                     "ink": "#262626",
                     "chroma": 0.1,
-                    "clusters": [
-                        {"hex": "#262626", "share": 1.0, "L": 0.15, "C": 0.0, "H": 0.0}
-                    ],
+                    "clusters": [{"hex": "#262626", "share": 1.0, "L": 0.15, "C": 0.0, "H": 0.0}],
                 },
             },
         }

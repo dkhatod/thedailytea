@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
@@ -21,26 +20,16 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.curated.contracts.common import SCHEMA_VERSION
-from app.db import Database
 from app.repositories.reads import ReadRepository
 from app.services.compose import ComposeService
 from app.services.composer_record import ComposerBindingError, check_binding
 from app.services.curated_compose import CURATED, CuratedFailure
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 def payload(title: str) -> dict[str, object]:

@@ -29,8 +29,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
-from tests.test_pictures_api import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 
 pytestmark = pytest.mark.slow
 

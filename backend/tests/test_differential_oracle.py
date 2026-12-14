@@ -281,8 +281,7 @@ async def _stored_essential(
     )
     cuts = await _rows(
         session,
-        "SELECT section_key, item_version_id, reasons FROM edition_cuts"
-        " WHERE edition_id = :id",
+        "SELECT section_key, item_version_id, reasons FROM edition_cuts WHERE edition_id = :id",
         id=edition_id,
     )
     # Only the seen rows THIS edition wrote (first_edition_id = it): the
@@ -341,9 +340,7 @@ def _assert_essential_matches(planned: Composed, stored: dict[str, object]) -> N
     )
     _assert_same(
         "seen rows",
-        frozenset(
-            (str(row["item_id"]), str(row["first_edition_id"])) for row in planned.seen_rows
-        ),
+        frozenset((str(row["item_id"]), str(row["first_edition_id"])) for row in planned.seen_rows),
         frozenset(
             (str(row["item_id"]), str(row["first_edition_id"]))
             for row in stored["seen"]  # type: ignore[union-attr]
@@ -390,9 +387,7 @@ async def test_planned_legacy_edition_matches_pg_materialized_edition(
 
     edition1 = await service.persist(planned1)
     assert edition1 == planned1.edition_id
-    _assert_essential_matches(
-        planned1, await _stored_essential(session, edition1, profile)
-    )
+    _assert_essential_matches(planned1, await _stored_essential(session, edition1, profile))
 
     # A fresher alpha item arrives; at NOW+3h the first paper's printed items
     # are now seen, so the second edition carries seen cuts.
@@ -417,9 +412,7 @@ async def test_planned_legacy_edition_matches_pg_materialized_edition(
     assert seeded["a3"][1] in planned2.item_version_ids
     assert planned2.seen_cuts >= 1, planned2.cut_rows
     edition2 = await service.persist(planned2)
-    _assert_essential_matches(
-        planned2, await _stored_essential(session, edition2, profile)
-    )
+    _assert_essential_matches(planned2, await _stored_essential(session, edition2, profile))
 
 
 @pytest.mark.slow
@@ -443,9 +436,7 @@ async def test_oracle_catches_a_tampered_stored_placement(session: AsyncSession)
         {"e": edition_id, "v": seeded["a2"][1]},
     )
     with pytest.raises(AssertionError, match=r"placements.*diverged"):
-        _assert_essential_matches(
-            planned, await _stored_essential(session, edition_id, profile)
-        )
+        _assert_essential_matches(planned, await _stored_essential(session, edition_id, profile))
 
 
 # --- Curated engine -------------------------------------------------------------
