@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 SCRIPTS = Path(__file__).resolve().parent
 for _path in (SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
     if str(_path) not in sys.path:
@@ -40,6 +42,9 @@ for _path in (SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
 
 from engine_ab_space import FRAMES, Space, spaces  # noqa: E402  # pyrefly: ignore[missing-import]
 
+from app.curated.contracts.editorial import (  # noqa: E402
+    DeskPlan,  # pyrefly: ignore[missing-import]
+)
 from app.curated.flow.furniture import cover_step  # noqa: E402  # pyrefly: ignore[missing-import]
 from app.curated.styles import load_style  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -75,6 +80,11 @@ class Stored:
     plan: dict[str, Any]
     report: dict[str, Any] | None = None
     day: str | None = None
+    #: The editorial plan's desks, validated, when the file carries one: the funnel's
+    #: `desk_unprinted` is `desk_items - printed`, and only the editorial plan says what a desk
+    #: owns. `desks_why` is the reason there are none, for a reader that must print it.
+    desks: tuple[DeskPlan, ...] | None = None
+    desks_why: str = ""
 
     @property
     def pages(self) -> list[dict[str, Any]]:
@@ -128,11 +138,14 @@ def read(path: Path, frame: str | None = None) -> Stored:
         raise Unreadable(f"{path} holds a {type(document).__name__}, not a plan object")
     if "pages" in document:
         stated = document.get("frame_id")
+        desks, desks_why = _desks(document)
         return Stored(
             path=path,
             frame=stated if isinstance(stated, str) else None,
             plan=document,
             day=_day_of(document.get("edition_id")),
+            desks=desks,
+            desks_why=desks_why,
         )
     frames = document.get("frames")
     if not isinstance(frames, list):
@@ -151,13 +164,37 @@ def read(path: Path, frame: str | None = None) -> Stored:
             raise Unreadable(f"{path} holds no {frame!r} frame (it holds {', '.join(named)})")
         chosen = found[0]
     day = document.get("day") or document.get("date")
+    desks, desks_why = _desks(document)
     return Stored(
         path=path,
         frame=frame or named[held.index(chosen)] or None,
         plan=chosen["plan"],
         report=chosen["report"] if isinstance(chosen.get("report"), dict) else None,
         day=str(day) if day is not None else None,
+        desks=desks,
+        desks_why=desks_why,
     )
+
+
+def _desks(document: dict[str, Any]) -> tuple[tuple[DeskPlan, ...] | None, str]:
+    """The editorial plan's desks a station bundle carries, in the contract's own shape.
+
+    A bare `<day>-<frame>.json` has no editorial plan beside it, so what a desk owns — the one
+    input `desk_unprinted` cannot do without — is absent there rather than zero. Only the desks
+    are read, not the edition they belong to: the funnel asks what a desk owns, and an edition
+    whose own fields drifted is no reason to answer a narrower question with nothing.
+    """
+    editorial = document.get("editorial")
+    stated = editorial.get("desks") if isinstance(editorial, dict) else None
+    if not isinstance(stated, list):
+        return None, (
+            "a per-frame plan carries no editorial plan, so no desk's membership is in it — "
+            "the station bundle <day>.json beside it carries one"
+        )
+    try:
+        return tuple(DeskPlan.model_validate(one) for one in stated), ""
+    except ValidationError as error:
+        return None, f"the bundle's desks do not validate: {_first_line(error)}"
 
 
 def _day_of(edition_id: object) -> str | None:

@@ -8,8 +8,8 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1146 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1325 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2471 either way.
+- **1329 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2475 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -256,9 +256,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 192 | 307 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 191 | 32 |
 | `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 112 | 235 |
-| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 92 | 346 |
-| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 82 | 45 |
-| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 82 | 77 |
+| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 93 | 346 |
+| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 85 | 45 |
+| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 83 | 77 |
 | `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 67 | 3 |
 | `Part` | `backend/app/curated/flow/blocks.py::Part` | One measured part of a block, where it sits in the block, and the space above it. | 64 | 102 |
 | `of` | `backend/app/curated/contracts/picture_facts.py::of` | The one accessor every caller uses; a picture has no second fact record. | 61 | 3 |
@@ -282,8 +282,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `real_day_plans` | `backend/app/curated/dev/review.py::real_day_plans` | Every captured day and version, read once; each pool is an immutable tuple. | 22 | 14 |
 | `Keyed` | `backend/app/curated/flow/keyed.py::Keyed` | Words the paper prints, and the ledger numbers those words state. | 21 | 11 |
 | `Ledger` | `backend/app/curated/contracts/editorial.py::Ledger` | The single keyed source of every number the edition prints. | 21 | 119 |
+| `Palette` | `backend/app/curated/contracts/page_plan.py::Palette` | The resolved colours of the edition. | 21 | 52 |
 | `Primitive` | `backend/app/curated/contracts/block_language.py::Primitive` | One part of a block. | 21 | 345 |
-| `Palette` | `backend/app/curated/contracts/page_plan.py::Palette` | The resolved colours of the edition. | 20 | 52 |
 | `PictureCapacity` | `backend/app/curated/contracts/picture_facts.py::PictureCapacity` | What the picture can hold: pixels, shape, focus and the quiet map from one decode. | 19 | 90 |
 | `StoredVersion` | `backend/app/curated/facts/types.py::StoredVersion` | One stored item version, and the source facts that sit beside it. | 19 | 20 |
 | `compose` | `backend/app/curated/flow/book.py::compose` | Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best. | 19 | 201 |
@@ -334,6 +334,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `EntryTitles` | `backend/app/curated/contracts/facts.py::EntryTitles` | The title variants the source stated for a next entry, and no others. | 8 | 6 |
 | `PictureScale` | `backend/app/curated/contracts/picture_scale.py::PictureScale` | One placed picture's scale, written on the plan next to its box. | 8 | 28 |
 | `Placement` | `backend/app/curated/editor/types.py::Placement` | One feature: the item, its mode, its clamped and net scores, and its reasons. | 8 | 15 |
+| `Provenance` | `backend/app/curated/contracts/page_plan.py::Provenance` | Which engine drew this plan, from which facts, style and contracts (§2.10). | 8 | 10 |
 | `_lines` | `backend/app/curated/flow/form_primitives.py::_lines` | Break on the font's metrics, never on a guessed character share. | 8 | 28 |
 | `has_still` | `backend/app/curated/contracts/facts.py::has_still` | Whether an item states a still a page may draw: the same answer as `refusal_of`. | 8 | 8 |
 | `keyed` | `backend/app/curated/flow/keyed.py::keyed` | Words plus the one number they print, or plain words when the ledger has no key. | 8 | 3 |
@@ -345,7 +346,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `DeskRecord` | `backend/app/curated/contracts/desk_records.py::DeskRecord` | One section a paper prints, with an ordered set of claim predicates. | 7 | 72 |
 | `EligibilityRules` | `backend/app/curated/contracts/eligibility.py::EligibilityRules` | The closed set of rows a style states, in rule order. | 7 | 8 |
 | `PictureCropRules` | `backend/app/curated/contracts/picture_crop_rules.py::PictureCropRules` | The numbers the crop law trusts a subject by, and the measurement each came from. | 7 | 26 |
-| `Provenance` | `backend/app/curated/contracts/page_plan.py::Provenance` | Which engine drew this plan, from which facts, style and contracts (§2.10). | 7 | 10 |
 | `ask` | `backend/app/curated/contracts/shots.py::ask` | Pick the best preferred shot that holds the ask; state every refusal (ADR-0121 §3-4). | 7 | 86 |
 | `can_dominate` | `backend/app/curated/contracts/facts.py::can_dominate` | Whether this picture can hold half a page as a spread's dominant photograph. | 7 | 24 |
 | `cover_page` | `backend/app/curated/flow/furniture/cover.py::cover_page` | The cover: the lead once, every other feature with its page, and the minutes (§5). | 7 | 363 |

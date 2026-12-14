@@ -372,6 +372,22 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="page-end",
+        does=(
+            "prints, one line per page and frame of a stored plan, why the page ended where it "
+            "did: its desk, whether its run ended and the page that carries it on, its end "
+            "mark, interior air, the material its desk left unprinted, the share the ladder "
+            "measured, the outcome it chose and the foot it left — in about a second, with no "
+            "compose"
+        ),
+        because=(
+            "the answer is the lines it prints and not its exit code: 0 means every asked fact "
+            "was in the plan, 1 that the file is not a plan, 2 that a fact the plan does not "
+            "carry was asked for — and a page that keeps its air is a page the composer already "
+            "decided, which a reader can report and never judge"
+        ),
+    ),
+    NonGate(
         target="lanes",
         does="claims, lists or releases the advisory path ledger shared by every worktree",
         because=(

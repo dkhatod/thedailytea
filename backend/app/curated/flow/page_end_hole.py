@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from typing import TypedDict
 
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
-from app.curated.contracts.page_plan import PagePlan, Primitive
+from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame
 
 #: The roles whose ink rides in the page's margin, never in its working area: a folio and the
@@ -53,24 +53,43 @@ def _family(group_id: str | None) -> str:
     return (group_id or "").split(":")[0]
 
 
+def continues(paper: PagePlan) -> dict[int, int]:
+    """The pages whose run goes on, and the nearest later page that carries it.
+
+    The pages are in reading order, so one backward pass answers it: a page's run goes on when a
+    later page flows one of the (item, family) pairs it flows, and the page a reader turns to is
+    the first of those in reading order. `run_ended` is this answer's complement, so the predicate
+    and the number a reader is given can never come from two different walks of the paper.
+    """
+    nearest: dict[tuple[str, str], int] = {}
+    found: dict[int, int] = {}
+    for page in reversed(paper.pages):
+        mine = _flowing(page)
+        later = [nearest[key] for key in mine if key in nearest]
+        if later:
+            found[page.n] = min(later)
+        for key in mine:
+            nearest[key] = page.n
+    return found
+
+
+def _flowing(page: Page) -> set[tuple[str, str]]:
+    """The (item, family) pairs this page's words flow in: the run as a reader meets it."""
+    return {
+        (one.item_id, _family(one.group_id))
+        for one in page.primitives
+        if one.item_id and _family(one.group_id) in FLOW
+    }
+
+
 def run_ended(paper: PagePlan) -> set[int]:
     """The pages no later page continues: a run ends where its own flow stops.
 
     The pages are in reading order, so one backward pass answers it: a page's run has ended when
     none of the (item, family) pairs it flows has already printed on a later page.
     """
-    seen: set[tuple[str, str]] = set()
-    ended: set[int] = set()
-    for page in reversed(paper.pages):
-        mine = {
-            (one.item_id, _family(one.group_id))
-            for one in page.primitives
-            if one.item_id and _family(one.group_id) in FLOW
-        }
-        if not mine & seen:
-            ended.add(page.n)
-        seen |= mine
-    return ended
+    carried = continues(paper)
+    return {page.n for page in paper.pages if page.n not in carried}
 
 
 def printed_items(paper: PagePlan) -> set[str]:

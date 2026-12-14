@@ -20,7 +20,7 @@ from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.flow import page_end
 from app.curated.flow.book import cuts_for
-from app.curated.flow.page_end_hole import page_holes
+from app.curated.flow.page_end_hole import continues, page_holes, run_ended
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 
@@ -82,6 +82,37 @@ def test_a_page_is_a_hole_when_its_run_has_ended_and_no_mark_closed_it() -> None
         _page(10, [_line("marked", 480, mark=True)]),
     )
     assert page_holes(paper, FRAME, 0.18) == {5: 540, 8: 480}
+
+
+def test_a_run_that_goes_on_names_the_nearest_page_that_carries_it() -> None:
+    """`continues` is the other half of `run_ended`, from one backward pass, so the two cannot
+    disagree: a page is in one exactly when it is in the other's complement.
+
+    p5 ends a briefing under its rule; p6's read is carried on by p7; p7 ends it; p8's story is
+    quoted on the breather page p9 (`air:`), which re-uses it without continuing the run — 1 Dec
+    a4 p28's briefing is quoted on p30 and its run still ended on p28.
+    """
+    paper = _paper(
+        _page(5, [_line("brief", 539), _rule(540)]),
+        _page(6, [_line("cont", 407)]),
+        _page(7, [_line("cont", 1000)]),
+        _page(8, [_line("quoted", 480)]),
+        _page(9, [_line("quoted", 272, group="air:quoted")], desk="", air=True),
+    )
+    assert continues(paper) == {6: 7}
+    assert run_ended(paper) == {5, 7, 8, 9}
+    assert run_ended(paper) == {page.n for page in paper.pages if page.n not in continues(paper)}
+
+
+def test_the_nearest_page_continues_a_run_and_not_the_last_one() -> None:
+    """A reader turns to the next page, so p1's run goes on at p2 even though p3 carries it too."""
+    paper = _paper(
+        _page(1, [_line("long", 300)]),
+        _page(2, [_line("long", 300)]),
+        _page(3, [_line("long", 300)]),
+    )
+    assert continues(paper) == {1: 2, 2: 3}
+    assert run_ended(paper) == {3}
 
 
 def test_a_page_no_desk_owns_offers_nothing() -> None:

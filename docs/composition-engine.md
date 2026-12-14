@@ -228,7 +228,10 @@ owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-
 a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
 flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
 its run), and it keeps at least the shape's `band_min_share` of its foot; its ink is measured including
-the closing rule it leaves. The order: balance the read's last spread; close it (the mark, then the
+the closing rule it leaves. `run_ended` is that answer's complement of `continues`, one backward pass
+returning the nearest later page that carries each run on, so the predicate and the page number a
+reader is given cannot come from two walks of the paper (`make page-end` prints it per page).
+The order: balance the read's last spread; close it (the mark, then the
 coda); the article's own picture when the page still keeps too much air; the "From More" band within
 the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
 (`mark: none` on a page whose run ended without one). Every offer or refusal leaves a `page_end.*`
