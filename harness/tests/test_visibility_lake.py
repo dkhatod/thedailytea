@@ -28,10 +28,10 @@ from tdt_test_visibility.common import EventWriter  # noqa: E402
 from tdt_test_visibility.pytest_plugin import VisibilityPlugin  # noqa: E402
 from tdt_test_visibility.summary import _top_phases, build_summary  # noqa: E402
 
-# `+` pieces keep the fixture paths from tripping scrub's own patterns -- the same idiom as
-# `test_scrub.py`: no single piece matches, and the lake still receives a machine path with a
-# placeholder account (a fake name, not a person's).
-MACHINE_PATH = "/Users/" + "someone" + "/secret-repo"
+# `+` pieces keep these fixture paths from tripping scrub's own patterns (the `test_scrub.py`
+# idiom: no single piece matches). The account prefix is what a leak would keep.
+HOME_ACCOUNT = "/Users/" + "someone"
+MACHINE_PATH = f"{HOME_ACCOUNT}/secret-repo"
 OTHER_CHECKOUT = "/home/" + "other" + "/checkout"
 
 FAILURE = (
@@ -255,8 +255,8 @@ def test_ingest_is_idempotent_and_populates_lake(tmp_path: Path, home: Path) -> 
         assert skipped == ("skipped", "xfail")
         signature = query_one(conn, "SELECT normalized, sample, seen_count FROM signatures")
         assert signature[2] == 1
-        assert "test_a.py" in signature[0] and MACHINE_PATH not in signature[0]
-        assert MACHINE_PATH not in signature[1]
+        assert "test_a.py" in signature[0] and HOME_ACCOUNT not in signature[0]
+        assert HOME_ACCOUNT not in signature[1]
         env = query_one(
             conn,
             "SELECT python_version, pillow_version, corpus_present, "
@@ -546,7 +546,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
     phase_end = next(event for event in writer.events if event["kind"] == "phase.end")
     excerpt = phase_end["payload"]["failure"]
     assert excerpt.startswith("test_a.py:20:")
-    assert MACHINE_PATH not in excerpt
+    assert HOME_ACCOUNT not in excerpt
     assert len(excerpt) <= 500
 
     # A bare crash message (rewritten assert) gains the longrepr tail detail.
