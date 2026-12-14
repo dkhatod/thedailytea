@@ -546,14 +546,36 @@ def escalations(measures: dict[str, Measure], queue: Measure, today: str) -> lis
     """
     later = (datetime.fromisoformat(today) + timedelta(days=2)).date().isoformat()
     rows: list[str] = []
-    landable = queue.facts.get("landable", 0)
-    rows.append(
-        f"**The landing queue: {landable} landable of "
-        f"{queue.facts.get('candidates', 0)} ahead.** A merge is a person's decision and the loop "
-        f"will not take it. *If unanswered by {later}, I take option A:* take `land-batch`'s next "
-        f"six and paste their gates — the batch is the same six a person would pick, and printing "
-        f"their gates is reversible; the merge stays the person's."
-    )
+    ruler = measures.get("selftest")
+    if ruler is not None and ruler.status == RED:
+        # First, because every number below this page came from a ruler that failed. A stopped run
+        # used to open with "0 landable of 0 ahead", which is a confident claim about a queue it
+        # never measured -- the exact slop the standard bans.
+        reds = ruler.facts.get("reds")
+        rows.append(
+            f"**The ruler is broken: {reds if isinstance(reds, int) else 'an instrument'}"
+            f" red{'' if reds == 1 else 's'} at step 1, so the loop stopped and nothing below it "
+            "was measured.** A red instrument is its owner's to fix; the loop will not touch it. "
+            f"*If unanswered by {later}, I take option A:* fix the cheapest named instrument "
+            "first (a stale manifest row costs one line; a crash costs a lane) and re-run "
+            "`make ops`."
+        )
+    if queue.detail == "not reached":
+        rows.append(
+            "**The landing queue was not measured.** The loop stopped before step 2, so this "
+            "page can say nothing about what is landable. *If unanswered by "
+            f"{later}, I take option A:* run `make ops` again once the ruler is green; landing "
+            "nothing in the meantime is reversible and landing on a guess is not."
+        )
+    else:
+        landable = queue.facts.get("landable", 0)
+        rows.append(
+            f"**The landing queue: {landable} landable of "
+            f"{queue.facts.get('candidates', 0)} ahead.** A merge is a person's decision and the "
+            f"loop will not take it. *If unanswered by {later}, I take option A:* take "
+            f"`land-batch`'s next six and paste their gates — the batch is the same six a person "
+            f"would pick, and printing their gates is reversible; the merge stays the person's."
+        )
     blocked = [
         r
         for r in queue.facts.get("rows", [])
@@ -649,9 +671,13 @@ def render(
     shown, rest = queue_rows[:2], max(0, len(queue_rows) - 2)
     lines.append(
         "## The landing queue (measured, never merged) — "
-        f"{queue.facts.get('landable', 0)} landable of "
-        f"{queue.facts.get('candidates', len(queue_rows))} ahead"
-        + (f", +{rest} more in `--json`" if rest else "")
+        + (
+            "not measured: the loop stopped before step 2"
+            if queue.detail == "not reached"
+            else f"{queue.facts.get('landable', 0)} landable of "
+            f"{queue.facts.get('candidates', len(queue_rows))} ahead"
+            + (f", +{rest} more in `--json`" if rest else "")
+        )
     )
     for row in shown:
         # Cap the row: the third branch's git conflict dump ran to 800 characters and pushed the

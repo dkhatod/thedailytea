@@ -405,3 +405,23 @@ def test_a_dirty_tree_exit_code_does_not_hide_three_red_instruments(
     assert not fake.ran("make report"), "a broken ruler must not price the pages"
     assert not fake.ran("make reds")
     assert "`selftest` is red" in (page_dir / "2026-12-14.md").read_text()
+
+
+def test_a_stopped_run_never_claims_a_measured_queue(
+    monkeypatch: pytest.MonkeyPatch, page_dir: Path
+) -> None:
+    """A stopped run used to open \"0 landable of 0 ahead\" — a claim about a queue it never read.
+
+    The queue is step 2; a red at step 1 means it was never reached, and the page must say so. A
+    confident zero is worse than an absence: it reads as "nothing to land" when the truth is
+    "nobody looked".
+    """
+    monkeypatch.setattr(
+        ops, "run", full(("make selftest", ops.Ran(code=2, seconds=1.0, out="3 red(s)\n")))
+    )
+    ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+    text = (page_dir / "2026-12-14.md").read_text()
+
+    assert "landing queue was not measured" in text
+    assert "0 landable of 0 ahead" not in text, "a zero nobody measured is a lie"
+    assert "ruler is broken" in text, "the first owner row is the reason the loop stopped"
