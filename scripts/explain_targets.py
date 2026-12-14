@@ -258,6 +258,34 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="reviews",
+        does=(
+            "reads `evidence/reviews.jsonl`: one row per review, with the verdict, the sha it is "
+            "of, its expiry and its findings; `ARGS=--due` names the stale and the expiring ones "
+            "and `ARGS=--check` asks the three ledger questions"
+        ),
+        because=(
+            "it guards a record, not the tree, exactly as `reds` does: exit 1 says a row this "
+            "reader cannot honour (a missing expiry, an invented verdict, a `subject_sha` that "
+            "is not in this repository, a finding in no `reds` row) or a review past its expiry, "
+            "and exit 2 says it could not vouch for itself. A landing is refused on a non-zero "
+            "exit, which is the manager's rule, not this target's"
+        ),
+    ),
+    NonGate(
+        target="crit",
+        does=(
+            "prints the five page-critique questions and records one `grid: \"crit\"` row in "
+            "`evidence/reviews.jsonl`; takes no screenshot and asks no model, and refuses what "
+            "is not a rendered artefact with `NOT MEASURED (no page at <path>)`"
+        ),
+        because=(
+            "the answer is what a human writes in the row, and the exit code only reports that "
+            "the page was there to look at; a critique nobody has answered is `not yet worth "
+            "reading` in the ledger, which is a state of the record, not a verdict on the tree"
+        ),
+    ),
+    NonGate(
         target="dev-api",
         does="starts the FastAPI dev server with --reload on API_PORT",
         because="a server runs until you stop it: it serves requests and decides nothing",

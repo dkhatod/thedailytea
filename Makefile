@@ -559,6 +559,36 @@ REDS_LEGEND ?= 0 nothing open and every acceptance valid; 1 an untracked, open, 
 .PHONY: reds
 reds:
 	uv run python scripts/reds.py $(ARGS); rc=$$?; echo "reds: exit $$rc — $(REDS_LEGEND)" >&2; exit $$rc
+# --- The review ledger: a review is of a sha, it expires, a finding is a reds row (scripts/reviews.py) ---
+# The seventh artefact of the kit and the only one that can overrule an author: it DISAGREES. One
+# review on 14 Dec found seven checks running in no workflow, an `AGENTS.md` claim false in three
+# copies and a report printing `—` with exit 0, each time against a confident and wrong summary.
+# So a review is a row in `evidence/reviews.jsonl`, not a page: `subject_sha` is the bytes that
+# were read, `expires` is when the verdict stops being a claim about today, and a finding names a
+# `ref` that must be a row in `evidence/reds.jsonl` -- an unaddressed finding is a reds row, not a
+# paragraph. The three reviews that predate the ledger (docs, workflow, instruments) are
+# `backfilled: true` and quarantined from every coverage total, exactly like the claims register.
+#   make reviews                    # every row: verdict, expiry, findings, the sha it is of
+#   make reviews ARGS=--due         # stale or expiring rows; exit 1 when one is past its expiry
+#   make reviews ARGS=--check       # 1 on a missing sha, a broken row or an untracked finding
+#   make reviews ARGS=--json        # the same facts as data
+REVIEWS_LEGEND ?= 0 every row honoured and no review expired; 1 a row this reader cannot honour, or a review past its expiry; 2 it could not vouch for itself (unreadable ledger, no repository)
+.PHONY: reviews
+reviews:
+	uv run python scripts/reviews.py $(ARGS); rc=$$?; echo "reviews: exit $$rc — $(REVIEWS_LEGEND)" >&2; exit $$rc
+# --- The art critique: the review that can overrule a pixel count (scripts/reviews.py crit) ---
+# Twenty minutes on one real page at 100 %, beside a world-class reference, no code. It prints the
+# five questions -- what did you SEE FIRST · what did you SKIP · what could you not TELL · what
+# would you CUT · what would you KEEP -- and records one row with `grid: "crit"` so the critique
+# exists in `make reviews` from the first second, as `not yet worth reading` until a human answers
+# it. It takes no screenshot and asks no model: the reviewer looks and writes. It refuses anything
+# that is not a rendered artefact on disk (`NOT MEASURED (no page at <path>)`, exit 2) and it will
+# not critique text, a directory or an empty file -- a critique of those is an essay about nothing.
+PAGE ?=
+.PHONY: crit
+crit:
+	@test "$(origin PAGE)" = "command line" || { echo 'usage: make crit PAGE=<a rendered .html/.png/.pdf on disk>'; exit 2; }
+	uv run python scripts/reviews.py crit "$(PAGE)" $(ARGS); rc=$$?; echo "crit: exit $$rc — 0 one critique row recorded · 2 NOT MEASURED (no page at $(PAGE)) or the row already exists and nothing was written" >&2; exit $$rc
 
 # --- The lane's life: how long work takes, and whether what landed stayed green (scripts/life.py)
 # Derives four event types from records that already exist -- `lane.claimed` from the claim
