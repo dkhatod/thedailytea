@@ -208,6 +208,15 @@ ALIASES: tuple[Alias, ...] = (
 # arrive from the census or from a red somebody blamed on the wrong thing.
 NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="briefs-lint",
+        does="the six markers on every active brief, and the size of every read-first doc",
+        because=(
+            "it exits 1 on a real defect, but its subject is not versioned: harness-local/ is in "
+            ".gitignore, so no CI can run it and a clone without the private tree exits 2 rather "
+            "than green - a Gate entry would need a harness.toml seam_checks row nothing runs"
+        ),
+    ),
+    NonGate(
         target="check-sizes-delta",
         does=(
             "prints one `now / budget / ceiling` row per changed file, with its growth since BASE"

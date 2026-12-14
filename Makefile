@@ -652,6 +652,16 @@ CLAIM ?=
 lanes:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
+# --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
+# `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
+# no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
+# when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
+# markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
+# read-first doc at or above 4 096 B, 2 when it measured nothing.
+.PHONY: briefs-lint
+briefs-lint:
+	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
+
 # --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
 # Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which
 # reviewer question each path answers — harness, lake, art — and this replays the branch's own
