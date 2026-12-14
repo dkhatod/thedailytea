@@ -132,12 +132,14 @@ auth, concurrency, the composition core, the lake) whose change means the gate c
 not about running*. Nothing is deleted; the debloat of superseded docs is its own pass.
 [docs/testing-visibility.md](testing-visibility.md) §2b owns the clauses and the exit codes.
 
-**Provisional — the pin is chosen for space, not cost.** The owner judged the engine A/B visually on
+**Confirmed — the pin is the step the ladder chose.** The owner judged the engine A/B visually on
 14 Dec (set 11): the pane that *prevented a large gap and used space more effectively* wins. The
 criterion is therefore material fit, and it governs the settle-pin decision — a pin whose saving is
 real only on pages that also leave air does not win. The same criterion is the acceptance test for the
-foot-slack work. What would change this: a pin whose pages are byte-identical to the ladder's, in which
-case cost decides and nothing observable is traded.
+foot-slack work. Measured: 64 composes / 26.6 s vs 196 / 62.5 s = **3.1×**, with **0 of 30 pages differing** (plan
+and PNG bytes), while a wrong pin (`+1`) costs the same 65 and moves pages. A comparison row must carry
+interior air and the largest mid-column hole beside foot slack — the rejected pane had smaller foot
+slack and an 83 px hole, so the foot-only metric argued against the page the owner preferred.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
