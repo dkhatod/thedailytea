@@ -60,3 +60,8 @@ any assertion runs. pytest's `--timeout` cannot lift that cap; `TDT_TEST_TIMEOUT
 composition behaviour change whose owner is not this lane. Handoff: last re-measure was
 `0180e4030` ("gate 21: the variety baseline re-measured"), so bisect `0180e4030..1084f1eaa`, using
 the 1.1 s fixture-only probe (`/tmp/probe_variety_one.py`) rather than the 300 s file.
+
+**Second path, same number (j339).** The same node on a separate clean base worktree
+(`/tmp/wt-base`, at `1084f1eaa`, 0 dirty files): `1 failed in 366 s`, and the same pins —
+`material-weekend` 10 vs 12, `days-reading` 13 vs 11, `days-quiet-rundown` lead `title` vs
+`heading`. Pre-existing at base by two independent routes.
