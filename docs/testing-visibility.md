@@ -543,6 +543,24 @@ a static scan of `backend/app` and `backend/tests`, no database, no browser.
 | Product request spans | the API's `TDT_PERFORMANCE_DIR` (`*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
 | Pointers | `<runs>/CURRENT`, `<runs>/last/<stage>.json` |
 
+### Which table answers which question
+
+One row per table: what it holds and which report reads it. `memory.jsonl` is a *file*, not a
+table — it sits beside the lake and the lake never ingests it.
+
+| table | one row is | read by |
+|---|---|---|
+| `runs` | one observed run: stage, exit, pass/fail counts, host | `$OBS report`, `scripts/verify_tally.py` |
+| `test_results` | one test in one run: `nodeid`, `file`, `line`, `outcome`, `total_ms`/`total_us`, `attempt`, `signature` | failure triage (§1), flake (§2), **`scripts/test_value.py` cost** — median `total_ms` per nodeid, flake from outcome counts |
+| `test_coverage` | one test's executed line ranges for one source file (`TDT_COVERAGE_NIGHTLY=1`) | `scripts/mutation_probe.py` selection (which test file ran the mutated line), `reach` |
+| `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
+| `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
+| `selection_runs` | one shadow selector decision: selected nodeids + reasons + escapes | `reach`, selector backtests |
+| `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
+| `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
+| `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
+| `memory.jsonl` (file) | one test **file** under `scripts/mem_profile.py`: `seconds`, `peak_mb` | `test_value` peak MB per test; `make mem-map` writes it |
+
 `TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Schema is only ever ensured on writable connects (ingest), never on read: a stale local lake is reset (`rm .cache/tdt-visibility/visibility.duckdb*`) then re-ingested, while CI lakes upgrade via `ensure_schema` on ingest. Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
 
 ## 12. Catalogue + write routes

@@ -46,13 +46,12 @@ with file:line and the code, not a number.
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import os
 import re
 import sys
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -65,11 +64,24 @@ HARNESS = ROOT / "harness" / "bin"
 # The repo root is put on the path for the same reason: `harness/core` is a package, not a sibling.
 sys.path.insert(0, str(ROOT))
 
+import kill_map  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import ids, proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from mutation_catalogue import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Mutation,
     mutations,
     subsample,
+)
+
+# `importer_files`, `lake_files` and `memory_lake` are re-exported here because this module used to
+# own them and its tests still reach them through it; the code that runs them lives in
+# `mutation_select.py`, where the question "which tests could execute this line" is answered.
+from mutation_select import (  # noqa: E402,F401  # pyrefly: ignore[missing-import]
+    has_lake_rows,
+    importer_files,
+    lake_connection,
+    lake_files,
+    memory_lake,
+    select_files,
 )
 
 #: The one sentinel for a child we killed at its budget (`harness/core/proc.py`); never a pytest
@@ -96,6 +108,9 @@ class Outcome:
     tests: int = 0
     seconds: float = 0.0
     source: str = ""
+    #: Every test the break made fail, in pytest's order. One entry means "only this test
+    #: noticed", which is the only reading of *unique* that is not an artefact of `-x`.
+    killers: tuple[str, ...] = ()
 
 
 @dataclass
@@ -196,40 +211,57 @@ def restore(path: Path, original: str) -> None:
 COUNTS = re.compile(r"(\d+) (passed|failed|error|errors)")
 
 
-def verdict(code: int, output: str) -> tuple[str, str]:
-    """(killed|survived|invalid, the named test or the reason).
+def verdict_all(code: int, output: str) -> tuple[str, str, tuple[str, ...]]:
+    """(killed|survived|invalid, the first test named or the reason, every test named).
 
     Exit 1 is the suite noticing something, even when pytest names only a file: a teardown or
     fixture failure prints `ERROR tests/test_x.py - TypeError`, with no nodeid to quote. An
     *interrupted* run (exit 2) or a missing selection measured nothing and is not a kill.
+
+    The tuple is what a kill map needs and what `-x` destroys: with `-x` pytest stops at the first
+    failure, so *every* kill looks unique. This function never guesses how many tests would have
+    failed; it reports what the output named.
     """
     spotted = ids.spotted_nodeids(output)
     named = [one for one in spotted if ids.parse(one).address]
-    if code == 1 and (named or spotted):
-        return "killed", (named or spotted)[0]
+    killers = tuple(named or spotted)
+    if code == 1 and killers:
+        return "killed", killers[0], killers
     if code == 0:
-        return "survived", ""
+        return "survived", "", ()
     if code == TIMEOUT_EXIT:
-        return "invalid", "hung past the per-attempt timeout"
+        return "invalid", "hung past the per-attempt timeout", ()
     if code == 5:
-        return "invalid", "no test was collected: the selection is wrong"
+        return "invalid", "no test was collected: the selection is wrong", ()
     if "error during collection" in output or "errors during collection" in output:
-        return "invalid", "the mutant stops the module importing"
-    return "invalid", f"broken run (exit {code}, no failing test named)"
+        return "invalid", "the mutant stops the module importing", ()
+    return "invalid", f"broken run (exit {code}, no failing test named)", ()
+
+
+def verdict(code: int, output: str) -> tuple[str, str]:
+    """(killed|survived|invalid, the first named test or the reason) — `verdict_all`'s first two."""
+    found, detail, _killers = verdict_all(code, output)
+    return found, detail
 
 
 def counts(output: str) -> int:
     return sum(int(number) for number, _kind in COUNTS.findall(output))
 
 
-def run_pytest(files: Sequence[str], *, cwd: Path, timeout_s: float) -> tuple[int, str]:
-    """One pytest attempt. A hang is a verdict (invalid), not a crash: the run is killed."""
+def run_pytest(
+    files: Sequence[str], *, cwd: Path, timeout_s: float, stop_on_first: bool = True
+) -> tuple[int, str]:
+    """One pytest attempt. A hang is a verdict (invalid), not a crash: the run is killed.
+
+    `stop_on_first` is `-x`, and it is the difference between "a test noticed" and "only this
+    test noticed": a kill map must pass False, or it is measuring alphabetical order.
+    """
     command = [
         sys.executable,
         "-m",
         "pytest",
         "-q",
-        "-x",
+        *(("-x",) if stop_on_first else ()),
         *files,
     ]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
@@ -306,8 +338,10 @@ def probe(
             if failure:
                 report.outcomes.append(Outcome(one, "invalid", failure, files, 0, took, source))
                 continue
-            found, detail = verdict(code, output)
-            report.outcomes.append(Outcome(one, found, detail, files, counts(output), took, source))
+            found, detail, killers = verdict_all(code, output)
+            report.outcomes.append(
+                Outcome(one, found, detail, files, counts(output), took, source, killers)
+            )
     finally:
         if sha256(module) != digest:
             restore(module, text)
@@ -316,111 +350,6 @@ def probe(
 
 
 # --- which tests: the lake first, the import graph when the lake is silent ---------------------
-
-
-def _harness() -> tuple[Any, Callable[[list[int]], set[int]]]:
-    if str(HARNESS) not in sys.path:
-        sys.path.insert(0, str(HARNESS))
-    from tdt_test_visibility import coverage_collect, lake
-
-    return lake, coverage_collect.expand_lines
-
-
-def lake_connection(read_only: bool = True) -> object:
-    lake, _expand = _harness()
-    return lake.connect(read_only=read_only)  # type: ignore[attr-defined]
-
-
-def memory_lake(rows: Iterable[tuple[str, str, Sequence[int]]]) -> object:
-    """An in-memory lake with the real schema: the reader is tested against the writer's DDL."""
-    import duckdb
-
-    lake, _expand = _harness()
-    conn = duckdb.connect(":memory:")
-    lake.ensure_schema(conn)  # type: ignore[attr-defined]
-    for nodeid, source_file, ranges in rows:
-        conn.execute(
-            "INSERT INTO test_coverage (run_id, nodeid, source_file, line_ranges, runner)"
-            " VALUES ('r', ?, ?, ?, 'pytest')",
-            [nodeid, source_file, list(ranges)],
-        )
-    return conn
-
-
-def lake_files(conn: object, source_file: str, line: int) -> tuple[str, ...]:
-    """The test *files* whose rows executed `line` of `source_file`."""
-    _lake, expand = _harness()
-    rows = conn.execute(  # type: ignore[attr-defined]
-        "SELECT DISTINCT nodeid, line_ranges FROM test_coverage"
-        " WHERE source_file = ? AND (runner IS NULL OR runner = 'pytest')",
-        [source_file],
-    ).fetchall()
-    files = {ids.file_of(str(nodeid)) for nodeid, ranges in rows if line in expand(ranges or [])}
-    return tuple(sorted(files))
-
-
-def has_lake_rows(conn: object, source_file: str) -> bool:
-    row = conn.execute(  # type: ignore[attr-defined]
-        "SELECT 1 FROM test_coverage WHERE source_file = ? LIMIT 1", [source_file]
-    ).fetchone()
-    return row is not None
-
-
-def imports_of(path: Path) -> set[str]:
-    """Every module name the file imports, including `from pkg import name` as `pkg.name`."""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
-    except SyntaxError:
-        return set()
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            found.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module)
-            found.update(f"{node.module}.{alias.name}" for alias in node.names)
-    return found
-
-
-def module_name(path: str) -> str:
-    """`backend/app/core/matte.py` -> `app.core.matte` (the name a test imports)."""
-    return path.removeprefix("backend/").removesuffix(".py").replace("/", ".")
-
-
-def importer_files(root: Path, source_file: str, depth: int = 2) -> tuple[str, ...]:
-    """Every test file that can execute `source_file`, directly or through `depth - 1` hops.
-
-    One hop is the difference between a measurement and a flattering one: `plan.py` is imported by
-    nine test files and reached by nineteen more that import `app.composition.layout`, which imports
-    it. A net of only the nine would report holes the other nineteen fill.
-    """
-    reached = {module_name(source_file), Path(source_file).stem}
-    modules = {
-        module_name(path.relative_to(root).as_posix()): imports_of(path)
-        for path in sorted((root / "backend" / "app").rglob("*.py"))
-    }
-    for _hop in range(max(depth - 1, 0)):
-        reached |= {name for name, edges in modules.items() if edges & reached}
-    tests = [
-        *sorted((root / "backend" / "tests").rglob("test_*.py")),
-        *sorted((root / "scripts" / "tests").rglob("test_*.py")),
-    ]
-    return tuple(path.relative_to(root).as_posix() for path in tests if imports_of(path) & reached)
-
-
-def select_files(
-    conn: object, root: Path, module: Path, mutation: Mutation
-) -> tuple[tuple[str, ...], str]:
-    """(test files to run, where that answer came from).
-
-    The lake is per line and stays per line: a mutation on a line no recorded test executed is a
-    survivor even though other tests import the module — falling back to the importers there would
-    hide the uncovered line behind a green run.
-    """
-    source_file = module.resolve().relative_to(root.resolve()).as_posix()
-    if has_lake_rows(conn, source_file):
-        return lake_files(conn, source_file, mutation.line), "lake"
-    return importer_files(root, source_file), "importers"
 
 
 # --- the command ------------------------------------------------------------------------------
@@ -477,12 +406,26 @@ def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
         module,
         chosen,
         select=lambda one: select_files(conn, root, module, one),
-        run=lambda files: run_pytest(files, cwd=root, timeout_s=args.timeout),
+        run=lambda files: run_pytest(
+            files, cwd=root, timeout_s=args.timeout, stop_on_first=not args.keep_kills
+        ),
         now=time.monotonic,
         deadline_s=args.deadline,
     )
     for one in report.outcomes:
         print(_describe(one))
+        if one.killers and len(one.killers) > 1:
+            print(f"          killed by {len(one.killers)} tests: {', '.join(one.killers)}")
+    if args.keep_kills:
+        kill_map.write(
+            report,
+            module,
+            source=source,
+            root=root,
+            head=proc.run(["git", "rev-parse", "HEAD"], cwd=root).stdout.strip(),
+            file_sha256=sha256(module),
+            target=Path(args.keep_kills),
+        )
     return report
 
 
@@ -530,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max", type=int, default=24, help="mutants per module (default 24)")
     parser.add_argument("--timeout", type=float, default=60.0, help="seconds per attempt")
     parser.add_argument("--deadline", type=float, default=240.0, help="seconds per module")
+    kill_map.add_arguments(parser)
     args = parser.parse_args(argv)
 
     modules: list[Path] = []
@@ -542,6 +486,10 @@ def main(argv: list[str] | None = None) -> int:
     if not modules:
         print("nothing to mutate: give a module path or a directory holding modules")
         return 1
+    refusal = kill_map.refuse_many(modules, args.keep_kills)
+    if refusal:
+        print(refusal)
+        return 2
 
     status = 0
     for module in modules:

@@ -365,6 +365,16 @@ sabotage:
 mutation-score:
 	$(or $(wildcard .venv/bin/python),python3) scripts/mutation_probe.py $(MODULE) $(ARGS)
 
+# --- Test value: what each test is worth, joined from four signals (docs/test-value.md) ---
+# Seconds, not minutes: kill maps are JSON under .cache/tdt-visibility/test-value/kill-map and
+# the nodeid collection is cached; --refresh-collect re-measures the denominator.
+#   make test-value                              # the table, by class
+#   make test-value ARGS=--prune-candidates      # ranked by cost per unit of value
+#   make test-value ARGS='--kill-map backend/app/core/matte.py --max 12'   # one module's map
+.PHONY: test-value
+test-value:
+	uv run python scripts/test_value.py $(or $(ARGS),--report)
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or

@@ -1,0 +1,84 @@
+# What is a test worth? — the value model that makes pruning a measurement
+
+Run `make test-value` (or `uv run python scripts/test_value.py --report`). **Green means all four
+signals were read and every row names the rule that classified it.** Exit 2 means a signal is
+missing and the message names the command that builds it — an absent signal is never a zero.
+Nothing is ever deleted by this tool. It prints candidates; a deletion is a separate, reviewed act.
+
+## The principle (this is the enforceable part)
+
+A test earns its place by one of four things, and a fifth case is *not an accusation*:
+
+| it earns its place because | measured by | how it can be wrong |
+|---|---|---|
+| (a) it kills a mutant **no other test** kills | `scripts/mutation_probe.py <module> --keep-kills <dir>` | the map is only as good as its sample, and `-x` makes every kill look unique — the flag runs without `-x` and records every killer |
+| (b) it catches a **shipped defect** replayed from an old fix | `scripts/defect_corpus.json` (`defect_replay.py`) | corpora go stale: a nodeid that no longer exists is counted as `stale`, never as a catch |
+| (c) it asserts a **refusal code** a reader is shown | `backend/tests/test_reason_coverage.py` (reused, not copied) | two tests asserting one sentence are two witnesses; a literal outside every test function belongs to the file and is labelled `file` |
+| (d) it **declares** itself smoke/perf/oracle with a reason | `# test-value: declare smoke — why`, read from a real `tokenize` comment | the reason is a claim, not proof; a declaration inside a string literal is not a declaration |
+
+A test with none of these, **inside a module a kill map covers**, is *unproven*. A test none of
+these reach **because no kill map covers its module** is *unmeasured*: the model is blind there,
+and calling it unproven would build a deletion list out of blindness. Every unproven and unmeasured
+row carries `unseen`: the sentences stating what the model could not see.
+
+Classes, one per row: `load-bearing` · `redundant` (another test covers every break it notices —
+subset, or a named twin whose keeper is chosen by known-and-lower cost) · `declared` · `unproven` ·
+`unmeasured`.
+
+## What one report prints
+
+```
+kill maps: 2 module(s), 24 mutants, 94.6s of mutation, 17 test files inside them; every killer recorded (no -x)
+defect corpus: 14 caught / 19 replayed; 45 nodeid(s) in this tree, 41 no longer collected
+refusal codes: 242 asserted (238 owned by one test); census: backend/tests/test_reason_coverage.py
+cost: 948 known / 7167 tests, 13 file(s) with peak MB; flake: named for 1005 test(s)
+classes: load-bearing 388 · redundant 9 · declared 0 · unproven 168 · unmeasured 6602
+```
+
+The finding is the last two lines, read together: **168 tests are unproven and 13.5 s of them are
+measured, and 6602 tests cannot be judged at all because only 2 of the app's modules have a kill
+map.** The second number is the honest one — a value model's coverage is the bottleneck, not its
+arithmetic.
+
+## Cost, and where it goes
+
+- A kill map is the expensive part: one coverage run over the module's importer files, then each
+  mutant runs only the test *files* that executed the mutated line. Measured on this tree:
+  `matte.py` 12 mutants in 47–50 s; `api/v1/editions.py` 12 mutants in 54 s with **0 killed** (the
+  ten files that import the app never execute those endpoints — a real finding, printed).
+- A second `--report` is ~3 s: the maps are JSON under `.cache/tdt-visibility/test-value/kill-map/`
+  and the collection (7167 nodeids, ~8 s, ~2.1 GB) is cached; `--refresh-collect` re-measures it.
+- The hint `source: importers` in a map means the lake had no per-line rows for that module and the
+  probe fell back to the import graph. Prime it once with
+  `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest <files>`.
+
+## What this cannot see, and will not pretend to
+
+- A test that protects a **promise** rather than a line — accessibility, determinism, copy tone,
+  time and memory — earns none of the four signals. It looks unproven. That is why every such row
+  says so, and why declaring is allowed but is not proof.
+- **Sampling**: `--max 12` of a module's mutants. "Unique" means unique among the mutants we
+  generated. The report says `24 mutants`, never "all of them".
+- **Stale corpora and hop distance**: 41 of the corpus's nodeids no longer exist; a mutant on a line
+  no recorded test executes is a survivor *by construction*, and the probe says so.
+- **A twin is not a duplicate in the world**: an identical kill-set can hide layered assertions
+  (recon, composition cluster: coverage overlap overstates redundancy). The evidence here is
+  stronger than coverage — the same mutants failed — but it is still only the mutants we generated.
+
+## The ratchet
+
+The report is the ratchet. A new test that asserts nothing unique appears in `unproven` by name the
+next time a kill map covers its module, and the count is in the header. No gate fails on it yet, by
+design: the first step is that the number exists and nobody can say it is taste.
+
+## Prove it can be wrong (do this before trusting a class)
+
+```sh
+uv run python harness-local/agent-workflow/evidence/test-value/hand-check.py
+```
+
+It takes one `unproven` row, breaks every line that test executes, and runs the selection with and
+without it. Measured 2026-12-14: 4 mutants, **0 verdict changes** — the report was right on those
+lines, and the other killer was named. When you find a row where the model was wrong, fix the signal
+in `scripts/test_value.py` and add the failing test to `scripts/tests/test_test_value.py`; do not
+soften the report.

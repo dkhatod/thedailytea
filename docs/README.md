@@ -19,6 +19,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Decide which tests a change can even reach | [Reach](reach.md) | [Test visibility](testing-visibility.md) §4 names the selector it reads |
+| Judge whether a test is worth keeping | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 names each lake table the cost comes from |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
 
 ## Read in this order
