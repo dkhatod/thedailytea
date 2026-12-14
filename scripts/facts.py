@@ -137,6 +137,9 @@ CITED: tuple[str, ...] = (
     "evidence/scorecard",
     "evidence/lane-identity",
     "evidence/worklogs/lanes",
+    "evidence/worklogs/lanes/tables-shape-b.md",
+    "backend/app/plugins/blocks.py",
+    "docs/harness/MANAGER.md",
 )
 
 
@@ -152,6 +155,12 @@ def _count(cited: str) -> str:
         ),
         "Makefile targets": "grep -cE '^[a-z][a-z0-9_-]*:' Makefile",
         "docs/harness/HEAD.md commands": "grep -cE '^- .*\u2192 ' docs/harness/HEAD.md",
+        "docs/harness/MANAGER.md": "wc -c < docs/harness/MANAGER.md | tr -d ' '",
+        "prune_runs": (
+            "python3 -c \"import inspect,sys;sys.path.insert(0,'harness/bin');"
+            "from tdt_test_visibility.common import prune_runs;"
+            "print(inspect.signature(prune_runs).parameters['keep'].default)\""
+        ),
     }[cited]
 
 
@@ -195,6 +204,20 @@ def count_facts() -> tuple[Seed, ...]:
             "`docs/harness/HEAD.md` lists {n} runnable commands before a lane's first grep",
             "docs/harness/HEAD.md",
         ),
+        (
+            "docs/harness/MANAGER.md",
+            "`docs/harness/MANAGER.md` is {n} bytes: a page, not the three-line pointer a brief called the briefs",
+            "docs/harness/MANAGER.md",
+        ),
+        (
+            "prune_runs",
+            (
+                "a run dir survives {n} runs (`prune_runs` deletes the oldest first), so a missing "
+                "`events.jsonl` is usually pruning rather than a schema change"
+            ),
+            "harness/bin/tdt_test_visibility/common.py:48",
+        ),
+
     ):
         probe = _count(cited)
         rows.append(
@@ -365,12 +388,22 @@ def build() -> tuple[list[dict[str, str]], list[str]]:
                 "claim": seed.claim.replace("{n}", n),
                 # A count or env row's number is in the claim, so the source keeps the owner.
                 "source": seed.source,
-                "verify": seed.verify,
+                # A count's verify is an ASSERTION on the number it measured, not the measurement
+                # again: `--check` must be able to see the count move, and a probe that merely
+                # succeeds would report a green row describing yesterday's tree.
+                "verify": _assert_count(seed, out) if seed.kind == "count" else seed.verify,
                 "kind": seed.kind,
                 "verified_at": cut,
             }
         )
     return sorted(rows, key=lambda row: row["id"]), findings
+
+
+def _assert_count(seed: Seed, measured: str) -> str:
+    """`<probe>` wrapped so a changed number fails instead of passing quietly."""
+    if not measured.isdigit():
+        raise ValueError(f"{seed.id}: a count probe must print one integer, printed {measured!r}")
+    return f'test "$({seed.probe})" -eq {measured}'
 
 
 def head_sha() -> str:
