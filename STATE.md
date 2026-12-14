@@ -207,3 +207,16 @@ The battery on `land/final` (see the report): `make explain` · `check_sizes --c
 `make test-value` · `make reviews --due` · `make upkeep` · `make facts ARGS=--check`.
 Then the two rebase candidates in order: `lane/worktree-truth` (after the `VISIBILITY_HOME` fix),
 `lane/impact-gate` (after its rebase).
+
+## Lane `battery-reds` — the battery on the final tree (`land/battery`, cut from `330aa53fd`)
+
+**Next command:** `uv run pytest backend/tests/test_curated_opener.py -x -q` (name the file, never a `-k`)
+to name the `F` that `/tmp/batt/branch_tests.txt` could not print — its run was killed at 52 % by the
+60 s stuck-test watchdog on `test_no_desk_page_prints_ink_past_the_content_foot[phone]`.
+
+**Open question:** does `make reds` still name 8 items (2 STILL RED + 6 UNTRACKED) on a *clean* tree at
+`330aa53fd`? The 17:46 artefact was taken in `/tmp/wt-conv` and its sibling `reds.exit` recorded **2**
+("could not vouch for itself") while `reds.txt` recorded **1** — two runs, one dirty.
+
+**Last thing that worked:** `git coworktree add /tmp/wt-batt -b land/battery 330aa53fd` + `uv sync`
+(758 MB `.venv`, 0 exit); claims on `STATE.md evidence/reds.jsonl` as `battery-reds` (expires 19:21).
