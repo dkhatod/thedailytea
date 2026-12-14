@@ -45,14 +45,10 @@ JSON
 ''', expect = "row" }
 invalid = { args = [], expect = "refuses" }
 
-[[instrument]]
-name = "who"
-entry = "scripts/who.py"
-command = "make who"
-timeout = 20
-invoker = "manual: a lane's second question — after `make find TERM=…` says the thing exists, this says who owns the fact. Nobody automates it; the reader is the implementer"
-valid = { args = ["NAME=capacity"], expect = "text" }
-invalid = { args = [], expect = "refuses" }
+# `who` had a row here until its target was DEMOTEd by `evidence/audit/TARGETS.md`: the module
+# stays and `make who` went, so the row's `command = "make who"` was a probe of a target that no
+# longer exists and it went red as `answer ✗ exit 2: no line`. A retired instrument must leave the
+# manifest - that is the same rule that keeps a wired one in it.
 
 [[instrument]]
 name = "find"
@@ -94,6 +90,14 @@ first line, not a row. Registering it here is what keeps the scan honest about i
 # because the row needs `valid` and `invalid` probes, and the shape of a correct refusal is the
 # instrument owner's knowledge, not the lander's. A registered row is the honest state: present,
 # not judged, and named here rather than left to hide as `UNREGISTERED (new)`.
+
+[[registered]]
+entry = "harness/bin/claims.py"
+why = """`make claims` was `UNREGISTERED (new)` on this tree: the register landed after this branch was
+cut, so the scan found an entry point with no row and said so. Its probes belong to its owner - the
+`--check` refusal is a comparison of the file with itself, not an absence a fixture can supply -
+but a named row is the honest state and an unregistered entry point is the red this file exists
+for."""
 
 [[registered]]
 entry = "harness/scorecard/__init__.py"
