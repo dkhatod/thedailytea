@@ -120,6 +120,38 @@ being named. `1` is an untracked, open, expired or regressed red (a row marked f
 `2` is a tree that cannot vouch for itself — uncommitted work, or a run that wrote no report — never `0 reds`.
 Fixing beats accepting, and an acceptance is a date, never a place to put a red.
 
+## A review is of a sha, it expires, and a finding is a row (14 Dec, the kit's seventh artefact)
+
+**Every other artefact measures; this one disagrees — and it is the only one that can overrule an
+author.** One review on 14 Dec found seven checks running in no workflow, an `AGENTS.md` claim false
+in three copies, and a `capacity-report` printing `—` with exit 0, each against a confident and
+wrong author summary. So a review is a row in `evidence/reviews.jsonl`, never a page of prose;
+`make reviews` lists the rows and its two judges are the whole rule:
+
+- **`make reviews ARGS=--check`** exits `1` on a row this reader cannot honour — no `expires`, an
+  invented verdict, `independence: self`, a **`subject_sha` this repository has never held**, or a
+  finding that is in no `evidence/reds.jsonl` row. *An unaddressed finding is a reds row, not a
+  paragraph*: a finding names a `ref`, and the `reds` row with that `id` is what tracks it. Naming
+  the row is not fixing it — that is what the `reds` row's own state and expiry are for — but it is
+  the difference between work and a diary.
+- **`make reviews ARGS=--due`** exits `1` when a review is past its `expires`, and lists the ones
+  expiring within 14 days and the ones whose subject has **moved** since `subject_sha` (`STALE`).
+  The same rule as an expired acceptance, for the same reason.
+
+**`make crit PAGE=<a rendered .html/.png/.pdf on disk>`** is the same protocol for a page — the art
+critique we had never run. It prints the five questions (*what did you see first · what did you
+skip · what could you not tell · what would you cut · what would you keep*) and records one row with
+`grid: "crit"`, so a page nobody has looked at is visible as `not yet worth reading` in `make
+reviews` instead of absent. It refuses anything that is not a rendered artefact
+(`NOT MEASURED (no page at <path>)`, exit 2), takes no screenshot and asks no model: the reviewer
+looks and writes. **A page review is the one artefact that can overrule a pixel count.**
+
+**Where it gates.** Before an instrument is called `trusted`: a row with a verdict other than `not
+yet worth reading` and an `expires` in the future. Before a landing it is not required — but a land
+with `NO METRIC` *and* `NO REVIEW` is the first deletion candidate. Monthly: `--due`. The three
+reviews that predate the ledger (docs, workflow, instruments) carry **`backfilled: true`** and are
+quarantined from every coverage total, exactly like the claims register.
+
 ## My failure log — each with the fix that makes it impossible to repeat
 
 | failure | cost | fix now in the system |

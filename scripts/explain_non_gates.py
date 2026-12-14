@@ -240,6 +240,16 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="reviews",
+        does="reads `evidence/reviews.jsonl`; `ARGS=--due` and `--check` judge it",
+        because="as `reds` does, it guards a record: 1 is a row it cannot honour (MANAGER.md)",
+    ),
+    NonGate(
+        target="crit",
+        does='prints the five questions and records one `grid: "crit"` row, no shot, no model',
+        because="an unanswered critique reads `not yet worth reading` -- a state of the record",
+    ),
+    NonGate(
         target="explain",
         does="prints this catalogue: one line per gate, or one gate's full answer",
         because=(
