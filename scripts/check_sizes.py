@@ -223,10 +223,6 @@ def lines_at_ref(ref: str) -> dict[str, int]:
         shutil.rmtree(worktree, ignore_errors=True)
 
 
-#: How many near-budget rows one run prints before it summarises the rest.
-NEAR_SHOWN = 6
-
-
 def names_of(paths: list[str], limit: int = NAMED) -> str:
     """A capped, sorted list of paths: a count alone never answers "is one of them mine?"."""
     ordered = sorted(paths)
@@ -345,7 +341,6 @@ def main(argv: list[str]) -> int:
     over_ceiling_files: set[str] = set()
     over_budget_files: set[str] = set()
     standing: list[str] = []
-    near: list[tuple[str, int, int]] = []
     named_debt: list[tuple[str, int, int]] = []
     small_exempt = 0
     for rel, size, ceiling in files:
@@ -370,18 +365,6 @@ def main(argv: list[str]) -> int:
                 # never a failure by itself. A file with no recorded budget defaults to the
                 # ceiling, so a new file over it still fails as growth.
                 named_debt.append((rel, size, ceiling))
-        # Within 10 % of the budget is the last warning before the NEXT edit reddens the gate.
-        # Two files were found only after the code was written (973/973 and 530/530, 14 Dec), so
-        # the lane's own changed files say how much room is left while the room is still there.
-        # The lane's set only: a whole-tree run records a budget at the current size for every
-        # file, and a warning over 1 410 of them is noise while a warning over three is a warning.
-        if (
-            not reasons
-            and size * 10 >= budget * 9
-            and (own is None or rel in own)
-            and not args.quiet
-        ):
-            near.append((rel, size, budget))
         if not reasons:
             continue
         already_over = floor is not None and floor >= size
@@ -401,16 +384,6 @@ def main(argv: list[str]) -> int:
     theirs_unmeasured = [rel for rel in unmeasured if own is not None and rel not in own]
     for rel in mine:
         print(f"size: {rel}: {sizes[rel]} lines, {', '.join(breaches[rel])}")
-    for rel, size, budget in near[:NEAR_SHOWN]:
-        print(
-            f"size: {rel}: {size}/{budget} lines ({size * 100 // budget} % of budget, "
-            f"{budget - size} left) — the next edit here reddens this gate"
-        )
-    if len(near) > NEAR_SHOWN:
-        print(
-            f"size: {len(near) - NEAR_SHOWN} more changed file(s) are within 10 % of their "
-            "budget: split them before you grow them, or the red is the next lane's surprise"
-        )
     problems = mine + mine_unmeasured
     if not args.quiet:
         # Every named-debt row, one line each, while there is one set: those rows are what

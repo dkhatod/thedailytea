@@ -298,12 +298,11 @@ verify-commit:
 # Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
 # reporter flags to the native command and records pytest/JUnit evidence under the ignored
 # .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with
-# an untrustworthy observation becomes observer rc 2. No `TDT_VISIBILITY_HOME=` here: the
-# observer resolves the CLONE's runs dir itself (`common.clone_root`), because pinning
-# `$(CURDIR)` wrote a worktree's runs into a lake nobody reads.
+# an untrustworthy observation becomes observer rc 2.
 .PHONY: test-visible
 test-visible:
-	uv run python harness/bin/observe run test-visible -- \
+	TDT_VISIBILITY_HOME=$(CURDIR)/.cache/tdt-visibility/runs \
+		uv run python harness/bin/observe run test-visible -- \
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
@@ -718,28 +717,6 @@ CLAIM ?=
 .PHONY: lanes
 lanes:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
-
-# --- Where evidence goes: the clone's copy, never the worktree's (scripts/evidence.py) ---
-# `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`), so a worktree has
-# a COPY of the evidence dir. A lane that writes there has written where no one reads: on 14 Dec
-# one lane's RESULT.md and its work log sat in a worktree copy and nearly went with the worktree.
-# `make evidence REL=<path>` resolves under the SOURCE checkout's evidence dir, creates the
-# parents, and prints the absolute path and nothing else, so `P=$(make evidence REL=x.md)` works.
-# `ARGS=--touch` creates the file too.
-#
-# **Not `PATH=`**, though that is the obvious name: make exports a command-line variable into the
-# recipe, so `make evidence PATH=lane/RESULT.md` loses `uv`, `git` and `mkdir` (`/bin/sh: uv:
-# command not found`, measured). The first recipe line refuses that spelling by name instead of
-# letting it fail 40 lines later; `make lanes` prints the same root so the two cannot disagree.
-REL ?=
-.PHONY: evidence
-evidence:
-	@if [ "$(origin PATH)" = "command line" ]; then \
-		echo 'evidence: PATH= cannot work — make exports it, so uv/git no longer resolve. Use REL=…' >&2; \
-		exit 2; \
-	fi
-	@test -n "$(strip $(REL))" || { echo 'usage: make evidence REL=<path under evidence/> [ARGS=--touch]'; exit 2; }
-	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py "$(REL)" $(ARGS)
 
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has

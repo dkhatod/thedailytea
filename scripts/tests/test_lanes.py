@@ -120,9 +120,7 @@ def test_a_fresh_clone_says_no_claims_and_exits_zero(
 
     code, out, _ = run(capsys)
 
-    # The shared-dir block prints first; the answer to "who is editing what" is still one line.
-    assert code == 0
-    assert out.strip().splitlines()[-1] == "no claims"
+    assert (code, out.strip()) == (0, "no claims")
 
 
 def test_an_empty_ledger_is_the_same_answer(
@@ -133,9 +131,7 @@ def test_an_empty_ledger_is_the_same_answer(
 
     code, out, _ = run(capsys)
 
-    # The shared-dir block prints first; the answer to "who is editing what" is still one line.
-    assert code == 0
-    assert out.strip().splitlines()[-1] == "no claims"
+    assert (code, out.strip()) == (0, "no claims")
 
 
 # --- 2. a claim says what it means ------------------------------------------
@@ -455,7 +451,7 @@ def test_an_expired_claim_frees_the_path_and_prune_removes_it(
     assert pruned == 0 and "pruned lane-b: 1 path(s) (age 1h 40m ago)" in prune_out
     assert "pruned 1 stale claim(s)" in prune_out
     assert not (ledger(root) / "lane-b.json").exists()
-    assert listed == 0 and list_out.strip().endswith("no claims")
+    assert (listed, list_out.strip()) == (0, "no claims")
 
 
 def test_a_claim_whose_session_is_gone_reads_stale(
@@ -497,7 +493,58 @@ def test_the_ttl_is_a_choice_not_a_constant(
     assert code == 0 and "stale claim by lane-b" in out
 
 
-# --- 6. release never guesses -----------------------------------------------
+# --- 5. it stays narrow -----------------------------------------------------
+
+
+def test_a_directory_claim_is_refused_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    trailing, _, err_trailing = run(capsys, "--claim", "backend/tests/", "--lane", "lane-a")
+    existing, _, err_existing = run(capsys, "--claim", "backend", "--lane", "lane-a")
+    glob, _, err_glob = run(capsys, "--claim", "backend/**", "--lane", "lane-a")
+
+    assert (trailing, existing, glob) == (2, 2, 2)
+    assert "is a directory" in err_trailing
+    assert "is a directory" in err_existing, "a directory is a directory with or without the slash"
+    assert "not a pattern" in err_glob
+    assert not ledger(root).exists()
+
+
+def test_a_directory_that_does_not_exist_yet_is_still_a_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", "backend/not-yet/", "--lane", "lane-a")
+
+    assert code == 2, "the trailing slash is the only evidence a path is a tree before it exists"
+    assert "is a directory" in err
+    assert not ledger(root).exists()
+
+
+def test_more_than_five_paths_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", " ".join(SIX), "--lane", "lane-a")
+
+    assert code == 2
+    assert "at most 5 paths" in err
+    assert not ledger(root).exists()
+
+
+def test_a_path_outside_the_checkout_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", "/etc/passwd", "--lane", "lane-a")
+
+    assert code == 2 and "outside this checkout" in err
+    assert not ledger(root).exists()
 
 
 def test_a_second_claim_warns_with_the_holder_and_its_age(
@@ -511,6 +558,9 @@ def test_a_second_claim_warns_with_the_holder_and_its_age(
     assert code == 0, "advisory: the second claim is written, the holder is named"
     assert "lane-a claims" in out and "40m ago" in out
     assert (ledger(root) / "lane-b.json").exists()
+
+
+# --- 6. release never guesses -----------------------------------------------
 
 
 def test_release_removes_this_sessions_claim(
@@ -610,43 +660,3 @@ def test_checking_without_a_path_is_a_usage_error(
     code, _, err = run(capsys, "--check")
 
     assert code == 2 and "--check" in err
-
-
-# --- 6. the two shared directories a lane must not re-derive -------------------
-
-
-def test_the_listing_names_the_evidence_and_runs_dirs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Both frictions were silent: a worktree's runs and its RESULT.md went where nobody reads.
-
-    The line is printed before any claim, so a lane sees the paths before it spends ten minutes
-    writing to the wrong copy of `harness-local/`.
-    """
-    root = repo(tmp_path, monkeypatch)
-
-    code, out, _ = run(capsys)
-
-    assert code == 0
-    assert f"shared  evidence: {root}/harness-local/agent-workflow/evidence" in out
-    assert f"shared  runs:     {root}/.cache/tdt-visibility/runs" in out
-    assert "this worktree reads and writes" not in out, "a main checkout is not a worktree"
-
-
-def test_a_worktree_says_which_checkout_it_is_reading(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """`git coworktree add` leaves a copy of `harness-local/`, so which one is not obvious."""
-    repo(tmp_path, monkeypatch)
-    clone = tmp_path / "clone"
-    (clone / ".git" / "worktrees" / "lane").mkdir(parents=True)
-    linked = tmp_path / "wt-linked"
-    linked.mkdir()
-    (linked / ".git").write_text(f"gitdir: {clone / '.git' / 'worktrees' / 'lane'}\n")
-    monkeypatch.setattr(lanes, "ROOT", linked)
-
-    code, out, _ = run(capsys)
-
-    assert code == 0
-    assert f"shared  this worktree reads and writes {clone}" in out
-    assert f"shared  evidence: {clone}/harness-local/agent-workflow/evidence" in out

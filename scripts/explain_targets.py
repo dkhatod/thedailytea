@@ -346,11 +346,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="evidence",
-        does="resolves a lane's evidence path under the source checkout, creating the parents",
-        because="it prints a path and judges nothing: exit 2 is a usage question about REL",
-    ),
-    NonGate(
         target="lanes",
         does="claims, lists or releases the advisory path ledger shared by every worktree",
         because=(

@@ -215,9 +215,9 @@ from pathlib import Path
 os.environ.pop("TDT_VISIBILITY_HOME", None)
 os.environ.pop("TDT_RUN_DIR", None)
 sys.path.insert(0, sys.argv[1])
-from tdt_test_visibility import common, home
-expected = home.shared_checkout() / ".cache" / "tdt-visibility" / "runs"
+expected = Path(sys.argv[1]).parents[1] / ".cache" / "tdt-visibility" / "runs"
 before = expected.exists()
+from tdt_test_visibility import common
 root = common.run_root()
 after = root.exists()
 print("PROBE_JSON=" + json.dumps({"root": str(root), "before": before, "after": after}))
@@ -291,17 +291,19 @@ def current_summary(tmp_path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_default_run_root_is_the_shared_checkouts_and_ignored(tmp_path: Path) -> None:
-    """A worktree's default is the clone's lake, git-ignored, and probing creates nothing."""
-    from tdt_test_visibility import home
-
+def test_default_run_root_is_inside_repo_and_ignored(tmp_path: Path) -> None:
     make_repo(tmp_path)
     result = probe(tmp_path, ROOT_SCRIPT)
-    shared = home.shared_checkout(ROOT)
-    assert Path(result["root"]) == shared / ".cache" / "tdt-visibility" / "runs"
+    root = Path(result["root"])
+    assert root == ROOT / ".cache" / "tdt-visibility" / "runs"
+    assert root.is_relative_to(ROOT)
     assert result["before"] == result["after"], "probing run_root must not create the run root"
-    argv = ["git", "-C", str(shared), "check-ignore", "-q", ".cache/tdt-visibility/runs"]
-    ignored = subprocess.run(argv, capture_output=True, text=True, check=False)
+    ignored = subprocess.run(
+        ["git", "-C", str(ROOT), "check-ignore", "-q", ".cache/tdt-visibility/runs"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert ignored.returncode == 0, ignored.stderr
 
 
