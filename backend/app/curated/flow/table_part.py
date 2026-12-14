@@ -28,7 +28,8 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut, Line, break_lines, widest_piece_px, width_px
 
 from .block_layout import height_of
-from .blocks import Part, _half_up
+from .block_text import _half_up
+from .blocks import Part
 from .columns import Item
 
 _NUMERIC = re.compile(r"^[^\w]*\d[\d\s.,%]*[^\w]*$")
