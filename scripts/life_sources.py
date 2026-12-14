@@ -247,12 +247,20 @@ def cover(
     covered = []
     for merge in merges:
         sha = str(merge.get("merge_sha") or "")
-        by: str | None = None
-        vanished = False
+        after = []
         for run in runs:
             when = as_utc(run.get("started_at"))
-            if when is None or when.timestamp() < float(merge.get("ts") or 0):
-                continue
+            if when is not None and when.timestamp() >= float(merge.get("ts") or 0):
+                after.append(run)
+        # Best evidence first, whatever order they were run in: a run at the merge sha measured
+        # exactly the tree that landed, and a run that passed outranks one that did not. Wall-clock
+        # order would let a red probe from another lane decide what the integration branch looks
+        # like, and would make the strength of the evidence depend on who ran what first.
+        after.sort(key=lambda item: (str(item["sha"]) != sha, not bool(item.get("green"))))
+        by: str | None = None
+        green = False
+        vanished = False
+        for run in after:
             run_sha = str(run["sha"])
             if run_sha != sha and not contains(root, sha, run_sha):
                 continue
@@ -260,12 +268,17 @@ def cover(
                 vanished = True
                 continue
             by = "gate" if run_sha == sha else "lake"
+            green = bool(run.get("green"))
             break
         covered.append(
             {
                 **merge,
                 "covered": by is not None,
                 "covered_by": by,
+                # Coverage is an observation, not a pass: a covering run can have been red, and a
+                # denominator full of red runs reads like a healthy tree to anyone who skips the
+                # numerator. The page counts those landings apart instead of letting them pass.
+                "covered_green": green if by else None,
                 "vanished": vanished and by is None,
             }
         )

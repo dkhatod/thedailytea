@@ -675,3 +675,22 @@ def test_a_run_the_next_gc_deletes_covers_nothing(tmp_path: Path, fate: str) -> 
     assert [item["covered"] for item in graded] == [False, False]
     assert [item["covered_by"] for item in graded] == [None, None]
     assert [item["vanished"] for item in graded] == [True, True]
+
+
+def test_a_covered_landing_whose_run_was_red_is_counted_not_hidden(tmp_path: Path) -> None:
+    """`0 regressions / N covered` over red runs reads as a healthy tree; count it instead."""
+    covered = [
+        {
+            "merge_sha": "9" * 8,
+            "ts": moment(ago_hours=5).timestamp(),
+            "subject": "land(lane/a): x — 1 commit",
+            "covered": True,
+            "covered_by": "gate",
+            "covered_green": False,
+        }
+    ]
+    row = event("landing.merged", moment(ago_hours=5), lane="a", merge_sha="9" * 8, branch="lane/a")
+
+    text = "\n".join(page_for([row], covered=covered, tmp_path=tmp_path))
+
+    assert "observed red 1" in text

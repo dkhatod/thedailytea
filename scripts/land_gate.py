@@ -36,6 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
 
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -51,10 +52,10 @@ GATE_TIMEOUT = 1800.0
 
 STAGE = "land-gate"
 
-GATES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("explain", ("scripts/explain.py",)),
-    ("check_sizes", ("scripts/check_sizes.py", "--changed", "{base}")),
-    ("static_delta", ("scripts/static_delta.py", "--base", "{base}")),
+GATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("explain", "scripts/explain.py", ()),
+    ("check_sizes", "scripts/check_sizes.py", ("--changed", "{base}")),
+    ("static_delta", "scripts/static_delta.py", ("--base", "{base}")),
 )
 
 
@@ -103,8 +104,9 @@ def gate(tree: Path, base: str) -> tuple[int, dict[str, int]]:
     codes = SCRATCH / f"{tree.name}.rc"
     codes.unlink(missing_ok=True)
     steps = [
-        f'uv run python {name} {" ".join(args).format(base=base)}; echo "{name}=$?" >> {codes}'
-        for name, args in GATES
+        f'uv run python {script} {" ".join(flags).format(base=base)}'
+        f'; echo "{name}=$?" >> {codes}'
+        for name, script, flags in GATES
     ]
     observed = proc_run(
         [
@@ -162,14 +164,14 @@ def main(argv: list[str]) -> int:
         "base": base,
         "tree": str(tree),
         "stage": STAGE,
-        "gates": {name: found.get(name, 1) for name, _ in GATES},
+        "gates": {name: found.get(name, 1) for name, _script, _flags in GATES},
         "recorded": found.get("explain") is not None,
         "exit": code,
     }
     if args.json:
         print(json.dumps(row, indent=2, sort_keys=True))
     else:
-        gates = " · ".join(f"{name} {found.get(name, 1)}" for name, _ in GATES)
+        gates = " · ".join(f"{name} {found.get(name, 1)}" for name, _script, _flags in GATES)
         print(f"land-gate {sha[:9]} reachable · base {base[:9]} · {gates}")
         print(f"  tree {tree} · lake run recorded: {row['recorded']} (stage {STAGE})")
     return 0 if code == 0 and all(value == 0 for value in row["gates"].values()) else 1

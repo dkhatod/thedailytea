@@ -439,6 +439,14 @@ def change_failure(
         "vanished": sum(
             1 for e in attributed if (graded.get(str(e.get("merge_sha"))) or {}).get("vanished")
         ),
+        # Covered does not mean green: a covering run can have been red, and a denominator made of
+        # red runs reads like a healthy tree once the numerator is 0. Counted, so it cannot.
+        "covered_red": sum(
+            1
+            for e in attributed
+            if (graded.get(str(e.get("merge_sha"))) or {}).get("covered")
+            and not (graded.get(str(e.get("merge_sha"))) or {}).get("covered_green", True)
+        ),
         "regressions": len(regressions),
         "top": regressions[:TOP_REGRESSIONS],
         "first_reds": context.get("first_reds", 0),
@@ -517,6 +525,8 @@ def page(
         f"covered_by_gate {fail['covered_by_gate']} · covered_by_lake {fail['covered_by_lake']}"
         f" · unknown {fail['unknown']}"
     )
+    if fail["covered_red"]:
+        split += f" · observed red {fail['covered_red']}"
     if fail["landings_covered"] == 0:
         lines.append(
             "Change-failure: NOT MEASURED (0 of "
