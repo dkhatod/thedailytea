@@ -198,6 +198,16 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("test-value", "evidence/test-value", 1, "manual"),
     Provenance("test-visible", "none", 1, "manual"),
     Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
+    Provenance(
+        "upkeep",
+        "none",
+        0,
+        "manual",
+        declared="a page and nothing else: `--json` is the same table for a caller nobody has "
+        "written, no gate and no workflow runs it, and the receipt it folds is the lake's, not its "
+        "own - so it is manual with 0 readers and enters the deletion queue, which is the honest "
+        "answer for a ranker read only by a person (measured on the tree that landed it)",
+    ),
     Provenance("verdict", "none", 2, "ci:verify.yml"),
     Provenance("verify-commit", "none", 1, "gate:verify-full"),
     Provenance("verify-docs", "receipt", 1, "ci:verify.yml"),
