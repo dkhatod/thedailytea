@@ -18,6 +18,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
+| Decide which tests a change can even reach | [Reach](reach.md) | [Test visibility](testing-visibility.md) §4 names the selector it reads |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
 
 ## Read in this order

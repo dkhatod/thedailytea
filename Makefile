@@ -419,3 +419,8 @@ CMD ?=
 cost:
 	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS=--record]'; exit 2; }
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
+# --- Reach: what a diff can reach, before a lane pays for the suite (docs/reach.md) ---
+.PHONY: reach
+reach:
+	uv run python scripts/reach.py $(ARGS)
+

@@ -308,6 +308,11 @@ make explain ARGS=--list                                  # id<TAB>kind or id<TA
 
 The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each rule it does know prints every distinct code or file it matched with its count (`--all` prints past the first 8), worst rule first, then that gate's failure, false causes, smallest honest fix and the command that reproduces it locally.
 
+For the per-file view of the same selection - selected / excluded / unknown with the evidence
+behind each, the escape rate over recorded changes and the global inputs that decide everything -
+see [reach](reach.md). It partitions every python test file, so a file the selector never saw is
+still accounted for.
+
 ## 5. Env-gated tests
 
 ```sh
