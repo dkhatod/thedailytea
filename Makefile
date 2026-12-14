@@ -649,6 +649,25 @@ CMD ?=
 cost:
 	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS="--cap 2000|--record"]'; exit 2; }
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
+
+# --- Capacity: what each command class costs, then the rung the queue books (docs/testing-visibility.md) ---
+# The design of record is `harness-local/agent-workflow/CAPACITY.md`, and the correction that
+# governs it is the owner's: the scarce resource is **CPU, not RAM**. Tests were saturating the
+# machine and slowing the owner's own work while the 2.3 GB peaks never hurt, so this reads `cpu_s`
+# (utime+stime, written by `scripts/memguard.sh` since the capacity lane) beside wall `seconds`.
+# Per command class -- from a mapping printed with the table, so a number can be argued with -- it
+# prints n · peak p50/p95 · cpu_s p50/p95 · seconds p50/p95 · kills, then the weight table the CPU
+# queue books: `cpu_s p95 / seconds p50` cores at n >= 5, the named RAM tiers for rows that predate
+# `cpu_s` (and says `tier from ram (no cpu_s in these rows)`), `tier unknown (0 receipts)` for a
+# class with none (an unmeasured class must not read as free). p95 only at n >= 5 (`n<5, not
+# reported`, never extrapolated from two rows); a row with a null peak is excluded *and counted*; a
+# kill is exit 124/137 or `seconds` within 2 s of the cap, and the page names which rule fired; a
+# class whose runs all died of their cap says `p95 is a lower bound` rather than presenting the cap
+# as the work's duration. ARGS=--json is the same table for the queue. Exits 2 when it measured
+# nothing -- an empty table would read as "everything is cheap", the same rule `make cost` follows.
+.PHONY: capacity-report
+capacity-report:
+	uv run python -m harness.core.capacity report $(ARGS)
 # --- The lane registry: who is editing what, right now (docs/lanes.md) ---
 # Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
 # file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,

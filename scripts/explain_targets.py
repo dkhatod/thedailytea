@@ -34,134 +34,25 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
-from dataclasses import dataclass
 from pathlib import Path
+
+import makefile_census  # pyrefly: ignore[missing-import]
+from makefile_census import (  # pyrefly: ignore[missing-import]
+    ALIAS,
+    NON_GATE,
+    Alias,
+    Census,
+    NonGate,
+    makefile_targets,
+)
 
 MAKEFILE = Path(__file__).resolve().parents[1] / "Makefile"
 
-ALIAS = "alias"
-NON_GATE = "non-gate"
-
-
-@dataclass(frozen=True)
-class Alias:
-    """A target that runs other entries: its green is theirs, stated in one line."""
-
-    target: str
-    composes: tuple[str, ...]  # entry ids it runs, in order
-    proves: str  # one line: nothing of its own, and what it does instead
-    cost: str  # one line: roughly how long
-    when: str  # one line: when a person types it
-
-
-@dataclass(frozen=True)
-class NonGate:
-    """A target that decides nothing: what it does, and the fact that settled it."""
-
-    target: str
-    does: str  # one line: what running it actually does
-    because: str  # one line: why that is not a verdict on the tree
-
-
-@dataclass(frozen=True)
-class Census:
-    """The drift, as data: how many targets, how many classified, and what is left over."""
-
-    targets: tuple[str, ...]
-    catalogued: tuple[str, ...]  # targets with a Gate entry
-    aliases: tuple[str, ...]
-    non_gates: tuple[str, ...]
-    unclassified: tuple[str, ...]  # the drift: must be empty, printed either way
-    duplicated: tuple[str, ...]  # classified twice: an answer with two owners
-
-    def line(self) -> str:
-        """The one line `make explain` prints; the last number is the drift."""
-        return (
-            f"{len(self.targets)} make targets · {len(self.catalogued)} with an entry · "
-            f"{len(self.aliases)} alias · {len(self.non_gates)} declared non-gate · "
-            f"{len(self.unclassified)} unclassified"
-        )
-
-
-# `make`'s own grammar: a conditional directive, a comment or a blank line may sit between
-# recipe lines without ending the recipe. Without this, `verify-static` - a recipe in both
-# branches of an ifeq - reads as "no recipe" and a real target disappears from the census.
-_DIRECTIVE = re.compile(r"^(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b|^\s*(?:#|$)")
-_RULE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:\s*(.*)$")
-
-
-def makefile_targets(text: str) -> tuple[str, ...]:
-    """Every target in this Makefile, in file order: something you can type after `make`.
-
-    A target is a rule with a recipe or with prerequisites. `.PHONY` is make's own bookkeeping
-    and a `NAME := value` line is a variable the rule regex reads as a colon, so both are out.
-    """
-    recipe: dict[str, list[str]] = {}
-    prereqs: dict[str, list[str]] = {}
-    assignment: set[str] = set()
-    current: str | None = None
-    for line in text.splitlines():
-        if line.startswith("\t") and current:
-            recipe[current].append(line.strip())
-            continue
-        if current and _DIRECTIVE.match(line):
-            continue
-        current = None
-        match = _RULE.match(line)
-        if not match:
-            continue
-        name, rest = match.group(1), match.group(2)
-        current = name
-        recipe.setdefault(name, [])
-        if rest.startswith("=") or rest.startswith(":="):
-            assignment.add(name)
-            continue
-        prereqs.setdefault(
-            name, [w for w in rest.split() if "=" not in w and not w.startswith("$")]
-        )
-    return tuple(
-        name
-        for name in recipe
-        if not name.startswith(".") and name not in assignment and (recipe[name] or prereqs[name])
-    )
-
 
 def census(targets: Iterable[str], catalogued: Iterable[str]) -> Census:
-    """Classify one universe of target names: what has an entry, what was declared, what is left.
-
-    `targets` is the universe to judge (the Makefile, or a scratch one in a test) and
-    `catalogued` is the gate ids that exist, so this function never reads the catalogue itself:
-    the caller owns that fact and the test can hand it a target nobody declared.
-    """
-    every = tuple(targets)
-    entries = frozenset(catalogued)
-    aliases = frozenset(row.target for row in ALIASES)
-    non_gates = frozenset(row.target for row in NON_GATES)
-    present_aliases = tuple(name for name in every if name in aliases)
-    present_non_gates = tuple(name for name in every if name in non_gates)
-    present_entries = tuple(name for name in every if name in entries)
-    unclassified = tuple(
-        name
-        for name in every
-        if name not in aliases and name not in non_gates and name not in entries
-    )
-    duplicated = tuple(
-        name
-        for name in every
-        if (name in aliases) + (name in non_gates) + (name in entries) > 1
-        or sum(row.target == name for row in NON_GATES) > 1
-        or sum(row.target == name for row in ALIASES) > 1
-    )
-    return Census(
-        targets=every,
-        catalogued=present_entries,
-        aliases=present_aliases,
-        non_gates=present_non_gates,
-        unclassified=unclassified,
-        duplicated=duplicated,
-    )
+    """`makefile_census.census` with this repository's table: the only thing this module adds."""
+    return makefile_census.census(targets, catalogued, aliases=ALIASES, non_gates=NON_GATES)
 
 
 def tree_census(catalogued: Iterable[str]) -> Census:
@@ -169,20 +60,32 @@ def tree_census(catalogued: Iterable[str]) -> Census:
     return census(makefile_targets(MAKEFILE.read_text()), catalogued)
 
 
-def _named(rows: Iterable[NonGate | Alias], target: str) -> NonGate | Alias | None:
-    return next((row for row in rows if row.target == target), None)
-
-
 def alias(target: str) -> Alias | None:
     """The alias row for a target, if it has one."""
-    row = _named(ALIASES, target)
+    row = makefile_census.named(ALIASES, target)
     return row if isinstance(row, Alias) else None
 
 
 def non_gate(target: str) -> NonGate | None:
     """The declared non-gate row for a target, if it has one."""
-    row = _named(NON_GATES, target)
+    row = makefile_census.named(NON_GATES, target)
     return row if isinstance(row, NonGate) else None
+
+
+#: The surface stays one module: `makefile_census` supplies the mechanism (and is re-exported), so
+#: every name a consumer already imports from here keeps its address.
+__all__ = [
+    "ALIAS",
+    "NON_GATE",
+    "Alias",
+    "Census",
+    "NonGate",
+    "alias",
+    "census",
+    "makefile_targets",
+    "non_gate",
+    "tree_census",
+]
 
 
 # One line each: what it runs, in order, and each part's own entry is the answer to "what does a
@@ -236,6 +139,18 @@ NON_GATES: tuple[NonGate, ...] = (
             "the writing form is explicit because a no-argument write regenerated a tracked "
             "file and destroyed another lane's uncommitted ledger - twice; the bare form checks, "
             "exits 1 when the ledger is stale, and never writes"
+        ),
+    ),
+    NonGate(
+        target="capacity-report",
+        does=(
+            "prices `<runs>/receipts.jsonl` per command class -- n, peak p50/p95, cpu_s p50/p95, "
+            "seconds p50/p95, kills -- then prints the CPU weight the queue would book for each"
+        ),
+        because=(
+            "its subject is the measurement lake, not the tree: exit 2 means it measured nothing "
+            "(no receipt row yet), which is missing bookkeeping and not a fact about the code, and "
+            "`ARGS=--json` hands the same table to a consumer rather than judging anything"
         ),
     ),
     NonGate(
