@@ -83,7 +83,3 @@ def test_no_other_workflow_runs_a_check_without_enforcing_it() -> None:
     assert not [r for r in runs if "check_sizes.py" in r]
     assert [r for r in runs if "--min-confidence 60" in r], "nightly's triage ratchet is gone"
     assert not [r for r in runs if "--min-confidence 100" in r]
-
-
-# Deliberate red, proved then reverted: see the revert commit for the run id.
-DELIBERATE_RED = {  "probe": 1 }
