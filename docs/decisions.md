@@ -140,6 +140,20 @@ interior air and the largest mid-column hole beside foot slack — the rejected 
 slack and a 36 px hole (19 px on the pane he kept), so the foot-only metric argued against the page
 the owner preferred.
 
+**Confirmed — a hole is a page whose run has ended, end mark or no mark (owner's ruling, 14 December
+2026).** `fill_last_page` found a hole by looking for a story's end mark, and only a read the paper
+*cut* carries one, so the paper said nothing about the pages that closed without it: on
+`day-2026-12-01` a4 p21 (an uncut read's last words, **479 px** of foot slack) and p28 (a briefing's
+last row and its picture, **539 px**) were never offered balance, coda, their own picture, the band or
+stated air. The constraint is page-level, not story-level, and `flow/page_end_hole.py` owns the
+predicate because `page_end.py` is 670 lines against the 700 ceiling ([composition engine](composition-engine.md#10-the-pages-end)).
+Measured with one compose per frame: badness a4 **123 547.9 → 94 498.2 (−23.5 %)**, phone
+**131 803.1 → 89 546.3 (−32.1 %)**; p28's foot slack **539 → 18 px** with the news desk's five
+unprinted stories in a `rows` band, p21 states `designed_air {mark: none, air_share: 0.47}` and is
+refused `stories_taken` because p28 took that desk's one pool (GAP-78). No page's band got worse (p9
+keeps 18 px of slack before and after — the D224 property). A quote is not a continuation: p28's story
+is quoted on p30's breather page and its run still ended on p28.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

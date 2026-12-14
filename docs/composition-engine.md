@@ -222,11 +222,17 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
 (`flow/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole below the mark, in the owner's order (`flow/page_end.py:225`):
-balance the read's last spread; close it (the mark, then the coda); the article's own picture when the
-page still keeps too much air; the "From More" band within the edition's ration; designed air, stated
-as the choice it is. Every offer or refusal leaves a `page_end.*` reason naming the fact that decided
-it.
+`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/page_end.py:216`):
+**a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/page_end_hole.py`
+owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
+a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
+flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
+its run), and it keeps at least the shape's `band_min_share` of its foot; its ink is measured including
+the closing rule it leaves. The order: balance the read's last spread; close it (the mark, then the
+coda); the article's own picture when the page still keeps too much air; the "From More" band within
+the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
+(`mark: none` on a page whose run ended without one). Every offer or refusal leaves a `page_end.*`
+reason naming the fact that decided it.
 
 ## 11. More and the close
 
