@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""The four answers a claim prints, so a lane never has to remember the discovery commands.
+"""What a claim prints: the four answers per path, and up to three verbs for what it claimed.
 
 Two of two reinstated lanes never ran `make find` before designing, and one found
 the merge gate by `grep -rln` after twelve minutes of reading. The instruments worked; they were
@@ -12,6 +12,19 @@ before its first edit — `make lanes CLAIM="<paths>"` — one header per claime
       tests   41 test file(s) of 671 test file(s) scanned (that name it) — …
       gate    1 check of 5 [seam_checks] keys (merge-gate/auto) — uv run pytest …
       near    2 concept(s) of 2430 concept(s) indexed — Facts · …/facts.py::Facts (this file)
+
+**And the verbs, which is the part the record says was missing.** The claim kit is run by **4 of
+4** lanes and named none of the verbs they then needed (`ADOPTION.md`: `make find` 4 `not_known`,
+`make explain` 3, `make cost` 4) — presence was never the problem. So the same command ends with
+up to three commands chosen by the class of path the lane claimed, each with the question it
+answers:
+
+      next    make explain ARGS=<gate> — scripts/harness: what does the gate that owns this prove?
+
+Three at most: a wall of verbs is the failure this exists to fix, not the fix. The verbs are
+`scripts/claim_kit.py`'s `VERBS` table — **data, one row per class of path** — and the guard is
+that table's other half: a verb is printed only if the claimed checkout's `Makefile` declares the
+target, because a hint that names a missing target is worse than no hint.
 
 Every line is an answer **with its population**, because the three ways this block could lie are
 the three ways the instruments it joins already lie:
@@ -39,6 +52,7 @@ Exit codes: 0 = a block printed (including one that measured nothing); 2 = usage
 from __future__ import annotations
 
 import dataclasses
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -280,6 +294,131 @@ def sources(root: Path = ROOT) -> Providers:
     )
 
 
+# --- the verbs: what to run next, chosen by what was claimed ----------------
+
+
+@dataclass(frozen=True)
+class Verb:
+    """One command a claim may name, and the question it answers for this class of path."""
+
+    #: The Makefile target, exactly as the Makefile spells it — the guard greps that file.
+    target: str
+    #: What to type after `make <target>`.
+    usage: str
+    #: The question, in the lane's words, not the tool's.
+    reason: str
+
+
+@dataclass(frozen=True)
+class Row:
+    """One class of claimed path and the verbs that fit it. The mapping is this data."""
+
+    #: Printed in the line, so a lane can see which of its paths asked for this verb.
+    label: str
+    #: A path matches the row by prefix or by suffix, and `skip` names exempt a basename.
+    prefixes: tuple[str, ...] = ()
+    suffixes: tuple[str, ...] = ()
+    skip: tuple[str, ...] = ()
+    verbs: tuple[Verb, ...] = ()
+
+    def takes(self, path: str) -> bool:
+        if Path(path).stem.upper() in self.skip:
+            return False
+        return path.startswith(self.prefixes) or path.endswith(self.suffixes)
+
+
+#: The table. **Order is priority**, because three lines is the ceiling and something must be
+#: cut: what costs most if the lane does not know it comes first — a merge that cannot be undone,
+#: then the machine, then the gate that owns the file, then the page you are about to write twice.
+#: One row per class of path; a path matching no row prints nothing rather than a guess.
+VERBS: tuple[Row, ...] = (
+    Row(
+        "product",
+        prefixes=("backend/", "frontend/", "plugins/"),
+        verbs=(
+            Verb("verdict", "ARGS='--base <ref>'", "is anything red that is not yours?"),
+            Verb("cost", "CMD=<command>", "will the suite you run kill the machine?"),
+        ),
+    ),
+    Row(
+        "harness",
+        prefixes=("scripts/", "harness/"),
+        verbs=(
+            Verb("explain", "ARGS=<gate>", "what does the gate that owns this prove?"),
+            Verb("fact", "ID=<id>", "what was ruled about this file, and still holds?"),
+        ),
+    ),
+    Row(
+        "doc",
+        prefixes=("docs/",),
+        suffixes=(".md",),
+        # A README is the map these two verbs would send the lane to read: it already answers
+        # *does this exist, and is it current*, so naming them beside it is a duplicate of the
+        # page in the lane's hands. Silent, per the standard's *silence is legal*.
+        skip=("README",),
+        verbs=(
+            Verb("fact", "ID=<id>", "does the path or number you cite still hold?"),
+            Verb("find", "TERM=<term>", "has this page already been written?"),
+        ),
+    ),
+)
+
+#: Verbs the mapping names that **this** base does not have. The line is dropped, never faked:
+#: `make fact` is on the unlanded `facts` branch (`ADOPTION.md` lists `facts` among the
+#: instruments with zero uses because no lane's base carries it), so today a `.md` claim prints
+#: `make find` alone, and the `make fact` line appears by itself the day the target lands.
+UNLANDED: dict[str, str] = {
+    "fact": "`make facts` is unlanded; the row prints nothing until the target exists",
+}
+
+#: Three at most. Past three a lane reads none of them, which is the state this replaces.
+MAX_NEXT = 3
+#: A Makefile target: a name at column zero, then a colon that is not `:=` (an assignment).
+_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.\- ]*):(?!=)", re.MULTILINE)
+
+
+def targets(text: str) -> frozenset[str]:
+    """Every target a Makefile declares. The source of truth a hint is measured against."""
+    return frozenset(name for match in _TARGET.finditer(text) for name in match.group(1).split())
+
+
+def declaring_makefile(root: Path) -> frozenset[str]:
+    """The targets of the Makefile in the checkout the claim is about; empty when there is none."""
+    try:
+        text = (Path(root) / "Makefile").read_text(encoding="utf-8")
+    except OSError:
+        return frozenset()
+    return targets(text)
+
+
+def next_lines(paths: list[str], *, available: frozenset[str]) -> list[str]:
+    """The lines a claim adds: the table's first verbs for the classes it claimed, at most three.
+
+    Nothing matches, or nothing it names exists on this base: an empty list, never a placeholder.
+    """
+    if not paths:
+        return []
+    out: list[str] = []
+    named: set[str] = set()
+    for row in VERBS:
+        if not any(row.takes(path) for path in paths):
+            continue
+        for verb in row.verbs:
+            if verb.target in available and verb.target not in named:
+                named.add(verb.target)
+                out.append(
+                    f"  {'next':<7} make {verb.target} {verb.usage} — {row.label}: {verb.reason}"
+                )
+            if len(out) == MAX_NEXT:
+                return out
+    return out
+
+
+def next_hints(paths: list[str], *, root: Path = ROOT) -> list[str]:
+    """`next_lines` against the Makefile of the claimed checkout."""
+    return next_lines(paths, available=declaring_makefile(root))
+
+
 # --- the block --------------------------------------------------------------
 
 
@@ -320,5 +459,32 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def next_main(argv: list[str] | None = None) -> int:
+    """`--dry-run`: the verbs a claim of these paths would print, and nothing else.
+
+    Silence is a legal answer here and prints no line, so a lane reads the same block the claim
+    would print instead of a placeholder that spends one of the three lines saying nothing.
+    `--makefile PATH` points the guard at another tree, which is how the missing-target test
+    proves a hint disappears without editing this checkout's Makefile.
+    """
+    args = list(sys.argv[1:] if argv is None else argv)
+    root = ROOT
+    while args and args[0].startswith("--"):
+        flag = args.pop(0)
+        if flag == "--makefile" and args:
+            given = Path(args.pop(0)).resolve()
+            root = given if given.is_dir() else given.parent
+        elif flag != "--dry-run":
+            print("usage: claim_kit --dry-run [--makefile PATH] <path>…", file=sys.stderr)
+            return 2
+    if not args:
+        print("usage: claim_kit --dry-run [--makefile PATH] <path>…", file=sys.stderr)
+        return 2
+    print("\n".join(next_hints(args, root=root)))
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    # `--dry-run` is the same lines the claim prints, with no ledger row written — and the one
+    # path that lets a test point the target guard at a copy of another tree's Makefile.
+    sys.exit(next_main() if "--dry-run" in sys.argv else main())

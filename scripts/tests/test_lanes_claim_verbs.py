@@ -32,7 +32,6 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
-import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
 from lanes_harness import repo, run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The five targets this base declares and the hints may print. `fact` is deliberately absent:
@@ -40,6 +39,12 @@ from lanes_harness import repo, run  # noqa: E402  # pyrefly: ignore[missing-imp
 TODAY = "fact:\n\t@true\nfind:\n\t@true\nexplain:\n\t@true\nverdict:\n\t@true\ncost:\n\t@true\n"
 #: A Makefile with one of the five, for the guard: what is not declared is not named.
 ONLY_FIND = ".PHONY: find\nfind:\n\t@true\n"
+
+
+def target_of(line: str) -> str:
+    """The make target a hint line names: `  next    make <target> <usage> — …`."""
+    assert line.startswith("  next    make "), line
+    return line.split()[2]
 
 
 def hints(paths: list[str], makefile: str = TODAY) -> list[str]:
@@ -60,15 +65,15 @@ def test_a_doc_claim_gets_the_two_verbs_a_page_needs() -> None:
 
 def test_a_scripts_claim_gets_the_gate_and_the_row() -> None:
     assert hints(["scripts/a.py"]) == [
-        "  next    make explain ARGS=<gate> — scripts/harness: what does the gate that owns this prove?",
-        "  next    make fact ID=<id> — scripts/harness: was this file already ruled on, and still holds?",
+        "  next    make explain ARGS=<gate> — harness: what does the gate that owns this prove?",
+        "  next    make fact ID=<id> — harness: what was ruled about this file, and still holds?",
     ]
 
 
 def test_a_product_claim_gets_the_merge_gate_and_the_cpu_price() -> None:
     assert hints(["backend/app/x.py"]) == [
         "  next    make verdict ARGS='--base <ref>' — product: is anything red that is not yours?",
-        "  next    make cost CMD=<command> — product: will the suite you are about to run kill the machine?",
+        "  next    make cost CMD=<command> — product: will the suite you run kill the machine?",
     ]
 
 
@@ -92,15 +97,19 @@ def test_a_claim_across_every_class_never_prints_more_than_three_lines() -> None
     printed = hints(five)
 
     assert len(printed) == 3
-    # Ranked by how many claimed paths ask for the verb, so the class the lane is mostly in leads.
-    assert [line.split()[3] for line in printed] == ["verdict", "cost", "explain"]
+    # The table is the priority order, so the order does not move with the shape of one claim.
+    assert [target_of(line) for line in printed] == ["verdict", "cost", "explain"]
 
 
-def test_the_verb_most_of_the_claimed_paths_ask_for_comes_first() -> None:
-    """Three scripts and one page: the scripts' verbs lead, and the page's maybe not at all."""
+def test_the_order_is_the_tables_not_the_number_of_paths_in_each_class() -> None:
+    """Three scripts and one page print the same order as one script and three pages.
+
+    A ranking by how many paths fall in each class would move the lines under a lane that
+    widened its claim, and a hint whose order a lane cannot predict is one it stops reading.
+    """
     printed = hints(["docs/one.md", "scripts/a.py", "scripts/b.py", "scripts/c.py"])
 
-    assert [line.split()[3] for line in printed] == ["explain", "fact", "find"]
+    assert [target_of(line) for line in printed] == ["explain", "fact", "find"]
 
 
 # --- 3. silence is legal -----------------------------------------------------
@@ -143,12 +152,10 @@ def test_a_missing_makefile_is_no_hint_rather_than_a_crash(tmp_path: Path) -> No
 def test_a_hint_never_names_a_target_this_makefile_does_not_have() -> None:
     """Changelog 23: a "not present" claim needs a test against the source of truth."""
     real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
-    printed = claim_kit.next_hints(
-        ["docs/one.md", "scripts/a.py", "backend/app/x.py"], root=REPO
-    )
+    printed = claim_kit.next_hints(["docs/one.md", "scripts/a.py", "backend/app/x.py"], root=REPO)
 
     assert printed, "this tree declares find, explain, verdict and cost"
-    named = {line.split()[3] for line in printed}
+    named = {target_of(line) for line in printed}
     assert named <= real, f"hints name targets the Makefile does not declare: {named - real}"
 
 
@@ -165,7 +172,9 @@ def test_the_unlanded_list_only_holds_targets_this_tree_lacks() -> None:
     real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
     present = {target for target in claim_kit.UNLANDED if target in real}
 
-    assert not present, f"declared unlanded but the Makefile has it: {sorted(present)} — drop the row"
+    assert not present, (
+        f"declared unlanded but the Makefile has it: {sorted(present)} — drop the row"
+    )
 
 
 # --- 5. on the command every lane runs --------------------------------------
@@ -220,4 +229,6 @@ def test_a_written_claim_survives_a_hints_failure(
 
     assert code == 0
     assert "discover  scripts/x.py" in out
-    assert "next    NOT MEASURED (claim_kit.next_hints could not run: RuntimeError: no table)" in out
+    assert (
+        "next    NOT MEASURED (claim_kit.next_hints could not run: RuntimeError: no table)" in out
+    )

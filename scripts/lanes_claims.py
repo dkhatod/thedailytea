@@ -169,17 +169,31 @@ def refuse_over_limit(given: list[str], held: tuple[str, ...] = ()) -> str:
 
 
 def discovery(paths: list[str], *, root: Path = ledger.ROOT) -> int:
-    """Print the four answers a lane would otherwise grep for; never fail a written claim.
+    """Print the four answers a lane would otherwise grep for, then up to three verbs.
 
     A claim is a promise already kept once the ledger row is written, so a missing index must
-    cost a `NOT MEASURED` line and nothing else.
+    cost a `NOT MEASURED` line and nothing else — for either half.
     """
+
+    def why(error: Exception) -> str:
+        return f"{type(error).__name__}: {error}"
+
     try:
         import claim_kit  # pyrefly: ignore[missing-import] - same directory, added to sys.path
-
+    except Exception as error:  # the module itself is gone: neither half can run
+        print(f"discover  NOT MEASURED (claim_kit could not run: {why(error)})")
+        return 0
+    try:
         print("\n".join(claim_kit.block(paths, root=root)))
     except Exception as error:
-        print(f"discover  NOT MEASURED (claim_kit could not run: {type(error).__name__}: {error})")
+        print(f"discover  NOT MEASURED (claim_kit could not run: {why(error)})")
+    try:
+        verbs = claim_kit.next_hints(paths, root=root)
+    except Exception as error:
+        verbs = []
+        print(f"  {'next':<7} NOT MEASURED (claim_kit.next_hints could not run: {why(error)})")
+    if verbs:  # silence is legal: a claim that fits no class prints no line, not a placeholder
+        print("\n".join(verbs))
     return 0
 
 
