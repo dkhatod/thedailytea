@@ -676,7 +676,10 @@ def work_logs(root: Path) -> Cell:
     if not logs:
         return Cell(text="0 lane logs (none written yet)", source=source)
     unevidenced = [path.name for path in logs if _mentions(path, "unevidenced")]
-    text = f"{len(logs)} lane logs · {len(unevidenced)} with an unevidenced estimate"
+    plural = "" if len(logs) == 1 else "s"
+    text = (
+        f"{len(logs)} lane log{plural} · {len(unevidenced)} with an unevidenced estimate"
+    )
     if unevidenced:
         text += " (" + ", ".join(unevidenced) + ")"
     return Cell(text=text, source=source)
