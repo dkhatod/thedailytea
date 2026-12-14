@@ -77,6 +77,20 @@ costs — the owner's delete list, printed on every run, never deleted by a tool
 reports `28 make targets uncatalogued`: a target with no entry cannot name a decision because nobody can
 ask it, which is the bigger hole and its own lane.
 
+**Provisional — a target whose exit code *is* the answer can still be a declared non-gate, while the
+gate catalogue has no room (15 December 2026).** `scripts/explain_gates.py` is 948 lines against a
+recorded budget of 948 (named debt, 700-line ceiling), so a Gate entry there reddens `check_sizes`
+by construction: `land-gate` enters the census as a `NON_GATES` row that states the exit codes it
+really has — 0 every gate green, 1 a gate red, 2 the sha cannot be gated — and the fact that keeps
+it out anyway. It gates a tree that is **already merged**, in a scratch checkout it then removes, so
+a red names a past landing's health and never a call on the tree you are holding; the answer a
+caller acts on is the lake row it records, which is how `make life`'s `covered_by_gate` rises.
+`selftest` took the same ruling at `1f0ad1a32` for the same reason. The cost is named rather than
+absorbed: `scripts/explain_targets.py` is now 530 of 537 lines, so **the census is the next
+instrument to run out of room**. What would change this: splitting `explain_gates.py` frees the Gate
+bucket, and each of these rows then moves across as a two-line edit — which is why the row is the
+reversible half of the decision and the catalogue was left alone.
+
 **Confirmed — a flaky test is quarantined with an expiry, never tolerated quietly (14 December 2026).**
 Detection without quarantine is a rumour: `flake-test` names the flake and files a brief, and the flake
 keeps failing meanwhile. The ledger has the shape `make lanes` proved — a reason, an owner and a
