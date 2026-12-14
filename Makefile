@@ -807,6 +807,23 @@ evidence:
 	@test -n "$(strip $(REL))" || { echo 'usage: make evidence REL=<path under evidence/> [ARGS=--touch]'; exit 2; }
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py "$(REL)" $(ARGS)
 
+# --- The unattended night (scripts/ops.py): one command, in order, stopping on a hard failure ---
+# The first command of a loop with no owner awake. It runs, in this order: `selftest` (a red there
+# stops the run, because every number after it is decoration), the ordered landing queue (**measured,
+# never merged** -- a merge is a person's decision), `report`/`scorecard`/`life` and their `--check`,
+# then `reds`/`claims`/`flakes`, and writes `evidence/ops/<date>.md`: what ran, what is green, three
+# numbers, the queue, and what needs the owner with a reversible default and a date. Each step prints
+# `ok | red | NOT MEASURED (reason)` and its seconds; the budget is 300 s and over it the page names
+# the slow step. It never merges, reverts or deletes anything.
+#   make ops                  # run the loop, write the page, print it
+#   make ops ARGS=--dry-run   # the plan in order; runs nothing, writes nothing
+#   make ops ARGS=--json      # the same facts as data
+#   make ops ARGS=--check     # exit 1 only when the page cannot be produced
+OPS_LEGEND ?= 0 measured and green · 1 a hard failure (selftest red, or no page) · 2 the page was written but a row is red or NOT MEASURED
+.PHONY: ops
+ops:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/ops.py $(ARGS); rc=$$?; echo "ops: exit $$rc — $(OPS_LEGEND)" >&2; exit $$rc
+
 # --- The claim register (claims.jsonl + harness/bin/claims.py) ---
 # A prediction written after the fact is a story, and a story cannot be wrong. `make claims` lists the
 # open predictions; ARGS goes straight through, so `make claims ARGS=--score` is the calibration and
