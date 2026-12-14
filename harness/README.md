@@ -108,7 +108,7 @@ Full entry: §1b-i to §1b-iii of the doc above.
 ## What will this selection cost? (cost)
 
 `make cost CMD='pytest backend/tests/test_x.py'` joins the two records that already exist — per
-file peak MB and sequential seconds from `.cache/tdt-visibility/memory.jsonl` (`scripts/mem_profile.py`
+file peak MB and sequential seconds from `.cache/tdt-visibility/memory.jsonl` (`make mem-map`
 writes it), and per-file durations from the lake — and says how much of the answer it does not
 have. Every file it cannot price is named `UNKNOWN` beside a `?`, never 0 MB or 0 s, because a
 lane that reads 0 for an unmeasured file starts a 10 GB run. `mem s` and `lake s` are two

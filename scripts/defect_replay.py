@@ -79,7 +79,7 @@ COLLECTION = re.compile(
 )
 DATABASE = re.compile(r"require_database_at_head|could not connect|Connection refused", re.I)
 
-#: The repository's own numbers: 3072 MB per file (the guard's cap, `scripts/memguard.sh`), and
+#: The repository's own numbers: `MEM_CAP_MB` in the Makefile, and the 300 s per-test guard in
 #: `pyproject.toml`. The cap sits *above* that guard on purpose, so a hung test is named by the
 #: guard that understands it; this outer cap catches only a run that ignores both.
 CAP_MB = 3072

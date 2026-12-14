@@ -2,7 +2,7 @@
 
 The tool answers "what will this command cost me, before I start it?" out of two
 records that already exist: `memory.jsonl` (peak MB and sequential seconds, per file,
-from `scripts/mem_profile.py`) and the visibility lake (per-file duration, per run). A joiner of
+from `make mem-map`) and the visibility lake (per-file duration, per run). A joiner of
 two records can lie in exactly four ways, and each one is a test here with real input:
 
 - **an unknown file looking cheap.** A file with no row anywhere prints `UNKNOWN` and
@@ -17,7 +17,7 @@ two records can lie in exactly four ways, and each one is a test here with real 
   `total_ms` is contended parallel wall clock. Both are printed, neither is averaged.
 
 The lake tests build a real DuckDB with the two tables the join uses, so the SQL itself
-runs instead of being mocked; the file paths are the real ones `scripts/mem_profile.py` measured.
+runs instead of being mocked; the file paths are the real ones `make mem-map` measured.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ import cost  # noqa: E402  # pyrefly: ignore[missing-import]
 import peak  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REPO = SCRIPTS.parent
-# The two files `scripts/mem_profile.py` really measured (`.cache/tdt-visibility/memory.jsonl`).
+# The two files `make mem-map` really measured (`.cache/tdt-visibility/memory.jsonl`).
 CHEAP = "backend/tests/test_config.py"
 ALSO_CHEAP = "backend/tests/test_job_queue.py"
 # Real, present, and (on today's lake) with no memory row: the unknown-file case.

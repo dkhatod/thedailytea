@@ -117,7 +117,7 @@ def peak_lines(demand: Demand, memory: Path) -> list[str]:
     if not demand.measured:
         return [
             "peak: ? (unmeasured) -- no memory-lake row with a peak for any file above, so this "
-            "is unknown, not cheap; `scripts/mem_profile.py --globs '<globs>'` measures one "
+            "is unknown, not cheap; `make mem-map FILES='<globs>'` measures one "
             f"(memory lake {memory})"
         ]
     out = []

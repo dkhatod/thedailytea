@@ -1,7 +1,7 @@
 """The claim block's own falsifiers (`scripts/claim_kit.py`, wired through `scripts/lanes.py`).
 
 The property: **a lane must not have to remember the discovery commands.** Two of two reinstated
-lanes never ran `make find` before designing, so `make lanes CLAIM=<paths>` — the one
+lanes never ran `make find`/`make who` before designing, so `make lanes CLAIM=<paths>` — the one
 command every lane types before its first edit — prints the four answers a lane would otherwise
 grep for, per claimed path: who imports it, which tests reach it, the check that would red on it,
 and the nearest existing thing by concept.

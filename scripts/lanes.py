@@ -36,7 +36,7 @@ read `content unrecorded`, which is a fact and not an error.
 
 **Discovery is the claim's other half.** The claim prints four answers per path — who imports
 it, which tests reach it, the seam check that owns it, the nearest existing thing by concept —
-because two of two reinstated lanes never ran `make find` before designing. The
+because two of two reinstated lanes never ran `make find` or `make who` before designing. The
 answers come from `scripts/claim_kit.py`; a claim whose answers cannot be measured still
 succeeds and says `NOT MEASURED`.
 

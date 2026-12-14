@@ -2,7 +2,7 @@
 
 Two records already exist and nothing joined them to the command a lane is about to
 type: `.cache/tdt-visibility/memory.jsonl` holds per-file peak MB and sequential seconds
-(`scripts/mem_profile.py` writes it, one file per process under `scripts/memguard.sh`), and the
+(`make mem-map` writes it, one file per process under `scripts/memguard.sh`), and the
 visibility lake holds per-file durations per run. This tool resolves a pytest command to
 its files, looks both up, and states how much of the answer is unknown:
 
@@ -593,7 +593,7 @@ def estimate(
     if not memory.is_file():
         text = (
             f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "
-            "(`scripts/mem_profile.py --globs '<globs>'` fills it, under scripts/memguard.sh)"
+            "(`make mem-map FILES='<globs>'` fills it)"
         )
     return text, code, ""
 

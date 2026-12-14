@@ -729,7 +729,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
-| `memory.jsonl` (file) | one test **file** under `scripts/mem_profile.py`: `seconds`, `peak_mb`, `cpu_s` | `test_value` peak MB per test; `scripts/mem_profile.py` writes it under `scripts/memguard.sh` (the `make mem-map` wrapper was retired 14 Dec) |
+| `memory.jsonl` (file) | one test **file** under `scripts/mem_profile.py`: `seconds`, `peak_mb` | `test_value` peak MB per test; `make mem-map` writes it |
 
 `TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Schema is only ever ensured on writable connects (ingest), never on read: a stale local lake is reset (`rm .cache/tdt-visibility/visibility.duckdb*`) then re-ingested, while CI lakes upgrade via `ensure_schema` on ingest. Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
 

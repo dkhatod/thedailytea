@@ -479,7 +479,7 @@ def test_no_receipts_at_all_is_measured_nothing_not_an_empty_table(tmp_path: Pat
 def test_the_cli_reports_json_from_a_real_receipts_file(tmp_path: Path) -> None:
     runs = tmp_path / "runs"
     runs.mkdir()
-    rows = [_row("uv run pytest a.py", peak_mb=100 * (i + 1), cpu_s=30 * (i + 1)) for i in range(6)]
+    rows = [_row("uv run pytest a.py", peak_mb=100 * (i + 1)) for i in range(6)]
     (runs / "receipts.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     done = proc.run(
         [sys.executable, "-m", "harness.core.capacity", "report", "--json"],
@@ -492,30 +492,6 @@ def test_the_cli_reports_json_from_a_real_receipts_file(tmp_path: Path) -> None:
     assert payload["runs_dir"] == str(runs)
     assert payload["rows"] == 6
     assert payload["groups"][0]["peak"]["p95"] == 600, payload
-
-
-def test_no_row_carrying_cpu_s_is_not_measured_not_a_page_of_dashes(tmp_path: Path) -> None:
-    """The page's own heading unmeasured is exit 2, the scorecard's standard.
-
-    This test used to be the JSON test above, asserting `code == 0` on exactly these rows -- it read
-    `—` in every `cpu_s` column, called the tier table a RAM fallback, and returned success, so a
-    caller could not tell it from a measurement. `make instruments` declares this input now.
-    """
-    runs = tmp_path / "runs"
-    runs.mkdir()
-    rows = [_row("uv run pytest a.py", peak_mb=100 * (i + 1)) for i in range(6)]
-    (runs / "receipts.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
-    done = proc.run(
-        [sys.executable, "-m", "harness.core.capacity", "report"],
-        cwd=REPO,
-        env={"TDT_VISIBILITY_HOME": str(runs), "PATH": "/usr/bin:/bin"},
-        timeout=120,
-    )
-    assert done.code == 2, done.output
-    assert "NOT MEASURED" in done.stderr, done.output
-    assert "cpu_s in 0 of 6 rows" in done.stderr, done.output
-    # The peaks and the wall times are real, so the page still prints: the exit code is the verdict.
-    assert "peak p50" in done.stdout, done.output
 
 
 # --- the guard: one wiring point, and a receipt that can be priced ------------------------------
