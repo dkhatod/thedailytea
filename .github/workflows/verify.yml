@@ -5,7 +5,9 @@
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check and Vitest.
+#   frontend     svelte-check, then Vitest through `observe run` so the run
+#                lands in the visibility lake (deferred verdict: tests failing
+#                or observation untrustworthy both fail the job).
 #   e2e          the `@smoke` Playwright subset: one flow per surface, for a
 #                fail-fast signal. The rest of the CI-eligible browser suite
 #                runs nightly (nightly.yml); the whole 358 run in
@@ -310,8 +312,76 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: svelte-check
         run: npm run check
-      - name: Vitest
-        run: npm run test:unit -- --run
+      # The observer is Python, so this job now carries the Python toolchain
+      # too (the backend job's setup, same pins and cache). `npx vitest --run`
+      # is exactly what `npm run test:unit -- --run` resolves; the adapter
+      # needs a literal `vitest` token, which the npm spelling hides.
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install (Python toolchain for the observer)
+        run: uv sync --locked
+      # Observed gate run, deferred verdict exactly as in the backend job: the
+      # observer preserves a failing child's rc and returns rc=2 only when
+      # tests passed but observation was untrustworthy, so capture the rc and
+      # let the final gate step decide -- ingestion and the artifact upload
+      # still happen on red. A green Vitest run the observer could not vouch
+      # for is therefore never mistakable for a green gate.
+      - name: Vitest (observed)
+        run: |
+          ci_frontend_rc=0
+          uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
+          echo "CI_FRONTEND_RC=$ci_frontend_rc" >> "$GITHUB_ENV"
+          if [ "$ci_frontend_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The observe wrapper auto-ingests its run; this explicit ingest is the
+      # same belt as the backend job (spans sync + prune even if a future
+      # runner bypasses the wrapper). Never masks the verdict.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run --locked python ../harness/bin/observe ingest
+      # The run dir is digest-complete (manifest binds events + native reports
+      # + logs), but only the scrubbed-safe half is uploaded:
+      # `scrub_run_evidence` runs for pytest today, so a vitest run's
+      # `native/vitest.json`, `native/vitest.junit.xml` and `logs/*.log` still
+      # carry raw failure text (paths, tokens, item body). The lake is the
+      # primary federation unit and holds the scrubbed samples; the titles in
+      # `vitest-list.json`/`vitest-observer.json` are node identifiers, like
+      # the backend's pytest.xml. Paths are workspace-relative: `uses:` steps
+      # ignore defaults.run, and narrowing to this lane's files keeps a
+      # backend report out of frontend evidence.
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-fe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/vitest-list.json
+            .cache/tdt-visibility/runs/*/native/vitest-observer.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # Verdict: fail iff tests failed OR observation was untrustworthy
+      # (observer rc=2) -- the backend job's rule, because a blind gate is
+      # worse than a red one. A step that already failed (install /
+      # svelte-check) keeps the job red regardless of this step's exit code.
+      - name: Test gate verdict (observed rc)
+        if: always()
+        run: |
+          gate_rc="${CI_FRONTEND_RC:-0}"
+          if [ "$gate_rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          fi
+          exit "$gate_rc"
 
   # The browser layer's post-push signal: ten `@smoke` flows, one per surface
   # (docs/testing-and-deployment.md §1) — entry, login, onboarding, the front

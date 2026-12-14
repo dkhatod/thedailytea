@@ -14,7 +14,9 @@
 # line coverage into the visibility lake for smart test selection, and
 # `drills` runs the fault-injection drills D1-D4. Both run in parallel
 # with e2e below; neither duplicates a lane this workflow already ran
-# (it ran no backend tests and no drills before).
+# (it ran no backend tests and no drills before). The `coverage` job also
+# runs the frontend Vitest suite once, observed, so its file-level
+# coverage lands in the same lake (PR runs collect nothing).
 #
 # A failure here is a report, not a merge gate. Nothing waits on it.
 name: nightly
@@ -72,6 +74,9 @@ jobs:
   # selection is the fast backend suite -- the same `-m "not slow"` lane
   # verify.yml's backend job runs, here sharded with xdist and without
   # `-x`, so one red test hides neither the rest nor their coverage.
+  # The frontend suite rides the same job and the same opt-in: Vitest's
+  # istanbul report is file-level only, so it feeds `test_coverage` but
+  # not the selector (which still consumes pytest runs alone).
   # A separate job, in parallel with e2e: this workflow ran no backend
   # tests before, so nothing is duplicated, and this lane's Postgres +
   # coverage cost never extends the browser lane's critical path.
@@ -161,6 +166,34 @@ jobs:
           TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
           echo "NIGHTLY_COVERAGE_RC=$coverage_rc" >> "$GITHUB_ENV"
           if [ "$coverage_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The frontend half of the same lane, once a night and never on a PR.
+      # Same opt-in env, same deferred verdict; the observer is Python so
+      # this job needs Node only for this step. `npx vitest --run` is what
+      # `npm run test:unit -- --run` resolves (the adapter needs a literal
+      # `vitest` token). The run dir is only knowable inside the observer,
+      # so the adapter injects the three flags itself when the env is set:
+      # `--coverage`, `--coverage.reporter=json`, and a `reportsDirectory`
+      # under the run dir. The suite runs from `frontend/` (discovery
+      # resolves `src/...` there) and the ingestor maps the absolute istanbul
+      # keys back to `frontend/src/...` against the repo root, so the lake
+      # keys match the pytest lane's.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend tree (nightly vitest coverage)
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Frontend tests with nightly coverage (observed)
+        working-directory: frontend
+        run: |
+          fe_coverage_rc=0
+          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
+          echo "NIGHTLY_FRONTEND_COVERAGE_RC=$fe_coverage_rc" >> "$GITHUB_ENV"
+          if [ "$fe_coverage_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
           fi
       # The observe wrapper auto-ingests its run; this explicit ingest is
@@ -385,6 +418,8 @@ jobs:
         if: always()
         run: |
           rc="${NIGHTLY_COVERAGE_RC:-0}"
+          fe_rc="${NIGHTLY_FRONTEND_COVERAGE_RC:-0}"
+          if [ "$rc" = "0" ] && [ "$fe_rc" != "0" ]; then rc="$fe_rc"; fi
           if [ "$rc" = "2" ]; then
             echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind run."
           fi

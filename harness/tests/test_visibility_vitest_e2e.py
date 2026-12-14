@@ -354,6 +354,128 @@ def test_adapter_units(tmp_path: Path) -> None:
     assert any(token.endswith("vitest_reporter.mjs") for token in reporters if "reporter=" in token)
 
 
+EACH_SUITE = """\
+import { describe, expect, it } from "vitest";
+
+describe("each", () => {
+  it.each(["", "0", "{broken"])('rejects malformed marker %j', (value) => {
+    expect(value.length).toBeLessThan(99);
+  });
+  it.each([{ id: "a" }, { id: "b" }])("accepts $id", ({ id }) => {
+    expect(id).toMatch(/^[ab]$/);
+  });
+});
+"""
+
+# `vitest list` prints these titles as written: `${mode}` unevaluated (once
+# for the whole loop) and the inner quotes JSON-escaped. The run evaluates
+# both, so the list cannot name them and reconcile must.
+WRITTEN_SUITE = """\
+import { describe, expect, it } from "vitest";
+
+for (const mode of ["paper", "magazine"]) {
+  describe(`${mode}: placement`, () => {
+    it("stands where the plan says", () => {
+      expect(mode).toBeTruthy();
+    });
+  });
+}
+
+describe("copy", () => {
+  for (const slot of ["head", "deck"]) {
+    it(`${slot} keeps the \\\"inner\\\" quotes`, () => {
+      expect(slot).toBeTruthy();
+    });
+  }
+});
+
+// A trailing `%s` renders any suffix, so it can swallow a sibling test that
+// really is its own row (connections.test.ts in the real suite).
+describe("sibling", () => {
+  it.each([["a"], ["b"]])('%s', (name) => {
+    expect(name).toBeTruthy();
+  });
+  it("is not a parameter", () => {
+    expect(1).toBe(1);
+  });
+});
+
+// Two params can render the same title (notes/server.test.ts: two DELETE
+// handlers; editionViews.test.ts: NaN/Infinity/null all print `null`).
+describe("duplicates", () => {
+  it.each([0, NaN])("rejects %j", (value) => {
+    expect(typeof value).toBe("number");
+  });
+});
+"""
+
+
+def test_vitest_written_titles_reconcile_like_the_real_suite(tmp_path: Path) -> None:
+    """Template literals and quoted titles: list prints source, run evaluates."""
+    repo = make_repo(tmp_path)
+    (repo / "written.test.ts").write_text(WRITTEN_SUITE, encoding="utf-8")
+    result = observe_vitest(
+        repo, tmp_path, "execute", ["npx", "vitest", "run", "written.test.ts"]
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    summary = read_json(current_run_dir(tmp_path) / "summary.json")
+    assert summary["verdict"] == "green", summary["issues"]
+    assert summary["issues"] == []
+    # 2 looped + 2 nested + 2 `%s` + 1 sibling + 2 identical `%j` rows.
+    assert summary["counts"]["passed"] == 9
+    assert summary["counts"]["not_run"] == 0
+    assert summary["counts"]["unknown"] == 0
+
+
+def test_vitest_parameterized_tests_expand_without_orphans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`it.each` prints one template line and runs one row per case.
+
+    Verbatim behaviour of vitest 5.1.2 (`frontend/`, 2026-12-13):
+    `npx vitest list` prints `each > rejects malformed marker %j` once, while
+    the run produces `each > rejects malformed marker ""` and friends. The
+    template must claim its rendered rows; otherwise a green suite reads as
+    `silent_omission` + `orphan` and the verdict is unknown (observer rc=2),
+    which would make a frontend CI gate permanently blind.
+    """
+    repo = make_repo(tmp_path)
+    (repo / "each.test.ts").write_text(EACH_SUITE, encoding="utf-8")
+    result = observe_vitest(
+        repo, tmp_path, "execute", ["npx", "vitest", "run", "each.test.ts"]
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    summary = read_json(current_run_dir(tmp_path) / "summary.json")
+    assert summary["verdict"] == "green", summary["issues"]
+    assert summary["issues"] == []
+    assert summary["counts"]["passed"] == 5
+    assert summary["counts"]["not_run"] == 0
+    assert summary["counts"]["unknown"] == 0
+    names = sorted(unit["line"] for unit in summary["units"])
+    assert names == [4, 4, 4, 7, 7]
+    # One unit per rendered title, not one per template line.
+    assert len({unit["full_name_fingerprint"] for unit in summary["units"]}) == 5
+
+    # The observer -> lake path records the expanded rows, not the template.
+    from tdt_test_visibility import lake
+
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    conn = lake.connect(read_only=True)
+    try:
+        rows = conn.execute(
+            "SELECT outcome, attempt, name_fingerprint FROM test_results"
+            " WHERE run_id = ? ORDER BY nodeid",
+            [current_run_dir(tmp_path).name],
+        ).fetchall()
+    finally:
+        conn.close()
+    assert [row[0] for row in rows] == ["passed"] * 5
+    assert all(row[1] == 1 for row in rows)
+    assert len({row[2] for row in rows}) == 5
+
+
 def test_list_text_fixture_matches_vitest_5_1_2_output(tmp_path: Path) -> None:
     from tdt_test_visibility import vitest_adapter as adapter
 
@@ -369,6 +491,103 @@ def test_list_text_fixture_matches_vitest_5_1_2_output(tmp_path: Path) -> None:
     assert rows[0]["location"] == {"line": 4, "column": 6}
     assert rows[1]["location"]["line"] == 7
     assert rows[2]["location"]["line"] == 10
+
+
+def test_list_text_with_project_prefix_keeps_project_and_file(tmp_path: Path) -> None:
+    """A `test.projects` config prefixes every line with `[<project>] `.
+
+    Verbatim stdout of `npx vitest list src/lib/paper/types.test.ts` run in
+    `frontend/` (vitest 5.1.2, 2026-12-13). Without the prefix stripped, no
+    line names a real file, discovery lands empty and a green run is
+    `discovery_empty` + orphans (observation unknown, rc=2).
+    """
+    from tdt_test_visibility import vitest_adapter as adapter
+    from tdt_test_visibility.vitest import parse_list
+
+    capture = (
+        "[server] src/lib/paper/types.test.ts > edition list parsing"
+        " > accepts a bare array and a cursor page\n"
+        "[server] src/lib/paper/types.test.ts > edition list parsing"
+        " > treats anything else as empty\n"
+    )
+    suite = tmp_path / "src" / "lib" / "paper" / "types.test.ts"
+    suite.parent.mkdir(parents=True)
+    suite.write_text(
+        "describe('edition list parsing', () => {\n"
+        "\tit('accepts a bare array and a cursor page', () => {});\n"
+        "\tit('treats anything else as empty', () => {});\n"
+        "});\n",
+        encoding="utf-8",
+    )
+    rows = adapter.rows_from_list_text(capture, tmp_path)
+    assert [row["file"] for row in rows] == ["src/lib/paper/types.test.ts"] * 2
+    assert [row["projectName"] for row in rows] == ["server"] * 2
+    assert rows[0]["name"] == "edition list parsing > accepts a bare array and a cursor page"
+    # Tab-indented `it('` on line 2: the quote sits at 1-based column 5.
+    assert rows[0]["location"] == {"line": 2, "column": 5}
+
+    # The project rides into the unit key, so two projects may hold the same
+    # file and test name without colliding on `duplicate_discovery`.
+    list_path = tmp_path / "list.json"
+    list_path.write_text(json.dumps(rows), encoding="utf-8")
+    discovery = parse_list(list_path, tmp_path)
+    assert [unit.project for unit in discovery.units] == ["server", "server"]
+    assert sorted(discovery.file_digests) == ["src/lib/paper/types.test.ts"]
+    assert "missing" not in discovery.file_digests.values()
+
+
+def test_coverage_flags_are_injected_only_on_the_nightly_opt_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller cannot know the run dir, so the adapter owns the path."""
+    from tdt_test_visibility import vitest_adapter as adapter
+
+    run_path = tmp_path / "run"
+    monkeypatch.delenv("TDT_COVERAGE_NIGHTLY", raising=False)
+    assert adapter.coverage_flags(run_path) == []
+    assert not any(
+        token.startswith("--coverage")
+        for token in adapter.injected_execute_command(["npx", "vitest", "run"], run_path)
+    )
+
+    monkeypatch.setenv("TDT_COVERAGE_NIGHTLY", "1")
+    reports = run_path / "native" / "coverage"
+    assert adapter.coverage_flags(run_path) == [
+        "--coverage",
+        "--coverage.reporter=json",
+        f"--coverage.reportsDirectory={reports}",
+    ]
+    injected = adapter.injected_execute_command(["npx", "vitest", "run"], run_path)
+    assert f"--coverage.reportsDirectory={reports}" in injected
+    # Discovery must never instrument: the list command strips the flags.
+    assert not any(token.startswith("--coverage") for token in adapter.list_command(injected))
+
+
+def test_list_text_carries_the_title_as_written_not_as_run(tmp_path: Path) -> None:
+    """`vitest list` prints the source title, JSON-escaped, unevaluated.
+
+    Verbatim stdout from `frontend/` (vitest 5.1.2, 2026-12-13): a quoted
+    title arrives as `\"Log In\"` and a template literal in a `for` loop
+    arrives once as `${name}` while the run renders one row per name. Both
+    must reconcile, or the whole-suite gate reads unknown on green tests:
+    measured on the real 171-file suite, 18 such titles were `not_run` and
+    their 31 rendered rows were orphans (observer rc=2).
+    """
+    from tdt_test_visibility import vitest_adapter as adapter
+
+    (tmp_path / "quoted.test.ts").write_text(
+        "it('heads the card \"Log In\" and the button \"Settle in\"', () => {});\n",
+        encoding="utf-8",
+    )
+    rows = adapter.rows_from_list_text(
+        'quoted.test.ts > heads the card \\"Log In\\" and the button \\"Settle in\\"\n',
+        tmp_path,
+    )
+    assert [row["name"] for row in rows] == [
+        'heads the card "Log In" and the button "Settle in"'
+    ]
+    # The scan finds the leaf in the source, quotes and all.
+    assert rows[0]["location"]["line"] == 1
 
 
 def _options(mode: str) -> Any:

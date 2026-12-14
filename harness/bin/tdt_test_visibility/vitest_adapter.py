@@ -22,7 +22,7 @@ deterministic for identical sources.
 
 from __future__ import annotations
 
-import re
+import os
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -30,6 +30,7 @@ from typing import Any
 
 from .binding import CommandShapeError
 from .common import canonical, digest_bytes, digest_file, write_json
+from .coverage_collect import COVERAGE_ENV
 from .options import RunOptions
 from .runner_common import input_path, native_entry
 from .vitest import (
@@ -40,12 +41,14 @@ from .vitest import (
     versions_digest,
     vitest_versions,
 )
+from .vitest_list import rows_from_list_text
 
 __all__ = [
     "EMPTY_COUNTS",
     "CommandShapeError",
     "check_discovery",
     "configure_env",
+    "coverage_flags",
     "execute_reporters",
     "finalize",
     "identifier",
@@ -60,15 +63,6 @@ __all__ = [
 
 REPORTER_PATH = Path(__file__).resolve().with_name("vitest_reporter.mjs")
 OBSERVER_REL = "native/vitest-observer.json"
-_ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_COVERAGE_VALUE_FLAGS = {
-    "--coverage.reporter",
-    "--coverage.reportsDirectory",
-    "--coverage.include",
-    "--coverage.exclude",
-}
-
-
 def _shape_error(code: str, params: dict[str, Any] | None = None) -> CommandShapeError:
     return CommandShapeError(
         code,
@@ -116,6 +110,13 @@ def configure_env(env: dict[str, str], run_path: Path) -> None:
 
 
 _OUTPUT_FILE_FLAGS = {"--outputFile", "--outputFile.json", "--outputFile.junit"}
+_COVERAGE_VALUE_FLAGS = {
+    "--coverage.reporter",
+    "--coverage.reportsDirectory",
+    "--coverage.include",
+    "--coverage.exclude",
+}
+
 
 
 def injected_execute_command(command: Sequence[str], run_path: Path) -> list[str]:
@@ -123,7 +124,9 @@ def injected_execute_command(command: Sequence[str], run_path: Path) -> list[str
 
     Vitest 5.1.2 crashes its JSON reporter (``input.replace is not a
     function``) when ``--outputFile.json`` is given twice, so any caller
-    output-file flag is dropped and ours appended last instead.
+    output-file flag is dropped and ours appended last instead. Nightly
+    coverage rides the same seam (see ``coverage_flags``): the run dir is
+    only knowable here, so the caller opts in with the env and stays plain.
     """
     cleaned: list[str] = []
     skip_next = False
@@ -137,7 +140,24 @@ def injected_execute_command(command: Sequence[str], run_path: Path) -> list[str
         if any(arg.startswith(f"{flag}=") for flag in _OUTPUT_FILE_FLAGS):
             continue
         cleaned.append(arg)
-    return [*cleaned, *execute_reporters(run_path)]
+    return [*cleaned, *execute_reporters(run_path), *coverage_flags(run_path)]
+
+
+def coverage_flags(run_path: Path) -> list[str]:
+    """istanbul report flags when ``TDT_COVERAGE_NIGHTLY=1``, else nothing.
+
+    The ingestor reads ``<run>/native/coverage/coverage-final.json``, so the
+    directory must be the run's own — a path the caller cannot know before
+    the run exists. Same opt-in, same inertness as the pytest lane.
+    """
+    if os.environ.get(COVERAGE_ENV) != "1":
+        return []
+    reports = run_path / "native" / "coverage"
+    return [
+        "--coverage",
+        "--coverage.reporter=json",
+        f"--coverage.reportsDirectory={reports}",
+    ]
 
 
 def execute_reporters(run_path: Path) -> list[str]:
@@ -188,57 +208,6 @@ def list_command(command: Sequence[str]) -> list[str]:
     else:
         stripped.insert(index + 1, "list")
     return stripped
-
-
-def rows_from_list_text(text: str, cwd: Path) -> list[dict[str, Any]]:
-    """Parse `vitest list` stdout lines into discovery rows."""
-    rows: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, int, int]] = set()
-    cache: dict[Path, list[str] | None] = {}
-    for raw_line in _ANSI.sub("", text).splitlines():
-        line = raw_line.strip()
-        file_name, separator, full_name = line.partition(" > ")
-        if not separator or not full_name.strip():
-            continue
-        candidate = Path(file_name)
-        resolved = candidate if candidate.is_absolute() else cwd / candidate
-        if not resolved.is_file():
-            continue
-        name = full_name.strip()
-        line_no, column = _scan_location(resolved, name.rpartition(">")[2].strip(), cache)
-        key = (file_name, name, line_no, column)
-        if key in seen:
-            continue
-        seen.add(key)
-        rows.append(
-            {
-                "name": name,
-                "file": file_name,
-                "location": {"line": line_no, "column": column},
-            }
-        )
-    return rows
-
-
-def _scan_location(path: Path, leaf: str, cache: dict[Path, list[str] | None]) -> tuple[int, int]:
-    """First quoted leaf-title occurrence as (line, column), else (0, 0)."""
-    if not leaf:
-        return 0, 0
-    if path not in cache:
-        try:
-            cache[path] = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            cache[path] = None
-    lines = cache[path]
-    if lines is None:
-        return 0, 0
-    needles = (f'"{leaf}"', f"'{leaf}'", f"`{leaf}`")
-    for line_no, text in enumerate(lines, start=1):
-        for needle in needles:
-            column = text.find(needle)
-            if column >= 0:
-                return line_no, column + 1
-    return 0, 0
 
 
 def _write_list(run_path: Path, rows: list[dict[str, Any]]) -> Path:

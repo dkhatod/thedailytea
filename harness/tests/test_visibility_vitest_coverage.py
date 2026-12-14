@@ -272,6 +272,39 @@ def test_vitest_coverage_rows_ranges_sha_runner_and_filter(
         conn.close()
 
 
+def test_vitest_coverage_from_frontend_cwd_lands_repo_relative_rows(
+    tmp_path: Path, home: Path, work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run started in `frontend/` must land the same keys as one at the root.
+
+    istanbul writes absolute keys, and CI starts the observed vitest run in
+    `frontend/` (discovery resolves `src/...` there). Before the repo-root
+    resolution this filter saw `src/lib/a.ts`, dropped it as not
+    `frontend/src/`, and the nightly produced an ok coverage run with zero
+    rows.
+    """
+    _write_sources(work)
+    run_dir = _seed_vitest_run(home / RUN_ID, work)
+    _coverage_file(run_dir, work)
+    monkeypatch.chdir(work / "frontend")
+
+    assert lake.ingest_run(run_dir) == RUN_ID
+
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows(conn, RUN_ID)
+        assert set(rows) == {(FILE, SRC_A), (FILE, SRC_B)}
+        assert rows[(FILE, SRC_A)]["sha"] == hashlib.sha256((work / SRC_A).read_bytes()).hexdigest()
+        assert (
+            conn.execute(
+                "SELECT ok, runner FROM coverage_runs WHERE run_id = ?", [RUN_ID]
+            ).fetchone()
+            == (True, "vitest")
+        )
+    finally:
+        conn.close()
+
+
 def test_vitest_coverage_partial_and_malformed_semantics(
     tmp_path: Path, home: Path, work: Path
 ) -> None:

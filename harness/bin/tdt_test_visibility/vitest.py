@@ -19,6 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from .common import canonical, digest_bytes, digest_file
+from .vitest_classify import classify_unit
+from .vitest_identity import name_fingerprint, unit_key, vt_fingerprint
+from .vitest_list import claim_rendered_rows
 
 EMPTY_COUNTS = {
     "passed": 0,
@@ -134,25 +137,6 @@ class Reconcile:
     counts: dict[str, int]
     issues: tuple[str, ...]
     unhandled: int
-
-
-def name_fingerprint(name: str) -> str:
-    return digest_bytes(name.encode("utf-8"))[:16]
-
-
-def unit_key(name: str, file: str, line: int, column: int, project: str = "") -> str:
-    payload = {
-        "project": project,
-        "file": file,
-        "line": line,
-        "column": column,
-        "full_name_fingerprint": digest_bytes(name.encode("utf-8")),
-    }
-    return digest_bytes(canonical(payload).encode("utf-8"))[:16]
-
-
-def vt_fingerprint(unit: str, kind: str, code: str) -> str:
-    return digest_bytes(canonical(["vitest", unit, kind, code]).encode("utf-8"))[:12]
 
 
 def relative_file(raw: Any, cwd: Path) -> str:
@@ -490,18 +474,14 @@ def reconcile(
     available_junit = list(junit.cases)
     matched_json: dict[str, JsonCase] = {}
     matched_junit: dict[str, JunitCase] = {}
+    reserved: dict[str, tuple[JsonCase | None, JunitCase | None]] = {}
     units: list[ReconciledUnit] = []
-    for unit in discovery.units:
-        json_match = next(iter(_json_candidates(available_json, unit)), None)
-        if json_match is not None:
-            available_json.remove(json_match)
-            matched_json[unit.key] = json_match
-        junit_match = next(iter(_junit_candidates(available_junit, unit)), None)
-        if junit_match is not None:
-            available_junit.remove(junit_match)
-            matched_junit[unit.key] = junit_match
+    expanded: set[str] = set()
 
-        status, reason, duration_ms, source = _classify(
+    def settle(
+        unit: DiscoveryUnit, json_match: JsonCase | None, junit_match: JunitCase | None
+    ) -> None:
+        status, reason, duration_ms, source = classify_unit(
             unit,
             json_match,
             junit_match,
@@ -525,6 +505,57 @@ def reconcile(
                 source,
             )
         )
+
+    for unit in discovery.units:
+        # Exact identity first, for every unit, so a template can never claim a
+        # row a discovery line already names: a trailing `%s` renders any
+        # suffix, and the sibling test under the same describe is a real row
+        # (connections.test.ts in the real suite).
+        json_match = next(iter(_json_candidates(available_json, unit)), None)
+        if json_match is not None:
+            available_json.remove(json_match)
+            matched_json[unit.key] = json_match
+        junit_match = next(iter(_junit_candidates(available_junit, unit)), None)
+        if junit_match is not None:
+            available_junit.remove(junit_match)
+            matched_junit[unit.key] = junit_match
+        reserved[unit.key] = (json_match, junit_match)
+
+    for unit in discovery.units:
+        exact = reserved.get(unit.key, (None, None))
+        if exact[0] is not None or exact[1] is not None:
+            settle(unit, exact[0], exact[1])
+            continue
+        # A parameterized title owns one row per rendered case, not itself.
+        # No claim: the template keeps its own (honest) silent omission.
+        rendered = claim_rendered_rows(unit.name, unit.file, available_json, available_junit)
+        if rendered:
+            expanded.add(unit.key)
+            occurrences: dict[str, int] = {}
+            for name, json_match, junit_match in rendered:
+                # Identical rendered titles are different rows (two params with
+                # one name, `%j` of NaN/Infinity/null all print `null`). The
+                # occurrence keeps their keys apart while name_fingerprint
+                # stays the title, so the lake can hold both honestly.
+                occurrence = occurrences.get(name, 0)
+                occurrences[name] = occurrence + 1
+                settle(
+                    DiscoveryUnit(
+                        key=unit_key(
+                            name, unit.file, unit.line, unit.column, unit.project, occurrence
+                        ),
+                        project=unit.project,
+                        file=unit.file,
+                        absolute_file=unit.absolute_file,
+                        line=unit.line,
+                        column=unit.column,
+                        name=name,
+                    ),
+                    json_match,
+                    junit_match,
+                )
+            continue
+        settle(unit, None, None)
 
     # A failed hook/file row is a setup row, not a test case. Its dependents
     # are not_run with HOOK_ERROR and cannot be reported as passed.
@@ -572,6 +603,7 @@ def reconcile(
     for unit in discovery.units:
         if (
             unit.key not in hooked
+            and unit.key not in expanded
             and unit.key not in matched_json
             and unit.key not in matched_junit
         ):
@@ -592,57 +624,3 @@ def reconcile(
     if issues:
         counts["unknown"] = 1
     return Reconcile(tuple(units), counts, tuple(sorted(set(issues))), junit.unhandled)
-
-
-def _classify(
-    unit: DiscoveryUnit,
-    json_case: JsonCase | None,
-    junit_case: JunitCase | None,
-    issues: list[str],
-    retry: int,
-    exit_code: int | None,
-    termination: str | None,
-    heartbeat_live: bool,
-    killed: bool,
-    bail: bool,
-) -> tuple[str, str, int, str]:
-    duration = json_case.duration_ms if json_case else 0
-    if json_case is None:
-        reason = "MODULE_NOT_STARTED" if not junit_case else "QUEUED_AT_END"
-        if killed or termination:
-            reason = "INTERRUPTED"
-        elif bail and not killed:
-            reason = "FILTER_DESELECTED"
-        return "not_run", reason, duration, "vitest-list"
-    status = json_case.status
-    if status == "passed":
-        output = "passed"
-        code = "ok"
-        if retry > 0 or json_case.failure_message:
-            output, code = "flaky", "RETRY_UNOBSERVABLE"
-            issues.append("RETRY_UNOBSERVABLE")
-    elif status == "failed":
-        output, code = "failed", "assertion"
-    elif status == "skipped":
-        output, code = "skipped", "SKIPPED"
-    elif status == "todo":
-        output, code = "todo", "TODO"
-    elif status == "pending":
-        if exit_code is None and heartbeat_live:
-            output, code = "still_running", "QUEUED_AT_END"
-        else:
-            output, code = "not_run", "PENDING_OBSERVED"
-    else:
-        output, code = "unknown", "ORPHAN"
-        issues.append(f"orphan:{unit.key[:12]}")
-
-    if junit_case is not None:
-        agrees = (
-            (status == "failed" and junit_case.status == "failed")
-            or (status in {"skipped", "todo"} and junit_case.status == "skipped")
-            or (status == "passed" and junit_case.status in {"passed", "unclassified"})
-            or (status == "pending" and junit_case.status == "unclassified")
-        )
-        if not agrees:
-            issues.append("native_report_inconsistent")
-    return output, code, duration, "vitest-json"

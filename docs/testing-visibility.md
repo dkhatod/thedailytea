@@ -266,6 +266,64 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
 - Pytest rows = per-test nodeids; vitest nightly = file-level. The selector consumes only the latest ok **pytest** run (mixing would select file paths as nodeids) — verify via §4 `stats`. Nightly serializes per-ref lake accumulation (concurrency, no cancel) and merges the previous artifact — retention/GC mechanics live in `nightly.yml`.
 - **Churn** rides the same ingest: `$OBS ingest` (and the post-run auto-ingest, throttled to once a day) rebuilds `file_churn` from one `git log` over the `CHURN_SINCE` window — delete-then-insert, because it is a materialised view of the window and not history, and only for paths that still exist so a deleted file cannot top `risk-heatmap`. No git is a skip, never an error.
 
+## 10b. The frontend half: observed vitest runs
+
+The same lane exists for Vitest, from `frontend/` (the adapter needs a
+`vitest` token in the command, so `npm run test:unit -- --run` is spelled
+`npx vitest --run` — the same binary that script resolves):
+
+```sh
+cd frontend
+uv run python ../harness/bin/observe run fe-smoke --runner vitest --vitest-mode execute -- npx vitest --run src/lib/paper/types.test.ts
+```
+
+The adapter stacks the json, junit and our observer reporters onto that
+command and collects discovery first by re-running it as `vitest list`;
+nothing is parsed from a run that is already red. `--vitest-mode discovery`
+lists without executing. Rows land in `test_results` keyed by `unit_key`
+with a durable `name_fingerprint`, durations in `total_ms`, and the
+reporter's skip notes/attempts beside them, so `digest`, `report flakes` and
+`affected` read the frontend the same way they read the backend. Verdict
+semantics are the backend's: red iff tests fail, and rc=2 when tests passed
+but observation is untrustworthy.
+
+Discovery has three properties of `vitest list` (5.1.2), not of the lake:
+- A config with `test.projects` prefixes every line `[<project>] ` (the
+  frontend declares one, `server`); the adapter turns that into the row's
+  `projectName`, which is part of the unit key.
+- Title text is the title **as written, JSON-escaped**, not as run: a quoted
+  title arrives as `\"Log In\"` (decoded back to the run's name) and a
+  template literal arrives as `${name}` once for the whole loop.
+- A parameterized or template literal title is listed **once as its
+  template** while the run renders one row per case. `reconcile` lets the
+  template claim exactly the rows whose file and title it fits — never a row
+  another discovery line already names (a trailing `%s` fits any suffix) — so
+  a green parameterized suite stays green. Two caveats, both properties of
+  the list output: **how many rows a template should expand to is not
+  knowable** (a case vitest itself drops stays invisible), and identical
+  rendered titles (two params with one name, `%j` of NaN/Infinity/null all
+  print `null`) are told apart by occurrence index in `unit_key` while
+  `name_fingerprint` stays the title, so they cluster as one signature.
+  `vitest list --json` would close the first caveat but is broken on this
+  config (5.1.2: "No test suite found in file").
+
+Nightly coverage only (PRs pay nothing, same opt-in as the pytest lane). The
+caller stays plain — the run dir does not exist until the observer makes it,
+so the adapter injects `--coverage`, `--coverage.reporter=json` and
+`--coverage.reportsDirectory=<run>/native/coverage` from the env:
+
+```sh
+cd frontend
+TDT_COVERAGE_NIGHTLY=1 uv run python ../harness/bin/observe run nightly-fe-coverage \
+  --runner vitest --vitest-mode execute -- npx vitest --run
+```
+
+The istanbul report lands in the run dir as `native/coverage/coverage-final.json`;
+`test_coverage` stores file-level rows for `frontend/src/**` (test files and
+other trees are filtered) with `source_file` resolved against the **repo
+root**, so a run started in `frontend/` lands the same keys as one started at
+the top. The selector still consumes only pytest coverage runs (§10).
+
 ## 11. Where data lives + retention
 
 | Thing | Path |

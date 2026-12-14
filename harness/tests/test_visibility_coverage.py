@@ -35,7 +35,7 @@ from tdt_test_visibility.coverage_collect import (  # noqa: E402
 )
 from tdt_test_visibility.pytest_plugin import VisibilityPlugin  # noqa: E402
 
-_FAKE_COVERAGE = '''
+_FAKE_COVERAGE = """
 import json
 import os
 from pathlib import Path
@@ -113,7 +113,7 @@ class Coverage:
 
     def get_data(self):
         return self._loaded
-'''
+"""
 
 
 def _load_fake_coverage(tmp_path: Path):
@@ -289,16 +289,13 @@ def test_line_range_roundtrip() -> None:
 
 # --- collector + plugin (in-process, fake coverage module) -----------------
 
+
 def test_collector_switches_per_test_and_saves_once(tmp_path: Path) -> None:
     fake, _shim_dir = _load_fake_coverage(tmp_path)
     run_dir = tmp_path / "run"
     collector = CoverageCollector(run_dir, "gw0", module=fake)
-    plugin = VisibilityPlugin(
-        config=None, writer=_FakeWriter(), coverage_collector=collector
-    )
-    plugin.pytest_runtest_logstart(
-        "test_syn.py::test_alpha", ("test_syn.py", 1, "")
-    )
+    plugin = VisibilityPlugin(config=None, writer=_FakeWriter(), coverage_collector=collector)
+    plugin.pytest_runtest_logstart("test_syn.py::test_alpha", ("test_syn.py", 1, ""))
     plugin.pytest_runtest_logstart("test_syn.py::test_beta", ("test_syn.py", 5, ""))
     plugin.pytest_sessionfinish(SimpleNamespace(), 0)
 
@@ -331,9 +328,7 @@ def test_broken_coverage_fails_soft_with_one_warning(tmp_path: Path, capsys) -> 
     collector = CoverageCollector(
         tmp_path / "run", "master", module=SimpleNamespace(Coverage=Exploding)
     )
-    plugin = VisibilityPlugin(
-        config=None, writer=_FakeWriter(), coverage_collector=collector
-    )
+    plugin = VisibilityPlugin(config=None, writer=_FakeWriter(), coverage_collector=collector)
     plugin.pytest_runtest_logstart("test_syn.py::test_alpha", ("test_syn.py", 1, ""))
     # A second test must not warn again or raise.
     plugin.pytest_runtest_logstart("test_syn.py::test_beta", ("test_syn.py", 5, ""))
@@ -359,9 +354,7 @@ def test_fake_shim_end_to_end_then_ingest(tmp_path: Path, home: Path) -> None:
 
     conn = lake.connect()
     try:
-        summary = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=ROOT
-        )
+        summary = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=ROOT)
         assert summary["ok"] is True
         assert summary["parsed"] == 1 and summary["failed"] == 0
         rows = _coverage_rows(conn, "run-1")
@@ -370,9 +363,10 @@ def test_fake_shim_end_to_end_then_ingest(tmp_path: Path, home: Path) -> None:
         assert beta_alpha["lines"] == {3, 4}
         assert beta_alpha["ranges"] == [3, 4]
         assert rows[("test_syn.py::test_beta", "backend/app/beta.py")]["lines"] == {1}
-        assert conn.execute(
-            "SELECT ok FROM coverage_runs WHERE run_id = 'run-1'"
-        ).fetchone()[0] is True
+        assert (
+            conn.execute("SELECT ok FROM coverage_runs WHERE run_id = 'run-1'").fetchone()[0]
+            is True
+        )
     finally:
         conn.close()
 
@@ -403,9 +397,7 @@ def test_missing_coverage_never_breaks_run(tmp_path: Path) -> None:
     )
     proj = _synthetic_project(tmp_path)
     run_dir = tmp_path / "run-broken"
-    result = _inner_pytest(
-        proj, run_dir, pythonpaths=[str(shim_dir)], capture_off=True
-    )
+    result = _inner_pytest(proj, run_dir, pythonpaths=[str(shim_dir)], capture_off=True)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "2 passed" in result.stdout
     assert "coverage disabled" in result.stderr
@@ -415,9 +407,7 @@ def test_missing_coverage_never_breaks_run(tmp_path: Path) -> None:
 # --- ingest (direct worker files) -------------------------------------------
 
 
-def test_ingest_merges_workers_restricts_sources_and_hashes(
-    tmp_path: Path, home: Path
-) -> None:
+def test_ingest_merges_workers_restricts_sources_and_hashes(tmp_path: Path, home: Path) -> None:
     fake, _shim_dir = _load_fake_coverage(tmp_path)
     repo_root = tmp_path / "repo"
     source = repo_root / "backend" / "app" / "a.py"
@@ -475,15 +465,14 @@ def test_ingest_partial_corrupt_is_not_ok(tmp_path: Path, home: Path) -> None:
 
     conn = lake.connect()
     try:
-        summary = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path
-        )
+        summary = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path)
         assert summary["ok"] is False
         assert summary["parsed"] == 1 and summary["failed"] == 1
         assert summary["rows"] == 1
-        assert conn.execute(
-            "SELECT ok FROM coverage_runs WHERE run_id = 'run-partial'"
-        ).fetchone()[0] is False
+        assert (
+            conn.execute("SELECT ok FROM coverage_runs WHERE run_id = 'run-partial'").fetchone()[0]
+            is False
+        )
     finally:
         conn.close()
 
@@ -495,13 +484,12 @@ def test_ingest_all_corrupt_and_no_files(tmp_path: Path, home: Path) -> None:
     (run_dir / "coverage" / "data-gw0").write_bytes(b"garbage")
     conn = lake.connect()
     try:
-        summary = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path
-        )
+        summary = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path)
         assert summary["ok"] is False and summary["parsed"] == 0 and summary["failed"] == 1
-        assert conn.execute(
-            "SELECT ok FROM coverage_runs WHERE run_id = 'run-corrupt'"
-        ).fetchone()[0] is False
+        assert (
+            conn.execute("SELECT ok FROM coverage_runs WHERE run_id = 'run-corrupt'").fetchone()[0]
+            is False
+        )
         assert _coverage_rows(conn, "run-corrupt") == {}
 
         empty_dir = _seed_minimal_run(tmp_path / "runs", "run-empty")
@@ -510,9 +498,12 @@ def test_ingest_all_corrupt_and_no_files(tmp_path: Path, home: Path) -> None:
         )
         assert summary["ok"] is False and summary["parsed"] == 0 and summary["failed"] == 0
         # No files discovered: no attempt row (absence means no coverage run).
-        assert conn.execute(
-            "SELECT COUNT(*) FROM coverage_runs WHERE run_id = 'run-empty'"
-        ).fetchone()[0] == 0
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) FROM coverage_runs WHERE run_id = 'run-empty'"
+            ).fetchone()[0]
+            == 0
+        )
     finally:
         conn.close()
 
@@ -523,12 +514,8 @@ def test_ingest_is_idempotent(tmp_path: Path, home: Path) -> None:
     _worker_file(run_dir, "data-master", {"backend/app/a.py": {"1": ["t.py::test_one"]}})
     conn = lake.connect()
     try:
-        first = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path
-        )
-        second = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path
-        )
+        first = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path)
+        second = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=tmp_path)
         assert first["rows"] == second["rows"] == 1
         assert conn.execute("SELECT COUNT(*) FROM test_coverage").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM coverage_runs").fetchone()[0] == 1
@@ -537,6 +524,7 @@ def test_ingest_is_idempotent(tmp_path: Path, home: Path) -> None:
 
 
 # --- DDL migration + completeness + prune -----------------------------------
+
 
 def test_ensure_schema_migrates_old_lake_in_place(tmp_path: Path, home: Path) -> None:
     import duckdb
@@ -547,12 +535,8 @@ def test_ensure_schema_migrates_old_lake_in_place(tmp_path: Path, home: Path) ->
     try:
         # Intentional ancient schema (a runs table predating every later
         # column): in-place migration preserving the old row is the point.
-        raw.execute(
-            "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP)"
-        )
-        raw.execute(
-            "INSERT INTO runs VALUES ('old-run', TIMESTAMP '2026-01-01 10:00:00')"
-        )
+        raw.execute("CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP)")
+        raw.execute("INSERT INTO runs VALUES ('old-run', TIMESTAMP '2026-01-01 10:00:00')")
     finally:
         raw.close()
 
@@ -563,17 +547,13 @@ def test_ensure_schema_migrates_old_lake_in_place(tmp_path: Path, home: Path) ->
         assert conn.execute("SELECT COUNT(*) FROM test_coverage").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM coverage_runs").fetchone()[0] == 0
         indexes = {
-            row[0]
-            for row in conn.execute(
-                "SELECT index_name FROM duckdb_indexes()"
-            ).fetchall()
+            row[0] for row in conn.execute("SELECT index_name FROM duckdb_indexes()").fetchall()
         }
         assert "test_coverage_source_idx" in indexes
         assert "test_coverage_run_idx" in indexes
         # ensure_schema is idempotent: a second connect changes nothing.
         conn.execute(
-            "INSERT INTO coverage_runs (run_id, ok, collected_at)"
-            " VALUES ('old-run', TRUE, now())"
+            "INSERT INTO coverage_runs (run_id, ok, collected_at) VALUES ('old-run', TRUE, now())"
         )
     finally:
         conn.close()
@@ -659,14 +639,10 @@ def test_prune_removes_coverage_rows_with_their_run(tmp_path: Path, home: Path) 
 def test_ingest_all_pending_ingests_coverage(tmp_path: Path, home: Path, monkeypatch) -> None:
     fake, _shim_dir = _load_fake_coverage(tmp_path)
     run_dir = _seed_minimal_run(home, "run-pending")
-    _worker_file(
-        run_dir, "data-master", {"backend/app/a.py": {"2": ["t.py::test_one"]}}
-    )
+    _worker_file(run_dir, "data-master", {"backend/app/a.py": {"2": ["t.py::test_one"]}})
 
     def ingest_with_fake(conn, target: Path, run_id: str):
-        return lake.ingest_coverage(
-            target, conn=conn, coverage_module=fake, repo_root=ROOT
-        )
+        return lake.ingest_coverage(target, conn=conn, coverage_module=fake, repo_root=ROOT)
 
     monkeypatch.setattr(lake, "_coverage_ingest", ingest_with_fake)
     assert lake.ingest_all_pending() == ["run-pending"]
@@ -674,9 +650,10 @@ def test_ingest_all_pending_ingests_coverage(tmp_path: Path, home: Path, monkeyp
     try:
         rows = _coverage_rows(conn, "run-pending")
         assert rows[("t.py::test_one", "backend/app/a.py")]["lines"] == {2}
-        assert conn.execute(
-            "SELECT ok FROM coverage_runs WHERE run_id = 'run-pending'"
-        ).fetchone()[0] is True
+        assert (
+            conn.execute("SELECT ok FROM coverage_runs WHERE run_id = 'run-pending'").fetchone()[0]
+            is True
+        )
     finally:
         conn.close()
 
@@ -716,11 +693,24 @@ def test_xdist_workers_write_per_worker_data_files(tmp_path: Path, home: Path) -
     )
     result = subprocess.run(
         [
-            sys.executable, "-m", "pytest", "test_syn.py", "-n", "2",
-            "-p", "tdt_test_visibility.pytest_plugin",
-            "-p", "no:cacheprovider", "-q",
+            sys.executable,
+            "-m",
+            "pytest",
+            "test_syn.py",
+            "-n",
+            "2",
+            "-p",
+            "tdt_test_visibility.pytest_plugin",
+            "-p",
+            "no:cacheprovider",
+            "-q",
         ],
-        cwd=proj, env=env, capture_output=True, text=True, timeout=120, check=False,
+        cwd=proj,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "2 passed" in result.stdout
@@ -729,9 +719,7 @@ def test_xdist_workers_write_per_worker_data_files(tmp_path: Path, home: Path) -
     assert all(name.startswith("data-gw") for name in names)  # master writes nothing
     conn = lake.connect()
     try:
-        summary = lake.ingest_coverage(
-            run_dir, conn=conn, coverage_module=fake, repo_root=ROOT
-        )
+        summary = lake.ingest_coverage(run_dir, conn=conn, coverage_module=fake, repo_root=ROOT)
         assert summary["ok"] is True
         rows = _coverage_rows(conn, run_dir.name)
         assert rows[("test_syn.py::test_alpha", "backend/app/alpha.py")]["lines"] == {1, 2, 3}

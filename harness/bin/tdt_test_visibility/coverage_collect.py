@@ -168,9 +168,7 @@ def read_worker_data(path: Path, *, module: Any = None) -> dict[str, dict[str, s
                 nodeid = str(context).rsplit("|", 1)[-1].strip()
                 if not nodeid:
                     continue
-                merged.setdefault(nodeid, {}).setdefault(str(filename), set()).add(
-                    int(lineno)
-                )
+                merged.setdefault(nodeid, {}).setdefault(str(filename), set()).add(int(lineno))
     return merged
 
 

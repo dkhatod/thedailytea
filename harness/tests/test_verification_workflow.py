@@ -493,10 +493,7 @@ def test_nightly_coverage_reports_error_budget_at_window_3_warn_only() -> None:
     # continue-on-error, like every accumulation step around it.
     section = _nightly_job("coverage")
     step = _step_block(section, "Error budget at window 3 (warn-only)")
-    assert (
-        "run: uv run python harness/bin/observe report error-budget "
-        "--runs-window 3"
-    ) in step
+    assert ("run: uv run python harness/bin/observe report error-budget --runs-window 3") in step
     assert "--strict" not in step
     assert "--runs-window 20" not in step
     assert "if: always()" in step
@@ -763,3 +760,117 @@ def test_vulture_baseline_is_sorted_unique_and_normalized() -> None:
     assert findings == sorted(set(findings))
     for line in findings:
         assert re.fullmatch(r"backend/app/\S+\.py: unused [\w ]+ '.+'", line), line
+
+
+FRONTEND_OBSERVED = (
+    "uv run --locked python ../harness/bin/observe run ci-frontend "
+    "--runner vitest --vitest-mode execute -- npx vitest --run"
+)
+
+
+def test_frontend_runs_vitest_through_the_observer() -> None:
+    # The frontend suite is the half of the repository the lake could not
+    # see: pytest runs were observed, `npm run test:unit` was not. The same
+    # tests still run, wrapped; the plain unobserved command must be gone,
+    # or the job would prove the suite twice and land evidence for neither.
+    section = _verify_job("frontend")
+    assert FRONTEND_OBSERVED in section
+    step = _step_block(section, "Vitest (observed)")
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "npm" not in executable
+    # No continue-on-error around the real test step: only the rc capture and
+    # the final gate may decide the verdict.
+    assert "continue-on-error" not in step
+    assert "CI_FRONTEND_RC=$ci_frontend_rc" in step
+    assert "GITHUB_ENV" in step
+
+
+def test_frontend_observed_command_is_one_the_adapter_accepts() -> None:
+    # Why the workflow spells `npx vitest --run` and not the npm script: the
+    # adapter refuses a command with no `vitest` token before anything runs
+    # (vitest_adapter.require_command). Pin the contract, so a future
+    # "tidy-up" back to `npm run test:unit` fails here instead of on the
+    # first PR that finds out.
+    import sys
+
+    sys.path.insert(0, str(ROOT / "harness" / "bin"))
+    from tdt_test_visibility import vitest_adapter
+
+    command = FRONTEND_OBSERVED.split(" -- ", 1)[1].split()
+    assert command == ["npx", "vitest", "--run"]
+    vitest_adapter.require_command(command)
+    with pytest.raises(vitest_adapter.CommandShapeError):
+        vitest_adapter.require_command(["npm", "run", "test:unit", "--", "--run"])
+
+
+def test_frontend_gate_verdict_is_separate_and_reads_only_the_observed_rc() -> None:
+    # Mirrors the backend job: ingestion and the upload run even on red, and
+    # the final step fails iff the observed rc failed (1) or observation was
+    # untrustworthy (2). Anything else that fails the job -- npm ci,
+    # svelte-check -- must not be laundered into this gate.
+    section = _verify_job("frontend")
+    gate = _step_block(section, "Test gate verdict (observed rc)")
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert "CI_FRONTEND_RC" in executable
+    assert 'exit "$gate_rc"' in executable
+    assert "= \"2\"" in executable
+    for foreign in ("CI_BACKEND", "npm ", "observe run", "ingest", "svelte-check"):
+        assert foreign not in executable
+    ingest = _step_block(section, "Ingest visibility lake")
+    assert "continue-on-error: true" in ingest
+    assert "if: always()" in ingest
+
+
+def test_frontend_upload_carries_only_scrubbed_safe_vitest_evidence() -> None:
+    # `scrub_run_evidence` runs for pytest today, so a vitest run's raw
+    # failure text (native/vitest.json, native/vitest.junit.xml, logs/*.log)
+    # is unscrubbed on disk. Never package it: the lake holds the scrubbed
+    # samples, and this upload is per-run evidence, not a text dump. The
+    # titles in list/observer are node identifiers, like the backend's
+    # pytest.xml.
+    section = _verify_job("frontend")
+    step = _step_block(section, "Upload visibility evidence")
+    assert "if: always()" in step
+    for name in ("events.jsonl", "manifest.json", "snapshot.json", "summary.json"):
+        assert f".cache/tdt-visibility/runs/*/{name}" in step
+    assert ".cache/tdt-visibility/runs/*/native/vitest-list.json" in step
+    assert ".cache/tdt-visibility/runs/*/native/vitest-observer.json" in step
+    assert ".cache/tdt-visibility/visibility.duckdb" in step
+    for raw in ("native/vitest.json", "native/vitest.junit.xml", "logs/*.log", "runs/**"):
+        assert raw not in step
+    assert "retention-days: 14" in step
+
+
+def test_frontend_pr_run_collects_no_coverage() -> None:
+    # Nightly-only, same rule as the pytest lane: a PR pays nothing for
+    # coverage. The flags live in the adapter (it owns the run dir), so the
+    # workflow must not set the opt-in at all.
+    section = _verify_job("frontend")
+    assert "TDT_COVERAGE_NIGHTLY" not in section
+    assert "--coverage" not in section
+
+
+def test_nightly_coverage_also_runs_the_frontend_suite_observed() -> None:
+    section = _nightly_job("coverage")
+    assert (
+        "TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe "
+        "run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run"
+    ) in section
+    assert "working-directory: frontend" in section
+    assert "NIGHTLY_FRONTEND_COVERAGE_RC" in section
+    assert "actions/setup-node@" in section
+    assert "npm ci --no-audit --no-fund" in section
+
+
+def test_nightly_coverage_gate_reads_both_observed_rcs() -> None:
+    # One verdict over two observed runs, the verify.yml shape: the first
+    # non-zero rc wins, rc=2 is named as untrustworthy. A step that writes no
+    # rc (the lake chain, escapes, budgets) cannot reach this gate.
+    section = _nightly_job("coverage")
+    gate = _step_block(section, "Coverage verdict (observed rc)")
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert "${NIGHTLY_COVERAGE_RC:-0}" in executable
+    assert "${NIGHTLY_FRONTEND_COVERAGE_RC:-0}" in executable
+    assert 'exit "$rc"' in executable
+    for foreign in ("NIGHTLY_LAKE", "escapes", "error-budget", "vulture"):
+        assert foreign not in executable
