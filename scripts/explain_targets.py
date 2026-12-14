@@ -411,6 +411,20 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="tests",
+        does=(
+            "runs one pytest selection under scripts/memguard.sh and prints one summary line"
+            " (passed/failed/error/deselected/skipped · seconds · peak · exit), then folds a"
+            " receipt row into the lake"
+        ),
+        because=(
+            "the runner, not the gate over the tree: it exits with the child's own code, so its"
+            " green says the selection you chose passed and nothing about the files you did not"
+            " select — `verify-fast` is that gate, and a receipt carries no per-test rows, so no"
+            " merge answer can read it as executed evidence"
+        ),
+    ),
+    NonGate(
         target="reel",
         does="runs the edition reel: renders issue days into a bundle",
         because=(

@@ -14,6 +14,7 @@ speculation into its transcript, which is exactly the cost this file prevents. S
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -27,9 +28,18 @@ from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[miss
 
 
 def run(
-    guard_args: list[str], receipt: Path, timeout_env: dict[str, str] | None = None
+    guard_args: list[str],
+    receipt: Path,
+    timeout_env: dict[str, str] | None = None,
+    rows: Path | None = None,
 ) -> tuple[int, str]:
-    env = {"MEMGUARD_RECEIPT": str(receipt), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    env = {
+        "MEMGUARD_RECEIPT": str(receipt),
+        # The JSON run row is on by default, and a test run is not a lane's suite run: point it at
+        # the test's own tmp dir so the shared lake never gains a `true` at 0 MB.
+        "MEMGUARD_RECEIPTS": str(rows or receipt.with_suffix(".jsonl")),
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    }
     if timeout_env:
         env.update(timeout_env)
     done = proc.run(
@@ -99,6 +109,55 @@ def test_the_guard_is_tracked_because_a_fresh_clone_must_have_it(guard: Path) ->
         ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(guard.relative_to(REPO))],
     )
     assert tracked.code == 0, tracked.stderr
+
+
+def test_every_run_leaves_one_json_row_with_peak_seconds_exit_and_sha(tmp_path: Path) -> None:
+    """A suite run nobody can see is a run `make verdict` answers UNKNOWN about (14 Dec).
+
+    The text line explains a *kill*; this row is the run's record, and it is on with no env set:
+    the receipt that needed `MEMGUARD_RECEIPT` had zero files in the places that mattered.
+    """
+    receipt = tmp_path / "receipt.txt"
+    rows = tmp_path / "runs" / "receipts.jsonl"
+    rc, written = run(["512", "30", "sh", "-c", "exit 3"], receipt, rows=rows)
+    assert rc == 3, written
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["exit"] == 3, row
+    assert row["cap_mb"] == 512 and row["timeout_s"] == 30
+    assert isinstance(row["seconds"], int) and isinstance(row["peak_mb"], int)
+    assert row["cmd"].startswith("sh -c exit 3"), row
+    # The sha identifies the tree the run measured; a receipt without it joins to nothing.
+    assert len(row["sha"]) >= 7, row
+    assert row["dirty"] in (True, False), row
+
+
+def test_the_json_row_goes_to_the_runs_root_the_observer_reads(tmp_path: Path) -> None:
+    """One destination: `common.run_root()`. Two guesses about it is how a receipt is lost."""
+    runs = tmp_path / "runs"
+    env = {
+        "TDT_VISIBILITY_HOME": str(runs),
+        "MEMGUARD_QUIET": "1",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    }
+    done = proc.run(["sh", str(GUARD), "512", "30", "true"], env=env, timeout=60)
+    assert done.code == 0, done.stderr
+    rows = runs / "receipts.jsonl"
+    assert rows.is_file(), sorted(p.name for p in runs.iterdir())
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["exit"] == 0 and row["seconds"] >= 0, row
+
+
+def test_a_kill_records_the_exit_that_killed_it(tmp_path: Path) -> None:
+    """A quiet guard still leaves the row: `MEMGUARD_QUIET` silences stderr, never the record."""
+    receipt = tmp_path / "receipt.txt"
+    rows = tmp_path / "receipts.jsonl"
+    hog = (
+        "import time; b=[]; "
+        "[b.append(bytearray(40*1024*1024)) or time.sleep(0.05) for _ in range(40)]"
+    )
+    rc, written = run(["64", "60", "python3", "-c", hog], receipt, rows=rows)
+    assert rc == 137, (rc, written)
+    assert json.loads(rows.read_text().splitlines()[-1])["exit"] == 137
 
 
 def test_no_command_is_usage_not_ok(tmp_path: Path) -> None:

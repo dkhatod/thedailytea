@@ -31,6 +31,7 @@ from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling scri
 from verdict_sources import (  # pyrefly: ignore[missing-import] - a sibling script
     LAKE_COMMAND,
     LakeRead,
+    ReceiptRun,
     RunRows,
     TallyRead,
     TestRow,
@@ -188,6 +189,7 @@ def lake_evidence(
         # No lake to read is not "no tests ran": the gap list would be a guess, so it stays empty
         # and the Missing line above carries the whole answer.
         return TallyRead(), ()
+    _name_receipts(read.receipts, ran)
     head_at = dict(blob_ids([(head, path) for path in changed], root=root).items())
     head_blob = {path: blob for (_, path), blob in head_at.items()}
     at_sha = blob_ids([(run.sha, path) for run in read.runs for path in changed], root=root)
@@ -248,6 +250,32 @@ def lake_evidence(
             )
         )
     return tally, gaps
+
+
+def _name_receipts(receipts: Sequence[ReceiptRun], ran: list[Ran]) -> None:
+    """Report the guarded runs the lake recorded: that something ran, never what passed.
+
+    A receipt has no per-test rows, so it cannot fill a gap or decide a red. `explained=True` is
+    the other half: a lane's failed selection is not an unexplained gate failure, so its exit
+    code is shown and decides nothing. What this buys is the first fact a lane needs -- yes, a
+    suite run happened at this sha, here is its command and what it cost.
+    """
+    if not receipts:
+        return
+    newest = receipts[0]
+    took = f"{newest.seconds} s" if newest.seconds is not None else "seconds not recorded"
+    peak = f"{newest.peak_mb} MB" if newest.peak_mb is not None else "peak not recorded"
+    exit_said = "not recorded" if newest.code is None else str(newest.code)
+    ran.append(
+        Ran(
+            "receipt",
+            newest.command or "scripts/memguard.sh (the receipt did not record the command)",
+            newest.code or 0,
+            f"{len(receipts)} guarded run(s) recorded: peak {peak}, {took}, newest exit"
+            f" {exit_said} — evidence that something ran, not executed-owner-test evidence",
+            explained=True,
+        )
+    )
 
 
 def _nothing_in_scope(

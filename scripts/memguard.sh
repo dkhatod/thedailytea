@@ -6,6 +6,15 @@
 # Env:   MEMGUARD_RECEIPT=<path>   also append the final line to <path> (use it when you redirect
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
+#        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
+#
+# Two records, two questions. The text line is the guard's *explanation*: what it measured, why it
+# killed, what to type next. The JSON line is the run's *record* -- peak, seconds, cap, exit, sha,
+# command -- appended to <runs>/receipts.jsonl so the visibility lake can fold a suite run that
+# never went through `observe run` (`scripts/tests_cmd.py` folds its own; `observe ingest` the
+# rest). ON by default: an env-gated record nobody sets had 0 files (measured 14 Dec).
+# A receipt is evidence that something ran, never evidence of *what* passed: it carries no per-test
+# rows, so `make verdict` cannot read it as an executed owner test.
 #
 # Why the receipt exists: three separate lanes saw exit 137 or 124 with an empty log and had to
 # guess whether the memory cap, the timeout, the shell or their own mangled command killed them.
@@ -46,6 +55,34 @@ LIMIT=$1; T=$2; shift 2
 case "${1:-}" in --abort-on-timeout|--abort-on-timeout=*) GRACE=$(abort_grace "$1") || exit 2; ABORT=1; shift;; esac
 [ $ABORT = 1 ] && set -m # job control: background child gets its own process group, pgid == its PID
 CMD=$(printf '%s ' "$@" | cut -c1-160)
+
+# The JSON run record's destination, defaulted to the same runs dir the observer reads (common.py's
+# `run_root`): TDT_VISIBILITY_HOME when set, else this checkout's .cache. MEMGUARD_RECEIPTS moves
+# the file (a test must not write the real lake); it is never the switch that turns recording on.
+RECEIPTS=${MEMGUARD_RECEIPTS:-}
+if [ -z "$RECEIPTS" ]; then
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+  RECEIPTS=${TDT_VISIBILITY_HOME:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
+fi
+START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""
+BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
+# Dirty at run *start*, the same fact the observer records: a receipt from a dirty tree that called
+# itself clean would be a lie the merge question could act on later.
+if DIRTY_COUNT=$(git status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' '); then
+  if [ "$DIRTY_COUNT" = "0" ]; then DIRTY=false; else DIRTY=true; fi
+else
+  DIRTY=null
+fi
+json_escape() { # a JSON string body out of a shell string: backslash, quote, tab
+  printf '%s' "$1" | tr '\t' ' ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
+  mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
+  printf '{"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s"}\n' \
+    "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
+    "$DIRTY" "$(json_escape "$CMD")" >> "$RECEIPTS" 2>/dev/null || :
+}
 "$@" & PID=$!
 
 tree() { # print PID and every descendant, breadth first
@@ -92,7 +129,7 @@ while kill -0 $PID 2>/dev/null; do
     # What happened, then what to type: a lane that has just been killed is the one reader who needs
     # the cost tool, and it will not think of it (hints.md, section 2). Only for this cap, never a timeout.
     say "MEMGUARD: next: make cost CMD='<the command above>' ARGS='--cap <MB>' says whether a higher cap fits before you launch it again."
-    kill_tree; wait $PID 2>/dev/null; exit 137
+    kill_tree; wait $PID 2>/dev/null; record_row 137; exit 137
   fi
   if [ $(( $(date +%s) - start )) -gt $T ]; then
     if [ $ABORT = 1 ]; then
@@ -109,7 +146,7 @@ while kill -0 $PID 2>/dev/null; do
       say "MEMGUARD: a timeout is not a failing test: run the file alone, or raise T if the whole run is legitimately longer."
       kill_tree
     fi
-    wait $PID 2>/dev/null; exit 124
+    wait $PID 2>/dev/null; record_row 124; exit 124
   fi
   sleep 0.5
 done
@@ -121,4 +158,5 @@ if [ "$rc" = "0" ]; then
 else
   say "MEMGUARD: child failed: peak ${peak} MB (sampled every 0.5 s) of cap ${LIMIT} MB, $(( $(date +%s) - start ))s, exit ${rc}; command: ${CMD}"
 fi
+record_row "$rc"
 exit $rc

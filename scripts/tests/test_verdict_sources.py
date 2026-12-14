@@ -533,3 +533,42 @@ def test_the_lake_reads_a_run_at_every_qualifying_sha() -> None:
     assert read.covered == 1
     assert {run.run_id for run in read.runs} == {"r1", "r2"}, "both candidate shas are read"
     assert not read.has_base
+
+
+def test_a_receipt_is_named_as_something_that_ran_and_never_as_suite_evidence() -> None:
+    """A guarded run (`make tests`) is evidence that something ran; it has no per-test rows.
+
+    The structural half is the reason this can be trusted: `read_lake` keeps runs that covered a
+    file the fast gate names, and a receipt has no rows to cover anything with. Reverting
+    `read_lake(..., receipts=...)` names it in `other` instead -- which the last assert catches.
+    """
+    conn = a_lake([("receipt-1", sources.RECEIPT_STAGE, sources.RECEIPT_STAGE, "aaaa", False)])
+    # a_lake writes one test_results row per run; delete it, because a receipt has none by design.
+    conn.execute("DELETE FROM test_results WHERE run_id = 'receipt-1'")
+    conn.execute("UPDATE runs SET exit_code = 5 WHERE run_id = 'receipt-1'")
+    conn.execute(
+        "INSERT INTO env_snapshots (run_id, knobs, extra) VALUES (?,?,?)",
+        [
+            "receipt-1",
+            "{}",
+            json.dumps(
+                {
+                    "cmd": "uv run python scripts/pytest_counts.py harness/tests/test_gate.py -q",
+                    "seconds": 41,
+                    "peak_mb": 604,
+                }
+            ),
+        ],
+    )
+
+    read = sources.read_lake(conn, "aaaa", "bbbb", files=("backend/tests/test_probe.py",))
+
+    assert read.runs == (), "a receipt may never be read as a suite run"
+    assert read.covered == 0
+    assert read.other == (), "a receipt is named in receipt(s), not lost among other stages"
+    assert [one.command for one in read.receipts] == [
+        "uv run python scripts/pytest_counts.py harness/tests/test_gate.py -q"
+    ]
+    assert [(one.seconds, one.peak_mb, one.code) for one in read.receipts] == [(41, 604, 5)], (
+        "the guard's own numbers, read as they were written"
+    )

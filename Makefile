@@ -291,6 +291,29 @@ test-visible:
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
+# --- One pytest selection, one line, and a lake row (scripts/tests_cmd.py) -------------------
+# The command lanes actually type, with its five defects closed: it exits with the child's own
+# code (the old shape ended in `| tail -5`, so a red suite read green); the counts come from
+# pytest's own buckets, so a collection **error** is a number instead of nothing; a `--deselect`
+# with no WHY= is refused by name; the MEM cap is priced from the memory lake or said to be
+# guessed; and the run lands in the lake as a `receipt` row even though it never went through
+# `observe run`, so `make verdict` can name it in WHAT RAN instead of answering UNKNOWN because
+# nobody measured. In a worktree, point TDT_VISIBILITY_HOME at the clone's runs to reach its lake.
+# A receipt is evidence that something ran, never evidence of what passed: it carries peak,
+# seconds, command, exit and sha, and no per-test rows. The gate over the tree is still
+# `verify-fast`; this one answers for the selection *you* chose. See docs/testing-visibility.md.
+FILES ?=
+WHY ?=
+MEM ?= 4000
+TIMEOUT ?= 600
+DESELECT ?=
+EXTRA ?=
+.PHONY: tests
+tests:
+	@TDT_TESTS_FILES='$(FILES)' TDT_TESTS_WHY='$(WHY)' TDT_TESTS_MEM='$(MEM)' \
+	TDT_TESTS_TIMEOUT='$(TIMEOUT)' TDT_TESTS_DESELECT='$(DESELECT)' TDT_TESTS_ARGS='$(EXTRA)' \
+		uv run python scripts/tests_cmd.py
+
 
 # --- Flake hunting (scripts/flake_hunt.py; docs/development-setup.md, command table) ---
 # "Is this suite flaky?" as a command the repo owns, not a /tmp script that dies with the

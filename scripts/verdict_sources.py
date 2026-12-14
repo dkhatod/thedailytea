@@ -303,6 +303,17 @@ RUN_QUERY = (
     " ORDER BY r.started_at DESC, r.run_id"
 )
 COVER_QUERY = "SELECT DISTINCT run_id, file FROM test_results WHERE run_id IN ({rows})"
+#: Guarded runs that never went through `observe run` (`scripts/memguard.sh`'s receipts, folded
+#: by `tdt_test_visibility.lake_receipts`). Read for *what ran*, never for what passed: there is
+#: no `test_results` join here, and that absence is the contract, not an omission.
+RECEIPT_STAGE = "receipt"
+RECEIPT_QUERY = (
+    "SELECT r.run_id, r.exit_code, e.extra FROM runs r"
+    " JOIN git_snapshots g ON g.run_id = r.run_id"
+    " LEFT JOIN env_snapshots e ON e.run_id = r.run_id"
+    " WHERE r.stage = ? AND g.sha IN ({heads})"
+    " ORDER BY r.started_at DESC, r.run_id"
+)
 #: One run's own rows, not pooled: whether they may be read is a question about one run's
 #: measured content (ADR-0192), so pooling them first would lose the run they came from.
 RUN_ROWS_QUERY = (
@@ -361,6 +372,53 @@ class LakeRead:
     covered: int = 0
     covered_files: tuple[str, ...] = ()
     dirty: tuple[str, ...] = ()
+    #: Guarded runs the lake recorded at these shas: evidence that something ran. A receipt
+    #: carries no per-test rows, so it can never be one of `runs` above.
+    receipts: tuple[ReceiptRun, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReceiptRun:
+    """One guarded run: its command, its exit and the guard's numbers -- and no outcome."""
+
+    run_id: str
+    code: int | None
+    command: str
+    seconds: int | None
+    peak_mb: int | None
+
+
+def read_receipts(conn: object, shas: Sequence[str], *, limit: int = 6) -> tuple[ReceiptRun, ...]:
+    """The guarded runs the lake holds at these shas, newest first, as something that ran.
+
+    Nothing here can say a test passed: a receipt has no rows in `test_results`, and this reader
+    does not join that table at all. `limit` keeps `WHAT RAN` to a line; the caller says how many
+    were left out.
+    """
+    wanted = [sha for sha in dict.fromkeys(shas) if sha]
+    if not wanted:
+        return ()
+    query = RECEIPT_QUERY.format(heads=",".join("?" * len(wanted)))
+    out: list[ReceiptRun] = []
+    for row in _rows(conn, query, [RECEIPT_STAGE, *wanted])[:limit]:
+        extra = row.get("extra")
+        measured = json.loads(extra) if isinstance(extra, str) and extra else {}
+        measured = measured if isinstance(measured, dict) else {}
+        out.append(
+            ReceiptRun(
+                run_id=str(row.get("run_id")),
+                code=_as_int(row.get("exit_code")),
+                command=str(measured.get("cmd") or ""),
+                seconds=_as_int(measured.get("seconds")),
+                peak_mb=_as_int(measured.get("peak_mb")),
+            )
+        )
+    return tuple(out)
+
+
+def _as_int(value: object) -> int | None:
+    """An int from the lake's JSON column, or `None` -- never a `True` read as 1, never a float."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _rows(conn: object, sql: str, params: Sequence[object]) -> list[dict[str, object]]:
@@ -419,10 +477,11 @@ def read_lake(
         other=tuple(
             f"{run['stage']}/{run['verdict']}"
             for run in runs
-            if str(run["run_id"]) not in here_suite | there_suite
+            if str(run["run_id"]) not in here_suite | there_suite and run["stage"] != RECEIPT_STAGE
         ),
         covered=len(ran),
         covered_files=tuple(sorted(ran)),
+        receipts=read_receipts(conn, head_set),
     )
 
 

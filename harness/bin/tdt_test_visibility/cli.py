@@ -30,16 +30,22 @@ def _auto_ingest() -> None:
     """
     try:
         from .lake import connect, ingest_all_pending, prune_lake, sync_spans
+        from .lake_receipts import ingest_receipts
 
         ingest_all_pending()
         conn = connect()
         try:
+            receipts = ingest_receipts(conn)
             sync_spans(conn)
             prune_lake(conn)
         finally:
             conn.close()
     except Exception as exc:
         print(f"observer warning: lake ingest skipped: {exc}", file=sys.stderr)
+    else:
+        if receipts:
+            # Not silent: a receipt folded here is a run the lake can now show `verdict`.
+            print(f"observer: {receipts} receipt(s) folded into the lake", file=sys.stderr)
     _churn_best_effort()
 
 
@@ -294,6 +300,7 @@ def _merged_line(path: Path, runs_added: int, results_added: int, conflicts: int
 
 def _ingest_command(args: list[str]) -> int:
     from .lake import connect, ingest_all_pending, merge_lake_file, prune_lake, sync_spans
+    from .lake_receipts import ingest_receipts
 
     source: Path | None = None
     i = 0
@@ -313,6 +320,7 @@ def _ingest_command(args: list[str]) -> int:
             run_ids = ingest_all_pending()
             conn = connect()
             try:
+                receipts = ingest_receipts(conn)
                 spans = sync_spans(conn)
                 pruned = prune_lake(conn)
             finally:
@@ -320,7 +328,7 @@ def _ingest_command(args: list[str]) -> int:
         except Exception as exc:  # observer must stay fail-soft and honest
             print(f"observer error: ingest failed: {exc}", file=sys.stderr)
             return 2
-        print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
+        print(f"ingested={len(run_ids)} receipts={receipts} spans={spans} pruned={pruned}")
         print(f"_Source: {lake_path_text()}.")
         _churn_best_effort()
         return 0
