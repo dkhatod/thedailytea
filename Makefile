@@ -560,6 +560,22 @@ REDS_LEGEND ?= 0 nothing open and every acceptance valid; 1 an untracked, open, 
 reds:
 	uv run python scripts/reds.py $(ARGS); rc=$$?; echo "reds: exit $$rc — $(REDS_LEGEND)" >&2; exit $$rc
 
+# --- The lane's life: how long work takes, and whether what landed stayed green (scripts/life.py)
+# Derives four event types from records that already exist -- `lane.claimed` from the claim
+# ledger, `lane.green` from the first scoped-gate run on that lane's branch, `landing.merged`
+# from `git log --merges` with the `land(lane/x)` convention, `test.regressed` from the lake's
+# green->red flip -- appends them to one events.jsonl, and prints one page: lead time p50/p95 with
+# its exclusion count, change-failure over 30 days with the top regressions, wip age, and how
+# many lifecycles are partial and which event is missing. It prints its cut (sha256 + bytes) so a
+# number can be reproduced, and a missing end is `NOT MEASURED (… excluded: k)` -- never 0.
+# Rows the deriver had to *infer* (a lane read off a branch name instead of the land convention)
+# are `backfilled: true` and quarantined from every total, with the count on the page.
+# Exits 2 only when there is no log to measure at all. ARGS=--json is the same facts as data;
+# ARGS=--no-append renders the file without writing.
+.PHONY: life
+life:
+	@uv run python scripts/life.py $(ARGS)
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or

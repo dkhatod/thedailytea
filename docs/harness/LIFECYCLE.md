@@ -1,0 +1,83 @@
+# Lifecycles: how long work takes, and whether what landed stayed green
+
+`make life` prints one page over `<shared checkout>/.cache/tdt-visibility/events.jsonl`. It exists
+because the other instruments answer different questions: `make reds` says *what is broken*,
+`make scorecard` says *what the harness costs and whether anyone uses it*, and the work logs say
+*why*. None of them can answer the owner's two: **how long a lane takes** and **whether a landing
+stayed green**. Both need a lifecycle, so the log holds exactly four event types and nothing else.
+
+```json
+{"type":"lane.claimed","lane":"scorecard","ts":"2026-12-14T20:08:13Z","sha":"3796715a","paths":["…"],"cwd":"…"}
+{"type":"lane.green","lane":"scorecard","ts":"…","sha":"…","base":null,"run":"…","stage":"verify-fast"}
+{"type":"landing.merged","lane":"scorecard","ts":"…","merge_sha":"…","branch":"lane/scorecard","commits":9}
+{"type":"test.regressed","lane":"x","node":"harness/tests/test_life.py::test_the_four_types_come_from_the_four_sources","ts":"…","sha":"…","introduced_by":null}
+```
+
+Every row also carries `schema`, `evidence` (`primary`/`inferred`), `backfilled` and `missing[]`.
+An absent field is `null` **and** named in `missing`; nothing is filled in with a plausible value.
+
+## Where each row comes from (no new instrumentation)
+
+| row | source | why it is the owner of that fact |
+|---|---|---|
+| `lane.claimed` | the claim ledger, `<git-common-dir>/tea-lanes/*.json` (`make lanes CLAIM=…`) | written at claim time, and the only record of when a lane started |
+| `lane.green` | the lake: the first run on the lane's **branch** whose scoped gate passed | the run wrote it when it happened; the branch, not the worktree path, is what survives |
+| `landing.merged` | `git log --merges`, lane from the `land(lane/x): … — N commits` convention | the merge commit is the landing; the convention is what makes it a *lane's* landing |
+| `test.regressed` | the lake's `passed` → `failed` flip for one `nodeid` | the node id is the lake's own, so the row names a real test |
+
+Append-only: a correction is a new row, never an edit. Re-deriving the same sources writes
+nothing, so the printed cut **cannot move on a rerun** — that is what makes a number reproducible:
+
+```
+cut sha256 11a9a37a5f5caf328b229fe741f26889b308f03fdb20df38b3bd7ccd1e07a9ca · 15678 B · schema 1
+```
+
+## The three rules the page keeps
+
+1. **A missing end is `NOT MEASURED (… excluded: k)`, never 0.** A lane with no `lane.green` has an
+   unknown lead time; `0.00 h` would claim it landed the moment it claimed, and every later
+   aggregate would inherit that lie. The exclusion count is part of the number, in the same line:
+   a p50 over 2 of 8 lanes and a p50 over 8 are different facts.
+2. **`backfilled` rows are quarantined.** A row is `backfilled: true` when the deriver *inferred*
+   it: a merge whose lane came from a branch name (`Merge branch 'lane/x'`, a PR URL) instead of
+   the land convention, or a claim reconstructed from a branch's first commit. Those rows stay in
+   the file and are excluded from every total, with the count on the page (the claims register's
+   rule, applied to events).
+3. **p95 only at n ≥ 5.** Three lanes have no distribution; the page prints `n<5, not reported`
+   rather than a number dressed as a quantile.
+
+## Change-failure counts *covered* landings
+
+The denominator is landings with a primary row **and** a later gate run whose sha contains the
+merge (`git merge-base --is-ancestor`). A landing nobody ran afterwards is `unknown`, not green, so
+`0 regressions / 0 covered landings` prints `NOT MEASURED`; with coverage it prints
+`1 regressions / 1 covered landings = 100%` and names the top three nodes with their sha and the
+one landing between the green run and the red one. Two candidate merges are not an attribution:
+`introduced_by` is `null` and `missing[]` says so. A red whose node was never observed green is a
+**first red**, counted and excluded — it is not a regression.
+
+## What it cannot see
+
+- **A pruned claim is gone.** The ledger keeps a lane's current claim and prunes at TTL, so a lane
+  that landed an hour ago may have no `lane.claimed`. That gap is what the partial-lifecycle line
+  reports (`32 of 32 lane(s) have a missing end`), not a reason to invent a start time.
+- **The lake is gate runs, not landings.** Its 15 gate runs over 2 days cannot cover 5 landings
+  that nobody ran afterwards; the page says `0 of 5 attributed landings` rather than `0%`.
+- **Unattributed merges are never assigned.** 55 of tonight's 79 merges in 30 days carry no lane
+  name; a merge is not matched to a lane by path overlap.
+- **`wip` reads this clone's branches only**, and "landed" means "an ancestor of the integration
+  ref" (`origin/land/queue`); a branch on another machine is not counted as wip here.
+
+## Use it, then check it
+
+```
+make life                      # derive, append what is new, print the page and its cut
+make life ARGS=--json          # the same facts as one object, for a trend line
+make life ARGS=--no-append     # render what the file already holds, write nothing
+uv run pytest harness/tests/test_life.py -q    # 22 tests: the rules, and the four row types
+```
+
+Exit 0 means the page was produced; **2 means it measured nothing** (no log, or no lake and no git
+answer) and says which. It is a declared non-gate in `make explain`: the answer is in the page, and
+a missing end is a reading, not a failure — making it red would teach a lane to hide the lane it
+lost.
