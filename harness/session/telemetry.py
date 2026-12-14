@@ -1,7 +1,8 @@
 """Read the standard telemetry file -- or say that nobody installed a source.
 
 `make session-report` never invents a producer. It looks for the one path the contract names
-(`TDT_TELEMETRY`, else `$XDG_STATE_HOME/tdt/telemetry.jsonl`, else `~/.local/state/tdt/telemetry.jsonl`)
+(`TDT_TELEMETRY`, else `$XDG_STATE_HOME/tdt/telemetry.jsonl`,
+else `~/.local/state/tdt/telemetry.jsonl`)
 and, finding nothing, prints `NOT MEASURED` with the reason and the plugin checklist reference.
 That is the whole extensibility claim: **a harness with no adapter contributes nothing and says
 so**, and no column becomes a zero that reads like a measurement.
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import schema
+from . import schema  # pyrefly: ignore[missing-import]
 
 #: Where a telemetry plugin should drop its file when the developer configures nothing. Under
 #: `$XDG_STATE_HOME` because these are derived, disposable, per-machine counts -- not config
@@ -78,7 +79,9 @@ def load(explicit: str | os.PathLike[str] | None = None) -> Telemetry | None:
         return None
     rows: list[dict[str, Any]] = []
     bad: list[str] = []
-    for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    for number, line in enumerate(
+        path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+    ):
         if not line.strip():
             continue
         try:

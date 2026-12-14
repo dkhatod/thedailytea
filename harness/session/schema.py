@@ -127,9 +127,17 @@ def problems(row: dict[str, Any]) -> list[str]:
             named = f"tokens.{key}" in missing
             # A `0` named in `missing` is the zero rule's case, not this one: reporting both would
             # let a test pass on the wrong message, which is how a rule survives being deleted.
-            if tokens.get(key) is not None and named and not (tokens[key] == 0 and isinstance(tokens[key], int)):
+            if (
+                tokens.get(key) is not None
+                and named
+                and not (tokens[key] == 0 and isinstance(tokens[key], int))
+            ):
                 out.append(f"tokens.{key} is named in missing but has a value")
-    out += [f"missing names {k!r}, which is not a nullable field" for k in missing if k not in EXPLAINABLE]
+    out += [
+        f"missing names {k!r}, which is not a nullable field"
+        for k in missing
+        if k not in EXPLAINABLE
+    ]
     # Rule 1: a zero where the row itself says it could not measure.
     out += [f"tokens.{k} is 0 while missing names it" for k in fake_zeroes(row)]
     return out

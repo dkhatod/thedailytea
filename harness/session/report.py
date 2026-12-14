@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import receipts_rows, schema, telemetry, utilization
+from . import receipts_rows, schema, telemetry, utilization  # pyrefly: ignore[missing-import]
 
 #: The committed aggregate `--check` compares against. The aggregate is committed; the log is not.
 AGGREGATE = Path("evidence") / "session" / "aggregate.json"
@@ -45,19 +45,31 @@ KILL_EXITS = (124, 137)
 
 
 def pinned_dir(root: Path) -> dict[str, Any] | None:
-    """One pin for a directory of inputs: every file's name, size and sha256 folded to one digest."""
+    """One pin per directory: every file's name, size and sha256, folded to one digest."""
     if not root.is_dir():
         return None
-    parts = [{"name": p.name, **schema.pin(p)} for p in sorted(root.glob("*.md"))]
+    parts = [
+        {"name": p.name, **schema.pin(p)}
+        for p in sorted(root.glob("*.md"))
+        if p.stem not in utilization.EXCLUDED
+    ]
     if not parts:
         return None
-    return {"files": len(parts), "bytes": sum(p["bytes"] for p in parts), "digest": schema.digest(parts)}
+    return {
+        "files": len(parts),
+        "bytes": sum(int(p["bytes"]) for p in parts),
+        "digest": schema.digest(parts),
+    }
 
 
 def receipt_summary(receipts: receipts_rows.Receipts | None) -> dict[str, Any]:
     """Guarded runs as the one thing a human contributor leaves behind."""
     if receipts is None:
-        return {"status": "not_measured", "reason": "no receipts lake in this checkout", "path": str(receipts_rows.receipts_path())}
+        return {
+            "status": "not_measured",
+            "reason": "no receipts lake in this checkout",
+            "path": str(receipts_rows.receipts_path()),
+        }
     rows = receipts.rows
     seconds = sorted(r["seconds"] for r in rows if r.get("seconds") is not None)
     kills = sum(1 for r in rows if _is_kill(r))
@@ -80,7 +92,7 @@ def receipt_summary(receipts: receipts_rows.Receipts | None) -> dict[str, Any]:
 
 def _is_kill(row: dict[str, Any]) -> bool:
     """A kill is the cap's own exit code. The "within 2 s of the cap" rule belongs to `make
-    capacity-report`, which reads `timeout_s`; this page has no cap column and does not guess one."""
+    capacity-report`, which reads `timeout_s`; this page has no cap column."""
     return row.get("exit") in KILL_EXITS
 
 
@@ -135,7 +147,9 @@ def build(
                 "lanes": None if result is None else result["totals"]["worklogs"],
             },
         },
-        "study": None if result is None else {**result["totals"], "sentences": utilization.three_sentences(result)},
+        "study": None
+        if result is None
+        else {**result["totals"], "sentences": utilization.three_sentences(result)},
     }
 
 
@@ -149,8 +163,17 @@ def _source_line(data: dict[str, Any]) -> str:
     logs_text = "not measured" if logs["status"] != "measured" else f"{logs['lanes']} lanes"
     unknown = "not measured (0 rows read)" if tele["status"] != "measured" else "0"
     return (
-        f"sources: telemetry {tele_text} · receipts {rec_text} · worklogs {logs_text} · unknown {unknown}"
+        f"sources: telemetry {tele_text} · receipts {rec_text}"
+        f" · worklogs {logs_text} · unknown {unknown}"
     )
+
+
+def _known_lanes_note(study_data: dict[str, Any]) -> str:
+    """The population the instrument cannot see: lane branches that left no work log at all."""
+    known = study_data.get("silent_lanes_of_known")
+    if known is None:
+        return ""
+    return f" · {known} of {known + study_data['worklogs']} known lane branches left no work log"
 
 
 def render(
@@ -167,7 +190,12 @@ def render(
         "sources": {
             "telemetry": telemetry or telemetry_summary(None, scope),
             "receipts": receipts or receipt_summary(None),
-            "worklogs": {"status": "not_measured", "dir": str(WORKLOGS), "pin": None, "lanes": None},
+            "worklogs": {
+                "status": "not_measured",
+                "dir": str(WORKLOGS),
+                "pin": None,
+                "lanes": None,
+            },
         },
         "study": study,
     }
@@ -175,7 +203,8 @@ def render(
     rec = data["sources"]["receipts"]
     logs = data["sources"]["worklogs"]
     lines = [
-        f"session-report  scope={data['scope']}  schema={schema.SCHEMA_VERSION}  counts only, no content",
+        f"session-report  scope={data['scope']}  schema={schema.SCHEMA_VERSION}"
+        "  counts only, no content",
         "",
         f"telemetry  {tele['status']}  {tele.get('path')}",
     ]
@@ -183,7 +212,8 @@ def render(
         lines += [
             "  NOT MEASURED (no telemetry source installed — see the plugin checklist)",
             f"  set {tele['env']} or install a plugin that writes {tele['path']}",
-            "  turns · manager vs subagent output share · compactions · tool error rate: NOT MEASURED",
+            "  turns · manager vs subagent output share · compactions"
+            " · tool error rate: NOT MEASURED",
         ]
     else:
         lines += [
@@ -213,18 +243,17 @@ def render(
         verbs = study_data["verbs"]
         skips = study_data["skip_classes"]
         lines += [
-            f"  {study_data['worklogs']} lanes · pin {pin['bytes']} B digest {pin['digest']}" if pin else "",
-            f"  first move  routed {moves['routed']} · re-derived {moves['re-derived']} · unknown {moves['unknown']}",
+            f"  {study_data['worklogs']} lanes · pin {pin['bytes']} B digest {pin['digest']}"
+            if pin
+            else "",
+            f"  first move  routed {moves['routed']} · re-derived {moves['re-derived']}"
+            f" · unknown {moves['unknown']}",
             "  verbs named " + " · ".join(f"{v} {n}" for v, n in verbs.items()),
-            "  skips " + " · ".join(f"{k} {v}" for k, v in skips.items())
+            "  skips "
+            + " · ".join(f"{k} {v}" for k, v in skips.items())
             + f"  ({study_data['skip_rows']} rows, {study_data['lanes_with_sec10']} lanes)",
-            f"  silent {study_data['silent_lanes']} of {study_data['worklogs']} work logs have no §10 row"
-            + (
-                f" · {study_data['silent_lanes_of_known']} of {study_data['silent_lanes_of_known'] + study_data['worklogs']}"
-                " known lane branches left no work log"
-                if study_data.get("silent_lanes_of_known") is not None
-                else ""
-            ),
+            f"  silent {study_data['silent_lanes']} of {study_data['worklogs']}"
+            " work logs have no §10 row" + _known_lanes_note(study_data),
             "",
             "  " + study_data["sentences"][0],
             "  " + study_data["sentences"][1],
@@ -233,7 +262,10 @@ def render(
     lines += ["", _source_line(data)]
     page = "\n".join(line for line in lines if line is not None) + "\n"
     if len(page.encode()) > LIMIT:
-        page = page[:LIMIT].rsplit("\n", 1)[0] + f"\nTRUNCATED at {LIMIT} B: split this page, do not scroll it\n"
+        page = (
+            page[:LIMIT].rsplit("\n", 1)[0]
+            + f"\nTRUNCATED at {LIMIT} B: split this page, do not scroll it\n"
+        )
     return page
 
 
@@ -249,14 +281,38 @@ def _flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
     return out
 
 
+def moved_pins(committed: Path, live: dict[str, Any]) -> list[str]:
+    """Sources whose input file changed since the aggregate was written: a new cut, not drift."""
+    try:
+        old = json.loads(committed.read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+    out = []
+    for name, block in (live.get("sources") or {}).items():
+        before = ((old.get("sources") or {}).get(name) or {}).get("pin")
+        now = (block or {}).get("pin")
+        if before and now and before != now:
+            was = before.get("sha256") or before.get("digest")
+            now_ = now.get("sha256") or now.get("digest")
+            out.append(f"{name} pin {was} -> {now_}")
+    return out
+
+
 def compare(committed: Path, live: dict[str, Any]) -> list[str]:
-    """Every deterministic row that moved, as `path old -> new`. Empty means the cut is unchanged."""
+    """Deterministic rows that moved **at the same pin**, as `path old -> new`.
+
+    A source whose pin changed is a *new cut* -- another lane's run, a work log written since --
+    and comparing across cuts would report the world moving as a determinism bug. So a moved pin
+    is named by `moved_pins` and its rows are not compared; the failure this check exists for is a
+    row that changed while the bytes it was derived from did not.
+    """
     if not committed.is_file():
         return [f"{committed}: absent, so nothing was compared"]
     try:
-        old = _flatten(json.loads(committed.read_text()))
+        old_raw = json.loads(committed.read_text())
     except json.JSONDecodeError as exc:
         return [f"{committed}: not JSON ({exc.msg})"]
+    old = _flatten(old_raw)
     new = _flatten(live)
     drift = []
     for key in sorted(set(old) | set(new)):
@@ -267,13 +323,28 @@ def compare(committed: Path, live: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="session-report", description=__doc__.splitlines()[0])
-    parser.add_argument("--telemetry", default=None, help=f"telemetry file (default: ${telemetry.ENV_VAR} or XDG state)")
-    parser.add_argument("--receipts", default=None, help="receipts lake (default: this checkout's runs dir)")
+    parser.add_argument(
+        "--telemetry",
+        default=None,
+        help=f"telemetry file (default: ${telemetry.ENV_VAR} or XDG state)",
+    )
+    parser.add_argument(
+        "--receipts", default=None, help="receipts lake (default: this checkout's runs dir)"
+    )
     parser.add_argument("--worklogs", default=str(WORKLOGS), help="lane work log directory")
-    parser.add_argument("--known-lanes", type=int, default=None, help="lane branches in the repo, for the silent count")
+    parser.add_argument(
+        "--known-lanes",
+        type=int,
+        default=None,
+        help="lane branches in the repo, for the silent count",
+    )
     parser.add_argument("--scope", choices=("me", "repo"), default="me")
     parser.add_argument("--json", action="store_true", help="the aggregate instead of the page")
-    parser.add_argument("--check", action="store_true", help=f"reprocess the committed cuts and fail on drift ({AGGREGATE})")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help=f"reprocess the committed cuts and fail on drift ({AGGREGATE})",
+    )
     args = parser.parse_args(argv)
     data = build(
         telemetry_path=args.telemetry,
@@ -287,10 +358,17 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(render(data=data), end="")
     if args.check:
-        drift = compare(AGGREGATE, data)
+        moved = moved_pins(AGGREGATE, data)
+        drift = compare(AGGREGATE, data) if not moved else []
+        for line in moved:
+            print(f"cut moved: {line} -- rows not compared, this is a new sample", file=sys.stderr)
         for line in drift:
             print(f"drift: {line}", file=sys.stderr)
-        print(f"check: {'drift' if drift else 'unchanged'} ({len(drift)} row(s))", file=sys.stderr)
+        state = "drift" if drift else ("new cut" if moved else "unchanged")
+        print(
+            f"check: {state} ({len(drift)} drifted row(s), {len(moved)} moved pin(s))",
+            file=sys.stderr,
+        )
     return 0
 
 

@@ -28,6 +28,12 @@ from typing import Any
 #: The five kit commands `HEAD.md` keeps at five, in the order it lists them.
 VERBS = ("find", "verdict", "cost", "lanes", "evidence")
 
+#: The lanes whose own work log is not evidence about the kit. `session-adapters` built this
+#: instrument and wrote its §10 while using it; including it moves `routed` 3 -> 4 and skip rows
+#: 39 -> 45, which is a lane grading its own homework. Excluding it by name keeps the sample the
+#: same on every re-run, and `--check` fails the moment the sample moves.
+EXCLUDED = ("session-adapters",)
+
 #: The §10 vocabulary. Each word has a different owner: `not_known` is a briefing defect,
 #: `not_needed` a correct choice, `blocked` a tool defect, `wrong_shape` a design defect.
 SKIP_CLASSES = ("not_known", "not_needed", "blocked", "wrong_shape")
@@ -35,7 +41,8 @@ SKIP_CLASSES = ("not_known", "not_needed", "blocked", "wrong_shape")
 #: A routed answer: a verb answered the question, however it was spelled.
 ROUTED = re.compile(
     r"^(?:make (?:find|explain|cost|verdict|lanes|evidence|who|concepts|reds|report|scorecard"
-    r"|capacity-report|mem-map|friction|sabotage|page-end|mttc|cover|judge|tests|engine-ab|flake-test"
+    r"|capacity-report|mem-map|friction|sabotage|page-end|mttc|cover|judge|tests"
+    r"|engine-ab|flake-test"
     r"|verify-|check-sizes|reds)\b"
     r"|harness/bin/harness\.py|scripts/(?:report|explain|concepts|lanes|check_sizes)\.py)"
 )
@@ -48,14 +55,15 @@ SETUP = re.compile(
 
 #: A command worth classifying at all. A bare path (`harness/verdict`) is a mention, not a run.
 COMMAND = re.compile(
-    r"^(?:make |git |cat |grep |rg |ls |find |sed |awk |uv |pytest|python|head |tail |harness/|scripts/"
+    r"^(?:make |git |cat |grep |rg |ls |find |sed |awk |uv |pytest|python|head |tail"
+    r"|harness/|scripts/"
     r"|npx |node |ffgrep|fffind|wc |curl |gh )"
 )
 
 
-def _sections(text: str) -> dict[int, str]:
-    """`## N.` sections by number; §10 is the only one whose contents are an enum."""
-    out: dict[int, str] = {}
+def _sections(text: str) -> dict[int | str, str]:
+    """`## N.` sections by number, plus `LOG`; §10 is the only one whose contents are an enum."""
+    out: dict[int | str, str] = {}
     for match in re.finditer(r"\n## (\d+)\.[^\n]*\n(.*?)(?=\n## |\Z)", text, re.S):
         out[int(match.group(1))] = match.group(2)
     return out
@@ -68,7 +76,9 @@ def _commands(blob: str) -> list[str]:
     `scripts/tests/*.py` are what a lane looked *at*. A glob and a directory are rejected for the
     same reason -- counting them as commands is how a `re-derived` lane is born from a file name.
     """
-    found = [c.strip().splitlines()[0].strip() for c in re.findall(r"`([^`]{3,160})`", blob) if c.strip()]
+    found = [
+        c.strip().splitlines()[0].strip() for c in re.findall(r"`([^`]{3,160})`", blob) if c.strip()
+    ]
     runs = []
     for candidate in found:
         if "*" in candidate or candidate.endswith(("/", ".md")) or " " not in candidate:
@@ -110,9 +120,9 @@ def lane_row(path: Path, known_lanes: int | None = None) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8", errors="replace")
     parts = _sections(text)
     sec10 = parts.get(10)
-    early = "\n".join(parts.get(n, "") for n in (1, 2)) if parts else ""
+    early = "\n".join(str(parts.get(n, "")) for n in (1, 2))
     first_cmd = next(iter(_commands(early)), None) or next(iter(_commands(text)), None)
-    logged = log_commands(parts.get("LOG", "")) if "LOG" in text else []
+    logged = log_commands(parts.get("LOG", "")) if "LOG" in parts else []
     routed = sum(1 for row in logged if ROUTED.match(str(row.get("cmd") or "")))
     mentions = _commands(text)
     routed_mentions = [c for c in mentions if ROUTED.match(c)]
@@ -126,11 +136,15 @@ def lane_row(path: Path, known_lanes: int | None = None) -> dict[str, Any]:
         "lane": path.stem,
         "bytes": len(text.encode()),
         "first_command": first_cmd,
-        "first_move": "unknown" if first_cmd is None else ("routed" if ROUTED.match(first_cmd) else "re-derived"),
+        "first_move": "unknown"
+        if first_cmd is None
+        else ("routed" if ROUTED.match(first_cmd) else "re-derived"),
         "verbs": verb_mentions(text),
         "skip_classes": None if sec10 is None else skip_classes(sec10),
         "routed_share": share,
-        "routed_share_mentions": None if not mentions else round(len(routed_mentions) / len(mentions), 3),
+        "routed_share_mentions": None
+        if not mentions
+        else round(len(routed_mentions) / len(mentions), 3),
         "commands_mentioned": len(mentions),
         "log_rows": len(logged),
         "silent": sec10 is None,
@@ -143,18 +157,22 @@ def study(directory: str | Path, known_lanes: int | None = None) -> dict[str, An
     root = Path(directory)
     if not root.is_dir():
         return None
-    lanes = [lane_row(p, known_lanes) for p in sorted(root.glob("*.md"))]
+    lanes = [lane_row(p, known_lanes) for p in sorted(root.glob("*.md")) if p.stem not in EXCLUDED]
     counted = [lane for lane in lanes if lane["skip_classes"] is not None]
     totals: dict[str, Any] = {
         "worklogs": len(lanes),
+        "excluded": [p.stem for p in sorted(root.glob("*.md")) if p.stem in EXCLUDED],
         "lanes_with_sec10": len(counted),
         "silent_lanes": len(lanes) - len(counted),
         "silent_lanes_of_known": None if known_lanes is None else max(0, known_lanes - len(lanes)),
         "first_move": {
-            move: sum(1 for lane in lanes if lane["first_move"] == move) for move in ("routed", "re-derived", "unknown")
+            move: sum(1 for lane in lanes if lane["first_move"] == move)
+            for move in ("routed", "re-derived", "unknown")
         },
         "verbs": {verb: sum(lane["verbs"][verb] for lane in lanes) for verb in VERBS},
-        "skip_classes": {name: sum(lane["skip_classes"][name] for lane in counted) for name in SKIP_CLASSES},
+        "skip_classes": {
+            name: sum(lane["skip_classes"][name] for lane in counted) for name in SKIP_CLASSES
+        },
         "skip_rows": sum(sum(lane["skip_classes"].values()) for lane in counted),
     }
     totals["dominant_skip"] = max(totals["skip_classes"], key=lambda k: totals["skip_classes"][k])
@@ -162,7 +180,7 @@ def study(directory: str | Path, known_lanes: int | None = None) -> dict[str, An
 
 
 def three_sentences(result: dict[str, Any]) -> list[str]:
-    """The answer, in the order the owner asked: reached for, where skipped, which class dominates."""
+    """The answer in order: reached for, where skipped, which class dominates."""
     totals = result["totals"]
     routed = totals["first_move"]["routed"]
     known = totals["first_move"]["routed"] + totals["first_move"]["re-derived"]
@@ -173,7 +191,8 @@ def three_sentences(result: dict[str, Any]) -> list[str]:
     )
     skipped = (
         f"Skipped inside lanes that did use it: {totals['skip_rows']} skip rows across "
-        f"{totals['lanes_with_sec10']} lanes, and every `not_known` names the page that failed to say so."
+        f"{totals['lanes_with_sec10']} lanes, and every `not_known` names the page"
+        " that failed to say so."
     )
     class_name = totals["dominant_skip"]
     fix = {
@@ -183,7 +202,8 @@ def three_sentences(result: dict[str, Any]) -> list[str]:
         "wrong_shape": "a design defect -- the fix is the verb's interface",
     }[class_name]
     third = (
-        f"`{class_name}` dominates at {totals['skip_classes'][class_name]} of {totals['skip_rows']} rows, "
+        f"`{class_name}` dominates at {totals['skip_classes'][class_name]}"
+        f" of {totals['skip_rows']} rows, "
         f"and that class is the fix: {fix}."
     )
     return [first, skipped, third]

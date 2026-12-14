@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from harness.session import receipts_rows, report, schema, utilization
-from harness.session import telemetry
+from harness.session import receipts_rows, report, schema, telemetry, utilization
 
 
 def row(**over: object) -> dict[str, object]:
@@ -98,7 +97,9 @@ def test_a_receipt_row_keeps_tokens_null_with_the_reason() -> None:
 
 
 def test_an_unresolved_lane_is_null_with_a_reason() -> None:
-    made = receipts_rows.row_from_receipt({"seconds": 1, "exit": 0}, {"bytes": 1, "sha256": "0" * 16})
+    made = receipts_rows.row_from_receipt(
+        {"seconds": 1, "exit": 0}, {"bytes": 1, "sha256": "0" * 16}
+    )
     assert made["lane"] is None
     assert "lane" in made["missing"]
 
@@ -146,6 +147,16 @@ def test_a_lane_with_no_sec10_is_silent_not_zero(tmp_path: Path) -> None:
     assert (count := study["totals"]["silent_lanes"]) == 1, count
 
 
+def test_the_lane_that_built_the_instrument_is_not_its_own_evidence(tmp_path: Path) -> None:
+    """Self-measurement moves the answer (routed 3 -> 4), so the exclusion is a rule."""
+    for name in ("session-adapters", "other"):
+        (tmp_path / f"{name}.md").write_text(WORKLOG)
+    result = utilization.study(tmp_path)
+    assert result is not None
+    assert (names := [lane["lane"] for lane in result["lanes"]]) == ["other"], names
+    assert result["totals"]["excluded"] == ["session-adapters"]
+
+
 def test_routed_share_is_null_when_no_log_block_exists(tmp_path: Path) -> None:
     (tmp_path / "y.md").write_text("# y\n\n## 1. Where I started\n")
     lane = utilization.study(tmp_path)["lanes"][0]
@@ -155,7 +166,14 @@ def test_routed_share_is_null_when_no_log_block_exists(tmp_path: Path) -> None:
 
 def test_report_exits_zero_and_says_not_measured_with_no_source(tmp_path: Path) -> None:
     """An absent source must never read as a measured zero."""
-    code = report.main(["--telemetry", str(tmp_path / "absent.jsonl"), "--receipts", str(tmp_path / "absent.jsonl")])
+    code = report.main(
+        [
+            "--telemetry",
+            str(tmp_path / "absent.jsonl"),
+            "--receipts",
+            str(tmp_path / "absent.jsonl"),
+        ]
+    )
     assert code == 0
 
 
@@ -164,7 +182,9 @@ def test_report_page_stays_under_eight_kilobytes(tmp_path: Path) -> None:
     assert (size := len(page.encode())) < 8192, size
 
 
-def test_check_fails_when_a_deterministic_row_moved(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_fails_when_a_deterministic_row_moved(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     committed = tmp_path / "aggregate.json"
     committed.write_text(json.dumps({"sources": {"receipts": {"runs": 1}}}))
     live = {"sources": {"receipts": {"runs": 2}}}

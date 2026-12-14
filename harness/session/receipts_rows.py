@@ -25,9 +25,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from harness.bin.tdt_test_visibility.lake_receipts import receipts_path  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
+    receipts_path,
+)
 
-from . import schema
+from . import schema  # pyrefly: ignore[missing-import]
 
 #: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
 TOOL = "guarded-run"
@@ -69,7 +71,11 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
     killed = exit_code in KILL_EXITS
     if killed:
         missing.append("tool_ok")  # a killed run did not fail a test; it never got to run one
-    tool_ok = None if killed or not isinstance(exit_code, int) or isinstance(exit_code, bool) else exit_code == 0
+    tool_ok = (
+        None
+        if killed or not isinstance(exit_code, int) or isinstance(exit_code, bool)
+        else exit_code == 0
+    )
     if tool_ok is None:
         missing.append("tool_ok")
     return {
