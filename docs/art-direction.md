@@ -29,10 +29,14 @@ Every page has two layers.
 Two tests follow, and both are measured, not judged:
 
 1. **The ghost test.** Remove every picture and every word. The skeleton that remains (margins,
-   baseline, running head, folio) is the same on every page of the edition, in every section,
-   on the paper stock and on the dark stock. Tolerance: zero. The test reads type and furniture
-   only: a picture may bleed, crop and cross anything, and a poster's title still sits on the
-   grid line nearest the art's quiet region. A grid is what makes a bold crop look intended.
+   baseline, running head, folio) is the same on every page that prints a running head, in every
+   section, on the paper stock and on the dark stock. Tolerance: zero. A page may instead state
+   that it prints no thin head — a back room (the contents, More) or a whole sheet the style names
+   in `beat.sheet_sections` (a rest, a desk's cinema or its wall) — and the test reads that
+   statement rather than charging the page: §4's opener rule is what a page states, not what a
+   reader assumes. The test reads type and furniture only: a picture may bleed, crop and cross
+   anything, and a poster's title still sits on the grid line nearest the art's quiet region. A
+   grid is what makes a bold crop look intended.
 2. **The cover test.** Remove the house hand. No two pages in the edition have the same
    composition. This is "no page feels reused" (§13), measured as the shape fingerprint.
 
