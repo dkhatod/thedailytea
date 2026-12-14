@@ -385,6 +385,7 @@ def landing_queue(budget: int) -> Measure:
                 "verdict": verdict,
             }
         )
+
     # The order a lander takes them: fewest commits first (the cheapest review to read), then by
     # name so two runs of the loop print the same order. `ahead` arrives as `object` from a JSON
     # row, so it is coerced once here rather than trusted to be an int.
@@ -403,6 +404,7 @@ def landing_queue(budget: int) -> Measure:
         f"{tip} @ {sha} · {len(rows)} ahead · LANDABLE ({landable})",
         {"tip": tip, "sha": sha, "rows": rows, "landable": landable, "candidates": len(rows)},
     )
+
 
 # --- the loop ---------------------------------------------------------------------------------
 @dataclass
@@ -627,9 +629,7 @@ def main(argv: list[str] | None = None) -> int:
         print("never: merge, revert, delete — the loop measures, regenerates and reports")
         return EXIT_CLEAN
 
-    outcome = loop(
-        dry_run=False, page_dir=args.page_dir, today=today, keep_going=args.keep_going
-    )
+    outcome = loop(dry_run=False, page_dir=args.page_dir, today=today, keep_going=args.keep_going)
     page = outcome.measures[-1]
     if args.json:
         print(

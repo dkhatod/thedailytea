@@ -250,14 +250,10 @@ def render(
         why = f"{row['merge']}, gates {row['gates']} ({row['gates_detail']})"
         if len(why) > 160:
             why = why[:157].rstrip(", ;") + "…"
-        lines.append(
-            f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, {why}"
-        )
+        lines.append(f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, {why}")
     lines += ["", "## What needs the owner"]
     escalations_ = escalations(by_key, queue, today)
     lines += [f"{i}. {row}" for i, row in enumerate(escalations_[:3], 1)]
     if len(escalations_) > 3:
         lines.append(f"4. +{len(escalations_) - 3} more in `--json`")
     return "\n".join(lines) + "\n"
-
-

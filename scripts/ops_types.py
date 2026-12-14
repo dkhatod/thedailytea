@@ -39,8 +39,6 @@ class Ran:
         return " / ".join(rows[-lines:])[:300]
 
 
-
-
 # --- one step ---------------------------------------------------------------------------------
 @dataclass
 class Step:
@@ -92,4 +90,3 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
     if ran.code in step.unmeasured_codes:
         return UNMEASURED, f"exit {ran.code} — {ran.tail(2)}"
     return RED, f"exit {ran.code} — {ran.tail(2)}"
-

@@ -247,9 +247,7 @@ def test_a_source_that_cannot_be_measured_is_not_a_failure(
     fake = full(("make report", ops.Ran(code=2, seconds=2.0, out="NOT MEASURED (no lake)\n")))
     monkeypatch.setattr(ops, "run", fake)
 
-    code = ops.main(
-        ["--check", "--today", "2026-12-14", "--page-dir", str(page_dir)]
-    )
+    code = ops.main(["--check", "--today", "2026-12-14", "--page-dir", str(page_dir)])
 
     assert code == ops.EXIT_CLEAN, "a missing source is NOT MEASURED, never exit 1"
     text = (page_dir / "2026-12-14.md").read_text()
@@ -297,9 +295,7 @@ def test_check_exits_one_only_when_the_page_cannot_be_produced(
 
 
 # 5 — the promise is 300 s ----------------------------------------------------------------------
-def test_over_budget_names_the_slow_step(
-    monkeypatch: pytest.MonkeyPatch, page_dir: Path
-) -> None:
+def test_over_budget_names_the_slow_step(monkeypatch: pytest.MonkeyPatch, page_dir: Path) -> None:
     """Measured: an instrument that quietly takes 400 s is the reason the loop stops being run."""
     fake = full(("make reds", ops.Ran(code=0, seconds=ops.BUDGET_S + 100, out="0 open\n")))
     monkeypatch.setattr(ops, "run", fake)
@@ -324,7 +320,7 @@ def test_a_step_that_hangs_is_killed_with_its_process_group(
 def test_a_child_never_sees_tdt_lane(monkeypatch: pytest.MonkeyPatch) -> None:
     """A lane that exported TDT_LANE must not poison the loop's own measurement."""
     monkeypatch.setenv("TDT_LANE", "someone-else")
-    ran = ops.run(["sh", "-c", "printf %s \"${TDT_LANE:-unset}\""], timeout=10)
+    ran = ops.run(["sh", "-c", 'printf %s "${TDT_LANE:-unset}"'], timeout=10)
     assert ran.out.strip() == "unset"
 
 
