@@ -255,3 +255,29 @@ can warrant action. Prefer removing a step, fixing its cause, adding a test or
 correcting the source doc over adding a rule. Verify the improvement and
 retire stale guidance. Publish the fix, not the complaint.
 make lanes ARGS='--check <path>'                            # who is editing this file right now (docs/lanes.md)
+
+## Do the documented commands actually run? (example sweep)
+
+```sh
+uv run python scripts/check_examples.py            # 162 examples, 50 ran, 111 skipped, 2 disagreed
+uv run python scripts/check_examples.py --no-run   # the static layer only: zero children
+```
+
+Every command this repo tells a person to type is extracted — the fenced `sh` blocks in
+`docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and the 27 `make explain` gates'
+`reproduce` lines — and the read-only ones are run **once**, bounded, against a throwaway
+visibility lake that is never the shared one. Each row prints
+`source · command · exit · promised · verdict`, and the **162** is the first count this repo has
+had of its own executable documentation surface: 47 % of those lines carry a placeholder
+(`<gate>`, `…`, `$OBS`), which the sweep substitutes from one small table and otherwise **names**
+in the skip count rather than dropping.
+
+`make brief` proves why the static layer runs first: it names a target that never existed, and
+the safety rule would have filed it as `skipped (not read-only)` and buried it.
+
+**It never runs a write.** `make friction` files a shared, INSERT-only record and
+`make concepts ARGS=--write` rewrites a tracked file, so both are refused and counted with the
+token that refused them — **a `skipped` row is not a green row**. It also cannot create the state a
+run-dependent example needs (a published run, a fresh corpus), so those rows stay honest
+disagreements rather than a defect in the docs. Exit is 0 once anything was measured and 3 when
+nothing was; `--fail` is the whole difference between this report and a gate.
