@@ -509,11 +509,19 @@ def test_the_census_names_a_gate_that_cannot_say_it_and_exits_nonzero() -> None:
 
 
 def test_the_map_prints_the_census_and_the_target_drift_count() -> None:
-    """Two holdings the owner must see every run: how many name a decision, and the holes."""
+    """Two holdings the owner must see every run: how many name a decision, and the holes.
+
+    The target line used to count "targets with no entry", which conflated two facts: a recipe
+    that decides nothing (declared, correct) with a target nobody classified (the drift). It now
+    prints both, and the number that must be 0 is the one `scripts/explain_targets.py` owns.
+    """
     told = proc.run([sys.executable, str(EXPLAIN)])
     assert told.code == 0, told.stdout + told.stderr
     assert re.search(
-        r"^# \d+ gates catalogued, \d+ make targets uncatalogued", told.stdout, re.M
+        r"^# \d+ gates catalogued; \d+ make targets · \d+ with an entry · \d+ alias · "
+        r"\d+ declared non-gate · 0 unclassified",
+        told.stdout,
+        re.M,
     ), told.stdout[-800:]
     assert re.search(r"^# \d+ of \d+ name the decision they change", told.stdout, re.M), (
         told.stdout[-800:]

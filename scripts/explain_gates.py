@@ -703,6 +703,182 @@ GATES: tuple[Gate, ...] = (
             ),
         ),
     ),
+    Gate(
+        id="docs-validate",
+        kind="make",
+        decision=(
+            "fix the preset or the starter the test names, or widen the catalog on purpose "
+            "with a test that states the new entry"
+        ),
+        proves=(
+            "the tests that validate the onboarding catalog's starters and the paper presets pass"
+        ),
+        cost="about a second warm: two test files, 11 tests",
+        when="inside `make docs`, and after a starter, a preset or a schedule default changes",
+        sha="ca199ef0",
+        prevents=(
+            "`docs-validate` called two validators that never landed, so the target validated "
+            "nothing and still read as a gate; ca199ef0 pointed it at the two tests that check "
+            "the presets"
+        ),
+        causes=(
+            "the recipe's first three lines are the comment about those dead validators: the "
+            "target runs two test files and nothing else",
+            "a preset that no longer validates is a schema change (backend/app/core/papers.py), "
+            "not a test to relax",
+            "`make docs` runs docs-openapi first, which rewrites openapi.json and the "
+            "TypeScript client before this runs",
+        ),
+        fix="fix the preset in backend/app/core/papers.py, or the starter the failing test names",
+        reproduce="make docs-validate",
+    ),
+    Gate(
+        id="mttc",
+        kind="make",
+        decision=(
+            "quote the mean time to cause as a fact about this suite, or say the history is "
+            "too thin to quote and keep feeding the lake"
+        ),
+        proves=(
+            "the lake holds enough history for the mean time to cause to be a measurement: exit 0 "
+            "only at MIN_RUNS runs and MIN_EPISODES resolved episodes"
+        ),
+        cost="under a second: four queries over .cache/tdt-visibility/visibility.duckdb",
+        when="when the suite's response to a red is the question; no CI job runs it",
+        sha="63e799ee",
+        prevents=(
+            "a thin lake read as a fast fix: 63e799ee made UNKNOWN an answer of its own, because "
+            "ten runs and zero resolved episodes is not a history of response time"
+        ),
+        causes=(
+            "a fresh worktree has no lake: .cache/tdt-visibility/visibility.duckdb is absent and "
+            "exit 2 means nothing was measured, never zero time to cause",
+            "exit 3 is thin history, not a defect in the tree: the honest sentence is 'unknown', "
+            "so do not change code for it",
+            "make turns any failing recipe into 2, so the recipe reprints the tool's own code on "
+            "its last line: read that line, not make's",
+        ),
+        fix=(
+            "feed the lake: `make test-visible`, then `make visibility-ingest`; the floors are "
+            "MIN_RUNS and MIN_EPISODES in "
+            "harness/bin/tdt_test_visibility/reports_sql/attribution.py"
+        ),
+        reproduce="make mttc",
+        exits=(
+            ("0", "a measured report: enough runs and resolved episodes for a median"),
+            ("3", "UNKNOWN - insufficient history; the page still prints, the medians blank"),
+            ("2", "measured nothing: no lake file, or a lake holding no run"),
+            ("1", "a broken lake: the file exists and the query raised"),
+        ),
+    ),
+    Gate(
+        id="reel-tests",
+        kind="make",
+        decision=(
+            "fix the reel code the failing test names, or leave the slow page shots to "
+            "verify-full and trust the 92 fast ones"
+        ),
+        proves="the edition reel's own 99 tests pass: 92 fast ones and 7 marked slow",
+        cost=(
+            "about 15 s for the 92 fast tests; each page shot adds a cold compose and a browser "
+            "(its subprocess timeout is 420 s)"
+        ),
+        when=(
+            "the fast 92 run inside `make verify-fast` via REEL_TESTS; all 99 in `make verify-full`"
+        ),
+        sha="4fd41bd0",
+        prevents=(
+            "the reel would have had no gate of its own: 4fd41bd0 added the package, its two "
+            "falsifier files and a target in one commit, because no other gate named them"
+        ),
+        causes=(
+            "the bare target runs the `slow` marks too: on a cold cache it spends minutes in "
+            "scripts/edition_reel/tests/test_page_shots.py, which is a compose, not a deadlock",
+            "a page shot needs a browser subprocess, so its hang is that test's 420 s timeout",
+            "verify-fast already runs the fast part: a red there costs seconds instead of minutes",
+        ),
+        fix=(
+            "fix the reel file the failing test names - plan_diff, verdict_draft or reel.py "
+            "under scripts/edition_reel/ - and for a red only the slow marks show, run "
+            "`make verify-full`"
+        ),
+        reproduce="make reel-tests",
+    ),
+    Gate(
+        id="test-value",
+        kind="make",
+        decision=(
+            "keep a test the table marks unproven, or delete it - and only when all four "
+            "signals were read"
+        ),
+        proves=(
+            "all four signals were read - kill map, defect corpus, reason codes, cost - and every "
+            "test's class names the rule that put it there"
+        ),
+        cost="seconds when the caches exist; a kill map costs one `make mutation-score` per module",
+        when="before deleting a test, or when pruning the suite",
+        sha="40e8085d",
+        prevents=(
+            "two flattering numbers: a probe without --keep-kills made every kill look unique, "
+            "and crediting a kill to a whole file blurred 740 of 930 rows (40e8085d)"
+        ),
+        causes=(
+            "no kill map: exit 2 names the signal and the command that builds one - absence is "
+            "not zero",
+            "the defect corpus is scripts/defect_corpus.json, written by "
+            "`make defect-replay ARGS='--sample N --corpus scripts/defect_corpus.json'`",
+            "an unmeasured test prints unmeasured: 'unproven' is not 'cheap', and never a "
+            "reason to delete one",
+        ),
+        fix=(
+            "build the signal it names (`--kill-map <module>`) and run again; the corpus it "
+            "reads is scripts/defect_corpus.json, and an absent signal is never a zero"
+        ),
+        reproduce="make test-value",
+    ),
+    Gate(
+        id="verdict",
+        kind="make",
+        decision=(
+            "merge this change now, or fix the first named reason before asking anyone for "
+            "integration"
+        ),
+        proves=(
+            "every gate the verdict requires produced evidence and this change introduced no "
+            "failure; the block lists each command with its exit code"
+        ),
+        cost="about 6 s: static delta, sizes, the lake's runs at this sha, the memory rows",
+        when="the last step before asking for integration; `--slow` adds the mutation guards",
+        sha="67857273",
+        prevents=(
+            "a merge decided from a hundred facts nobody joined, and a vacuous gate counting "
+            "toward SAFE: 67857273's first run said NOT SAFE and was right"
+        ),
+        causes=(
+            "check-sizes against the merge base counts named debt the tree already carried: "
+            "`make check-sizes` alone is green",
+            "no run in the lake at this sha reads as UNKNOWN, never SAFE: run `make verify-fast` "
+            "first",
+            "a changed file outside every gate's scope makes the answer UNKNOWN, not clean",
+        ),
+        fix=(
+            "read the VERDICT line and the first named reason; each row states its command and "
+            "exit code, and the rules are scripts/verdict_answer.py"
+        ),
+        reproduce="make verdict",
+        exits=(
+            (
+                "0",
+                "SAFE TO MERGE: every required gate produced evidence and nothing was introduced",
+            ),
+            ("1", "NOT SAFE: this change introduced a failure, and the first one is named"),
+            (
+                "2",
+                "UNKNOWN: something that could have answered was not measured, so nothing may "
+                "claim safe",
+            ),
+        ),
+    ),
 )
 
 # The shapes that only restate the tool: a decision that opens this way is the gate's own

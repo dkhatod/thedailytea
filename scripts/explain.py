@@ -2,6 +2,7 @@
 
     make explain                          # one line per gate: proves, cost, when it runs
     make explain ARGS=<gate-or-rule-id>   # what it prevents, the causes, the fix, the command
+    make explain ARGS=<any-make-target>   # a gate, an alias, or the line that says "not a gate"
     make explain ARGS="--from-log <path>"  # every rule and code a saved pytest/gate log contains
     make explain ARGS=--list              # machine-readable: id<TAB>kind|rule, sorted
 
@@ -15,6 +16,12 @@ A name is resolved as the exact id, then by each word in it, so `ruff F401` and
 The facts - every gate, every log signature, every classification of a CI step -
 live in `scripts/explain_gates.py`. This module only reads them, so there is no
 second copy of the catalogue to drift.
+
+The 28 targets that had no entry are a decision, not an omission, and they live in
+`scripts/explain_targets.py`: an *alias* composes gates, and a *declared non-gate* is
+a recipe - a server, a setup step, a render, or an oracle whose exit code is not the
+answer. The census below counts all three, so the gap between "gate" and "recipe" is
+a number a reader can see rather than a silence nobody noticed.
 
 The log reader strips ANSI and OSC-8 escapes first: colour in a saved ruff log
 once defeated a line regex and made a red tree read as clean (commit 9e4ea688),
@@ -37,6 +44,7 @@ from pathlib import Path
 
 import explain_gates  # pyrefly: ignore[missing-import]
 import explain_shapes  # pyrefly: ignore[missing-import]
+import explain_targets  # pyrefly: ignore[missing-import]
 from static_delta import ANSI  # pyrefly: ignore[missing-import]
 
 
@@ -133,12 +141,25 @@ def _signature(rule_id: str) -> explain_shapes.Signature | None:
     return None
 
 
-def resolve(query: str) -> explain_gates.Gate | explain_gates.Signature | None:
+def resolve(
+    query: str,
+) -> (
+    explain_gates.Gate
+    | explain_gates.Signature
+    | explain_targets.Alias
+    | explain_targets.NonGate
+    | None
+):
     """The exact id, else the first single word of it that is one: `observe run` -> observe."""
     for word in [query, *query.split()]:
         found = _gate(word) or _signature(word)
         if found is not None:
             return found
+        declared: explain_targets.Alias | explain_targets.NonGate | None = explain_targets.alias(
+            word
+        ) or explain_targets.non_gate(word)
+        if declared is not None:
+            return declared
     return None
 
 
@@ -183,8 +204,44 @@ def render_gate(gate: explain_gates.Gate) -> str:
     return "\n".join(lines)
 
 
+def render_alias(row: explain_targets.Alias) -> str:
+    """The full answer for an alias: the parts it runs, and where each part's answer lives."""
+    lines = [f"{row.target} ({explain_targets.ALIAS})", ""]
+    lines += _wrapped("it composes: ", " -> ".join(row.composes))
+    lines += _wrapped("what a green run proves: ", row.proves)
+    lines += _wrapped("when it runs: ", row.when)
+    lines += _wrapped("roughly its cost: ", row.cost)
+    lines += _wrapped(
+        "smallest honest fix: ",
+        "the red is in a part, so read its own entry: "
+        + ", ".join(f"`make explain ARGS={part}`" for part in row.composes),
+    )
+    return "\n".join(lines)
+
+
+def render_non_gate(row: explain_targets.NonGate) -> str:
+    """The full answer for a declared non-gate: what it does, and why it decides nothing.
+
+    This is the answer the census buys: a target with no entry used to say "no gate or rule
+    id", which reads as a defect in the catalogue rather than a decision somebody made.
+    """
+    lines = [f"{row.target} ({explain_targets.NON_GATE})", ""]
+    lines += _wrapped("what it does: ", row.does)
+    lines += _wrapped("why it is not a gate: ", row.because)
+    lines += _wrapped(
+        "where the decision lives: ",
+        "scripts/explain_targets.py - one line per declared non-gate, so the census in "
+        "`make explain` counts it as classified rather than forgotten",
+    )
+    return "\n".join(lines)
+
+
 def render_map() -> str:
-    """One line per gate, grouped by kind, with the log rules each gate owns indented below."""
+    """One line per gate, grouped by kind, with the log rules each gate owns indented below.
+
+    Core entries and aliases get a row; the declared non-gates get one line of names, because a
+    reader looks for a gate by name and finds a recipe the same way (`ARGS=<target>` answers).
+    """
     titles = {
         "make": "# make targets: the gates you can run yourself",
         "ci": "# CI-only steps: no local target, the command is in `make explain ARGS=<id>`",
@@ -221,6 +278,14 @@ def render_map() -> str:
             if owned:
                 lines.append(f"  reads from a log: {', '.join(owned)}")
         lines.append("")
+    lines.append("# aliases: no verdict of their own, they run other entries")
+    for row in sorted(explain_targets.ALIASES, key=lambda row: row.target):
+        lines.append(f"{row.target}\t{row.proves}\t{row.cost}\t{row.when}")
+    lines.append("")
+    lines.append(
+        "# declared non-gates (classified, not forgotten; every target has a decision): "
+        + ", ".join(sorted(row.target for row in explain_targets.NON_GATES))
+    )
     return "\n".join(lines)
 
 
@@ -244,16 +309,18 @@ def restates(gate: explain_gates.Gate) -> bool:
 
 
 def _make_targets() -> set[str] | None:
-    """Every name `make` accepts, aggregate targets included, or None if unreadable.
+    """Every name `make` accepts, or None if the Makefile cannot be read.
 
-    `make explain` reports how many of them no catalogue entry holds. None is not an
-    empty set: a count nobody took must not print as "no drift".
+    The parser is `scripts/explain_targets.makefile_targets`, one owner for what a target is:
+    a census whose idea of "a target" differs from the guard that must stay 0 is two answers
+    to one question. None is not an empty set: a count nobody took must not print as "no
+    drift".
     """
     try:
         text = (_ROOT / "Makefile").read_text(errors="replace")
     except OSError:
         return None
-    return {match.group(1) for match in re.finditer(r"(?m)^([a-z][a-z0-9-]*):", text)}
+    return set(explain_targets.makefile_targets(text))
 
 
 def render_census(
@@ -265,8 +332,10 @@ def render_census(
     Green requires every entry measured and passing: a blank or restating `decision` is a
     gate nobody argued to keep, and it exits 3 rather than letting the field rot. A
     `RETIRE` entry is answered, not failing - its cost is printed until the owner acts.
-    The target-drift line is a count for the reader, never a gate: it names targets with
-    no entry at all, a hole this tool cannot fill by failing.
+    The target line is a census for the reader, never a gate: a target is a gate, an alias, or
+    a declared non-gate, and the number that must stay 0 is the last one - the targets nobody
+    decided about. That count cannot turn this green or red (a recipe is not a gate), which is
+    why `scripts/tests/test_explain_targets.py` is the guard that keeps it at 0.
 
     Nothing measured is not green: a catalogue with no entries exits 3.
     """
@@ -281,10 +350,10 @@ def render_census(
     if targets is None:
         lines.append("# target drift unknown: the Makefile is not readable")
     else:
-        uncatalogued = len(targets - ids)
+        counted = explain_targets.census(sorted(targets), ids)
         lines.append(
-            f"# {len(gates)} gates catalogued, {uncatalogued} make targets uncatalogued"
-            " - a target with no entry is invisible here"
+            f"# {len(gates)} gates catalogued; {counted.line()}"
+            " - the last number is the drift, and a target nobody decided is invisible here"
         )
     lines.append(
         f"# {named} of {len(gates)} name the decision they change;"
@@ -312,12 +381,15 @@ def render_unknown_id(name: str) -> str:
     """A typo teaches: name what is known, gates first and log rules second."""
     gates = sorted(gate.id for gate in explain_gates.GATES)
     rules = sorted(signature.id for signature in explain_shapes.SIGNATURES)
+    declared = sorted(row.target for row in explain_targets.NON_GATES)
     return "\n".join(
         [
             f"no gate or rule id {name!r} in scripts/explain_gates.py or scripts/explain_shapes.py",
             "",
             "gate ids: " + ", ".join(gates),
             "log-rule ids (what `--from-log` prints): " + ", ".join(rules),
+            "aliases: " + ", ".join(row.target for row in explain_targets.ALIASES),
+            "declared non-gates (answerable too): " + ", ".join(declared),
         ]
     )
 
@@ -406,6 +478,12 @@ def main(argv: list[str] | None = None) -> int:
     if found is None:
         _write(render_unknown_id(query))
         return 2
+    if isinstance(found, explain_targets.Alias | explain_targets.NonGate):
+        if found.target != query:
+            _write(f"# no id named {query!r}; showing {found.target!r}")
+        is_alias = isinstance(found, explain_targets.Alias)
+        _write(render_alias(found) if is_alias else render_non_gate(found))  # pyrefly: ignore
+        return 0
     if found.id != query:
         _write(f"# no id named {query!r}; showing {found.id!r}")
     if isinstance(found, explain_gates.Gate):

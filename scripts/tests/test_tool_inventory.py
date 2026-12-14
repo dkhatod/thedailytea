@@ -11,14 +11,18 @@ every target in one of them?*
 - **the kit** (`harness-local/agent-workflow/briefs/HEAD.md`): five question → command pairs, the
   shelf a lane can actually hold. Gitignored by design, so this test skips that half in a fresh
   clone and says so rather than passing quietly.
-- **`UNCLASSIFIED_TODAY`**: the frozen list of targets in neither — the debt the `catalogue-drift`
-  lane is paying down. This test does not judge which of them is a gate (that is the census's job);
-  it only stops the debt growing, and fails when a line here is *already* classified so it cannot
-  rot.
+- **the declarations** (`scripts/explain_targets.py`): every other target, as an alias that
+  composes gates or a non-gate whose line says what it does and why it decides nothing. The
+  `catalogue-drift` lane classified all 27 that were only on the frozen list, so the list is now
+  empty and this test is the door a *new* target lands on: it is named until somebody decides.
 
-Reverting this file leaves the tree unchanged; reverting the kit (or the catalogue entries the
-frozen list excuses) makes `test_the_union_covers_every_target` or
-`test_the_kit_is_five_runnable_pairs` red.
+`UNCLASSIFIED_TODAY` is the only frozen part left. Empty is the state to keep: a new target that
+nobody classified fails by name, which is the debt growing — the one thing this test exists to
+stop. It does not judge which of them is a gate (that is the census's job, in
+`scripts/tests/test_explain_targets.py`).
+
+Reverting this file leaves the tree unchanged; reverting the kit (or a declaration) makes
+`test_the_union_covers_every_target` or `test_the_kit_is_five_runnable_pairs` red.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
 KIT_DOC = REPO / "harness-local" / "agent-workflow" / "briefs" / "HEAD.md"
@@ -43,30 +48,23 @@ KIT_DOC = REPO / "harness-local" / "agent-workflow" / "briefs" / "HEAD.md"
 
 
 def _targets() -> set[str]:
-    """Every Makefile target that has a recipe: the universe a lane can actually type.
+    """Every Makefile target a lane can type: recipes and prerequisite-only aliases alike.
 
-    Same grammar as `test_explain.py` (make's own: a conditional or comment may sit between
-    recipe lines), and a target with no recipe — an alias like `docs` — is not a command.
+    The parser is `explain_targets.makefile_targets` — one owner for what a target is, so this
+    inventory and the census cannot disagree about the universe they cover.
     """
-    recipe: dict[str, list[str]] = {}
-    current: str | None = None
-    for line in MAKEFILE.read_text().splitlines():
-        if line.startswith("\t") and current:
-            recipe[current].append(line.strip())
-            continue
-        if current and re.match(r"^(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b|^\s*(?:#|$)", line):
-            continue
-        current = None
-        match = re.match(r"^([A-Za-z0-9_.-]+)\s*:\s*(.*)$", line)
-        if match:
-            current = match.group(1)
-            recipe.setdefault(current, [])
-    return {target for target, lines in recipe.items() if lines}
+    return set(explain_targets.makefile_targets(MAKEFILE.read_text()))
 
 
 def _catalogued() -> set[str]:
     """Ids the catalogue explains *and* that are make targets (`prep` entries count)."""
     return {gate.id for gate in explain_gates.GATES} & _targets()
+
+
+def _declared() -> set[str]:
+    """Targets `explain_targets.py` classified without a catalogue entry: aliases and non-gates."""
+    declared = {row.target for row in explain_targets.NON_GATES}
+    return declared | {row.target for row in explain_targets.ALIASES}
 
 
 def _kit() -> list[tuple[str, str, str]]:
@@ -81,39 +79,11 @@ def _kit() -> list[tuple[str, str, str]]:
     return pairs
 
 
-#: Targets no tracked source classifies. Owned by the `catalogue-drift` lane: delete a line when its
-#: catalogue entry or declared-non-gate line lands, and the failure below tells you which.
-UNCLASSIFIED_TODAY = frozenset(
-    {
-        "concepts",
-        "cost",
-        "defect-replay",
-        "dev-api",
-        "dev-web",
-        "dev-worker",
-        "docs-validate",
-        "explain",
-        "faces",
-        "find",
-        "flake-quarantine",
-        "friction",
-        "lanes",
-        "mem-map",
-        "mttc",
-        "mutation-score",
-        "reel",
-        "reel-serve",
-        "reel-tests",
-        "reel-warm",
-        "setup",
-        "setup-browsers",
-        "setup-check",
-        "test-value",
-        "verdict",
-        "visibility-ingest",
-        "visibility-report",
-    }
-)
+#: Targets no tracked source classifies. Empty is the state to keep: every target this repository
+#: can run is a gate in the catalogue, an alias, or a declared non-gate in
+#: `scripts/explain_targets.py`. A new target lands HERE or in that module, and the failure below
+#: names it either way — the debt may shrink, but it can never grow back silently.
+UNCLASSIFIED_TODAY: frozenset[str] = frozenset()
 
 
 # --- the tests -----------------------------------------------------------------------------------
@@ -121,7 +91,7 @@ UNCLASSIFIED_TODAY = frozenset(
 
 def test_the_frozen_list_is_exactly_what_the_catalogue_leaves_unclassified() -> None:
     """Nothing new becomes invisible, and nothing stays on the list after it is classified."""
-    unclassified = _targets() - _catalogued()
+    unclassified = _targets() - _catalogued() - _declared()
     assert unclassified == UNCLASSIFIED_TODAY, (
         f"new and unclassified (add a catalogue entry, or declare it not a gate): "
         f"{sorted(unclassified - UNCLASSIFIED_TODAY)}; "
@@ -131,9 +101,9 @@ def test_the_frozen_list_is_exactly_what_the_catalogue_leaves_unclassified() -> 
 
 
 def test_the_union_covers_every_target() -> None:
-    """The rule in one line: catalogue, kit and frozen list together cover every target."""
+    """The rule in one line: catalogue, kit and declarations together cover every target."""
     kit = {target for _, target, _ in _kit()}
-    covered = _catalogued() | kit | UNCLASSIFIED_TODAY
+    covered = _catalogued() | kit | _declared() | UNCLASSIFIED_TODAY
     assert covered >= _targets(), f"in no source at all: {sorted(_targets() - covered)}"
 
 

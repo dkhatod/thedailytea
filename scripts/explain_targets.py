@@ -1,0 +1,378 @@
+"""Every `make` target, classified exactly once: a gate, an alias, or a decided non-gate.
+
+`make explain` is the page a stranger reads to learn what turns red and what to do about it. It
+held 27 entries and only 16 of the Makefile's 46 targets, so 28 targets a person can type were in
+no document at all - `mttc`, `verdict`, `cost`, `lanes`, `mutation-score`, the whole `reel-*`
+family - and nothing said whether each was a gate somebody forgot or a recipe that decides
+nothing. That gap is the failure this module and its test exist to close:
+
+- a **gate** (one thing that can turn red) has a `Gate` entry in `scripts/explain_gates.py`: what
+  it proves, what it costs, the failure it prevents, the smallest honest fix;
+- an **alias** composes gates and has no verdict of its own; its one line names the parts, and
+  each part's own entry is the answer;
+- a **non-gate** is a declared decision, not an omission: a dev server, a setup step, a render, a
+  report, or an oracle whose exit code is not the answer. Its line says what it does instead and
+  the fact that settled it, so the census can tell "classified" from "forgotten".
+
+The census is data, never a red gate: `make explain` prints
+`46 make targets · 23 with an entry · 1 alias · 22 declared non-gate · 0 unclassified` and the
+number that must stay 0 is the last one. `scripts/tests/test_explain_targets.py` keeps it there,
+in both directions: an unclassified target is red, and a classification for a target somebody
+deleted is red too.
+
+Where the line is drawn
+-----------------------
+A target is a gate when its **exit code is the answer** - green means a measurement was taken and
+the answer is good (or the evidence is complete), so the call a person makes reads off the code.
+It is an oracle, and therefore a declared non-gate, when the answer is in the table it prints and
+the exit code only reports that the tool could measure. The four marginals were settled by running
+them, and the fact is in each row below: `mutation-score` printed `score 50% (target 80%)` and
+exited 0, and `defect-replay` exits 0 while it prints a GREEN row - a defect the suite would not
+have caught. Those two are the reason the rule is written down instead of assumed: a target that
+looks like a gate and never fails on a bad number is the most expensive kind of invisible.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+MAKEFILE = Path(__file__).resolve().parents[1] / "Makefile"
+
+ALIAS = "alias"
+NON_GATE = "non-gate"
+
+
+@dataclass(frozen=True)
+class Alias:
+    """A target that runs other entries: its green is theirs, stated in one line."""
+
+    target: str
+    composes: tuple[str, ...]  # entry ids it runs, in order
+    proves: str  # one line: nothing of its own, and what it does instead
+    cost: str  # one line: roughly how long
+    when: str  # one line: when a person types it
+
+
+@dataclass(frozen=True)
+class NonGate:
+    """A target that decides nothing: what it does, and the fact that settled it."""
+
+    target: str
+    does: str  # one line: what running it actually does
+    because: str  # one line: why that is not a verdict on the tree
+
+
+@dataclass(frozen=True)
+class Census:
+    """The drift, as data: how many targets, how many classified, and what is left over."""
+
+    targets: tuple[str, ...]
+    catalogued: tuple[str, ...]  # targets with a Gate entry
+    aliases: tuple[str, ...]
+    non_gates: tuple[str, ...]
+    unclassified: tuple[str, ...]  # the drift: must be empty, printed either way
+    duplicated: tuple[str, ...]  # classified twice: an answer with two owners
+
+    def line(self) -> str:
+        """The one line `make explain` prints; the last number is the drift."""
+        return (
+            f"{len(self.targets)} make targets · {len(self.catalogued)} with an entry · "
+            f"{len(self.aliases)} alias · {len(self.non_gates)} declared non-gate · "
+            f"{len(self.unclassified)} unclassified"
+        )
+
+
+# `make`'s own grammar: a conditional directive, a comment or a blank line may sit between
+# recipe lines without ending the recipe. Without this, `verify-static` - a recipe in both
+# branches of an ifeq - reads as "no recipe" and a real target disappears from the census.
+_DIRECTIVE = re.compile(r"^(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b|^\s*(?:#|$)")
+_RULE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:\s*(.*)$")
+
+
+def makefile_targets(text: str) -> tuple[str, ...]:
+    """Every target in this Makefile, in file order: something you can type after `make`.
+
+    A target is a rule with a recipe or with prerequisites. `.PHONY` is make's own bookkeeping
+    and a `NAME := value` line is a variable the rule regex reads as a colon, so both are out.
+    """
+    recipe: dict[str, list[str]] = {}
+    prereqs: dict[str, list[str]] = {}
+    assignment: set[str] = set()
+    current: str | None = None
+    for line in text.splitlines():
+        if line.startswith("\t") and current:
+            recipe[current].append(line.strip())
+            continue
+        if current and _DIRECTIVE.match(line):
+            continue
+        current = None
+        match = _RULE.match(line)
+        if not match:
+            continue
+        name, rest = match.group(1), match.group(2)
+        current = name
+        recipe.setdefault(name, [])
+        if rest.startswith("=") or rest.startswith(":="):
+            assignment.add(name)
+            continue
+        prereqs.setdefault(
+            name, [w for w in rest.split() if "=" not in w and not w.startswith("$")]
+        )
+    return tuple(
+        name
+        for name in recipe
+        if not name.startswith(".") and name not in assignment and (recipe[name] or prereqs[name])
+    )
+
+
+def census(targets: Iterable[str], catalogued: Iterable[str]) -> Census:
+    """Classify one universe of target names: what has an entry, what was declared, what is left.
+
+    `targets` is the universe to judge (the Makefile, or a scratch one in a test) and
+    `catalogued` is the gate ids that exist, so this function never reads the catalogue itself:
+    the caller owns that fact and the test can hand it a target nobody declared.
+    """
+    every = tuple(targets)
+    entries = frozenset(catalogued)
+    aliases = frozenset(row.target for row in ALIASES)
+    non_gates = frozenset(row.target for row in NON_GATES)
+    present_aliases = tuple(name for name in every if name in aliases)
+    present_non_gates = tuple(name for name in every if name in non_gates)
+    present_entries = tuple(name for name in every if name in entries)
+    unclassified = tuple(
+        name
+        for name in every
+        if name not in aliases and name not in non_gates and name not in entries
+    )
+    duplicated = tuple(
+        name
+        for name in every
+        if (name in aliases) + (name in non_gates) + (name in entries) > 1
+        or sum(row.target == name for row in NON_GATES) > 1
+        or sum(row.target == name for row in ALIASES) > 1
+    )
+    return Census(
+        targets=every,
+        catalogued=present_entries,
+        aliases=present_aliases,
+        non_gates=present_non_gates,
+        unclassified=unclassified,
+        duplicated=duplicated,
+    )
+
+
+def tree_census(catalogued: Iterable[str]) -> Census:
+    """The census of this repository's Makefile, for the line `make explain` prints."""
+    return census(makefile_targets(MAKEFILE.read_text()), catalogued)
+
+
+def _named(rows: Iterable[NonGate | Alias], target: str) -> NonGate | Alias | None:
+    return next((row for row in rows if row.target == target), None)
+
+
+def alias(target: str) -> Alias | None:
+    """The alias row for a target, if it has one."""
+    row = _named(ALIASES, target)
+    return row if isinstance(row, Alias) else None
+
+
+def non_gate(target: str) -> NonGate | None:
+    """The declared non-gate row for a target, if it has one."""
+    row = _named(NON_GATES, target)
+    return row if isinstance(row, NonGate) else None
+
+
+# One line each: what it runs, in order, and each part's own entry is the answer to "what does a
+# green prove". A composition with a verdict of its own is a gate and belongs in GATES instead.
+ALIASES: tuple[Alias, ...] = (
+    Alias(
+        target="docs",
+        composes=("docs-openapi", "docs-validate"),
+        proves=(
+            "nothing of its own: it regenerates openapi.json and the TypeScript client, then "
+            "runs the two preset tests - each part's entry says what its green means"
+        ),
+        cost="the npx download of openapi-typescript on a cold cache, then about a second of tests",
+        when=(
+            "after a route or a paper preset changes; `make docs-drift` is the gate that checks "
+            "the regenerated files were committed"
+        ),
+    ),
+)
+
+# Why each of these is not a gate. The rule is in the module docstring: the answer must be in
+# this line, not in the exit code. Alphabetical, because nobody hunts for a recipe here; they
+# arrive from the census or from a red somebody blamed on the wrong thing.
+NON_GATES: tuple[NonGate, ...] = (
+    NonGate(
+        target="concepts",
+        does="regenerates docs/concepts.md from the tree; `ARGS=--check` is the judging form",
+        because=(
+            "the bare target writes the ledger, and its exit 0 only says the file was written; "
+            "`ARGS=--check` exits 1 when the ledger is stale, and no target runs that form"
+        ),
+    ),
+    NonGate(
+        target="cost",
+        does=(
+            "prices a pytest command before you run it, from the memory lake and the duration lake"
+        ),
+        because=(
+            "its subject is a command you have not run: exit 1 says the lake cannot price some "
+            "file, which is missing bookkeeping, not a fact about the tree"
+        ),
+    ),
+    NonGate(
+        target="defect-replay",
+        does=(
+            "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
+        ),
+        because=(
+            "a GREEN row - a shipped defect the suite would not have caught - is the finding and "
+            "still exits 0; the count is the answer and the exit code only says it replayed"
+        ),
+    ),
+    NonGate(
+        target="dev-api",
+        does="starts the FastAPI dev server with --reload on API_PORT",
+        because="a server runs until you stop it: it serves requests and decides nothing",
+    ),
+    NonGate(
+        target="dev-web",
+        does="starts the SvelteKit dev server on WEB_PORT",
+        because="a server: nothing about the tree is decided by it still running",
+    ),
+    NonGate(
+        target="dev-worker",
+        does="runs the ingest worker loop with RUN_WORKER=1",
+        because="a loop that never returns: there is no exit code to read as an answer",
+    ),
+    NonGate(
+        target="explain",
+        does="prints this catalogue: one line per gate, or one gate's full answer",
+        because=(
+            "it is the page about the gates; its red means the catalogue itself is broken, "
+            "which the tests in scripts/tests own"
+        ),
+    ),
+    NonGate(
+        target="faces",
+        does="instances the curated font files and exports the face assets",
+        because=(
+            "the bare target writes generated assets; `make faces-check` is the gate that "
+            "compares them with the tree"
+        ),
+    ),
+    NonGate(
+        target="who",
+        does=(
+            "maps one fact across every index (`make who NAME=last_success_at`): origin, producer, "
+            "contract, client, renderer, asserter, importers, gate exposure"
+        ),
+        because=(
+            "a lookup like `find`: its exit 2 is a usage error, and an unmeasured column prints "
+            "NOT MEASURED - it never fails a build"
+        ),
+    ),
+    NonGate(
+        target="find",
+        does="searches the concept index for one term (`make find TERM=card`)",
+        because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
+    ),
+    NonGate(
+        target="flake-quarantine",
+        does=(
+            "writes a flaky test into harness/quarantine.toml with an expiry date (`--list` reads)"
+        ),
+        because=(
+            "a ledger you write: the day an entry lapses the test runs again and the suite is "
+            "the gate - this target sets the deadline, it does not judge"
+        ),
+    ),
+    NonGate(
+        target="friction",
+        does="appends one line to the shared friction inbox the manager reads",
+        because="it records a complaint; a person reads the record and nothing fails on it",
+    ),
+    NonGate(
+        target="lanes",
+        does="claims, lists or releases the advisory path ledger shared by every worktree",
+        because=(
+            "`--check` exits 1 as a fact to read - another lane holds this file - and never as a "
+            "veto; it is a ledger, not a lock, and it judges no path"
+        ),
+    ),
+    NonGate(
+        target="mem-map",
+        does="measures per-file peak MB, or prints the lake's ranking with `ARGS=--report`",
+        because=(
+            "a measurement oracle: the bare target reports and exits 0, and its exit 1 says a "
+            "file was killed at the cap - a number to plan a selection with, not a verdict"
+        ),
+    ),
+    NonGate(
+        target="mutation-score",
+        does="breaks one line at a time and prints the share of breaks the covering tests noticed",
+        because=(
+            "measured on this tree: `score 50% (target 80%)` and exit 0 - the 80% target is a "
+            "line on the page, not a threshold, so a bad score never turns this red"
+        ),
+    ),
+    NonGate(
+        target="reel",
+        does="runs the edition reel: renders issue days into a bundle",
+        because=(
+            "a renderer: it produces bundles, and `make reel-tests` is the gate over the code "
+            "that does it"
+        ),
+    ),
+    NonGate(
+        target="reel-serve",
+        does="serves the reel's verdict server",
+        because="a server: it answers requests until you stop it",
+    ),
+    NonGate(
+        target="reel-warm",
+        does="warms the reel's caches for the next render",
+        because="cache preparation: it makes a later render cheaper and decides nothing",
+    ),
+    NonGate(
+        target="setup",
+        does="installs uv and node, writes .env and prepares the database (scripts/setup.sh)",
+        because=(
+            "provisioning: a red here is a broken machine or a missing tool, and the fix is the "
+            "same command, not a change to the tree"
+        ),
+    ),
+    NonGate(
+        target="setup-browsers",
+        does="installs the Playwright browsers the browser layer drives",
+        because="provisioning for `make verify-full` and ci-e2e: it downloads, it decides nothing",
+    ),
+    NonGate(
+        target="setup-check",
+        does="reports whether the environment scripts/setup.sh would create is present",
+        because=(
+            "it checks the machine, not the repository: its red names a missing tool and "
+            "`make setup` is the fix"
+        ),
+    ),
+    NonGate(
+        target="visibility-ingest",
+        does="ingests observed runs into the visibility lake",
+        because=(
+            "lake housekeeping; CI's step rules declare the same family setup, because a report "
+            "never judges"
+        ),
+    ),
+    NonGate(
+        target="visibility-report",
+        does="prints one lake report (`REPORT=<name>`, default slow)",
+        because=(
+            "a page: the verdict forms over the same lake are `make mttc` and `make test-visible`"
+        ),
+    ),
+)
