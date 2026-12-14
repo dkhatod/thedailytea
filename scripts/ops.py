@@ -458,14 +458,32 @@ def landing_queue(budget: int) -> Measure:
 
 # --- what each step's text means for the page -------------------------------------------------
 SELFTEST_REDS = re.compile(r"(\d+)\s+red", re.I)
+SELFTEST_INSTRUMENTS = re.compile(r"(\d+)\s+instruments", re.I)
 REDS_OPEN = re.compile(r"open[^\n]*?(\d+)", re.I)
 BRIER = re.compile(r"Brier[^\n]*?([0-9]*\.[0-9]+)", re.I)
 
 
 def selftest_facts(ran: Ran) -> dict[str, object]:
+    """The two counts the page needs: how many instruments were judged, and how many are red.
+
+    A green run prints no "N red(s)" line, which read as `NOT MEASURED (no count on the selftest
+    summary)` for a run that had just proved every instrument answers. Zero is the right number
+    when the target says `exit 0`; the absence of a red line is the count.
+    """
     text = ran.text
     reds = SELFTEST_REDS.search(text)
-    return {"reds": int(reds.group(1)) if reds else None, "summary": ran.tail(1)}
+    if reds:
+        count: int | None = int(reds.group(1))
+    elif ran.code == 0:
+        count = 0
+    else:
+        count = None
+    instruments = SELFTEST_INSTRUMENTS.search(text)
+    return {
+        "reds": count,
+        "instruments": int(instruments.group(1)) if instruments else None,
+        "summary": ran.tail(1),
+    }
 
 
 def reds_facts(ran: Ran) -> dict[str, object]:
@@ -490,14 +508,14 @@ def three_numbers(measures: dict[str, Measure]) -> list[str]:
     """The three numbers that moved, and an honest absence for each one it could not read."""
     rows = []
     selftest = measures.get("selftest")
-    rows.append(
-        "instrument reds: "
-        + (
-            f"{selftest.facts['reds']}"
-            if selftest and selftest.facts.get("reds") is not None
-            else "NOT MEASURED (no count on the selftest summary)"
+    if selftest and selftest.facts.get("reds") is not None:
+        judged = selftest.facts.get("instruments")
+        rows.append(
+            f"instrument reds: {selftest.facts['reds']}"
+            + (f" of {judged} judged" if judged is not None else "")
         )
-    )
+    else:
+        rows.append("instrument reds: NOT MEASURED (no count on the selftest summary)")
     reds = measures.get("reds")
     rows.append(
         "open reds: "
@@ -567,6 +585,24 @@ def escalations(measures: dict[str, Measure], queue: Measure, today: str) -> lis
     return rows
 
 
+def what_ran(rows: list[Measure]) -> list[str]:
+    """One line for what is green, then one line per step that is not.
+
+    The page is read at 06:00 by someone deciding whether to open the laptop. Nine green rows all
+    saying `ok` spend nine lines to say one thing; the reader needs the names of what answered and
+    the reason for anything that did not. `--json` still carries every row in order.
+    """
+    green = [m for m in rows if m.status == OK]
+    rest = [m for m in rows if m.status != OK]
+    lines = []
+    if green:
+        lines.append(
+            f"- green ({len(green)} of {len(rows)}): " + ", ".join(f"`{m.key}`" for m in green)
+        )
+    lines += [f"- `{m.key}` {m.status} {m.seconds:.1f} s — {m.detail}" for m in rest]
+    return lines
+
+
 def render(
     today: str,
     measures: list[Measure],
@@ -601,7 +637,7 @@ def render(
         *([budget_note] if budget_note else []),
         "",
         "## What ran",
-        *[f"- `{m.key}` {m.status} {m.seconds:.1f} s — {m.detail}" for m in rows],
+        *what_ran(rows),
         "",
         "## The three numbers that moved",
         "- " + " · ".join(three_numbers(by_key)),
@@ -609,13 +645,18 @@ def render(
         "## The landing queue (measured, never merged)",
     ]
     queue_rows = [r for r in queue.facts.get("rows", []) if isinstance(r, dict)]
-    for row in queue_rows[:3]:
+    for row in queue_rows[:2]:
+        # Cap the row: the third branch's git conflict dump ran to 800 characters and pushed the
+        # owner's list off the page. The full text stays in `--json`, which is where a lander who
+        # wants the conflict paths goes; the page keeps the decision.
+        why = f"{row['merge']}, gates {row['gates']} ({row['gates_detail']})"
+        if len(why) > 160:
+            why = why[:157].rstrip(", ;") + "…"
         lines.append(
-            f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, "
-            f"{row['merge']}, gates {row['gates']} ({row['gates_detail']})"
+            f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, {why}"
         )
-    if len(queue_rows) > 3:
-        lines.append(f"- +{len(queue_rows) - 3} more in `make ops ARGS=--json`")
+    if len(queue_rows) > 2:
+        lines.append(f"- +{len(queue_rows) - 2} more in `make ops ARGS=--json`")
     lines += ["", "## What needs the owner"]
     escalations_ = escalations(by_key, queue, today)
     lines += [f"{i}. {row}" for i, row in enumerate(escalations_[:3], 1)]
