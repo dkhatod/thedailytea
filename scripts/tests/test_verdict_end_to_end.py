@@ -16,7 +16,6 @@ from __future__ import annotations
 import contextlib
 import datetime
 import io
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -29,6 +28,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - the one runner
 
 # `harness/bin` is appended, never inserted: `harness/` is a namespace package and
 # `harness/bin/harness.py` would shadow it for `verdict`'s own `harness.core` import.
@@ -52,13 +52,8 @@ from tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-im
 
 def _git(repo: Path, *args: str) -> str:
     """One git command in a scratch tree, its stdout -- the same helper the join tests use."""
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = proc.run(("git", *args), cwd=repo)
+    assert done.code == 0, f"git {' '.join(args)}: {done.stderr}"
     return done.stdout.strip()
 
 

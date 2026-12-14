@@ -1,8 +1,8 @@
 """Run a child process: one argv, one cwd, one env, one timeout, two exit contracts.
 
-Twenty files under `scripts/` call `subprocess.run`, and each decided for itself what a timeout
-means, whether a nonzero exit is an exception, and what to do with the two streams. The contracts
-below are the ones those callers actually rely on, and they are the whole surface:
+`scripts/` still has raw `subprocess.run` calls, each with its own opinion about timeouts, exit
+codes and the two streams; `harness/tests/test_primitive_duplication.py` owns how many and why.
+The contracts below are the ones those callers actually rely on, and they are the whole surface:
 
 1. **Passthrough.** `Ran.code` is the child's own status. A child killed by a signal keeps its
    negative code (`-9`), because "died of SIGKILL" and "exited 137" are different facts and a

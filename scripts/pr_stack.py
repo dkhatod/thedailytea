@@ -57,12 +57,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+
+from harness.core import proc  # pyrefly: ignore[missing-import] - the one runner, not a second
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "scripts" / "stack_rules.json"
@@ -113,15 +114,6 @@ class Change:
     blob: str
 
 
-@dataclass(frozen=True)
-class Done:
-    """A finished process, so a caller can read a refusal without an exception."""
-
-    code: int
-    stdout: str
-    stderr: str
-
-
 class GitRefused(RuntimeError):
     """git said no; the message is git's own, not ours."""
 
@@ -132,18 +124,13 @@ def run(
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
     stdin: str | None = None,
-) -> Done:
-    """One process, its output captured, its exit code reported rather than raised."""
-    finished = subprocess.run(  # noqa: S603 - a fixed argv, never a shell string
-        cmd,
-        cwd=str(cwd or ROOT),
-        env=None if env is None else dict(env),
-        input=stdin,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return Done(finished.returncode, finished.stdout, finished.stderr)
+) -> proc.Ran:
+    """One process, its output captured, its exit code reported rather than raised.
+
+    `cwd` defaults to the repository root rather than to whatever directory the caller is
+    sitting in, and it is read at call time so a probe can point this module at another tree.
+    """
+    return proc.run(cmd, cwd=cwd or ROOT, env=env, input=stdin)
 
 
 def git(*args: str, env: Mapping[str, str] | None = None, stdin: str | None = None) -> str:

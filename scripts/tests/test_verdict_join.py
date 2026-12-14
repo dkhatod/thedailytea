@@ -11,7 +11,6 @@ The join lives in `scripts/verdict_lake.py`; the rules that read its answer are 
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import verdict_lake as join  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources as sources  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - the one runner
 from verdict_answer import Gap  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # --- the join: content, not sha (ADR-0192) ---------------------------------------------
@@ -30,13 +30,9 @@ from verdict_answer import Gap  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _git(repo: Path, *args: str) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    """A fixture's own git call, loud on failure with git's words rather than a bare raise."""
+    done = proc.run(("git", *args), cwd=repo)
+    assert done.code == 0, f"git {' '.join(args)}: {done.stderr}"
     return done.stdout.strip()
 
 
