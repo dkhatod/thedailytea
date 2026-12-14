@@ -294,7 +294,11 @@
         "spawn_seconds": 0.8,
         "receipt": "MEMGUARD: ok: peak 198 MB of cap 3072 MB, 4s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_emitters.py"
       },
-      "command": "uv run python scripts/defect_replay.py --sha 3b02f7c6ffd727b0624caf0b51ecad75c1fdfca3"
+      "command": "uv run python scripts/defect_replay.py --sha 3b02f7c6ffd727b0624caf0b51ecad75c1fdfca3",
+      "blind": {
+        "kind": "lesson",
+        "note": "The commit's only non-test change is the reader fixture `frontend/src/lib/curated/fixtures/lead.json`, and the two widened param-set assertions already held on the parent (`2 passed in 0.30s`, 2026-12-13): the emitter had stated `worth`, `art_capacity` and `score` since schema 11, so the test and the fixture were the defect. A replacement test would assert an already-true state."
+      }
     },
     {
       "sha": "00912313cb188036cd85b6c1ae2220859c393c9b",
@@ -393,7 +397,21 @@
         "spawn_seconds": 1.18,
         "receipt": "MEMGUARD: ok: peak 253 MB of cap 3072 MB, 30s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_edition_shape.py"
       },
-      "command": "uv run python scripts/defect_replay.py --sha a464a8f97ba6fa08aa7525f6e160a0e23005604e"
+      "command": "uv run python scripts/defect_replay.py --sha a464a8f97ba6fa08aa7525f6e160a0e23005604e",
+      "blind": {
+        "kind": "hole",
+        "note": "The fix's own test side only changed two fixtures and *deleted* a refusal assertion; nothing in it reaches `_begin`, so the file was green on the parent. A rule standing one pixel past the content foot is the one case a composed day will not produce on demand: the page has to end within a pixel of its foot.",
+        "witness": [
+          "backend/tests/test_curated_section_rule.py::test_a_page_spent_to_its_foot_opens_no_rule_over_the_next_section"
+        ],
+        "witness_red": {
+          "exit": 1,
+          "failed": [
+            "backend/tests/test_curated_section_rule.py::test_a_page_spent_to_its_foot_opens_no_rule_over_the_next_section"
+          ],
+          "receipt": "MEMGUARD: child failed: peak 246 MB of cap 3072 MB, 7s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_section_rule.py"
+        }
+      }
     },
     {
       "sha": "ddd78295f46561439b968a6db88e448bfd424f55",
@@ -422,7 +440,12 @@
         "spawn_seconds": 1.23,
         "receipt": "MEMGUARD: ok: peak 260 MB of cap 3072 MB, 7s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_crown.py backend/tests/test_curated_emitters.py backend/tests/test_curated_grammar.py backend/tes"
       },
-      "command": "uv run python scripts/defect_replay.py --sha ddd78295f46561439b968a6db88e448bfd424f55"
+      "command": "uv run python scripts/defect_replay.py --sha ddd78295f46561439b968a6db88e448bfd424f55",
+      "blind": {
+        "kind": "environment",
+        "note": "The suite does catch this one. `test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle` FAILED against the parent tree once the private corpus was reachable (1 failed in 183.48s, peak 372 MB, 2026-12-13). A replay's worktree is a plain `git worktree add` and `harness-local/` is gitignored, so all three corpus-gated rest-sheet cases printed `SKIPPED [3] ... corpus night absent` and the run was read as green. The blind spot is in the replay harness, not in the paper's suite.",
+        "settles": "carry `harness-local/` (a symlink is enough) into the replay worktree, or compose the night once by hand and run the node id at `<sha>^`; either turns this entry into a `caught` with a real failing node id."
+      }
     },
     {
       "sha": "cfff6e8f6cc4535fd728a42ae944f4f58624f0de",
@@ -505,7 +528,11 @@
         "spawn_seconds": 0.99,
         "receipt": "MEMGUARD: ok: peak 241 MB of cap 3072 MB, 7s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_edition_blocks.py"
       },
-      "command": "uv run python scripts/defect_replay.py --sha 5000899707cbb02c7312c7641024df0e8f4373b6"
+      "command": "uv run python scripts/defect_replay.py --sha 5000899707cbb02c7312c7641024df0e8f4373b6",
+      "blind": {
+        "kind": "lesson",
+        "note": "The commit changes only the test: it adds the skip guards. Reproduced live on 2026-12-13: the parent's own test FAILED on StopIteration in a tree without the private corpus (0.2 s), the fix's test SKIPPED in the same tree and PASSED with the corpus present (85.65 s). A replay applies the fix's test side, so it can only ever see the skip, and a skip is not a verdict. Nothing the paper prints was ever unwatched; the defect stopped the backend gate, which is a test-hygiene lesson."
+      }
     },
     {
       "sha": "6d1c9f09332236ff79c79b5187553ae2246e1592",
@@ -527,7 +554,23 @@
         "spawn_seconds": 0.89,
         "receipt": "MEMGUARD: ok: peak 242 MB of cap 3072 MB, 8s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_ledger_cost.py"
       },
-      "command": "uv run python scripts/defect_replay.py --sha 6d1c9f09332236ff79c79b5187553ae2246e1592"
+      "command": "uv run python scripts/defect_replay.py --sha 6d1c9f09332236ff79c79b5187553ae2246e1592",
+      "blind": {
+        "kind": "hole",
+        "note": "`test_curated_ledger_cost.py`'s change is fixture-only \u2014 `_sitting()` now hides the other minutes-costing desks \u2014 and no assertion in it reaches `reading_front`'s pours, so the file was green on the parent. The defect: a full-mode feature the editor could not cut reached neither the reads nor `news.read_demoted`, so the page kept only a headline and the settlement came back at zero item-owned words.",
+        "witness": [
+          "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_with_no_editor_cut_still_prints_as_a_read",
+          "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_the_room_leaves_out_states_why"
+        ],
+        "witness_red": {
+          "exit": 1,
+          "failed": [
+            "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_with_no_editor_cut_still_prints_as_a_read",
+            "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_the_room_leaves_out_states_why"
+          ],
+          "receipt": "MEMGUARD: child failed: peak 251 MB of cap 3072 MB, 7s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_reads_without_a_cut.py"
+        }
+      }
     },
     {
       "sha": "383adf0e0e908150acedc14fc2b912b9ca5de0fb",

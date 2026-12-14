@@ -126,7 +126,14 @@ Exit contract (the tool's own number, never a child's):
 | 2 | bad usage (argparse). Give `--sample N` with `N` larger than the candidates and it is exit 0, not an error: it replayed them all |
 
 A replay that needs a database needs `TEST_DATABASE_URL` exported (see `backend/AGENTS.md`); without
-it those tests skip and are reported `error: skipped`, never caught or green.
+it those tests skip and are reported `error: skipped`, never caught or green. The same limit reaches
+a test that needs the private corpus — a replay's worktree is a plain `git worktree add`, so the
+gitignored `harness-local/` is absent and the test skips there while being red on a developer's
+tree. Every `missed` entry therefore states a `blind` field: `hole` (the suite should close it, and
+the entry names a witness test with its red run on the fix's parent), `environment` (this harness
+cannot reproduce it, and the entry names what is missing), or `lesson` (the commit's own test was
+already true, so there was nothing to catch). `scripts/corpus_guard.py` holds those rules and
+refuses an entry a later fix over the same code, bringing its own test, may have superseded.
 
 ## Check the change
 

@@ -46,7 +46,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -59,6 +59,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from harness.core import ids, proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+from scripts.corpus_guard import blind_problems, preserved  # noqa: E402 - after ROOT
 
 #: History is bounded by the repository, not the calendar: asking for 12 months answers with the
 #: whole life of the tree, and the report says so instead of quoting a year it does not have.
@@ -489,10 +491,15 @@ def line(one: Replay) -> str:
     )
 
 
-def corpus_entry(one: Replay) -> dict[str, object]:
-    """One defect, with the run that proves it, and the command that re-runs that run."""
+def corpus_entry(one: Replay, blind: Mapping[str, Any] | None = None) -> dict[str, object]:
+    """One defect, with the run that proves it, and the command that re-runs that run.
+
+    `blind` is the judgement a replay cannot derive — whether this miss is a hole, a test this
+    harness cannot run, or a test that was the defect. It is carried from the corpus being written,
+    so a re-measure re-states the runs and never erases why the entry is here.
+    """
     sha = one.candidate.sha
-    return {
+    entry: dict[str, object] = {
         "sha": sha,
         "date": one.candidate.date,
         "defect": PREFIX.sub("", one.candidate.subject).strip(),
@@ -510,10 +517,18 @@ def corpus_entry(one: Replay) -> dict[str, object]:
         "command": f"uv run python scripts/defect_replay.py --sha {sha}"
         + (" --control" if one.control else ""),
     }
+    if blind:
+        entry["blind"] = blind
+    return entry
 
 
 def corpus_document(
-    mined: Mined | None, replays: Sequence[Replay], *, at: str, since: str = SINCE
+    mined: Mined | None,
+    replays: Sequence[Replay],
+    *,
+    at: str,
+    since: str = SINCE,
+    blind: Mapping[str, Any] | None = None,
 ) -> dict[str, object]:
     """The asset: the denominator, the sample's tally, and every replayable defect."""
     tally = Counter(one.verdict for one in replays)
@@ -535,7 +550,11 @@ def corpus_document(
             "replay_seconds": round(sum(one.seconds for one in replays), 2),
             "spawn_seconds": round(sum(one.spawn_seconds for one in replays), 2),
         },
-        "defects": [corpus_entry(one) for one in replays if one.replayable],
+        "defects": [
+            corpus_entry(one, (blind or {}).get(one.candidate.sha))
+            for one in replays
+            if one.replayable
+        ],
     }
 
 
@@ -572,7 +591,7 @@ def corpus_problems(corpus: Path, *, root: Path = ROOT) -> list[str]:
             problems.append(f"{label}: marked missed with exit {evidence.get('exit')}, not 0")
         if not entry.get("tests"):
             problems.append(f"{label}: names no test, so nothing can be re-run")
-    return problems
+    return problems + blind_problems(document, root=root)
 
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -638,7 +657,12 @@ def main(
         if one.verdict == ERROR and one.detail.startswith(("unreplayable", "apply")):
             print(f"          {one.detail}")
 
-    document = corpus_document(mined, replays, at=time.strftime("%Y-%m-%d"))
+    document = corpus_document(
+        mined,
+        replays,
+        at=time.strftime("%Y-%m-%d"),
+        blind=preserved(Path(args.corpus)) if args.corpus else None,
+    )
     if args.json:
         print(json.dumps(document, indent=2))
     if args.corpus:
