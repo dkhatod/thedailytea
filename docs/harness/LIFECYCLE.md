@@ -84,6 +84,18 @@ Where a landing has both a run at its sha and a later one above it, the stronger
 regardless of wall-clock order: a passed run outranks a failed one, and a direct run outranks an
 ancestor.
 
+### What this page printed when the rule arrived (2026-12-14)
+
+Measured, so the next reader can tell drift from design. Before: `0 regressions / 9 covered
+landings = 0%`, all 9 covered by **one pair of unreachable shas** on branch `lane/proof`
+(`e598a72fd…`, `2f7e90833…`, commits titled *"one empty commit, standing for work worth landing"*).
+After six `land_gate.py` runs at the queue3 and queue4 merge commits: `0 regressions / 15 covered
+landings = 0% (covered_by_gate 6 · covered_by_lake 9 · unknown 0 · observed red 1)`, and in a
+scratch clone where `git gc --prune=now` deleted both proof shas the line and the cut
+(`sha256 23916b6b…`, 24 771 B) were **identical** — while the ancestry-only code on the same input
+fell to `NOT MEASURED`. The one `observed red` is `514c5eba6` (harness-audit), whose tree
+introduces a size failure in `scripts/explain_targets.py`; it is reported red and left red.
+
 ## What it cannot see
 
 - **A pruned claim is gone.** The ledger keeps a lane's current claim and prunes at TTL, so a lane
