@@ -10,7 +10,6 @@ rather than inside them because the rule is about the evidence home, not about t
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -18,29 +17,34 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "edition_reel"))
 sys.path.insert(0, str(SCRIPTS.parent / "backend"))
+sys.path.insert(0, str(SCRIPTS.parent))
 
 import engine_ab  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+
+def _git(argv: list[str], env: dict[str, str] | None = None) -> None:
+    """One fixture command against a scratch repository; a nonzero code fails the test here."""
+    ran = proc.run(["git", *argv], env=env)
+    assert ran.code == 0, ran.output
+
+
+#: A scratch repo's commits must not depend on the machine having a git identity configured.
+_IDENTITY = {
+    **os.environ,
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@t",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@t",
+}
 
 
 def _repo(tmp_path: Path) -> Path:
     """A real repository with one commit: `git worktree add` refuses an unborn HEAD."""
     root = tmp_path / "main"
     root.mkdir()
-    subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", "init", "-q", str(root)],  # noqa: S607 - git is on PATH
-        check=True,
-    )
-    subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", "-C", str(root), "commit", "-q", "--allow-empty", "-m", "x"],  # noqa: S607
-        check=True,
-        env={
-            **os.environ,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@t",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@t",
-        },
-    )
+    _git(["init", "-q", str(root)])
+    _git(["-C", str(root), "commit", "-q", "--allow-empty", "-m", "x"], env=_IDENTITY)
     return root
 
 
@@ -53,10 +57,7 @@ def test_the_evidence_dir_defaults_to_the_checkout_the_owner_reads(tmp_path: Pat
     """
     main = _repo(tmp_path)
     linked = tmp_path / "wt"
-    subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", "-C", str(main), "worktree", "add", "-q", "-b", "lane", str(linked)],  # noqa: S607
-        check=True,
-    )
+    _git(["-C", str(main), "worktree", "add", "-q", "-b", "lane", str(linked)])
     found = engine_ab.shared_root(linked)
     assert found.resolve() == main.resolve(), "a worktree with no evidence of its own borrows it"
     assert engine_ab.shared_root(main).resolve() == main.resolve(), "a checkout names itself"
@@ -68,10 +69,7 @@ def test_the_evidence_dir_stays_where_it_already_is(tmp_path: Path) -> None:
     """Once a tree holds the evidence, a run in another worktree must not start a second copy."""
     main = _repo(tmp_path)
     linked = tmp_path / "wt"
-    subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", "-C", str(main), "worktree", "add", "-q", "-b", "lane", str(linked)],  # noqa: S607
-        check=True,
-    )
+    _git(["-C", str(main), "worktree", "add", "-q", "-b", "lane", str(linked)])
     (linked / engine_ab.EVIDENCE).mkdir(parents=True)
     assert engine_ab.shared_root(linked).resolve() == linked.resolve(), "the running worktree wins"
     assert engine_ab.shared_root(main).resolve() == linked.resolve(), (

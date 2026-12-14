@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -46,6 +45,7 @@ REEL = ROOT / "scripts" / "edition_reel"
 sys.path.insert(0, str(REEL))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
 
 import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 from engine_ab_compose import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -73,6 +73,7 @@ from engine_ab_index import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 from engine_ab_page import index_html  # noqa: E402  # pyrefly: ignore[missing-import]
 from engine_ab_space import Space  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 from app.curated.styles import load_style  # noqa: E402
 
@@ -89,15 +90,10 @@ def _worktrees(start: Path) -> list[Path]:
     an owner does not look.
     """
     try:
-        asked = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", "-C", str(start), "worktree", "list", "--porcelain"],  # noqa: S607 - git on PATH
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        asked = proc.run(["git", "-C", str(start), "worktree", "list", "--porcelain"])
     except OSError:
         return []
-    if asked.returncode != 0:
+    if asked.code != 0:
         return []
     return [
         Path(line.removeprefix("worktree "))

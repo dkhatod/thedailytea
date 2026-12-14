@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
@@ -38,6 +37,7 @@ REEL = ROOT / "scripts" / "edition_reel"
 sys.path.insert(0, str(REEL))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
 
 import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 from compose_days import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -48,6 +48,7 @@ from compose_days import (  # noqa: E402  # pyrefly: ignore[missing-import]
     style_sha256,
     write_bundle,
 )
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from pydantic import TypeAdapter  # noqa: E402
 
 from app.curated.contracts.style import Style  # noqa: E402
@@ -372,7 +373,7 @@ def warm_pictures(
         # node is on PATH and the argv is a literal list this caller builds: the same shape
         # `reel.py warm` uses, and no shell.
         node = shutil.which("node") or "node"
-        done = subprocess.run(  # noqa: S603
+        done = proc.run(
             [
                 node,
                 str(REEL / "warm.mjs"),
@@ -383,9 +384,6 @@ def warm_pictures(
                 "--days",
                 ",".join(days),
             ],
-            capture_output=True,
-            text=True,
-            check=False,
         )
         manifest = pictures / "warm-manifest.json"
         stated = json.loads(manifest.read_text()) if manifest.is_file() else {}
@@ -396,7 +394,7 @@ def warm_pictures(
             "failures": stated.get("failures", []),
             "added_kb": round((_cache_bytes(pictures) - before) / 1024, 1),
             "seconds": stated.get("seconds", 0),
-            "exit": done.returncode,
+            "exit": done.code,
             "line": next(
                 (one for one in done.stdout.splitlines() if one.startswith("picture cache:")), ""
             ),
