@@ -454,7 +454,10 @@ def test_the_live_masthead_extent_stands_on_one_line(frame_id: str) -> None:
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 def test_every_type_led_cover_tries_its_display_step() -> None:
-    """Eye review 3: the fit-chosen headline step is not a plain-day luxury."""
+    """Eye review 3: the display step is not a plain-day luxury.
+
+    Since 14 December the *step* is the row's own fit ladder (`TypeSpec.sizes` + `lines`).
+    """
     style = load_style()
     cuts = cuts_for(style)
     seen: set[str] = set()
@@ -470,12 +473,12 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
         allowed = (
             {"cover-lead-type-sections", "cover-lead-type-sections-compact"}
             if layout.name == "sections"
-            else {"cover-lead-type-opening-big", "cover-lead-type-compact"}
+            else {"cover-lead-type", "cover-lead-type-compact"}
         )
         assert groups & allowed, (name, layout.name, sorted(str(x) for x in groups))
         seen.add(layout.name)
-    # Two type-led shapes print a display step, so the fit-chosen headline step is not a
-    # plain-day luxury: the sections cover carries it, and the type-only cover does too
-    # (fullstory-16's opening step). The old pin named only the sections day because the
-    # day it came from was the only type-led one in the corpus then.
+    # Two type-led shapes print a display step, so it is not a plain-day luxury: the sections
+    # cover carries it and the type-only cover does too (fullstory-16's opening step). The old
+    # pin named only the sections day because the day it came from was the only type-led one
+    # in the corpus then.
     assert seen == {"sections", "type-only"}

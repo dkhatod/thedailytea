@@ -704,6 +704,10 @@
    "says": "Layout {name} from the {family} family matched the day's {match} rule.",
    "control": "The layout cannot draw this day."
   },
+  "layout.cover.type_led": {
+   "says": "The front is set in type: the lead at {step} px, {bands} band of air ({band_px} px deep), and the standfirst is {deck}.",
+   "control": "Whether the lead's picture can be served."
+  },
   "layout.judge_comparison": {
    "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
    "control": "The runner-up won or the key tied."

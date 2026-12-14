@@ -6,9 +6,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1140 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1319 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2459 either way.
+- **1144 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1322 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2466 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -249,16 +249,16 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 207 | 207 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 196 | 9 |
+| `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 208 | 207 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 198 | 9 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 192 | 32 |
-| `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 191 | 307 |
-| `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 112 | 235 |
-| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 89 | 346 |
-| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 81 | 45 |
-| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 78 | 77 |
-| `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 65 | 3 |
-| `Part` | `backend/app/curated/flow/blocks.py::Part` | One measured part of a block, where it sits in the block, and the space above it. | 63 | 102 |
+| `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 192 | 307 |
+| `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 113 | 235 |
+| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 91 | 346 |
+| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 82 | 45 |
+| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 81 | 77 |
+| `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 67 | 3 |
+| `Part` | `backend/app/curated/flow/blocks.py::Part` | One measured part of a block, where it sits in the block, and the space above it. | 65 | 102 |
 | `of` | `backend/app/curated/contracts/picture_facts.py::of` | The one accessor every caller uses; a picture has no second fact record. | 61 | 3 |
 | `CuratedModel` | `backend/app/curated/contracts/common.py::CuratedModel` | The base of every contract model: frozen, no extras, no coercion. | 53 | 4 |
 | `BlockContext` | `backend/app/curated/flow/blocks.py::BlockContext` | What a block may print: the words, the item, and the rows a list part holds. | 46 | 51 |
@@ -271,13 +271,13 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Feature` | `backend/app/curated/contracts/editorial.py::Feature` | An item the edition gives room to, with at least one reason. | 28 | 39 |
 | `Picture` | `backend/app/curated/contracts/blocks.py::Picture` | A picture's identity and the one fact record measured from its own pixels. | 27 | 174 |
 | `RuleRow` | `backend/app/curated/critic/rules/base.py::RuleRow` | One finding: which rule, which page, and why — as a structured reason. | 27 | 25 |
+| `height_of` | `backend/app/curated/flow/block_layout.py::height_of` | A block's height: the deepest bottom any of its parts reaches. | 27 | 3 |
 | `make_plan` | `backend/app/curated/editor/plan.py::make_plan` | One cut of one day: the features, the order, the pairings and the rundown. | 27 | 165 |
-| `height_of` | `backend/app/curated/flow/block_layout.py::height_of` | A block's height: the deepest bottom any of its parts reaches. | 26 | 3 |
 | `sized` | `backend/app/curated/facts/pictures.py::sized` | One picture from its payload, stated at the size the source or its URL gives. | 24 | 170 |
 | `style_document` | `backend/app/curated/styles/__init__.py::style_document` | The named style as plain data, for a caller that breaks one field. | 23 | 8 |
+| `DeskPlan` | `backend/app/curated/contracts/editorial.py::DeskPlan` | A desk's ordered ownership and references into the global plan. | 22 | 26 |
 | `FormDirection` | `backend/app/curated/contracts/form_grammar.py::FormDirection` | One selected route's five decisions, with one reason per decision. | 22 | 16 |
 | `real_day_plans` | `backend/app/curated/dev/review.py::real_day_plans` | Every captured day and version, read once; each pool is an immutable tuple. | 22 | 14 |
-| `DeskPlan` | `backend/app/curated/contracts/editorial.py::DeskPlan` | A desk's ordered ownership and references into the global plan. | 21 | 26 |
 | `Keyed` | `backend/app/curated/flow/keyed.py::Keyed` | Words the paper prints, and the ledger numbers those words state. | 21 | 11 |
 | `Ledger` | `backend/app/curated/contracts/editorial.py::Ledger` | The single keyed source of every number the edition prints. | 21 | 119 |
 | `Primitive` | `backend/app/curated/contracts/block_language.py::Primitive` | One part of a block. | 21 | 345 |
@@ -300,6 +300,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `RouteSelection` | `backend/app/curated/contracts/form_route.py::RouteSelection` | The route and rung the editor chose, with the reasons for both decisions. | 13 | 44 |
 | `_text` | `backend/app/curated/flow/form_primitives.py::_text` | — | 13 | 44 |
 | `body_items` | `backend/app/curated/flow/pieces.py::body_items` | The item's body as column items: lines, headings and quotes, measured (§7.3). | 13 | 190 |
+| `one_day_edition` | `backend/app/curated/dev/review.py::one_day_edition` | Load exactly the named day; a probe of one day never composes the other days. | 13 | 5 |
 | `resolve_fact` | `backend/app/curated/contracts/form_route.py::resolve_fact` | Resolve one allowlisted path against typed facts, never against a payload. | 13 | 29 |
 | `BodyCut` | `backend/app/curated/contracts/body_cut.py::BodyCut` | The editor's decision for one reading article, in source block order. | 12 | 53 |
 | `Built` | `backend/app/curated/flow/section_types.py::Built` | The working state while the sections are built: notes, pairings, the notice run. | 12 | 52 |
@@ -307,7 +308,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Draft` | `backend/app/curated/facts/types.py::Draft` | What one source states about one item, before the shared rules apply. | 12 | 50 |
 | `When` | `backend/app/curated/contracts/facts.py::When` | When the item happened: an instant, and what kind of instant it is. | 12 | 15 |
 | `block_item` | `backend/app/curated/flow/pieces.py::block_item` | Render a style block and wrap it as one item the flow may place. | 12 | 62 |
-| `one_day_edition` | `backend/app/curated/dev/review.py::one_day_edition` | Load exactly the named day; a probe of one day never composes the other days. | 12 | 5 |
 | `FitCode` | `backend/app/curated/contracts/common.py::FitCode` | One move the composer made to close a short page. | 11 | 10 |
 | `Box` | `backend/app/curated/critic/geometry.py::Box` | A rectangle in page coordinates, and the primitive it came from, if any. | 10 | 23 |
 | `CutRule` | `backend/app/curated/contracts/body_cut.py::CutRule` | The style's cut values. | 10 | 88 |
@@ -345,7 +345,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `PictureCropRules` | `backend/app/curated/contracts/picture_crop_rules.py::PictureCropRules` | The numbers the crop law trusts a subject by, and the measurement each came from. | 7 | 26 |
 | `ask` | `backend/app/curated/contracts/shots.py::ask` | Pick the best preferred shot that holds the ask; state every refusal (ADR-0121 §3-4). | 7 | 86 |
 | `can_dominate` | `backend/app/curated/contracts/facts.py::can_dominate` | Whether this picture can hold half a page as a spread's dominant photograph. | 7 | 24 |
-| `cover_page` | `backend/app/curated/flow/furniture/cover.py::cover_page` | The cover: the lead once, every other feature with its page, and the minutes (§5). | 7 | 296 |
+| `cover_page` | `backend/app/curated/flow/furniture/cover.py::cover_page` | The cover: the lead once, every other feature with its page, and the minutes (§5). | 7 | 362 |
 | `floor_quarter` | `backend/app/curated/contracts/minutes.py::floor_quarter` | The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost. | 7 | 5 |
 | `gap` | `backend/app/curated/flow/pieces.py::gap` | Space between two items. | 7 | 3 |
 | `inset` | `backend/app/curated/flow/furniture/head.py::inset` | The page's content box for its role: a body page, or a page that prints no head. | 7 | 16 |
@@ -419,6 +419,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `prose` | `backend/app/curated/facts/clean.py::prose` | One source text as the paper may print it: entities decoded, then made readable. | 5 | 7 |
 | `rhythm` | `backend/app/curated/critic/rhythm.py::rhythm` | Measure every spread of one edition. | 5 | 13 |
 | `source_display_name` | `backend/app/curated/contracts/facts.py::source_display_name` | The display name a printed source line may use. | 5 | 11 |
+| `stack` | `backend/app/curated/flow/furniture/page.py::stack` | The blocks one under another, each starting where the one before it ended. | 5 | 8 |
 | `BeatPool` | `backend/app/curated/flow/beat/pool.py::BeatPool` | One rendition's stills. | 4 | 51 |
 | `BoardEntry` | `backend/app/curated/contracts/board.py::BoardEntry` | One item as a board sees it: what its picture holds, and what its words cost. | 4 | 46 |
 | `BodyBlock` | `backend/app/curated/contracts/blocks.py::BodyBlock` | One block of a source's body, in the source's order. | 4 | 51 |
@@ -434,6 +435,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `FormIds` | `backend/app/curated/contracts/form_route.py::FormIds` | Typed form-token ids to their stated values, keyed by id. | 4 | 13 |
 | `FormRoute` | `backend/app/curated/contracts/form_route.py::FormRoute` | One style-owned route from a shape and typed facts to a form. | 4 | 31 |
 | `Frame` | `backend/app/curated/flow/beat/forms.py::Frame` | — | 4 | 10 |
+| `LedgerNumber` | `backend/app/curated/contracts/minutes.py::LedgerNumber` | One printed number and the key that authorises it (ADR amendment 10 §1). | 4 | 19 |
 | `Metric` | `backend/app/curated/contracts/shapes.py::Metric` | One value a source states and the date it held (ADR-0097 Data). | 4 | 19 |
 | `Note` | `backend/app/curated/flow/leadhead.py::Note` | One reason, as the paper prints it: its number, its sentence, and its control. | 4 | 7 |
 | `PictureQuietRegion` | `backend/app/curated/contracts/picture_facts.py::PictureQuietRegion` | The largest quiet rectangle: where type can stand, measured. | 4 | 19 |
@@ -484,7 +486,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `seed_decision` | `backend/app/curated/editor/route.py::seed_decision` | The edition's incumbent form: a seed of a desk that can draw this paper. | 4 | 32 |
 | `shape_of` | `backend/app/curated/contracts/picture_facts.py::shape_of` | The one shape verdict, computed from a capacity when no shape was stated. | 4 | 31 |
 | `spreads_of` | `backend/app/curated/critic/rhythm.py::spreads_of` | The measured spreads, in page order. | 4 | 3 |
-| `stack` | `backend/app/curated/flow/furniture/page.py::stack` | The blocks one under another, each starting where the one before it ended. | 4 | 8 |
 | `state_breaks` | `backend/app/curated/contracts/breaks.py::state_breaks` | Every legal break in a body, in body order, each with its score and reasons. | 4 | 43 |
 | `summary_of` | `backend/app/curated/facts/body_summary.py::summary_of` | `payload.summary` as a string: the source's own card copy, or nothing. | 4 | 4 |
 | `title_key` | `backend/app/curated/contracts/titles.py::title_key` | The form of `title` that two spellings of one story share. | 4 | 16 |
@@ -510,7 +511,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Ingredient` | `backend/app/curated/contracts/shapes.py::Ingredient` | One item of a stated ingredient panel, with its amount when the source states one. | 3 | 5 |
 | `Inputs` | `backend/app/curated/contracts/editorial.py::Inputs` | Everything the reader and the pool contributed, so an edition can be re-cut. | 3 | 9 |
 | `Judge` | `backend/app/curated/critic/checks.py::Judge` | The one judge, with the style's axes bound: rank plus its check findings. | 3 | 54 |
-| `LedgerNumber` | `backend/app/curated/contracts/minutes.py::LedgerNumber` | One printed number and the key that authorises it (ADR amendment 10 §1). | 3 | 19 |
 | `Loudness` | `backend/app/curated/contracts/score.py::Loudness` | One reading of one block: a desk index before the pour, or a page after it. | 3 | 7 |
 | `MainOpener` | `backend/app/curated/contracts/main_opener.py::MainOpener` | One opener row: when it applies, and the geometry it prints. | 3 | 31 |
 | `Makes` | `backend/app/curated/contracts/shapes.py::Makes` | What a method makes: a stated count and its unit (the ADR's `makes`). | 3 | 5 |
@@ -621,6 +621,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `selected_recipe` | `backend/app/curated/flow/form_compose.py::selected_recipe` | The selected route's recipe, or one a judge trial draws, when its rules hold. | 3 | 39 |
 | `signature` | `backend/app/curated/critic/variety.py::signature` | State the five facts of one page plan. | 3 | 11 |
 | `stated_at` | `backend/app/curated/flow/picture_width.py::stated_at` | The same picture restated at one rendition: its file, its pixels and its content box. | 3 | 30 |
+| `stem` | `backend/app/curated/contracts/absence.py::stem` | The identity of one photograph across the widths its host serves it at (`renditions`). | 3 | 3 |
 | `story_exhibit` | `backend/app/curated/flow/exhibit.py::story_exhibit` | The story's plate, when it has `frames` undrawn distinct pictures; else None. | 3 | 18 |
 | `survives` | `backend/app/curated/flow/stills.py::survives` | Whether a cell's shape keeps the picture's envelope: its own aspect, within tolerance. | 3 | 10 |
 | `text_run` | `backend/app/curated/editor/direction.py::text_run` | The longest run of consecutive printed full articles in reading order, or None. | 3 | 38 |
@@ -697,6 +698,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_place` | `backend/app/curated/flow/branch_layout.py::_place` | Lay a run of primitives out at (x, y): its parts, and the height it advances. | 2 | 90 |
 | `_placed` | `backend/app/curated/dev/review.py::_placed` | Every item id the plan accounts for. | 2 | 6 |
 | `_pool` | `backend/app/curated/flow/more_entries.py::_pool` | The plan's own reading order, without the critic's rules or a new contract field. | 2 | 14 |
+| `_sentences` | `backend/app/curated/flow/row.py::_sentences` | The text's sentences, each with its own mark and its trailing space. | 2 | 11 |
 | `_text_colour` | `backend/app/curated/critic/contrast.py::_text_colour` | The colour a tone draws on this ground, or `None` for a slot the palette lacks. | 2 | 18 |
 | `accent_pages` | `backend/app/curated/flow/page_accent.py::accent_pages` | Every page that prints an article takes that article's accent; the rest keep theirs. | 2 | 41 |
 | `accent_words` | `backend/app/curated/flow/page_accent.py::accent_words` | A page's accent as the colophon states it: its colour word, and how it was found. | 2 | 17 |
@@ -775,6 +777,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `furnish_run` | `backend/app/curated/flow/furniture/head.py::furnish_run` | The pages' heads and folios, in order: a page with no name of its own carries the last. | 2 | 32 |
 | `gates` | `backend/app/curated/flow/beat/gates.py::gates` | Run the chain in the law's order; the first refusal is the answer. | 2 | 7 |
 | `geometry_for` | `backend/app/curated/flow/beat/forms.py::geometry_for` | The geometry a form id draws with, or `None` when no geometry has landed. | 2 | 3 |
+| `glue_px` | `backend/app/curated/flow/furniture/cover_air.py::glue_px` | The step a type front holds between two of its blocks: the style's own stated spacing. | 2 | 9 |
 | `group_of` | `backend/app/curated/critic/reading.py::group_of` | A primitive's group, without its key: `rundown:read` is a rundown row. | 2 | 3 |
 | `group_stories` | `backend/app/curated/editor/stories.py::group_stories` | Every item in one story, with singletons kept as one-member stories. | 2 | 49 |
 | `head_pages` | `backend/app/curated/flow/head_split.py::head_pages` | Yield measured slices and their heights, keeping each part in its original order. | 2 | 68 |
@@ -819,10 +822,12 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `offer_plate` | `backend/app/curated/flow/immersive_plate.py::offer_plate` | Replace one selected body image with its measured full-width alternative. | 2 | 90 |
 | `offers_of` | `backend/app/curated/flow/desk_compositions.py::offers_of` | The material one desk offers tonight, in the desk's own order. | 2 | 5 |
 | `once` | `backend/app/curated/facts/once.py::once` | The answer `compute` gives for `item` under `key`, computed at most once. | 2 | 19 |
+| `one_band` | `backend/app/curated/flow/furniture/cover_air.py::one_band` | A type front breathes once: one band after the masthead, then its blocks glued. | 2 | 35 |
 | `outer_edges` | `backend/app/curated/flow/write.py::outer_edges` | The trim edges column `number` (1-based) of `count` stands against. | 2 | 10 |
 | `own_end` | `backend/app/curated/flow/pour_membership.py::own_end` | Where the run of items that belong to the page's own piece ends (§13). | 2 | 20 |
 | `own_picture_reason` | `backend/app/curated/flow/page_offers.py::own_picture_reason` | The article's own picture took the page end: the size it earned and the air it saved. | 2 | 15 |
 | `pacing_of` | `backend/app/curated/critic/rhythm.py::pacing_of` | The pacing series: the dominant block's area share, one number per spread. | 2 | 3 |
+| `page_holes` | `backend/app/curated/flow/page_end_hole.py::page_holes` | Every page the band ladder may be offered, with the depth its ink reaches. | 2 | 24 |
 | `pairings` | `backend/app/curated/editor/order.py::pairings` | One pairing per feature at most, from the items the edition did not feature. | 2 | 29 |
 | `palette` | `backend/app/curated/contracts/palette.py::palette` | The colours the edition prints in, resolved ONCE from the reader's Look (§2.10). | 2 | 35 |
 | `palette_for_look` | `backend/app/curated/contracts/palette.py::palette_for_look` | The colours one named Look prints in; a page may name its own department. | 2 | 27 |
@@ -886,7 +891,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `stated_instant` | `backend/app/curated/contracts/form_route.py::stated_instant` | The instant a group fact states, on the clock the source states. | 2 | 12 |
 | `stated_minutes` | `backend/app/curated/facts/words.py::stated_minutes` | A length the source states in seconds, in whole minutes, rounded up. | 2 | 5 |
 | `stated_rooms` | `backend/app/curated/editor/desks.py::stated_rooms` | The rooms a reader opens by naming a desk for a source: one `usual` room per stated desk. | 2 | 7 |
-| `stem` | `backend/app/curated/contracts/absence.py::stem` | The identity of one photograph across the widths its host serves it at (`renditions`). | 2 | 3 |
 | `still_of` | `backend/app/curated/flow/stills.py::still_of` | The one reading of a picture's facts: pixels, sharpness, subject and its trust. | 2 | 31 |
 | `story_head` | `backend/app/curated/flow/exhibit.py::story_head` | The story's head: its single headline, deck and byline, then the plate under them. | 2 | 99 |
 | `strip_citations` | `backend/app/curated/facts/body_text.py::strip_citations` | The prose without numeric reference marks or welded footnote digits. | 2 | 4 |

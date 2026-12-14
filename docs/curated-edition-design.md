@@ -514,6 +514,23 @@ every pick is a numbered row, and exactly one desk line prints. A frame that can
 display block and the desk line together demotes the lead to row weight and states
 `fit.cover_lead_cut`, rather than buying display type with the end line.
 
+**A type-led front is a front, not what is left of one.** When the lead's picture cannot be served,
+or the lead has none, the cover takes its type front, and that front obeys the same hierarchy the
+pictured one does. The title is set in the display role the pictured cover uses
+(`cover-lead-title`), and the role's own fit ladder — `sizes` and `lines` in `tokens.json`, style
+data — keeps the largest step the measure and the line cap allow, and `cover_step.py` then keeps the
+largest rung whose page still stands with the lead's own words under it. So the same words print at
+the same size whether or not a photograph arrived, and a page too short for both prints the story
+with less air rather than the air with no story. The front breathes once: one band between the
+masthead and the lead block, everything under it glued at the style's spacing, the closing
+furniture on the foot. It prints a standfirst: the lead's stated deck, else its own whole
+paragraphs and then whole sentences of the one that would not fit, as many as the room holds —
+ADR-0121's negotiation, not a character budget. It states
+`layout.cover.type_led {family, step, bands, deck}` so the colophon names the design it printed.
+*Check:* `backend/tests/test_curated_cover_hierarchy.py` — the pictured and the text-led front set
+the same lead at the same step, a text front leaves exactly one band, and page one prints something
+under the headline. Amendment: [ADR-0115 amendment 01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md).
+
 ### 12.3 Type
 
 One text face and one display face. The display face is of normal width and has numerals

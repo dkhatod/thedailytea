@@ -154,6 +154,15 @@ refused `stories_taken` because p28 took that desk's one pool (GAP-78). No page'
 keeps 18 px of slack before and after — the D224 property). A quote is not a continuation: p28's story
 is quoted on p30's breather page and its run still ended on p28.
 
+**Proposed — a type front sets the display step (14 December 2026).** A cover that drops a lead
+picture takes its type front, and that front sets the lead in the same display role the pictured
+cover uses: the role's own fit ladder (`TypeSpec.sizes` with its line cap) keeps the largest step
+the measure allows, instead of a map of alternate blocks each carrying one hard-coded size. The front
+breathes once and prints the lead's own words under the headline. Measured on `2026-12-01`: 40 px →
+64 px, eleven air bands → one, and a bare headline → 6 lines of the lead's own words. [ADR-0115 amendment
+01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md) records the debate; the pictured
+cover is part-for-part unchanged. Awaiting the manager's acceptance.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

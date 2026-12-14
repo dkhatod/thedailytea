@@ -123,9 +123,11 @@ def test_a_lead_whose_file_the_run_cannot_serve_prints_type_not_a_box(
 ) -> None:
     """The cover loses its 646 x 363 frame and re-negotiates the page, leaving no hole.
 
-    The box the owner saw is gone (no frame on page one), the cover is a different front (its
-    lead is set in another step, not the picture-led one), and the height the frame gave back is
-    not left as slack at the foot: a page that keeps the hole it freed is the defect.
+    The box the owner saw is gone (no frame on page one) and the height the frame gave back is
+    not left as slack at the foot: a page that keeps the hole it freed is the defect. The lead's
+    *step* is the pictured front's step since the lane of 14 December: a refused still is not a
+    smaller still, so the type front sets the same words at the same size and spends the room the
+    frame gave back on the lead's own words and one band of air, not on eleven.
     """
     assert [(w, h) for w, h, n in _boxes(pictured) if n == 1] == [LEAD_BOX], (
         "the box this test removes is the one the owner saw (646 x 363 px on page 1)"
@@ -134,8 +136,8 @@ def test_a_lead_whose_file_the_run_cannot_serve_prints_type_not_a_box(
         "a picture the run cannot serve still prints a frame on the cover"
     )
     before, after = _cover_title(pictured), _cover_title(unpictured)
-    assert (after.cut, after.size_px) != (before.cut, before.size_px), (
-        "the cover kept the picture-led front's own type step"
+    assert (after.cut, after.size_px) == (before.cut, before.size_px), (
+        "a refused still is not a smaller still: the text front demoted the lead's own step"
     )
     assert unpictured.pages[0].slack_px < LEAD_BOX[1], (
         f"page one kept {unpictured.pages[0].slack_px} px of slack: the frame became a hole"
