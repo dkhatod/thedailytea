@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from .reports_sql import REPORTS, ReportSpec
+from .reports_sql._shared import DEFAULT_LIMITS, EMPTY_NOTES
 
 __all__ = ["REPORTS", "ReportSpec", "has_breach", "list_reports", "run_report", "run_sql"]
 
@@ -47,20 +48,6 @@ MAX_ROWS = 200
 DEFAULT_LIMIT = 50
 DEFAULT_RUNS_WINDOW = 20
 DEFAULT_THRESHOLD_MS = 240_000
-
-_DEFAULT_LIMITS: dict[str, int] = {
-    "slow": 50,
-    "desk-debt": 200,
-    "file-budget": 20,
-    "hermeticity": 50,
-}
-
-_EMPTY_NOTES: dict[str, str] = {
-    "cache-hit": "No cache-stage spans recorded yet — cache telemetry is absent, "
-    "not a zero hit rate.",
-    "order-dependent": "No order-dependent candidates. This comparison needs "
-    "alone/single-stage runs in the lake; without them it cannot be made.",
-}
 
 _NO_LAKE = "no lake data yet"
 
@@ -161,7 +148,7 @@ def _as_int(value: Any, default: int) -> int:
 
 def _coerce_params(name: str, params: dict | None) -> dict[str, int]:
     raw = params or {}
-    limit = _as_int(raw.get("limit"), _DEFAULT_LIMITS.get(name, DEFAULT_LIMIT))
+    limit = _as_int(raw.get("limit"), DEFAULT_LIMITS.get(name, DEFAULT_LIMIT))
     window = _as_int(raw.get("runs_window"), DEFAULT_RUNS_WINDOW)
     threshold = _as_int(raw.get("threshold_ms"), DEFAULT_THRESHOLD_MS)
     return {
@@ -300,7 +287,7 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
             spec.description,
             headers,
             rows,
-            empty_note=_EMPTY_NOTES.get(name),
+            empty_note=EMPTY_NOTES.get(name),
             report_name=name,
         )
     except Exception as exc:  # missing tables, unavailable lake, bad conn

@@ -222,7 +222,7 @@ def test_blind_spots_empty_when_every_module_has_a_test(tmp_path: Path) -> None:
     finally:
         conn.close()
     assert "0 rows matched" in md
-    assert "no test covers" in md
+    assert reports.EMPTY_NOTES["blind-spots"] in md, "the empty page says what empty means"
 
 
 def test_owners_derives_the_map_from_the_app_passed_in() -> None:

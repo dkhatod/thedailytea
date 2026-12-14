@@ -1,44 +1,46 @@
-"""Error-budget and desk-debt specs (split from core at the size budget)."""
+"""The two budget reports: a suite SLO burn, and the same window by desk.
+
+Both read the same window, and that window is the point: **complete runs only**
+(the shared ``_shared.COMPLETE_RUNS`` floor — at least one decided result, at
+least 80% decided, at least 25% of the largest run in the lake). A truncated,
+aborted or tiny probe run is a measurement artifact, and pooling one as a full
+window member manufactures or masks drift. The size floor is relative, not
+absolute, so a uniformly small lake still qualifies.
+
+- ``error-budget`` — three metrics against SQL-constant budgets, so the report
+  is one page a skimmer can act on: ``flake_rate`` = nodeids with both a pass
+  and a fail / tested nodeids (budget 2%: more than one flaky test in 50
+  exercised nodeids is chronic noise); ``failure_rate`` = failed / decided
+  results, pass+fail only, unknowns excluded (budget 5%: red on more than one
+  in 20 is burning); ``duration_drift`` = p95 total_ms against the prior window
+  (budget +20%: the regressions lift the tail). ``BREACH`` when observed
+  exceeds budget; fewer than 3 runs in the window, or no prior p95, reads
+  ``insufficient history`` with no percentage, never a fake number.
+  ``reports.py``'s param whitelist (limit/runs_window/threshold_ms) carries no
+  budget knob: a budget is a reviewed edit to this file, not a per-run option.
+- ``desk-debt`` — the same window grouped by desk, clean desks last so zero
+  debt stays visible. Desk heuristic: ``test_curated_<topic>_*.py`` is
+  ``curated/<topic>``; any other ``test_<desk>_*.py`` (in any directory) is
+  ``<desk>``; every other file's desk is its basename. A desk failing only in
+  truncated or tiny probe runs is absent, by the same floor.
+
+Both are read-only. An empty result and ``insufficient history`` are different
+answers and both mean "not measured", never "clean".
+"""
 
 from __future__ import annotations
 
+from ._shared import COMPLETE_RUNS
 from ._spec import ReportSpec
 
 REPORTS_BUDGET: dict[str, ReportSpec] = {
     "error-budget": ReportSpec(
         "Error budget (suite SLO burn)",
-        "Over the last N runs vs the prior N: flake_rate = nodeids with both pass and "
-        "fail / tested nodeids (budget 2% — >1 flaky in 50 exercised nodeids is "
-        "chronic noise); failure_rate = failed / decided results "
-        "(pass+fail only, unknowns excluded; budget 5% — red on "
-        ">1 in 20 is burning); duration_drift = p95 total_ms vs prior window "
-        "(budget +20%, the regressions lift). Budgets are SQL constants: "
-        "reports.py's param whitelist (limit/runs_window/threshold_ms) has no "
-        "budget knob yet. Windows count only complete runs (>=1 decided result, "
-        ">=80% decided, >=25% of the largest run's size) so truncated/aborted or "
-        "tiny probe runs cannot manufacture drift. "
-        "Verdict BREACH when observed > budget; <3 runs in "
-        "window (or no prior p95) reads 'insufficient history', no percentages.",
-        """
-        WITH run_sizes AS (
-            SELECT run_id, count(*) AS n,
-                   count(*) FILTER (
-                       WHERE lower(coalesce(outcome, '')) IN
-                           ('passed', 'pass', 'failed', 'fail', 'error')
-                   ) AS decided
-            FROM test_results GROUP BY run_id),
-        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
-        complete_runs AS (
-            SELECT r.run_id, r.started_at FROM runs r
-            JOIN run_sizes c USING (run_id)
-            CROSS JOIN lake_max m
-            -- Relative size floor (>=25% of the largest run in the lake):
-            -- tiny probe/handshake runs (1-40 results beside 3.6k-5.3k full
-            -- runs) pooled as full window members manufacture/mask p95
-            -- drift. Relative, not absolute, so uniformly small seeded
-            -- lakes still qualify.
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n),
+        "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate "
+        "and duration_drift, each against its SQL-constant budget. Verdict BREACH, within "
+        "budget or 'insufficient history'.",
+        f"""
+        WITH {COMPLETE_RUNS},
         ranked AS (
             SELECT run_id,
                    row_number() OVER (ORDER BY started_at DESC, run_id DESC) rn
@@ -116,39 +118,16 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         FROM run_counts rc, p95s p
         ORDER BY CASE metric WHEN 'flake_rate' THEN 1 WHEN 'failure_rate' THEN 2 ELSE 3 END
         LIMIT $limit
-        """,
+        """,  # noqa: S608 - in-package SQL fragment, values are bound
         ("metric", "observed_pct", "budget_pct", "verdict", "evidence"),
     ),
     "desk-debt": ReportSpec(
         "Desk debt",
-        "Debt by desk over the last N runs, worst first: failing results, flaky "
-        "nodeids, p95 total_ms, skips. Desk heuristic: test_curated_<topic>_*.py "
-        "is curated/<topic>; other test_<desk>_*.py "
-        "(any directory) is <desk>; every other file's desk is its basename. "
-        "Clean desks are shown too, last, so zero debt stays visible. "
-        "Window counts only complete runs (>=1 decided, >=80% decided, "
-        ">=25% of the largest run's size), like error-budget; a desk failing "
-        "only in truncated or tiny probe runs is absent here.",
-        """
-        WITH run_sizes AS (
-            SELECT run_id, count(*) AS n,
-                   count(*) FILTER (
-                       WHERE lower(coalesce(outcome, '')) IN
-                           ('passed', 'pass', 'failed', 'fail', 'error')
-                   ) AS decided
-            FROM test_results GROUP BY run_id),
-        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
-        complete_runs AS (
-            SELECT r.run_id, r.started_at FROM runs r
-            JOIN run_sizes c USING (run_id)
-            CROSS JOIN lake_max m
-            -- Relative size floor (>=25% of the largest run in the lake):
-            -- tiny probe/handshake runs (1-40 results beside 3.6k-5.3k full
-            -- runs) pooled as full window members manufacture/mask p95
-            -- drift. Relative, not absolute, so uniformly small seeded
-            -- lakes still qualify.
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n),
+        "Debt by desk over the last N complete runs, worst first: failing results, "
+        "flaky nodeids, p95 ms, skips; clean desks last. "
+        "Desk = curated/<topic> or test_<desk>_*.py, else file name.",
+        f"""
+        WITH {COMPLETE_RUNS},
         last_runs AS (SELECT run_id FROM complete_runs ORDER BY started_at DESC LIMIT $runs_window),
         with_file AS (
             SELECT tr.nodeid, lower(tr.outcome) AS outcome,
@@ -181,7 +160,7 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         FROM classified c LEFT JOIN flaky f USING (desk)
         GROUP BY c.desk, f.flaky_nodeids
         ORDER BY failing_results DESC, flaky_nodeids DESC, c.desk ASC LIMIT $limit
-        """,
+        """,  # noqa: S608 - in-package SQL fragment, values are bound
         ("desk", "failing_results", "flaky_nodeids", "p95_ms", "skips", "total_results"),
     ),
 }

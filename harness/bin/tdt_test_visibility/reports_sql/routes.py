@@ -10,9 +10,16 @@ reproduce the join by hand.
   request, queries per row, then the handler module's covered lines, the tests
   that touch it and their failures. Slow or N+1 routes whose module is
   uncovered or thinly tested rank first: that is the route to write a test for.
+  The `risk` cell is a comma-joined list of causes: `slow` (p95 >= 250 ms),
+  `n-plus-one` (> 10 queries per request), `uncovered` (0 covered lines),
+  `thin-tests` (under 2 covering tests), `unmapped` (no `route_owners` row: a
+  renamed or removed route, unknown rather than uncovered) and `no-coverage`
+  (the lake holds no coverage rows at all, so the coverage columns stay blank).
 - `blind-spots` — the reverse view: handler modules with no covering test at
   all, ordered by how many routes they own. A module behind three routes and no
-  test is a bigger blind spot than one behind a single route.
+  test is a bigger blind spot than one behind a single route. "Covered" means
+  any retained coverage row names the module, so retention can bring a module
+  back here by pruning the only run that covered it.
 
 Both are read-only, and both are empty when the API never ran with
 `TDT_PERFORMANCE_DIR` set: an empty table means "not measured", never "fast"
@@ -22,6 +29,7 @@ by a reviewed edit to this file, not a knob — the same rule as `n-plus-one`.
 
 from __future__ import annotations
 
+from ._shared import PAIR_LINES, pairs_sql
 from ._spec import ReportSpec
 
 __all__ = ["REPORTS_ROUTES"]
@@ -29,19 +37,10 @@ __all__ = ["REPORTS_ROUTES"]
 REPORTS_ROUTES: dict[str, ReportSpec] = {
     "route-risk": ReportSpec(
         "Route risk: slow or N+1 routes beside the tests behind them",
-        "Per route template: p95 ms, requests, median queries per request and queries per row "
-        "(the N+1 shape), then the handler module from route_owners — covered lines and tests "
-        "touching it over the retained coverage runs, and that module's failing tests in the "
-        "newest --runs-window runs. The risk codes are comma-joined: slow (p95 >= 250 ms), "
-        "n-plus-one (> 10 queries/request), uncovered (0 covered lines), thin-tests (covered "
-        "by under 2 tests), unmapped (no route_owners row: a renamed or removed route — unknown, "
-        "never 'uncovered'), no-coverage (the lake holds no coverage rows at all: nothing was "
-        "measured, so the coverage columns stay blank). Order: hot (slow or N+1) and blind first, "
-        "then hot, then blind, then the rest. Empty means no product spans in the lake: the API "
-        "never ran with TDT_PERFORMANCE_DIR set, or nothing was ingested — not that the product "
-        "is safe. The thresholds are SQL constants, changed by a reviewed reports_sql edit, not "
-        "a knob.",
-        """
+        "Per route: p95, queries per request and per row, its handler module's covered lines, "
+        "tests touching it and failures. risk names the cause; with no coverage rows it says "
+        "no-coverage, never uncovered.",
+        f"""
         WITH thresholds AS (
             SELECT 250.0 AS slow_p95_ms, 10 AS n_plus_one_queries, 2 AS thin_tests),
         traffic AS (
@@ -51,15 +50,11 @@ REPORTS_ROUTES: dict[str, ReportSpec] = {
                    median(rows_returned) AS rows_per_request
             FROM product_spans
             GROUP BY route, method),
-        pairs AS (
-            SELECT source_file, nodeid, line_ranges[i] AS line_start,
-                   line_ranges[i + 1] AS line_end
-            FROM test_coverage, range(1, len(line_ranges), 2) AS idx(i)
-            WHERE len(line_ranges) >= 2 AND line_ranges[i + 1] >= line_ranges[i]),
+        {pairs_sql("len(line_ranges) >= 2")},
         covered AS (
             SELECT p.source_file, count(DISTINCT g.line) AS covered_lines,
                    count(DISTINCT p.nodeid) AS tests_touching
-            FROM pairs p, generate_series(p.line_start, p.line_end) AS g(line)
+            FROM {PAIR_LINES}
             GROUP BY p.source_file),
         newest_runs AS (
             SELECT run_id,
@@ -122,7 +117,7 @@ REPORTS_ROUTES: dict[str, ReportSpec] = {
                       WHEN source_file IS NULL THEN 4
                       ELSE 5 END,
                  p95_ms DESC, route LIMIT $limit
-        """,
+        """,  # noqa: S608 - in-package SQL fragment, values are bound
         (
             "route",
             "method",
@@ -139,14 +134,9 @@ REPORTS_ROUTES: dict[str, ReportSpec] = {
     ),
     "blind-spots": ReportSpec(
         "Blind spots: handler modules no test covers, by routes owned",
-        "Handler modules owning at least one route (route_owners) with no covering test in any "
-        "retained coverage run, most routes owned first, then worst p95. A module behind three "
-        "routes and no test is a bigger blind spot than one behind a single route; requests and "
-        "worst p95 come from the product spans, so 0 requests means no observed traffic yet, "
-        "not a quiet module. Covered means any retained coverage row names the module, so a lake "
-        "with no coverage at all renders empty rather than blaming every module: 'not collected' "
-        "is not 'untested'. Retention prunes old coverage, so a module covered only by pruned "
-        "runs reappears here.",
+        "Handler modules that own at least one route and that no test covers, most routes "
+        "owned first, then worst p95: a module behind three routes and no test is the bigger "
+        "blind spot.",
         """
         WITH traffic AS (
             SELECT route, method, count(*) AS requests,

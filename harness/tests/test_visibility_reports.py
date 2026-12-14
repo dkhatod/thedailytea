@@ -943,3 +943,109 @@ def test_pre_column_lake_degrades_until_writable_connect(
     finally:
         conn.close()
     assert {"total_us", "skip_reason", "name_fingerprint"} <= columns
+
+
+# --- spec mechanism: a catalogue row, a per-report empty state, one doctrine ---
+
+
+def test_every_description_is_a_catalogue_row() -> None:
+    """`report --list` is an index, not an essay: one scannable line per row.
+
+    The reading guide (thresholds, heuristics, what a column means) belongs in
+    the spec module's docstring; the description is what a reader skims in the
+    catalogue and sees above the table.
+    """
+    over = {
+        name: len(spec.description)
+        for name, spec in reports.REPORTS.items()
+        if len(spec.description) > 200
+    }
+    assert over == {}, "description over the catalogue bound (200 chars)"
+
+
+def test_empty_state_is_one_short_line_per_report() -> None:
+    """A report's absence line is data in `_shared`, beside the report's name.
+
+    Before this, five reports could only explain an empty page in a
+    1,400-character description: the renderer's note table was private.
+    """
+    notes = reports.EMPTY_NOTES
+    assert {
+        "risk-heatmap",
+        "route-risk",
+        "blind-spots",
+        "surface-usage",
+        "release-ledger",
+        "defect-density",
+    } <= set(notes)
+    for name, note in notes.items():
+        assert name in reports.REPORTS, f"{name}: an absence line for no report is dead data"
+        assert note == note.strip() and "\n" not in note, f"{name}: one line"
+        assert len(note) <= 160, f"{name}: an empty note is one short line, not a paragraph"
+
+
+def test_rendering_an_empty_page_uses_that_reports_note(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Change the data alone and the empty page changes: the note is the report's."""
+    note = reports.EMPTY_NOTES["blind-spots"]
+    conn = seed_conn(tmp_path / "empty.duckdb")
+    try:
+        before = reports.run_report("blind-spots", conn=conn)
+        monkeypatch.setitem(reports.EMPTY_NOTES, "blind-spots", "DOCTORED absence line")
+        after = reports.run_report("blind-spots", conn=conn)
+    finally:
+        conn.close()
+    assert note in before, "the production note renders on an empty page"
+    assert "DOCTORED absence line" in after
+    assert note not in after
+
+
+def test_default_limit_is_per_report_data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """desk-debt shows 200 rows because its entry says so, not because a table does."""
+    path = tmp_path / "desks.duckdb"
+    conn = seed_conn(path)
+    try:
+        for day, desk in enumerate(("alpha", "beta", "gamma"), start=1):
+            run_id = f"r{day}"
+            insert_run(conn, run_id=run_id, started_at=f"2026-03-{day:02d}T09:00:00", stage="suite")
+            insert_result(conn, run_id=run_id, nodeid=f"test_{desk}_x.py::t", outcome="failed")
+    finally:
+        conn.close()
+    assert reports.DEFAULT_LIMITS["desk-debt"] == 200, "the depth is written down"
+
+    def desks() -> list[str]:
+        checks = duckdb.connect(str(path), read_only=True)
+        try:
+            md = reports.run_report("desk-debt", conn=checks)
+        finally:
+            checks.close()
+        return [
+            _cells(line)[0]
+            for line in md.splitlines()
+            if line.startswith("|") and not line.startswith(("| desk", "| ---"))
+        ]
+
+    assert desks() == ["alpha", "beta", "gamma"]
+    monkeypatch.setitem(reports.DEFAULT_LIMITS, "desk-debt", 1)
+    assert len(desks()) == 1
+
+
+def test_shared_doctrine_has_one_definition() -> None:
+    """A copy of the completeness floor or the pair expansion in a spec is drift.
+
+    Both were copy-pasted before `reports_sql/_shared.py` existed; the next
+    edit to the rule would have missed a copy and silently changed one report's
+    question. The fragments live in one module and the specs interpolate them.
+    """
+    from tdt_test_visibility import reports_sql
+
+    pkg = Path(reports_sql.__file__).parent
+    sources = {path.name: path.read_text(encoding="utf-8") for path in pkg.glob("*.py")}
+    for marker in ("0.25 * m.max_n", "range(1, len(line_ranges), 2)"):
+        holders = sorted(name for name, text in sources.items() if marker in text)
+        assert holders == ["_shared.py"], f"{marker} is defined outside _shared.py"
+    for name in ("error-budget", "desk-debt", "release-ledger", "defect-density"):
+        assert "complete_runs AS" in reports.REPORTS[name].sql_template, name
+    for name in ("route-risk", "risk-heatmap"):
+        assert "pairs AS (" in reports.REPORTS[name].sql_template, name

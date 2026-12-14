@@ -54,18 +54,9 @@ _CLI_SURFACES = (("sql", "sql"), ("affected", "affected"))
 _COLUMNS = ("surface", "name", "expected", "verdict", "invocations", "last_used", "first_used")
 
 _DESCRIPTION = (
-    "Which CLI surfaces were actually invoked, from the report_usage rows cli.py "
-    "appends per executed report/sql/affected/agent-loop route (best-effort, names "
-    "only). invocations counts every recorded row; last_used and first_used are ages "
-    "in days. verdict: 'used' = at least one invocation inside the 90-day window, "
-    "'cold' = never recorded or last recorded before it, 'unknown' = rows exist "
-    "without a timestamp, so they cannot be aged (never a zero). expected=yes marks a "
-    "surface that exists in code; that set is derived from the CLI registries when "
-    "this report is built, so it cannot go stale. 90 days is a SQL constant, changed "
-    "by a reviewed reports_sql edit, not a knob ($runs_window counts runs, not days, "
-    "and is not read here). Order: never recorded first, then undated, then stalest — "
-    "the top of the page is the prune queue, reviewed quarterly. A lake without the "
-    "table (pre-telemetry) reads 'no lake data yet': unknown, not zeros."
+    "Which CLI surfaces were invoked (report_usage rows cli.py appends). expected is derived "
+    "from the registries, never a stale copy; verdict is used, cold or unknown. "
+    "Never-recorded first, then stalest."
 )
 
 _SQL = """

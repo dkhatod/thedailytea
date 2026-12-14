@@ -16,7 +16,8 @@ these two reports answer what a reader feels, not what a suite took:
 There is no "run" in the product, so a window here is a count of *requests
 per route* (`--runs-window`, default 20; widen it — 200+ — before trusting
 p99). Both reports are read-only and empty when the API never ran with the
-setting on: an empty table means "not measured", never "fast".
+setting on: an empty table means "not measured", never "fast". The `n-plus-one`
+thresholds are SQL constants in this file, not knobs.
 """
 
 from __future__ import annotations
@@ -28,11 +29,9 @@ __all__ = ["REPORTS_PRODUCT"]
 REPORTS_PRODUCT: dict[str, ReportSpec] = {
     "product-latency": ReportSpec(
         "Product latency by route (p50/p95/p99, window vs prior)",
-        "Per route template: request count, p50/p95/p99 ms and queries per request over the "
-        "newest N requests, beside the N before them (p95 vs prior p95). Worst p95 first; a "
-        "blank prior column means insufficient history for that route. Empty means no product "
-        "spans in the lake: the API never ran with TDT_PERFORMANCE_DIR set, or nothing was "
-        "ingested — not that the product is fast.",
+        "Per route: requests, p50/p95/p99 ms and queries per request over the newest N "
+        "requests beside the N before (prior p95), worst p95 first; a blank prior column means "
+        "insufficient history.",
         """
         WITH ranked AS (
             SELECT route, method, duration_ms, query_count,
@@ -79,13 +78,9 @@ REPORTS_PRODUCT: dict[str, ReportSpec] = {
     ),
     "n-plus-one": ReportSpec(
         "N+1 queries by route",
-        "Routes averaging more than 10 queries per request over at least 3 requests, worst "
-        "first, with the rows and bytes those queries returned. queries_per_row near 1 means "
-        "one round trip per row: the reader waits for a loop that one query could serve. Empty "
-        "means no route crossed the threshold (or no product spans are in the lake: the API "
-        "never ran with TDT_PERFORMANCE_DIR set); a route seen once is insufficient history "
-        "and is never flagged. The 10-query threshold is a SQL constant, changed by a reviewed "
-        "reports_sql edit, not a knob.",
+        "Routes averaging over 10 queries per request across at least 3 requests, worst first: "
+        "queries_per_row near 1 is the N+1 shape, one round trip per row. A route seen once is "
+        "insufficient history.",
         """
         WITH per_route AS (
             SELECT route, method, count(*) AS requests,

@@ -318,9 +318,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return runs
 
 
-def test_summary_tolerates_skip_reason_key_and_never_echoes_it(
-    tmp_path: Path, home: Path
-) -> None:
+def test_summary_tolerates_skip_reason_key_and_never_echoes_it(tmp_path: Path, home: Path) -> None:
     run_dir = seed_run(tmp_path / "elsewhere", "20260101T100000-bbbb0002")
     built = build_summary(run_dir, cwd=tmp_path, require_published=False)
     dumped = json.dumps(built)

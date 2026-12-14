@@ -153,8 +153,7 @@ REPORTS: dict[str, ReportSpec] = {
     ),
     "cache-hit": ReportSpec(
         "Cache hit/miss",
-        "Cache-stage spans by outcome (hit/miss effectiveness). Empty means no cache "
-        "telemetry in the lake, not zero hits.",
+        "Cache-stage spans by outcome (hit/miss effectiveness).",
         """
         SELECT stage, coalesce(outcome, '<none>') AS outcome, count(*) AS n,
                median(duration_ms) AS median_ms,
@@ -206,9 +205,8 @@ REPORTS: dict[str, ReportSpec] = {
     ),
     "order-dependent": ReportSpec(
         "Order-dependent tests",
-        "Tests failing in suite-stage runs but passing in alone/single-stage runs; "
-        "co-failing tests in those runs are polluter candidates (no per-run sequence "
-        "in schema). Ambient env-diff attribution needs per-test capture not in schema.",
+        "Tests failing in suite runs but passing alone or in a single stage; co-failing tests "
+        "are polluter candidates. An empty lake has no alone/single-stage run to compare.",
         """
         WITH suite_fails AS (
             SELECT DISTINCT tr.nodeid, tr.run_id

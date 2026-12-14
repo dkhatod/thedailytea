@@ -15,16 +15,25 @@ which area got worse?*
   file, with distinct signatures, distinct shas affected and each area's share
   of all failures, so "which area of the product breaks most" has one answer.
 
-Both reuse the error-budget doctrine verbatim (>=1 decided result, >=80%
-decided, >=25% of the largest run in the lake) so truncated or tiny probe runs
-cannot manufacture a rate. Both are read-only, and an empty table means "not
-measured" (no git snapshot to attribute, or no failure in the window), never a
-healthy suite. The loudness weights and the completeness floor are SQL
-constants, changed by a reviewed `reports_sql` edit, not knobs.
+Loudness is 1 pp of flake_rate = 1 pp of failure_rate = 10 % of p95_ms: the
+`delta` column names the one move that mattered most, so a latency change is
+weighed on the same scale as a flake change. Three honest blanks: no earlier
+sha to compare with, a predecessor where nothing moved (`flat`), and a sha
+whose runs never passed the completeness floor (absent from the ledger).
+
+Both reuse the error-budget doctrine verbatim: the completeness floor is
+`_shared.COMPLETE_RUNS` (>=1 decided result, >=80% decided, >=25% of the largest
+run in the lake), written once there because four copies had already started to
+differ, so a truncated or tiny probe run cannot manufacture a rate. Both are
+read-only, and an empty table means "not measured" (no git snapshot to
+attribute, or no failure in the window), never a healthy suite. The loudness
+weights and the completeness floor are SQL constants, changed by a reviewed
+`reports_sql` edit, not knobs.
 """
 
 from __future__ import annotations
 
+from ._shared import COMPLETE_RUNS
 from ._spec import ReportSpec
 
 __all__ = ["REPORTS_QUALITY"]
@@ -32,36 +41,11 @@ __all__ = ["REPORTS_QUALITY"]
 REPORTS_QUALITY: dict[str, ReportSpec] = {
     "release-ledger": ReportSpec(
         "Release quality ledger by sha (was the suite better at A or B?)",
-        "One row per sha the lake has run, newest run first: runs (complete ones only), "
-        "passed/failed results at that sha, flake_rate = nodeids with both pass and fail / "
-        "tested nodeids (%), and p95 total_ms. `delta` names the biggest move against the sha "
-        "the lake saw before it (the row below) and carries both endpoints — "
-        "flake_rate +1.8pp (0.0→1.8), p95_ms -60.0% (100→40) — so a reader can weigh the "
-        "metrics the report cannot; `flat` means a predecessor exists and nothing moved, and a "
-        "blank delta means there is no earlier sha to compare with (insufficient history, never "
-        "invented). Only complete runs count (at least one decided result, >=80% decided, "
-        ">=25% of the largest run in the lake — the error-budget doctrine), so a fast-only sha "
-        "(one that only ever ran a fast stage or a truncated probe) is absent by design instead "
-        "of compared on noise. Runs "
-        "without a git snapshot are not attributable to a commit and never appear: an empty "
-        "table means no run carried a snapshot (or none was complete), not that the suite is "
-        "good. Loudness is 1pp of flake = 1pp of failure = 10% of p95, a SQL constant changed by "
-        "a reviewed reports_sql edit, not a knob.",
-        """
-        WITH run_sizes AS (
-            SELECT run_id, count(*) AS n,
-                   count(*) FILTER (
-                       WHERE lower(coalesce(outcome, '')) IN
-                           ('passed', 'pass', 'failed', 'fail', 'error')
-                   ) AS decided
-            FROM test_results GROUP BY run_id),
-        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
-        complete_runs AS (
-            SELECT r.run_id, r.started_at FROM runs r
-            JOIN run_sizes c USING (run_id)
-            CROSS JOIN lake_max m
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n),
+        "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the "
+        "previous sha; 'flat' if none). Complete runs only (at least one decided result): a "
+        "fast-only sha is absent.",
+        f"""
+        WITH {COMPLETE_RUNS},
         attributed AS (
             SELECT g.sha, g.committed_at, g.subject, cr.run_id, cr.started_at,
                    tr.nodeid, lower(coalesce(tr.outcome, '')) AS outcome,
@@ -157,7 +141,7 @@ REPORTS_QUALITY: dict[str, ReportSpec] = {
                runs, passed, failed, flake_rate, p95_ms, delta
         FROM final
         ORDER BY last_started_at DESC, sha DESC LIMIT $limit
-        """,
+        """,  # noqa: S608 - in-package SQL fragment, values are bound
         (
             "sha",
             "committed_at",
@@ -172,34 +156,11 @@ REPORTS_QUALITY: dict[str, ReportSpec] = {
     ),
     "defect-density": ReportSpec(
         "Defect density by area (which area breaks most?)",
-        "Failures by area over the last N complete runs, worst first: failing results, distinct "
-        "recorded signatures, distinct shas affected and each area's share of all failures in "
-        "the window, so 'which area of the product breaks most' has one answer. Area comes from "
-        "the failing test's file: the top-level directory under backend/tests/, harness/tests/ "
-        "or scripts/tests/ (backend/tests/curated/test_x.py is 'curated'), else the file's own "
-        "basename (backend/tests/test_account.py is 'test_account.py'). The window counts only "
-        "complete runs (at least one decided result, >=80% decided, >=25% of the largest run in "
-        "the lake), like error-budget, so a truncated probe run cannot pad an area; "
-        "shas_affected is "
-        "blank when no run in the window has a git snapshot (never 0, which would read as 'no "
-        "commit affected'), and distinct signatures are the recorded ones only (a row without a "
-        "signature undercounts causes). Empty means no failure in the window, not a healthy "
-        "product.",
-        """
-        WITH run_sizes AS (
-            SELECT run_id, count(*) AS n,
-                   count(*) FILTER (
-                       WHERE lower(coalesce(outcome, '')) IN
-                           ('passed', 'pass', 'failed', 'fail', 'error')
-                   ) AS decided
-            FROM test_results GROUP BY run_id),
-        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
-        complete_runs AS (
-            SELECT r.run_id, r.started_at FROM runs r
-            JOIN run_sizes c USING (run_id)
-            CROSS JOIN lake_max m
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n),
+        "Failures by area over the last N complete runs, worst first: failing results, "
+        "signatures, shas affected, share of failures. Area = the tests/ subdirectory, else "
+        "the file name.",
+        f"""
+        WITH {COMPLETE_RUNS},
         last_runs AS (
             SELECT run_id FROM complete_runs
             ORDER BY started_at DESC, run_id DESC LIMIT $runs_window),
@@ -232,7 +193,7 @@ REPORTS_QUALITY: dict[str, ReportSpec] = {
                round(100.0 * failing_results / sum(failing_results) OVER (), 1) AS share_pct
         FROM per_area
         ORDER BY failing_results DESC, signatures DESC, area LIMIT $limit
-        """,
+        """,  # noqa: S608 - in-package SQL fragment, values are bound
         ("area", "failing_results", "signatures", "shas_affected", "share_pct"),
     ),
 }
