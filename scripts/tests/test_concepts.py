@@ -474,6 +474,36 @@ def test_a_neighbours_staged_file_is_not_this_revisions_ledger(tmp_path, monkeyp
     )
 
 
+def test_a_write_names_the_files_head_does_not_have(tmp_path, monkeypatch, capsys):
+    """A render from HEAD must say what it left out, in one line, with the command that fixes it.
+
+    Measured on 14 Dec: a lane regenerated the ledger in a detached worktree with its patch still
+    untracked, committed the stale render, and met the red after the commit twice in one night.
+    The default stays HEAD (see the staged-file test above); the silence was the defect.
+    """
+    root = repo(tmp_path, monkeypatch, LEDGER)
+    assert concepts.main(["--write"]) == 0
+    assert capsys.readouterr().err == "", "a tree with nothing outstanding has nothing to name"
+
+    stranger = "backend/app/core/new_module.py"
+    (root / stranger).write_text(
+        '"""A module the ledger has not seen."""\n\n\ndef new_thing() -> None:\n    """It."""\n',
+        encoding="utf-8",
+    )
+    assert concepts.main(["--write"]) == 0
+    said = [line for line in capsys.readouterr().err.splitlines() if line.strip()]
+    assert len(said) == 1, f"one line, not a report: {said}"
+    assert stranger in said[0] and "--worktree" in said[0], (
+        "the line names the file and the command that includes it"
+    )
+
+    git(root, "add", stranger)
+    assert concepts.main(["--write"]) == 0
+    assert stranger in capsys.readouterr().err, (
+        "`git add` moves a file into the index, not into HEAD: the note must survive it"
+    )
+
+
 # --- the one-call question ------------------------------------------------------
 
 SEARCH = {

@@ -25,7 +25,8 @@ An index that claims completeness it lacks is worse than none, so:
 - **dynamic imports** — `importlib.import_module`, `getattr(module, name)`, `__import__`,
   `import.meta.glob`, Svelte `{#await import(...)}`;
 - **untracked files** — the file list is the measured tree (`git ls-tree -r HEAD`), so nothing new
-  is visible until it is committed; `make concepts ARGS=--worktree` measures the index instead;
+  is visible until it is committed; `make concepts ARGS=--worktree` measures the index instead, and
+  a run that measures `HEAD` names the files it left out instead of rendering in silence;
 - **plugins** — loaded by path at startup, never imported by name, so they carry no edges;
 - **TypeScript modules** — read for component consumers, never indexed as concepts themselves.
 

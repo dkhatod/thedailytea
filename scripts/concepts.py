@@ -28,8 +28,8 @@ What this index cannot see, and therefore never claims:
   string does not (`~`, tsconfig `paths`, package `exports`);
 * **dynamic imports** — `importlib.import_module`, `getattr(module, name)`, `__import__`, Vite's
   `import.meta.glob`, Svelte `{#await import(...)}`;
-* **untracked files** — the file list is the measured tree (`git ls-tree -r HEAD`), so nothing
-  new is visible until it is committed; `--worktree` measures the index and sees staged files;
+* **untracked files** — nothing new is visible until it is committed; `--worktree` measures the
+  index, and a run that measures `HEAD` names the files it left out;
 * **plugins** — loaded by path at startup, never imported by name, so they have no import edges;
 * **TypeScript modules** — read for a component's consumers, never indexed as concepts themselves.
 
@@ -449,7 +449,8 @@ An index that claims completeness it lacks is worse than none, so:
 - **dynamic imports** — `importlib.import_module`, `getattr(module, name)`, `__import__`,
   `import.meta.glob`, Svelte `{{#await import(...)}}`;
 - **untracked files** — the file list is the measured tree (`git ls-tree -r HEAD`), so nothing new
-  is visible until it is committed; `make concepts ARGS=--worktree` measures the index instead;
+  is visible until it is committed; `make concepts ARGS=--worktree` measures the index instead, and
+  a run that measures `HEAD` names the files it left out instead of rendering in silence;
 - **plugins** — loaded by path at startup, never imported by name, so they carry no edges;
 - **TypeScript modules** — read for component consumers, never indexed as concepts themselves.
 
@@ -679,6 +680,8 @@ def main(argv: list[str] | None = None) -> int:
     # `find` and `families` answer *what is in front of me right now*, so they read the working
     # index; the two modes that decide green or write a tracked file measure the revision.
     tree_source.WORKING_INDEX = options.worktree or bool(options.find or options.families)
+    if note := tree_source.unmeasured_note(ROOT, TEXT_SUFFIXES):
+        print(note, file=sys.stderr)
     if options.find:
         return find(options.find, options.limit)
     if options.families:

@@ -24,7 +24,8 @@ against 0.25 s for the same files read from disk, and a clean tree costs three g
 paired runs on this tree measured 5.6 s and 6.8 s for the same command forty seconds apart.
 
 What this cannot see, and never claims: staged-but-uncommitted files while measuring `HEAD`, a
-submodule's contents, and files whose bytes differ only in mode.
+submodule's contents, and files whose bytes differ only in mode. `unmeasured` is the exception that
+names the first of those instead of hiding it: a render from `HEAD` says what it left out.
 """
 
 from __future__ import annotations
@@ -114,3 +115,44 @@ def texts(root: Path, paths: list[str]) -> dict[str, str]:
 def one(root: Path, rel: str) -> str | None:
     """One file's bytes, or None when the measured tree does not carry it."""
     return texts(root, [rel]).get(rel)
+
+
+def unmeasured(root: Path, suffixes: tuple[str, ...]) -> list[str]:
+    """Paths a render from `HEAD` leaves out: untracked, ignored excluded, added to the index.
+
+    The failure this names, measured on 14 Dec: a lane rendered the concept ledger from `HEAD` in a
+    detached worktree while its own patch was untracked, committed the stale render, and met the red
+    only after the commit -- twice in one night. Measuring the index instead would put a
+    neighbour's half-written file into a committed ledger, so the default stays `HEAD` and the run
+    says what it could not see. A run that measures the index sees those paths already, so it names
+    nothing; `git add` alone is not enough, because the index is not `HEAD` either.
+    """
+    if working_index(root):
+        return []
+    found: set[str] = set()
+    for asked in (
+        ("git", "ls-files", "-z", "--others", "--exclude-standard"),
+        ("git", "diff", "--cached", "--diff-filter=A", "--name-only", "-z"),
+    ):
+        ran = proc.run(asked, cwd=root)
+        if ran.code != 0:
+            continue  # `files` is where a tree git cannot answer is loud; this only names
+        found.update(one for one in ran.stdout.split("\0") if one)
+    return sorted(path for path in found if path.endswith(suffixes))
+
+
+def unmeasured_note(root: Path, suffixes: tuple[str, ...], shown: int = 3) -> str:
+    """One line naming the files a render from `HEAD` leaves out, or "" when it leaves none out.
+
+    Named here rather than in each caller: the sentence is about the tree this module chose, and a
+    caller that measures `HEAD` should not have to remember that it is rendering blind.
+    """
+    left_out = unmeasured(root, suffixes)
+    if not left_out:
+        return ""
+    more = f" +{len(left_out) - shown}" if len(left_out) > shown else ""
+    listed = ", ".join(left_out[:shown]) + more
+    return (
+        f"{len(left_out)} file(s) HEAD does not have ({listed}) — omitted from this render; "
+        "`git add` them, then measure the index (`--worktree`) or commit"
+    )
