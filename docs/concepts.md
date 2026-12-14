@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1147 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1359 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2506 either way.
+- **1157 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1363 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2520 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1241,10 +1241,10 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 8 | 87 |
 | `run_root` | `harness/bin/tdt_test_visibility/home.py::run_root` | Every run dir the observer writes and reads: `HOME_ENV`, else the shared one. | 7 | 6 |
+| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 6 | 39 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 288 |
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 4 | 19 |
-| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 4 | 39 |
 | `regressions` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 4 | 32 |
 | `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
 | `safe_location` | `harness/bin/tdt_test_visibility/summary.py::safe_location` | Reduce any path that may leave cwd to a bare basename. | 4 | 17 |
@@ -1307,11 +1307,21 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 4 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 4 | 16 |
 | `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
+| `append` | `scripts/life_sources.py::append` | Append only what is new, one JSON object per line, and never rewrite an old row. | 3 | 10 |
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
+| `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
+| `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
 | `PageChange` | `scripts/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
 | `Pair` | `scripts/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
+| `Ran` | `scripts/ops_types.py::Ran` | One child: its verdict, its seconds, and the text it printed (kept, never re-read). | 2 | 17 |
 | `Row` | `scripts/report_facts.py::Row` | A fact, its cells, and the one place its rules live. | 2 | 6 |
 | `Space` | `scripts/engine_ab_space.py::Space` | How one page spends its room: the foot it leaves, the air inside, the largest hole. | 2 | 17 |
 | `Verdict` | `scripts/engine_ab_index.py::Verdict` | The claim a run was asked to test, and what the run says about it. | 2 | 5 |
+| `as_utc` | `scripts/life_sources.py::as_utc` | A timestamp as UTC, from an ISO string, an epoch number or a datetime. | 2 | 22 |
 | `clocks` | `scripts/curated_store.py::clocks` | When the store wrote each version; `None` when the store cannot be asked. | 2 | 27 |
+| `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
 | `day_class` | `scripts/engine_ab_index.py::day_class` | Which of the day's two papers an engine composed, in one phrase. | 2 | 3 |
+| `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
+| `read_events` | `scripts/life_sources.py::read_events` | Every row the file holds. | 2 | 15 |
+| `read_flips` | `scripts/life_sources.py::read_flips` | The lake's green->red flips, and the first reds that are not flips (counted, not used). | 2 | 34 |
+| `read_runs` | `scripts/life_sources.py::read_runs` | Gate runs from the lake, with their branch and sha. | 2 | 33 |
