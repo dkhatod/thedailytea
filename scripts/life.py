@@ -191,11 +191,20 @@ def green_rows(
     """
     first: dict[str, dict[str, Any]] = {}
     by_branch = {run.get("branch"): run for run in runs if run.get("green")}
+    # Two lanes that claimed on one branch cannot both own the same passing run: the run happened
+    # on a tree that held whichever of their work it held. The attribution is then a guess about
+    # whose work was in it, so it is `inferred` and quarantined -- a false green shortens a lead
+    # time, which is worse than an honest gap.
+    lanes_per_branch: dict[str, int] = {}
+    for claim in claims:
+        if claim.get("lane") and claim.get("branch"):
+            lanes_per_branch[claim["branch"]] = lanes_per_branch.get(claim["branch"], 0) + 1
     for claim in claims:
         lane, branch = claim.get("lane"), claim.get("branch")
         run = by_branch.get(branch)
         if not lane or run is None:
             continue
+        shared = lanes_per_branch.get(str(branch), 0) > 1
         started = as_utc(run.get("started_at"))
         if lane in first and (first[lane].get("ts") or "") <= iso(started):
             continue
@@ -207,7 +216,7 @@ def green_rows(
             base=run.get("base"),
             run=run.get("run_id"),
             stage=run.get("stage"),
-            evidence="primary",
+            evidence="inferred" if shared else "primary",
         )
     return list(first.values())
 

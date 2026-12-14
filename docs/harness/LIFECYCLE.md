@@ -10,7 +10,7 @@ stayed green**. Both need a lifecycle, so the log holds exactly four event types
 {"type":"lane.claimed","lane":"scorecard","ts":"2026-12-14T20:08:13Z","sha":"3796715a","paths":["…"],"cwd":"…"}
 {"type":"lane.green","lane":"scorecard","ts":"…","sha":"…","base":null,"run":"…","stage":"verify-fast"}
 {"type":"landing.merged","lane":"scorecard","ts":"…","merge_sha":"…","branch":"lane/scorecard","commits":9}
-{"type":"test.regressed","lane":"x","node":"backend/tests/test_a.py::test_b","ts":"…","sha":"…","introduced_by":null}
+{"type":"test.regressed","lane":"x","node":"harness/tests/test_life.py::test_the_four_types_come_from_the_four_sources","ts":"…","sha":"…","introduced_by":null}
 ```
 
 Every row also carries `schema`, `evidence` (`primary`/`inferred`), `backfilled` and `missing[]`.
@@ -23,7 +23,7 @@ An absent field is `null` **and** named in `missing`; nothing is filled in with 
 | `lane.claimed` | the claim ledger, `<git-common-dir>/tea-lanes/*.json` (`make lanes CLAIM=…`) | written at claim time, and the only record of when a lane started |
 | `lane.green` | the lake: the first run on the lane's **branch** whose scoped gate passed | the run wrote it when it happened; the branch, not the worktree path, is what survives |
 | `landing.merged` | `git log --merges`, lane from the `land(lane/x): … — N commits` convention | the merge commit is the landing; the convention is what makes it a *lane's* landing |
-| `test.regressed` | the lake's `passed` → `failed` flip for one `nodeid` | both observations are recorded runs at their own shas |
+| `test.regressed` | the lake's `passed` → `failed` flip for one `nodeid` | the node id is the lake's own, so the row names a real test |
 
 Append-only: a correction is a new row, never an edit. Re-deriving the same sources writes
 nothing, so the printed cut **cannot move on a rerun** — that is what makes a number reproducible:

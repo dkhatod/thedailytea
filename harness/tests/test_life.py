@@ -179,6 +179,29 @@ def test_a_lane_green_is_the_first_passing_scoped_run_on_its_branch() -> None:
     assert [row["run"] for row in rows] == ["early"]
 
 
+def test_two_lanes_on_one_branch_do_not_both_own_the_run() -> None:
+    """A shared branch means the run held whichever work it held: the green is inferred."""
+    claims = [
+        {"lane": "a", "started": "2026-12-14T10:00:00", "branch": "feat/shared"},
+        {"lane": "b", "started": "2026-12-14T10:05:00", "branch": "feat/shared"},
+    ]
+    runs = [
+        {
+            "run_id": "r",
+            "branch": "feat/shared",
+            "started_at": moment(ago_hours=1),
+            "stage": "verify-shard",
+            "sha": "2" * 8,
+            "green": True,
+        }
+    ]
+
+    rows = life.green_rows(claims, runs)
+
+    assert [row["evidence"] for row in rows] == ["inferred", "inferred"]
+    assert all(row["backfilled"] for row in rows)
+
+
 def test_a_run_on_another_branch_does_not_mint_a_lane_green() -> None:
     """A worktree's path says nothing, and neither does the lane that happened to be open."""
     claims = [{"lane": "a", "started": "2026-12-14T10:00:00", "branch": "lane/a"}]
