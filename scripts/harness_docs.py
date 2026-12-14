@@ -6,15 +6,18 @@ Owner ruling 14 Dec 2026: the harness standard (`HEAD.md`, the `HOWTO-*`, `WORKL
 back into a copy, or a tracked page starts citing the old path, and two homes drift apart with
 nothing red. Four mechanical checks, each a path with a line number or nothing:
 
-1. **pointers resolve** - every promoted name has exactly one pointer under
-   `harness-local/agent-workflow/` (its root or `briefs/`), that pointer is at most five lines,
-   and the tracked page it names exists.
+1. **pointers resolve** - every promoted name still has a pointer at the path it was moved from,
+   that pointer is at most five lines, and the tracked page it names exists. The path is recorded
+   per name rather than discovered: `briefs/CAPACITY.md` is a lane's commission that shares a name
+   with the promoted capacity page, and two redirects to one rule is the ambiguity this refuses.
 2. **no forks** - the pointer holds no substantive prose, and no tracked page cites the
    `harness-local/` path of *itself*. That citation is how a copied page announces it was copied
    rather than moved. The five-line rule is the anti-fork rule, not a brevity rule.
-3. **live references repointed** - a tracked file under `docs/`, `AGENTS.md`, `harness/` or
-   `scripts/` that still names `harness-local/agent-workflow/<promoted name>` is a finding with
-   its line number (brief `STANDARD.md` sec 5b: a fix, not an exemption).
+3. **live references repointed** - a tracked file under `docs/`, `AGENTS.md`, `harness/`,
+   `scripts/` or the root `conftest.py` that still names
+   `harness-local/agent-workflow/<promoted name>` is a finding with its line number (`STANDARD.md`
+   sec 5b: a fix, not an exemption). Rendered evidence under `harness/report/` is the one carve-out,
+   because its `sources/` lines name the path as it was at the captured `# sha:`.
 4. **the read cut** - the standard's only mechanical length (owner ruling 14 Dec: no byte cap). A
    page read whole stays under 8 KB; a longer one opens with a five-line `**TL;DR:**` before its
    first section, so a reader who stops there knows where to jump. No page fails for being long,
@@ -79,9 +82,9 @@ TLDR_MARKER = "tl;dr"
 #: Tracked trees that ship to a reader, so a citation there is a forwarding address, not a habit.
 #: The root `conftest.py` is here because it is a page a stranger reads, not because it is a root.
 LIVE_ROOTS = ("docs", "AGENTS.md", "conftest.py", "harness", "scripts")
-#: Rendered evidence, not law: a report page is the record of one run, like a receipt. Its `sources/`
-#: lines name the path as it was at the captured `# sha:` - a tree older than this move - and editing
-#: them would forge the record they exist to be. `make report` re-renders the page; nobody edits it.
+#: Rendered evidence, not law: a report page is the record of one run, like a receipt. Its
+#: `sources/` lines name the path as it was at the captured `# sha:` - a tree older than this move -
+#: and editing them would forge the record they exist to be. `make report` re-renders the page.
 GENERATED = ("harness/report/",)
 
 
@@ -116,7 +119,10 @@ def _tracked(root: Path) -> list[str]:
     """Tracked paths, staged files included, relative to `root`."""
     told = proc.run(["git", "ls-files", "--", *LIVE_ROOTS], cwd=root, timeout=GIT_BUDGET_S)
     if not told.ok:
-        raise SystemExit(f"harness-docs: `git ls-files` failed in {root} (exit {told.code}): {str(told.stderr).strip()}")
+        raise SystemExit(
+            f"harness-docs: `git ls-files` failed in {root} (exit {told.code}): "
+            f"{str(told.stderr).strip()}"
+        )
     return [line for line in str(told.stdout).splitlines() if line.strip()]
 
 
@@ -141,7 +147,9 @@ def check_pointers(root: Path) -> list[Finding]:
     for name in PROMOTED:
         page = root / CANONICAL / f"{name}.md"
         if not page.is_file():
-            findings.append(Finding(str(page.relative_to(root)), 1, f"canonical page for {name} is missing"))
+            findings.append(
+                Finding(str(page.relative_to(root)), 1, f"canonical page for {name} is missing")
+            )
             continue
         pointer, trouble = _pointer(root, name)
         findings += trouble
@@ -153,7 +161,12 @@ def check_pointers(root: Path) -> list[Finding]:
         if len(spoke) > POINTER_MAX_LINES:
             over = spoke[POINTER_MAX_LINES][0]
             findings.append(
-                Finding(rel, over, f"pointer is {len(spoke)} lines of prose, not a redirect (max {POINTER_MAX_LINES}): a fork")
+                Finding(
+                    rel,
+                    over,
+                    f"pointer is {len(spoke)} lines of prose, not a redirect "
+                    f"(max {POINTER_MAX_LINES}): a fork",
+                )
             )
         if not any(f"docs/harness/{name}.md" in text for text in lines):
             findings.append(Finding(rel, 1, f"pointer never names docs/harness/{name}.md"))
@@ -162,7 +175,11 @@ def check_pointers(root: Path) -> list[Finding]:
             for number, text in enumerate(_lines(page), 1):
                 if old in text:
                     findings.append(
-                        Finding(str(page.relative_to(root)), number, f"{name}.md cites its old path {old}: copied, not moved")
+                        Finding(
+                            str(page.relative_to(root)),
+                            number,
+                            f"{name}.md cites its old path {old}: copied, not moved",
+                        )
                     )
     return findings
 
@@ -170,7 +187,10 @@ def check_pointers(root: Path) -> list[Finding]:
 def check_live_references(root: Path, tracked: list[str] | None = None) -> list[Finding]:
     """Check 3: nothing that ships still points at an old standard path."""
     findings: list[Finding] = []
-    pointers = {str((root / PRIVATE / sub / f"{name}.md").relative_to(root)) for name, sub in PROMOTED.items()}
+    pointers = {
+        str((root / PRIVATE / sub / f"{name}.md").relative_to(root))
+        for name, sub in PROMOTED.items()
+    }
     for rel in tracked if tracked is not None else _tracked(root):
         if rel in pointers or rel.startswith(GENERATED):
             continue
@@ -182,7 +202,14 @@ def check_live_references(root: Path, tracked: list[str] | None = None) -> list[
                 for sub_text in {sub, "briefs"}:
                     old = old_path(sub_text, name)
                     if old in text:
-                        findings.append(Finding(rel, number, f"live reference to the moved page: {old} -> docs/harness/{name}.md"))
+                        findings.append(
+                            Finding(
+                                rel,
+                                number,
+                                f"live reference to the moved page: {old} -> "
+                                f"docs/harness/{name}.md",
+                            )
+                        )
     return findings
 
 
@@ -193,9 +220,15 @@ def _tldr_block(lines: list[str]) -> tuple[int, int] | None:
     follows it is the page, not the signpost. Counting the whole preamble would have measured a
     23-line introduction and reported it as a bloated summary.
     """
-    first_section = next((number for number, text in enumerate(lines, 1) if text.startswith("## ")), len(lines) + 1)
+    first_section = next(
+        (number for number, text in enumerate(lines, 1) if text.startswith("## ")), len(lines) + 1
+    )
     start = next(
-        (number for number, text in enumerate(lines, 1) if TLDR_MARKER in text.lower() and number < first_section),
+        (
+            number
+            for number, text in enumerate(lines, 1)
+            if TLDR_MARKER in text.lower() and number < first_section
+        ),
         None,
     )
     if start is None:
@@ -221,9 +254,23 @@ def check_read_cut(root: Path) -> tuple[list[Finding], int, int]:
         rel = str(page.relative_to(root))
         block = _tldr_block(_lines(page))
         if block is None:
-            findings.append(Finding(rel, 1, f"{size} B is over the {READ_CUT} B read cut and no `**TL;DR:**` opens the page"))
+            findings.append(
+                Finding(
+                    rel,
+                    1,
+                    f"{size} B is over the {READ_CUT} B read cut and no `**TL;DR:**` "
+                    "opens the page",
+                )
+            )
         elif block[1] > POINTER_MAX_LINES:
-            findings.append(Finding(rel, block[0], f"the TL;DR is {block[1]} lines; five is the cut (it is a signpost, not a summary)"))
+            findings.append(
+                Finding(
+                    rel,
+                    block[0],
+                    f"the TL;DR is {block[1]} lines; five is the cut "
+                    "(it is a signpost, not a summary)",
+                )
+            )
     return findings, len(PROMOTED) - long_pages, long_pages
 
 
@@ -235,9 +282,14 @@ def check(root: Path = ROOT, tracked: list[str] | None = None) -> tuple[list[Fin
     findings += cut_findings
     private_there = (root / PRIVATE).is_dir()
     pointers = (
-        f"{len(PROMOTED)} pointers resolve (<= {POINTER_MAX_LINES} lines)" if private_there else f"0 pointers: no {PRIVATE}/ here, so the redirect half was not measured"
+        f"{len(PROMOTED)} pointers resolve (<= {POINTER_MAX_LINES} lines)"
+        if private_there
+        else f"0 pointers: no {PRIVATE}/ here, so the redirect half was not measured"
     )
-    summary = f"harness-docs: {pointers} · {short} pages under the {READ_CUT} B read cut · {long_pages} over it with a TL;DR"
+    summary = (
+        f"harness-docs: {pointers} · {short} pages under the {READ_CUT} B read cut · "
+        f"{long_pages} over it with a TL;DR"
+    )
     return findings, summary
 
 

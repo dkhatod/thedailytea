@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def load_guard() -> Any:
     """`scripts/harness_docs.py` is a script, not a package module: load it by path."""
-    spec = importlib.util.spec_from_file_location("harness_docs_under_test", ROOT / "scripts" / "harness_docs.py")
+    spec = importlib.util.spec_from_file_location(
+        "harness_docs_under_test", ROOT / "scripts" / "harness_docs.py"
+    )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     # Registered before the body runs: the module resolves its own `Finding` annotation at import.
@@ -74,12 +76,22 @@ def test_a_pointer_that_grows_into_a_copy_is_a_finding_on_the_line(guard: Any, t
     """The rule this whole guard exists for. Five lines redirect; the sixth is the fork."""
     pointer = tree / pointer_rel(guard)
     body = pointer.read_text().splitlines()
-    pointer.write_text("\n".join(body + ["The rule itself: never run an unbounded command."]) + "\n")
-    for extra in ("and cap every loop", "and chunk long scans", "and commit each chunk", "and stop at the budget"):
+    grown = [*body, "The rule itself: never run an unbounded command."]
+    pointer.write_text("\n".join(grown) + "\n")
+    for extra in (
+        "and cap every loop",
+        "and chunk long scans",
+        "and commit each chunk",
+        "and stop at the budget",
+    ):
         with pointer.open("a") as handle:
             handle.write(extra + "\n")
     findings, _summary = guard.check(tree, tracked=[])
-    fork = [one for one in findings if one.path == pointer_rel(guard) and "not a redirect" in one.message]
+    fork = [
+        one
+        for one in findings
+        if one.path == pointer_rel(guard) and "not a redirect" in one.message
+    ]
     assert fork, [str(one) for one in findings]
     assert fork[0].line == 7, f"the first line past the cut is 7, not {fork[0].line}"
 
@@ -93,7 +105,9 @@ def test_a_pointer_naming_no_page_is_a_finding(guard: Any, tree: Path) -> None:
     ]
 
 
-def test_a_missing_canonical_page_is_a_finding_not_a_pointer_question(guard: Any, tree: Path) -> None:
+def test_a_missing_canonical_page_is_a_finding_not_a_pointer_question(
+    guard: Any, tree: Path
+) -> None:
     """The pointer is only half of a move; a redirect to nothing must not pass the pointer check."""
     (tree / "docs" / "harness" / "HEAD.md").unlink()
     findings, _summary = guard.check(tree, tracked=[])
@@ -105,16 +119,16 @@ def test_a_missing_canonical_page_is_a_finding_not_a_pointer_question(guard: Any
 def test_a_canonical_page_citing_its_own_old_path_is_a_finding(guard: Any, tree: Path) -> None:
     """How a copied page announces itself: it still believes it lives in the private tree."""
     page = tree / "docs" / "harness" / "HEAD.md"
-    page.write_text(
-        f"# The standard\n\nSee `{pointer_rel(guard)}` for the longer version.\n"
-    )
+    page.write_text(f"# The standard\n\nSee `{pointer_rel(guard)}` for the longer version.\n")
     findings, _summary = guard.check(tree, tracked=[])
     cited = [one for one in findings if "copied, not moved" in one.message]
     assert cited, [str(one) for one in findings]
     assert cited[0].path == "docs/harness/HEAD.md" and cited[0].line == 3, str(cited[0])
 
 
-def test_a_shipping_file_citing_the_old_path_is_a_finding_with_its_line(guard: Any, tree: Path) -> None:
+def test_a_shipping_file_citing_the_old_path_is_a_finding_with_its_line(
+    guard: Any, tree: Path
+) -> None:
     """A tracked page that ships may not hand a reader a path that only redirects."""
     (tree / "docs").mkdir(exist_ok=True)
     (tree / "docs" / "onboarding.md").write_text(
@@ -132,10 +146,14 @@ def test_the_pointer_itself_is_not_a_live_reference(guard: Any, tree: Path) -> N
     assert [one for one in findings if "live reference" in one.message] == []
 
 
-def test_a_long_page_without_a_tldr_is_a_finding_and_a_long_page_with_one_is_not(guard: Any, tree: Path) -> None:
-    """The only mechanical length: over the read cut, five lines of signpost come before sections."""
+def test_a_long_page_without_a_tldr_is_a_finding(guard: Any, tree: Path) -> None:
+    """The only mechanical length: over the read cut, five lines of signpost come first."""
     page = tree / "docs" / "harness" / "HEAD.md"
-    page.write_text("# The standard\n\n" + ("Filler that says a rule once and means it.\n" * 300) + "## Later\n\nMore.\n")
+    page.write_text(
+        "# The standard\n\n"
+        + ("Filler that says a rule once and means it.\n" * 300)
+        + "## Later\n\nMore.\n"
+    )
     findings, summary = guard.check(tree, tracked=[])
     assert [one for one in findings if "read cut" in one.message], [str(one) for one in findings]
     assert "1 over it with a TL;DR" in summary, summary
@@ -146,7 +164,9 @@ def test_a_long_page_without_a_tldr_is_a_finding_and_a_long_page_with_one_is_not
         + "## Later\n\nMore.\n"
     )
     findings, _summary = guard.check(tree, tracked=[])
-    assert [one for one in findings if "read cut" in one.message] == [], [str(one) for one in findings]
+    assert [one for one in findings if "read cut" in one.message] == [], [
+        str(one) for one in findings
+    ]
 
 
 def test_a_tldr_past_five_lines_is_a_signpost_that_became_a_summary(guard: Any, tree: Path) -> None:
@@ -160,10 +180,14 @@ def test_a_tldr_past_five_lines_is_a_signpost_that_became_a_summary(guard: Any, 
         + "## Later\n\nMore.\n"
     )
     findings, _summary = guard.check(tree, tracked=[])
-    assert [one for one in findings if "the TL;DR is" in one.message], [str(one) for one in findings]
+    assert [one for one in findings if "the TL;DR is" in one.message], [
+        str(one) for one in findings
+    ]
 
 
-def test_the_summary_never_claims_the_pointer_half_was_measured_without_it(guard: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_summary_never_claims_the_pointer_half_was_measured_without_it(
+    guard: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A clone has no private tree. Say so on the line that a reader quotes as the green."""
     monkeypatch.setattr(guard, "PROMOTED", {"HEAD": "briefs"})
     (tmp_path / "docs" / "harness").mkdir(parents=True)
