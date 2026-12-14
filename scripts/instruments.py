@@ -19,7 +19,7 @@ so declaring the next instrument is one tuple, and the unhappy paths are testabl
 from __future__ import annotations
 
 import json
-import subprocess  # noqa: S603 - the declared commands are this repository's own tools
+import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
@@ -35,12 +35,15 @@ REFUSAL = 2
 def receipts_without_cpu_s(path: Path) -> Path:
     """Rows the guard wrote before `cpu_s` existed: a peak and a wall time, no CPU anywhere."""
     rows = [
-        {"ts": "2026-12-14T00:00:01Z", "seconds": 2, "peak_mb": 70, "exit": 0,
-         "cmd": "make tests"},
-        {"ts": "2026-12-14T00:00:02Z", "seconds": 3, "peak_mb": 90, "exit": 0,
-         "cmd": "make tests"},
-        {"ts": "2026-12-14T00:00:03Z", "seconds": 9, "peak_mb": 120, "exit": 0,
-         "cmd": "make verify-docs"},
+        {"ts": "2026-12-14T00:00:01Z", "seconds": 2, "peak_mb": 70, "exit": 0, "cmd": "make tests"},
+        {"ts": "2026-12-14T00:00:02Z", "seconds": 3, "peak_mb": 90, "exit": 0, "cmd": "make tests"},
+        {
+            "ts": "2026-12-14T00:00:03Z",
+            "seconds": 9,
+            "peak_mb": 120,
+            "exit": 0,
+            "cmd": "make verify-docs",
+        },
     ]
     path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
     return path
@@ -66,8 +69,14 @@ class Probe:
 PROBES: tuple[Probe, ...] = (
     Probe(
         name="capacity-report",
-        argv=lambda fixture: [sys.executable, "-m", "harness.core.capacity", "report",
-                              "--path", str(fixture)],
+        argv=lambda fixture: [
+            sys.executable,
+            "-m",
+            "harness.core.capacity",
+            "report",
+            "--path",
+            str(fixture),
+        ],
         fixture=lambda scratch: receipts_without_cpu_s(scratch / "receipts.jsonl"),
         wants=frozenset({REFUSAL}),
         says="NOT MEASURED",
@@ -107,7 +116,7 @@ class Outcome:
 
 
 def run_probe(probe: Probe, scratch: Path) -> Outcome:
-    """Run one probe once. An instrument that answers a malformed input is the red this exists for."""
+    """Run one probe once: an instrument that answers a malformed input is the red."""
     try:
         command = probe.command(scratch)
     except OSError as failure:  # the fixture could not even be written
@@ -146,8 +155,11 @@ def main(argv: list[str]) -> int:
         index += 1
     wanted = [probe for probe in PROBES if not names or probe.name in names]
     if not wanted:
-        print(f"instruments: nothing declared for {names} - a filter that selects no probe is not a "
-              "green", file=sys.stderr)
+        print(
+            f"instruments: nothing declared for {names} - a filter that selects no probe is not a "
+            "green",
+            file=sys.stderr,
+        )
         return 2
     outcomes: list[Outcome] = []
     with _scratch() as scratch:
@@ -156,14 +168,22 @@ def main(argv: list[str]) -> int:
     for outcome in outcomes:
         print(outcome.line())
     accepted = [outcome for outcome in outcomes if not outcome.refused]
-    print(f"\ninstruments: {len(outcomes)} ran, {len(outcomes) - len(accepted)} refused a malformed "
-          "input")
+    print(
+        f"\ninstruments: {len(outcomes)} ran, {len(outcomes) - len(accepted)} refused a malformed "
+        "input"
+    )
     for outcome in accepted:
-        print(f"  · {outcome.name} answered an input it cannot measure (exit {outcome.code}): an "
-              "answer a caller cannot tell from a measurement", file=sys.stderr)
+        print(
+            f"  · {outcome.name} answered an input it cannot measure (exit {outcome.code}): an "
+            "answer a caller cannot tell from a measurement",
+            file=sys.stderr,
+        )
     if json_path is not None:
-        payload: dict[str, Any] = {"probes": len(outcomes), "accepted": len(accepted),
-                                   "rows": [outcome.__dict__ for outcome in outcomes]}
+        payload: dict[str, Any] = {
+            "probes": len(outcomes),
+            "accepted": len(accepted),
+            "rows": [outcome.__dict__ for outcome in outcomes],
+        }
         json_path.write_text(json.dumps(payload, indent=2) + "\n")
     return 1 if accepted else 0
 

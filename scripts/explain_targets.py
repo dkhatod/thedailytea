@@ -160,9 +160,11 @@ def deletion_queue(rows: Sequence[Provenance] = PROVENANCE) -> tuple[Provenance,
 def deletion_queue_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
     """The queue as census lines: a list nobody prints is a list nobody retires."""
     queue = deletion_queue(rows)
-    return [f"# DELETION QUEUE ({len(queue)}): manual + readers 0 — retire with a one-line "
-            "replacement, or name the reader and the invoker that keep it:",
-            "#   " + ", ".join(row.target for row in queue)]
+    return [
+        f"# DELETION QUEUE ({len(queue)}): manual + readers 0 — retire with a one-line "
+        "replacement, or name the reader and the invoker that keep it:",
+        "#   " + ", ".join(row.target for row in queue),
+    ]
 
 
 #: The surface stays one module: `makefile_census` supplies the mechanism (and is re-exported), so
@@ -170,15 +172,15 @@ def deletion_queue_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
 __all__ = [
     "ALIAS",
     "NON_GATE",
+    "PROVENANCE",
     "Alias",
     "Census",
     "NonGate",
-    "PROVENANCE",
     "Provenance",
     "alias",
+    "census",
     "deletion_queue",
     "deletion_queue_lines",
-    "census",
     "makefile_targets",
     "non_gate",
     "tree_census",

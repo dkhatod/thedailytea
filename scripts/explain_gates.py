@@ -860,7 +860,8 @@ GATES: tuple[Gate, ...] = (
         ),
         reproduce="make test-value",
     ),
-) + AUDIT_GATES
+    *AUDIT_GATES,
+)
 
 # The shapes that only restate the tool: a decision that opens this way is the gate's own
 # name said again, which is the failure the `decision` field exists to catch. Data, not a

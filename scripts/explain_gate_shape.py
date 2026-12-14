@@ -44,6 +44,3 @@ class Retire:
     id: str  # a gate id `GATES` holds
     why: str  # why the call belongs to another gate, in one sentence
     cost: str  # lines + tests + files to keep, measured, and what deletion would break
-
-
-

@@ -17,9 +17,9 @@ AUDIT_GATES: tuple[Gate, ...] = (
     Gate(
         id="instruments",
         kind="make",
-        decision="trust a tool's refusal, or hear in 90 s that it answers what it cannot measure",
+        decision="trust a refusal, or hear in 90 s that a tool answers what it cannot measure",
         proves=(
-            "every declared instrument, handed one malformed input, exits non-zero *and* prints the "
+            "every declared instrument, handed one malformed input, exits non-zero and prints "
             "refusal it promised - never a table of `-` and never a traceback"
         ),
         cost="about 3 s for three probes, all local; it writes a scratch fixture and nothing else",

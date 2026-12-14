@@ -593,7 +593,7 @@ def estimate(
     if not memory.is_file():
         text = (
             f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "
-            "(`uv run python scripts/mem_profile.py --globs '<globs>'` fills it, under scripts/memguard.sh)"
+            "(`scripts/mem_profile.py --globs '<globs>'` fills it, under scripts/memguard.sh)"
         )
     return text, code, ""
 

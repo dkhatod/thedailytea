@@ -223,11 +223,11 @@ class Report:
         return Group(name=name)
 
     def cpu_unpriced(self) -> int:
-        """Rows whose class cannot report a `cpu_s` percentile: the rung the queue books, unmeasured."""
+        """Rows whose class cannot report a `cpu_s` percentile: the rung the queue books."""
         return sum(group.rows - group.cpu.n for group in self.groups)
 
     def cpu_priced(self) -> bool:
-        """Whether *any* class can report a `cpu_s` percentile -- i.e. whether CPU can price this page.
+        """Whether *any* class can report a `cpu_s` percentile: whether CPU can price this page.
 
         A page where every `cpu_s` column is `—` is not a cheap page: it is an unmeasured one, and
         the tier table under it is then a RAM guess wearing a CPU heading. `cpu.reported` is the

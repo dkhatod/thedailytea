@@ -493,7 +493,7 @@ def _refuse_zero(report: Report, lake: Path, memory: Path) -> None:
             " test has a measured duration — every cost is unknown, not zero",
             "uv run python harness/bin/observe run <stage> -- uv run pytest <files>\n"
             "      and, for peak MB per file:\n"
-            f"      uv run python scripts/mem_profile.py --globs backend/tests   # writes {memory.name}",
+            f"      scripts/mem_profile.py --globs backend/tests   # writes {memory.name}",
         )
     if not report.signals["collection"]["nodeids"]:
         raise Missing(
@@ -506,7 +506,7 @@ def _refuse_zero(report: Report, lake: Path, memory: Path) -> None:
         raise Missing(
             "cost",
             f"{memory} has no peak_mb row, so MB per file is unknown — never reported as 0 MB",
-            f"uv run python scripts/mem_profile.py --globs backend/tests   # writes {memory.name}",
+            f"scripts/mem_profile.py --globs backend/tests   # writes {memory.name}",
         )
 
 

@@ -20,13 +20,17 @@ sys.path.insert(0, str(SCRIPTS))
 import instruments  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
-def a_probe(name: str, code: int, says: str = "NOT MEASURED", prints: str | None = None) -> instruments.Probe:
-    """An instrument that does exactly one thing: print `prints` (default `says`) and exit `code`."""
+def a_probe(
+    name: str, code: int, says: str = "NOT MEASURED", prints: str | None = None
+) -> instruments.Probe:
+    """An instrument that does one thing: print `prints` (default `says`) and exit `code`."""
     said = says if prints is None else prints
     return instruments.Probe(
         name=name,
         argv=lambda _fixture: [
-            sys.executable, "-c", f"import sys; print({said!r}); sys.exit({code})"
+            sys.executable,
+            "-c",
+            f"import sys; print({said!r}); sys.exit({code})",
         ],
         fixture=lambda scratch: scratch / "unused",
         wants=frozenset({instruments.REFUSAL}),
@@ -43,7 +47,7 @@ def test_an_instrument_that_answers_a_malformed_input_is_the_red(tmp_path: Path)
 
 
 def test_a_non_zero_exit_without_the_phrase_is_not_a_refusal(tmp_path: Path) -> None:
-    """Exit 2 for the *wrong* reason (no venv, no lake) used to read as a pass; the phrase stops it."""
+    """Exit 2 for the *wrong* reason (no venv, no lake) read as a pass; the phrase stops it."""
     outcome = instruments.run_probe(
         a_probe("crasher", instruments.REFUSAL, says="NOT MEASURED", prints="Traceback"), tmp_path
     )
