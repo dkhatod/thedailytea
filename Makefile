@@ -558,3 +558,13 @@ CLAIM ?=
 lanes:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
+# --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
+# Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which
+# reviewer question each path answers — harness, lake, art — and this replays the branch's own
+# commits as slices on top of origin/main: messages kept, `Slice of <sha>.` appended. No argument
+# classifies and prints the plan and writes nothing; ARGS=--apply (re)builds the three branches
+# with plumbing only, safe from a lane's checkout; ARGS=--paths lists every file's stack. Exit 3
+# means a path no rule names — the split would drop it — and the run prints it.
+.PHONY: pr-stack
+pr-stack:
+	uv run python scripts/pr_stack.py $(ARGS)

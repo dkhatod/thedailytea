@@ -344,6 +344,18 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="pr-stack",
+        does=(
+            "splits the branch into three review branches by the reviewer's question, and proves "
+            "the split lost nothing (`--apply` writes them, `--paths` lists each file's stack)"
+        ),
+        because=(
+            "it writes refs, it does not judge the tree: exit 0 says the last stack equals this "
+            "tip file for file, exit 3 says a path no rule names needs a rule and not a code "
+            "change, and the bare target writes nothing at all"
+        ),
+    ),
+    NonGate(
         target="test-health",
         does=(
             "joins worth with validity and freshness: stale goldens, orphaned symbols/routes, "
