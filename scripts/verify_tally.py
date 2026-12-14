@@ -64,14 +64,17 @@ PYTEST_FLAGS_ALL = ("-q", "-p", "no:randomly")
 PRINT = threading.Lock()
 
 
-def test_files(*, root: Path = ROOT) -> list[str]:
+def test_files(*, root: Path | None = None) -> list[str]:
     """Every test module the fast gate runs in `root`, in a stable order.
 
     `root` is the tree being asked about, which is not always this checkout's: a proof that runs
     in a detached tree at an old sha must select the files *that* tree has, or pytest is handed a
     path the tree does not contain and the row reads RED for the selector's mistake
-    (measured 14 Dec 2026).
+    (measured 14 Dec 2026). It is read **at call time**, so patching this module's `ROOT` points
+    every caller at its own tree; a default bound at import silently keeps answering about the
+    checkout, which read the real repo's 686 names under a fixture's scratch root.
     """
+    root = ROOT if root is None else root
     found: list[str] = []
     for tree in TREES:
         found.extend(
@@ -304,7 +307,7 @@ def _imported(text: str, name: str) -> bool:
 
 
 def owners_of(
-    modules: Sequence[str], files: Sequence[str], *, root: Path = ROOT
+    modules: Sequence[str], files: Sequence[str], *, root: Path | None = None
 ) -> dict[str, tuple[str, ...]]:
     """The test files that name each module, one row per module — read each test file once.
 
@@ -319,6 +322,7 @@ def owners_of(
     would need the tree to import, and a test that patches a module by path (which several do)
     does not import it.
     """
+    root = ROOT if root is None else root
     spelled: dict[str, set[str]] = {}
     bare: dict[str, str] = {}
     for one in modules:
@@ -356,7 +360,7 @@ def owners_of(
     return {one: tuple(sorted(found)) for one, found in owners.items()}
 
 
-def tests_for(paths: Sequence[str], files: Sequence[str], *, root: Path = ROOT) -> list[str]:
+def tests_for(paths: Sequence[str], files: Sequence[str], *, root: Path | None = None) -> list[str]:
     """The test files that reach any changed module: the union of `owners_of`, nothing else.
 
     One pass, not one pass per module: `owners_of` answers for many modules at once and reads

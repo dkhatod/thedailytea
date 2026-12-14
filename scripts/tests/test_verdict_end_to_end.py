@@ -65,12 +65,6 @@ GREEN_STATIC = (
 )
 
 
-#: The real ownership pass, before the fixture points its default root at a scratch tree
-#: (`owners_of` binds `root=ROOT` at definition time, so a patched module global is not enough).
-real_tests_for = verify_tally.tests_for
-real_owners_of = verify_tally.owners_of
-
-
 def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A scratch git repository, wired in as every root the verdict reads from.
 
@@ -104,16 +98,6 @@ def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(check_sizes, "ROOT", repo)
     monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
     monkeypatch.setattr(verify_tally, "ROOT", repo)
-    monkeypatch.setattr(
-        verify_tally,
-        "tests_for",
-        lambda paths, files, **_: real_tests_for(paths, files, root=repo),
-    )
-    monkeypatch.setattr(
-        verify_tally,
-        "owners_of",
-        lambda modules, files, **_: real_owners_of(modules, files, root=repo),
-    )
     monkeypatch.setattr(verdict, "gate", a_gate)
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
     return repo
@@ -193,7 +177,9 @@ def test_a_clean_code_change_on_a_fed_lake_is_safe_end_to_end(
     code = verdict.main(["--base", base])
     drawn = capsys.readouterr().out
 
-    assert drawn.splitlines()[0] == "VERDICT: SAFE TO MERGE", drawn.splitlines()[0]
+    assert drawn.splitlines()[0] == f"VERDICT: SAFE TO MERGE   base {base[:8]} (given by --base)", (
+        drawn.splitlines()[0]
+    )
     assert "nothing in scope to check" not in drawn, "this change was measured"
     assert code == 0
 
