@@ -1,0 +1,43 @@
+# The harness standard, routed by a question
+
+The law a lane works under is tracked here, so it can be reviewed, diffed and rolled back like any
+other file. Every old path that used to hold it is now a pointer — three lines that name the page —
+so a brief written yesterday still resolves. `make harness-docs` fails if a pointer grows back into
+a copy, or if a page that ships still cites the old path.
+
+**Before you start**
+
+- What am I held to, and what are the five commands? → `HEAD.md`
+- What does a finished report look like? → `HOWTO-report.md`
+- How do I write a page that earns its bytes? → `WRITING.md`
+- What shape is a lane's work log? → `WORKLOG.md`
+
+**While you build**
+
+- How do I recon before re-deriving anything? → `HOWTO-change.md`
+- Which tool answers this, and why is a tool unused? → `HOWTO-tooling.md`, `TOOLBELT.md`
+- What is the lane ritual, and what is an exemplar? → `LANE-RITUAL.md`, `EXEMPLARS.md`
+- How is a brief shaped, and how is an owner answered? → `TEMPLATE.md`, `ANSWERING.md`
+- What are the framework and the capacity limits? → `FRAMEWORK.md`, `CAPACITY.md`
+
+**When something is red**
+
+- Is this red mine or pre-existing? → `HOWTO-tooling.md`
+- What does the failure cost, in seconds and megabytes? → `CAPACITY.md`
+- How do I land it, and what do I report? → `LANDING.md`, `HOWTO-report.md`
+
+**When you are the manager**
+
+- What does a manager own, and what may it not do? → `MANAGER.md`
+- Where is the plan for developer experience, context and studies? → `DEVX-PLAN.md`, `CONTEXT-PLAN.md`, `STUDIES.md`
+
+**What stayed behind, on purpose.** The close-out form that owns *what counts as done*
+(`STANDARD.md`), the per-lane commissions and the voices stay in `harness-local/agent-workflow/briefs/`;
+the recon pages stay in `harness-local/agent-workflow/recon/`. Those are working evidence and
+commissions, not law, and they are not versioned. Promoting either one is a decision with an owner,
+not a tidy-up for the next lane that notices them.
+
+**The only mechanical length.** A page read whole stays under 8 KB; a longer page opens with a
+five-line `**TL;DR:**` before its first section, so a reader who stops there knows where to jump.
+There is no byte cap — length that saves a lane an hour is cheap (see `WRITING.md`). `make
+harness-docs` checks the read cut, and it never asks a page to be short.

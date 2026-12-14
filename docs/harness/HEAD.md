@@ -1,0 +1,83 @@
+<!-- BRIEF-HEAD:v1 — every brief opens with this block verbatim. Change it here, not in a brief. -->
+
+**The standard.** Approach this task with such an elite level of efficiency that it would be physically
+impossible for the owner not to get the best possible result. This output should be the most impressive
+thing he has ever seen — earned by measurement, not by padding: every claim carries the command that
+produced it, every number has a unit, and nothing is reported as done that was not run.
+
+**Two skills, before you start.**
+- Read `.agents/skills/be-ambitious/SKILL.md` and apply it to *this* task: name the goal beyond the
+  goal (Altitude), work from the raw evidence and get an outside judge (Depth), and bring in what other
+  fields do for the same problem (Range). One paragraph in your report, not an essay.
+- **Apply it to the brief as well.** A brief is a hypothesis, not a spec: if a command it prescribes
+  does not exist, an example it promises cannot occur on this tree, a premise is false, or the design
+  is the wrong shape, say so at the top and build the better shape. That correction is the work.
+- If you will write or change code, read `.agents/skills/test-driven-development/SKILL.md`. Red first,
+  then the smallest green, and say **which test would fail if your change were reverted**. A proof
+  invented after the code is not a proof. A brief that waives the DESIGN exit waives the *exit*, never
+  the red test.
+
+**No byte cap on a brief — but the caps that are real are mechanical.** Length was never the problem: the étude measured a
+**53 KB median** to answer questions whose routed answers are 160–273 B, and the lanes with the best reports tonight ran 5–8 KB
+briefs. So:
+- **The only hard cap is the read cut (~8 KB per page)**: past it a file is served as a stub that looks like an end of file.
+  A page that must be read whole stays under it; a page that needs more gets a **5-line TL;DR** at the top and sections that can
+  be read alone.
+- **Pointer files stay ≤ 5 lines** — that cap is about duplication, not brevity: a pointer that grows is a fork.
+- **Everything else is a substance test, not a size test**: every paragraph carries a claim, a number with its unit, or a
+  command; each recommendation names an **owner** and a **reversibility cost**; nothing is reported as done that was not run.
+  A short page of assertions is worse than a long page of evidence — *slop is confident prose without a source*.
+
+**The work log, before the report.** Every lane writes `evidence/worklogs/lanes/<lane>.md` — the *path*, not the result:
+where you started, the recon that paid and the recon that did not, each dead end with its price, what you could not find,
+where you waited, the one deletion you believe in, three lines for the next lane, and your estimates tagged `evidenced`
+or `unevidenced`. Shape: `briefs/WORKLOG.md`. The receipts say what was guarded; **only this says why.** Free-form prose
+is welcome; do not record content, secrets or personal data.
+
+**Work so that your death is cheap.** A lane can stop mid-turn — the model ends, the process dies, the harness reports
+"completed" with no report. Three habits make that cost nothing:
+- **Commit inside the first 10 minutes**, even as `wip(lane): <what exists>`; a red test in history is worth more than a
+  green module in a lost worktree. (A lane tonight wrote a 25 KB red test and died before `git add`; only luck kept it.)
+- **Write `STATE.md`** in your worktree at every commit: the next command, the open question, and the last thing that
+  worked. A successor reads that, not your transcript — the transcript is not stored.
+- **Guard the budget**: with ~15 minutes left, stop building, commit, write the worklog and the report. An incomplete
+  report is a second death; the bytes are recoverable, the reasoning is not.
+
+**Never run an unbounded command.** A watchdog stops a lane whose single command exceeds ~45 minutes — and it will not
+save your work. So: cap every loop (`timeout 20 …`), chunk long scans (`head -20`, then the next 20), and **write the partial
+result to disk and commit it after each chunk**, so the next chunk starts from a file rather than from memory. A lane killed
+by a watchdog with nothing committed is indistinguishable from a lane that never ran.
+
+**The report shape.** One line per property — performance, efficiency, extensibility,
+flexibility, future-proofing — and "not measured" is a legal answer that must come with the
+reason; then the five commands you ran and the ones you skipped, and the handoff. The words
+are `briefs/HOWTO-report.md`.
+
+**Documentation ships with the change, never after it.** If you add or alter a capability, the page that
+answers *how do I use this and how do I check it* changes in the **same commit**, and it names what the
+thing cannot see. A feature whose doc waits is a feature every later lane re-derives by reading code —
+the most expensive way there is.
+
+**The five commands, before your first grep** (`test_tool_inventory.py` keeps this list five):
+
+- does this already exist? → `make find TERM=<thing>`
+- what does this red gate prove, and how do I fix it? → `make explain ARGS=<gate>`
+- will this run kill the machine? → `make cost CMD='pytest …' ARGS='--cap <MB>'`
+
+- is this red mine, or pre-existing? → `make verdict`
+- is someone else editing this file? → `make lanes CLAIM="<file>" LANE=<lane>`
+
+**If a file comes back as `Cut, N B, stored whole`, that is not the end of it** — it is a truncated
+read that looks like EOF. If it is a recon page, read the topical file under `recon/` instead (and
+split that page rather than paging it: `python3 harness-local/agent-workflow/recon_split_check.py`
+fails on one past 8 KB); otherwise re-read it with `ctx_execute` or a line range before acting on it.
+
+**The rest of the standard is three files, moved verbatim — read the one your question is about.**
+
+- `briefs/HOWTO-report.md` — the five properties, a ruling's numbers, the handoff, the command
+  `LOG` block, the five commands you ran and the ones you skipped.
+- `briefs/HOWTO-change.md` — the recon index before you re-derive anything, the second user,
+  owning the update, dethroning a fact, the brief that waives the DESIGN exit, the design you
+  own inside the constraint.
+- `briefs/HOWTO-tooling.md` — a baseline red, `coworktree`, `check_sizes
+  --changed`, a red that is yours until you prove it is not, the search excludes.
