@@ -280,8 +280,18 @@ jobs:
       - name: Test gate verdict (observed rc)
         if: always()
         run: |
+          # A MISSING rc is not a pass. `:-0` made a skipped, renamed or partially re-run
+          # step — the case where nothing measured anything — indistinguishable from green
+          # (red team, 13 Dec). Require both to be present and numeric; otherwise the gate
+          # cannot vouch for the run and fails.
           gate_rc=0
-          for rc in "${CI_BACKEND_FAST_RC:-0}" "${CI_BACKEND_SLOW_RC:-0}"; do
+          for var in CI_BACKEND_FAST_RC CI_BACKEND_SLOW_RC; do
+            rc=$(printenv "$var" || true)
+            case "$rc" in
+              ''|*[!0-9]*)
+                echo "::error title=visibility gate did not run::$var is unset or non-numeric ('${rc}'), so this job cannot vouch for the backend tests. A missing measurement is not a pass."
+                gate_rc=2; break;;
+            esac
             if [ "$rc" != "0" ]; then gate_rc="$rc"; break; fi
           done
           if [ "$gate_rc" = "2" ]; then
@@ -377,7 +387,14 @@ jobs:
       - name: Test gate verdict (observed rc)
         if: always()
         run: |
-          gate_rc="${CI_FRONTEND_RC:-0}"
+          # Missing is not green: an unset rc means the observed step never reported a
+          # verdict (skipped, renamed, partial re-run) and nothing measured the suite.
+          gate_rc=$(printenv CI_FRONTEND_RC || true)
+          case "$gate_rc" in
+            ''|*[!0-9]*)
+              echo "::error title=visibility gate did not run::CI_FRONTEND_RC is unset or non-numeric ('${gate_rc}'), so this job cannot vouch for the frontend tests. A missing measurement is not a pass."
+              gate_rc=2;;
+          esac
           if [ "$gate_rc" = "2" ]; then
             echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
           fi

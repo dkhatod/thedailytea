@@ -105,7 +105,7 @@ $OBS report desk-debt --runs-window 20                                          
 | `duration_drift` | printed by the report | p95 `total_ms` vs prior window |
 
 - Windows count only **complete** runs (≥1 decided, ≥80% decided, ≥25% of largest run) so truncated/tiny probes can't manufacture drift; <3 runs (or no prior p95) ⇒ `insufficient history`, never breaches.
-- `--strict-metric` scopes BREACH to listed metrics (only valid names above); combined with `--strict`, the metric list wins. On other reports / unknown metrics the report still renders, then exit 2 with the reason (and valid list) on stderr. `--strict` on non-budget reports is a no-op exit 0.
+- `--strict-metric` scopes BREACH to listed metrics (only valid names above); combined with `--strict`, the metric list wins. On other reports / unknown metrics the report still renders, then exit 2 with the reason (and valid list) on stderr. **`--strict` refuses unless it actually measured something**: no lake file, or a lake with `runs=0` or `rows=0`, exits **2** with the path and the counts on stderr — a strict mode that passes on an empty lake is a guaranteed pass, which is the one thing it must never be. Non-strict keeps exit 0 for an empty lake so a first-run render still works.
 - Budgets are SQL constants — no budget knob exists; changing one is a reviewed `reports_sql` change.
 - **Status: warn-only, not gating** (current wiring and threshold values live in `nightly.yml`/`verify.yml` and the report's own `budget_pct` output — this page deliberately doesn't copy them). `duration_drift` (pooled, noisy) is do-not-gate until matched-nodeid p95 exists; flake/failure may gate after enough evaluated windows with no unexplained breaches, separate change. A BREACH is a loud log line today.
 - `desk-debt`: failing results, flaky nodeids, p95 ms, skips by desk (heuristic: `test_curated_<topic>_*.py`→`curated/<topic>`, other `test_<desk>_*.py`→`<desk>`, else basename).
@@ -359,7 +359,25 @@ The catalogue is deliberately not copied here — `$OBS report --list` is the si
 $OBS report --list
 ```
 
-Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief [files…]`, `quarantine`, `run-health`. Write routes: `$OBS friction [--dry-run] [--min-seen N]` (one harness entry per signature seen ≥N runs, default 3; agents file only — never read the inbox back) and `$OBS pr-comment [--dry-run|--post] [--pr N]` (upserts the marked PR comment; verify.yml uses `--post`; dry-run prints the exact body).
+Agent-loop routes (same binary, no `report` prefix). **Every route states its exit contract and names the lake it read** — one `_Source:` line with the resolved DuckDB path and the row count, because a tool that does not say which file it opened cannot be checked against the one you meant (`TDT_VISIBILITY_HOME` is the *runs* directory; the lake is its sibling).
+
+| route | no lake | lake, 0 runs | rows / breach |
+|---|---|---|---|
+| `digest`, `brief`, `quarantine`, `run-health` | **2** `no lake at <path>` | **0** + `nothing to report: 0 rows from <lake>` | 0 (breach ⇒ 1) |
+| `friction [--dry-run] [--min-seen N]` | **2** | **2** | 0 (writes; agents file only, never read the inbox back) |
+| `pr-comment [--dry-run\|--post] [--pr N]` | **2** | **2** | 0, body names its run id |
+| `ingest` | 0 + `_Source:` | 0 + `_Source:` | 0 |
+
+A route that exits 0 with nothing measured is a lie: `test_every_bare_command_and_route_is_usage_or_names_its_source` enumerates `COMMANDS ∪ ROUTES` in both arms and fails if any returns 0 without a `_Source:` line.
+
+## The four questions (ask them of any tool here, including one you just wrote)
+
+1. **What does it print and exit when it measures nothing?** No lake, no nodes, every test skipped, an unreadable file, a red baseline. "Green" must require that something was measured and passed.
+2. **What proves it can fail?** A self-test, a falsifier you induced, a mutation the guard caught. An instrument that has never been seen failing is a claim.
+3. **Where does a stranger read what its green means?** `make explain ARGS=<id>`; if the answer is "in a sentence under a frontend heading", that is a defect in routing, not a gap in knowledge.
+4. **What did one use cost**, in seconds and megabytes? A number you can compare, not a feeling — the same test took 26 s at load 9 and 63 s at load 11.
+
+**If you were confused for more than one command, that confusion is a defect.** File it with `make friction OBS='obstacle → cost → smallest fix'` as it happens, and if the fix is small, make it in the same lane with a test. The harness is visible only to the extent that its confusion is visible.
 
 ## Known gaps (verified live, not guessed)
 
