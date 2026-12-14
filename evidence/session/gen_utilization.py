@@ -5,7 +5,7 @@ It prints the pin it used. The work log directory is live -- concurrent lanes ad
 same command a minute later can report a different sample; the pin is what makes two runs comparable.
 """
 
-# ruff: noqa: E501, T201 -- the page is a prose template and this is a CLI that writes it;: its table rows are one line each so a reader
+# ruff: noqa: E501, T201, RUF001 -- the page is a prose template and this is a CLI that writes it;: its table rows are one line each so a reader
 # can see a column rather than guess at a wrap, and every line below is data, not code.
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ labelled because a mention is not a run.
 ## Method (so a reader can disagree with the rule, not the number)
 
 - **§10 only**: the enum is counted inside `## 10`, never in the whole file (rule 1 of `utilization.py`).
-- **first move**: the first command in §1–§2 that seeks a repo fact, else the first anywhere.
+- **first move**: the first command in §1 - §2 that seeks a repo fact, else the first anywhere.
   `git coworktree add`, `cat briefs/…`, `ls`, `pwd`, `git commit` are *where the lane stood*, not
   moves; a path with no argument (`harness/verdict`, `scripts/tests/*.py`) is a mention, not a run.
 - **routed**: `make find|explain|cost|verdict|lanes|evidence|who|concepts|reds|report|scorecard|

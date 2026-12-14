@@ -86,7 +86,7 @@ labelled because a mention is not a run.
 ## Method (so a reader can disagree with the rule, not the number)
 
 - **§10 only**: the enum is counted inside `## 10`, never in the whole file (rule 1 of `utilization.py`).
-- **first move**: the first command in §1–§2 that seeks a repo fact, else the first anywhere.
+- **first move**: the first command in §1 - §2 that seeks a repo fact, else the first anywhere.
   `git coworktree add`, `cat briefs/…`, `ls`, `pwd`, `git commit` are *where the lane stood*, not
   moves; a path with no argument (`harness/verdict`, `scripts/tests/*.py`) is a mention, not a run.
 - **routed**: `make find|explain|cost|verdict|lanes|evidence|who|concepts|reds|report|scorecard|
