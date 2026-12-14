@@ -240,6 +240,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="cover",
+        does=(
+            "prints one front — band count and depth, the display step and the rung of the "
+            "style's own ladder it took, the `layout.cover.type_led` row — then foot, air and the "
+            "largest mid-column hole for every page, from a plan already on disk"
+        ),
+        because=(
+            "it reads a record instead of measuring the tree: the plan this tree's compose wrote "
+            "(or the newest stored one, said STALE on the line), and exit 2 says a field the plan "
+            "does not carry was asked for, never that the paper is wrong"
+        ),
+    ),
+    NonGate(
         target="report",
         does=(
             "writes harness/report/report.{html,md} and prints the markdown: one row per fact, "
@@ -335,6 +348,19 @@ NON_GATES: tuple[NonGate, ...] = (
         target="friction",
         does="appends one line to the shared friction inbox the manager reads",
         because="it records a complaint; a person reads the record and nothing fails on it",
+    ),
+    NonGate(
+        target="judge",
+        does=(
+            "prints a stored plan's badness, every decision row the composer recorded as "
+            "`{kind, code, params}`, and each page's foot, air and largest mid-column hole — in "
+            "about a second, with no compose and no shot"
+        ),
+        because=(
+            "the answer is the table it prints and not its exit code: 0 means every asked fact "
+            "was in the plan, 1 that the file is not a plan, 2 that a fact the plan does not "
+            "carry was asked for — and a plan with a large badness is one the critic already judged"
+        ),
     ),
     NonGate(
         target="lanes",

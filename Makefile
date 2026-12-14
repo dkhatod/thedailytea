@@ -208,6 +208,37 @@ AB_OUT ?=
 engine-ab:
 	uv run python scripts/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
+# --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py) ---
+# A compose is 90-180 s and every art question paid another one, though the composer had already
+# written the answer to disk. These two read it and answer in about a second.
+#
+#   make judge PLAN=harness-local/cache/compose/<key>/day-2026-12-01-a4.json
+#   make judge ARGS="--plan shots/plan-a4.json --pages 22,28 --rule cover"
+#   make cover DAY=2026-12-01 FRAME=a4
+#   make cover DAY=2026-12-01 FRAME=phone ARGS="--pages 1,2"
+#
+# `judge` is the critic offline: the fit search's badness, every decision row the composer
+# recorded, and each page's foot, air and largest mid-column hole. `cover` is the front in one
+# screen: its band count and depth, the display step and the rung of the style's own ladder that
+# step took, the `layout.cover.type_led` row the colophon prints, then the same three numbers per
+# page. Both take a station bundle or a bare per-frame plan; --frame picks inside a bundle.
+#
+# The three numbers are `engine_ab_space.spaces`, the stated owner of them — never a second
+# derivation. A field a plan does not carry prints NOT MEASURED with the reason and never a zero.
+# With no PLAN, `cover` reads this tree's own compose entry for the day and frame (the key
+# `compose_days.input_key` computes, second pass included) and says STALE with the key it did read
+# when that entry does not exist. Neither target decides anything: git, the lake and the paper
+# are all unread, exit 2 only says a fact was not measured, and `make explain ARGS=judge` says so.
+PLAN ?=
+DAY ?=
+FRAME ?= a4
+.PHONY: judge cover
+judge:
+	uv run python scripts/judge.py $(if $(PLAN),--plan $(PLAN),) $(ARGS)
+
+cover:
+	uv run python scripts/cover.py $(if $(DAY),--day $(DAY),) --frame $(FRAME) $(ARGS)
+
 .PHONY: reel reel-warm reel-serve reel-tests
 reel:
 	uv run python scripts/edition_reel/reel.py run $(ARGS)
