@@ -1,0 +1,223 @@
+"""The verbs a claim names next (`scripts/claim_kit.py`, wired through `scripts/lanes.py`).
+
+The property: **naming at the moment of need.** The record in
+`harness-local/agent-workflow/ADOPTION.md` is that the claim kit is run by **4 of 4** lanes and
+named none of the verbs the lane then needed: `make find` 4 `not_known`, `make explain` 3,
+`make cost` 4. Presence was never the problem — a landed tool gets used. So the one command every
+lane types before its first edit now ends with **up to three verbs chosen by what the lane
+claimed**, one line each, with the question the verb answers.
+
+Every claim here is one of three kinds:
+
+- **the table, with a synthetic Makefile** — so the rule under test is the mapping and the three
+  line ceiling, not this checkout's targets;
+- **the real tree once** — no hint may name a target the Makefile does not declare. A hint that
+  points at a missing target is worse than no hint (`STANDARD-CHANGELOG.md` 23: a "not present"
+  list needs a test against the source of truth);
+- **through `make lanes --claim`** — that the lines arrive after the four answers, and that a
+  claim already written still succeeds when the hints cannot be computed.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(SCRIPTS / "tests"))
+
+import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
+import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+from lanes_harness import repo, run  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: The five targets this base declares and the hints may print. `fact` is deliberately absent:
+#: it is on an unlanded branch, so its line must be dropped here and appear the day it lands.
+TODAY = "fact:\n\t@true\nfind:\n\t@true\nexplain:\n\t@true\nverdict:\n\t@true\ncost:\n\t@true\n"
+#: A Makefile with one of the five, for the guard: what is not declared is not named.
+ONLY_FIND = ".PHONY: find\nfind:\n\t@true\n"
+
+
+def hints(paths: list[str], makefile: str = TODAY) -> list[str]:
+    """The hint lines for a claim, against a Makefile given as text."""
+    return claim_kit.next_lines(paths, available=claim_kit.targets(makefile))
+
+
+# --- 1. the three classes, exactly -------------------------------------------
+
+
+def test_a_doc_claim_gets_the_two_verbs_a_page_needs() -> None:
+    """The page you are about to write: does it exist, and does what you cite still hold?"""
+    assert hints(["docs/one.md"]) == [
+        "  next    make fact ID=<id> — doc: does the path or number you cite still hold?",
+        "  next    make find TERM=<term> — doc: has this page already been written?",
+    ]
+
+
+def test_a_scripts_claim_gets_the_gate_and_the_row() -> None:
+    assert hints(["scripts/a.py"]) == [
+        "  next    make explain ARGS=<gate> — scripts/harness: what does the gate that owns this prove?",
+        "  next    make fact ID=<id> — scripts/harness: was this file already ruled on, and still holds?",
+    ]
+
+
+def test_a_product_claim_gets_the_merge_gate_and_the_cpu_price() -> None:
+    assert hints(["backend/app/x.py"]) == [
+        "  next    make verdict ARGS='--base <ref>' — product: is anything red that is not yours?",
+        "  next    make cost CMD=<command> — product: will the suite you are about to run kill the machine?",
+    ]
+
+
+def test_a_plugin_is_product_code_too() -> None:
+    """`plugins/` is the fourth place code lives; the row is data, so it is one prefix."""
+    assert hints(["plugins/p.py"]) == hints(["backend/app/x.py"])
+
+
+# --- 2. never more than three lines -----------------------------------------
+
+
+def test_a_claim_across_every_class_never_prints_more_than_three_lines() -> None:
+    """A wall of verbs is the failure mode this change was measured against."""
+    five = [
+        "backend/app/x.py",
+        "frontend/src/x.svelte",
+        "scripts/a.py",
+        "docs/one.md",
+        "docs/two.md",
+    ]
+    printed = hints(five)
+
+    assert len(printed) == 3
+    # Ranked by how many claimed paths ask for the verb, so the class the lane is mostly in leads.
+    assert [line.split()[3] for line in printed] == ["verdict", "cost", "explain"]
+
+
+def test_the_verb_most_of_the_claimed_paths_ask_for_comes_first() -> None:
+    """Three scripts and one page: the scripts' verbs lead, and the page's maybe not at all."""
+    printed = hints(["docs/one.md", "scripts/a.py", "scripts/b.py", "scripts/c.py"])
+
+    assert [line.split()[3] for line in printed] == ["explain", "fact", "find"]
+
+
+# --- 3. silence is legal -----------------------------------------------------
+
+
+def test_a_path_matching_no_class_prints_no_hint() -> None:
+    """`alembic.ini` is not a page, a script or product code: an empty answer, not a guess."""
+    assert hints(["alembic.ini", "compose.yaml", "uv.lock", "harness-local/x.json"]) == []
+
+
+def test_a_readme_claim_prints_no_hint() -> None:
+    """A README is the map the verbs would send the lane to read; naming them adds nothing."""
+    assert hints(["sub/README.md", "deep/README.md"]) == []
+
+
+def test_nothing_claimed_prints_nothing() -> None:
+    assert hints([]) == []
+
+
+# --- 4. the guard: only what this base declares ------------------------------
+
+
+def test_a_target_the_makefile_does_not_declare_is_not_named() -> None:
+    """The line is dropped, not the row: `find` still prints, `fact` does not."""
+    assert hints(["docs/one.md"], ONLY_FIND) == [
+        "  next    make find TERM=<term> — doc: has this page already been written?",
+    ]
+
+
+def test_removing_a_target_from_the_makefile_silences_that_hint() -> None:
+    """The falsifier: take `find:` out of a copy and the line goes with it, leaving nothing."""
+    assert hints(["docs/one.md"], ONLY_FIND)
+    assert hints(["docs/one.md"], ".PHONY:\n") == []
+
+
+def test_a_missing_makefile_is_no_hint_rather_than_a_crash(tmp_path: Path) -> None:
+    assert claim_kit.next_hints(["docs/one.md"], root=tmp_path) == []
+
+
+def test_a_hint_never_names_a_target_this_makefile_does_not_have() -> None:
+    """Changelog 23: a "not present" claim needs a test against the source of truth."""
+    real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
+    printed = claim_kit.next_hints(
+        ["docs/one.md", "scripts/a.py", "backend/app/x.py"], root=REPO
+    )
+
+    assert printed, "this tree declares find, explain, verdict and cost"
+    named = {line.split()[3] for line in printed}
+    assert named <= real, f"hints name targets the Makefile does not declare: {named - real}"
+
+
+def test_every_verb_in_the_table_is_a_target_or_a_declared_unlanded_one() -> None:
+    """A typo in the table (`make verdcit`) must red here, by name, before it ships."""
+    real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
+    declared = {verb.target for row in claim_kit.VERBS for verb in row.verbs}
+
+    unknown = declared - real - set(claim_kit.UNLANDED)
+    assert not unknown, f"the table names targets this repo has never had: {sorted(unknown)}"
+
+
+def test_the_unlanded_list_only_holds_targets_this_tree_lacks() -> None:
+    real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
+    present = {target for target in claim_kit.UNLANDED if target in real}
+
+    assert not present, f"declared unlanded but the Makefile has it: {sorted(present)} — drop the row"
+
+
+# --- 5. on the command every lane runs --------------------------------------
+
+
+def test_a_claim_prints_the_verbs_after_the_four_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    (root / "docs").mkdir()
+    (root / "docs" / "one.md").write_text("", encoding="utf-8")
+    (root / "Makefile").write_text(TODAY, encoding="utf-8")
+
+    code, out, _ = run(capsys, "--claim", "scripts/x.py docs/one.md", "--lane", "verbs")
+
+    assert code == 0
+    printed = [line for line in out.splitlines() if line.startswith("  next    ")]
+    assert len(printed) == 3, out
+    assert "make explain ARGS=<gate>" in printed[0], "scripts is the claim's own class, it leads"
+    assert out.index("discover  ") < out.index("  next    "), "answers first, then what to run"
+
+
+def test_the_hint_comes_from_the_claimed_checkout_not_this_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A scratch tree declares `find` only, so a doc claim there prints one line, not two."""
+    root = repo(tmp_path, monkeypatch)
+    (root / "docs").mkdir()
+    (root / "docs" / "one.md").write_text("", encoding="utf-8")
+    (root / "Makefile").write_text(ONLY_FIND, encoding="utf-8")
+
+    code, out, _ = run(capsys, "--claim", "docs/one.md", "--lane", "doc")
+
+    assert code == 0
+    assert [line for line in out.splitlines() if line.startswith("  next    ")] == [
+        "  next    make find TERM=<term> — doc: has this page already been written?"
+    ]
+
+
+def test_a_written_claim_survives_a_hints_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The ledger row is the promise; a hint that cannot be computed must not take it back."""
+    repo(tmp_path, monkeypatch)
+
+    def explode(*_args, **_kwargs):
+        raise RuntimeError("no table")
+
+    monkeypatch.setattr(claim_kit, "next_hints", explode)
+
+    code, out, _ = run(capsys, "--claim", "scripts/x.py", "--lane", "verbs")
+
+    assert code == 0
+    assert "discover  scripts/x.py" in out
+    assert "next    NOT MEASURED (claim_kit.next_hints could not run: RuntimeError: no table)" in out
