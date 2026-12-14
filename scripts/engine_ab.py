@@ -60,7 +60,9 @@ from engine_ab_compose import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 from engine_ab_index import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Control,
+    PageChange,
     Pair,
+    Verdict,
     control_of,
     costs,
     day_class,
@@ -69,6 +71,7 @@ from engine_ab_index import (  # noqa: E402  # pyrefly: ignore[missing-import]
     verdict,
 )
 from engine_ab_page import index_html  # noqa: E402  # pyrefly: ignore[missing-import]
+from engine_ab_space import Space  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.styles import load_style  # noqa: E402
 
@@ -80,7 +83,7 @@ DEFAULT_OUT = ROOT / "harness-local" / "agent-workflow" / "evidence" / "engine-a
 
 def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--day", required=True, help="a corpus day name, or a bare date")
+    parser.add_argument("--day", default="", help="a corpus day name, or a bare date")
     parser.add_argument(
         "--pin",
         type=float,
@@ -115,6 +118,14 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pages", default="", help="page numbers to draw (default: every page)")
     parser.add_argument("--frames", default="a4", help="the one frame to draw (default a4)")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="the evidence directory")
+    parser.add_argument(
+        "--render-only",
+        action="store_true",
+        help=(
+            "re-render index.html and README.md from costs.json and changes.json beside --out; "
+            "composes nothing, so the ruling row can be rebuilt from the data it was made from"
+        ),
+    )
     parser.add_argument("--cache", default=str(PICTURES), help="the warmed picture cache")
     parser.add_argument(
         "--compose-cache",
@@ -137,6 +148,10 @@ def _argument_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _argument_parser().parse_args(argv)
     out = Path(args.out).expanduser().resolve()
+    if args.render_only:
+        return render_saved(out)
+    if not args.day:
+        raise SystemExit("engine_ab: --day is required unless --render-only is given")
     (out / "shots").mkdir(parents=True, exist_ok=True)
     frames = [one.strip() for one in args.frames.split(",") if one.strip()]
     if len(frames) != 1:
@@ -284,15 +299,27 @@ def main(argv: list[str] | None = None) -> int:
     (out / "changes.json").write_text(
         json.dumps(
             {
-                "schema": "tdt.engine-ab.changes.v1",
+                "schema": "tdt.engine-ab.changes.v2",
+                "frame": frame,
+                "claim": {"code": claim.code, "line": claim.line},
+                "notes": notes,
                 "pairs": [
                     {
                         "title": pair.title,
                         "a": pair.a.slug,
                         "b": pair.b.slug,
+                        "pages_differ": pair.pages_differ,
+                        "space": pair.space,
                         "counts": pair.counts,
                         "rows": [
-                            {"n": one.n, "kind": one.kind, "text": one.text} for one in pair.changes
+                            {
+                                "n": one.n,
+                                "kind": one.kind,
+                                "text": one.text,
+                                "a_space": one.space[0].record() if one.space[0] else None,
+                                "b_space": one.space[1].record() if one.space[1] else None,
+                            }
+                            for one in pair.changes
                         ],
                     }
                     for pair in pairs
@@ -442,6 +469,113 @@ def _readme(
         "",
     ]
     return "\n".join(lines)
+
+
+def _recorded_engine(one: dict[str, Any], out: Path) -> Engine:
+    """An engine as its costs.json record, enough for the page to label and price it."""
+    return Engine(
+        label=one["label"],
+        day=one["day"],
+        desks=bool(one["desks"]),
+        pin=one["pin"],
+        plan={"scale_step": one["step"], "pages": [{} for _ in range(int(one["pages"]))]},
+        composes=int(one["composes"]),
+        seconds=float(one["seconds"]),
+        peak_mb=float(one["peak_mb"]),
+        cache_hit=bool(one["cache_hit"]),
+        fresh=bool(one["fresh"]),
+        out=out / "shots",
+        variant=str(one.get("variant") or ""),
+    )
+
+
+def _recorded_space(raw: dict[str, Any] | None) -> Space | None:
+    """One pane's three numbers out of changes.json; `None` where the page has no space."""
+    if not raw:
+        return None
+    between = tuple(raw.get("between") or ())
+    return Space(
+        foot_px=int(raw["foot_px"]),
+        air_px=int(raw["air_px"]),
+        hole_px=int(raw["hole_px"]),
+        between=(*between, "", "")[:2],  # type: ignore[arg-type]
+    )
+
+
+def _recorded_controls(record: dict[str, Any], engines: Sequence[Engine]) -> list[Control]:
+    """The controls out of changes.json, their two engines found in the cost table."""
+    found: list[Control] = []
+    for one in record.get("controls") or []:
+        desked = one["day_class"] == "desks honoured"
+        same = [engine for engine in engines if engine.desks == desked]
+        first = next((engine for engine in same if engine.pin is None and not engine.fresh), None)
+        second = next((engine for engine in same if engine.fresh), None)
+        if first is None or second is None:
+            continue
+        found.append(
+            Control(
+                first=first,
+                second=second,
+                identical=bool(one["identical"]),
+                differing=list(one["differing"]),
+                compared=int(one["compared"]),
+            )
+        )
+    return found
+
+
+def render_saved(out: Path) -> int:
+    """Re-render the artefact from `costs.json` and `changes.json`: the ruling as data.
+
+    A reviewer, or a later lane, must be able to rebuild the row that says 3.1x and 0 of 30 pages
+    without paying for the day twice. Every number on the page therefore comes from those two
+    records — including the page count a saving kept and the three space numbers — and this path
+    composes, shoots and measures nothing.
+    """
+    spent = json.loads((out / "costs.json").read_text())
+    record = json.loads((out / "changes.json").read_text())
+    engines = {one["slug"]: _recorded_engine(one, out) for one in spent.get("engines") or []}
+    pairs = [
+        Pair(
+            title=one["title"],
+            a=engines[one["a"]],
+            b=engines[one["b"]],
+            changes=[
+                PageChange(
+                    n=int(row["n"]),
+                    kind=row["kind"],
+                    text=row["text"],
+                    space=(
+                        _recorded_space(row.get("a_space")),
+                        _recorded_space(row.get("b_space")),
+                    ),
+                )
+                for row in one["rows"]
+            ],
+        )
+        for one in record.get("pairs") or []
+    ]
+    frame = str(record.get("frame") or "a4")
+    claim = record.get("claim")
+    controls = _recorded_controls(record, list(engines.values()))
+    (out / "index.html").write_text(
+        index_html(
+            engines=list(engines.values()),
+            pairs=pairs,
+            costs=spent,
+            notes=record.get("notes") or [],
+            claimed=Verdict(**claim) if claim else None,
+            frame=frame,
+            controls=controls,
+        )
+    )
+    (out / "README.md").write_text(
+        _readme(list(engines.values()), pairs, controls, spent.get("pictures") or {})
+    )
+    print(f"index   {out / 'index.html'}")
+    for one in pairs:
+        print(f"pair    {one.title}: {one.pages_differ} of {len(one.changes)} pages differ")
+    return 0
 
 
 if __name__ == "__main__":

@@ -47,6 +47,7 @@ make engine-ab                                    # the pin at the step the ladd
 make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes, and the step it did not choose
 make engine-ab ARGS="--expect identical"           # an identity claim: red if a compared page moves
 make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"
+make engine-ab ARGS="--render-only"             # rebuild the row from costs.json + changes.json
 ```
 
 It composes the day as the tree ships it (**A**), composes it again with one thing changed (**B**),
@@ -70,6 +71,20 @@ run unless `--allow-missing-pictures`: a page is never silently holed.
 
 What it does not decide: whether a moved page is *worse*. It prices a change and shows it; the
 judgement is the reader's (see [`composition-engine-decisions.md`](composition-engine-decisions.md)).
+
+**The row states a saving only with the pages it kept.** The pin at the step the ladder chose is
+64 composes / 26.6 s against the fresh shot's 196 / 62.5 s, and it moved 0 of 30 pages; a wrong pin
+costs the same 65 and moves seven, so *the saving is the walk, not the step*. A ratio without
+`pages differ` beside it is not evidence, and the index prints both in one row.
+
+**A page's space is three numbers, never foot slack alone.** `engine_ab_space.py` reads the
+critic's own geometry and states, per page and per paper: **foot** (the empty page under the last
+flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column) and
+**hole** (the largest such gap, with the two primitives it stands between). The owner's ruling turned
+on exactly this distinction: the rejected pane had *smaller* foot slack (1 px vs 12) and an
+83 px hole, so a foot-only metric recommended the page nobody wanted. `--render-only` rebuilds the
+index and the README from `costs.json` and `changes.json` alone — no composition, no shooting, no
+measurement — so the ruling stays a row of data a later lane can re-read.
 
 ### The reel
 

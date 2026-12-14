@@ -22,10 +22,11 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
+from engine_ab_space import Space, spaces  # pyrefly: ignore[missing-import]
 from plan_diff import pixel_highlight  # pyrefly: ignore[missing-import]
 
 #: The classifier's vocabulary, ordered as its rules run (first match wins). Every kind is a
@@ -71,6 +72,10 @@ class PageChange:
     n: int
     kind: str
     text: str
+    #: The two panes' foot slack, interior air and largest hole (`engine_ab_space`), measured
+    #: from the plans when the row was built. `None` for a page only one paper has, and for a
+    #: synthetic plan that has no frame to measure in.
+    space: tuple[Space | None, Space | None] = (None, None)
 
 
 def _text(primitives: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -300,11 +305,32 @@ class Pair:
         return [one for one in self.changes if one.kind != "identical"]
 
     @property
+    def pages_differ(self) -> int:
+        """The count a cost claim must carry: a saving on pages that also moved is not one."""
+        return len(self.changed)
+
+    @property
+    def space(self) -> dict[str, dict[str, int]]:
+        """What the pair's two papers spend on room, so the row never states slack alone."""
+        found = [one.space for one in self.changes]
+        return {side: _spent(found, index) for index, side in enumerate(("a", "b"))}
+
+    @property
     def counts(self) -> dict[str, int]:
         counts = dict.fromkeys(KINDS, 0)
         for one in self.changes:
             counts[one.kind] = counts.get(one.kind, 0) + 1
         return counts
+
+
+def _spent(found: Sequence[tuple[Space | None, Space | None]], side: int) -> dict[str, int]:
+    """One paper's three numbers, summed over the pages: foot and air add, the hole is a max."""
+    mine = [space[side] for space in found if space[side] is not None]
+    return {
+        "foot_px": sum(one.foot_px for one in mine),
+        "air_px": sum(one.air_px for one in mine),
+        "hole_px": max((one.hole_px for one in mine), default=0),
+    }
 
 
 def pairs_for(
@@ -324,13 +350,15 @@ def pairs_for(
         for engine in engines:
             if engine.fresh or engine is ladder or engine.desks != ladder.desks:
                 continue
+            left = spaces(getattr(ladder, "plan", {}) or {})
+            right = spaces(getattr(engine, "plan", {}) or {})
             found.append(
                 Pair(
                     title=title_of(ladder, engine),
                     a=ladder,
                     b=engine,
                     changes=[
-                        one
+                        replace(one, space=(left.get(one.n), right.get(one.n)))
                         for one in classify(ladder.pages, engine.pages)
                         if only is None or one.n in only
                     ],

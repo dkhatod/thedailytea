@@ -30,7 +30,13 @@ table.pages tr.changed { background: var(--tint); }
 table.pages tr.changed td.page { border-left: 3px solid var(--accent); font-weight: 700;
   color: var(--ink); }
 table.pages tr.same td.what span { color: var(--muted); }
-td.what { width: 340px; font-size: 13px; }
+table.pages td.what { width: 340px; font-size: 13px; }
+table.pages td.space, table.pages th.space { width: 160px; font: 12px/1.4 ui-monospace, Menlo,
+  monospace; font-variant-numeric: tabular-nums; color: var(--muted); }
+table.pages th { white-space: normal; }
+.scale { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ruling table { width: 100%; margin: 12px 0 8px; font-size: 13px; }
+.muted { color: var(--muted); font-size: 13px; }
 .chip { display: inline-block; font: 600 11px/1.6 ui-monospace, Menlo, monospace; color: #fff;
   background: var(--accent); padding: 0 6px; margin-right: 8px; border-radius: 2px;
   letter-spacing: .02em; }

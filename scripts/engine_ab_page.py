@@ -36,6 +36,12 @@ from engine_ab_index import (  # pyrefly: ignore[missing-import]
     compose_cost,
     day_class,
 )
+from engine_ab_space import FRAMES, Space  # pyrefly: ignore[missing-import]
+
+#: The width a sheet is drawn at in the table's CSS (`table.pages td.sheet`). A reviewer must
+#: read the scale under every thumbnail: a 794 px sheet at 300 px made a 24 px heading look like
+#: `??`, and the reader who judged that glyph by the thumbnail was right to look.
+SHEET_PX = 300
 
 #: The page is a template, not a Python string: `{{body}}` is the only hole in it.
 PAGE = (Path(__file__).with_name("engine_ab_page.html")).read_text()
@@ -45,11 +51,34 @@ def _chip(change: PageChange) -> str:
     return f'<span class="chip {change.kind}">{change.kind.replace("_", " ")}</span>'
 
 
-def _sheet(path: str, label: str, n: int) -> str:
-    """One sheet as a link: 100% of the frame's own pixels, focusable, no script."""
+def _sheet(path: str, label: str, n: int, frame: str = "a4") -> str:
+    """One sheet as a link: 100% of the frame's own pixels, focusable, no script.
+
+    The scale is stated under every thumbnail. A presentation artefact must not manufacture a
+    defect: at this size a 24 px heading read as `??`, and the reviewer who distrusted it had
+    no way to know the glyph was being judged at a third of its size.
+    """
+    width = FRAMES[frame].width_px if frame in FRAMES else SHEET_PX
+    percent = round(100 * SHEET_PX / width)
     return (
         f'<a href="{path}"><img loading="lazy" src="{path}" '
         f'alt="{html_text.escape(label)} page {n}"></a>'
+        f'<span class="scale">shown at {percent}% of the {frame} frame — the link is 100%</span>'
+    )
+
+
+def _space(side: Space | None) -> str:
+    """One pane's foot · air · hole, with the largest hole's two primitives in its title.
+
+    `slack_px` alone misled the owner: the rejected pane had *smaller* foot slack and an 83 px
+    hole mid-column. The three numbers stand together, so a reader can see where the room went.
+    """
+    if side is None:
+        return "—"
+    between = " → ".join(side.between) if side.between else "no interior gap"
+    return (
+        f'<span title="{html_text.escape(between)}">'
+        f"{side.foot_px} · {side.air_px} · {side.hole_px}</span>"
     )
 
 
@@ -68,14 +97,16 @@ def _rows(pair: Pair, first: int = 1, frame: str = "a4") -> str:
         right = f"shots/{pair.b.slug}/{frame}/page-{n:02d}.png"
         # A page that exists on one side only has no sheet on the other: an <img> pointing at a
         # file that was never drawn is a broken image, which reads as a defect in the paper.
-        here = "" if change.kind == "page_added" else _sheet(left, pair.a.label, n)
-        there = "" if change.kind == "page_removed" else _sheet(right, pair.b.label, n)
+        here = "" if change.kind == "page_added" else _sheet(left, pair.a.label, n, frame)
+        there = "" if change.kind == "page_removed" else _sheet(right, pair.b.label, n, frame)
         out.append(
             f'<tr class="{cls}" data-kind="{change.kind}" id="pair{first}-page{n}">'
             f'<td class="page">{n}</td>'
             f'<td class="sheet">{here}</td><td class="sheet">{there}</td>'
             f'<td class="what">{"" if same else _chip(change)}<span>'
-            f"{html_text.escape(change.text)}</span></td></tr>"
+            f"{html_text.escape(change.text)}</span></td>"
+            f'<td class="space">{_space(change.space[0])} <em>/</em> {_space(change.space[1])}'
+            f"</td></tr>"
         )
     return "\n".join(out)
 
@@ -115,6 +146,7 @@ def index_html(
         body.append(_control_section(number, control))
     for number, pair in enumerate(pairs, 1):
         body.append(_pair_section(number, pair, costs, frame))
+    body.append(_ruling_table(pairs, costs))
     body.append(_cost_table(costs))
     if notes:
         body.append(
@@ -217,8 +249,49 @@ def _pair_section(
         '<table class="kinds"><tr><th>what changed</th><th class="n">pages</th></tr>'
         f"{table}</table>"
         f'<table class="pages"><tr><th>page</th><th>{html_text.escape(pair.a.label)}</th>'
-        f"<th>{html_text.escape(pair.b.label)}</th><th>what moved</th></tr>"
+        f"<th>{html_text.escape(pair.b.label)}</th><th>what moved</th>"
+        f"<th>foot · air · hole px ({html_text.escape(pair.a.label)} / "
+        f"{html_text.escape(pair.b.label)})</th></tr>"
         f"{_rows(pair, number, frame)}</table></section>"
+    )
+
+
+def _summed(space: dict[str, int]) -> str:
+    """One paper's three numbers in one cell: foot and air add up, the hole is a maximum."""
+    return f"{space['foot_px']} · {space['air_px']} · {space['hole_px']}"
+
+
+def _ruling_table(pairs: Sequence[Pair], costs: dict[str, Any] | None = None) -> str:
+    """The A/B row: the saving and the three space numbers on one line.
+
+    A saving stated without the page count it kept is not evidence (the pin that saved 3.1x moved
+    0 of 30 pages; a wrong pin costs the same and moves seven), and a space claim stated as foot
+    slack alone recommends the page the owner rejected. Every cell names its unit.
+    """
+    if not pairs:
+        return ""
+    rows = []
+    for pair in pairs:
+        before = compose_cost(pair.a, costs or {})
+        saved = before / pair.b.composes if pair.b.composes else 0.0
+        space = pair.space
+        rows.append(
+            f"<tr><td>{html_text.escape(pair.a.label)} → {html_text.escape(pair.b.label)}</td>"
+            f"<td class='n'>{before} → {pair.b.composes}</td>"
+            f"<td class='n'>{saved:.1f}x</td>"
+            f"<td class='n'>{pair.pages_differ} of {len(pair.changes)}</td>"
+            f"<td class='n'>{_summed(space['a'])}</td>"
+            f"<td class='n'>{_summed(space['b'])}</td></tr>"
+        )
+    return (
+        '<section class="ruling"><h2>The A/B row: composes, pages moved and the room spent</h2>'
+        "<table><tr><th>A → B</th><th class='n'>composes (fresh A → B)</th>"
+        "<th class='n'>cheaper by</th><th class='n'>pages differ</th>"
+        "<th class='n'>A foot · air · hole px</th><th class='n'>B foot · air · hole px</th></tr>"
+        f"{''.join(rows)}</table>"
+        "<p class='muted'>Foot and interior air are summed over the pages; the hole is the "
+        "largest single one. A saving is divided by the fresh shot of the same ladder, never by "
+        "a cache hit.</p></section>"
     )
 
 

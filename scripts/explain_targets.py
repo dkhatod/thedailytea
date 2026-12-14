@@ -261,6 +261,18 @@ NON_GATES: tuple[NonGate, ...] = (
         because="a loop that never returns: there is no exit code to read as an answer",
     ),
     NonGate(
+        target="engine-ab",
+        does=(
+            "composes one day two ways, shoots every page of both, and writes the A/B row "
+            '(costs, pages differ, foot · air · hole) beside the sheets; `ARGS="--render-only"` '
+            "re-renders the row from costs.json and changes.json without composing"
+        ),
+        because=(
+            "an evidence run, not a verdict: `--expect none` exits 0 with pages that differ, and "
+            "the answer is the table it prints and the sheets beside it, never the exit code"
+        ),
+    ),
+    NonGate(
         target="explain",
         does="prints this catalogue: one line per gate, or one gate's full answer",
         because=(
