@@ -57,8 +57,12 @@ def test_every_path_row_verifies_by_existence_not_by_prose() -> None:
     for row in rows():
         if row["kind"] != "path":
             continue
-        head = row["verify"].split(" ")[:2]
-        assert " ".join(head) in {"test -e", "test !"}, f"{row['id']}: {row['verify']}"
+        head = " ".join(row["verify"].split(" ")[:2])
+        # A path row asserts existence; the run-dir schema row asserts membership in the tuple
+        # that declares it, because the dir it describes is machine-local and pruned.
+        assert head in {"test -e", "test !"} or "_SOURCE_FILES" in row["verify"], (
+            f"{row['id']}: {row['verify']}"
+        )
 
 
 def test_an_absent_path_row_exists_and_a_present_one_too() -> None:

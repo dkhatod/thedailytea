@@ -161,10 +161,6 @@ def _count(cited: str) -> str:
         "docs/adr": "ls -d docs/adr/[0-9]* 2>/dev/null | wc -l | tr -d ' '",
         "scripts/verdict": "ls scripts/verdict*.py 2>/dev/null | wc -l | tr -d ' '",
         "scripts/tests": "grep -rhoE '^def test_[a-z0-9_]+' scripts/tests/*.py | wc -l | tr -d ' '",
-        "_SOURCE_FILES": (
-            "sed -n '/^_SOURCE_FILES = (/,/^)/p' harness/bin/tdt_test_visibility/lake.py "
-            "| grep -cE '^ +\"'"
-        ),
         "Makefile targets": "grep -cE '^[a-z][a-z0-9_-]*:' Makefile",
         "docs/harness/HEAD.md commands": "grep -cE '^- .*\u2192 ' docs/harness/HEAD.md",
         "docs/harness/MANAGER.md": "wc -c < docs/harness/MANAGER.md | tr -d ' '",
@@ -206,14 +202,6 @@ def count_facts() -> tuple[Seed, ...]:
                 "number, and a brief quoting one for the other is how `count_stale` happens"
             ),
             "scripts/tests/",
-        ),
-        (
-            "_SOURCE_FILES",
-            (
-                "a run dir's schema is `_SOURCE_FILES`: {n} files, `manifest.json` among "
-                "them and never `meta.json`"
-            ),
-            "harness/bin/tdt_test_visibility/lake.py:73",
         ),
         (
             "Makefile targets",
@@ -322,6 +310,38 @@ def target_facts() -> tuple[Seed, ...]:
     )
 
 
+def schema_facts() -> tuple[Seed, ...]:
+    """The shape of a run dir -- the 199x question, answered by the tuple that declares it.
+
+    Q1 in `docs/harness/CONTEXT-PLAN.md` sec 11 was asked in anger and cost **54 267 B over 8 files**
+    to answer, when `sed -n '73,80p' lake.py` answers it in 273 B. The brief that started it named
+    `meta.json`; a run dir has `manifest.json` and `snapshot.json`, and the selection vocabulary
+    is a module, not a key. This row is that answer in one line, verified against its owner.
+    """
+    verify = (
+        "python3 -c \"import sys;sys.path.insert(0,'harness/bin');"
+        "from tdt_test_visibility.lake import _SOURCE_FILES;"
+        "from tdt_test_visibility import selector;s=set(_SOURCE_FILES);"
+        "sys.exit(0 if {'manifest.json','summary.json','snapshot.json','events.jsonl'} <= s "
+        "and 'meta.json' not in s else 1)\""
+    )
+    return (
+        Seed(
+            id="lake-run-dir",
+            kind="path",
+            source="harness/bin/tdt_test_visibility/lake.py:73",
+            expect="manifest.json",
+            probe=verify,
+            claim=(
+                "a run dir has `manifest.json`, `summary.json`, `snapshot.json` and "
+                "`events.jsonl` -- never `meta.json`; the selection vocabulary is a module "
+                "(`selector.py`), not a key in a run dir"
+            ),
+            verify=verify,
+        ),
+    )
+
+
 def env_facts() -> tuple[Seed, ...]:
     """Environment knobs a brief names, read from the module that owns them.
 
@@ -388,6 +408,7 @@ def seeds() -> tuple[Seed, ...]:
         _path_facts("present")
         + _path_facts("absent")
         + count_facts()
+        + schema_facts()
         + target_facts()
         + env_facts()
     )
