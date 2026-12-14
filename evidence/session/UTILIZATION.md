@@ -34,7 +34,7 @@ that silently changes its denominator is how a report becomes a rumour.
 | verbs named (mentions, not uses) | find 17 · verdict 19 · cost 20 · lanes 31 · evidence 7 |
 | skip classes | not_known 10 · not_needed 23 · blocked 4 · wrong_shape 8 |
 
-`routed share` has **no denominator** for 16−3 lanes: only 3 work logs keep the `LOG` jsonl
+`routed share` has **no denominator** for 16 - 3 lanes: only 3 work logs keep the `LOG` jsonl
 block (`ci-coverage` 54 rows, `devx-synthesis` 24, `doc-etude` 6), so their share is `null` +
 `missing`, never 0. The last column is a **mentions proxy** (backticked commands in the whole log),
 labelled because a mention is not a run.

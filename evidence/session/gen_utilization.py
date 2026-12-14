@@ -106,7 +106,7 @@ that silently changes its denominator is how a report becomes a rumour.
 | verbs named (mentions, not uses) | {verbs_txt} |
 | skip classes | {skips_txt} |
 
-`routed share` has **no denominator** for {worklogs}−3 lanes: only 3 work logs keep the `LOG` jsonl
+`routed share` has **no denominator** for {worklogs} - 3 lanes: only 3 work logs keep the `LOG` jsonl
 block (`ci-coverage` 54 rows, `devx-synthesis` 24, `doc-etude` 6), so their share is `null` +
 `missing`, never 0. The last column is a **mentions proxy** (backticked commands in the whole log),
 labelled because a mention is not a run.
