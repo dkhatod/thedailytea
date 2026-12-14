@@ -142,6 +142,15 @@ def test_three_rows_is_inside_the_cap() -> None:
     assert _defects(BASE + "\n## CLAIMS\n\n" + rows) == []
 
 
+def test_a_fenced_example_is_not_a_claim() -> None:
+    """A brief that documents the shape must not be read as making a claim: the first brief to
+    explain the gate would otherwise fail it, and the fix would be to stop explaining it."""
+    fenced = "```text\n## CLAIMS\n- not a claim · nope · nothing · later\n```\n"
+    assert len(_defects(BASE + fenced)) == 1  # fenced only: still nothing said
+    assert _defects(BASE + fenced + OPT_OUT) == []
+    assert _defects(BASE + fenced + BLOCK) == []
+
+
 def test_the_heading_ends_at_the_next_section() -> None:
     text = BASE + BLOCK + "\n## Proof, again\n\n- not a claim · nope · nothing · 2026-12-21\n"
     assert _defects(text) == []

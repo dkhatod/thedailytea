@@ -10,6 +10,10 @@ says the two conflict in one place, the `Makefile`).
 `static_delta --base 1084f1eaa` PASS, `check_sizes --changed 1084f1eaa` 0 over budget.
 The briefs gate is live and red: 72 active briefs in the manager checkout, 72 red on the claims rule.
 
+## Last thing still moving
+A fenced example of the shape is not a claim: `lint.py` reads the brief with fenced
+blocks removed, so the first brief that explains the gate does not fail it. Test added.
+
 ## Next command
 `python3 harness-local/agent-workflow/briefs/lint.py | grep your-brief.md` — a new brief must carry a
 `## CLAIMS` block of 1–3 rows or the line `Predicts nothing (reason: …)`.
