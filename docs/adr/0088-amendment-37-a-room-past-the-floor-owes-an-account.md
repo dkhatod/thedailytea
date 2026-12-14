@@ -24,8 +24,9 @@ critic could not tell 637 px of unexplained room from a foot 152 px over the one
 a lane diagnosing a missing picture nearly folded this second defect into the first.
 
 The owner's A/B ruling of the same day settles what the measure must be: the pane he rejected had
-a **smaller** foot than the one he kept (1 px against 12) and an 83 px hole down one column, 46 %
-more interior air. Foot slack alone would have recommended the rejected page.
+a **smaller** foot than the one he kept (1 px against 12) and a 36 px hole down one column (19 px on
+the pane he kept), 19 % more interior air (108 px against 91). Foot slack alone would have
+recommended the rejected page.
 
 ## Decision
 

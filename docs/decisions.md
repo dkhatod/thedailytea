@@ -137,7 +137,8 @@ real only on pages that also leave air does not win. The same criterion is the a
 foot-slack work. Measured: 64 composes / 26.6 s vs 196 / 62.5 s = **3.1×**, with **0 of 30 pages differing** (plan
 and PNG bytes), while a wrong pin (`+1`) costs the same 65 and moves pages. A comparison row must carry
 interior air and the largest mid-column hole beside foot slack — the rejected pane had smaller foot
-slack and an 83 px hole, so the foot-only metric argued against the page the owner preferred.
+slack and a 36 px hole (19 px on the pane he kept), so the foot-only metric argued against the page
+the owner preferred.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

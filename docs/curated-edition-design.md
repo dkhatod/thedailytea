@@ -548,8 +548,9 @@ day the edition printed `[r10 completion measures: N]` pages, and its worst inte
 **The floor, and the rule that asks for the account.** "If none works, the page ends short and
 the edition records why" is a promise a reader cannot check and, until now, no rule checked it.
 The owner's A/B ruling of 14 December is that foot slack alone cannot judge a page: the pane he
-rejected had a *smaller* foot than the one he kept (1 px against 12) and an 83 px hole down one
-column, 46 % more interior air. So the style states the floor, `pour.max_trailing_slack_px` at
+rejected had a *smaller* foot than the one he kept (1 px against 12) and a 36 px hole down one
+column (19 px on the pane he kept), 19 % more interior air (108 px against 91). So the style states
+the floor, `pour.max_trailing_slack_px` at
 220 px — "a trailing room above it is a gap the reader sees, not air" (§7.5) — and
 `room.unexplained` measures a page **twice** against it: the room at its **foot**
 (`slack_px`) and the tallest **mid-column hole** (`hole_px`), the largest vertical gap in one
