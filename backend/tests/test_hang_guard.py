@@ -79,13 +79,16 @@ def test_the_deadline_does_not_budget_the_fixtures() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_the_shipped_deadline_is_a_hang_guard_of_two_minutes(pytestconfig) -> None:
-    """The default every run inherits: 120 s on the body, via a timer thread.
+def test_the_shipped_deadline_is_a_hang_guard_of_five_minutes(pytestconfig) -> None:
+    """The default every run inherits: 300 s on the body, via a timer thread.
 
-    Pinned because the number is a hang guard, not a budget — lowering it "to make
-    the suite faster" would fail honest work, and the corpus measurement above says
-    how much honest work there is to fail.
+    Pinned because the number is a hang guard, not a budget. It began at 120 s and was
+    raised to 300 the same night, on a measurement: the same corpus node took 26 s at
+    load 9 and 63 s at load 11-12, so a 120 s cap turns a busy machine into false reds,
+    and the older 300 s SIGALRM guard already did exactly that to two passing tests.
+    Lowering it to "make the suite faster" still fails honest work; raising it needs a
+    measurement like this one, not a feeling.
     """
-    assert pytestconfig.getini("timeout") == "120"
+    assert pytestconfig.getini("timeout") == "300"
     assert pytestconfig.getini("timeout_method") == "thread"
     assert pytestconfig.getini("timeout_func_only") is True

@@ -124,7 +124,13 @@ faulthandler_timeout = 60
 # happens. Fixtures are work, not hangs - `backend/tests/test_curated_variety.py`
 # spent 300 s in setup composing the corpus - and a stuck setup keeps its owner:
 # the SIGALRM alarm above, which names the node id it stopped.
-timeout = 120
+#
+# 300 s, not 120: the deadline must be far above what load can do to an honest test.
+# Measured 13 December: the same corpus node took 26 s at load 9 and 63 s at load
+# 11-12, and the older 300 s SIGALRM guard turned two PASSING corpus tests into
+# failures on a busy machine. A hang guard that fires on load is measuring the
+# machine, and a false red costs more than the minutes it saves.
+timeout = 300
 timeout_method = "thread"
 timeout_func_only = true
 # Keep tool output out of the repository root. Everything lands under .cache/,
