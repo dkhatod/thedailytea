@@ -801,8 +801,19 @@ STEP_RULES: tuple[StepRule, ...] = (
         r"PYTHONPATH=harness/bin", SETUP, "computes the selector shadow escapes; writes a row"
     ),
     StepRule(r"^if \[", SETUP, "conditional housekeeping: exits 0 with nothing to do"),
+    # The verdict steps used to start `gate_rc=0`; since 13 Dec they start by reading an env var
+    # that may be unset, so the old anchor stopped matching and the census named them -- which is
+    # the census working. Both shapes are accepted: `gate_rc=` and `gate_rc=$(printenv …)`.
+    # No `^` anchor: the step's `run:` starts with a comment explaining why a missing rc fails, so
+    # the assignment is on the second line. The old anchored rule stopped matching when that
+    # comment was added and the census named both verdict steps -- the census working.
     StepRule(
-        r"^(?:gate_rc|rc)=",
+        r"\bgate_rc=",
+        SETUP,
+        "re-raises the observed rcs the gate steps wrote; it judges nothing itself",
+    ),
+    StepRule(
+        r"^\s*rc=",
         SETUP,
         "re-raises the observed rcs the gate steps wrote; it judges nothing itself",
     ),

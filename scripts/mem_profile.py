@@ -194,7 +194,7 @@ def _slug(path: str) -> str:
     return flat[-120:]
 
 
-def _git_commit(cwd: Path) -> str:
+def git_commit(cwd: Path) -> str:
     """The commit the number belongs to: a peak is only comparable within one tree."""
     try:
         done = proc.run((GIT, "-C", str(cwd), "rev-parse", "--short", "HEAD"), timeout=30)
@@ -252,7 +252,7 @@ def profile_file(
         peak_mb=got.peak_mb,
         seconds=seconds,
         exit=got.exit,
-        commit=_git_commit(cwd),
+        commit=git_commit(cwd),
         ts=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
     return row, got
@@ -302,13 +302,20 @@ Limits of every number above. Quote one without these and it flatters itself.
   14 Dec: five curated files 2953 MB (bound 3067); four mixed files 241 MB (bound 281)."""
 
 
-def resolve(specs: list[str], globs: list[str], cwd: Path = REPO) -> list[str]:
-    """Expand paths, directories (their `test_*.py`) and globs into file names, sorted.
+def resolve(
+    specs: list[str], globs: list[str], cwd: Path = REPO
+) -> tuple[list[str], list[str]]:
+    """Expand paths, directories (their `test_*.py`) and globs into file names.
+
+    Returns `(files, unmatched)`. A spec matching nothing is **returned, not dropped**: a caller
+    that silently loses a path produces an estimate for a narrower command than the one asked about,
+    which is the same lie class as `0 MB` (found by the cost lane, 13 Dec).
 
     A directory expands by name, not by collection: `pytest --collect-only` costs the very
     memory this tool is about to measure, and pytest only collects `test_*.py` anyway.
     """
     found: list[str] = []
+    unmatched: list[str] = []
     for spec in specs:
         path = Path(spec)
         if path.is_dir():
@@ -316,9 +323,15 @@ def resolve(specs: list[str], globs: list[str], cwd: Path = REPO) -> list[str]:
         elif path.is_file():
             found.append(spec)
         else:
-            found += sorted(str(p) for p in Path(cwd).glob(spec))
+            matched = sorted(str(p) for p in Path(cwd).glob(spec))
+            found += matched
+            if not matched:
+                unmatched.append(spec)
     for pattern in globs:
-        found += sorted(str(p) for p in Path(cwd).glob(pattern))
+        matched = sorted(str(p) for p in Path(cwd).glob(pattern))
+        found += matched
+        if not matched:
+            unmatched.append(pattern)
     unique = sorted(dict.fromkeys(found))
     out = []
     for name in unique:
@@ -330,7 +343,7 @@ def resolve(specs: list[str], globs: list[str], cwd: Path = REPO) -> list[str]:
                 continue
         else:  # outside the repository: keep it verbatim
             out.append(name)
-    return out
+    return out, unmatched
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -364,7 +377,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print the plan; measure nothing")
     args = parser.parse_args(argv)
 
-    files = resolve(args.paths, args.globs)
+    files, unmatched = resolve(args.paths, args.globs)
+    for missed in unmatched:
+        print(f"mem_profile: nothing matched {missed!r}, so it is not in the plan", file=sys.stderr)
     if args.shard:
         index, _, count = args.shard.partition("/")
         try:

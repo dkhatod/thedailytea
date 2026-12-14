@@ -36,6 +36,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Last observed run | `$OBS show current` (`--json` for the claim as data) |
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
+| What will this selection cost, before I start it? | `make cost CMD='pytest backend/tests/test_x.py'` — per file peak MB, sequential seconds and the lake's duration; names every file it cannot price and never prints 0 for one (exit 1 = some unknown, 2 = nothing known). `ARGS=--record` measures them first |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |

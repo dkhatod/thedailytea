@@ -1,0 +1,287 @@
+"""The cost oracle's own falsifiers (`scripts/cost.py`).
+
+The tool answers "what will this command cost me, before I start it?" out of two
+records that already exist: `memory.jsonl` (peak MB and sequential seconds, per file,
+from `make mem-map`) and the visibility lake (per-file duration, per run). A joiner of
+two records can lie in exactly four ways, and each one is a test here with real input:
+
+- **an unknown file looking cheap.** A file with no row anywhere prints `UNKNOWN` and
+  `? MB`, never `0`: the lie class this repository spent a night removing. This is the
+  guard the brief asks for.
+- **measuring nothing and exiting green.** A missing memory lake is exit 2 — the tool
+  measured nothing, so it cannot answer — and so is a command it cannot resolve.
+- **a command quietly narrowed.** `mem_profile.resolve` drops a spec that matches no
+  file and says nothing; `cost.py` must name it instead. `-k` keeps the files and says
+  the answer is an upper bound rather than refusing to answer at all.
+- **two clocks blended.** The memory seconds are sequential and guard-timed; the lake's
+  `total_ms` is contended parallel wall clock. Both are printed, neither is averaged.
+
+The lake tests build a real DuckDB with the two tables the join uses, so the SQL itself
+runs instead of being mocked; the file paths are the real ones `make mem-map` measured.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import cost  # noqa: E402  # pyrefly: ignore[missing-import]
+
+REPO = SCRIPTS.parent
+# The two files `make mem-map` really measured (`.cache/tdt-visibility/memory.jsonl`).
+CHEAP = "backend/tests/test_config.py"
+ALSO_CHEAP = "backend/tests/test_job_queue.py"
+# Real, present, and (on today's lake) with no memory row: the unknown-file case.
+NO_ROW = "backend/tests/test_default_paper.py"
+
+
+def memory_lake(tmp_path: Path, *rows: str) -> Path:
+    """A memory lake holding exactly `rows`, in append order."""
+    path = tmp_path / "memory.jsonl"
+    path.write_text("".join(line + "\n" for line in rows))
+    return path
+
+
+def row(file: str, peak_mb: int, seconds: float, commit: str = "2a0d8675") -> str:
+    return (
+        f'{{"commit": "{commit}", "exit": 0, "file": "{file}", "peak_mb": {peak_mb}, '
+        f'"seconds": {seconds}, "ts": "2026-12-14T02:27:08Z"}}'
+    )
+
+
+def lake_at(tmp_path: Path, *files: str) -> Path:
+    """A real lake with the two tables the duration join reads, and rows for `files`."""
+    duckdb = pytest.importorskip("duckdb")
+    path = tmp_path / "visibility.duckdb"
+    conn = duckdb.connect(str(path))
+    conn.execute("create table runs (run_id varchar, started_at timestamp, stage varchar)")
+    conn.execute(
+        "create table test_results (run_id varchar, file varchar, nodeid varchar, total_ms bigint)"
+    )
+    conn.execute("insert into runs values ('r1', '2026-12-14 03:00:00', 'pytest')")
+    for name in files:
+        conn.execute(
+            "insert into test_results values ('r1', ?, ?, 1000)", [name, name + "::test_a"]
+        )
+        conn.execute(
+            "insert into test_results values ('r1', ?, ?, 2000)", [name, name + "::test_b"]
+        )
+    conn.close()
+    return path
+
+
+def row_line(text: str, name: str) -> str:
+    """The table row for `name` -- not the `cost of:` header or the `not known (never 0)` line.
+
+    Both quote the file name, and both carry digits that are not this file's price; only a
+    row ending in its state is the row.
+    """
+    return next(
+        line
+        for line in text.splitlines()
+        if name in line and line.rstrip().endswith(("KNOWN", "PARTIAL", "UNKNOWN"))
+    )
+
+
+def run(*argv: str) -> int:
+    """One invocation of the tool, as the reader sees it: the exit code (stdout via capsys)."""
+    return cost.main(list(argv))
+
+
+# --- 1. the lie class: an unmeasured file is unknown, never zero -----------------------
+
+
+def test_an_unknown_file_is_never_zero(tmp_path, capsys):
+    """A file with no memory row and no lake row must not print 0 MB or 0.0 s.
+
+    The whole point of the tool: a lane that reads 0 for an unmeasured file believes
+    it and starts a 10 GB run.
+    """
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    code = run(
+        "--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP, NO_ROW
+    )
+    text = capsys.readouterr().out
+    assert NO_ROW in text, text
+    unknown_line = row_line(text, NO_ROW)
+    assert "UNKNOWN" in unknown_line, unknown_line
+    # Not just "0 MB": the numeric cells before the file name must contain no digit at all,
+    # or a bare `0` (which a lane reads as free) slips through.
+    cells = unknown_line.split(NO_ROW)[0]
+    assert not any(char.isdigit() for char in cells), f"a number beside an unknown file: {cells!r}"
+    assert code == 1
+    assert "?" in unknown_line
+
+
+def test_missing_memory_lake_exits_2(tmp_path, capsys):
+    """No lake at all: the tool measured nothing, so it answers with an exit code, not a 0."""
+    code = run(
+        "--memory",
+        str(tmp_path / "absent.jsonl"),
+        "--lake",
+        str(tmp_path / "absent.duckdb"),
+        "--",
+        "pytest",
+        CHEAP,
+    )
+    text = capsys.readouterr()
+    assert code == 2
+    assert "0 MB" not in text.out + text.err
+    assert "unknown" in (text.out + text.err).lower()
+
+
+# --- 2. resolution: what a command expands to, and what it refuses --------------------
+
+
+def test_directory_expands_to_test_files():
+    sel = cost.clarify(["pytest", "backend/tests/test_config.py", "backend/tests"])
+    assert CHEAP in sel.files
+    # A directory expands by name (`test_*.py`), never by collecting: that would pay the
+    # memory the tool is about to price.
+    assert all(Path(f).name.startswith("test_") for f in sel.files)
+    assert sel.files == sorted(sel.files)
+    assert sel.reason == ""
+
+
+def test_a_missing_path_is_named_not_dropped():
+    """`mem_profile.resolve` drops an unmatched spec silently. That is not allowed here."""
+    sel = cost.clarify(["pytest", "backend/tests/nope_missing.py", CHEAP])
+    assert "backend/tests/nope_missing.py" in sel.missing
+    assert CHEAP in sel.files
+
+
+def test_k_is_an_upper_bound_not_a_refusal():
+    """`-k` cannot be resolved without collecting, so the price is a labelled upper bound."""
+    sel = cost.clarify(["pytest", "backend/tests", "-k", "test_config"])
+    assert sel.reason == ""
+    assert any("-k" in caveat and "upper bound" in caveat for caveat in sel.caveats)
+
+
+def test_a_node_id_prices_its_whole_file():
+    sel = cost.clarify(["pytest", CHEAP + "::test_x"])
+    assert CHEAP in sel.files
+    assert any("upper bound" in caveat for caveat in sel.caveats)
+
+
+def test_not_a_pytest_command_refuses_and_points_at_explain(capsys):
+    code = run("--", "make", "verify-fast")
+    text = capsys.readouterr()
+    assert code == 2
+    assert "make explain" in text.err
+    assert "pytest" in text.err
+
+
+def test_no_path_uses_testpaths_not_everything():
+    """`pytest` with no paths runs pyproject's `testpaths`, not the whole repository."""
+    sel = cost.clarify(["pytest"])
+    assert sel.files and all(f.startswith("backend/tests/") for f in sel.files), sel.files[:3]
+
+
+# --- 3. the exit table ---------------------------------------------------------------
+
+
+def test_all_known_exits_0(tmp_path, capsys):
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3), row(ALSO_CHEAP, 238, 1.7))
+    code = run(
+        "--memory",
+        str(mem),
+        "--lake",
+        str(tmp_path / "none.duckdb"),
+        "--",
+        "pytest",
+        CHEAP,
+        ALSO_CHEAP,
+    )
+    text = capsys.readouterr().out
+    assert code == 0
+    assert "239" in text and "2.3" in text
+    assert "0 unknown" in text
+
+
+def test_partial_is_exit_1_with_a_known_duration(tmp_path, capsys):
+    """The lake knows the time and the memory lake does not know the peak: exit 1, `? MB`."""
+    lake = lake_at(tmp_path, NO_ROW)
+    code = run(
+        "--memory", str(tmp_path / "absent.jsonl"), "--lake", str(lake), "--", "pytest", NO_ROW
+    )
+    text = capsys.readouterr().out
+    assert code == 1
+    line = row_line(text, NO_ROW)
+    assert "?" in line, line
+    assert "3.0" in line, line  # 1000 ms + 2000 ms, in seconds, from the real SQL sum
+    assert "partial" in text
+    # A duration IS known, so the block must not claim otherwise (seen on real data: a row with
+    # 1.0 s beside "no memory row and no lake duration").
+    assert "nothing known: no memory row and no lake duration" not in text
+    # And its age comes from the lake's `started_at`, which is not the memory lake's format.
+    assert re.search(rf"\d\.\d\s+{re.escape(NO_ROW)}", line), line
+
+
+def test_two_clocks_are_printed_and_never_averaged(tmp_path, capsys):
+    """Memory says 2.0 s, the lake says 30.0 s: print both, and no number between them."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.0))
+    lake = lake_at(tmp_path, CHEAP)  # 3000 ms
+    code = run("--memory", str(mem), "--lake", str(lake), "--", "pytest", CHEAP)
+    text = capsys.readouterr().out
+    assert code == 0
+    line = row_line(text, CHEAP)
+    assert "2.0" in line and "3.0" in line, line
+    for blended in ("2.5", "5.0", "1.5"):
+        assert blended not in text, f"a blended clock {blended} appeared: {line}"
+    assert "average" in text or "never" in text
+
+
+def test_seconds_without_the_lake_still_answer(tmp_path, capsys):
+    """The common case today: a memory row, no lake row. Not partial, not unknown."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    code = run("--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP)
+    assert code == 0
+
+
+# --- 4. the tool's own cost, and its recording argv ----------------------------------
+
+
+def test_the_estimate_is_under_a_second(tmp_path):
+    """It exists to save minutes, so one use must be far below one second."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    started = time.monotonic()
+    code = cost.main(
+        ["--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP]
+    )
+    elapsed = time.monotonic() - started
+    assert code == 0
+    assert elapsed < 1.0, f"{elapsed:.2f}s: a cost oracle slower than a second is a ritual"
+
+
+def test_the_unknown_list_is_capped_but_counted(tmp_path, capsys):
+    """500 unknowns must not print 500 names; the count stands in, and the rows are above."""
+    missing = [f"backend/tests/test_gone_{n:02d}.py" for n in range(14)]
+    code = run(
+        "--memory",
+        str(memory_lake(tmp_path)),
+        "--lake",
+        str(tmp_path / "x.duckdb"),
+        "--",
+        "pytest",
+        *missing,
+    )
+    text = capsys.readouterr().out
+    assert code == 2
+    line = next(line for line in text.splitlines() if line.startswith("not known"))
+    assert "... and 4 more" in line, line
+    assert line.count("test_gone_") == 10, line
+
+
+def test_record_argv_delegates_to_the_profiler():
+    """`--record` must not re-implement the guard: it hands the files to `mem_profile`."""
+    argv = cost.record_argv([CHEAP], cap_mb=3072, cap_s=240, extras=("-m", "not slow"))
+    assert argv[:1] == [CHEAP]
+    assert "--cap-mb" in argv and "3072" in argv
+    assert argv[argv.index("--extra") :] == ["--extra", "-m", "--extra", "not slow"]

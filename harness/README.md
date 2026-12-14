@@ -49,6 +49,10 @@ One line each. Every one produced a wrong answer, not only a delay.
   command. If you redirect the child's stdout, set
   `MEMGUARD_RECEIPT=<the log>` so the log explains its own death — and prefer
   `> log 2>&1`, because stderr is where the guard talks.
+- **Restoring a mutated file with `cp` can leave the mutant running.** Python keys bytecode on
+  `(mtime, size)`, so a same-size restore inside the same second reuses the stale `.pyc` and a
+  published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore;
+  a lane lost three rounds to believing a false green this way (13 Dec).
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main
