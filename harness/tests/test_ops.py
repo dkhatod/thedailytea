@@ -221,6 +221,7 @@ def test_dry_run_runs_nothing_and_writes_nothing(
 def test_the_plan_order_is_the_contract() -> None:
     keys = [s.key for s in ops.plan("2026-12-14", json_mode=False)]
     assert keys == [
+        "quick",
         "selftest",
         "land",
         "report",
@@ -353,5 +354,5 @@ def test_json_is_the_same_run_with_all_the_rows(
 
     assert code in (ops.EXIT_CLEAN, ops.EXIT_FINDING)
     assert data["head"] == "6de507b4a"
-    assert [s["key"] for s in data["steps"]][:2] == ["selftest", "land"]
+    assert [s["key"] for s in data["steps"]][:3] == ["quick", "selftest", "land"]
     assert data["budget"] == ops.BUDGET_S

@@ -188,7 +188,9 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
 
 
 # --- the plan ---------------------------------------------------------------------------------
-# Order is the contract. Selftest first because it prices every number after it; the landing queue
+# Order is the contract. `quick` first because it prices the tree shape in ten seconds and `selftest`
+# cannot see past its own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every
+# number after it; the landing queue
 # second because a person's first question in the morning is "what can I land"; the pages third
 # because they are what the queue is read against; the ledgers last because they are the only steps
 # that can be cheaply re-run alone.
@@ -196,6 +198,20 @@ def plan(today: str, json_mode: bool) -> list[Step]:
     check = ["--check"] if json_mode else []
     del check  # --json is a rendering of the same run, never a different run
     return [
+        Step(
+            key="quick",
+            title="the tree's shape in ten seconds, before the expensive ruler",
+            argv=["make", "quick"],
+            legend="0 no tree-shape defect · 1 a defect named in 10 s · 2 no `quick` target on "
+            "this tree (prove absence: `git show <base>:Makefile | grep -c '^quick:'`)",
+            # First, and cheap, because `selftest` refuses a dirty tree and a lane is always dirty:
+            # that correct refusal can hide a crash behind it (LAW-QUEUE 41 — a missing `rg` sat
+            # behind the refusal and the page could not read its own failure). Ten seconds of tree
+            # shape runs before the 150 s ruler, so a broken tree is named before anything is spent.
+            # Not a hard stop: a tree-shape defect is a finding to carry, and `selftest` is the ruler
+            # whose red is the one that stops the night.
+            timeout=60,
+        ),
         Step(
             key="selftest",
             title="every instrument answers, refuses and is invoked",
@@ -492,8 +508,9 @@ def escalations(measures: dict[str, Measure], queue: Measure, today: str) -> lis
     rows.append(
         f"**The landing queue: {landable} landable of "
         f"{queue.facts.get('candidates', 0)} ahead.** A merge is a person's decision and the loop "
-        f"will not take it. *If unanswered by {later}, I take option A:* land none and re-run "
-        f"`make ops` in the morning."
+        f"will not take it. *If unanswered by {later}, I take option A:* take `land-batch`'s next "
+        f"six and paste their gates — the batch is the same six a person would pick, and printing "
+        f"their gates is reversible; the merge stays the person's."
     )
     blocked = [
         r
