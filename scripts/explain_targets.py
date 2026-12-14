@@ -34,7 +34,8 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import makefile_census  # pyrefly: ignore[missing-import]
@@ -72,6 +73,98 @@ def non_gate(target: str) -> NonGate | None:
     return row if isinstance(row, NonGate) else None
 
 
+@dataclass(frozen=True)
+class Provenance:
+    """The bar's three facts about one target: what it records, who reads it, what runs it."""
+
+    target: str
+    record: str  # the file, ledger or run row a run leaves behind, or "none"
+    readers: int  # code that consumes its record or answer; its own module and tests never count
+    invoker: str  # "ci:<workflow>" | "gate:<target>" | "alias:<targets>" | "manual"
+
+
+#: The bar, one row per target: `record` is what a run leaves behind, `readers` counts the code
+#: that consumes that record or answer (its own module and its own tests never count), and
+#: `invoker` names what runs it -- `ci:<workflow>`, `gate:<target>`, `manual`, or `alias:<target>`.
+#: A row where `invoker` is `manual` and `readers` is 0 is the deletion queue: nothing runs it and
+#: nothing reads it, so tomorrow's maintainer pays for it and no decision is improved. The numbers
+#: are declared here and re-derived by `scripts/tests/test_explain_provenance.py`, because a
+#: declared 6 that the tree cannot show is the same lie as a gate nobody runs.
+PROVENANCE: tuple[Provenance, ...] = (
+    Provenance("briefs-lint", "none", 0, "manual"),
+    Provenance("capacity-report", "none", 0, "manual"),
+    Provenance("check-sizes", "none", 3, "gate:verify-static"),
+    Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
+    Provenance("check-sizes-delta", "none", 1, "manual"),
+    Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance("cost", "none", 2, "ci:nightly.yml"),
+    Provenance("cover", "evidence/page-coverage", 1, "manual"),
+    Provenance("defect-replay", "none", 0, "manual"),
+    Provenance("dev-api", "none", 0, "manual"),
+    Provenance("dev-web", "none", 0, "manual"),
+    Provenance("dev-worker", "none", 0, "manual"),
+    Provenance("docs", "openapi.json + frontend client", 0, "alias:docs-openapi,docs-validate"),
+    Provenance("docs-drift", "none", 1, "ci:verify.yml"),
+    Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
+    Provenance("docs-validate", "none", 1, "gate:docs"),
+    Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
+    Provenance("explain", "none", 0, "manual"),
+    Provenance("faces", "frontend assets", 0, "manual"),
+    Provenance("faces-check", "none", 1, "gate:verify-fast"),
+    Provenance("find", "none", 1, "manual"),
+    Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
+    Provenance("flake-test", "none", 1, "ci:nightly.yml"),
+    Provenance("friction", "the shared inbox record", 0, "manual"),
+    Provenance("instruments", "none", 1, "ci:nightly.yml"),
+    Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
+    Provenance("lanes", "the lane ledger (git-common-dir/tea-lanes)", 3, "ci:nightly.yml"),
+    Provenance("mttc", "none", 1, "manual"),
+    Provenance("mutation-score", "evidence/mutation", 0, "manual"),
+    Provenance("page-end", "none", 0, "manual"),
+    Provenance("pr-stack", "the three review branches", 0, "manual"),
+    Provenance("reel", "evidence/reel", 0, "manual"),
+    Provenance("reel-serve", "none", 0, "manual"),
+    Provenance("reel-tests", "none", 0, "gate:verify-fast"),
+    Provenance("reel-warm", "none", 0, "manual"),
+    Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
+    Provenance("sabotage", "none", 0, "ci:nightly.yml"),
+    Provenance("setup", "none", 0, "ci:verify.yml"),
+    Provenance("setup-browsers", "none", 0, "manual"),
+    Provenance("setup-check", "none", 1, "gate:setup"),
+    Provenance("test-env-stripped", "none", 1, "ci:verify.yml"),
+    Provenance("test-health", "none", 0, "manual"),
+    Provenance("test-value", "evidence/test-value", 1, "manual"),
+    Provenance("test-visible", "none", 1, "manual"),
+    Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
+    Provenance("verdict", "none", 2, "ci:verify.yml"),
+    Provenance("verify-commit", "none", 1, "gate:verify-full"),
+    Provenance("verify-docs", "receipt", 1, "ci:verify.yml"),
+    Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
+    Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
+    Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
+    Provenance("verify-static-changed", "none", 2, "manual"),
+    Provenance("verify-static-delta", "none", 2, "manual"),
+    Provenance("verify-tally", "none", 1, "manual"),
+    Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
+    Provenance("visibility-report", "none", 0, "manual"),
+    Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+)
+
+
+def deletion_queue(rows: Sequence[Provenance] = PROVENANCE) -> tuple[Provenance, ...]:
+    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec)."""
+    return tuple(row for row in rows if row.invoker == "manual" and row.readers == 0)
+
+
+def deletion_queue_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
+    """The queue as census lines: a list nobody prints is a list nobody retires."""
+    queue = deletion_queue(rows)
+    return [f"# DELETION QUEUE ({len(queue)}): manual + readers 0 — retire with a one-line "
+            "replacement, or name the reader and the invoker that keep it:",
+            "#   " + ", ".join(row.target for row in queue)]
+
+
 #: The surface stays one module: `makefile_census` supplies the mechanism (and is re-exported), so
 #: every name a consumer already imports from here keeps its address.
 __all__ = [
@@ -80,7 +173,11 @@ __all__ = [
     "Alias",
     "Census",
     "NonGate",
+    "PROVENANCE",
+    "Provenance",
     "alias",
+    "deletion_queue",
+    "deletion_queue_lines",
     "census",
     "makefile_targets",
     "non_gate",
@@ -243,17 +340,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="who",
-        does=(
-            "maps one fact across every index (`make who NAME=last_success_at`): origin, producer, "
-            "contract, client, renderer, asserter, importers, gate exposure"
-        ),
-        because=(
-            "a lookup like `find`: its exit 2 is a usage error, and an unmeasured column prints "
-            "NOT MEASURED - it never fails a build"
-        ),
-    ),
-    NonGate(
         target="find",
         does="searches the concept index for one term (`make find TERM=card`)",
         because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
@@ -308,14 +394,6 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "`--check` exits 1 as a fact to read - another lane holds this file - and never as a "
             "veto; it is a ledger, not a lock, and it judges no path"
-        ),
-    ),
-    NonGate(
-        target="mem-map",
-        does="measures per-file peak MB, or prints the lake's ranking with `ARGS=--report`",
-        because=(
-            "a measurement oracle: the bare target reports and exits 0, and its exit 1 says a "
-            "file was killed at the cap - a number to plan a selection with, not a verdict"
         ),
     ),
     NonGate(

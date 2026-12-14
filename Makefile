@@ -571,7 +571,7 @@ friction:
 # anything: the detector reports.
 # `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
 TERM ?=
-.PHONY: concepts find who
+.PHONY: concepts find
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
 
@@ -579,35 +579,22 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
-# --- Who owns this fact (scripts/who.py) ---
-# The question a lane asks next, once `make find` has said a thing exists: where the value comes
-# from, who reads it, who asserts it, what breaks if it changes and what gate the change hits.
-# Every role comes from an index already on disk -- `git grep`, the import graph behind `make
-# find`, `harness/harness.toml` and the visibility lake -- so one call costs about half a second.
-# Its docstring names what it cannot see, the run prints that line last, and a lake table with no
-# row prints `NOT MEASURED` rather than `0` (an empty table is not an absence).
-NAME ?=
-who:
-	@test "$(origin NAME)" = "command line" || { echo 'usage: make who NAME=<fact-or-component>'; exit 2; }
-	@uv run python scripts/who.py "$(NAME)"
-
-# --- Memory map: what a selection costs per file, before you pay it (scripts/mem_profile.py) ---
-# FILES unset prints what the lake already knows, which is free. FILES="<dir|glob|file>" measures
-# one file per process under scripts/memguard.sh and appends a row to
-# .cache/tdt-visibility/memory.jsonl, so "which file owns the 10 GB" has a per-file answer instead
-# of a kill. MEM_CAP_MB caps each file; the 330 s outer cap is also the shard hint: a selection
-# that does not fit is `--shard 1/3`, 2/3, 3/3. It reuses the FILES variable the lane checks
-# already use (and is already safe from the `PATH=` trap: make exports a command-line variable into
-# the recipe, so FILES= is the right name and PATH= would stop `uv` resolving).
-# It measures each file whole. verify-fast also passes `-m "not slow"`; to mirror that, pass
-# `--extra -m --extra "not slow"` straight to the tool. The target does not, because a slow file's
-# price is exactly what a lane wants to see before paying for it.
-MEM_CAP_MB ?= 3072
-MEM_ARGS = $(if $(strip $(FILES)),$(foreach f,$(FILES),--globs "$(f)") --cap-mb $(MEM_CAP_MB),--report)
-.PHONY: mem-map
-mem-map:
-	sh scripts/memguard.sh $(MEM_CAP_MB) 330 uv run python scripts/mem_profile.py $(MEM_ARGS)
-
+# --- Who owns this fact: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) -----
+# `make who` mapped one fact across six indexes (origin, producer, contract, client, renderer,
+# asserter, importers, gates). Nothing invoked it, nothing consumed it, and it never appeared in a
+# single receipt: `scripts/who.py` and its 519-line test were maintained for a habit, not a reader.
+# The one line it stood for, for the question a lane actually asks next -- where does this value
+# come from and what breaks if it changes:
+#   git grep -n '<fact>'            # every spelling you can think of, plus `make find TERM=<fact>`
+# `make find` (scripts/concepts.py) is the index that stays: it answers *does a thing for this
+# already exist*, which is the question two reinstated lanes actually needed.
+# --- Memory map: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) ------------
+# `make mem-map` was a target with no invoker and no reader: `scripts/mem_profile.py` writes the
+# per-file rows, `scripts/cost.py` imports it as a library, and the wrapper existed only to add a
+# cap and a name. The one line it stood for, unchanged -- 3072 MB per file, 330 s outer cap, the
+# guard's own shard hint on a selection that does not fit:
+#   sh scripts/memguard.sh 3072 330 uv run python scripts/mem_profile.py --globs 'backend/tests'
+# `--report` instead of `--globs` prints what the lake already knows, which is free.
 # --- The merge verdict: one block that answers "should I merge this change?" --------------
 # `make explain` answers "what is this red for?"; this answers the question a lane actually
 # asks, in one block whose first line is the answer and whose body is the basis for it.

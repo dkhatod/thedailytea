@@ -6,8 +6,8 @@ visible at the only resolution that can be acted on -- one test file -- and reme
 
     uv run python scripts/mem_profile.py backend/tests/test_feed_compose.py   # measure one
     uv run python scripts/mem_profile.py --report --limit 10                  # what the lake knows
-    make mem-map FILES="backend/tests/test_*_db.py"     # before you pay for it
-    make mem-map                                        # the same, free
+    sh ../scripts/memguard.sh 3072 330 uv run python scripts/mem_profile.py \
+        --globs "backend/tests/test_*_db.py"            # before you pay for it
 
 One file per child process, sequential, each child wrapped by `scripts/memguard.sh` with
 `MEMGUARD_RECEIPT` set, so the peak is the guard's own measurement rather than a second
@@ -263,7 +263,7 @@ def render_report(rows: list[Row]) -> str:
     if not rows:
         return (
             "no rows: nothing measured yet"
-            " (`make mem-map FILES=<globs>` measures one file at a time)"
+            " (`scripts/mem_profile.py --globs <glob>` measures one file at a time)"
         )
     ranked = sorted(rows, key=lambda r: (-r.peak_mb, r.file))
     width = max(len(r.file) for r in ranked)
@@ -361,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="PATTERN",
-        help="a glob to expand (repeatable); `make mem-map FILES=` uses this",
+        help="a glob to expand (repeatable); one file per child process",
     )
     parser.add_argument("--shard", metavar="N/M", help="profile one shard of the selection")
     parser.add_argument(
