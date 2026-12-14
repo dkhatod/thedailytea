@@ -83,5 +83,6 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   Never weaken assertions, widen ignores or move baselines to hide a failure.
 - Test visibility: [docs/testing-visibility.md](docs/testing-visibility.md) — query the lake
   (`observe report|sql|digest|brief|affected`) before rerunning suites.
-- Optional: `uv run harness/bin/harness.py friction "obstacle → cost → smallest fix"`.
-  No sensitive data. Agents file only; never read or search the inbox.
+- Report friction as you hit it, not in your final message: `make friction OBS='obstacle → cost →
+  smallest fix'`. One line, no path to remember. No sensitive data. Agents file only; never read
+  or search the inbox.

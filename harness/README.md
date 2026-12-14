@@ -11,6 +11,23 @@ uv run harness/bin/harness.py corpus list                   # regression scenari
 ```
 
 
+## Traps that have cost a lane real time
+
+One line each. Every one produced a wrong answer, not only a delay.
+
+- `pytest -p no:cacheprovider` exits **4** in this repo because `cache_dir` is
+  configured, so it looks red without running a test. Run the file plainly.
+- `make` exports a variable given on its command line into the recipe, so
+  `PATH=<module>` stops `uv`, `git` and `python3` resolving. That parser reads
+  `MODULE=`.
+- `timeout` does not exist on macOS: `timeout 300 pytest …` prints
+  `timeout: command not found` and returns 0, a false green. Guard with
+  `harness-local/agent-workflow/memguard.sh <limit_mb> <timeout_s> <command>`.
+- A long file is truncated on read; read the range you need with
+  `sed -n '120,180p' <file>` rather than trusting one read call.
+- A worktree must run `uv sync` once, or its commands silently use the main
+  checkout's environment.
+
 ## Test visibility (observe)
 
 `harness/bin/observe` records observed runs into a DuckDB lake you can query
@@ -54,13 +71,26 @@ Before retiring a document, check incoming links, anchors and parsers.
 ## Report friction without creating work
 
 ```sh
-uv run harness/bin/harness.py friction 'Two setup paths disagree → lost a test run → link both to the tested command'
+make friction OBS='Two setup paths disagree → lost a test run → link both to the tested command'
 ```
+
+**File each real obstacle as you hit it, not in your final report.** A
+complaint saved for the report arrives after the cost was paid and belongs to
+no one; a chat message cannot be searched. `make friction` is a thin alias for
+`uv run harness/bin/harness.py friction <the same string>`, which owns the
+validation, the redaction and the write, so file through it and ignore the
+path.
+
+A summary without the shape `obstacle → cost → smallest fix` (at least one `→`
+with words on both sides) is refused with that shape in the message. A
+secret-shaped `NAME=value` loses its value and an absolute home path loses its
+user name before storage; that is a last line, not permission to paste a
+credential you already saw.
 
 Anyone can file. Use one concrete observation; no secrets, personal details,
 item content, transcripts or raw logs. Arguments may appear in shell history.
-A successful submission is silent. Each report is a separate ignored file
-under `tea-friction/` in the clone's shared Git directory
+A successful submission is silent. Each report is a separate ignored file under
+`tea-friction/` in the clone's shared Git directory
 (`git rev-parse --git-common-dir`). Linked worktrees deliver to the same
 place. Reports survive worktree removal but never travel with a push;
 raise urgent risks directly.

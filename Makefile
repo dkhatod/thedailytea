@@ -332,3 +332,14 @@ ARGS ?=
 .PHONY: explain
 explain:
 	uv run python scripts/explain.py $(ARGS)
+
+# --- Private feedback: the one command every brief carries (harness/README.md) ---
+# A lane files 'obstacle → cost → smallest fix' the moment a real obstacle costs it time, so the
+# observation is searchable and owned instead of a chat message that dies with the session. This is
+# a thin alias, never a second path: `harness.py friction` validates the shape, redacts a secret
+# and a home path, and writes the one private record. `@` because make would otherwise echo the
+# observation itself onto the terminal.
+OBS ?=
+.PHONY: friction
+friction:
+	@uv run harness/bin/harness.py friction "$(OBS)"
