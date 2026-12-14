@@ -11,8 +11,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
-from ops_types import BUDGET_S, OK, RED, UNMEASURED, Measure
-
+from ops_types import BUDGET_S, OK, RED, UNMEASURED, Measure, Ran
 
 # --- what each step's text means for the page -------------------------------------------------
 SELFTEST_REDS = re.compile(r"(\d+)\s+red", re.I)

@@ -55,30 +55,25 @@ import argparse
 import json
 import os
 import re
-import shlex
 import signal
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ops_page import (
     claims_facts,
-    escalations,
     reds_facts,
     render,
     selftest_facts,
-    three_numbers,
-    what_ran,
 )
 from ops_types import (
     BUDGET_S,
     EXIT_CLEAN,
     EXIT_FINDING,
     EXIT_HARD,
-    EXIT_USAGE,
     OK,
     PAGE_DIR,
     RED,
@@ -103,7 +98,7 @@ def run(argv: list[str], *, cwd: Path = ROOT, timeout: int = 120) -> Ran:
     env = {k: v for k, v in os.environ.items() if k != "TDT_LANE"}
     started = time.monotonic()
     try:
-        proc = subprocess.Popen(
+        proc = subprocess.Popen(  # noqa: S603 - argv is this file's own list, never a shell
             argv,
             cwd=str(cwd),
             env=env,
@@ -139,7 +134,7 @@ def git(*args: str, cwd: Path = ROOT) -> tuple[int, str]:
 
 
 def target_absent(target: str) -> str:
-    """Nothing, or why not: the proof that `make <target>` has no recipe on this tree (LAW-QUEUE 38).
+    """Nothing, or why not: proof that `make <target>` has no recipe here (LAW-QUEUE 38).
 
     Read from `git show HEAD:Makefile`, not from the working file: the working Makefile is the same
     in this checkout, but the claim being made is about a *commit*, and a lane that measured inside
@@ -157,7 +152,7 @@ def target_absent(target: str) -> str:
 
 
 # --- the plan ---------------------------------------------------------------------------------
-# Order is the contract. `quick` first because it prices the tree shape in ten seconds and `selftest`
+# Order is the contract. `quick` first: it prices the tree shape in ten seconds and `selftest`
 # cannot see past its own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every
 # number after it; the landing queue
 # second because a person's first question in the morning is "what can I land"; the pages third
@@ -177,8 +172,8 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             # that correct refusal can hide a crash behind it (LAW-QUEUE 41 — a missing `rg` sat
             # behind the refusal and the page could not read its own failure). Ten seconds of tree
             # shape runs before the 150 s ruler, so a broken tree is named before anything is spent.
-            # Not a hard stop: a tree-shape defect is a finding to carry, and `selftest` is the ruler
-            # whose red is the one that stops the night.
+            # Not a hard stop: a tree-shape defect is a finding to carry, and `selftest` is the
+            # ruler whose red is the one that stops the night.
             timeout=60,
             target="quick",
         ),
@@ -224,9 +219,9 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             argv=["make", "life", "ARGS=--no-append"],
             legend="0 measured · 2 no log to measure at all",
             timeout=60,
-            # `--no-append` on purpose: appending tonight's row is the recording step's decision, not
-            # the loop's. A loop that writes its own history cannot be re-run to check itself, and
-            # the whole value of step 3 is that the same tree renders the same page twice.
+            # `--no-append` on purpose: appending tonight's row is the recording step's decision,
+            # not the loop's. A loop that writes its own history cannot be re-run to check itself,
+            # and the whole value of step 3 is that the same tree renders the same page twice.
         ),
         Step(
             key="reds",
@@ -289,7 +284,7 @@ def queue_tip() -> tuple[str, str, list[str]]:
     sha_code, sha = git("rev-parse", "--short=9", newest)
     if sha_code != 0:
         return newest, "", []
-    ahead_code, names = git("branch", "-r", "--no-merged", newest)
+    _ahead_code, names = git("branch", "-r", "--no-merged", newest)
     candidates = [n.strip() for n in names.splitlines() if n.strip() and n.strip() != "origin/HEAD"]
     return newest, sha.strip(), candidates
 
@@ -312,7 +307,7 @@ def merge_free(tip: str, branch: str) -> tuple[bool | None, str]:
 
 def worktrees() -> dict[str, Path]:
     """branch name -> worktree path, so the gates run where the branch actually lives."""
-    code, out = git("worktree", "list", "--porcelain")
+    _code, out = git("worktree", "list", "--porcelain")
     found: dict[str, Path] = {}
     path = ""
     for line in out.splitlines():

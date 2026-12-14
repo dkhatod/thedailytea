@@ -8,7 +8,6 @@ the process-group kill that makes its timeout honest.
 
 from __future__ import annotations
 
-import re
 import shlex
 from dataclasses import dataclass, field
 from pathlib import Path

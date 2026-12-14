@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import ops  # noqa: E402  # pyrefly: ignore[missing-import]
+import ops_page  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MUTATING = {
     "merge",
@@ -60,7 +61,7 @@ class Fake:
         self.calls: list[list[str]] = []
         self.cwds: list[Path] = []
 
-    def __call__(self, argv, *, cwd=ops.ROOT, timeout=120):  # noqa: ANN001, ANN003
+    def __call__(self, argv, *, cwd=ops.ROOT, timeout=120):
         self.calls.append(list(argv))
         self.cwds.append(Path(cwd))
         joined = " ".join(argv)
@@ -206,7 +207,7 @@ def test_no_queue_ref_is_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_dry_run_runs_nothing_and_writes_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def explode(*_a, **_k):  # noqa: ANN002, ANN003
+    def explode(*_a, **_k):
         raise AssertionError("--dry-run must not spawn a child")
 
     monkeypatch.setattr(ops, "run", explode)
@@ -343,14 +344,14 @@ def test_the_page_carries_all_five_sections_and_the_owner_default(
     ):
         assert section in text, f"missing section: {section}"
     assert "if unanswered by" in text.lower(), "silence is not approval: every row is dated"
-    assert "option A" in text, "a row without a default is a question that waits forever"
-    assert len(text.splitlines()) <= 20, "the brief's promise: a page read with coffee, not an essay"
+    assert "option A" in text, "a row with no default is a question that waits forever"
+    assert len(text.splitlines()) <= 20, "the promise: a page read with coffee, not an essay"
     assert outcome.measures[-1].facts["lines"] <= 20
 
 
 def test_escalation_rows_carry_a_date_two_days_out() -> None:
     queue = ops.Measure("land", ops.OK, 0.0, "", {"landable": 2, "candidates": 3, "rows": []})
-    rows = ops.escalations({}, queue, "2026-12-14")
+    rows = ops_page.escalations({}, queue, "2026-12-14")
     assert rows and "unanswered by 2026-12-16" in rows[0].lower()
 
 
