@@ -22,7 +22,6 @@ sys.path.insert(0, str(SCRIPTS))
 
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
 from test_lanes import (  # noqa: E402  # pyrefly: ignore[missing-import] - sibling fixture
-    BASELINE_DATE,
     X,
     Y,
     git,
@@ -40,7 +39,9 @@ from test_lanes import (  # noqa: E402  # pyrefly: ignore[missing-import] - sibl
 # not. So a claim now needs witnesses before it is pruned, and every prune prints its age.
 
 
-def dead_lane(root: Path, lane: str = "recovery", minutes_ago: float = 62, pid: int = 9_999_999) -> Path:
+def dead_lane(
+    root: Path, lane: str = "recovery", minutes_ago: float = 62, pid: int = 9_999_999
+) -> Path:
     return write_claim(root, lane, (X,), minutes_ago=minutes_ago, pid=pid)
 
 

@@ -111,7 +111,7 @@ def over_cap(given: list[str]) -> str:
         f"        over the limit: {' '.join(over)}\n"
         "        drop the extras, or split the job: claim the ones above in this lane and give "
         "the rest a lane of their own — two claims, two owners, no shared file\n"
-        f"        (a `{DOC_SUFFIX}` is documentation: recorded with the rest without consuming a slot)"
+        f"        (a `{DOC_SUFFIX}` is documentation: recorded with the rest, consuming no slot)"
     )
 
 

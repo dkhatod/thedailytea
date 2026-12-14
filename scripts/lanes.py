@@ -62,18 +62,16 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from lane_paths import (  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
-    DOC_SUFFIX,
     MAX_PATHS,
     Refusal,
     claimable,
     code_paths,
     expand,
-    free_said as _free_said,
     over_cap,
 )
+from lane_paths import free_said as _free_said  # noqa: E402  # pyrefly: ignore[missing-import]
 from lane_time import (  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
     age,
     clock,
@@ -377,7 +375,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     )
     if widened:
         # The exact line this claim became, so a lane can re-make it from the transcript alone.
-        print(f"claim: make lanes CLAIM=\"{' '.join(paths)}\" LANE={lane}")
+        print(f'claim: make lanes CLAIM="{" ".join(paths)}" LANE={lane}')
     print("release with: make lanes ARGS='--release --lane <this lane>'")
     warning = expiring(record, ttl)
     if warning:
@@ -618,7 +616,8 @@ def prune(ttl: float, window: float, dry_run: bool, lane: str | None) -> int:
             except OSError as error:
                 return fail(f"cannot prune {claim_['source']}: {error}")
         print(f"{verb} {claim_['lane']}: {why}")
-    print(f"{verb} {len(doomed)} stale claim(s)" + (" (dry run: nothing removed)" if dry_run else ""))
+    dry = " (dry run: nothing removed)" if dry_run else ""
+    print(f"{verb} {len(doomed)} stale claim(s){dry}")
     return 0
 
 

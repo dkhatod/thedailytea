@@ -101,7 +101,9 @@ HEADING = re.compile(r"^#\s+(.+)$", re.M)
 STEM = re.compile(r"^(\d{4})(?:-(.*))?$")
 STATUS_FIELD = re.compile(r"^\s*-\s*\*\*Status:\*\*\s*(.*)$", re.M)
 STATUS_LINE = re.compile(r"^\*\*Status:\*\*\s*(.*)$", re.M)
-STATUS_WORD = re.compile(r"^\s*(accepted|proposed|rejected|superseded|expired|draft|tracked)\b", re.I)
+STATUS_WORD = re.compile(
+    r"^\s*(accepted|proposed|rejected|superseded|expired|draft|tracked)\b", re.I
+)
 
 
 def adrs() -> list[dict[str, str]]:
