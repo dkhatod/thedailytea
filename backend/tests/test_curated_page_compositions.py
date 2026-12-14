@@ -35,6 +35,11 @@ from app.services.curated_compose import compose_plans
 
 ROOT = Path(__file__).resolve().parents[2]
 
+#: `slow`: every node here composes the owner's two measured nights through the product composer
+#: (~60 s a night, 121 s the knob's two style arms; measured 13 December 2026) and this road has no
+#: bundle cache -- the plans are the oracle -- so the fast lane would pay it in full every run.
+pytestmark = pytest.mark.slow
+
 #: The two real nights the lane names: refetched, so the native titles exist for the spine.
 NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
 
@@ -53,10 +58,10 @@ def _require_corpus() -> None:
 def _night_snapshot(name: str) -> PagePlan:
     """One night's a4 page plan, composed once: every reader of that night shares the compose.
 
-    A night costs ~59 s (measured 13 December 2026), and two oracles read the same two nights,
-    so composing per reader paid twice for one paper. The compose is a pure function of the
-    night's file, the house style and the measured overlay, none of which this module edits;
-    a probe compared `model_dump` of two calls and found them identical.
+    A night costs ~60 s (measured 13 December 2026) and two oracles read the same two nights, so
+    composing per reader paid twice for one paper. The compose is a pure function of the night's
+    file, the house style and the measured overlay; a probe compared `model_dump` of two calls
+    and found them identical.
     """
     _require_corpus()
     review.MEASURED = CORPUS
@@ -94,7 +99,6 @@ def _desk_pages(plan: PagePlan, desk: str) -> list:
 # ------------------------------------------------------------------------- the knob (one row)
 
 
-@pytest.mark.slow
 def test_knob_a_desk_row_chooses_its_page_composition() -> None:
     """Change one row's preference and the desk's page takes the other composition. No code.
 
@@ -102,8 +106,8 @@ def test_knob_a_desk_row_chooses_its_page_composition() -> None:
     draw different pages from the same material (a plate and a wall), so a page's own shape says
     which one printed: the swap is visible in the plan, not inferred from a reason.
 
-    Slow: the two arms are two different styles, so each is its own compose of the night -- 100 s
-    on this machine (measured 13 December 2026). Two arms of one comparison cannot be sharded.
+    The two arms are two different styles, so each is its own compose of the night: 121 s for the
+    node (measured 13 December 2026). Two arms of one comparison cannot be sharded.
     """
     _require_corpus()
     document = copy.deepcopy(style_document())
