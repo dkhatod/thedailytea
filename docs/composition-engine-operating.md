@@ -17,6 +17,7 @@ what to run, what it tells you, and what it cannot tell you.
 | `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page of one night, composed by **this worktree's** engine, shot at the frame's own pixels through the real SvelteKit reader. | The page a reader would see from this code, and which pictures are missing by name. | The whole edition, the reader's chrome, or a night not in the corpus. |
 | `uv run python scripts/edition_reel/reel.py warm` | The **network** tier: fills the picture cache from the nights' real picture addresses. | The cache can serve every printed picture offline. | Nothing about the paper: `warm` does not compose. |
 | `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
+| `uv run python scripts/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style knob), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
 | `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
 | `GET /v1/editions/{id}/plan?frame=a4` (via `/api/editions/{id}/plan/a4`) | The plan API: the stored artifact, unchanged. | What was stored, and that another reader gets 404. | That it draws: the route serves the bytes, the reader draws them. |
 | `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
@@ -38,6 +39,37 @@ A picture that did not draw is **counted, named and printed**, and the run exits
 caller tolerates it: `pictures N/N drawn` is the page's own authority
 (`scripts/page_png.py:341-352`; `scripts/edition_reel/pictures.mjs:88-96`). A CSS mask is not in that
 count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+
+### `engine_ab.py` — the same day, twice
+
+```bash
+make engine-ab                                    # the pin at the step the ladder chose
+make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes, and the step it did not choose
+make engine-ab ARGS="--expect identical"           # an identity claim: red if a compared page moves
+make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"
+```
+
+It composes the day as the tree ships it (**A**), composes it again with one thing changed (**B**),
+shoots every page of both through `page_png`'s own path, and writes `index.html` (pairs, highlighted
+rows, the change named with its numbers), `costs.json`, `changes.json` and `README.md` beside the
+sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder itself chose) and any
+**style knob** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
+the shared style). Both day classes are in play because one corpus day composes into two different
+papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-free 42 pages at +1 — so
+no pair ever compares across them and every label states both axes.
+
+Two independent readings, deliberately: each row's **kind** is read from the plan (`classify`, ordered
+rules: page added, stories changed, order, type, text boxes, picture boxes, identical) and the
+reel's `pixel_changed` row is read from the **PNG bytes**, so a page the classifier calls identical is
+checked against what the reader actually drew. The run shoots the same paper twice (the shipped
+cache, then a throwaway one) and calls it a **control**: unless those two are byte-identical, "0 pages
+differ" says only that the shooter is self-consistent. `--expect control` (the default) fails the run
+if it is not, `--expect identical` fails it when any compared page moves, and `--expect none` records
+evidence with no verdict. A picture missing from the warm cache is named with its page and fails the
+run unless `--allow-missing-pictures`: a page is never silently holed.
+
+What it does not decide: whether a moved page is *worse*. It prices a change and shows it; the
+judgement is the reader's (see [`composition-engine-decisions.md`](composition-engine-decisions.md)).
 
 ### The reel
 

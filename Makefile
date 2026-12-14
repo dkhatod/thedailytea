@@ -176,6 +176,20 @@ verify-fast: warm-compose faces-check verify-static
 	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
+# The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
+# every page of both shot through the reader, and an index that stands them side by side with the
+# difference named. It is the command a composition lane reuses for a visual review:
+#
+#   make engine-ab                                     # the pin at the step the ladder chose
+#   make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes and the wrong step
+#   make engine-ab ARGS="--expect identical"           # an identity claim, red if a page moves
+#   make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"   # any style knob as the B
+AB_DAY ?= live-2026-11-16
+.PHONY: engine-ab
+engine-ab:
+	uv run python scripts/engine_ab.py --day $(AB_DAY) $(ARGS)
+	@echo "index   harness-local/agent-workflow/evidence/engine-ab/index.html"
+
 .PHONY: reel reel-warm reel-serve reel-tests
 reel:
 	uv run python scripts/edition_reel/reel.py run $(ARGS)
