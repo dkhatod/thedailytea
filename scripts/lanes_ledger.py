@@ -29,6 +29,10 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 HOST = socket.gethostname()
 
 DEFAULT_TTL_MIN = 90.0
+#: How long a claim may be quiet before `--prune` may call its owner gone. A lane reading eighty
+#: branches commits nothing for an hour and looks exactly like a dead one, so silence alone is
+#: never a death: the budget is the second witness.
+DEFAULT_WINDOW_MIN = 90.0
 #: Code paths one claim may hold. Documentation is recorded without consuming a slot.
 
 LEDGER_NAME = "tea-lanes"

@@ -49,6 +49,27 @@ change that must ship its doc is the same change. So a claim holds up to five co
 number of docs; two lanes lost attempts to that collision on 14 Dec, one needing 13 paths and
 paying three claims for one change.
 
+**A directory or a glob is accepted and expanded**, because a brief that says `CLAIM=evidence/recovery/`
+must be followable as written. The expansion happens once, up front, and the ledger stores the
+files it found — never the tree — so the promise stays exactly as narrow as before:
+
+```
+$ make lanes CLAIM="backend/tests" LANE=fit
+expanded backend/tests -> 2 file(s)
+claimed 2 path(s) as fit since 14:02 at b7de80f3, expires 15:32 (90 min TTL): backend/tests/test_a.py backend/tests/test_b.py
+claim: make lanes CLAIM="backend/tests/test_a.py backend/tests/test_b.py" LANE=fit
+```
+
+Globs expand with `pathlib` from the checkout root, and `.git`, `.venv`, `node_modules`,
+`__pycache__`, `.pytest_cache` and `.cache` are never claimed. Over the cap, both spellings answer
+in the shape `friction-fixes` prints, so a lane meets one vocabulary for every ceiling:
+
+```
+[error] a claim covers at most 5 paths of code, and 7 were given (2 over)
+        keep these 5: backend/tests/test_0.py … backend/tests/test_4.py
+        over the limit: backend/tests/test_5.py backend/tests/test_6.py
+```
+
 `pid` names the **lane**, not the command: the nearest ancestor of the command that is not a
 per-command wrapper (`make`, `uv`, a fresh `bash`, a `python`), which is the agent or the terminal
 window the lane runs in — see `scripts/lanes_ledger.py::owner`. That is what lets a claim made by one
@@ -134,9 +155,40 @@ An advisory ledger that never forgets is bureaucracy, so a claim stops holding a
   clock expires it (`scripts/lanes_ledger.py::stale_reason`).
 
 A stale claim does not hold its path: `--check` prints `free:` with `stale claim by <lane>` beside
-it. `make lanes` marks the row `stale`, and `--prune` deletes it. `--release` deletes this lane's
-claim, or the one you name (`ARGS='--release fit'`); with neither it refuses to guess between two
-other lanes' claims and exits 2 — guessing whose file to forget is how a lane lost its work.
+it. `make lanes` marks the row `stale`, and `--release` deletes this lane's claim, or the one you
+name (`ARGS='--release fit'`); with neither it refuses to guess between two other lanes' claims
+and exits 2 — guessing whose file to forget is how a lane lost its work.
+
+### `--prune`: a claim cannot tell "writing" from "died writing"
+
+The ledger held `claimed by recovery since 12:13` **an hour after a watchdog killed that lane**, and
+`--prune` could not have helped: it asked `alive(pid)`, and `pid` is the nearest non-wrapper
+ancestor — the harness pid that **every subagent of one session shares** (measured 14 Dec: six
+claims on `89513`, four on `41754`, both alive hours after their lanes died). So a pid is a witness
+only when **one** claim owns it, and a prune now wants more than one witness:
+
+| Witness | What it means | What `--prune` does |
+|---|---|---|
+| `age over the <ttl> min TTL` | the clock expired it | prune, and print the age |
+| `no process` | the pid is gone, and one claim owned it | prune only if also `no commit` in `--window` |
+| `no process of its own` | the pid is the shared harness, so it proves nothing | prune only if also `no commit` **and** age ≥ `--window` (90 min default) |
+| `commit <N> min ago` | a commit touched the claimed paths inside the window | keep: the lane was writing |
+| `a live process (pid N) holds it` | a pid one claim owns is alive | keep |
+| `another host, unjudgeable` | the claim was made elsewhere | keep |
+
+`--dry-run` prints the same lines with `would prune` and removes nothing, and **every keep prints
+its reason**, so a claim never disappears silently:
+
+```
+$ make lanes ARGS='--prune --dry-run'
+kept harness-docs: younger than the 90 min budget (2 min)
+kept capacity: no process of its own, younger than the 90 min budget (62 min)
+would prune recovery: 62 min, no process, no commit
+```
+
+The 90-minute `--window` is the safety witness, not a formality: a lane reading 80 branches for 45
+minutes commits nothing and looks exactly like a dead one. A claim whose pid is provably gone is
+the one case silence is not asked about, because the process witness is conclusive.
 
 Both ends of that interval are printed. A claim row reads
 `since 03:33, expires 05:03 (90 min TTL)`, and `--release` names the paths it dropped. Two claims
@@ -172,7 +224,7 @@ empty. Outside a git checkout the tool cannot place a ledger, so `--claim` fails
 | --- | --- |
 | 0 | free, or the command did what you asked (including `no claims` and `no stale claims`) |
 | 1 | `--check` found a live claim held by someone else |
-| 2 | usage: no lane name, a directory, a pattern, more than 5 code paths (a `.md` is free), a path outside the checkout, an unreadable ledger, or a `--release` that would have to guess |
+| 2 | usage: no lane name, more than 5 code paths (a `.md` is free), a glob that matches no file, a path outside the checkout, an unreadable ledger, or a `--release` that would have to guess |
 
 Measuring nothing is a legitimate green here: a clone with no ledger prints `no claims` and exits 0,
 because absence is the normal state and the tool must not pretend otherwise.
@@ -223,10 +275,11 @@ files to measure them, so counting it would report every path it names as reache
 
 ## What a claim cannot be
 
-A directory (`backend/tests/`), a pattern (`backend/**`) and a **sixth code path** are refused
-with exit 2 and nothing written — a `.md` may come along free, but code is what can be lost. A
-claim is a promise about files, not a tree; a promise about a tree is what makes a registry
-territorial, and the point of this one is that it makes an edit surgical.
+A **sixth code path** is refused with exit 2 and nothing written — a `.md` may come along free, but
+code is what can be lost. A directory and a glob are no longer refused: they are expanded to the
+files they name (see [Claim](#claim)), capped at five, so the ledger can never hold a tree. A claim
+is a promise about files; expanding the *spelling* keeps the promise exactly as narrow, while
+widening the *rule* would have made the registry territorial.
 
 ## Where the code lives
 

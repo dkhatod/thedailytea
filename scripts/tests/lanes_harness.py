@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,6 +36,10 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     `--git-common-dir` is asked for real, so the ledger lands in `<root>/.git/tea-lanes`
     exactly as it does in a lane's checkout: shared by every worktree, tracked by nothing.
+
+    The init commit is dated two hours ago on purpose. `--prune` asks git whether anything has
+    touched a claimed path inside the window, and without an age every fixture would read as a
+    lane that had just been writing -- the init commit touches every path there is.
     """
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
@@ -45,7 +50,14 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # Tracked, not merely present: `--check` now asks each worktree's git what it has changed,
     # and an untracked fixture file would read as an unclaimed change in every worktree.
     git(root, "add", "-A")
-    git(root, "commit", "-qm", "init")
+    two_hours_ago = (dt.datetime.now() - dt.timedelta(hours=2)).isoformat(timespec="seconds")
+    aged = {**os.environ, "GIT_AUTHOR_DATE": two_hours_ago, "GIT_COMMITTER_DATE": two_hours_ago}
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"),
+        cwd=root,
+        env=aged,
+    )
+    assert done.code == 0, done.stderr
     monkeypatch.setattr(ledger, "ROOT", root)
     monkeypatch.delenv("TDT_LANES_DIR", raising=False)
     return root

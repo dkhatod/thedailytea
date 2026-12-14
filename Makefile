@@ -76,6 +76,7 @@ verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
 	uv run python scripts/check_doc_citations.py
+	uv run python scripts/adr_index.py --check
 	uv run python scripts/harness_docs.py
 	uv run pytest harness/tests -q --durations=10
 

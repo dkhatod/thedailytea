@@ -35,7 +35,18 @@ from lanes_content import (  # pyrefly: ignore[missing-import] - a sibling scrip
 MAX_PATHS = 5
 #: Directories whose contents are never the thing a lane edits, so a refusal that offers the
 #: expanded claim does not offer 2 000 `__pycache__` entries.
-NOISE = frozenset({"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".ruff_cache"})
+NOISE = frozenset(
+    {
+        ".git",
+        ".venv",
+        "node_modules",
+        "__pycache__",
+        ".pytest_cache",
+        ".cache",
+        ".mypy_cache",
+        ".ruff_cache",
+    }
+)
 #: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
 #: lost file — and the change that must ship its doc is the same change.
 
@@ -61,11 +72,7 @@ def claimable(raw: str) -> str:
     if any(character in text for character in PATTERN_CHARS):
         raise ledger.Refusal(f"{text}: a claim covers files, not a pattern; name each file")
     if text.endswith("/"):
-        raise expansion(
-            f"{text} is a directory; a claim covers files, name the file",
-            ledger.ROOT / text,
-            ledger.ROOT,
-        )
+        raise ledger.Refusal(f"{text} is a directory; a claim covers files, name the file")
     path = Path(text)
     full = (path if path.is_absolute() else ledger.ROOT / path).resolve()
     try:
@@ -73,9 +80,7 @@ def claimable(raw: str) -> str:
     except ValueError:
         raise ledger.Refusal(f"{text}: outside this checkout; a claim is about this tree") from None
     if full.is_dir():
-        raise expansion(
-            f"{text} is a directory; a claim covers files, name the file", full, ledger.ROOT
-        )
+        raise ledger.Refusal(f"{text} is a directory; a claim covers files, name the file")
     return relative.as_posix()
 
 
@@ -84,48 +89,49 @@ def code_paths(paths: list[str]) -> list[str]:
     return [one for one in paths if not one.endswith(DOC_SUFFIX)]
 
 
-def files_under(directory: Path, root: Path) -> list[str]:
-    """The claimable files under a directory, repo-relative, in a stable order.
-
-    Capped at what one claim can hold plus one, because the answer's only use is a message: a
-    lane that is told *which* files can paste the line, and a lane told `214 files` knows to
-    split. Walking the rest would be the tool doing the reading it is refusing to do.
-    """
-    found: list[str] = []
-    for path in sorted(directory.rglob("*")):
-        if not path.is_file() or NOISE & set(path.parts):
+def source_files(found: list[Path], root: Path) -> list[Path]:
+    """The files under `found` a claim may hold: real files, in no build or VCS directory."""
+    resolved = root.resolve()
+    kept: list[Path] = []
+    for one in sorted(found):
+        if not one.is_file():
             continue
         try:
-            found.append(path.relative_to(root).as_posix())
-        except ValueError:  # pragma: no cover - a symlink out of the tree
+            parts = one.resolve().relative_to(resolved).parts
+        except ValueError:  # pragma: no cover - outside the checkout, refused later
             continue
-    return found
+        if not NOISE.intersection(parts):
+            kept.append(one)
+    return kept
 
 
-def expansion(message: str, directory: Path, root: Path) -> ledger.Refusal:
-    """A directory refusal that carries the claim it would have accepted.
+def expand(raw: str) -> tuple[str, list[str]]:
+    """A directory or a glob as the files it names, and the text that produced them.
 
-    A glob is refused by this tool, so naming one (`CLAIM=".github/workflows/**"`) would be a
-    trap: the pasted line has to be files. Over the limit the line would itself be refused, so
-    the message says how wide the tree is and offers only the first five.
+    Three briefs said `CLAIM=<dir>` and three were refused, so none could be followed as written.
+    A tree is not a claim — a promise about a tree is a registry that is territorial — but the
+    files under it are, so this is the one place a directory becomes claimable, and it says
+    which files it took.
     """
-    found = files_under(directory, root)
-    if not found:
-        return ledger.Refusal(f"{message}; it holds no file to claim")
-    head = found[:MAX_PATHS]
-    quoted = " ".join(head)
-    if len(found) <= MAX_PATHS:
-        return ledger.Refusal(
-            f"{message}\n        it holds {len(found)} file(s); this is the claim it "
-            "would accept:\n"
-            f'          make lanes CLAIM="{quoted}" LANE=<your lane>'
-        )
-    return ledger.Refusal(
-        f"{message}\n        it holds {len(found)} file(s), more than the {MAX_PATHS} code paths "
-        "one claim may hold; name the ones you will change, or claim these and split the job "
-        "into another lane:\n"
-        f'          make lanes CLAIM="{quoted}" LANE=<your lane>'
-    )
+    text = raw.strip()
+    if not text:
+        raise ledger.Refusal("an empty path is not a file")
+    trail = Path(text) if Path(text).is_absolute() else ledger.ROOT / text
+    tree = text.endswith("/") or any(character in text for character in PATTERN_CHARS)
+    if not tree and not trail.is_dir():
+        return "", [claimable(text)]
+    root = ledger.ROOT.resolve()
+    if any(character in text for character in PATTERN_CHARS):
+        found = source_files([Path(one) for one in root.glob(text)], root)
+        if not found:
+            raise ledger.Refusal(f"{text} matches no file in this checkout; check the pattern")
+    else:
+        if not trail.is_dir():
+            raise ledger.Refusal(f"{text} is a directory; it holds no file, so nothing to claim")
+        found = source_files(list(trail.rglob("*")), root)
+        if not found:
+            raise ledger.Refusal(f"{text} holds no file a claim could cover")
+    return text, [one.relative_to(root).as_posix() for one in found]
 
 
 def refuse_over_limit(given: list[str], held: tuple[str, ...] = ()) -> str:
@@ -190,7 +196,16 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     if not LANE_NAME.match(lane):
         return ledger.fail(f"lane name {lane!r} must be letters, digits, dot, dash or underscore")
     try:
-        paths = [claimable(raw) for raw in raws]
+        paths: list[str] = []
+        widened: list[str] = []
+        for raw in raws:
+            note, found = expand(raw)
+            if note:
+                print(f"expanded {note} -> {len(found)} file(s)")
+                widened.append(note)
+            for one in found:
+                if one not in paths:
+                    paths.append(one)
     except ledger.Refusal as refusal:
         return ledger.fail(str(refusal))
     if len(code_paths(paths)) > MAX_PATHS:
@@ -259,6 +274,10 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         f"since {stale.clock(started)} at {sha[:8] or 'an unknown commit'}, "
         f"expires {stale.expiry(started, ttl)} ({ttl:g} min TTL): {' '.join(paths)}"
     )
+    if widened:
+        # The exact line this claim became, so a lane can re-make it from the transcript alone.
+        pasted = " ".join(paths)
+        print(f'claim: make lanes CLAIM="{pasted}" LANE={lane}')
     print("release with: make lanes ARGS='--release --lane <this lane>'")
     warning = stale.expiring(record, ttl)
     if warning:

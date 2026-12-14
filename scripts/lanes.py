@@ -85,11 +85,23 @@ def parser() -> argparse.ArgumentParser:
     action.add_argument("--prune", action="store_true", help="remove every stale claim")
     p.add_argument("--lane", help="your lane's name, as in LANE=<name>")
     p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="with --prune: print what would go, and remove nothing",
+    )
+    p.add_argument(
         "--ttl",
         type=float,
         default=ledger.DEFAULT_TTL_MIN,
         metavar="MINUTES",
         help="staleness in minutes",
+    )
+    p.add_argument(
+        "--window",
+        type=float,
+        default=ledger.DEFAULT_WINDOW_MIN,
+        metavar="MINUTES",
+        help="how long a claim may be quiet before --prune may call its owner gone",
     )
     return p
 
@@ -108,7 +120,8 @@ def main(argv: list[str]) -> int:
     if args.release is not None:
         return claims.release(args.release or args.lane)
     if args.prune:
-        return stale.prune(ttl)
+        window = args.window if args.window >= 0 else ledger.DEFAULT_WINDOW_MIN
+        return stale.prune(ttl, window, args.dry_run, args.lane)
     return claims.listing(ttl)
 
 
