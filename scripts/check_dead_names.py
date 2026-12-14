@@ -69,6 +69,8 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from found_nothing import found_nothing  # pyrefly: ignore[missing-import] - a sibling script
+
 ROOT = Path(__file__).resolve().parent.parent
 TREE = ROOT / "backend/app/composition"
 
@@ -518,6 +520,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{len(unregistered)} name(s) no consumer can reach, and no row saying why:")
         for definition in unregistered:
             print(f"  {definition.module}:{definition.line}  {definition.name}")
+    if not report and not REGISTER:
+        print(found_nothing("dead names in backend/app/composition"))
     return 1 if unregistered else 0
 
 

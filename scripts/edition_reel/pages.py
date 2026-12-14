@@ -25,9 +25,11 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "edition_reel"))
+sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "backend"))
 
 import sheet_geometry  # noqa: E402
+from found_nothing import found_nothing  # noqa: E402  # pyrefly: ignore[missing-import]
 
 DEFAULT_REEL = REPO / "harness-local" / "evidence" / "edition-reel" / "latest"
 
@@ -157,7 +159,10 @@ def main(argv: list[str] | None = None) -> int:
         print(page_crop_for(reel, args.day, args.frame, args.page))
     if args.png is not None and args.page is not None:
         print(f"png: {crop_png(reel, args.day, args.frame, args.page, Path(args.png).resolve())}")
-    print(report(plan_of(reel, args.day, args.frame), page=args.page))
+    plan = plan_of(reel, args.day, args.frame)
+    if args.page is not None and not any(n == args.page for n, _, _ in quote_counts(plan)):
+        print(found_nothing(f"page {args.page} of {args.day}, frame {args.frame}"))
+    print(report(plan, page=args.page))
     return 0
 
 

@@ -145,6 +145,25 @@ def test_the_slack_totals_are_the_sheet_s_own_numbers() -> None:
     assert pages.slack_total(plan) == (848, 637, 2), "total, worst, and pages over 200 px"
 
 
+def test_a_page_the_plan_does_not_set_says_so(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--page 999` on a plan that sets 24 and 26 is a miss, and a miss is a sentence.
+
+    Measured on 14 December 2026: the tool printed the edition-wide counts and the slack line
+    and *nothing* about page 999, so a page with no quotation and a page number that was never
+    set read the same. Green-and-empty is the class that cost three commands with `shortp.py`.
+    """
+    plan = {"pages": [{"n": 24, "primitives": [*display_quote(4)]}, {"n": 26, "primitives": []}]}
+    monkeypatch.setattr(pages, "plan_of", lambda *a, **k: plan)
+
+    code = pages.main(["--day", "day-1", "--page", "999"])
+
+    out = capsys.readouterr().out
+    assert "found nothing (searched page 999 of day-1, frame a4, at " in out, out
+    assert code == 0, "a miss is an answer, not a failure: the exit code stays 0"
+
+
 # --- the real material, when this worktree has it -----------------------------------------
 
 
