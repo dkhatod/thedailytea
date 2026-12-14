@@ -348,6 +348,10 @@ LEDGER = {
     ),
 }
 
+#: One more importer of `Card`, for the test that makes a written ledger stale by measuring one
+#: consumer further: a count moving is a render moving, without touching a file the first pass read.
+LEDGER_IMPORTER = "from app.core.card import Card\n"
+
 
 def test_the_ledger_holds_only_shared_concepts_grouped_by_area_and_ordered_by_use(
     tmp_path, monkeypatch
@@ -367,7 +371,9 @@ def test_the_ledger_header_names_how_to_regenerate_it(tmp_path, monkeypatch):
     scratch(tmp_path, monkeypatch, LEDGER)
     doc = concepts.render(concepts.index())
 
-    assert "make concepts" in doc.split("## backend/core")[0]
+    header = doc.split("## backend/core")[0]
+    assert "make concepts" in header
+    assert "ARGS=--write" in header, f"the header advertises a form that only checks: {header!r}"
 
 
 def test_the_committed_ledger_is_not_stale():
@@ -400,6 +406,29 @@ def test_check_reports_stale_when_a_concept_is_added(tmp_path, monkeypatch):
     monkeypatch.setattr(concepts, "tracked_files", lambda: sorted({*LEDGER, stranger}))
 
     assert concepts.main(["--check"]) == 1, "a file the ledger has not seen makes it stale"
+
+
+def test_the_way_out_of_a_stale_ledger_names_the_form_that_writes(tmp_path, monkeypatch, capsys):
+    """The fix-it line must be a way out, not a loop. `--check` is the default, so advising the
+    bare command sends the reader back to the command that just failed: two lanes walked that
+    circle because the advice and the catalogue row both said the bare form writes."""
+    scratch(tmp_path, monkeypatch, LEDGER)
+    assert concepts.main([]) == 1, "no ledger yet, and the bare form only checks"
+    missing = capsys.readouterr().out
+    assert "ARGS=--write" in missing, (
+        f"the missing-ledger line does not say how to write: {missing!r}"
+    )
+
+    assert concepts.main(["--write"]) == 0
+    capsys.readouterr()
+    one_more_consumer = "backend/app/core/four.py"
+    scratch(tmp_path, monkeypatch, {**LEDGER, one_more_consumer: LEDGER_IMPORTER})
+
+    assert concepts.main(["--check"]) == 1, "a consumer the ledger has not counted makes it stale"
+    stale = capsys.readouterr().out
+    assert "stale" in stale and "ARGS=--write" in stale, (
+        f"the stale line advises a form that cannot fix it: {stale!r}"
+    )
 
 
 def test_a_neighbours_staged_file_is_not_this_revisions_ledger(tmp_path, monkeypatch):

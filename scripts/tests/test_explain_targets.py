@@ -162,6 +162,18 @@ def test_a_declared_non_gate_states_what_it_does_and_why_it_is_not_a_gate() -> N
     assert not thin, f"declared non-gates whose line decides nothing: {thin}"
 
 
+def test_the_concepts_row_names_the_writing_form_and_the_default() -> None:
+    """`make concepts` bare CHECKS the ledger since c1e96b9b5; the row said it regenerates.
+
+    A reader who lands on the row has already typed the target that failed, so the answer that
+    helps is the form that writes. Two lanes took the row's word for it and followed the loop.
+    """
+    row = next(one for one in explain_targets.NON_GATES if one.target == "concepts")
+    assert "ARGS=--write" in row.does, f"the row never names the writing form: {row.does!r}"
+    assert "default" in row.does, f"the row does not say which form runs bare: {row.does!r}"
+    assert "--check" in row.does, f"the row does not name the judging form: {row.does!r}"
+
+
 def test_the_five_gates_this_lane_added_state_a_fix_path_and_a_reproduce() -> None:
     """`fix` must name something real and `reproduce` must be a target: the two promises an
     entry makes. A gate this lane catalogued with neither would be a row, not an answer."""

@@ -219,10 +219,14 @@ NON_GATES: tuple[NonGate, ...] = (
     ),
     NonGate(
         target="concepts",
-        does="regenerates docs/concepts.md from the tree; `ARGS=--check` is the judging form",
+        does=(
+            "checks the ledger against the tree it renders (`--check` is the default); "
+            "`ARGS=--write` is the only form that writes"
+        ),
         because=(
-            "the bare target writes the ledger, and its exit 0 only says the file was written; "
-            "`ARGS=--check` exits 1 when the ledger is stale, and no target runs that form"
+            "the writing form is explicit because a no-argument write regenerated a tracked "
+            "file and destroyed another lane's uncommitted ledger - twice; the bare form checks, "
+            "exits 1 when the ledger is stale, and never writes"
         ),
     ),
     NonGate(
