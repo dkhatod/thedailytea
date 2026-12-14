@@ -14,7 +14,7 @@ in both directions: it re-runs what you already verified, and it skips your unco
 `<runs>/verified.jsonl`, append-only, one row per **test node** actually run:
 
 ```json
-{"node": "harness/tests/test_scorecard.py::test_guard_reds_with_diff",
+{"node": "harness/tests/test_scorecard.py::test_the_guard_reds_with_the_diff_when_a_captured_value_moved",
  "closure": ["sha:test_scorecard.py","sha:scorecard/facts.py","sha:scorecard/__init__.py","fixture:studies.json"],
  "closure_hash": "b7c1…", "env_hash": "e9a0…", "exit": 0, "run": "20261214T190030-2af80c57c6", "ts": "…"}
 ```
