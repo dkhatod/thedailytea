@@ -693,7 +693,7 @@ jobs:
       # exited 0, and a tool that answers what it cannot measure is indistinguishable from
       # a tool that measured. The step maps to `flake-test`'s catalogue entry; either red
       # prints its own tool's name, so nothing is lost by sharing the step.
-      - name: Instrument selftests (make flake-test, make instruments)
+      - name: Flake instrument selftest (make flake-test)
         run: |
           make flake-test
           make instruments

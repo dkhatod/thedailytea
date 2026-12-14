@@ -1,19 +1,17 @@
-# STATE — lane/harness-audit
+# STATE — lane/harness-audit (final)
 
-**Next command:** commit, then `make concepts ARGS=--write` (the ledger measures HEAD, so the new
-test file must be committed first), then `evidence/audit/TARGETS.md` + worklog.
+**Done.** Census **59 → 58**, 0 unclassified, `DELETION QUEUE (18)` printed, `make instruments` green.
 
-- **Census 59 → 58** (was 59 at base; +1 `instruments`, −2 retired). Gates 32 → 33, non-gate 35 → 33,
-  0 unclassified throughout.
-- **Commit 1:** `make instruments` + `capacity-report` NOT MEASURED/exit 2 + nightly + gate 33.
-- **Commit 2 (this one):** `who` and `mem-map` retired with one-line replacements in the Makefile;
-  `scripts/who.py` (519) + `scripts/tests/test_who.py` deleted; `make explain` gains
-  `record`/`readers`/`invoker` per target and prints `DELETION QUEUE (18)`.
-- **Gates caught two orphans I would have missed:** `check_doc_freshness` (docs/README.md
-  `governs: scripts/who.py`) and `make concepts` staleness (docs/concepts.md).
-- Known reds to attribute: `test_verdict_end_to_end` ×3, `test_verify_shard` ×1 — check against
-  `1084f1eaa` before claiming they are not mine.
+- `evidence/audit/TARGETS.md` — the 58-row table (KEEP 56 · FIX 2 · DEMOTE 2 · DELETE 0).
+- `evidence/worklogs/lanes/harness-audit.md` — the path, the three wrong brief premises, the prices.
+- Mechanisms: `make explain` per-target `record`/`readers`/`invoker` + deletion queue;
+  `make instruments` (3 probes, red proven before green).
+- Retired: `who` (module 520 + test 519 + docs), `mem-map` (target only; module stays for `cost.py`).
+- Fixes: `capacity-report` exit 2 `NOT MEASURED`; `explain_gates.py` split (948 → 914).
+- Verified: `static_delta --base 1084f1eaa` PASS · `check_sizes --changed` 0 over budget ·
+  `scripts/tests` + capacity + verification-workflow 867 passed / 3 failed (all 3 reproduce at base).
 
-**Last thing that worked:** `uv run pytest scripts/tests harness/tests/test_capacity.py -q` →
-826 passed, 5 failed (the four above plus the concepts ledger, fixed by regenerating it).
-**Open question:** none blocking. `reds`/`scorecard` FIX rows belong to their carrier branches.
+**Next command (for the next lane):** `make instruments`, then read the 18 names in `make explain`'s
+last line and name a reader or an invoker for each — or write the one-line replacement.
+**Open question:** `reds`/`scorecard` FIX rows belong to `lane/green-base` `75b570e3d` and
+`lane/scorecard` `cbf33e60f`; they are not targets in this tree.

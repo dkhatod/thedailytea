@@ -19,7 +19,6 @@ so declaring the next instrument is one tuple, and the unhappy paths are testabl
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
@@ -27,6 +26,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    # Read as a script *and* imported by a test: `harness.core` must resolve either way.
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 
 #: A refusal is 2 by this repository's `EXIT_CODES`: 1 is "red", 2 is "cannot measure this".
 REFUSAL = 2
@@ -121,13 +127,14 @@ def run_probe(probe: Probe, scratch: Path) -> Outcome:
         command = probe.command(scratch)
     except OSError as failure:  # the fixture could not even be written
         return Outcome(probe.name, -1, False, f"fixture failed: {failure}")
-    done = subprocess.run(  # noqa: S603
-        command, capture_output=True, text=True, timeout=120, check=False
-    )
-    output = (done.stdout + done.stderr).strip().splitlines()
-    says = probe.says.lower() in (done.stdout + done.stderr).lower()
-    evidence = output[-1][:96] if output else "(no output)"
-    return Outcome(probe.name, done.returncode, done.returncode in probe.wants and says, evidence)
+    done = proc.run(command, timeout=120, text=True)
+    # `proc.run`'s sentinel: our own timeout is not the child's exit code, and a probe that hung
+    # must never read as a refusal.
+    code = proc.TIMEOUT if done.code == proc.TIMEOUT else done.code
+    says = probe.says.lower() in done.output.lower()
+    lines = done.output.strip().splitlines()
+    evidence = lines[-1][:96] if lines else "(no output)"
+    return Outcome(probe.name, code, code in probe.wants and says, evidence)
 
 
 @contextmanager
