@@ -11,11 +11,15 @@ half: a run that measures `HEAD` names the files it could not see.
 
 from __future__ import annotations
 
+import ast
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2] / "harness" / "bin"))
 
+import env  # pyrefly: ignore[missing-import] - after the path
+import gitutil  # pyrefly: ignore[missing-import] - the second caller, below
 import tree_source  # pyrefly: ignore[missing-import]
 from harness.core import proc  # pyrefly: ignore[missing-import] - after the path
 
@@ -81,3 +85,41 @@ def test_a_tree_with_no_commit_names_nothing(tmp_path, monkeypatch) -> None:
     (tmp_path / "loose.py").write_text('"""Loose."""\n', encoding="utf-8")
 
     assert tree_source.unmeasured(tmp_path, (".py",)) == []
+
+
+def test_the_gate_scan_and_the_ledger_name_the_same_files(tmp_path, monkeypatch) -> None:
+    """One owner for "which files": `tree_source.files` asks `gitutil.files`, it does not re-ask.
+
+    Measured before the fold on this fixture (a staged new module): the pre-public scan said 3
+    paths and the ledger 2, and the extra one was exactly the file about to be committed. The
+    mode is that difference, so it is an argument on both sides and this pins both.
+    """
+    monkeypatch.setattr(tree_source, "WORKING_INDEX", False)  # `concepts.main` leaves it set
+    root = repo(tmp_path, SEED)
+    (root / "backend/app/core/new.py").write_text('"""New."""\n', encoding="utf-8")
+    git(root, "add", "backend/app/core/new.py")
+    monkeypatch.setattr(env, "ROOT", root)
+
+    assert gitutil.tracked_files() == tree_source.files(root, mode="index"), (
+        "the pre-public scan and the ledger answer from one query; 3 vs 2 was the split"
+    )
+    assert tree_source.files(root) == sorted(SEED), "and HEAD cannot see the staged file"
+
+
+def test_the_which_files_query_lives_in_one_module() -> None:
+    """A second spelling of `ls-files`/`ls-tree` is how the two answers started disagreeing.
+
+    Counted by syntax, not by text: both modules name the commands when explaining the mode, and
+    a docstring is not a query. `unmeasured`'s `--others` listing is a different question and
+    stays `tree_source`'s.
+    """
+    text = (Path(__file__).resolve().parents[1] / "tree_source.py").read_text(encoding="utf-8")
+    asked = {
+        tuple(el.value for el in node.elts if isinstance(el, ast.Constant))
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Tuple) and node.elts
+    }
+    assert gitutil.QUERIES["index"] not in asked, "the index query is `gitutil.QUERIES['index']`"
+    assert "ls-tree" not in {word for argv in asked for word in argv}, (
+        "the HEAD query is `gitutil.QUERIES['head']`; tree_source asks `gitutil.files`"
+    )

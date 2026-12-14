@@ -8,10 +8,17 @@ the distinction lives in one place and they ask it instead.
 
 Two questions, because both have to follow the same answer:
 
-* **which files** -- `files(root)`;
+* **which files** -- `files(root, mode)`;
 * **their bytes** -- `texts(root, paths)`. A neighbour's uncommitted edit to a *tracked* file
   moves an import graph, a purpose line and a row's line count just as surely as a staged new file
   does, so content at `HEAD` cannot come from disk.
+
+The git query behind **which files** is `harness/bin/gitutil.py::files`, not a second `ls-files`
+here: `gitutil.tracked_files` (the pre-public scan, `harness/bin/scrub.py`) asks the same question
+with the index as its mode, and two spellings of it disagreed by exactly one staged file on a
+fixture (3 paths against 2, measured 15 Dec). This module still owns *which tree* a reading tool
+measures -- `working_index` is the run-wide rule and `mode` is the explicit answer a caller that
+already decided passes.
 
 `WORKTREE` is the explicit opt-in: an editor that is about to commit files it has staged itself
 wants the index (`--worktree`), and a search answering *what is in front of me right now* wants it
@@ -33,9 +40,15 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT))
+# Appended, never inserted: `harness/bin/harness.py` is a module named `harness`, so putting that
+# directory first would shadow the package with it and `from harness.core import proc` would fail
+# (`No module named 'harness.core'; 'harness' is not a package`, measured 15 Dec).
+sys.path.append(str(_ROOT / "harness" / "bin"))
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
+import gitutil  # noqa: E402  # the one spelling of "which files"
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Set by `--worktree` (and by a search, which answers about the checkout in front of it).
 WORKING_INDEX = False
@@ -65,25 +78,18 @@ def working_index(root: Path) -> bool:
     return head(root) is None
 
 
-def files(root: Path) -> list[str]:
-    """Every path this run measures, repo-relative and sorted: `HEAD`'s tree by default."""
-    asked = (
-        ("git", "ls-files", "-z")
-        if working_index(root)
-        else (
-            "git",
-            "ls-tree",
-            "-r",
-            "-z",
-            "--name-only",
-            "HEAD",
-        )
-    )
-    ran = proc.run(asked, cwd=root)
-    if ran.code != 0:
-        said = ran.stderr.strip() if isinstance(ran.stderr, str) else ""
-        raise SystemExit(f"tree_source: {' '.join(asked)} failed ({ran.code}): {said}"[:400])
-    return sorted(one for one in ran.stdout.split("\0") if one)
+def files(root: Path, mode: str | None = None) -> list[str]:
+    """Every path this run measures, repo-relative and sorted: `HEAD`'s tree by default.
+
+    `mode` is `"head"` or `"index"` for a caller that has already decided; None asks
+    `working_index(root)`, the run-wide rule. The query is `gitutil.files` -- one site derives the
+    path list, so the gate scan and the ledger cannot answer differently.
+    """
+    chosen = mode or ("index" if working_index(root) else "head")
+    try:
+        return gitutil.files(root, mode=chosen)
+    except ValueError as err:
+        raise SystemExit(f"tree_source: {err}"[:400]) from err
 
 
 def texts(root: Path, paths: list[str]) -> dict[str, str]:
