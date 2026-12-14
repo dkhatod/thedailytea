@@ -347,7 +347,10 @@ run never reached the lake.
 (`scripts/pytest_counts.py`), so `error` is a number and a run that recorded none says `counts not
 recorded` rather than printing zeros; a `--deselect` with no `WHY=` is refused by name; and the cap
 is priced from the memory lake when the files have recorded peaks, or printed as **guessed** with
-the `make cost` line that would price it (`scripts/tests_cmd.py`).
+the `make cost` line that would price it (`scripts/tests_cmd.py`). The deselected count is what
+pytest really took out (`pytest_deselected`), not how many flags asked: a `--deselect` whose
+node id matches nothing is **silently a no-op** in pytest, so the line says
+`--deselect matched nothing … those tests RAN` rather than reporting a skip that never happened.
 
 **A receipt is evidence that something ran, never evidence of what passed.** The guard appends one
 JSON line per run to `<runs>/receipts.jsonl` (`$TDT_VISIBILITY_HOME`, default on), and `observe

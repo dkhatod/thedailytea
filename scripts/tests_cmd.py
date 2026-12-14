@@ -120,6 +120,29 @@ def summary_line(
     return f"{head} · {took} · {peak} · exit {code}"
 
 
+def ignored_deselect_line(deselects: Sequence[str], counts: dict[str, int] | None) -> str | None:
+    """Name the `--deselect` flags pytest ignored, or ``None`` when every one of them landed.
+
+    pytest matches a `--deselect` by node id and **silently ignores** one it cannot match, so a
+    lane that passes a path outside the rootdir gets a run where the test it meant to skip ran
+    (measured 14 Dec: two tests ran, both passed, and a flag-counter printed `1 deselected`).
+    That is the fifth defect rebuilt inside the fix, so the effect is what the summary reports
+    and this line is what makes the no-op visible. It does not change the exit code: more was
+    tested than was asked for, and the runner's own code is still the answer.
+    """
+    if not deselects or counts is None:
+        return None
+    real = counts.get("deselected")
+    if real is None or real >= len(deselects):
+        return None
+    missed = len(deselects) - real
+    return (
+        f"   {UNEXPLAINED} matched nothing: {len(deselects)} flag(s) asked, {missed} test(s) NOT"
+        " deselected — pytest ignores a nodeid it cannot match, so those tests RAN."
+        " Check the path against `uv run pytest --collect-only -q <files>`"
+    )
+
+
 def deselect_lines(deselects: Iterable[str], why: str) -> list[str]:
     """One indented line per deselect, carrying the reason it was allowed to run with."""
     return [f'   deselect {one} — WHY="{why.strip()}"' for one in deselects]
@@ -258,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         for line in deselect_lines(deselects, args.why):
             print(line)
+        if (missed := ignored_deselect_line(deselects, counts_of(receipt))) is not None:
+            print(missed)
         print(cap_line(files, args.mem))
         print(fold_receipt())
     # `make` returns 2 for ANY failed recipe, so the target's status cannot say 1 from 2: the

@@ -16,6 +16,8 @@ and nothing about the command it summarises.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -201,9 +203,10 @@ def test_the_deselect_line_appears_only_with_its_reason(
             "--files",
             str(probe),
             "--deselect",
-            f"{probe}::test_skip",
+            "test_probe.py::test_skip",
             "--why",
             "flaky under load, #138",
+            f"--args=--rootdir={tmp_path}",
             "--mem",
             "1500",
             "--timeout",
@@ -213,8 +216,8 @@ def test_the_deselect_line_appears_only_with_its_reason(
 
     out = capsys.readouterr().out.splitlines()
     assert code == 0, out
-    assert " 1 deselected," in out[0], out
-    assert out[1] == f'   deselect {probe}::test_skip — WHY="flaky under load, #138"', out
+    assert " 1 passed," in out[0] and " 1 deselected," in out[0], out
+    assert out[1] == '   deselect test_probe.py::test_skip — WHY="flaky under load, #138"', out
 
 
 def test_an_unexplained_deselect_refuses_before_anything_runs(
@@ -226,3 +229,80 @@ def test_an_unexplained_deselect_refuses_before_anything_runs(
 
     assert code == 2
     assert "--deselect" in capsys.readouterr().err
+
+
+# --- a `--deselect` that matched nothing is not a deselect -------------------------------------
+#
+# Measured on pytest 8.4 (14 Dec): `--deselect /tmp/x/test_pair.py::test_skip` from a rootdir
+# elsewhere matches no nodeid, pytest ignores it **silently**, both tests run, and a counter that
+# reads its own flags prints `1 deselected`. That is the fifth defect rebuilt inside the fix: the
+# summary line has to carry pytest's own number, and a flag that did nothing has to say so.
+
+
+def counts_from_runner(path: Path, tmp_path: Path, *flags: str) -> dict[str, int]:
+    """Run the counts runner on one file and return what it wrote, through the real pytest."""
+    written = tmp_path / "counts.json"
+    # A fixed argv of this interpreter and one of our own files: the flags are the test's own.
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "scripts/pytest_counts.py", str(path), "-q", *flags],
+        cwd=REPO,
+        env={**os.environ, "TDT_PYTEST_COUNTS": str(written)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return json.loads(written.read_text())
+
+
+def test_the_runner_counts_what_pytest_deselected_not_what_the_flag_asked(
+    tmp_path: Path,
+) -> None:
+    """A nodeid pytest matches deselects one test; one it cannot match deselects none.
+
+    `--rootdir` is what makes the nodeid match without a repo file: pytest computes node ids
+    against its rootdir, so `test_pair.py::test_skip` matches there and nothing matches when the
+    rootdir is the repository and the file lives in a temp dir.
+    """
+    probe = tmp_path / "test_pair.py"
+    probe.write_text("def test_ok():\n    assert True\ndef test_skip():\n    pass\n")
+
+    matched = counts_from_runner(
+        probe, tmp_path, "--rootdir", str(tmp_path), "--deselect", "test_pair.py::test_skip"
+    )
+    ignored = counts_from_runner(probe, tmp_path, "--deselect", f"{probe}::test_skip")
+
+    assert (matched["passed"], matched["deselected"]) == (1, 1), matched
+    assert (ignored["passed"], ignored["deselected"]) == (2, 0), ignored
+    assert ignored["deselect_flags"] == 1, "one flag was given, and it matched nothing"
+
+
+def test_a_deselect_that_matched_nothing_says_so_on_the_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Silence here is a lane believing it skipped a test that actually ran."""
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    probe = tmp_path / "test_pair.py"
+    probe.write_text("def test_ok():\n    assert True\ndef test_skip():\n    pass\n")
+
+    code = tests_cmd.main(
+        [
+            "--files",
+            str(probe),
+            "--deselect",
+            f"{probe}::test_skip",
+            "--why",
+            "flaky under load, #138",
+            "--mem",
+            "1500",
+            "--timeout",
+            "120",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    lines = captured.out.splitlines()
+    assert code == 0, lines
+    assert " 2 passed," in lines[0] and " 0 deselected," in lines[0], lines
+    assert any("matched nothing" in line and "--deselect" in line for line in lines), lines

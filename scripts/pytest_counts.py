@@ -12,14 +12,18 @@ Why a wrapper and not a grep
 The lane command this replaces ended in `grep -E "passed|failed" | tail -5`, so a **collection
 error printed nothing at all** (measured 14 Dec: `Interrupted: 1 error during collection` matches
 neither word). The obvious fix -- scrape the terminal summary -- is a second parser of prose that
-pytest rewords between releases. The obvious alternative, `--junitxml`, is worse than it looks:
-a deselected test still gets an empty `<testcase>` in that file, indentical to a passing one, so
-`tests - failures - errors - skipped` counts the deselected test as **passed** (measured on
-pytest 8.4: 1 deselected, 0 passed, and the arithmetic said 1).
+pytest rewords between releases. Hence: read `terminalreporter.stats`, which is pytest's own
+arithmetic, so `error` is a collection or setup error because pytest said `error`.
 
-`terminalreporter.stats` is pytest's own arithmetic, and a deselected test never enters it. So
-the counts here are what pytest decided, in its own buckets: `error` is a collection or setup
-error because pytest said `error`, not because a word appeared in a log.
+Why the deselected count cannot come from `--junitxml`, or from the flags
+----------------------------------------------------------------------------
+The alternative fails on the one number this line exists to report: **junitxml has no
+deselected count at all** (measured on pytest 8.4, a matching deselect: `tests="3"`, three
+`<testcase>` entries, the deselected test simply absent), so a caller using it would have to count
+its own flags -- and a `--deselect` whose nodeid matches nothing is **silently a no-op**: pytest
+ignores it, the test runs, and a flag-counter prints `1 deselected` beside `2 passed` (measured).
+`pytest_deselected(items)` is the *effect*, so this file reports what pytest really took out, and
+`deselect_flags` beside it lets a caller name the flag that did nothing.
 
 Without `TDT_PYTEST_COUNTS` this is `pytest` with one no-op plugin, which is what makes it safe
 to name as the canonical command.
@@ -38,6 +42,17 @@ from typing import Any
 class _Counts:
     """pytest's own buckets, written once at session finish; never raises into the run."""
 
+    def __init__(self) -> None:
+        self.deselected = 0
+
+    def pytest_deselected(self, items: list[Any]) -> None:
+        """The tests pytest actually took out -- not the flags that asked for it.
+
+        `-k`, a marker and `--deselect` all arrive here; a `--deselect` whose nodeid matches
+        nothing arrives nowhere, which is exactly the difference this counter records.
+        """
+        self.deselected += len(items)
+
     def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
         target = os.environ.get("TDT_PYTEST_COUNTS")
         if not target:
@@ -45,12 +60,12 @@ class _Counts:
         # An observer must never turn a green run into a crash: no counts is reported as
         # "counts not recorded" by the caller, which is honest and costs nothing here.
         with suppress(Exception):
-            counts = _counts(session)
+            counts = _counts(session, self.deselected)
             counts["exit"] = int(exitstatus)
             Path(target).write_text(json.dumps(counts, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _counts(session: Any) -> dict[str, int]:
+def _counts(session: Any, deselected: int) -> dict[str, int]:
     """`session`'s counts by pytest's bucket names, with xfail split out of skipped."""
     reporter = session.config.pluginmanager.getplugin("terminalreporter")
     stats = getattr(reporter, "stats", {}) if reporter is not None else {}
@@ -67,9 +82,9 @@ def _counts(session: Any) -> dict[str, int]:
         "error": len(reports["error"]),
         "skipped": len(reports["skipped"]),
         "xfail": len(reports["xfailed"]),
-        # The flag, not the effect: one node id per `--deselect`, which is the number the
-        # summary line reports and the number the reader can check against the command.
-        "deselected": len(session.config.option.deselect or ()),
+        # What pytest really took out (`pytest_deselected`), and how many flags asked for it.
+        "deselected": deselected,
+        "deselect_flags": len(session.config.option.deselect or ()),
     }
 
 
