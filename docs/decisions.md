@@ -71,7 +71,13 @@ been read.
 **Confirmed — a gate names the decision it changes, or it is not a gate (14 December 2026).** The
 repository has 46 `make` targets and one merge decision, so `make explain` now carries a `decision:`
 field per gate. A target that cannot name the decision it changes is a tool somebody likes, and the
-answer to it is deletion rather than documentation.
+answer to it is deletion rather than documentation. The field is censused, not reviewed: `make explain`
+ends with the count (`27 of 27 name the decision they change`) and exits **3** when an entry is blank or
+only restates the tool ("check whether X is valid"), so the field cannot rot. The two entries whose call
+belongs to another gate (`docs-openapi`, `warm-compose`) are declared in `RETIRE` with what keeping them
+costs — the owner's delete list, printed on every run, never deleted by a tool. The same census line
+reports `28 make targets uncatalogued`: a target with no entry cannot name a decision because nobody can
+ask it, which is the bigger hole and its own lane.
 
 **Confirmed — a flaky test is quarantined with an expiry, never tolerated quietly (14 December 2026).**
 Detection without quarantine is a rumour: `flake-test` names the flake and files a brief, and the flake

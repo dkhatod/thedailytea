@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -269,7 +270,8 @@ def test_a_log_with_no_known_signature_says_so_and_exits_one(tmp_path: Path) -> 
     )
     assert read.code == 1
     assert "no known gate signature" in read.stdout
-    assert "explain_gates.py" in read.stdout
+    # The file a stranger must edit is the one that owns SIGNATURES (split out 14 Dec).
+    assert "explain_shapes.py" in read.stdout
 
 
 def test_an_unknown_id_lists_the_ids_it_knows() -> None:
@@ -345,6 +347,7 @@ def test_the_map_renders_the_data_and_not_a_second_copy_of_it(monkeypatch) -> No
     extra = explain_gates.Gate(
         id="dataless-proof",
         kind="make",
+        decision="trust this test, or watch the map stop quoting the data",
         proves="nothing; this entry exists only in this test",
         cost="0 s",
         when="never",
@@ -430,3 +433,109 @@ def test_two_words_that_contain_a_known_id_explain_that_id() -> None:
     assert told.code == 0, told.stdout + told.stderr
     assert "showing 'observe'" in told.stdout, told.stdout[:200]
     assert "exit codes" in told.stdout
+
+
+# --- 7. the decision census: a gate that changes no call earns nothing ------------------------
+
+
+def test_every_gate_names_the_decision_it_changes() -> None:
+    """A gate with no decision named is a cost with no owner: the owner cannot price it.
+
+    The field is data and this is its census; without it the 46 targets can never be
+    ranked by "does anyone decide differently because of this?".
+    """
+    undecided = [
+        gate.id for gate in explain_gates.GATES if not getattr(gate, "decision", "").strip()
+    ]
+    assert not undecided, f"gates that name no decision: {undecided}"
+
+
+def test_a_decision_that_only_restates_the_tool_is_declared_or_it_fails() -> None:
+    """`check whether X is valid` is the gate's own name said again, not a decision.
+
+    The escape hatch is a declared `RETIRE` entry (what keeping it costs, and why), so a
+    weak sentence is either argued for or caught; it can never quietly pass as answered.
+    """
+    declared = {retire.id for retire in explain_gates.RETIRE}
+    undeclared = [
+        gate.id
+        for gate in explain_gates.GATES
+        if getattr(gate, "decision", "") and explain.restates(gate) and gate.id not in declared
+    ]
+    assert not undeclared, (
+        "these decisions only restate the tool's own words; write the call, or declare the "
+        f"entry in RETIRE with what keeping it costs: {undeclared}"
+    )
+    stale = sorted(declared - {gate.id for gate in explain_gates.GATES})
+    assert not stale, f"RETIRE names ids the catalogue does not hold: {stale}"
+    bare = [
+        retire.id
+        for retire in explain_gates.RETIRE
+        if not (retire.why.strip() and retire.cost.strip())
+    ]
+    assert not bare, f"RETIRE entries without why-and-cost: {bare}"
+
+
+def test_the_restatement_detector_fails_the_phrasings_it_was_written_for() -> None:
+    """A detector never proved red proves nothing; these are the catalogue's weakest shapes."""
+    real = next(gate for gate in explain_gates.GATES if gate.id == "sabotage")
+    assert not explain.restates(real), "a real decision must survive the detector"
+    for weak in (
+        "check whether the gate is green",
+        "verify that the contract is up to date",
+        "see whether the tool passes",
+        "run it and read the output",
+    ):
+        assert explain.restates(replace(real, decision=weak)), (
+            f"not caught as a restatement: {weak}"
+        )
+
+
+def test_the_census_names_a_gate_that_cannot_say_it_and_exits_nonzero() -> None:
+    """The gate on the field: green must require every entry measured, and a red names it."""
+    real = explain_gates.GATES[0]
+    broken = replace(real, id="probe-gate", decision="ensure that the output is valid")
+    code, told = explain.render_census([broken], retire=())
+    assert code == 3, "a catalogue whose entry cannot name a decision exits 3"
+    assert "probe-gate" in told, told
+
+    code, told = explain.render_census([real], retire=())
+    assert code == 0, told
+    assert "1 of 1 name the decision" in told, told
+
+    code, told = explain.render_census([], retire=())
+    assert code == 3, "a census that counted no gate is not green"
+    assert "nothing to pass" in told, told
+
+
+def test_the_map_prints_the_census_and_the_target_drift_count() -> None:
+    """Two holdings the owner must see every run: how many name a decision, and the holes."""
+    told = proc.run([sys.executable, str(EXPLAIN)])
+    assert told.code == 0, told.stdout + told.stderr
+    assert re.search(
+        r"^# \d+ gates catalogued, \d+ make targets uncatalogued", told.stdout, re.M
+    ), told.stdout[-800:]
+    assert re.search(r"^# \d+ of \d+ name the decision they change", told.stdout, re.M), (
+        told.stdout[-800:]
+    )
+
+
+def test_an_explanation_prints_the_decision_above_what_the_gate_proves() -> None:
+    """The call is the reason the gate exists, so it is the first line a reader meets."""
+    told = proc.run([sys.executable, str(EXPLAIN), "sabotage"])
+    assert told.code == 0, told.stdout + told.stderr
+    assert told.stdout.index("the decision it changes") < told.stdout.index(
+        "what a green run proves"
+    ), told.stdout[:600]
+
+
+def test_every_catalogue_entry_reaches_its_own_answer_with_the_decision_first() -> None:
+    """`ARGS=<gate>` must work for every entry, or a field the reader cannot reach is a file."""
+    silent = []
+    for gate in explain_gates.GATES:
+        found = explain.resolve(gate.id)
+        text = explain.render_gate(gate) if found is gate else ""
+        head = text.split("what a green run proves")[0]
+        if "the decision it changes" not in head:
+            silent.append(gate.id)
+    assert not silent, f"entries whose own id never shows the decision first: {silent}"

@@ -4,6 +4,17 @@
 thing is red - what is it for, and what do I do?* The facts live here; the
 rendering lives in `scripts/explain.py` and holds no copy of them.
 
+Every entry states `decision`: the call a person makes differently because the
+gate exists. `make explain` censuses it (`census()` below, printed at the end
+of the map, exit 3 when an entry cannot say it) and `RETIRE` names the entries
+that can only say "nothing of my own" - a list for the owner to delete, never a
+deletion. A field that is not censused is a field that rots.
+
+The *shapes* that identify a gate - the log lines it writes and the CI steps
+that run it - live in `scripts/explain_shapes.py`: they answer a different
+reader's question (which gate is this?) and their 133 lines were what kept this
+file over its ceiling while this field was added.
+
 What this file calls a gate
 ---------------------------
 `scripts/tests/test_explain.py` re-derives the set of things that can turn red,
@@ -15,8 +26,8 @@ with its own parser, from two sources:
   and are entered here with `kind="prep"` so the census is answered without
   pretending they judge the product;
 - **the workflows**: every step whose `run:` is a command, classified by
-  `STEP_RULES` below as either a gate (an id with an entry here) or `setup`
-  with the reason it is not a gate.
+  `STEP_RULES` in `scripts/explain_shapes.py` as either a gate (an id with an
+  entry here) or `setup` with the reason it is not a gate.
 
 So `kind` is one of `make` (a target you can run locally), `ci` (a CI step with
 no local target) and `prep` (a prerequisite that prepares a gate).
@@ -31,15 +42,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 # classify_run() returns this for a CI step that is declared setup, never a gate.
-SETUP = "setup"
 
 
 @dataclass(frozen=True)
 class Gate:
-    """One thing that can be red: what it proves, what it costs, how to fix it."""
+    """One thing that can be red: the call it changes, what it proves, how to fix it."""
 
     id: str
     kind: str  # "make" | "ci" | "prep"
+    decision: str  # one sentence, imperative: the call a person makes differently
     proves: str  # one line: what a green run proves
     cost: str  # one line: roughly how long, warm or cold
     when: str  # one line: when it runs
@@ -53,24 +64,17 @@ class Gate:
 
 
 @dataclass(frozen=True)
-class Signature:
-    """A line shape in a saved log that identifies one gate's failure."""
+class Retire:
+    """A gate that can only name a decision someone else makes: the owner's delete list.
 
-    id: str  # rule id, what `make explain <id>` accepts
-    gate: str  # the gate the signature belongs to
-    rank: int  # 1 = worst; scan_log() prints lower ranks first
-    pattern: str  # regex over the escape-stripped log; a `code` group names one match
-    proves: str  # one line for the --from-log output
-    unit: str = "line"  # what one distinct match is called when the log names it
+    Declared here, never deleted here. A blank `decision` is a question nobody has
+    looked at; this is the answer "nothing of its own", with what keeping it costs,
+    so the audit can be green today while the list stays printed until someone acts.
+    """
 
-
-@dataclass(frozen=True)
-class StepRule:
-    """How one family of CI `run:` commands is classified."""
-
-    pattern: str  # regex searched in the whitespace-flattened run text
-    result: str  # a gate id, or SETUP
-    reason: str  # why it is that gate, or why it is only setup
+    id: str  # a gate id `GATES` holds
+    why: str  # why the call belongs to another gate, in one sentence
+    cost: str  # lines + tests + files to keep, measured, and what deletion would break
 
 
 # The exit contract of every gate that runs through the observer (run_core.py: child 0 +
@@ -90,6 +94,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-fast",
         kind="make",
+        decision="open a pull request, or find the one red of five checks in the same minutes",
         proves="static checks, import contracts, svelte-check and the fast suite are green",
         cost="a few minutes warm; 3-6 s of that is the compose warm-up",
         when="before opening a PR; CI runs its parts on every push",
@@ -111,6 +116,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-full",
         kind="make",
+        decision="hand the revision to integration, or hear its slow half here first",
         proves="the fast gate plus slow tests, vitest and the browser layer are green",
         cost="tens of minutes; the slow half dominates",
         when="on the final revision before integration",
@@ -132,6 +138,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-static",
         kind="make",
+        decision="commit, or fix the file the tool names before anyone else meets it",
         proves="every python file lints, is formatted, type-checks and fits its size budget",
         cost="about a second warm; a cold pyrefly adds roughly twenty",
         when="before every commit; it is the first half of `make verify-fast`",
@@ -151,6 +158,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-static-changed",
         kind="make",
+        decision="start the minutes-long gate, or take the seconds answer for your files",
         proves=(
             "the python files this branch changed are ruff/format/pyrefly clean, and no tracked "
             "doc lost a heading against the base"
@@ -177,6 +185,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-static-delta",
         kind="make",
+        decision="fix this branch, or state that the red was already there and leave it",
         proves="the static checks fail only on failures this tree introduced; not on inherited red",
         cost="about 2.5 s warm: one throwaway checkout and eight checker runs",
         when="whenever the PR gate is red and you need to know whose failure it is",
@@ -196,6 +205,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-docs",
         kind="make",
+        decision="merge a docs or seam change, or let the next split break a citation",
         proves="seams pass, the tree is scrubbed, citations resolve and harness tests are green",
         cost="tens of seconds",
         when="any change to docs or to a seam; CI's backend job",
@@ -216,6 +226,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-tally",
         kind="make",
+        decision="call the tree green, or read which of the reds are yours",
         proves="each test file's outcome and seconds, every red named NEW or STILL RED",
         cost="the suite's own time, one process per file (JOBS=6, TIMEOUT=600)",
         when="when a full-tree answer is needed and -x must not hide the second failure",
@@ -235,6 +246,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="check-sizes",
         kind="make",
+        decision="split the module, or add a responsibility to a file already at its limit",
         proves="no file is over its budget, and a file touched above its ceiling got smaller",
         cost="about a second",
         when="inside `make verify-static`; before committing a module that grew",
@@ -254,6 +266,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="check-sizes-changed",
         kind="make",
+        decision="wait for a green tree, or take the size answer for your files now",
         proves="the size answer for this branch's files, green while the rest of the tree is red",
         cost="about a second",
         when="a lane, right before `make verify-static-changed`",
@@ -273,6 +286,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="warm-compose",
         kind="prep",
+        decision="no call of its own: it fills the cache the corpus gates are timed against",
         proves="the shared compose cache holds the real-day bundles, so corpus tests skip it",
         cost="3-6 s once warm; 388 s cold",
         when="as the first prerequisite of `make verify-fast` and `make verify-tally`",
@@ -292,6 +306,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="faces-check",
         kind="make",
+        decision="regenerate the faces, or commit cuts the style rows no longer describe",
         proves="the committed font cuts and width tables are what the style's rows state, offline",
         cost="a few seconds",
         when="inside `make verify-fast`; whenever a style row or a font source changes",
@@ -311,6 +326,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="drills",
         kind="make",
+        decision="trust the stated fallback, or find out it errors where it promised to skip",
         proves="each stated fallback holds under an injected fault: corpus, models, knob, DB",
         cost="about 14 s; D4 needs a reachable Postgres",
         when="by hand, nightly, and CI's backend job with D1,D2,D4",
@@ -330,6 +346,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="test-env-stripped",
         kind="make",
+        decision="ship a test that needs your shell, or one that skips with a reason",
         proves="the env-sensitive subset behaves with no inherited environment: skip, never error",
         cost="under a minute, corpus-absent segment included",
         when="CI's env-matrix job; after touching code that reads MATTE_*, TDT_* or DATABASE_URL",
@@ -349,6 +366,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="docs-drift",
         kind="make",
+        decision="commit the route change with its client, or break every consumer's types",
         proves="the committed openapi.json and generated TS client are what regeneration produces",
         cost="regeneration plus a pinned npx fetch; CI bounds it at 240 s",
         when="CI's backend job, and the `verify` workflow",
@@ -368,6 +386,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="docs-openapi",
         kind="prep",
+        decision="no call of its own: it regenerates what `docs-drift` compares",
         proves="the schema and client are regenerated from the app, offline, with a dead DB URL",
         cost="seconds plus the pinned npx fetch",
         when="as the fix for `docs-drift`, whose prerequisite it is",
@@ -387,6 +406,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-audit",
         kind="ci",
+        decision="bump the node package tonight, or record the dated exception you accepted",
         proves="no high-severity advisory in the locked node tree",
         cost="about 30 s in the good case, bounded at 120 s",
         when="nightly audit job, off the per-push path",
@@ -406,6 +426,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-pip-audit",
         kind="ci",
+        decision="bump the python pin, or record the dated exception naming the CVE",
         proves="no known CVE in the locked, hashed python export",
         cost="seconds after the export",
         when="CI's backend job, every push; and the nightly `deps` job, against tonight's lock",
@@ -428,6 +449,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-schemathesis",
         kind="ci",
+        decision="declare the response model, or ship a contract that promises nothing",
         proves="the published contract survives fuzzing on the curated ops, against a baseline",
         cost="minutes, nightly",
         when="nightly job `schemathesis`",
@@ -447,6 +469,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-vulture-triage",
         kind="ci",
+        decision="delete the dead code, or extend the baseline that says it stays",
         proves="no dead code new against backend/vulture_baseline.txt at 60% confidence",
         cost="a seconds-long scan",
         when="nightly, in its own job so a fast scan cannot extend coverage's critical path",
@@ -466,6 +489,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-deptry",
         kind="ci",
+        decision="declare the package you import, or keep a set no environment reproduces",
         proves=(
             "no module in backend/app or plugins/ imports a package the dependency "
             "sets do not declare, and no declared dependency goes unimported"
@@ -497,6 +521,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="sabotage",
         kind="make",
+        decision="trust this guard, or write the mutation it lacks",
         proves=(
             "every guard in the catalogue still fails when its own subject is broken, "
             "for its own reason string, and goes green again byte-identical"
@@ -526,6 +551,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="flake-test",
         kind="make",
+        decision="quote a sweep's stability, or say the detector cannot tell stable from flake",
         proves=(
             "the flake hunt still measures: its classifier is patched to 'never unstable' "
             "and 'always unstable' and both go red, then a 50/50 coin is flagged beside a "
@@ -555,6 +581,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-e2e",
         kind="ci",
+        decision="merge a surface change, or hear about the broken flow from the owner",
         proves="one browser flow per surface passes in the smoke subset; the full suite at night",
         cost="minutes for the smoke subset; the full suite much longer",
         when="`verify` on every push (smoke), nightly (full)",
@@ -575,6 +602,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-zizmor",
         kind="ci",
+        decision="pin the action at a sha, or keep a step that can change under you",
         proves="the workflow files pass zizmor: impostor commits, ref mismatches, unpinned uses",
         cost="seconds after an online fetch",
         when="`verify` workflow's security job",
@@ -595,6 +623,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-docker-boot",
         kind="ci",
+        decision="believe the app boots from compose, or find out at deploy",
         proves="the compose app profile builds, the api answers /readyz, and the smoke passes",
         cost="minutes, dominated by a cold image build",
         when="`verify` workflow's docker-boot job",
@@ -614,6 +643,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="test-visible",
         kind="make",
+        decision="quote a verdict from the exit code, or from the run that says what ran",
         proves=(
             "the verify-fast pytest command ran through the observer, and the recorded run "
             "says the same thing the exit code does"
@@ -641,6 +671,7 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="observe",
         kind="tool",
+        decision="report green or red from one number, or re-run when rc 2 means no evidence",
         proves=(
             "one run of a command is recorded - manifest, summary, events, native report - "
             "and its exit code is its verdict"
@@ -674,154 +705,52 @@ GATES: tuple[Gate, ...] = (
     ),
 )
 
+# The shapes that only restate the tool: a decision that opens this way is the gate's own
+# name said again, which is the failure the `decision` field exists to catch. Data, not a
+# regex in the renderer, because the next weak entry a reader meets belongs here as a line.
+RESTATEMENTS: tuple[str, ...] = (
+    r"^(check|verify|confirm|ensure) (whether|that)\b",
+    r"^(see|find out) (whether|if) (it|this|that|the (tool|gate|check|command))\b",
+    r"^(run|use) (it|this|the (tool|gate|check|command))\b",
+)
+
+# The owner's delete list: entries whose call belongs to another gate, so the honest
+# sentence is "nothing of my own". Ranked by cost to keep, highest first. Both are
+# prerequisites the census re-derives, so deleting one means changing what depends on it
+# - which is why they are listed rather than removed (2026-12-14, the decision census).
+RETIRE: tuple[Retire, ...] = (
+    Retire(
+        id="docs-openapi",
+        why="a prerequisite: regenerating is how `docs-drift`'s call is carried out",
+        cost=(
+            "20 catalogue lines; 4 files name it (1 test, 1 app module, the Makefile, the "
+            "decision log); deleting the target breaks `docs-drift`'s fix line"
+        ),
+    ),
+    Retire(
+        id="warm-compose",
+        why="a prerequisite: it times nothing itself, it fills what the corpus gates measure",
+        cost=(
+            "20 catalogue lines; 2 files name it (the Makefile, the decision log), no test; "
+            "deleting the target breaks `verify-fast` and `verify-tally`"
+        ),
+    ),
+)
+
+
 # Exit codes a reader meets here. `2` means three different things in this repository,
 # so a reader who assumes one meaning mis-reads the other two; the cold-start trial that
 # prompted these rows met all three and this tool stated none of them.
 EXIT_CODES: tuple[tuple[str, str], ...] = (
-    ("make explain", "0 explained; 1 a saved log with no known signature; 2 the id is unknown"),
+    (
+        "make explain",
+        "0 explained; 1 a saved log with no known signature; 2 the id is unknown; 3 the "
+        "catalogue's census failed: a gate cannot name the decision it changes",
+    ),
     (
         "observe run",
         "0 green; 1 a test failed; 2 the tests passed but the observation is untrustworthy - "
         "read it as no evidence; other child codes pass through (`make explain ARGS=observe`)",
     ),
     ("make flake-test", "2 the sweep measured nothing, which is not a pass"),
-)
-
-
-# The lines a saved log carries. Ranks say what to read first: a static error
-# masks everything after it (the tests never ran), so the static rules are 1-4,
-# the size budget 5, then the test layers. A log with two reds shows both, worst
-# first.
-SIGNATURES: tuple[Signature, ...] = (
-    Signature(
-        id="ruff-error",
-        gate="verify-static",
-        rank=1,
-        pattern=r"(?m)^(?P<code>[A-Z]{1,4}\d{3,5})\b",
-        proves="a ruff rule fired; the code starts the line once colour is stripped",
-        unit="code",
-    ),
-    Signature(
-        id="ruff-format",
-        gate="verify-static",
-        rank=2,
-        pattern=r"(?m)^(?:unformatted: File would be reformatted|Would reformat: )",
-        proves="ruff format --check found a file it would rewrite",
-    ),
-    Signature(
-        id="pyrefly-error",
-        gate="verify-static",
-        rank=3,
-        pattern=r"(?m)^(?:ERROR|WARNING) .*\[(?P<code>[a-z][a-z0-9-]+)\]",
-        proves="pyrefly named a type error, with its rule in brackets",
-        unit="rule",
-    ),
-    Signature(
-        id="vulture-dead-code",
-        gate="verify-static",
-        rank=4,
-        pattern=(
-            r"(?m)^(?P<code>\S+\.py:\d+): unused "
-            r"(?:function|variable|import|parameter|class|method) "
-        ),
-        proves="vulture at 100% found code no path can reach",
-        unit="location",
-    ),
-    Signature(
-        id="size-budget",
-        gate="check-sizes",
-        rank=5,
-        pattern=r"(?m)^size: (?P<code>\S+\.py): \d+ lines, ",
-        proves="a file is over its recorded line budget",
-        unit="file",
-    ),
-    Signature(
-        id="pytest-failed",
-        gate="verify-fast",
-        rank=6,
-        pattern=r"(?m)^FAILED (?P<code>\S+\.py)",
-        proves="pytest's short summary named a failing test",
-        unit="file",
-    ),
-    Signature(
-        id="vitest-failed",
-        gate="verify-full",
-        rank=7,
-        pattern=r"(?m)^\s*FAIL\s+(?:\|[a-z]+\|\s+)?(?P<code>\S+\.test\.ts)",
-        proves="vitest named a failing test file",
-        unit="file",
-    ),
-)
-
-
-# Every CI step's `run:` text, classified. First match wins, so the specific
-# gate rules precede the generic setup families. A step that matches nothing is
-# unclassified by design: the census test goes red and names it, which is how a
-# future `bandit`/`deptry` step gets a decision instead of a silent pass.
-STEP_RULES: tuple[StepRule, ...] = (
-    StepRule(r"\bobserve run\b.*\bpytest\b", "verify-fast", "the fast suite under the observer"),
-    StepRule(
-        r"\bobserve run\b.*\bvitest\b", "verify-full", "the frontend suite under the observer"
-    ),
-    StepRule(r"\bmake drills\b", "drills", "the drill target, run from CI"),
-    StepRule(r"scripts/run_drills\.py", "drills", "the drill script, run from CI"),
-    StepRule(r"\bmake docs-drift\b", "docs-drift", "the drift target, run from CI"),
-    StepRule(r"\bmake test-env-stripped\b", "test-env-stripped", "the env-stripped target"),
-    # Before the generic `uv sync` rule: the sabotage step syncs inside the
-    # detached worktree it mutates, and its gate is the mutation, not the install.
-    StepRule(r"\bmake sabotage\b", "sabotage", "the sabotage target, run from CI in a worktree"),
-    StepRule(r"\bmake flake-test\b", "flake-test", "the flake hunt's --selftest, run from CI"),
-    StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
-    StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
-    StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
-    StepRule(
-        r"\bschemathesis_app\b",
-        SETUP,
-        "provisions, mints and drops the scratch database and cookie the fuzz step needs",
-    ),
-    StepRule(r"--min-confidence 60", "ci-vulture-triage", "the dead-code ratchet"),
-    StepRule(r"\bzizmor@", "ci-zizmor", "the workflow linter"),
-    StepRule(r"docker compose --profile app up", "ci-docker-boot", "the stack the smoke grades"),
-    StepRule(r"scripts/docker-smoke\.sh", "ci-docker-boot", "the smoke script itself"),
-    StepRule(r"docker compose --profile app logs", SETUP, "failure evidence: ignores its own rc"),
-    StepRule(r"npm run test:e2e", "ci-e2e", "the browser suite"),
-    StepRule(r"npm run check\b", "verify-fast", "svelte-check, verify-fast's frontend half"),
-    StepRule(r"\bnpm audit\b", "ci-audit", "the node advisory gate"),
-    StepRule(r"\bruff check \.", "verify-fast", "CI spells out verify-fast's python half"),
-    StepRule(r"harness\.py check --fail-on-seam", "verify-docs", "verify-docs' first line"),
-    StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
-    StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
-    StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
-    StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
-    StepRule(r"scripts/migrate\.py", SETUP, "applies migrations to the disposable database"),
-    StepRule(
-        r"\bobserve (?:ingest|report|affected|pr-comment)\b",
-        SETUP,
-        "the visibility lake: reports, ingestion, PR comments; a report never judges",
-    ),
-    StepRule(
-        r"visibility\.duckdb|\bgh api\b|\bgh run download\b",
-        SETUP,
-        "lake housekeeping: finds, downloads, merges and prunes the accumulated lake",
-    ),
-    StepRule(
-        r"PYTHONPATH=harness/bin", SETUP, "computes the selector shadow escapes; writes a row"
-    ),
-    StepRule(r"^if \[", SETUP, "conditional housekeeping: exits 0 with nothing to do"),
-    # The verdict steps used to start `gate_rc=0`; since 13 Dec they start by reading an env var
-    # that may be unset, so the old anchor stopped matching and the census named them -- which is
-    # the census working. Both shapes are accepted: `gate_rc=` and `gate_rc=$(printenv …)`.
-    # No `^` anchor: the step's `run:` starts with a comment explaining why a missing rc fails, so
-    # the assignment is on the second line. The old anchored rule stopped matching when that
-    # comment was added and the census named both verdict steps -- the census working.
-    StepRule(
-        r"\bgate_rc=",
-        SETUP,
-        "re-raises the observed rcs the gate steps wrote; it judges nothing itself",
-    ),
-    StepRule(
-        r"^\s*rc=",
-        SETUP,
-        "re-raises the observed rcs the gate steps wrote; it judges nothing itself",
-    ),
 )

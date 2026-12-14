@@ -11,7 +11,6 @@ reason.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import mutation_probe as probe  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_value as tv  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MODULE = "backend/app/demo/thing.py"
 OTHER = "backend/app/demo/other.py"
@@ -527,13 +527,8 @@ def test_json_mode_carries_every_input_so_a_reader_can_recompute_the_class(
 def test_the_entry_point_runs_as_a_script_and_exits_2_on_a_missing_signal(tmp_path: Path) -> None:
     """`python scripts/test_value.py` is how the report is actually invoked. A module without its
     `__main__` guard exits 0 and prints nothing — the most convincing wrong answer there is."""
-    ran = subprocess.run(  # noqa: S603 - this file's own module, no shell, no input
-        [sys.executable, str(SCRIPTS / "test_value.py"), *_args(tmp_path)],
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    assert ran.returncode == 2, ran.stdout + ran.stderr
+    ran = proc.run([sys.executable, str(SCRIPTS / "test_value.py"), *_args(tmp_path)], timeout=300)
+    assert ran.code == 2, ran.stdout + ran.stderr
     assert "signal: kill-map" in ran.stdout
 
 

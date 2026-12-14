@@ -21,8 +21,9 @@ once defeated a line regex and made a red tree read as clean (commit 9e4ea688),
 and the stripper that fix produced is reused here rather than written again.
 
 Exit codes: 0 explained; 1 a log with no known signature (it says so rather than
-staying silent); 2 an id this catalogue does not know. `2` means two other things
-in this repo - `make explain` prints all three meanings.
+staying silent); 2 an id this catalogue does not know; 3 the catalogue's own census
+failed - a gate cannot name the decision it changes. `2` means two other things in
+this repo - `make explain` prints all four meanings.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import explain_gates  # pyrefly: ignore[missing-import]
+import explain_shapes  # pyrefly: ignore[missing-import]
 from static_delta import ANSI  # pyrefly: ignore[missing-import]
 
 
@@ -79,7 +81,7 @@ def scan_log(text: str) -> list[Hit]:
     clean = strip_escapes(text)
     lines = clean.splitlines()
     hits: list[Hit] = []
-    for signature in explain_gates.SIGNATURES:
+    for signature in explain_shapes.SIGNATURES:
         matches = list(re.finditer(signature.pattern, clean))
         if not matches:
             continue
@@ -104,7 +106,7 @@ def scan_log(text: str) -> list[Hit]:
 def classify_run(run: str) -> str | None:
     """The gate a CI step belongs to, SETUP if it is declared setup, None if nobody decided."""
     flat = " ".join(run.split())
-    for rule in explain_gates.STEP_RULES:
+    for rule in explain_shapes.STEP_RULES:
         if re.search(rule.pattern, flat):
             return rule.result
     return None
@@ -113,7 +115,7 @@ def classify_run(run: str) -> str | None:
 def explained_ids() -> tuple[str, ...]:
     """Every id this catalogue answers for: gate ids and log-rule ids."""
     ids = {gate.id for gate in explain_gates.GATES}
-    ids |= {signature.id for signature in explain_gates.SIGNATURES}
+    ids |= {signature.id for signature in explain_shapes.SIGNATURES}
     return tuple(sorted(ids))
 
 
@@ -124,8 +126,8 @@ def _gate(gate_id: str) -> explain_gates.Gate | None:
     return None
 
 
-def _signature(rule_id: str) -> explain_gates.Signature | None:
-    for signature in explain_gates.SIGNATURES:
+def _signature(rule_id: str) -> explain_shapes.Signature | None:
+    for signature in explain_shapes.SIGNATURES:
         if signature.id == rule_id:
             return signature
     return None
@@ -162,8 +164,10 @@ def render_exits(
 
 
 def render_gate(gate: explain_gates.Gate) -> str:
-    """The full answer for one gate: what it prevents, what fools you, the fix, the command."""
+    """The full answer for one gate: the call it changes, then what it prevents, the fix."""
     lines = [f"{gate.id} ({gate.kind})", ""]
+    lines += _wrapped("the decision it changes: ", gate.decision)
+    lines.append("")
     if gate.exits:
         lines.append("exit codes:")
         lines += render_exits(gate.exits)
@@ -211,7 +215,7 @@ def render_map() -> str:
             lines.append(f"{gate.id}\t{gate.proves}\t{gate.cost}\t{gate.when}")
             owned = [
                 signature.id
-                for signature in sorted(explain_gates.SIGNATURES, key=lambda sig: sig.rank)
+                for signature in sorted(explain_shapes.SIGNATURES, key=lambda sig: sig.rank)
                 if signature.gate == gate.id
             ]
             if owned:
@@ -220,20 +224,97 @@ def render_map() -> str:
     return "\n".join(lines)
 
 
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+def restates(gate: explain_gates.Gate) -> bool:
+    """True when a `decision` describes the tool instead of naming a call.
+
+    Three shapes, taken from the catalogue's weakest entries: it opens by asking whether
+    the tool passed, it names no second action anyone could take instead, or it is too
+    short to hold two calls. The last two are what separate "the generated client matches
+    the app" - a description - from "regenerate the client, or hand-edit it".
+    """
+    text = gate.decision.strip()
+    if any(re.match(pattern, text.lower()) for pattern in explain_gates.RESTATEMENTS):
+        return True
+    if f" {text.lower()} ".find(" or ") < 0:
+        return True
+    return len(text.split()) < 5
+
+
+def _make_targets() -> set[str] | None:
+    """Every name `make` accepts, aggregate targets included, or None if unreadable.
+
+    `make explain` reports how many of them no catalogue entry holds. None is not an
+    empty set: a count nobody took must not print as "no drift".
+    """
+    try:
+        text = (_ROOT / "Makefile").read_text(errors="replace")
+    except OSError:
+        return None
+    return {match.group(1) for match in re.finditer(r"(?m)^([a-z][a-z0-9-]*):", text)}
+
+
+def render_census(
+    gates: tuple[explain_gates.Gate, ...] | None = None,
+    retire: tuple[explain_gates.Retire, ...] | None = None,
+) -> tuple[int, str]:
+    """The audit of the field: how many entries name a decision, and which cannot.
+
+    Green requires every entry measured and passing: a blank or restating `decision` is a
+    gate nobody argued to keep, and it exits 3 rather than letting the field rot. A
+    `RETIRE` entry is answered, not failing - its cost is printed until the owner acts.
+    The target-drift line is a count for the reader, never a gate: it names targets with
+    no entry at all, a hole this tool cannot fill by failing.
+
+    Nothing measured is not green: a catalogue with no entries exits 3.
+    """
+    gates = explain_gates.GATES if gates is None else gates
+    retire = explain_gates.RETIRE if retire is None else retire
+    ids = {gate.id for gate in gates}
+    declared = {entry.id: entry for entry in retire if entry.id in ids}
+    failing = [gate for gate in gates if restates(gate) and gate.id not in declared]
+    named = len(gates) - len(failing) - len(declared)
+    lines = ["# the census of this catalogue (exit 3 when an entry cannot say it):"]
+    targets = _make_targets()
+    if targets is None:
+        lines.append("# target drift unknown: the Makefile is not readable")
+    else:
+        uncatalogued = len(targets - ids)
+        lines.append(
+            f"# {len(gates)} gates catalogued, {uncatalogued} make targets uncatalogued"
+            " - a target with no entry is invisible here"
+        )
+    lines.append(
+        f"# {named} of {len(gates)} name the decision they change;"
+        f" {len(declared)} declare no call of their own"
+    )
+    for entry in declared.values():
+        lines += _wrapped(f"#   {entry.id}: ", f"{entry.why} ({entry.cost})")
+    for gate in failing:
+        said = gate.decision.strip() or "nothing"
+        lines.append(f"#   {gate.id} cannot say it: {said!r}")
+    if not gates:
+        lines.append("# no gate measured: this census has nothing to pass")
+        return 3, "\n".join(lines)
+    return (3 if failing else 0), "\n".join(lines)
+
+
 def render_listing() -> str:
     """`id<TAB>kind` per gate and `id<TAB>rule` per log rule, sorted: what to key on."""
     rows = [(gate.id, gate.kind) for gate in explain_gates.GATES]
-    rows += [(signature.id, "rule") for signature in explain_gates.SIGNATURES]
+    rows += [(signature.id, "rule") for signature in explain_shapes.SIGNATURES]
     return "\n".join(f"{name}\t{kind}" for name, kind in sorted(rows))
 
 
 def render_unknown_id(name: str) -> str:
     """A typo teaches: name what is known, gates first and log rules second."""
     gates = sorted(gate.id for gate in explain_gates.GATES)
-    rules = sorted(signature.id for signature in explain_gates.SIGNATURES)
+    rules = sorted(signature.id for signature in explain_shapes.SIGNATURES)
     return "\n".join(
         [
-            f"no gate or rule id {name!r} in scripts/explain_gates.py",
+            f"no gate or rule id {name!r} in scripts/explain_gates.py or scripts/explain_shapes.py",
             "",
             "gate ids: " + ", ".join(gates),
             "log-rule ids (what `--from-log` prints): " + ", ".join(rules),
@@ -249,13 +330,13 @@ def render_from_log(path: str, hits: list[Hit], show_all: bool = False) -> str:
                 f"no known gate signature in {path}",
                 "",
                 "Every signature this tool reads is a `SIGNATURES` entry in",
-                "scripts/explain_gates.py. Add the shape your log shows: one regex over the",
+                "scripts/explain_shapes.py. Add the shape your log shows: one regex over the",
                 "escape-stripped text, with the gate it belongs to, then run",
                 "`make explain ARGS=<that-gate>`. Do not add a signature that",
                 "matches a green log: a false hit is worse than the silence it replaces.",
                 "",
                 "Known signatures: "
-                + ", ".join(signature.id for signature in explain_gates.SIGNATURES),
+                + ", ".join(signature.id for signature in explain_shapes.SIGNATURES),
             ]
         )
     blocks: list[str] = []
@@ -316,7 +397,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if hits else 1
     if args.name is None:
         _write(render_map())
-        return 0
+        code, census = render_census()
+        _write(census)
+        return code
 
     query = " ".join([args.name, *args.more])
     found = resolve(query)

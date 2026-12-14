@@ -353,9 +353,15 @@ When the red is already saved as a log, read it instead of rerunning it:
 
 ```sh
 make explain ARGS="--from-log <saved.log>"   # every rule and code it contains, with counts
-make explain                                              # every gate: what it proves, cost, when
+make explain                                              # every gate: the decision, proof, cost, when
 make explain ARGS=--list                                  # id<TAB>kind or id<TAB>rule
 ```
+
+`make explain` ends with the catalogue's census: how many gates name the decision they change, the
+two that declare `no call of their own` (with what keeping them costs — a delete list for the owner,
+not a deletion), and how many `make` targets have no entry at all (`28 of 46`, a target nobody can
+ask the question of). It exits **3** when a gate's decision is missing or only restates the tool, so
+the field cannot rot; `ARGS=<id>` prints that gate's decision above what a green run proves.
 
 The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each rule it does know prints every distinct code or file it matched with its count (`--all` prints past the first 8), worst rule first, then that gate's failure, false causes, smallest honest fix and the command that reproduces it locally.
 
