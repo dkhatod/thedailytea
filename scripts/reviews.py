@@ -133,12 +133,12 @@ class Ledger:
 
     def text(self) -> str:
         lines = [
-            f"  {'id':<34}{'verdict':<34}{'expires':<12}{'findings':<10}subject @ sha",
+            f"  {'id':<38}{'verdict':<34}{'expires':<12}{'findings':<10}subject @ sha",
         ]
         for row in self.rows:
             mark = " (backfilled)" if row.get("backfilled") else ""
             lines.append(
-                f"  {row.get('id')!s:<34}{row.get('verdict')!s:<34}"
+                f"  {row.get('id')!s:<38}{row.get('verdict')!s:<34}"
                 f"{row.get('expires')!s:<12}"
                 f"{len(_findings(row)):<10}"
                 f"{row.get('subject')} @ {str(row.get('subject_sha'))[:9]}{mark}"
