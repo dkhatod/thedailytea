@@ -1452,7 +1452,7 @@
   "harness/bin/tdt_test_visibility/reason_codes.py": 21,
   "harness/bin/tdt_test_visibility/render_markdown.py": 81,
   "harness/bin/tdt_test_visibility/repo_paths.py": 30,
-  "harness/bin/tdt_test_visibility/reports.py": 534,
+  "harness/bin/tdt_test_visibility/reports.py": 546,
   "harness/bin/tdt_test_visibility/reports_sql/__init__.py": 27,
   "harness/bin/tdt_test_visibility/reports_sql/_shared.py": 123,
   "harness/bin/tdt_test_visibility/reports_sql/_spec.py": 16,

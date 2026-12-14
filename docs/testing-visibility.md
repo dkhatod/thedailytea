@@ -13,7 +13,7 @@ make visibility-report REPORT=slow         # = $OBS report slow
 
 1. `$OBS run <stage> -- <command>` records one run (manifest, summary, events, native report, logs), publishes `CURRENT` and `last/<stage>.json`, then **auto-ingests** fail-soft: a lake failure warns on stderr, never changes the run's exit code. Ingest reuses the published verdict; it never re-derives one.
 2. Reports/`sql`/`affected`/`digest`/`brief` only read the DuckDB lake beside the run dirs (§11). None runs a test.
-3. Before the first ingest there is no lake file: reports and `sql` print `no lake data yet`, exit 0 — "no evidence", not "zero failures". One observed run or `$OBS ingest` creates it.
+3. Before the first ingest there is no lake file: reports and `sql` print `no lake data yet`. The **codes differ by who reads the page**: a report is for a human and exits 0, while `sql` prints a value a script branches on and exits **2**, so `$OBS sql … || fail` fires on a machine that measured nothing. One observed run or `$OBS ingest` creates the lake; after that the same query answers (0 runs is an answer, exit 0).
 4. **No `--help` anywhere:** empty argv, `--help`, `-h`, bogus subcommands, bad flags all print USAGE to stderr, exit 2. This page is the help.
 5. **A `run`'s exit code is its verdict:** red iff a test failed, and `2` when the tests passed but observation is untrustworthy (§10b) — read `2` as no evidence, never as a pass. A *usage* error also exits 2, but it prints USAGE and records no run. `make explain ARGS=observe` prints these three codes beside the other two meanings of `2` in this repo.
 
@@ -22,12 +22,12 @@ make visibility-report REPORT=slow         # = $OBS report slow
 | surface | 0 | 2 | 3 | 1 |
 | --- | --- | --- | --- | --- |
 | `report` | rows, or a named empty page | usage error, or measured nothing | — | only with `--strict` (a BREACH) |
-| `sql` | rows | rejected query, query error, or usage | — | — |
+| `sql` | rows, or an empty result from a lake that answered | rejected query, query error, no lake to read, or usage | — | — |
 | agent routes (`digest`, `brief`, `quarantine`, `run-health`, `pr-comment`, `friction`) | measured | no lake, nothing filed, or usage | — | — |
 | `mttc` | a measured report | measured nothing (no lake, or a lake with 0 runs) | `UNKNOWN — insufficient history` | the lake exists and could not answer |
 | `attribute` | recorded | nothing matched, no lake, or usage | — | — |
 
-`run`, `resume` and `scripts/verify_shard.py` keep their own contracts (§1b, `make explain ARGS=observe`). The rule the table encodes: **an empty measurement is never `0`** — which is why a verdict (`3`) sits above nothing-measured (`2`) instead of replacing it, and why `make` cannot carry `3`: make returns `2` for any failing recipe, so a `make` target prints the tool's own code on its last line.
+`run`, `resume` and `scripts/verify_shard.py` keep their own contracts (§1b, `make explain ARGS=observe`). The rule the table encodes: **an empty measurement is never `0`** — which is why a verdict (`3`) sits above nothing-measured (`2`) instead of replacing it, and why `make` cannot carry `3`: make returns `2` for any failing recipe, so a `make` target prints the tool's own code on its last line. `sql` carries the rule's one distinction: *the lake did not answer* (no file, error) is `2`, while *the lake answered that it holds nothing* is `0` — an answer a script can use, unlike a page that says nothing was measured. The code is decided in `reports.sql_result`, where the lake's answer is known; no surface re-reads its own rendered body to pick a code.
 
 ## First evidence on a fresh checkout (verified)
 
@@ -85,7 +85,7 @@ make mttc                         # the same page with a verdict: 0 measured, 3 
 $OBS brief backend/app/services/layouts.py   # scoped brief: active signatures, in-scope flakes, last verdict/stage, ≥5000ms tests
 ```
 
-Ad-hoc (`sql` = one read-only SELECT/WITH; mutating keywords / multiple statements rejected with a `# SQL rejected` page, exit 0):
+Ad-hoc (`sql` = one read-only SELECT/WITH; mutating keywords / multiple statements rejected with a `# SQL rejected` page, exit 2 — the page renders for a human, the code says a script cannot branch on it):
 
 ```sh
 $OBS sql "SELECT signature, count(*) AS n FROM test_results WHERE signature IS NOT NULL GROUP BY signature ORDER BY n DESC LIMIT 20"

@@ -473,16 +473,16 @@ def _affected_command(args: list[str]) -> int:
 
 
 def _sql_command(args: list[str]) -> int:
-    from .reports import run_sql
+    from .reports import sql_result
 
     if len(args) == 1:
-        output = run_sql(args[0])
+        # The code comes from the branch that knows whether the lake answered
+        # (reports.sql_result), never from re-reading the rendered body: nothing
+        # measured must not carry a success code, or `|| fail` reads green.
+        output, code = sql_result(args[0])
         _record_usage("sql", "sql")
         sys.stdout.write(output)
-        # The body says error; the exit code must agree, or `observe ... || fail` is green on a
-        # broken lake (red team, 13 Dec).
-        failed = output.startswith(("# SQL error", "# SQL rejected"))
-        return 2 if failed else 0
+        return code
     print(USAGE, file=sys.stderr)
     return 2
 

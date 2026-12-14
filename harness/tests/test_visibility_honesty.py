@@ -224,6 +224,21 @@ def test_a_read_route_on_an_empty_lake_says_so_and_names_the_lake(
     assert err == ""
 
 
+def test_sql_without_a_lake_exits_2_so_a_chain_cannot_read_it_as_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The audit's rule, one surface over: the page was honest, the code was not.
+
+    `sql` printed "no lake data yet" and exited 0, so a `|| fail` chain was green
+    on a machine that had never recorded anything.
+    """
+    rc, out, err = _run_cli(capsys, monkeypatch, tmp_path / "no-lake", "sql", "SELECT 1")
+    assert rc == 2
+    assert "no lake data yet" in out
+    assert str(_lake_file(tmp_path / "no-lake")) in out
+    assert err == ""
+
+
 def test_friction_that_files_nothing_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

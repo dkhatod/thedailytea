@@ -56,6 +56,7 @@ __all__ = [
     "run_report",
     "run_sql",
     "scrub_control",
+    "sql_result",
 ]
 
 MAX_ROWS = 200
@@ -489,24 +490,27 @@ def _scan_sql(query: str) -> tuple[str | None, str]:
     return None, statement
 
 
-def run_sql(query: str) -> str:
-    """Run a guarded read-only query against the lake; render markdown.
+def sql_result(query: str) -> tuple[str, int]:
+    """Run a guarded read-only query; return ``(markdown, exit code)``.
 
-    Rejects non-SELECT/WITH statements, multiple statements and mutating
-    keywords (ATTACH/COPY/INSERT/...). Never raises for missing data.
+    The code is decided here, where the lake's answer is known, never read
+    back off the page: *no lake to read* (2) is not the same fact as *a lake
+    that answered nothing* (0), and `observe sql ... || fail` must fire on the
+    first. Codes and the reason: docs/testing-visibility.md §1.3/§5b. Rejects
+    non-SELECT/WITH, multiple statements and mutating keywords. Never raises.
     """
     if not query or not query.strip():
-        return "# SQL rejected\n\n**Takeaway:** empty query.\n"
+        return "# SQL rejected\n\n**Takeaway:** empty query.\n", 2
     reason, cleaned = _scan_sql(query)
     if reason is not None:
         return (
             "# SQL rejected\n\n"
             f"**Takeaway:** rejected — {_fmt_cell(reason)}.\n\n"
             "Only a single read-only SELECT/WITH statement is allowed.\n"
-        )
+        ), 2
     conn, owned, path = _connect()
     if conn is None:
-        return _no_lake_md("SQL result", "lake unavailable", path=path)
+        return _no_lake_md("SQL result", "lake unavailable", path=path), 2
     try:
         cursor = conn.execute(cleaned)
         fetched = cursor.fetchmany(MAX_ROWS + 1)
@@ -515,20 +519,28 @@ def run_sql(query: str) -> str:
         headers = _headers_of(cursor, ())
         if not headers and rows:
             headers = [f"col_{i + 1}" for i in range(len(rows[0]))]
-        return _render(
-            "SQL result",
-            "Read-only SELECT/WITH against the visibility lake.",
-            headers,
-            rows,
-            truncated=truncated,
-            source=_lake_label(path),
+        return (
+            _render(
+                "SQL result",
+                "Read-only SELECT/WITH against the visibility lake.",
+                headers,
+                rows,
+                truncated=truncated,
+                source=_lake_label(path),
+            ),
+            0,
         )
     except Exception as exc:
         return (
             "# SQL error\n\n"
             f"**Takeaway:** {_fmt_cell(type(exc).__name__)}: {_fmt_cell(str(exc))[:300]}.\n"
-        )
+        ), 2
     finally:
         if owned:
             with suppress(Exception):
                 conn.close()
+
+
+def run_sql(query: str) -> str:
+    """The SQL page alone, for a reader; :func:`sql_result` owns the code."""
+    return sql_result(query)[0]

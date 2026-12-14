@@ -610,8 +610,10 @@ def test_usage_recording_skips_missing_lake_without_creating_it(
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
     from tdt_test_visibility import cli, lake
 
+    # Subject: the recorder must not create a lake to file telemetry in. The
+    # codes are the commands' own (§1.3): report 0 for a human, `sql` 2.
     assert cli.main(["report", "slow"]) == 0
-    assert cli.main(["sql", "SELECT 1"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 2
     assert not lake.lake_path().is_file()
 
 
@@ -633,11 +635,11 @@ def test_usage_recording_failure_never_changes_exit_code(
         raise RuntimeError("lake locked")
 
     monkeypatch.setattr(lake, "connect", _boom_connect)
-    # Locked/corrupt lake: report and sql already degrade gracefully, and
-    # the recording pass must not turn that into a failure. Assert the
+    # Locked/corrupt lake: both still render; the code is the command's own,
+    # not the recorder's — report 0, `sql` 2 because nothing was measured. The
     # stream is clean too, so a swallowed error cannot leak as noise.
     assert cli.main(["report", "slow"]) == 0
-    assert cli.main(["sql", "SELECT 1"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 2
     broken = capsys.readouterr()
     assert broken.err == ""
     assert "locked" not in broken.out
@@ -647,10 +649,13 @@ def test_usage_recording_failure_never_changes_exit_code(
         raise RuntimeError("record failed")
 
     # A route handler owns its own connect (a broken lake is its rc 2,
-    # pre-existing), so isolate the recording layer itself here.
+    # pre-existing), so isolate the recorder here: the codes are the
+    # healthy-lake baselines above, which is this test's subject.
     monkeypatch.setattr(lake, "record_report_usage", _boom_record)
     assert cli.main(["digest"]) == 0
     assert "Failure digest" in capsys.readouterr().out
+    assert cli.main(["report", "slow"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 0
 
 
 def test_usage_recording_is_invisible_on_stdout_and_stderr(
@@ -678,10 +683,14 @@ def test_usage_recording_is_invisible_on_stdout_and_stderr(
 
 
 def test_a_sql_error_exits_two_so_a_chain_cannot_read_it_as_green(
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The body said "# SQL error" and the exit code said 0 (red team, 13 Dec)."""
     from tdt_test_visibility.cli import _sql_command
 
+    # Pin the arm the name promises — a lake that exists and cannot answer.
+    # The default home made this pass or fail by machine state (red at a clean
+    # worktree's head: it got the "no lake data yet" page instead).
+    _seed_empty_lake(tmp_path, monkeypatch)
     assert _sql_command(["select * from no_such_table"]) == 2
     assert "SQL error" in capsys.readouterr().out
