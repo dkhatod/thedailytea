@@ -80,8 +80,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   proposals never override current contracts. Flag gaps; don't invent requirements.
 - Iterate on focused checks. A typo needs a diff and link check, not a suite.
   Review substantive docs with `make verify-docs BASE=<integration-ref>`;
-  code with `make verify-fast` (run the seconds-fast `make verify-static`
-  before committing). For changed seams include branch commits:
+  run the code suite with `make verify-fast` — **advisory**, not a merge gate —
+  and the seconds-fast `make verify-static` before committing; the merge
+  question is `make verdict`, below. For changed seams include branch commits:
   `uv run harness/bin/harness.py check --fail-on-seam --base <integration-ref>`.
 - The merge question is `make verdict`: does every module this change touches have an
   executed owner test at this sha, and did the change introduce a failure? It runs no
