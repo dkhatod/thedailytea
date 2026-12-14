@@ -22,7 +22,12 @@ One line each. Every one produced a wrong answer, not only a delay.
   `MODULE=`.
 - `timeout` does not exist on macOS: `timeout 300 pytest …` prints
   `timeout: command not found` and returns 0, a false green. Guard with
-  `harness-local/agent-workflow/memguard.sh <limit_mb> <timeout_s> <command>`.
+  `scripts/memguard.sh <limit_mb> <timeout_s> <command>` (tracked, so a fresh
+  clone has it). It kills silently no more: exit **137** means the memory cap
+  and **124** the timeout, and one receipt line states peak, cap and the
+  command. If you redirect the child's stdout, set
+  `MEMGUARD_RECEIPT=<the log>` so the log explains its own death — and prefer
+  `> log 2>&1`, because stderr is where the guard talks.
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main
