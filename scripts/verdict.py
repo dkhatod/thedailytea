@@ -35,6 +35,7 @@ from pathlib import Path
 import check_sizes  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 import quarantine  # pyrefly: ignore[missing-import] - a sibling script
+import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 from harness.core import proc  # pyrefly: ignore[missing-import] - the one proc primitive
 from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling script
@@ -160,14 +161,16 @@ def quarantine_row(today: dt.date | None = None) -> Found | None:
     return Found(ledger.count(when), "make flake-quarantine ARGS=--list", named)
 
 
-def gather(base: str, *, slow: bool, timeout: float) -> Basis:
+def gather(base: str | None, *, slow: bool, timeout: float, lane: str | None = None) -> Basis:
     """Run the cheap gates, read the lake, and hand `decide` facts that name their sources."""
     head = git("rev-parse", "HEAD")
+    chosen = verdict_base.resolve(base, lane)
+    ref = chosen.ref  # what the caller asked for, resolved: a claim's sha, a ref, or the fallback
     try:
-        base_full = git("rev-parse", base)
+        base_full = git("rev-parse", ref)
     except BrokenBase as exc:
         raise BrokenBase(f"base {base!r} does not resolve ({exc})") from None
-    changed = tuple(check_sizes.changed_files(base))
+    changed = tuple(check_sizes.changed_files(ref))
     modules = modules_touched(changed)
     # The files a change removed: `changed_files` asks git with `--diff-filter=ACMR`, because a
     # file that is gone has no size. So a change that *only* deletes arrives at every gate as an
@@ -176,18 +179,18 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
     # the signature of a broken transplant, which must stay loud (S2b's first pass produced 18
     # confident verdicts over one).
     deletions = tuple(
-        path for path in git("diff", "--name-only", "--diff-filter=D", base).splitlines() if path
+        path for path in git("diff", "--name-only", "--diff-filter=D", ref).splitlines() if path
     )
     files = tuple(verify_tally.test_files())
     needed = tests_that_reach(changed, files)
     gap = manifest_gap(changed, files)
-    static_command = STATIC_COMMAND.format(base=base)
-    sizes_command = SIZES_COMMAND.format(base=base)
+    static_command = STATIC_COMMAND.format(base=ref)
+    sizes_command = SIZES_COMMAND.format(base=ref)
 
-    static_code, static_text = gate(["scripts/static_delta.py", "--base", base], timeout)
+    static_code, static_text = gate(["scripts/static_delta.py", "--base", ref], timeout)
     stats = read_static(static_text, static_code, command=static_command)
     sizes_code, sizes_text = gate(
-        ["scripts/check_sizes.py", "--changed", base, "--base", base], timeout
+        ["scripts/check_sizes.py", "--changed", ref, "--base", ref], timeout
     )
     sized = read_sizes(sizes_text, sizes_code, command=sizes_command)
 
@@ -279,7 +282,7 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
             )
         )
     return Basis(
-        base=base,
+        base=ref,
         base_sha=base_full,
         head_sha=head,
         ran=tuple(ran),
@@ -294,6 +297,7 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
         escalated=escalated,
         branch=_branch(),
         changed=changed,
+        base_why=chosen.why,
         memory=memory_rows(head),
         unmeasured=tally.unmeasured,
         optional=(_sabotage(timeout),) if slow else (),
@@ -479,7 +483,13 @@ def main(argv: Sequence[str]) -> int:
         description="One block that answers: should I merge this change?",
     )
     parser.add_argument(
-        "--base", default="origin/main", metavar="REF", help="the ref this change merges into"
+        "--base",
+        default=None,
+        metavar="REF",
+        help="the ref this change merges into; default: this lane's claim, else the merge base",
+    )
+    parser.add_argument(
+        "--lane", default=None, help="the lane whose claim is the base, when two share a checkout"
     )
     parser.add_argument(
         "--slow", action="store_true", help="also run the mutation (sabotage) guard set"
@@ -490,7 +500,7 @@ def main(argv: Sequence[str]) -> int:
     )
     args = parser.parse_args(list(argv))
     try:
-        basis = gather(args.base, slow=args.slow, timeout=args.timeout)
+        basis = gather(args.base, slow=args.slow, timeout=args.timeout, lane=args.lane)
     except BrokenBase as exc:
         said = Verdict("UNKNOWN", str(exc))
         print(said.line())

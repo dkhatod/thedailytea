@@ -423,6 +423,10 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
             )
         paths = merged
         started = mine["started"]
+    # A first claim records the commit HEAD is at and the checkout it was made in; a widen keeps
+    # both, because a claim's moment is not a moving target.
+    sha = str((mine or {}).get("sha") or git_line("rev-parse", "HEAD") or "")
+    here = str((mine or {}).get("cwd") or ROOT.resolve())
     record = {
         "lane": lane,
         "paths": paths,
@@ -430,6 +434,12 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         "host": HOST,
         "pid": owner(),
         "branch": branch,
+        # The base `make verdict` diffs against, and the checkout it was claimed in. Neither is
+        # derivable later: a stacked branch's merge base is every sibling lane's work, and ten
+        # claims shared one pid on 14 Dec. Both are facts about the moment of the claim, so a
+        # widened claim keeps them rather than moving a verdict's ground under it.
+        "sha": sha,
+        "cwd": here,
     }
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{lane}.json"
@@ -439,8 +449,8 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
 
     print(
         f"{'widened to' if mine is not None else 'claimed'} {len(paths)} path(s) as {lane} "
-        f"since {clock(started)}, expires {expiry(started, ttl)} ({ttl:g} min TTL): "
-        f"{' '.join(paths)}"
+        f"since {clock(started)} at {sha[:8] or 'an unknown commit'}, "
+        f"expires {expiry(started, ttl)} ({ttl:g} min TTL): {' '.join(paths)}"
     )
     print("release with: make lanes ARGS='--release --lane <this lane>'")
     warning = expiring(record, ttl)

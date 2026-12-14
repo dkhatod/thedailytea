@@ -163,6 +163,7 @@ class Basis:
     escalated: tuple[Escalated, ...] = ()
     branch: str = ""
     changed: tuple[str, ...] = ()
+    base_why: str = ""
     memory: tuple[Found, ...] = ()
     unmeasured: tuple[Found, ...] = ()
     optional: tuple[Ran, ...] = ()
@@ -224,7 +225,7 @@ def decide(basis: Basis) -> Verdict:
         first = sorted(basis.unattributed, key=lambda red: (red.name, red.gate))[0]
         return Verdict(
             "UNKNOWN",
-            f"{len(basis.unattributed)} red(s) at {head} and no run at {basis.base} to say"
+            f"{len(basis.unattributed)} red(s) at {head} and no run at {base_label(basis)} to say"
             f" whose they are: {first.name}",
         )
     if basis.outside_scope:
@@ -339,12 +340,42 @@ def _reds(items: tuple[Red, ...]) -> list[str]:
     return lines + _tail(len(items))
 
 
+def base_label(basis: Basis) -> str:
+    """The base as a reader should see it, once: `ref (sha8)`, or the sha8 when it *is* a sha.
+
+    A lane's base is the commit it claimed at, so `base` holds 40 characters there and printing
+    both would spell the same commit twice; the first line already carries it.
+    """
+    if basis.base == basis.base_sha:
+        return basis.base_sha[:8]
+    return f"{basis.base} ({basis.base_sha[:8]})"
+
+
+def first_line(said: Verdict, basis: Basis) -> str:
+    """The verdict and the base it was measured against, in one line.
+
+    A count without its base is the defect this gate exists to catch: 646 changed files read as a
+    catastrophe against `origin/main` and as one lane's work against the sha it claimed at, and
+    the number alone cannot tell a reader which one it holds. So the base is never omitted --
+    `base <sha8> (<why>)` rides beside every state, and an older caller that supplies no why still
+    gets its sha.
+    """
+    why = f" ({basis.base_why})" if basis.base_why else ""
+    return f"{said.line()}   base {basis.base_sha[:8]}{why}"
+
+
 def render(said: Verdict, basis: Basis) -> str:
     """The block: the answer on the first line, then every fact the answer rests on."""
-    where = f"BASE  {basis.base} ({basis.base_sha[:8]}) -> HEAD {basis.head_sha[:8]}"
+    where = f"BASE  {base_label(basis)} -> HEAD {basis.head_sha[:8]}"
     if basis.branch:
         where += f"  {basis.branch}"
-    out = [said.line(), "", where + f"  {len(basis.changed)} file(s) changed", "", "WHAT RAN"]
+    out = [
+        first_line(said, basis),
+        "",
+        where + f"  {len(basis.changed)} file(s) changed",
+        "",
+        "WHAT RAN",
+    ]
     if not basis.ran:
         out.append("  nothing: no gate produced evidence here")
     for one in basis.ran:
@@ -449,7 +480,7 @@ def render(said: Verdict, basis: Basis) -> str:
 def as_json(said: Verdict, basis: Basis) -> str:
     """The same facts for a machine reader: every item keeps its own command."""
     payload = {
-        "verdict": {"state": said.state, "reason": said.reason, "line": said.line()},
+        "verdict": {"state": said.state, "reason": said.reason, "line": first_line(said, basis)},
         "basis": {
             **asdict(basis),
             "not_run": [gate.id for gate in not_run(basis)],

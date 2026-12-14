@@ -150,13 +150,53 @@ def test_a_claim_records_the_lane_the_paths_and_the_session(
         "the hint must name the form that works in a multi-lane session: a bare --release refuses"
     )
     record = json.loads((ledger(root) / "lane-a.json").read_text())
-    assert set(record) == {"lane", "paths", "started", "host", "pid", "branch"}
+    assert set(record) == {"lane", "paths", "started", "host", "pid", "branch", "sha", "cwd"}
     assert record["lane"] == "lane-a"
     assert record["paths"] == [X, Y]
     assert record["host"] == lanes.HOST
     assert record["pid"] == lanes.owner()
     assert record["branch"] == git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     dt.datetime.fromisoformat(record["started"])  # a stranger can read when it started
+
+
+def test_a_claim_records_the_sha_it_was_made_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`git merge-base HEAD origin/main` is `origin/main` on a stacked branch, so a lane's base is
+    not derivable: it is the commit HEAD pointed at when the lane claimed its paths.
+
+    The same record says *where* it was made (`cwd`), because ten live claims shared one process
+    pid on 14 Dec and host, pid and branch then match for every lane in the session.
+    """
+    root = repo(tmp_path, monkeypatch)
+    at = git(root, "rev-parse", "HEAD").strip()
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-a")
+
+    assert code == 0
+    record = json.loads((ledger(root) / "lane-a.json").read_text())
+    assert record["sha"] == at, "the base a verdict diffs against is the claim's own sha"
+    assert record["cwd"] == str(root.resolve()), "and the checkout that made it"
+    assert f"at {at[:8]}" in out, f"the claim says the base it recorded: {out!r}"
+
+
+def test_a_widened_claim_keeps_the_sha_it_started_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The sha is a fact about a moment: re-claiming must not move the base of a verdict already
+    running, because every count it printed was counted against that commit."""
+    root = repo(tmp_path, monkeypatch)
+    assert run(capsys, "--claim", X, "--lane", "lane-a")[0] == 0
+    started_at = json.loads((ledger(root) / "lane-a.json").read_text())["sha"]
+    (root / "moved.txt").write_text("work the verdict was already counting\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "work")
+
+    assert run(capsys, "--claim", Y, "--lane", "lane-a")[0] == 0
+
+    assert json.loads((ledger(root) / "lane-a.json").read_text())["sha"] == started_at, (
+        "the widen keeps the first sha, or a running verdict changes its ground underneath"
+    )
 
 
 def test_a_claim_says_when_it_expires(

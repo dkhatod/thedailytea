@@ -1636,7 +1636,7 @@
   "scripts/tests/test_verdict_sources.py": 535,
   "scripts/tests/test_verify_tally.py": 275,
   "scripts/tree_source.py": 158,
-  "scripts/verdict.py": 743,
+  "scripts/verdict.py": 753,
   "scripts/verdict_sources.py": 471,
   "scripts/verify_tally.py": 550
 }

@@ -1,5 +1,5 @@
 ---
-governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verify_shard.py scripts/run_drills.py
+governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
 verified: 2026-12-14
 ---
 
@@ -70,6 +70,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
+| One pytest selection: one line, its exit, a lake row | `make tests FILES="a.py b.py" [WHY="…"] [MEM=4000]` — refuses an unexplained `--deselect`, prices the cap, folds a `receipt` row (§2c) |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |
 | Env-gated proof | `make test-env-stripped` |
 | Fallback proof under faults | `make drills` |
@@ -262,12 +263,27 @@ seconds) and the ownership pass (0.08 s for seven modules; 2 s for this branch's
 lake already recorded at this sha, and decides. **A change with zero modules is answered, not
 refused:** when no changed file is `.py`/`.svelte`/`.ts` (docs, config, images — the most frequent
 change class here), clause 1 has no subject, so the lake question is vacuous rather than unanswered
-and the answer is `SAFE` with `0 modules touched (docs/config only)` in the block. `make verdict
-ARGS="--base <integration-ref>"` — the default is `origin/main`, which is the wrong base for a
-branch cut from another lane; `ARGS=--json` for a machine, `ARGS=--slow` to add the mutation
-(`sabotage`) guard set — about 40 s, and it quotes
+and the answer is `SAFE` with `0 modules touched (docs/config only)` in the block. `ARGS=--json` for
+a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
 sabotage's own closing line (`16/16 guards bit (16 BITE, 1 UNCOVERED)`, 14 Dec), because a total
 with an uncovered guard is not a fully proved set.
+
+**The base is the sha the lane's claim recorded, not a ref git could derive.** On a stacked branch
+`git merge-base HEAD origin/main` *is* `origin/main`, so a lane inside one diffs against its
+siblings' commits — 646 files on 14 Dec, none of them its own — and a count without its base is the
+defect this gate exists to catch. `scripts/verdict_base.py` owns the choice and prints it beside the
+verdict on the first line:
+
+    VERDICT: SAFE TO MERGE   base 4f2a1c9d (recorded when lane "cover" claimed these paths, 42m ago)
+
+`make lanes CLAIM="…" LANE=cover` records that sha (`scripts/lanes.py`), and widening the claim keeps
+it: the sha is a fact about a moment, and a verdict already counting against it must not have the
+ground moved. A claim more than 20 commits behind HEAD is still the base — the content join forgives
+a module that did not move — and prints its distance instead of pretending to be current. With no
+claim (CI, a fresh clone, a merged branch) the base is the merge base of HEAD and `origin/main`, said
+in the same sentence. `make verdict BASE=origin/main` or `ARGS='--base …'` still overrides, and when
+two lanes claim in one checkout both are named and `LANE=<name>` picks one: identity by process is
+not an identity, since ten live claims shared one pid on 14 Dec.
 
 The first line is one of four, and the fourth exists so the other three cannot lie:
 
@@ -315,6 +331,29 @@ this gate is what stops a merge that has no evidence at all, and what keeps some
 from stopping yours.
 
 **`mttc` supersedes `mttr` for the speed claim.** `mttr` times a *signature* until some later run no longer carries it, so a run that never executed that test counts as resolution — a proxy for "someone fixed it". `mttc` times a *test file* from its first red to the run that **closed** it: green there with the file observed at least as widely as when it failed, or a failure recorded as pre-existing (`$OBS attribute <run-id> <file>`, INSERT-only; `test_results` is never mutated). A red nobody closed is counted in `never_attributed` and never folded into a median; until the lake holds enough runs **and** enough closed episodes — the page names both floors, which are constants in `reports_sql/attribution.py`, not knobs — the answer is `UNKNOWN — insufficient history`, never `0`. The page states both rules, and prints the run count beside every duration: wall clock moves with the machine, counts do not.
+
+## 2c. `make tests`: a suite run that reaches the lake
+
+**The command lanes type, fixed once.** `make tests FILES="a.py b.py" [WHY="…"] [TIMEOUT=600]
+[MEM=4000]` runs that selection under `scripts/memguard.sh` and prints one line —
+`tests: 62 passed, 0 failed, 0 error, 2 deselected, 0 skipped · 41 s · peak 604 MB · exit 0` — then
+exits with **the child's own code**. It replaces the shape `memguard.sh … > /tmp/x.log; grep -E
+"passed|failed" | tail -5`, whose status was `tail`'s (a red suite read green), whose grep did not
+match `error` (a collection error printed nothing), whose `--deselect` carried no reason, and whose
+run never reached the lake.
+
+**Three refusals that are the point of it.** The counts come from pytest's own buckets
+(`scripts/pytest_counts.py`), so `error` is a number and a run that recorded none says `counts not
+recorded` rather than printing zeros; a `--deselect` with no `WHY=` is refused by name; and the cap
+is priced from the memory lake when the files have recorded peaks, or printed as **guessed** with
+the `make cost` line that would price it (`scripts/tests_cmd.py`).
+
+**A receipt is evidence that something ran, never evidence of what passed.** The guard appends one
+JSON line per run to `<runs>/receipts.jsonl` (`$TDT_VISIBILITY_HOME`, default on), and `observe
+ingest` or `make tests` folds it into the lake as a `receipt` run row carrying peak, seconds,
+command, exit and sha. It has **no per-test rows**, so `make verdict` names it in `WHAT RAN` and
+cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
+never pretends to fill it.
 
 ## 3. Budget state
 

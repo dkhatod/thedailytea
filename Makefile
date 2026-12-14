@@ -248,6 +248,7 @@ test-visible:
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
+
 # --- Flake hunting (scripts/flake_hunt.py; docs/development-setup.md, command table) ---
 # "Is this suite flaky?" as a command the repo owns, not a /tmp script that dies with the
 # session. Each file runs RUNS times, one process each, node order shuffled and PYTHONHASHSEED
@@ -523,7 +524,13 @@ mem-map:
 # suite comes from the runs the lake already recorded at this sha, coverage measured
 # against verify_tally's own file list. Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN (the observer's
 # "no evidence" code), 3 usage. ARGS carries --base <ref>, --json, or --slow, which adds the
-# mutation (sabotage) guard set. See docs/testing-visibility.md.
+# mutation (sabotage) guard set. The base is the sha this lane's claim recorded when it
+# claimed these paths, so a lane inside a stack diffs its own work and not its siblings';
+# BASE=<ref> or LANE=<name> overrides, the way `make lanes LANE=` names a lane.
+# `$(origin BASE)` is the guard, not `$(BASE)`: a global `BASE ?=` above sets it for every
+# target, so reading it unconditionally would pass --base origin/main on a bare `make verdict`
+# and silently undo the lane's base -- the substitution this change removes.
+# See docs/testing-visibility.md.
 #
 # `make` returns 2 for ANY failed recipe, so `$?` cannot tell NOT SAFE (1) from UNKNOWN (2):
 # the tool's own code is printed on the last line this target prints (the mttc rule), to
@@ -531,7 +538,7 @@ mem-map:
 VERDICT_LEGEND ?= 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage
 .PHONY: verdict
 verdict:
-	@uv run python scripts/verdict.py $(ARGS); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
+	@uv run python scripts/verdict.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
 
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect

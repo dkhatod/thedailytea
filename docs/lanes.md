@@ -24,10 +24,21 @@ make lanes ARGS='--prune'                                  # drop the stale ones
 ## Claim
 
 `CLAIM` takes 1 to 5 **code** paths (whitespace-separated) and `LANE` names the claiming lane. One JSON file
-per lane records `{lane, paths, started, host, pid, branch}` — who, which files, since when, from
-where, as which lane process, on which branch. Claiming a path someone else already holds still writes
-the claim and prints `note: <lane> claims <path> since <time> (<age>)`: the ledger reports, it does
-not arbitrate.
+per lane records `{lane, paths, started, host, pid, branch, sha, cwd}` — who, which files, since
+when, from where, as which lane process, on which branch, at which commit: `sha` is the commit HEAD
+pointed at when the claim was made, and `cwd` is the checkout that made it. Claiming a path someone
+else already holds still writes the claim and prints `note: <lane> claims <path> since <time>
+(<age>)`: the ledger reports, it does not arbitrate.
+
+**`sha` is the base `make verdict` diffs against.** The per-lane base cannot come from git: on a
+stacked branch `git merge-base HEAD origin/main` *is* `origin/main`, so a lane diffs its siblings'
+commits instead of its own (646 files on 14 Dec). A claim is a record of a moment, so the sha is
+one: **widening a claim keeps the sha it started at**, or a verdict already counting against it
+would have the ground moved underneath, and a claim more than 20 commits behind HEAD keeps being
+the base while the block prints its distance. `cwd` is how the verdict tells two claims apart
+without guessing — ten live claims shared one process pid on 14 Dec, so host, pid and branch match
+for every lane in a session; `make verdict LANE=<name>` names one explicitly. See
+[testing-visibility](testing-visibility.md#2b-one-block-that-answers-should-i-merge-this-change-make-verdict).
 
 A `.md` is documentation: recorded with the rest of the claim but charged **no slot**, because a
 doc cannot collide destructively (two lanes editing one page is a merge, not a lost file) and the
