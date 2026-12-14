@@ -1,0 +1,103 @@
+"""One scratch clone and the four helpers every lane test needs: the fixture, not a test.
+
+`repo` builds a real git clone, points `lanes_ledger.ROOT` at it and leaves the ledger in
+`<root>/.git/tea-lanes`, exactly as a lane's checkout does. It is not collected as a test
+(the name does not start with `test_`) and owns nothing but the wiring the other modules
+share.\n"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent))
+sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
+
+import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+X = "scripts/x.py"
+Y = "scripts/y.py"
+SIX = ("a.py", "b.py", "c.py", "d.py", "e.py", "f.py")
+#: A process that exists and is not this session: init/launchd, i.e. anyone else's lane.
+FOREIGN = 1
+
+
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A real git clone wired in as the tool's root, with a ledger git would ignore.
+
+    `--git-common-dir` is asked for real, so the ledger lands in `<root>/.git/tea-lanes`
+    exactly as it does in a lane's checkout: shared by every worktree, tracked by nothing.
+    """
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "backend" / "tests").mkdir(parents=True)
+    (root / X).write_text("")
+    (root / Y).write_text("")
+    git(root, "init", "-q")
+    # Tracked, not merely present: `--check` now asks each worktree's git what it has changed,
+    # and an untracked fixture file would read as an unclaimed change in every worktree.
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "init")
+    monkeypatch.setattr(ledger, "ROOT", root)
+    monkeypatch.delenv("TDT_LANES_DIR", raising=False)
+    return root
+
+
+def git(root: Path, *args: str) -> str:
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
+        cwd=root,
+    )
+    assert done.code == 0, done.stderr
+    return done.stdout
+
+
+def ledger_dir(root: Path) -> Path:
+    return root / ".git" / "tea-lanes"
+
+
+def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
+    """One command as the shell sees it: exit code, stdout, stderr (argparse writes there)."""
+    code = lanes.main(list(argv))
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def write_claim(
+    root: Path,
+    lane: str,
+    paths: tuple[str, ...],
+    *,
+    minutes_ago: float = 0.0,
+    pid: int | None = None,
+    host: str | None = None,
+    blobs: dict[str, str] | None = None,
+) -> Path:
+    """A claim as a lane would have left it, including one left behind by a dead session.
+
+    `blobs=None` writes the row an older tool wrote — names only — because a claim file from
+    before content was recorded is still a claim and must read as `content unrecorded`.
+    """
+    started = dt.datetime.now() - dt.timedelta(minutes=minutes_ago)
+    record = {
+        "lane": lane,
+        "paths": list(paths),
+        "started": started.isoformat(timespec="seconds"),
+        "host": ledger.HOST if host is None else host,
+        "pid": ledger.owner() if pid is None else pid,
+        "branch": "lane/example",
+    }
+    if blobs is not None:
+        record["blobs"] = blobs
+    ledger_dir(root).mkdir(parents=True, exist_ok=True)
+    path = ledger_dir(root) / f"{lane}.json"
+    path.write_text(json.dumps(record))
+    return path

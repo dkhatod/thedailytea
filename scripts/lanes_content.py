@@ -21,9 +21,9 @@ import datetime as dt
 from pathlib import Path
 from typing import Any
 
-import lanes_ledger as ledger
-import lanes_stale as stale
-import unclaimed
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import lanes_stale as stale  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import unclaimed  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
 
 BLOB_SHORT = 4
 

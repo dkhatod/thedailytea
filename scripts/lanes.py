@@ -57,9 +57,9 @@ from __future__ import annotations
 import argparse
 import sys
 
-import lanes_claims as claims
-import lanes_ledger as ledger
-import lanes_stale as stale
+import lanes_claims as claims  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import lanes_stale as stale  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
 
 
 def parser() -> argparse.ArgumentParser:

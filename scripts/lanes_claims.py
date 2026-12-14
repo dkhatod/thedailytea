@@ -24,10 +24,13 @@ import os
 import re
 from pathlib import Path
 
-import lanes_ledger as ledger
-import lanes_stale as stale
-import unclaimed
-from lanes_content import content_record, content_tail
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import lanes_stale as stale  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+import unclaimed  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+from lanes_content import (  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
+    content_record,
+    content_tail,
+)
 
 MAX_PATHS = 5
 #: A documentation page cannot collide destructively: two lanes editing one is a merge, not a

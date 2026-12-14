@@ -1,25 +1,25 @@
 # STATE — lane `lanes-split`
 
-Base `1084f1eaa`; branch off main `27c2b20dc`. Worktree `/tmp/wt-lsplit`. Tooling: `PATH=/tmp/bin:$PATH`
-supplies a `timeout` (macOS has none).
+Base `1084f1eaa`; branch off main `27c2b20dc`. Worktree `/tmp/wt-lsplit`.
+Tooling: macOS has no `timeout`; `/tmp/bin/timeout` (a perl `alarm` shim) supplies one.
 
 ## Next command
 
-Split `scripts/tests/test_lanes.py` (876 lines, over the 700 ceiling) by the eight seams it already
-numbers, with the fixture in `scripts/tests/lanes_harness.py`, then `check_sizes --changed 1084f1eaa`
-must read 0 over budget, 0 over ceiling.
+`make evidence REL=worklogs/lanes/lanes-split.md` after writing the worklog, then the report.
 
 ## Open question
 
-Whether the claim-blobs `content` tests (seam 8) want their own module — they are one behaviour, so
-they get one module unless that leaves `test_lanes.py` as a grab bag.
+None blocking. The one judgement call to state in the report: `check_sizes` counts *files*, so a
+split trades one 700-line file for five smaller ones — the ceiling passes because responsibility
+moved, and `docs/lanes.md`'s "Where the code lives" now names the five owners.
 
 ## Last thing that worked
 
-Library split committed (`ea167fbb0`): `lanes.py` 115 · `lanes_claims.py` 342 · `lanes_ledger.py` 259 ·
-`lanes_content.py` 101 · `lanes_stale.py` 89. `ruff check` + `format --check` clean on all five;
-`pytest scripts/tests/test_lanes.py` **44 passed**; `check_sizes --changed 1084f1eaa` → the library
-is green and only `tests/test_lanes.py` breaches. Consumers repaired: `verdict_base` (143 lines =
-its budget exactly), `test_verdict_base`, `test_claim_kit`. Real defect caught by ruff F823 on the
-way: `verdict_base.claimed()` has a local named `stale`, which the module import shadowed — the
-local is now `drifted`.
+`scripts/tests/test_lanes.py` (876) is split into six modules over one fixture:
+`lanes_harness.py` 108 · `test_lanes.py` 308 · `test_lanes_content.py` 226 · `test_lanes_check.py`
+135 · `test_lanes_refuse.py` 103 · `test_lanes_release.py` 102 · `test_lanes_prune.py` 97.
+`pytest scripts/tests/test_lanes*.py` → **44 passed** (same as unsplit), `ruff check`/`format`
+clean, `pyrefly` 0 errors on all thirteen touched files, `check_sizes --changed 1084f1eaa` →
+**21 changed files, 0 over budget, 0 over ceiling**, `make explain` → **0 unclassified**,
+`check_doc_citations`/`headings`/`freshness` green. Parity: all six `make lanes` answers identical
+before/after except the claim kit's surveyed-corpus counts (698→703 test files, 2479→2502 concepts).

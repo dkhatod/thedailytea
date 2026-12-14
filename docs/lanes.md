@@ -1,5 +1,5 @@
 ---
-governs: scripts/lanes.py
+governs: scripts/lanes.py scripts/lanes_claims.py scripts/lanes_ledger.py scripts/lanes_stale.py scripts/lanes_content.py
 verified: 2026-12-14
 ---
 
@@ -11,7 +11,8 @@ prevent that by isolation; the **shared** checkout — the one a lane must use w
 data in `.cache` — has no such protection. So a lane writes down the few files it is about to
 change, and every later writer asks before copying.
 
-One page, one tool: `scripts/lanes.py`, reached through `make lanes`.
+One page, one tool: `scripts/lanes.py` and the four modules it dispatches to, reached through
+`make lanes`.
 
 ```sh
 make lanes CLAIM="backend/app/curated/compose.py scripts/x.py" LANE=fit
@@ -50,7 +51,7 @@ paying three claims for one change.
 
 `pid` names the **lane**, not the command: the nearest ancestor of the command that is not a
 per-command wrapper (`make`, `uv`, a fresh `bash`, a `python`), which is the agent or the terminal
-window the lane runs in — see `scripts/lanes.py::owner`. That is what lets a claim made by one
+window the lane runs in — see `scripts/lanes_ledger.py::owner`. That is what lets a claim made by one
 `make lanes` still be recognised, and released, by the next: recording the process or the session
 that ran the command made every claim read `stale` one command later (measured: `os.getsid(0)` was
 15884 in one command and 16010 in the next, while the agent above them was the same pid).
@@ -130,7 +131,7 @@ An advisory ledger that never forgets is bureaucracy, so a claim stops holding a
 - it is older than `--ttl` minutes (90 by default), or
 - the lane process that made it is gone (checked with `os.kill(pid, 0)`), **and only on the machine
   that made it** — another host's process table says nothing about this one, so its claim lives until the
-  clock expires it (`scripts/lanes.py::stale_reason`).
+  clock expires it (`scripts/lanes_ledger.py::stale_reason`).
 
 A stale claim does not hold its path: `--check` prints `free:` with `stale claim by <lane>` beside
 it. `make lanes` marks the row `stale`, and `--prune` deletes it. `--release` deletes this lane's
@@ -143,7 +144,7 @@ expired mid-change in one night and protected nothing: `since 03:33` beside a jo
 reads as safe until the lane does the arithmetic, and nobody does arithmetic under deadline. A
 long change is a second claim, not a hope.
 
-**Within ten minutes of the TTL, a live claim says so** (`scripts/lanes.py::expiring`,
+**Within ten minutes of the TTL, a live claim says so** (`scripts/lanes_stale.py::expiring`,
 `EXPIRY_WARN_MIN`), on the next `--check` that names it and the next `--claim` that widens
 it (a widening is a live lane, and the clock still counts from the first claim):
 
@@ -158,7 +159,7 @@ restarts the clock. Outside that window the answer stays one line.
 ## Where the ledger lives
 
 `$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes` — the same shared store
-`harness/bin/friction.py` uses for its inbox (`scripts/lanes.py::lanes_dir`). **One ledger per clone,
+`harness/bin/friction.py` uses for its inbox (`scripts/lanes_ledger.py::lanes_dir`). **One ledger per clone,
 shared by every linked worktree**, because the copy that cost a lane its work moved a file *between*
 trees; a claim written in a worktree has to be visible from the checkout. Nothing about the ledger is
 committed: it lives in `.git`, survives `git clean` and worktree removal, and a fresh clone starts
@@ -227,6 +228,33 @@ with exit 2 and nothing written — a `.md` may come along free, but code is wha
 claim is a promise about files, not a tree; a promise about a tree is what makes a registry
 territorial, and the point of this one is that it makes an edit surgical.
 
+## Where the code lives
+
+Five modules, one behaviour each, so a reader looking for a rule finds one file rather than
+searching a monolith (`check_sizes` refuses anything over 700 lines, and the split is why the
+number is a design ceiling rather than a debt):
+
+| module | what it owns |
+| --- | --- |
+| `scripts/lanes.py` | the command line: parse, dispatch, and the contract in the docstring |
+| `scripts/lanes_claims.py` | claim · check · listing · release, what may be claimed, the four answers a claim prints |
+| `scripts/lanes_ledger.py` | resolution: where the ledger is, who the lanes are, reading a row, how old it is and whether it still holds |
+| `scripts/lanes_stale.py` | when a claim stops holding, in words (`clock`, `expiry`, `expiring`), and `prune`, the one command that forgets |
+| `scripts/lanes_content.py` | the bytes behind the names: `blobs`, `content changed`, `content gone` |
+
+`lanes_ledger` is imported as a module (`import lanes_ledger as ledger`) by the others, not
+copied from: the checkout a claim resolves against is **one** value (`lanes_ledger.ROOT`), so a
+test that points the tool at a scratch clone points it there once. The tests are split the same
+way — `scripts/tests/test_lanes.py` (the claim and a damaged ledger), `test_lanes_check.py`,
+`test_lanes_prune.py`, `test_lanes_refuse.py`, `test_lanes_release.py`, `test_lanes_content.py` —
+over one fixture in `scripts/tests/lanes_harness.py`.
+
+The seam was cut twice, and the second cut is the recorded one: `lanes_stale` first held
+`stale_reason` too (152 lines) and gave it up, because *does this claim still hold* is the
+ledger's question and *when does it lapse* is the clock's. When one of these five approaches 700
+again, the same question applies — which second behaviour has it taken on — and the answer is a
+module, not a raised number.
+
 ## What it costs
 
 A file read and, when it has to name a lane, a process-table read: **one** `ps` and one small JSON
@@ -273,8 +301,9 @@ anyone hold this?" — is answered in 0.2 ms of tool work, because a free path n
 table.
 
 `ps` is 27 ms of the rest, and it is what makes a claim's pid name the lane instead of the command
-(`scripts/lanes.py::owner`). The cheaper identity — the lane name alone — would drop it to nothing and
-cost name-free `--release` (a lane could not drop the claim it made with one command), so it stays.
+(`scripts/lanes_ledger.py::owner`). The cheaper identity — the lane name alone — would drop it to
+nothing and cost name-free `--release` (a lane could not drop the claim it made with one command),
+so it stays.
 
 There is no daemon, no lock and no state outside the ledger, so the only thing a lane can lose by
 keeping it is a line in a command.

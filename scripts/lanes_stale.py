@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-import lanes_ledger as ledger
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script, on sys.path at call time
 
 EXPIRY_WARN_MIN = 10.0
 
