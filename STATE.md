@@ -1,26 +1,22 @@
 # STATE — lane/green-base
 
-**Next command:** `cd /tmp/wt-green3 && make reds ARGS="--from /tmp/after-full.xml"` (needs a **clean** tree:
-`make reds` exits 2 on a dirty one, by design). The full discovery run is in flight as this was written:
-`uv run pytest scripts/tests harness/tests -q --timeout=180 --continue-on-collection-errors --junitxml=/tmp/after-full.xml`
-(`--continue-on-collection-errors` is required: `harness/tests/test_capacity.py` cannot import
-`harness.core.capacity`, and without that flag pytest writes no report at all).
+**Next command:** `make reds ARGS="--from <junit.xml>"` from a **clean** tree, or plain `make reds` (~280 s for both
+suites). The tool's own exit is on the last line; `make` collapses a failing recipe to 2, the same rule `make verdict`
+documents.
 
-**Last thing that worked:** the eight reds are fixed and each is a commit —
-`356b7418d` (rows 1–6), `168bf4bfd` (row 7), `d22dc9995` (row 8, the page), `e3c25a897`/`fb34cb904`
-(the census split and the size budgets). `make reds` exits 1 with `UNTRACKED (new)` on a base-tree report and 2 on a
-dirty tree; both exits were run, not reasoned about.
+**Last thing that worked:** all eight named reds fixed, each in its own commit (`356b7418d`, `168bf4bfd`, `d22dc9995`,
+`fb34cb904`, `e3c25a897`, `accdfd7fd`, `9b1c303ec`). `make reds --from /tmp/fixed2.xml` → **exit 0**, `0 open · 4 accepted
+(2 expire this week) · 8 fixed this month`. `make report ARGS=--check` → **0**. `make explain` → `0 unclassified`.
+`check_sizes --changed 1084f1eaa` → 0 over budget, 0 over ceiling.
 
-**Open question:** `harness/tests` at this base **cannot collect** — `56e751e71` landed `test_capacity.py` without
-`harness/core/capacity.py` (that module is at `3d4791e55`, another branch). It is ledger row
-`capacity-module-missing` (`accepted`, owner capacity lane, expiry 2026-12-16). Landing their module here would be a
-scope change; deleting the 18 rules their commit adds is worse. If the next lane sees that row expired, land the module.
+**Open question (the one that matters):** `harness/tests` does not collect at this base — `56e751e71` landed
+`harness/tests/test_capacity.py` without `harness/core/capacity.py` (that module is at `3d4791e55`). Ledger row
+`capacity-module-missing`, `accepted`, owner **capacity lane**, expiry **2026-12-16**. Land the module or the 18 rules
+stay unmeasured; `make reds` only sees this because its run passes `--continue-on-collection-errors`.
 
-**Also found, not in the brief:** `harness/tests/test_capacity.py` carries 5 ruff findings + a format drift (row
-`capacity-static-debt`, same owner, expiry 2026-12-21); `briefs/HEAD.md` is 6 583 B, over the read-first cap, and
-`green-base.md` has no MEASUREMENT marker (`make briefs-lint`: 56 briefs, 24 need work — pre-existing).
+**Also open, same owner:** `capacity-static-debt` (`accepted`, 2026-12-21) — 5 ruff findings + format drift in that file,
+which is the whole of `static_delta`'s remaining 6 introduced.
 
-**Dead ends:** `/tmp/wt-green` and `/tmp/wt-green2` belong to other lanes and `lane/green-base` already existed at the
-base sha with 0 commits (a prior attempt died before `git add`) — this lane works in `/tmp/wt-green3`. A "before" junit
-cannot be built by restoring base test files only (row 1's red is in the *sources*); it needs a base tree
-(`/tmp/wt-base`, already detached at 1084f1eaa).
+**Known-good commands:** `uv run pytest scripts/tests harness/tests -q --continue-on-collection-errors --junitxml=/tmp/x.xml`
+(280 s, shared CPU) → 2 failed / 1460 passed at 13:29, both failures fixed since (concepts ledger + a lanes flake).
+`uv run pytest scripts/tests/test_verify_shard.py -q` → 5 passed, five consecutive runs 7.90–9.42 s.
