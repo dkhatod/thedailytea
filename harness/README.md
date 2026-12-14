@@ -53,6 +53,9 @@ One line each. Every one produced a wrong answer, not only a delay.
   `(mtime, size)`, so a same-size restore inside the same second reuses the stale `.pyc` and a
   published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore;
   a lane lost three rounds to believing a false green this way (13 Dec).
+- **`ruff format <dir>` rewrites files you do not own.** Name the files (or scope by pathspec) —
+  a lane reverted two `vitest_*` files it had never touched (13 Dec). Same rule as commits: pathspec,
+  never a directory.
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main
