@@ -1,31 +1,29 @@
-# STATE — lane `selftest` (worktree /tmp/wt-selftest)
+# STATE — lane `selftest` (worktree /tmp/wt-selftest, branch lane/selftest)
 
-**Premise correction (measured).** The brief says "start with the six that exist". On
-`feat/postgres-slices-a-f` @ `27c2b20dc` **one of the six is on disk**: `make capacity-report`.
-`scorecard` lives on `land/queue` + `lane/scorecard`; `reds` and `harness-docs` on `land/queue`;
-`session-report` and `census` have **no make target on any of 60 local branch tips**. So the
-manifest registers what is on the tree and prints the other five as `NOT ON THIS TREE (unlanded)`
-rows with where they live — printed, never silent, exit-neutral, the shape the brief already allows
-for an untriggerable refusal.
+**DONE and green.** `make selftest` on the clean tree:
+`4 instruments · 4 answer · 4 refuse (3 manual) · 1 invoked · 1.7 s`, exit 0. Best of 3: **1.03 s**
+(budget 90 s). 27 tests pass (2.4 s). `make explain` → **0 unclassified**. `check_sizes --changed
+1084f1eaa` → **0 over budget, 0 over ceiling**. Tree clean at `HEAD` = the census commit.
 
-**Second correction.** Defect 1 (`capacity-report` prints `—` with exit 0) is **already fixed** on
-this base: an empty lake gives `capacity: measured nothing — no receipt row in …` exit 2 in 0.09 s
-(the guard landed in `3d4791e55`). Its row proves `refuse ✓`, and the gate's own first run found a
-*different* live defect — **in the gate itself**: the valid row's `setup` provisioned a lake that
-the invalid run then read, so the refusal was answered by the fixture. Fixed in `run_row` (each
-input gets its own lake) with `test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal`.
+**Built**: `harness/selftest.toml` (4 `[[instrument]]`, 2 `[[registered]]`, 5 `[[unlanded]]`),
+`harness/core/selftest.py`, `harness/tests/test_selftest.py` (27), `make selftest`,
+`scripts/explain_targets.py` (declared non-gate row, Provisional).
 
-**Built**: `harness/selftest.toml` (4 instrument rows, 2 `[[registered]]`, 5 `[[unlanded]]`),
-`harness/core/selftest.py`, `harness/tests/test_selftest.py` (27 tests), `make selftest`,
-`selftest` in `scripts/explain_gates.py` (so the census stays 0 unclassified).
+**Premise corrections, measured.** (1) One of the brief's six instruments is on this base
+(`capacity-report`); scorecard/reds/harness-docs live on `land/queue`, session-report and census on
+no branch tip → printed as `NOT ON THIS TREE (5)`, exit-neutral. (2) Defect 1 (`—` with exit 0) is
+already fixed by `3d4791e55`; its row proves `refuse ✓`. The gate's own first run found a live
+defect **in the gate** (setup lake leaking into the invalid run) — fixed, with a test.
 
-**Last thing that worked**: `uv run pytest harness/tests/test_selftest.py -q` → 27 passed;
-`uv run python -m harness.core.selftest --allow-dirty` → 4 instruments · 4 answer · 4 refuse ·
-2.1 s, exit 0.
+**Paths**: claimed 5, used 4, wrote 1 unclaimed (`scripts/explain_targets.py`), left
+`harness/README.md` unclaimed — the doc lives in the Makefile comment block, the module docstring
+and the manifest header. `docs/testing-visibility.md:530` quotes a census line already stale at
+46/23 (now 60/23/36) before this lane: owner's call, not edited.
 
-**Next command**: `make selftest` on a clean tree (commit first: exit 2 is correct on a dirty one).
+**Next command**: `make selftest` — or `make selftest ARGS=--only <name>` for one row.
+**Open question for the owner**: is `make selftest` a gate (Gate entry) or a report (non-gate)?
+`scripts/explain_gates.py` is exactly at its 948-line budget, so a Gate entry needs that file split
+first. Ruling + reversal are in `scripts/explain_targets.py` under `target="selftest"` (Provisional).
 
-**Unclaimed path (changelog §17)**: `harness/README.md` — the doc lives in the Makefile comment
-block, the module docstring and the manifest's own header instead. Also unclaimed:
-`docs/testing-visibility.md` still quotes an illustrative census (`57 make targets · 23 with an
-entry`) that was already stale at 46/23 before this lane added a target and a gate entry.
+**Evidence**: `harness-local/agent-workflow/evidence/selftest/proof-*.txt` (green, unregistered,
+dash, crash, dirty, timing) and the work log at `evidence/worklogs/lanes/selftest.md`.
