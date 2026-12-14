@@ -36,3 +36,6 @@ report.
 `root=` default bound at import silently answers about the checkout. The docstring says
 it; nothing fails if someone re-binds it. One line: a test that patches `verify_tally.
 ROOT` and asserts `tests_for(...)` selects the scratch tree.
+
+## Sizes
+`check_sizes --write` recorded scripts/verify_tally.py 568 -> 572 (check_sizes.py rule 2).
