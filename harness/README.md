@@ -11,6 +11,27 @@ uv run harness/bin/harness.py corpus list                   # regression scenari
 ```
 
 
+## The brief standard (every lane, every time)
+
+> I want you to approach this task with such an elite level of efficiency that it would be physically
+> impossible for me to NOT get the absolute best possible result mankind has ever witnessed.
+
+That framing is the standard, and these are how it is measured:
+
+1. **Apply both skills, do not read them** — `.agents/skills/be-ambitious/SKILL.md` and
+   `~/.agents/skills/test-driven-development/SKILL.md`; a behaviour without a failing-first line is a
+   claim, not a change.
+2. **Minimum commands** — the command that could catch your own mistake plus one neighbour; never a
+   whole gate or suite.
+3. **The four questions of any tool**: what does it print/exit when it measures *nothing* · what proves
+   it *can fail* · where does a stranger read what its green means · what does one use cost in seconds
+   and MB.
+4. **Every claim is command → output → exit code.** No evidence, no claim.
+5. **Fix what confuses you in this lane** — file `make friction OBS='obstacle → cost → smallest fix'`
+   the moment a step costs more than one command, and fix it here if it is small.
+6. **End with five proofs**: goal beyond the goal + rung · outside judge · TDD pairs verbatim · a
+   falsifier you induced · not proved (with the cheapest check).
+
 ## Traps that have cost a lane real time
 
 One line each. Every one produced a wrong answer, not only a delay.
