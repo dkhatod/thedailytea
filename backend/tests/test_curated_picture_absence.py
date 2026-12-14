@@ -83,7 +83,12 @@ def _cover_title(paper: PagePlan) -> Any:
         part for part in paper.pages[0].primitives if part.type == "text" and part.role == "title"
     ]
     assert titles, "the cover printed no lead title"
-    return max(titles, key=lambda part: part.size_px)
+    # A primitive is a union: typing the key keeps pyrefly on the narrow overload, and a missing
+    # size_px is 0 rather than a crash: this helper reads the plan, it does not validate it.
+    def size(part: object) -> int:
+        return int(getattr(part, "size_px", 0) or 0)
+
+    return max(titles, key=size)
 
 
 def _deck(paper: PagePlan) -> Any:
