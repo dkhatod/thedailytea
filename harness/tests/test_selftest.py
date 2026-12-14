@@ -12,6 +12,7 @@ live for hours because **no gate ever ran the instruments**:
 | required | a missing manifest field defaulting to something, instead of being a config error |
 | empty-reason | `exit 1` with no line saying what is missing — indistinguishable from a crash |
 | dirty | a gate vouching for a tree it did not measure (exit 2, like `report --check`) |
+| unmeasured | a hard-coded `rg`: the gate died with `FileNotFoundError`, and a crashed gate cannot vouch (exit 2, `NOT MEASURED`, never `0`) |
 | budget | a 90 s gate that quietly becomes ten minutes |
 | capacity | the one instrument here: it must answer a priced row **and** refuse an empty lake |
 
@@ -28,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+from harness.core import search  # pyrefly: ignore[missing-import]
 from harness.core.selftest import (  # pyrefly: ignore[missing-import]
     ConfigError,
     audit,
@@ -290,6 +292,35 @@ def test_an_invoker_in_the_search_paths_is_found(tmp_path: Path) -> None:
     body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
     row = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True).rows[0]
     assert row.invoked == "Makefile", render(row.reds)
+
+
+def test_the_page_names_the_tool_that_answered_the_search(tmp_path: Path) -> None:
+    """Which search answered is printed once, so a green is attributable and a red is not a guess."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    page = render(audit(load_manifest(_manifest(root, _body(root))), root=root, allow_dirty=True))
+    assert page.splitlines()[1].startswith("search: "), page
+
+
+def test_a_search_no_tool_can_cover_is_not_measured_and_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The defect this lane was opened for: rg absent and the tree unreadable is not `0` hits.
+
+    A half-read tree is neither "nobody invokes it" (a red with no proof) nor a traceback (a gate
+    that died). It is exit 2 and `NOT MEASURED`, with the file that could not be read named.
+    """
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
+    monkeypatch.setattr(search.shutil, "which", lambda _name: None)
+    makefile = root / "Makefile"
+    makefile.chmod(0o000)
+    try:
+        page = render(audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True))
+    finally:
+        makefile.chmod(0o644)
+    assert "NOT MEASURED (a zero would be a guess)" in page, page
+    assert "Makefile" in page, page
+    assert page.splitlines()[-1].startswith("selftest: exit 2"), page
 
 
 def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: Path) -> None:

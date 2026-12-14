@@ -26,8 +26,15 @@ not a gate says so once, in `[[registered]]`, with a `why`; a gate on an unlande
 * `exit 0` when the input was meant to be refused is the exact sin and is always red;
 * an entry over its `timeout` is a **finding**, never a skip.
 
-Exit codes are the same three the rest of the toolkit uses: **0** all green, **1** any failure,
-**2** dirty tree (the gate cannot vouch for a tree it did not measure).
+The invoker check is the one search here, and it has no hard-coded binary: `harness/core/search.py`
+answers with rg, then `git grep --untracked`, then a bounded walk, and this page prints which
+(`search: git grep`). When none of them can cover the search paths the row is **NOT MEASURED** —
+unproven, not red — because a hard-coded `rg` once killed this gate with `FileNotFoundError` on a
+PATH without ripgrep, and a gate that dies cannot vouch for anything.
+
+Exit codes are the same three the rest of the toolkit uses: **0** all green, **1** any failure on a
+tree that was measured, **2** the page cannot vouch — the tree is dirty, or the invoker check could
+not search (the gate cannot vouch for a tree it did not measure).
 
 It runs **instruments only** — no tests, no composes, no renders — because a suite inside selftest
 would recreate the slowness it exists to avoid. Each row gets a private `TDT_VISIBILITY_HOME` under
@@ -49,6 +56,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from harness.core import search  # pyrefly: ignore[missing-import]
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "harness" / "selftest.toml"
@@ -300,11 +309,23 @@ class Outcome:
     invoked: str | None = None
     accepted: str | None = None
     refuse_note: str | None = None
+    unmeasured: str = ""
     reds: list[str] = field(default_factory=list)
 
     @property
     def green(self) -> bool:
         return not self.reds
+
+    @property
+    def why_unmeasured(self) -> str:
+        """The headline a page prints in parentheses: `NOT MEASURED (…)`."""
+        return self.unmeasured.split("\n")[0]
+
+    @property
+    def unmeasured_detail(self) -> str:
+        """The second line of an unmeasured row: which file, or which bound."""
+        parts = self.unmeasured.split("\n", 1)
+        return parts[1] if len(parts) > 1 else ""
 
 
 def _run(
@@ -345,23 +366,21 @@ def _lake(name: str) -> Path:
     return path / "lake"
 
 
-def _grep(needle: str, root: Path) -> str | None:
-    """The first search path that names the token: an invoker, or nothing at all."""
-    for candidate in SEARCH_PATHS:
-        target = root / candidate
-        if not target.exists():
-            continue
-        found = subprocess.run(
-            ["rg", "-F", "-l", "--no-messages", needle, str(target)],
-            capture_output=True,
-            text=True,
-        )
-        if found.returncode == 0 and found.stdout.strip():
-            return candidate.rstrip("/")
-    return None
+def _grep(needle: str, root: Path, tool: str) -> str | None:
+    """The first search path that names the token: an invoker, or nothing at all.
+
+    No hard-coded binary: `harness/core/search.py` picks rg, then `git grep --untracked`, then a
+    bounded walk, and *says* which one answered. When none of them can cover the paths it raises
+    `search.Unreadable` — an instrument nobody could look for is unproven, not red, and a hard-coded
+    `rg` here once killed the gate with `FileNotFoundError` on a PATH without ripgrep.
+    """
+    answer = search.locate(
+        needle, [root / candidate for candidate in SEARCH_PATHS], root=root, tool=tool
+    )
+    return None if answer.path is None else answer.path.relative_to(root).as_posix().rstrip("/")
 
 
-def run_row(row: Row, root: Path, remaining: float) -> Outcome:
+def run_row(row: Row, root: Path, remaining: float, tool: str = "python") -> Outcome:
     """Answer, refuse, and find the invoker. `remaining` is what is left of the 90 s budget.
 
     Each input gets its **own** lake: `setup` provisions the row's answer, and a lake that leaked
@@ -405,7 +424,11 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
     if row.manual:
         outcome.accepted = row.manual
     else:
-        outcome.invoked = _grep(row.needle, root)
+        try:
+            outcome.invoked = _grep(row.needle, root, tool)
+        except search.Unreadable as err:
+            outcome.unmeasured = f"{err.headline}\n{err.detail}"
+            return outcome
         if outcome.invoked is None:
             outcome.reds.append(
                 f"no invoker: '{row.needle}' is in none of {', '.join(SEARCH_PATHS)}"
@@ -417,7 +440,11 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
 
 
 class Report:
-    """The page and the exit code. `dirty` short-circuits to 2: no run vouches for a dirty tree."""
+    """The page and the exit code. `dirty` short-circuits to 2: no run vouches for a dirty tree.
+
+    Exit 2 has two causes and both mean *this page cannot vouch*: the tree is dirty, or the invoker
+    check could not search (`NOT MEASURED`). Exit 1 stays "something is red on a tree I measured".
+    """
 
     def __init__(
         self,
@@ -427,6 +454,7 @@ class Report:
         dirty: tuple[str, ...] = (),
         seconds: float = 0.0,
         note: str = "",
+        tool: str = "python",
     ) -> None:
         self.manifest = manifest
         self.rows = rows
@@ -434,9 +462,15 @@ class Report:
         self.dirty = dirty
         self.seconds = seconds
         self.note = note
+        self.tool = tool
+
+    @property
+    def unmeasured(self) -> list[Outcome]:
+        """Rows whose invoker could not be searched for: unproven, which is not the same as red."""
+        return [row for row in self.rows if row.unmeasured]
 
     def exit_code(self) -> int:
-        if self.dirty:
+        if self.dirty or self.unmeasured:
             return 2
         if self.unregistered or any(not r.green for r in self.rows):
             return 1
@@ -462,11 +496,15 @@ def render(report: Report) -> str:
         + (f" ({manual} manual, reasons printed)" if manual else "")
         + f" · {invoked} invoked · {report.seconds:.1f} s"
     )
-    lines = [head]
+    lines = [head, search.banner(report.tool)]
     for outcome in rows:
         flag = "" if outcome.green else "  <-- " + outcome.reds[0][:150]
         slow = " slow:" if outcome.seconds > 20 else ""
-        invoker = f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
+        invoker = (
+            f"manual: {outcome.accepted}"
+            if outcome.accepted
+            else ("NOT MEASURED" if outcome.unmeasured else (outcome.invoked or "—"))
+        )
         refused = "accepted" if outcome.row.invalid.triggered else ("✓" if outcome.refuse else "✗")
         lines.append(
             f"  {outcome.row.name:<18}{outcome.seconds:>5.1f} s{slow}  "
@@ -479,6 +517,10 @@ def render(report: Report) -> str:
             lines.append(
                 f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
             )
+    for outcome in report.unmeasured:
+        lines.append(f"  NOT MEASURED ({outcome.why_unmeasured})")
+        if outcome.unmeasured_detail:
+            lines.append(f"    {outcome.row.name}: {outcome.unmeasured_detail}")
     if report.manifest.unlanded:
         names = ", ".join(f"{u.name} ({u.where})" for u in report.manifest.unlanded)
         lines.append(f"  NOT ON THIS TREE ({len(report.manifest.unlanded)}): {names}")
@@ -486,12 +528,14 @@ def render(report: Report) -> str:
         lines.append(f"  UNREGISTERED (new): {path} (entry point found, no manifest row)")
     if report.note:
         lines.append(f"  {report.note}")
-    verdict = (
-        "all green"
-        if report.exit_code() == 0
-        else f"{len(report.unregistered) + sum(len(r.reds) for r in rows)} red(s)"
-    )
-    lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
+    code = report.exit_code()
+    if code == 2:
+        verdict = f"NOT MEASURED — {len(report.unmeasured)} row(s) unproven, not red"
+    elif code == 0:
+        verdict = "all green"
+    else:
+        verdict = f"{len(report.unregistered) + sum(len(r.reds) for r in rows)} red(s)"
+    lines.append(f"selftest: exit {code} — {verdict}")
     return "\n".join(lines)
 
 
@@ -546,6 +590,7 @@ def audit(
     )
     outcomes: list[Outcome] = []
     started = time.monotonic()
+    tool = search.preferred()
     note = ""
     for row in manifest.rows:
         if not rows or (only is not None and row.name != only):
@@ -557,13 +602,14 @@ def audit(
             outcomes.append(outcome)
             note = f"BUDGET: over {BUDGET_S:.0f} s — the rows after this one did not run"
             continue
-        outcomes.append(run_row(row, root, remaining))
+        outcomes.append(run_row(row, root, remaining, tool))
     return Report(
         manifest,
         outcomes,
         unregistered,
         seconds=time.monotonic() - started,
         note=note,
+        tool=tool,
     )
 
 
