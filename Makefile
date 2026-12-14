@@ -313,3 +313,12 @@ docs-drift: docs-openapi
 .PHONY: sabotage
 sabotage:
 	uv run python scripts/sabotage.py
+
+# --- Mutation score: would the tests notice if this code broke? ---
+# Measures detection, not execution: one break at a time, run only the test files the lake recorded
+# for that line, restore the exact bytes. MODULE is the file to probe; ARGS passes --max/--timeout.
+# Deliberately not PATH: make exports the variable to the recipe, so `PATH=<module>` would stop
+# `uv`, `git` and `python3` resolving -- a lane lost two runs to exactly that.
+.PHONY: mutation-score
+mutation-score:
+	$(or $(wildcard .venv/bin/python),python3) scripts/mutation_probe.py $(MODULE) $(ARGS)
