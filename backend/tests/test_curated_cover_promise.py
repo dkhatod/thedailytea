@@ -34,10 +34,11 @@ from app.curated.contracts.minutes import floor_quarter, printed_words_by_item
 from app.curated.contracts.page_plan import Page
 from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.editor import Edition
-from app.curated.flow.book import compose, cuts_for
+from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import lead_family as lead_family_for
 from app.curated.styles import load_style
+from tests.compose_cache import day_page
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_covers import first_cover
 from tests.test_curated_critic_fixture import editorial_of, facts_of, page, picture, text
@@ -215,8 +216,7 @@ def test_an_inside_plate_names_a_page_that_prints_its_picture() -> None:
     cuts = cuts_for(style)
     checked = 0
     for name, plan, pool in real_day_plans():
-        facts = {item.item_id: item for item in pool}
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
+        composed = day_page((name, plan, pool), style=style, cuts=cuts, frame_id="a4")
         checked += _inside_plate_picture(name, composed.pages)
     if not checked:
         pytest.skip("no cover prints an Inside plate after 2f5f8628 / amendment 13 §4")
@@ -341,8 +341,7 @@ def test_masthead_contents_and_footer_share_one_minute_owner() -> None:
     cuts = cuts_for(style)
     checked = 0
     for name, plan, pool in real_day_plans():
-        facts = {item.item_id: item for item in pool}
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
+        composed = day_page((name, plan, pool), style=style, cuts=cuts, frame_id="a4")
         cover = composed.pages[0]
         contents = next((page for page in composed.pages if page.role == "contents"), None)
         ledger = composed.ledger or plan.ledger
@@ -391,8 +390,7 @@ def test_the_edition_minute_covers_the_words_the_paper_prints() -> None:
     for name, plan, pool in real_day_plans():
         if name.removesuffix("-desks") not in SIX_DAYS:
             continue
-        facts = {item.item_id: item for item in pool}
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
+        composed = day_page((name, plan, pool), style=style, cuts=cuts, frame_id="a4")
         cover = composed.pages[0]
         ledger = composed.ledger or plan.ledger
         read = ledger.number("edition.read").value
@@ -436,8 +434,7 @@ def test_the_live_masthead_extent_stands_on_one_line(frame_id: str) -> None:
     for name, plan, pool in real_day_plans():
         if name != "live-2026-11-16-desks":
             continue
-        facts = {item.item_id: item for item in pool}
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id)
+        composed = day_page((name, plan, pool), style=style, cuts=cuts, frame_id=frame_id)
         ledger = composed.ledger or plan.ledger
         assert ledger is not None
         read = ledger.number("edition.read").value
@@ -468,7 +465,7 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
         layout = first_cover(plan, facts, lead_family_for(style))
         if layout.name not in ("sections", "type-only"):
             continue
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
+        composed = day_page((name, plan, pool), style=style, cuts=cuts, frame_id="a4")
         groups = {primitive.group_id for primitive in composed.pages[0].primitives}
         allowed = (
             {"cover-lead-type-sections", "cover-lead-type-sections-compact"}
