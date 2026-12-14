@@ -1,8 +1,6 @@
 # Decisions log: what is decided, what is hypothesis, what is not proved
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: row 1, "stop incremental work on the
-> legacy composer". See `docs/curated-edition-design.md` §13.
+Row 1 is historical (retired as direction on 13 November 2026, `docs/curated-edition-design.md` §13): a stance engine can produce a designed paper, so the overhaul was pursued. Every other row is current.
 
 One line per decision. This file is the durable home the conversation cannot be. A handoff cites
 the entry it depends on; when an entry is superseded, it is marked, not deleted.

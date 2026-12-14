@@ -18,6 +18,23 @@ every file it mentions in passing (a page governing a directory it merely names 
 day, and a check that is red every day is switched off within the week). `verified` is the calendar
 day a human last confirmed the page against that code.
 
+**A page's own notice is the second source of the same finding.** Eight live pages here open with
+
+    > **Partly expired (13 November 2026).** These sections describe the previous direction…
+
+and no gate could see that sentence: it declares no front matter, so it was neither compared nor
+judged, and it is the *hand-maintained* form of exactly the claim this sweep exists to age. So the
+opening notice is read as data (`OPENING_LINES` lines of it, which is the corpus's own word for
+where a banner lives: "retired sections in the opening notice") and its date is fed through the
+**same** `Drift`, the same `EXPIRY_DAYS` window and the same three exits — a second *source*, never
+a second policy. A whole-document tombstone (`> **Expired on DATE** by owner decision`, 73 ADRs and
+archive pages here) is that record's own gravestone and not a debt, so only `Partly expired` counts;
+a banner with no date is prose the window cannot judge, and its page stays counted unverified.
+
+**A page may carry both, and the banner wins.** `verified:` dates the part of the page that is still
+live; the banner dates the part that is retired. Neither silences the other, so both print — and a
+`verified: today` cannot make retired sections current, because it was never a claim about them.
+
 The sweep asks git one question per governed path — the last commit that touched it — and compares
 the **date only**: a commit later the same day the page was verified does not count against it.
 A move *after* `verified` makes the page **STALE**; a page still unverified `EXPIRY_DAYS` after its
@@ -41,8 +58,10 @@ the same rule — it is a lane that has not committed, not a page that is wrong.
 | exit | means |
 | ---- | ----- |
 | 0 | every declared page was compared; findings are pointers, none past its window |
-| 1 | a page is **expired**, or governs a path this tree does not have — a fact, not a date |
-| 2 | **nothing was compared**: not a git repo, no tracked `*.md`, no page declares evidence |
+| 1 | a page is **expired** (its code moved, or its own banner says so), or governs a path this
+tree does not have — a fact, not a date |
+| 2 | **nothing was compared**: not a git repo, no tracked `*.md`, no page declares evidence and
+no page carries a dated banner |
 
 A page with no block is **unverified**, printed and counted — never silently fresh — but not fatal,
 because the dozen pages a lane actually reads are the ones this gate is for and the other 340 have
@@ -56,7 +75,7 @@ import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 #: The repository this script lives in, so `harness.core.proc` imports as a package whatever
@@ -80,6 +99,17 @@ FRONT_MATTER = re.compile(r"\A---\r?\n(?P<body>.*?)\r?\n---[ \t]*\r?\n", re.DOTA
 FIELD = re.compile(r"^(?P<key>governs|verified):[ \t]*(?P<value>.*?\S)[ \t]*$", re.MULTILINE)
 #: `governs:` takes paths separated by spaces or commas; a git path may hold neither.
 SEPARATOR = re.compile(r"[,\s]+")
+
+#: The page's own retirement notice, as eight live pages wrote it: `> **Partly expired (13 November
+#: 2026).**`. `Expired on DATE` (a whole document retired by decision) is deliberately not this
+#: pattern — that banner is a tombstone, not a promise to act.
+BANNER = re.compile(r"^>+[ \t]*\*\*Partly expired \((?P<day>[^)]+)\)\.?\*\*", re.MULTILINE)
+#: "retired sections in the opening notice" is `docs/README.md`'s own description of a banner,
+#: so the source reads the opening notice — a quoted example further down is prose, not evidence.
+OPENING_LINES = 15
+
+#: The two shapes the banner's date is written in: the owner's `13 November 2026`, and ISO.
+BANNER_DAY_FORMATS = ("%d %B %Y",)
 
 #: Unverified pages named one per line up to here, then counted: this corpus has hundreds, and a
 #: gate that prints hundreds of lines teaches a lane to scroll to the summary.
@@ -115,23 +145,37 @@ class Page:
 
 @dataclass(frozen=True)
 class Drift:
-    """One governed path that moved after its page was verified, or that cannot be compared."""
+    """One source saying this page is out of date, and the day that source names.
+
+    Two sources, one finding: a governed path's last commit (compared against `verified:`), and the
+    page's own `Partly expired (DATE)` notice (its date is used as stated). Everything downstream —
+    `behind`, `expired`, the advice line, both exits — reads this one date, which is what keeps the
+    banner from becoming a second policy.
+    """
 
     doc: str
-    verified: date
-    path: str
-    #: The governed path's last commit date; None when there is no commit to compare.
-    moved: date | None = None
-    #: Why the path cannot be compared at all (empty for ordinary staleness).
+    #: The day the evidence says the page stopped being true: a governed path's last commit, or the
+    #: date the page's own banner names. None when there is no date to compare.
+    since: date | None = None
+    #: The governed path that moved. Empty when the page's own banner is the evidence.
+    path: str = ""
+    #: The `verified:` the page declared, for a governed finding (a bannered page may declare none).
+    verified: date | None = None
+    #: Why the governed path cannot be compared at all (empty for ordinary findings).
     problem: str = ""
 
     def behind(self) -> int:
-        """How many days the page has been describing code that had already moved."""
-        return (date.today() - self.moved).days if self.moved else 0
+        """How many days the page has been describing something that had already moved."""
+        return (date.today() - self.since).days if self.since else 0
 
     @property
     def expired(self) -> bool:
-        return self.moved is not None and self.behind() > EXPIRY_DAYS
+        return self.since is not None and self.behind() > EXPIRY_DAYS
+
+    @property
+    def banner(self) -> bool:
+        """This finding came from the page's own notice, not from git."""
+        return not self.path and not self.problem
 
 
 @dataclass(frozen=True)
@@ -142,6 +186,7 @@ class Scope:
     pages: tuple[Page, ...]
     unverified: tuple[str, ...]
     drift: tuple[Drift, ...]
+    banners: tuple[str, ...]
 
 
 def front_matter(text: str) -> dict[str, str]:
@@ -160,6 +205,30 @@ def _day(value: str | None) -> date | None:
         return None
 
 
+def _banner_day(text: str) -> date | None:
+    """The day a page's opening `Partly expired (DATE)` notice names, or None.
+
+    Read as data, and only from the opening notice: `docs/README.md` states the *rule* and two
+    pages discuss the form in passing, so a wider search would accuse the pages that describe it.
+    A banner whose date does not parse is not evidence the window can judge; the page stays
+    counted unverified, which is where it is today.
+    """
+    notice = BANNER.search("\n".join(text.splitlines()[:OPENING_LINES]))
+    if notice is None:
+        return None
+    stated = notice.group("day").strip()
+    try:
+        return date.fromisoformat(stated)
+    except ValueError:
+        pass
+    for shape in BANNER_DAY_FORMATS:
+        try:
+            return datetime.strptime(stated, shape).date()
+        except ValueError:
+            continue
+    return None
+
+
 def _tracked(root: Path) -> list[str]:
     """Every `*.md` git tracks here: a path this tree has no history for cannot be compared."""
     done = proc.run(["git", "ls-files", "-z", "--", "*.md"], cwd=root, text=False)
@@ -172,23 +241,32 @@ def _moved(root: Path, path: str) -> date | None:
     return _day(done.stdout.strip()) if done.code == 0 else None
 
 
-def _declared(root: Path, docs: Sequence[str]) -> tuple[list[Page], list[str]]:
-    """The pages that declare evidence, and the docs that declare nothing usable."""
+def _declared(root: Path, docs: Sequence[str]) -> tuple[list[Page], list[str], list[Drift]]:
+    """The pages that declare evidence, the docs that declare nothing usable, and the banners.
+
+    One read per page: a page's front matter and its own notice are two statements about the same
+    page, and reading the file twice to ask about each would be a needless second source of truth.
+    """
     pages: list[Page] = []
     unverified: list[str] = []
+    banners: list[Drift] = []
     for doc in docs:
         target = root / doc
         if not target.is_file():
             unverified.append(doc)
             continue
-        fields = front_matter(target.read_text(encoding="utf-8", errors="replace"))
+        text = target.read_text(encoding="utf-8", errors="replace")
+        stated = _banner_day(text)
+        if stated is not None:
+            banners.append(Drift(doc, since=stated))
+        fields = front_matter(text)
         verified = _day(fields.get("verified"))
         governs = tuple(one for one in SEPARATOR.split(fields.get("governs", "")) if one)
         if verified is None or not governs:
             unverified.append(doc)
             continue
         pages.append(Page(doc, governs, verified))
-    return pages, unverified
+    return pages, unverified, banners
 
 
 def _drift(root: Path, page: Page) -> list[Drift]:
@@ -202,16 +280,16 @@ def _drift(root: Path, page: Page) -> list[Drift]:
     found: list[Drift] = []
     for path in page.governs:
         if not (root / path).exists():
-            found.append(Drift(page.doc, page.verified, path, None, GONE))
+            found.append(Drift(page.doc, path=path, verified=page.verified, problem=GONE))
             continue
         when = _moved(root, path)
         if when is None:
-            found.append(Drift(page.doc, page.verified, path, None, NEW))
+            found.append(Drift(page.doc, path=path, verified=page.verified, problem=NEW))
         else:
             moved.append((when, path))
     latest = max(moved) if moved else None
     if latest and latest[0] > page.verified:
-        found.append(Drift(page.doc, page.verified, latest[1], latest[0]))
+        found.append(Drift(page.doc, since=latest[0], path=latest[1], verified=page.verified))
     return found
 
 
@@ -222,13 +300,20 @@ def scan(root: Path = ROOT) -> Scope:
     docs = _tracked(root)
     if not docs:
         raise Unmeasurable(f"no tracked *.md in {root}")
-    pages, unverified = _declared(root, docs)
-    if not pages:
+    pages, unverified, banners = _declared(root, docs)
+    if not pages and not banners:
         raise Unmeasurable(
-            "no page declares `governs:` and `verified:` (the block goes above the first heading)"
+            "no page declares `governs:` and `verified:`, and none carries a dated "
+            "`Partly expired` banner (the block or the banner goes above the first sections)"
         )
-    drift = [one for page in pages for one in _drift(root, page)]
-    return Scope(date.today(), tuple(pages), tuple(unverified), tuple(drift))
+    drift = [one for page in pages for one in _drift(root, page)] + banners
+    return Scope(
+        date.today(),
+        tuple(pages),
+        tuple(unverified),
+        tuple(drift),
+        tuple(one.doc for one in banners),
+    )
 
 
 def add(root: Path, docs: Sequence[str], governs: str | None, verified: str | None) -> int:
@@ -280,6 +365,11 @@ def add(root: Path, docs: Sequence[str], governs: str | None, verified: str | No
 
 def _advice(one: Drift, today: date) -> str:
     """The one line that clears this finding, printed with it so a red is answerable in one edit."""
+    if one.banner:
+        return (
+            f"past the {EXPIRY_DAYS}-day window: the page's two options — rewrite the retired "
+            "sections, or mark each one where it is and drop the page banner; or delete the page"
+        )
     if one.problem == NEW:
         return "commit that path, or govern the path that already holds the contract"
     if one.problem:
@@ -296,13 +386,19 @@ def format(scope: Scope) -> list[str]:
     """The report: every finding with its one-line fix, then what was measured. Summary last."""
     lines: list[str] = []
     for one in scope.drift:
-        if one.problem:
+        if one.banner:
+            outcome = "EXPIRED" if one.expired else "STALE"
+            lines.append(
+                f"{one.doc}: {outcome} — its `Partly expired` banner is dated {one.since} "
+                f"({one.behind()} d ago)"
+            )
+        elif one.problem:
             lines.append(f"{one.doc}: governs {one.path}, which {one.problem}")
         else:
             outcome = "EXPIRED" if one.expired else "STALE"
             lines.append(
                 f"{one.doc}: {outcome} — verified {one.verified}, {one.path} moved "
-                f"{one.moved} ({one.behind()} d ago)"
+                f"{one.since} ({one.behind()} d ago)"
             )
         lines.append(f"  {_advice(one, scope.today)}")
     for name in scope.unverified[:LISTED_UNVERIFIED]:
@@ -313,7 +409,8 @@ def format(scope: Scope) -> list[str]:
         lines.append(f"... and {rest} more unverified doc(s)")
     expired = sum(1 for one in scope.drift if one.expired)
     measured = (
-        f"{len(scope.pages)} doc(s) verified, {expired} expired, {len(scope.unverified)} unverified"
+        f"{len(scope.pages)} doc(s) verified, {expired} expired, {len(scope.unverified)} "
+        f"unverified, {len(scope.banners)} partly expired"
     )
     if not scope.drift:
         return [*lines, f"doc-freshness: no page moved — {measured}"]

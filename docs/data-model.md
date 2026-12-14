@@ -5,8 +5,8 @@ verified: 2026-12-13
 
 # Data model
 
-> **Partly expired (13 November 2026).** Legacy layout and placement fields
-> in §5 still support existing callers. For new composition work see
+> **Legacy layout and placement fields in §5 still support existing callers** (retired as design
+> direction on 13 November 2026). For new composition work see
 > [the curated engine](composition-engine.md). Retention in §8 is policy, not a running job.
 
 > Source of truth for: invariants, relationships in prose, retention rules.

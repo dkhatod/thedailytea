@@ -1,10 +1,5 @@
 # Composition and provenance
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: §5 reason codes, §9 the index row,
-> §10 quiet days and the masthead window, §11 the global ceiling. See
-> `docs/curated-edition-design.md` §13.
-
 > **Superseded for the page model: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) —
 > the printed page is the witness.** The pipeline in §1–§2 and the ranker interface are still
 > the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
@@ -203,6 +198,8 @@ hosted provider may see their items. The MVP schema contains only the reserved
 `fallback` slot (default `none`, later `older_items` for slow-news days).
 
 ## 5. Reason codes
+
+**Legacy page model.** The reason-code vocabulary below was retired as direction on 13 November 2026 (`docs/curated-edition-design.md` §13); the reason *shape* `{kind, code, params}` is still the contract. §§9–11 state their own expiry in place.
 
 Reasons are stored as `{kind, code, params}`. The UI renders each reason to a
 sentence from a template.

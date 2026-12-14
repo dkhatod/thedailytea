@@ -1,15 +1,12 @@
 # Baseline provenance: which experiment am I running?
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: "The two artifacts" and "The third
-> artifact, and why it keeps being mistaken for the first". See
-> `docs/curated-edition-design.md` §13.
-
 > **Status:** method note, January 2027. Written because "run the frozen snapshot through
 > the app and the reader" describes two materially different experiments, and the
 > difference decides what any comparison can claim.
 
 ## The two artifacts
+
+**Historical (retired as direction on 13 November 2026, `docs/curated-edition-design.md` §13).** A and B below are the artifacts of the previous composition direction; the record every comparison must carry (§"The record every comparison must carry") is still the contract.
 
 | | **A · Published-edition render** | **B · Full input replay** |
 |---|---|---|
@@ -45,6 +42,8 @@ layout*). It is **not** a candidate pool and does not reconstruct the selection 
 it cannot support claim B.
 
 ## The third artifact, and why it keeps being mistaken for the first
+
+**Historical** (same date and reason): A′ is the workbench render; the distinction it records is still worth knowing.
 
 **A′ · Workbench plan render.** The Spread composer in the since-deleted
 `scripts/composition_workbench/plan_render.py` drew a complete, measurable, accountable

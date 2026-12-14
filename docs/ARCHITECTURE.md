@@ -1,6 +1,7 @@
 # Architecture: The Daily Tea
 
-> **Partly expired (13 November 2026).** Legacy layouts still run, but no longer guide new design.
+> **Legacy layouts still run, but no longer guide new design.** They were retired as direction on
+> 13 November 2026.
 > See [the curated engine](composition-engine.md) for implementation and
 > [the direction decision](curated-edition-design.md) §13 for why.
 
