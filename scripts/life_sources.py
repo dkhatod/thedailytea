@@ -41,6 +41,7 @@ GATE_STAGES = frozenset(
         "fe-coverage2",
         "ci-backend",
         "tares",
+        "land-gate",
     }
 )
 
@@ -202,22 +203,88 @@ def read_flips(root: Path = ROOT) -> tuple[list[dict[str, Any]], list[dict[str, 
     return flips, firsts
 
 
-def landings(merges: Sequence[dict[str, Any]], root: Path = ROOT) -> list[dict[str, Any]]:
-    """Which landings a later gate run actually covered: `merge_sha` an ancestor of its sha."""
-    shas = [run for run in read_runs(root) if run.get("sha")]
+#: What a `git rev-list` says about one sha, in the only three states that matter to a rate.
+REACHABLE = "reachable"
+UNREACHABLE = "unreachable"
+ABSENT = "absent"
+
+
+def reachability(root: Path = ROOT, shas: Iterable[str] = ()) -> dict[str, str]:
+    """One git call per sha: reachable, unreachable, or absent from this repository.
+
+    `git rev-list -n 1 <sha> --not --all` prints the sha when **no ref** reaches it, prints
+    nothing when one does, and exits 128 when the object is not here at all. That single answer
+    is the difference between a number and a number that will be deleted: an unreachable commit
+    still answers `merge-base --is-ancestor`, so ancestry alone lets it 'cover' every landing
+    below it, and the next `git gc` takes the coverage with it. A rate that disappears is worse
+    than `NOT MEASURED`, because someone quotes it in between.
+    """
+    answers: dict[str, str] = {}
+    for sha in dict.fromkeys(str(item) for item in shas if item):
+        result = proc_run(
+            ["git", "-C", str(root), "rev-list", "-n", "1", sha, "--not", "--all"],
+            timeout=GIT_TIMEOUT,
+        )
+        if result.code != 0:
+            answers[sha] = ABSENT
+        else:
+            answers[sha] = UNREACHABLE if result.stdout.strip() else REACHABLE
+    return answers
+
+
+def cover(
+    merges: Sequence[dict[str, Any]],
+    runs: Sequence[dict[str, Any]],
+    fate: dict[str, str],
+    root: Path = ROOT,
+) -> list[dict[str, Any]]:
+    """The coverage decision given the runs and what git says about them: no lake, no I/O.
+
+    Split from `landings` so the rule can be tested against a real three-commit repository instead
+    of a mock: which run covers which landing is the whole question, and `contains` is the only
+    thing here that needs git at all.
+    """
     covered = []
     for merge in merges:
         sha = str(merge.get("merge_sha") or "")
-        hit = False
-        for run in shas:
+        by: str | None = None
+        vanished = False
+        for run in runs:
             when = as_utc(run.get("started_at"))
             if when is None or when.timestamp() < float(merge.get("ts") or 0):
                 continue
-            if contains(root, sha, str(run["sha"])):
-                hit = True
-                break
-        covered.append({**merge, "covered": hit})
+            run_sha = str(run["sha"])
+            if run_sha != sha and not contains(root, sha, run_sha):
+                continue
+            if fate.get(run_sha) != REACHABLE:
+                vanished = True
+                continue
+            by = "gate" if run_sha == sha else "lake"
+            break
+        covered.append(
+            {
+                **merge,
+                "covered": by is not None,
+                "covered_by": by,
+                "vanished": vanished and by is None,
+            }
+        )
     return covered
+
+
+def landings(merges: Sequence[dict[str, Any]], root: Path = ROOT) -> list[dict[str, Any]]:
+    """Which landings a later gate run covered, by which rule, and whether it survives `git gc`.
+
+    Two rules, and the weaker one is named as such. `gate` is a run recorded *at* the merge sha:
+    somebody ran the gate on exactly the tree that landed. `lake` is `merge-base --is-ancestor`:
+    a run further up whose history contains the merge. Both require the run's sha to be reachable
+    from a ref, because `git gc` deletes what no ref reaches and takes the coverage with it.
+
+    A landing whose only covering runs were unreachable is `unknown` with `vanished` set -- not
+    green, not measured, and the page can say which it was and why.
+    """
+    runs = [run for run in read_runs(root) if run.get("sha")]
+    return cover(merges, runs, reachability(root, (str(run["sha"]) for run in runs)), root)
 
 
 def contains(root: Path, ancestor: str, descendant: str) -> bool:

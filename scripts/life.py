@@ -28,8 +28,11 @@ difference between a number and an estimate that looks like a number.
 **What it cannot see.** (1) The claim ledger is pruned at TTL and keeps only a lane's *current*
 claim, so a lane that landed an hour ago can have no `lane.claimed` left; that is the gap the
 partial-lifecycle line reports, not a reason to invent a start time. (2) The lake holds gate runs,
-not landings: a landing with no later run of a sha that contains it is `unknown`, not green, so
-the change-failure denominator counts *covered* landings only. (3) A red whose node was never
+not landings: a landing with no later run of a reachable sha that contains it is `unknown`, not
+green, so the change-failure denominator counts *covered* landings only -- and says how many were
+covered by a run at the landing itself (`covered_by_gate`) and how many by ancestry alone
+(`covered_by_lake`). A run whose sha no ref reaches covers nothing: `git gc` deletes the object, so
+the coverage would evaporate and leave a remembered number behind. (3) A red whose node was never
 observed green is a first red, not a regression, and is excluded by name. (4) A merge with no
 recognisable lane (`Merge pull request #5 from x/y`, no branch) is counted `unattributed` and
 never assigned to a lane by path overlap.
@@ -63,6 +66,7 @@ from life_sources import (  # noqa: E402,F401  # pyrefly: ignore[missing-import]
     LifeError,
     append,
     as_utc,
+    cover,
     cut,
     events_path,
     identity,
@@ -401,9 +405,14 @@ def change_failure(
     merge). Every other merge in the window is either unattributed or quarantined, and neither may
     enter a rate: 0 regressions over merges nobody attributed would print `0%`, which is the one
     number this page may never invent.
+
+    The numerator is split by *how* the coverage was established, because the two rules are not
+    equally strong: `covered_by_gate` is a gate run recorded at the merge sha, `covered_by_lake` is
+    ancestry alone. `vanished` counts landings whose only covering runs named a sha no ref
+    reaches -- coverage `git gc` will delete, reported as `unknown` and named as such.
     """
     since, until = window
-    graded = {str(m.get("merge_sha")): bool(m.get("covered")) for m in context.get("covered") or []}
+    graded = {str(m.get("merge_sha")): m for m in context.get("covered") or []}
     attributed = [
         e
         for e in events
@@ -414,9 +423,22 @@ def change_failure(
         for e in events
         if e["type"] == "test.regressed" and not e.get("backfilled") and _inside(e, since, until)
     ]
+
+    def rule(merge_sha: Any) -> str | None:
+        graded_merge = graded.get(str(merge_sha)) or {}
+        return graded_merge.get("covered_by") if graded_merge.get("covered") else None
+
+    by_gate = sum(1 for e in attributed if rule(e.get("merge_sha")) == "gate")
+    by_lake = sum(1 for e in attributed if rule(e.get("merge_sha")) == "lake")
     return {
         "landings": len(attributed),
-        "landings_covered": sum(1 for e in attributed if graded.get(str(e.get("merge_sha")))),
+        "landings_covered": by_gate + by_lake,
+        "covered_by_gate": by_gate,
+        "covered_by_lake": by_lake,
+        "unknown": len(attributed) - by_gate - by_lake,
+        "vanished": sum(
+            1 for e in attributed if (graded.get(str(e.get("merge_sha"))) or {}).get("vanished")
+        ),
         "regressions": len(regressions),
         "top": regressions[:TOP_REGRESSIONS],
         "first_reds": context.get("first_reds", 0),
@@ -487,10 +509,19 @@ def page(
             )
     lines.append("")
     # Change-failure -------------------------------------------------------------
+    # The denominator is printed with the split and with what it could not cover: one number for
+    # "somebody ran a gate on this landing", one for "a later run's history contains it", and the
+    # count of landings nobody observed. A rate whose coverage rests on an object `git gc` deletes
+    # is not a rate, so `vanished` is named on its own line rather than folded into `unknown`.
+    split = (
+        f"covered_by_gate {fail['covered_by_gate']} · covered_by_lake {fail['covered_by_lake']}"
+        f" · unknown {fail['unknown']}"
+    )
     if fail["landings_covered"] == 0:
         lines.append(
             "Change-failure: NOT MEASURED (0 of "
-            f"{fail['landings']} attributed landings have a gate run covering them afterwards"
+            f"{fail['landings']} attributed landings have a reachable gate run covering them"
+            f" · {split}"
             f" · first reds excluded {fail['first_reds']}"
             f" · merges quarantined (backfilled) {fail['quarantined_merges']}"
             f" · merges unattributed {fail['unattributed']})"
@@ -500,8 +531,13 @@ def page(
         lines.append(
             f"Change-failure  {fail['regressions']} regressions / "
             f"{fail['landings_covered']} covered landings = {rate:.0%}"
-            f"  ({fail['landings']} landings in {WINDOW_DAYS} d,"
+            f"  ({split} · {fail['landings']} landings in {WINDOW_DAYS} d,"
             f" first reds excluded {fail['first_reds']})"
+        )
+    if fail["vanished"]:
+        lines.append(
+            f"  {fail['vanished']} landing(s) had coverage only from a sha no ref reaches,"
+            " so git gc deletes it: unknown, not green"
         )
     for item in fail["top"]:
         node = str(item.get("node") or "?")

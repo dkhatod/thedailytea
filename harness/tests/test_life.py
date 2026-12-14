@@ -9,6 +9,7 @@ total. Every one of those reads as a fact and is not one.
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -20,6 +21,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import life  # noqa: E402  # pyrefly: ignore[missing-import]
+import life_sources  # noqa: E402  # pyrefly: ignore[missing-import]
+
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def moment(days: float = 0, hours: float = 0, *, ago_hours: float = 0) -> datetime:
@@ -434,6 +438,8 @@ def test_change_failure_is_not_measured_when_no_run_covered_a_landing(tmp_path: 
             "ts": moment(ago_hours=5).timestamp(),
             "subject": "land(lane/a): x — 1 commit",
             "covered": False,
+            "covered_by": None,
+            "vanished": True,
         }
     ]
     text = "\n".join(
@@ -454,7 +460,10 @@ def test_change_failure_is_not_measured_when_no_run_covered_a_landing(tmp_path: 
 
     assert "Change-failure: NOT MEASURED" in text
     assert "0 of 1 attributed landings" in text
+    assert "covered_by_gate 0 · covered_by_lake 0 · unknown 1" in text
     assert "0%" not in text
+    # The one thing the page must say out loud: the coverage existed and git would delete it.
+    assert "coverage only from a sha no ref reaches" in text
 
 
 def test_change_failure_counts_only_covered_landings(tmp_path: Path) -> None:
@@ -465,6 +474,7 @@ def test_change_failure_counts_only_covered_landings(tmp_path: Path) -> None:
             "ts": moment(ago_hours=5).timestamp(),
             "subject": "land(lane/a): x — 1 commit",
             "covered": True,
+            "covered_by": "gate",
         }
     ]
     text = "\n".join(
@@ -492,6 +502,7 @@ def test_change_failure_counts_only_covered_landings(tmp_path: Path) -> None:
     )
 
     assert "1 regressions / 1 covered landings = 100%" in text
+    assert "covered_by_gate 1 · covered_by_lake 0 · unknown 0" in text
     assert "t.py::test_x" in text
 
 
@@ -585,3 +596,82 @@ def test_a_gate_run_that_failed_is_not_a_lane_green(
     runs = life.read_runs()
 
     assert [run["green"] for run in runs] == [False]
+
+
+# --- coverage that survives `git gc` ----------------------------------------
+#
+# The failure this block prevents is the one that outlived every other rule here: a rate built on
+# a sha no ref reaches. `merge-base --is-ancestor` still answers for such an object, so it covers
+# every landing under it, and the next `git gc` deletes the object and the coverage both. A rate
+# that disappears is worse than NOT MEASURED, because someone quotes it in between.
+
+
+def git_in(tree: Path, *args: str) -> str:
+    """One git call in a fixture repo: real objects, so reachability is measured, not mocked."""
+    return str(
+        proc_run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tree,
+            env={"PATH": os.environ.get("PATH", ""), "HOME": str(tree)},
+            timeout=60,
+        ).stdout
+    )
+
+
+def repo_with(tmp_path: Path, count: int) -> tuple[Path, list[str]]:
+    """A real repository of `count` linear commits, and their shas in order."""
+    tree = tmp_path / "repo"
+    tree.mkdir()
+    git_in(tree, "init", "-q")
+    shas = []
+    for index in range(count):
+        (tree / "f.txt").write_text(str(index), encoding="utf-8")
+        git_in(tree, "add", "f.txt")
+        git_in(tree, "commit", "-q", "-m", f"c{index}")
+        shas.append(git_in(tree, "rev-parse", "HEAD").strip())
+    return tree, shas
+
+
+def test_reachability_separates_a_live_sha_from_a_deleted_one(tmp_path: Path) -> None:
+    """Three states, because a wrong sha and a collected object are different failures."""
+    tree, (live, dropped) = repo_with(tmp_path, 2)
+    git_in(tree, "reset", "-q", "--hard", live)
+
+    fate = life_sources.reachability(tree, [live, dropped, "f" * 40])
+
+    assert fate[live] == "reachable"
+    assert fate[dropped] == "unreachable"  # still in the object database: ancestry answers for it
+    assert fate["f" * 40] == "absent"  # what the same sha becomes after `git gc`
+
+
+def test_a_gate_run_at_the_landing_is_gate_and_a_later_run_is_lake(tmp_path: Path) -> None:
+    """The two rules, named apart: a run *at* the merge sha is stronger than a run above it."""
+    tree, (first, second) = repo_with(tmp_path, 2)
+    at = datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+    merges = [
+        {"merge_sha": first, "ts": at.timestamp(), "subject": "land(lane/a): one — 1 commit"},
+        {"merge_sha": second, "ts": at.timestamp(), "subject": "land(lane/b): two — 1 commit"},
+    ]
+    later = [{"sha": second, "started_at": at + timedelta(hours=1)}]
+
+    graded = life.cover(merges, later, {second: "reachable"}, tree)
+
+    assert [item["covered_by"] for item in graded] == ["lake", "gate"]
+
+
+@pytest.mark.parametrize("fate", ["unreachable", "absent"])
+def test_a_run_the_next_gc_deletes_covers_nothing(tmp_path: Path, fate: str) -> None:
+    """Coverage that names a disappearing object is not coverage; the landing stays unknown."""
+    tree, (first, second) = repo_with(tmp_path, 2)
+    at = datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+    merges = [
+        {"merge_sha": first, "ts": at.timestamp(), "subject": "land(lane/a): one — 1 commit"},
+        {"merge_sha": second, "ts": at.timestamp(), "subject": "land(lane/b): two — 1 commit"},
+    ]
+    later = [{"sha": second, "started_at": at + timedelta(hours=1)}]
+
+    graded = life.cover(merges, later, {second: fate}, tree)
+
+    assert [item["covered"] for item in graded] == [False, False]
+    assert [item["covered_by"] for item in graded] == [None, None]
+    assert [item["vanished"] for item in graded] == [True, True]
