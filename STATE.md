@@ -1,29 +1,48 @@
 # STATE — lane/tables-verify
 
-**Where this lane starts:** `6166cc02d` (lane/tables-shape-b), base `1084f1eaa`, 25 commits.
-Not a code lane: the code is committed; this lane produces the missing **landing pack**
-(`briefs/LANDING.md` shape) because tables-shape-b ended its turn on a `verify-fast` job the
-harness stopped (`j319 stopped`).
+**Where this lane ends:** `6166cc02d` (lane/tables-shape-b) + this lane's commits. Not a code lane:
+the **landing pack** is the deliverable.
 
-**Worktree:** `/tmp/wt-tverify -b lane/tables-verify lane/tables-shape-b` (coworktree; `.venv`
-absent by design, `uv run` builds it in 211 ms).
+**PACK:** `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/tables-shape-b/`
+- `LANDING.md` — PATCH · COMMITS · NUMBERS · PARTS · PROOF · TRAPS · LEFTOVER
+- `tables-shape-b.patch` — 25 patches, parent `1084f1eaa`, 293 504 B
 
-## Next command
+**WORKLOG:** `evidence/worklogs/lanes/tables-verify.md` (the author's `tables-shape-b.md`
+**does not exist** — that is finding #1).
 
-    cd /tmp/wt-tverify && .venv/bin/python scripts/static_delta.py --base 1084f1eaa
-    cd /tmp/wt-tverify && .venv/bin/python scripts/check_sizes.py --changed 1084f1eaa
+## The four gates (base `1084f1eaa`, re-run by this lane)
 
-## Measured so far (this lane, own worktree)
+    static_delta --base 1084f1eaa   → PASS — 0 introduced on ruff/format/pyrefly/sizes
+                                      (pyrefly also 14 fixed vs the base)
+    check_sizes --changed 1084f1eaa → 18 changed, 0 over budget, 4 over ceiling
+    ruff check + ruff format --check (15 files) → All checks passed! / 15 already formatted
+    pyrefly check (6 moved/new files)           → 0 errors
 
-    35 table tests              → 35 passed in 0.90s
-    measure_tables.py (a4/phone) → 1 block ["table"], 883 px, 17 ruled parts [1,2] px,
-                                   widest 646 (a4) / 330 (phone), 16 rows, table_part PRESENT
+## Tests
 
-## Open question
+    35 table tests (parse+draw+pipeline) → 35 passed in 0.90s
+     8 width tests                       → 8 passed in 5.09s
+    11 consumer files, 207 collected     → 202 passed, 5 skipped in 319.15s
 
-Which consumer-test count to quote: the shape-b STATE.md says **202 passed, 7 skipped** across
-12 files ("the ~176 consumer tests the previous lane named" is the tables-split figure).
+## Render (reproduced cheaply, no compose)
+
+    measure_tables.py: base 68 blocks (0 table) → tip 1 block ["table"]
+    883 px at BOTH a4(646) and phone(330) · 17 ruled parts {1,2} px · 16 rows
+    NOTE: stacked:false at 330 px — the phone measure does NOT reflow (pack TRAP T1)
+
+## Three things the author got wrong (pack §"What this lane found wrong")
+
+1. 25 commits, not 24.
+2. `flow/pieces.py` was **694 at base — under the 700 ceiling — and this branch took it to 701**;
+   `check_sizes` calls it "named debt, not growth" and that is false (pack TRAP T5).
+3. Its promised work log `evidence/worklogs/lanes/tables-shape-b.md` does not exist.
+
+## Missing on this base
+
+`make evidence REL=` → **No rule to make target 'evidence'**. Used the absolute path (changelog #6/#7).
+`timeout`/`gtimeout` absent → `/tmp/tmo` (`perl -e 'alarm N; exec @ARGV'`).
 
 ## Last thing that worked
 
     /tmp/tmo 300 git coworktree add /tmp/wt-tverify -b lane/tables-verify lane/tables-shape-b
+    /tmp/tmo 1200 .venv/bin/python -m pytest <11 files> -q --timeout=180
