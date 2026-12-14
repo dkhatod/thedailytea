@@ -128,12 +128,13 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         "Desk = curated/<topic> or test_<desk>_*.py, else file name.",
         f"""
         WITH {COMPLETE_RUNS},
-        last_runs AS (SELECT run_id FROM complete_runs ORDER BY started_at DESC LIMIT $runs_window),
+        win AS (SELECT run_id FROM complete_runs
+                ORDER BY started_at DESC, run_id DESC LIMIT $runs_window),
         with_file AS (
             SELECT tr.nodeid, lower(tr.outcome) AS outcome,
                    coalesce(tr.total_us / 1000.0, tr.total_ms) AS total_ms,
                    coalesce(nullif(tr.file,''), split_part(tr.nodeid,'::',1), '<unknown>') AS fpath
-            FROM test_results tr JOIN last_runs USING (run_id)),
+            FROM test_results tr JOIN win USING (run_id)),
         classified AS (
             SELECT CASE WHEN regexp_matches(bname, '^test_curated_([^_.]+)(?:_.*)?[.]py$')
                         THEN 'curated/' || regexp_extract(bname, '^test_curated_([^_.]+)', 1)
@@ -149,9 +150,8 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         per_nodeid AS (
             SELECT desk, nodeid, bool_or(is_pass) AS has_pass, bool_or(is_fail) AS has_fail
             FROM classified GROUP BY desk, nodeid),
-        flaky AS (
-            SELECT desk, count(*) AS flaky_nodeids FROM per_nodeid
-            WHERE has_pass AND has_fail GROUP BY desk)
+        flaky AS (SELECT desk, count(*) AS flaky_nodeids FROM per_nodeid
+                  WHERE has_pass AND has_fail GROUP BY desk)
         SELECT c.desk,
                count(*) FILTER (WHERE c.is_fail) AS failing_results,
                coalesce(f.flaky_nodeids, 0) AS flaky_nodeids,

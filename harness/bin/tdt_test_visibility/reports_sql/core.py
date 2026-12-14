@@ -17,7 +17,7 @@ aliases (``pass`` / ``fail`` / ``error`` / ``xfailed``).
 
 Heuristics worth knowing:
 
-- Windows ("last 20 runs") order runs by ``started_at``; the lake is assumed
+- Windows ("last 20 runs") order runs by ``started_at``, ties by ``run_id``; the lake is
   to store ISO-8601 UTC text or timestamps, which sort chronologically.
 - ``order-dependent`` lists co-failing tests in the same suite run as
   polluter candidates because the schema has no per-run execution sequence.
@@ -49,15 +49,15 @@ REPORTS: dict[str, ReportSpec] = {
         "Slowest tests (p95)",
         "p95 total_ms per test over the last N runs (default 20); worst first.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window)
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window)
         SELECT tr.nodeid,
                quantile_cont(coalesce(tr.total_us / 1000.0, tr.total_ms), 0.95) AS p95_ms,
                median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS median_ms,
                max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
                count(*) AS samples
-        FROM test_results tr JOIN last_runs USING (run_id)
+        FROM test_results tr JOIN win USING (run_id)
         WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL
-        GROUP BY tr.nodeid ORDER BY p95_ms DESC LIMIT $limit
+        GROUP BY tr.nodeid ORDER BY p95_ms DESC, tr.nodeid LIMIT $limit
         """,
         ("nodeid", "p95_ms", "median_ms", "max_ms", "samples"),
     ),
@@ -66,11 +66,11 @@ REPORTS: dict[str, ReportSpec] = {
         "Latest run's median total_ms vs median of the previous 5 runs per test; "
         "flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         per_run AS (
             SELECT tr.nodeid, tr.run_id, r.started_at,
                    median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS med_ms
-            FROM test_results tr JOIN runs r USING (run_id) JOIN last_runs USING (run_id)
+            FROM test_results tr JOIN runs r USING (run_id) JOIN win USING (run_id)
             WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL
             GROUP BY tr.nodeid, tr.run_id, r.started_at),
         sequenced AS (
@@ -89,7 +89,7 @@ REPORTS: dict[str, ReportSpec] = {
         FROM cur c JOIN prior p USING (nodeid)
         WHERE p.prior_runs >= 2 AND p.prior_ms > 0
           AND c.current_ms > p.prior_ms * 1.2 AND c.current_ms - p.prior_ms > 250
-        ORDER BY delta_ms DESC LIMIT $limit
+        ORDER BY delta_ms DESC, c.nodeid LIMIT $limit
         """,
         ("nodeid", "current_ms", "prior_ms", "delta_ms", "pct_change", "prior_runs"),
     ),
@@ -98,16 +98,16 @@ REPORTS: dict[str, ReportSpec] = {
         "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the "
         "assumed 300 s cap); margin to the cap is shown.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         agg AS (
             SELECT tr.nodeid, max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
                    count(*) AS samples
-            FROM test_results tr JOIN last_runs USING (run_id)
+            FROM test_results tr JOIN win USING (run_id)
             WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL GROUP BY tr.nodeid)
         SELECT nodeid, max_ms, (300000 - max_ms) AS margin_to_300s_cap_ms,
                round(max_ms * 100.0 / 300000, 1) AS pct_of_300s_cap, samples
         FROM agg WHERE max_ms > $threshold_ms
-        ORDER BY max_ms DESC LIMIT $limit
+        ORDER BY max_ms DESC, nodeid LIMIT $limit
         """,
         ("nodeid", "max_ms", "margin_to_300s_cap_ms", "pct_of_300s_cap", "samples"),
     ),
@@ -115,7 +115,7 @@ REPORTS: dict[str, ReportSpec] = {
         "File time budget (latest run)",
         "Total total_ms by source file in the latest run, with share of that run's total.",
         """
-        WITH latest AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT 1),
+        WITH latest AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id DESC LIMIT 1),
         per_file AS (
             SELECT coalesce(tr.file, '<unknown>') AS file,
                    sum(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS total_ms,
@@ -126,7 +126,7 @@ REPORTS: dict[str, ReportSpec] = {
         SELECT f.file, f.total_ms,
                round(100.0 * f.total_ms / nullif(t.grand_total_ms, 0), 2) AS share_pct,
                f.tests
-        FROM per_file f, tot t ORDER BY f.total_ms DESC LIMIT $limit
+        FROM per_file f, tot t ORDER BY f.total_ms DESC, f.file LIMIT $limit
         """,
         ("file", "total_ms", "share_pct", "tests"),
     ),
@@ -140,14 +140,14 @@ REPORTS: dict[str, ReportSpec] = {
             FROM spans GROUP BY stage),
         outcomes AS (
             SELECT stage,
-                   string_agg(outcome || ':' || CAST(c AS VARCHAR), ', ' ORDER BY c DESC)
+                   string_agg(outcome || ':' || CAST(c AS VARCHAR), ', ' ORDER BY c DESC, outcome)
                        AS outcome_counts
             FROM (SELECT stage, coalesce(outcome, '<none>') AS outcome, count(*) AS c
                   FROM spans GROUP BY stage, coalesce(outcome, '<none>')) counts
             GROUP BY stage)
         SELECT s.stage, s.n, s.median_ms, s.p95_ms, o.outcome_counts
         FROM stage_stats s LEFT JOIN outcomes o USING (stage)
-        ORDER BY s.n DESC LIMIT $limit
+        ORDER BY s.n DESC, s.stage LIMIT $limit
         """,
         ("stage", "n", "median_ms", "p95_ms", "outcome_counts"),
     ),
@@ -160,7 +160,7 @@ REPORTS: dict[str, ReportSpec] = {
                quantile_cont(duration_ms, 0.95) AS p95_ms
         FROM spans WHERE lower(stage) LIKE '%cache%'
         GROUP BY stage, coalesce(outcome, '<none>')
-        ORDER BY n DESC LIMIT $limit
+        ORDER BY n DESC, stage, outcome LIMIT $limit
         """,
         ("stage", "outcome", "n", "median_ms", "p95_ms"),
     ),
@@ -169,10 +169,10 @@ REPORTS: dict[str, ReportSpec] = {
         "Tests with both passes and failures in the window: flip rate over consecutive "
         "pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         per_run AS (
             SELECT tr.nodeid, tr.run_id, r.started_at, arg_max(tr.outcome, tr.attempt) AS outcome
-            FROM test_results tr JOIN runs r USING (run_id) JOIN last_runs USING (run_id)
+            FROM test_results tr JOIN runs r USING (run_id) JOIN win USING (run_id)
             GROUP BY tr.nodeid, tr.run_id, r.started_at),
         coded AS (
             SELECT nodeid, run_id, started_at,
@@ -193,13 +193,13 @@ REPORTS: dict[str, ReportSpec] = {
             FROM pf GROUP BY nodeid),
         skips AS (
             SELECT tr.nodeid, count(*) AS skips
-            FROM test_results tr JOIN last_runs USING (run_id)
+            FROM test_results tr JOIN win USING (run_id)
             WHERE lower(tr.outcome) IN ('skipped', 'skip', 'xfailed', 'xfail') GROUP BY tr.nodeid)
         SELECT s.nodeid, s.passes, s.fails, coalesce(k.skips, 0) AS skips,
                round(s.flips * 1.0 / nullif(s.pf_runs - 1, 0), 3) AS flip_rate, s.sequence
         FROM seq s LEFT JOIN skips k USING (nodeid)
         WHERE s.passes > 0 AND s.fails > 0
-        ORDER BY flip_rate DESC, s.fails DESC LIMIT $limit
+        ORDER BY flip_rate DESC, s.fails DESC, s.nodeid LIMIT $limit
         """,
         ("nodeid", "passes", "fails", "skips", "flip_rate", "sequence"),
     ),
@@ -225,10 +225,10 @@ REPORTS: dict[str, ReportSpec] = {
             SELECT nodeid FROM (SELECT DISTINCT nodeid FROM suite_fails) suite_nodes
             INTERSECT SELECT nodeid FROM alone_passes),
         cofail AS (
-            SELECT sf.nodeid, string_agg(DISTINCT other.nodeid, ', ') AS co_failing
+            SELECT sf.nodeid, string_agg(DISTINCT o.nodeid, ', ' ORDER BY o.nodeid) AS co_failing
             FROM suite_fails sf
-            JOIN test_results other ON other.run_id = sf.run_id AND other.nodeid <> sf.nodeid
-            WHERE lower(other.outcome) IN ('failed', 'fail', 'error') GROUP BY sf.nodeid)
+            JOIN test_results o ON o.run_id = sf.run_id AND o.nodeid <> sf.nodeid
+            WHERE lower(o.outcome) IN ('failed', 'fail', 'error') GROUP BY sf.nodeid)
         SELECT c.nodeid, count(DISTINCT sf.run_id) AS suite_fail_runs,
                a.alone_pass_runs, coalesce(cf.co_failing, '') AS co_failing_tests
         FROM candidates c
@@ -236,7 +236,7 @@ REPORTS: dict[str, ReportSpec] = {
         JOIN alone_passes a USING (nodeid)
         LEFT JOIN cofail cf USING (nodeid)
         GROUP BY c.nodeid, a.alone_pass_runs, cf.co_failing
-        ORDER BY suite_fail_runs DESC LIMIT $limit
+        ORDER BY suite_fail_runs DESC, c.nodeid LIMIT $limit
         """,
         ("nodeid", "suite_fail_runs", "alone_pass_runs", "co_failing_tests"),
     ),
@@ -246,7 +246,7 @@ REPORTS: dict[str, ReportSpec] = {
         """
         SELECT s.signature, s.seen_count,
                count(DISTINCT tr.nodeid) AS failing_tests,
-               coalesce(string_agg(DISTINCT tr.nodeid, ', '), '') AS nodeids,
+               coalesce(string_agg(DISTINCT tr.nodeid, ', ' ORDER BY tr.nodeid), '') AS nodeids,
                s.first_run, s.last_run
         FROM signatures s
         LEFT JOIN test_results tr ON tr.signature = s.signature
@@ -262,8 +262,7 @@ REPORTS: dict[str, ReportSpec] = {
         " for runs ingested before reason capture) per stage and host over the"
         " last N runs.",
         """
-        WITH last_runs AS (
-            SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         classified AS (
             SELECT r.stage, r.host,
                    coalesce(nullif(trim(tr.skip_reason), ''), tr.reason_code)
@@ -274,7 +273,7 @@ REPORTS: dict[str, ReportSpec] = {
                    lower(tr.outcome) IN ('skipped', 'skip', 'xfailed', 'xfail')
                        AS is_skip
             FROM test_results tr JOIN runs r USING (run_id)
-            JOIN last_runs USING (run_id))
+            JOIN win USING (run_id))
         SELECT coalesce(stage, '<none>') AS stage, coalesce(host, '<none>') AS host,
                coalesce(reason_code, '<none>') AS reason_code,
                count(*) FILTER (WHERE is_skip AND NOT is_xfail) AS skips,
@@ -283,7 +282,7 @@ REPORTS: dict[str, ReportSpec] = {
         FROM classified WHERE is_skip OR is_xfail
         GROUP BY coalesce(stage, '<none>'), coalesce(host, '<none>'),
                  coalesce(reason_code, '<none>')
-        ORDER BY total DESC LIMIT $limit
+        ORDER BY total DESC, stage, host, reason_code LIMIT $limit
         """,
         ("stage", "host", "reason_code", "skips", "xfails", "total"),
     ),
@@ -292,7 +291,7 @@ REPORTS: dict[str, ReportSpec] = {
         "Pass/fail counts and fail rate per env bucket (corpus_present, "
         "model_files_present, pillow_version); compare the true/false buckets for lift.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         flagged AS (
             SELECT 'corpus_present' AS dimension,
                    CASE WHEN e.corpus_present IS NULL THEN '<null>'
@@ -300,7 +299,7 @@ REPORTS: dict[str, ReportSpec] = {
                    lower(tr.outcome) IN ('passed', 'pass') AS is_pass,
                    lower(tr.outcome) IN ('failed', 'fail', 'error') AS is_fail
             FROM test_results tr JOIN env_snapshots e USING (run_id)
-            JOIN last_runs USING (run_id)
+            JOIN win USING (run_id)
             UNION ALL
             SELECT 'model_files_present',
                    CASE WHEN e.model_files_present IS NULL THEN '<null>'
@@ -308,20 +307,20 @@ REPORTS: dict[str, ReportSpec] = {
                    lower(tr.outcome) IN ('passed', 'pass'),
                    lower(tr.outcome) IN ('failed', 'fail', 'error')
             FROM test_results tr JOIN env_snapshots e USING (run_id)
-            JOIN last_runs USING (run_id)
+            JOIN win USING (run_id)
             UNION ALL
             SELECT 'pillow_version', coalesce(e.pillow_version, '<unknown>'),
                    lower(tr.outcome) IN ('passed', 'pass'),
                    lower(tr.outcome) IN ('failed', 'fail', 'error')
             FROM test_results tr JOIN env_snapshots e USING (run_id)
-            JOIN last_runs USING (run_id))
+            JOIN win USING (run_id))
         SELECT dimension, bucket,
                count(*) FILTER (WHERE is_pass) AS passes,
                count(*) FILTER (WHERE is_fail) AS fails,
                round(count(*) FILTER (WHERE is_fail) * 1.0
                      / nullif(count(*) FILTER (WHERE is_pass OR is_fail), 0), 3) AS fail_rate
         FROM flagged GROUP BY dimension, bucket
-        ORDER BY dimension, fail_rate DESC LIMIT $limit
+        ORDER BY dimension, fail_rate DESC, bucket LIMIT $limit
         """,
         ("dimension", "bucket", "passes", "fails", "fail_rate"),
     ),
@@ -330,13 +329,13 @@ REPORTS: dict[str, ReportSpec] = {
         "Tests failing only in runs whose knobs JSON differs from the modal knobs JSON "
         "in the window; differing knob keys are listed (keys added, removed or changed).",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         valid AS (
             SELECT e.run_id, try_cast(e.knobs AS JSON) AS knobs_json
-            FROM env_snapshots e JOIN last_runs USING (run_id)
+            FROM env_snapshots e JOIN win USING (run_id)
             WHERE e.knobs IS NOT NULL AND try_cast(e.knobs AS JSON) IS NOT NULL),
-        modal AS (
-            SELECT knobs_json FROM valid GROUP BY knobs_json ORDER BY count(*) DESC LIMIT 1),
+        modal AS (SELECT knobs_json FROM valid GROUP BY knobs_json
+                  ORDER BY count(*) DESC, CAST(knobs_json AS VARCHAR) LIMIT 1),
         nonmodal AS (
             SELECT v.run_id, v.knobs_json FROM valid v, modal m
             WHERE v.knobs_json IS DISTINCT FROM m.knobs_json),
@@ -369,13 +368,13 @@ REPORTS: dict[str, ReportSpec] = {
             SELECT nodeid, count(DISTINCT run_id) AS nonmodal_fail_runs
             FROM fail_nonmodal GROUP BY nodeid),
         keys_per AS (
-            SELECT nodeid, string_agg(DISTINCT diff_key, ', ') AS differing_knob_keys
+            SELECT nodeid, string_agg(DISTINCT diff_key, ', ' ORDER BY diff_key) AS knob_keys
             FROM diff_keys GROUP BY nodeid)
         SELECT o.nodeid, r.nonmodal_fail_runs,
-               coalesce(k.differing_knob_keys, '') AS differing_knob_keys
+               coalesce(k.knob_keys, '') AS differing_knob_keys
         FROM only_nonmodal o JOIN runs_per r USING (nodeid)
         LEFT JOIN keys_per k USING (nodeid)
-        ORDER BY r.nonmodal_fail_runs DESC LIMIT $limit
+        ORDER BY r.nonmodal_fail_runs DESC, o.nodeid LIMIT $limit
         """,
         ("nodeid", "nonmodal_fail_runs", "differing_knob_keys"),
     ),
@@ -387,7 +386,7 @@ REPORTS: dict[str, ReportSpec] = {
         WITH recent AS (
             SELECT run_id, started_at, stage, host FROM (
                 SELECT run_id, started_at, stage, host,
-                       row_number() OVER (ORDER BY started_at DESC) AS rn
+                       row_number() OVER (ORDER BY started_at DESC, run_id DESC) AS rn
                 FROM runs) WHERE rn <= $runs_window),
         classified AS (
             SELECT tr.run_id, tr.reason_code,
@@ -411,7 +410,7 @@ REPORTS: dict[str, ReportSpec] = {
         LEFT JOIN env_snapshots e USING (run_id)
         GROUP BY r.run_id, r.started_at, r.stage, r.host,
                  e.corpus_present, e.model_files_present
-        ORDER BY r.started_at ASC LIMIT $limit
+        ORDER BY r.started_at ASC, r.run_id LIMIT $limit
         """,
         (
             "run_id",
@@ -436,7 +435,7 @@ REPORTS: dict[str, ReportSpec] = {
         FROM test_results tr GROUP BY tr.nodeid
         HAVING count(DISTINCT tr.run_id) >= 10
            AND count(*) FILTER (WHERE lower(tr.outcome) IN ('failed', 'fail', 'error')) = 0
-        ORDER BY median_ms DESC NULLS LAST LIMIT $limit
+        ORDER BY median_ms DESC NULLS LAST, tr.nodeid LIMIT $limit
         """,
         ("nodeid", "runs_present", "median_ms", "max_ms", "samples"),
     ),
@@ -450,7 +449,7 @@ REPORTS: dict[str, ReportSpec] = {
         FROM signatures s
         LEFT JOIN runs r ON r.run_id = s.first_run
         LEFT JOIN git_snapshots g ON g.run_id = s.first_run
-        ORDER BY r.started_at DESC NULLS LAST, s.seen_count DESC LIMIT $limit
+        ORDER BY r.started_at DESC NULLS LAST, s.seen_count DESC, s.signature LIMIT $limit
         """,
         ("signature", "sha", "subject", "first_seen_at", "seen_count"),
     ),
@@ -513,7 +512,7 @@ REPORTS: dict[str, ReportSpec] = {
                    coalesce(file, '<unknown>') || ' :: ' || signature AS "group",
                    count(DISTINCT nodeid) AS distinct_nodeids,
                    count(DISTINCT file) AS distinct_files,
-                   string_agg(DISTINCT nodeid, ', ') AS nodeids
+                   string_agg(DISTINCT nodeid, ', ' ORDER BY nodeid) AS nodeids
             FROM failing GROUP BY file, signature
             HAVING count(DISTINCT nodeid) > 1),
         by_norm AS (
@@ -521,13 +520,13 @@ REPORTS: dict[str, ReportSpec] = {
                    coalesce(s.normalized, f.signature) AS "group",
                    count(DISTINCT f.nodeid) AS distinct_nodeids,
                    count(DISTINCT f.file) AS distinct_files,
-                   string_agg(DISTINCT f.nodeid, ', ') AS nodeids
+                   string_agg(DISTINCT f.nodeid, ', ' ORDER BY f.nodeid) AS nodeids
             FROM failing f LEFT JOIN signatures s ON s.signature = f.signature
             GROUP BY coalesce(s.normalized, f.signature)
             HAVING count(DISTINCT f.file) > 1)
         SELECT kind, "group", distinct_nodeids, distinct_files, nodeids
         FROM (SELECT * FROM by_file_sig UNION ALL SELECT * FROM by_norm)
-        ORDER BY distinct_nodeids DESC, kind LIMIT $limit
+        ORDER BY distinct_nodeids DESC, kind, "group" LIMIT $limit
         """,
         ("kind", "group", "distinct_nodeids", "distinct_files", "nodeids"),
     ),
@@ -556,7 +555,7 @@ REPORTS: dict[str, ReportSpec] = {
         FROM runs r JOIN flagged f USING (run_id)
         GROUP BY r.run_id, r.started_at, r.stage, r.verdict, r.exit_code,
                  r.finished_at, r.passed, r.failed
-        ORDER BY r.started_at DESC NULLS LAST LIMIT $limit
+        ORDER BY r.started_at DESC NULLS LAST, r.run_id LIMIT $limit
         """,
         (
             "run_id",

@@ -116,7 +116,7 @@ REPORTS_ROUTES: dict[str, ReportSpec] = {
                       WHEN blind THEN 3
                       WHEN source_file IS NULL THEN 4
                       ELSE 5 END,
-                 p95_ms DESC, route LIMIT $limit
+                 p95_ms DESC, route, method LIMIT $limit
         """,  # noqa: S608 - in-package SQL fragment, values are bound
         (
             "route",

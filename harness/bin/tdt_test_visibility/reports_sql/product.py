@@ -61,7 +61,7 @@ REPORTS_PRODUCT: dict[str, ReportSpec] = {
                round(p.prior_p95_ms, 1) AS prior_p95_ms,
                round(c.p95_ms / nullif(p.prior_p95_ms, 0), 2) AS p95_vs_prior
         FROM current_window c LEFT JOIN previous_window p USING (route, method)
-        ORDER BY c.p95_ms DESC, c.route LIMIT $limit
+        ORDER BY c.p95_ms DESC, c.route, c.method LIMIT $limit
         """,
         (
             "route",
@@ -102,7 +102,7 @@ REPORTS_PRODUCT: dict[str, ReportSpec] = {
                round(p95_ms, 1) AS p95_ms
         FROM per_route
         WHERE queries_per_request > 10
-        ORDER BY queries_per_request DESC, route LIMIT $limit
+        ORDER BY queries_per_request DESC, route, method LIMIT $limit
         """,
         (
             "route",
