@@ -30,7 +30,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-import lanes  # pyrefly: ignore[missing-import] - a sibling script
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script
 
 #: What a lane with no claim diffs against: the ref this branch merges into.
 UPSTREAM = "origin/main"
@@ -69,9 +69,9 @@ def resolve(explicit: str | None, lane: str | None = None) -> Base:
 
 def live_claims() -> list[Claim]:
     """Every claim that still holds, read through the ledger's own reader."""
-    _, files = lanes.ledger_files()
-    claims, _broken = lanes.read_claims(files)
-    return [claim for claim in claims if not lanes.stale_reason(claim, lanes.DEFAULT_TTL_MIN)]
+    _, files = ledger.ledger_files()
+    claims, _broken = ledger.read_claims(files)
+    return [claim for claim in claims if not ledger.stale_reason(claim, ledger.DEFAULT_TTL_MIN)]
 
 
 def owned(live: list[Claim], lane: str | None) -> list[Claim]:
@@ -83,7 +83,7 @@ def owned(live: list[Claim], lane: str | None) -> list[Claim]:
     """
     if lane:
         return [claim for claim in live if claim["lane"] == lane]
-    here = str(lanes.ROOT.resolve())
+    here = str(ledger.ROOT.resolve())
     return [claim for claim in live if claim.get("cwd") == here]
 
 
@@ -100,10 +100,10 @@ def claimed(claim: Claim) -> Base:
             merge_base(),
             f'lane "{name}" claimed at {sha[:8]}, which this clone does not have - {FALLBACK}',
         )
-    when = lanes.age(lanes.minutes_since(claim["started"]))
+    when = ledger.age(ledger.minutes_since(claim["started"]))
     behind = distance(sha)
-    stale = f", {behind} commits behind HEAD" if behind > STALE_COMMITS else ""
-    return Base(sha, f'recorded when lane "{name}" claimed these paths, {when}{stale}', "claim")
+    drifted = f", {behind} commits behind HEAD" if behind > STALE_COMMITS else ""
+    return Base(sha, f'recorded when lane "{name}" claimed these paths, {when}{drifted}', "claim")
 
 
 def several(mine: list[Claim]) -> str:
@@ -129,15 +129,15 @@ def absent(live: list[Claim], lane: str | None) -> str:
 
 def merge_base() -> str:
     """`origin/main`'s fork point with HEAD, or the ref itself when git cannot say."""
-    return lanes.git_line("merge-base", "HEAD", UPSTREAM) or UPSTREAM
+    return ledger.git_line("merge-base", "HEAD", UPSTREAM) or UPSTREAM
 
 
 def known(sha: str) -> bool:
     """Whether this clone holds that commit: a rebased or collected sha cannot be a base."""
-    return lanes.git_line("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}") is not None
+    return ledger.git_line("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}") is not None
 
 
 def distance(sha: str) -> int:
     """How many commits HEAD is past `sha`; an unanswerable count is not a stale claim."""
-    counted = lanes.git_line("rev-list", "--count", f"{sha}..HEAD")
+    counted = ledger.git_line("rev-list", "--count", f"{sha}..HEAD")
     return int(counted) if counted and counted.isdigit() else 0
