@@ -69,7 +69,11 @@ POINTER_MAX_LINES = 5
 READ_CUT = 8 * 1024
 TLDR_MARKER = "tl;dr"
 #: Tracked trees that ship to a reader, so a citation there is a forwarding address, not a habit.
-LIVE_ROOTS = ("docs", "AGENTS.md", "harness", "scripts")
+#: The root `conftest.py` is here because it is a page a stranger reads, not because it is a root.
+LIVE_ROOTS = ("docs", "AGENTS.md", "conftest.py", "harness", "scripts")
+#: Rendered evidence, not law: a report page is the record of one run, like a receipt. It cites the
+#: path that existed when it was rendered, and repointing it would forge the record it exists to be.
+GENERATED = ("harness/report/",)
 
 
 @dataclass(frozen=True)
@@ -114,21 +118,22 @@ def _tracked(root: Path) -> list[str]:
 
 def _pointer(root: Path, name: str) -> tuple[Path | None, list[Finding]]:
     """The one pointer for `name`, or the reason there is not exactly one."""
-    found = [root / PRIVATE / sub / f"{name}.md" for sub in sorted({PROMOTED[name], "briefs"})]
-    there = [one for one in found if one.is_file()]
-    if len(there) == 1:
-        return there[0], []
-    if not there:
-        return None, [Finding(str(found[0].relative_to(root)), 1, f"no pointer for {name}")]
-    return None, [
-        Finding(str(one.relative_to(root)), 1, f"second pointer for {name}: one redirect, one path")
-        for one in there[1:]
-    ]
+    # The exact pre-move path, not "whichever exists": `briefs/CAPACITY.md` is a lane's commission
+    # and shares a name with the promoted capacity page, and two redirects for one rule is the
+    # ambiguity this check exists to refuse.
+    pointer = root / PRIVATE / PROMOTED[name] / f"{name}.md"
+    if pointer.is_file():
+        return pointer, []
+    return None, [Finding(str(pointer.relative_to(root)), 1, f"no pointer for {name}")]
 
 
 def check_pointers(root: Path) -> list[Finding]:
     """Checks 1 and 2: the pointer resolves, is short, and the page it names is the real one."""
     findings: list[Finding] = []
+    if not (root / PRIVATE).is_dir():
+        # A clone or CI: there are no pointers to read. The summary line says so; inventing 18
+        # findings here would make the guard red on every tree that never had the private copy.
+        return findings
     for name in PROMOTED:
         page = root / CANONICAL / f"{name}.md"
         if not page.is_file():
@@ -163,7 +168,7 @@ def check_live_references(root: Path, tracked: list[str] | None = None) -> list[
     findings: list[Finding] = []
     pointers = {str((root / PRIVATE / sub / f"{name}.md").relative_to(root)) for name, sub in PROMOTED.items()}
     for rel in tracked if tracked is not None else _tracked(root):
-        if rel in pointers:
+        if rel in pointers or rel.startswith(GENERATED):
             continue
         path = root / rel
         if not path.is_file():
@@ -177,14 +182,24 @@ def check_live_references(root: Path, tracked: list[str] | None = None) -> list[
     return findings
 
 
-def _tldr_before_first_section(lines: list[str]) -> tuple[int, int] | None:
-    """(first line, non-blank line count) of the TL;DR block, if it precedes the first section."""
+def _tldr_block(lines: list[str]) -> tuple[int, int] | None:
+    """(first line, line count) of the TL;DR paragraph, if it opens the page.
+
+    The block is the paragraph that starts at the marker: five lines is the cut, and the prose that
+    follows it is the page, not the signpost. Counting the whole preamble would have measured a
+    23-line introduction and reported it as a bloated summary.
+    """
     first_section = next((number for number, text in enumerate(lines, 1) if text.startswith("## ")), len(lines) + 1)
-    for number, text in enumerate(lines, 1):
-        if TLDR_MARKER in text.lower():
-            block = [one for one in lines[number - 1 : first_section - 1] if one.strip()]
-            return (number, len(block)) if number < first_section else None
-    return None
+    start = next(
+        (number for number, text in enumerate(lines, 1) if TLDR_MARKER in text.lower() and number < first_section),
+        None,
+    )
+    if start is None:
+        return None
+    end = start
+    while end < len(lines) and lines[end].strip():
+        end += 1
+    return start, end - start + 1
 
 
 def check_read_cut(root: Path) -> tuple[list[Finding], int, int]:
@@ -200,7 +215,7 @@ def check_read_cut(root: Path) -> tuple[list[Finding], int, int]:
             continue
         long_pages += 1
         rel = str(page.relative_to(root))
-        block = _tldr_before_first_section(_lines(page))
+        block = _tldr_block(_lines(page))
         if block is None:
             findings.append(Finding(rel, 1, f"{size} B is over the {READ_CUT} B read cut and no `**TL;DR:**` opens the page"))
         elif block[1] > POINTER_MAX_LINES:

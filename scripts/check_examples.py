@@ -79,9 +79,9 @@ TOOL_PAGES = ("harness/README.md",)
 #: The root `README.md` is deliberately absent: its recipes are heredocs and `docker compose`
 #: lines, so sweeping it would demand a heredoc parser to produce rows that are all refused.
 LIVE_HARNESS = (
-    "harness-local/agent-workflow/briefs/HEAD.md",
+    "docs/harness/HEAD.md",
     "harness-local/agent-workflow/briefs/STANDARD.md",
-    "harness-local/agent-workflow/briefs/TEMPLATE.md",
+    "docs/harness/TEMPLATE.md",
 )
 
 # --- the safety rule: one list, data only ----------------------------------------------------

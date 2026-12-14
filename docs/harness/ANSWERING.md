@@ -1,5 +1,10 @@
 # Answering a lane — open-ended by rule, because the lane knows the code better than the manager does
 
+**TL;DR:** a lane that asks has read the file the manager only read a summary of; answer with a fork.
+Use the template in order, read one exemplar before designing an instrument, and cite facts rather than recall them.
+Say when the manager is the one who does not know, and check the two checks before a brief ships.
+"Never" and "the test that this worked" are the two sections that decide whether this page held.
+
 A lane that asks a question has usually **read the file I have only read a summary of**. My advantage is
 the shape of the whole board: which lanes are running, what landed last hour, which number is already
 measured somewhere else, what a reviewer will ask. That advantage buys *constraints and evidence* — not

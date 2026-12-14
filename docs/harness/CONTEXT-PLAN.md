@@ -1,5 +1,10 @@
 # The context economy — token spend, blockers, and a dataset a lane can actually parse
 
+**TL;DR:** the metric is time-to-first-correct-action, not tokens, and the blocker dataset is what a lane can parse.
+Three derived datasets are generated, never hand-maintained, and the redundancy between pages is made mechanical.
+Eleven sections: the phases, the scouting telemetry, the two-arm workflow experiments, and the decision rule written before the data.
+Measured section 11: 53 KB median to answer a 273 B question; section 7 says what would falsify this plan.
+
 **The question this answers:** not *"are our docs good?"* but **"how many tokens must a lane spend before its first correct
 action, and which bytes are buying that?"** Today nobody can answer it, and the supply side is measurable right now:
 

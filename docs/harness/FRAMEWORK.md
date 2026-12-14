@@ -1,5 +1,10 @@
 # The dev-x framework — five seams, one log, and how to tie the next thing in
 
+**TL;DR:** an extensible frame for dev-x work: five seams, one event log, one metric registry.
+A number may not exist without a registry stanza, and an instrument meets four clauses before it is published.
+Tying in the next project is six steps and about an hour of thinking, not a build.
+The framework refuses more than it accepts (section 7); recursive self-improvement is three edges and one guard.
+
 **What this is.** Not a dashboard and not a test suite: an **extensible frame** for any dev-x work we take on — a new
 instrument, a new gate, a new art reader, a new queue — so that each one costs a *connection*, not a build, and every one
 of them feeds the same data that tells us whether it helped.

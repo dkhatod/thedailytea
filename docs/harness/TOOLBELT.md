@@ -1,5 +1,10 @@
 # The toolbelt — fewer choices, same capability, one vocabulary
 
+**TL;DR:** one belt of four verbs, one vocabulary of three states and one refusal, fewer choices for the same capability.
+A lane sees L0 plus its brief; progressive disclosure is the design, not a courtesy.
+Unused is a symptom, not a diagnosis: the four-cause triage (invisible, not worth it, blocked, wrong shape) decides the fix.
+A zero is a question, never a verdict: retire a target only on B or D with three lanes of evidence.
+
 **The question.** Not *"do we have too many tools"* (capability is cheap) but **"does a lane have to know the inventory to
 get an answer?"** If yes, every tool we add taxes every lane, and the separation we built to reduce risk becomes the load.
 

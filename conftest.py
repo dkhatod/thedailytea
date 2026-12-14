@@ -314,7 +314,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 # --- a red test names the next command ---------------------------------------
 #
 # A failing node ends the run with the question "what now?", and the tools that answer it are in
-# `harness-local/agent-workflow/briefs/HEAD.md` - which nobody reads at 2 a.m. So the line appears
+# `docs/harness/HEAD.md` - which nobody reads at 2 a.m. So the line appears
 # where the reader already is, and only there: one line on red, none on green, none on skip (a
 # pointer that is always there is a banner nobody reads). A node that also failed the run before is
 # a *different* answer: hunt the flake rather than read about the file.

@@ -1,5 +1,10 @@
 # Studies — how we prove the harness is world class instead of saying so
 
+**TL;DR:** this file measures the instruments, not the repo: a harness that judges merges and was never judged is a mirror.
+The one rule is pre-registration: hypothesis, instrument, sample and judge before the run.
+Seven studies follow, two of which decide whether the harness is trusted; reuse is measured, not hoped.
+How a study is run, the self-improvement loop it feeds, and the harness measuring itself are the rest.
+
 Everything else in `harness-local/agent-workflow/` measures **the repo**. This file measures **the
 instruments**, because a harness that judges a merge and has never been judged itself is a mirror.
 

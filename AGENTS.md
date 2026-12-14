@@ -18,6 +18,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   and human review cover it. See `docs/extension-seams.md`.
 - For tools or private feedback only: [harness guide](harness/README.md).
   No required skills, task files, logs or delegation. Never commit work notes.
+- The standard behind these rules (report shape, recon, landing, work log) is
+  tracked in [docs/harness/](docs/harness/README.md), routed by question;
+  its old `harness-local/` paths are pointers, and `make harness-docs` proves it.
 
 ## Decide and build
 - Own diagnosis, bounded fixes, independent checks and current docs. Resolve

@@ -1,5 +1,10 @@
 # MANAGER — keeping the manager in check
 
+**TL;DR:** the manager's limits come from a measurement (55 worktrees, 370 unlanded files), not a mood.
+Fill eight lanes, land at every PR, and ask the four landing questions in twenty seconds.
+Completion is a shape, not a signal; a worktree dies at close and never silently; "empty" needs witnesses.
+The failure log here is the price list, and the one-sentence rule is what it buys.
+
 Measured at 04:05, this session: **55 worktrees, 40 of them holding unlanded modifications, 370
 unlanded file-modifications** — against 7 lanes running. The lane count was never the problem. A lane
 that has finished but whose patch is not in the branch is **work in progress wearing a different name**,

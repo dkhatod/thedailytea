@@ -45,15 +45,22 @@ def tree(tmp_path: Path, guard: Any, monkeypatch: pytest.MonkeyPatch) -> Path:
     """
     monkeypatch.setattr(guard, "PROMOTED", {"HEAD": "briefs"})
     (tmp_path / "docs" / "harness").mkdir(parents=True)
-    (tmp_path / "harness-local" / "agent-workflow" / "briefs").mkdir(parents=True)
+    (tmp_path / guard.PRIVATE / "briefs").mkdir(parents=True)
     (tmp_path / "docs" / "harness" / "HEAD.md").write_text("# The standard\n\nStay alive.\n")
-    (tmp_path / "harness-local" / "agent-workflow" / "briefs" / "HEAD.md").write_text(
+    (tmp_path / guard.PRIVATE / "briefs" / "HEAD.md").write_text(
         "<!-- pointer -->\nMoved to `docs/harness/HEAD.md` so old paths keep working.\n"
     )
     return tmp_path
 
 
-POINTER = Path("harness-local/agent-workflow/briefs/HEAD.md")
+def pointer_rel(guard: Any) -> str:
+    """The pointer path, built from the guard's own constant.
+
+    A literal here would be the finding this file tests for: `check_live_references` scans
+    `scripts/`, and a test that spells the old path out is indistinguishable from a page that
+    forgot to move.
+    """
+    return str(guard.PRIVATE / "briefs" / "HEAD.md")
 
 
 def test_a_clean_tree_is_green(guard: Any, tree: Path) -> None:
@@ -65,20 +72,21 @@ def test_a_clean_tree_is_green(guard: Any, tree: Path) -> None:
 
 def test_a_pointer_that_grows_into_a_copy_is_a_finding_on_the_line(guard: Any, tree: Path) -> None:
     """The rule this whole guard exists for. Five lines redirect; the sixth is the fork."""
-    body = (tree / POINTER).read_text().splitlines()
-    (tree / POINTER).write_text("\n".join(body + ["The rule itself: never run an unbounded command."]) + "\n")
+    pointer = tree / pointer_rel(guard)
+    body = pointer.read_text().splitlines()
+    pointer.write_text("\n".join(body + ["The rule itself: never run an unbounded command."]) + "\n")
     for extra in ("and cap every loop", "and chunk long scans", "and commit each chunk", "and stop at the budget"):
-        with (tree / POINTER).open("a") as handle:
+        with pointer.open("a") as handle:
             handle.write(extra + "\n")
     findings, _summary = guard.check(tree, tracked=[])
-    fork = [one for one in findings if one.path == str(POINTER) and "not a redirect" in one.message]
+    fork = [one for one in findings if one.path == pointer_rel(guard) and "not a redirect" in one.message]
     assert fork, [str(one) for one in findings]
     assert fork[0].line == 7, f"the first line past the cut is 7, not {fork[0].line}"
 
 
 def test_a_pointer_naming_no_page_is_a_finding(guard: Any, tree: Path) -> None:
     """A redirect with no destination is the worst green: the reader follows it and stops."""
-    (tree / POINTER).write_text("<!-- pointer -->\nMoved somewhere else.\n")
+    (tree / pointer_rel(guard)).write_text("<!-- pointer -->\nMoved somewhere else.\n")
     findings, _summary = guard.check(tree, tracked=[])
     assert [one for one in findings if "never names docs/harness/HEAD.md" in one.message], [
         str(one) for one in findings
@@ -98,7 +106,7 @@ def test_a_canonical_page_citing_its_own_old_path_is_a_finding(guard: Any, tree:
     """How a copied page announces itself: it still believes it lives in the private tree."""
     page = tree / "docs" / "harness" / "HEAD.md"
     page.write_text(
-        "# The standard\n\nSee `harness-local/agent-workflow/briefs/HEAD.md` for the longer version.\n"
+        f"# The standard\n\nSee `{pointer_rel(guard)}` for the longer version.\n"
     )
     findings, _summary = guard.check(tree, tracked=[])
     cited = [one for one in findings if "copied, not moved" in one.message]
@@ -109,7 +117,9 @@ def test_a_canonical_page_citing_its_own_old_path_is_a_finding(guard: Any, tree:
 def test_a_shipping_file_citing_the_old_path_is_a_finding_with_its_line(guard: Any, tree: Path) -> None:
     """A tracked page that ships may not hand a reader a path that only redirects."""
     (tree / "docs").mkdir(exist_ok=True)
-    (tree / "docs" / "onboarding.md").write_text("# Onboarding\n\nThe standard:\n`harness-local/agent-workflow/briefs/HEAD.md`\n")
+    (tree / "docs" / "onboarding.md").write_text(
+        f"# Onboarding\n\nThe standard:\n`{pointer_rel(guard)}`\n"
+    )
     findings, _summary = guard.check(tree, tracked=["docs/onboarding.md"])
     stale = [one for one in findings if "live reference" in one.message]
     assert stale, [str(one) for one in findings]
@@ -118,7 +128,7 @@ def test_a_shipping_file_citing_the_old_path_is_a_finding_with_its_line(guard: A
 
 def test_the_pointer_itself_is_not_a_live_reference(guard: Any, tree: Path) -> None:
     """A pointer names the page; it does not name its own old path, so it is not a finding."""
-    findings, _summary = guard.check(tree, tracked=[str(POINTER)])
+    findings, _summary = guard.check(tree, tracked=[pointer_rel(guard)])
     assert [one for one in findings if "live reference" in one.message] == []
 
 
@@ -160,4 +170,4 @@ def test_the_summary_never_claims_the_pointer_half_was_measured_without_it(guard
     (tmp_path / "docs" / "harness" / "HEAD.md").write_text("# The standard\n\nStay alive.\n")
     findings, summary = guard.check(tmp_path, tracked=[])
     assert findings == [], [str(one) for one in findings]
-    assert "0 pointers: no harness-local/agent-workflow here" in summary, summary
+    assert "0 pointers: no harness-local/agent-workflow/" in summary, summary

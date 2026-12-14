@@ -76,6 +76,7 @@ verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
 	uv run python scripts/check_doc_citations.py
+	uv run python scripts/harness_docs.py
 	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
@@ -672,6 +673,15 @@ lanes:
 # when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
 # markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
 # read-first doc at or above 4 096 B, 2 when it measured nothing.
+# The standard moved into tracked `docs/harness/` (owner ruling, 14 Dec 2026). This is the guard
+# that keeps it one copy: a pointer past five lines, a page citing its own old path, a live link to
+# a redirect, or a page over the 8 KB read cut with no five-line TL;DR. `verify-docs` runs it,
+# because the drift arrives with a doc edit. Declared non-gate in scripts/explain_targets.py: the
+# redirect half lives in gitignored harness-local/, so a fresh clone measures the pages only.
+.PHONY: harness-docs
+harness-docs:
+	uv run python scripts/harness_docs.py
+
 .PHONY: briefs-lint
 briefs-lint:
 	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
