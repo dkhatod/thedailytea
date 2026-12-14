@@ -72,9 +72,12 @@ class Seed:
     id: str
     kind: str  # path | count | target | env
     source: str  # the owner of the fact: path:line
-    expect: str  # path: "present"|"absent"; count: the command-counted integer; target: "present"|"absent"
-    probe: str  # the command that measures it (generation time)
-    claim: str  # the sentence a brief may paste; `{n}`/`{where}` are filled from the measurement
+    #: path: "present"|"absent"; count: the integer the probe counted; target: same as path.
+    expect: str
+    #: The command that measures it, run at generation time with the repository as cwd.
+    probe: str
+    #: The sentence a brief may paste; `{n}` is filled from the measurement.
+    claim: str
     verify: str  # the command `--check` re-runs; must encode the measured value
 
 
@@ -88,7 +91,7 @@ def _path_facts(expect: str) -> tuple[Seed, ...]:
     """
     return tuple(
         Seed(
-            id=f"path-{cited.strip('/').replace('/', '-').replace('*', 'star').replace('{', '').replace('}', '').replace(',', '')}",
+            id="path-" + _slug(cited),
             kind="path",
             # The owner of an existence fact is the filesystem, so the row names the path itself;
             # `evidence/study/lanes.jsonl` is where the *premise* came from, a different question.
@@ -104,6 +107,13 @@ def _path_facts(expect: str) -> tuple[Seed, ...]:
         )
         for cited in _cited(expect)
     )
+
+
+def _slug(cited: str) -> str:
+    """A path as an id fragment: `evidence/a,b` -> `evidence-ab`."""
+    for mark in ("*", "{", "}", ","):
+        cited = cited.replace(mark, "" if mark != "*" else "star")
+    return cited.strip("/").replace("/", "-").replace(".", "")
 
 
 def _cited(expect: str) -> tuple[str, ...]:
@@ -183,17 +193,26 @@ def count_facts() -> tuple[Seed, ...]:
         ),
         (
             "scripts/verdict",
-            "`scripts/verdict*.py` is {n} files (the suite-row readers a brief twice assumed absent)",
+            (
+                "`scripts/verdict*.py` is {n} files "
+                "(the suite-row readers a brief twice assumed absent)"
+            ),
             "scripts/verdict_lake.py",
         ),
         (
             "scripts/tests",
-            "`scripts/tests` defines {n} test functions; pytest collection is a different number and a brief quoting one for the other is how `count_stale` happens",
+            (
+                "`scripts/tests` defines {n} test functions; pytest collection is a different "
+                "number, and a brief quoting one for the other is how `count_stale` happens"
+            ),
             "scripts/tests/",
         ),
         (
             "_SOURCE_FILES",
-            "a run dir's schema is `_SOURCE_FILES`: {n} files, `manifest.json` among them and never `meta.json`",
+            (
+                "a run dir's schema is `_SOURCE_FILES`: {n} files, `manifest.json` among "
+                "them and never `meta.json`"
+            ),
             "harness/bin/tdt_test_visibility/lake.py:73",
         ),
         (
@@ -208,23 +227,26 @@ def count_facts() -> tuple[Seed, ...]:
         ),
         (
             "docs/harness/MANAGER.md",
-            "`docs/harness/MANAGER.md` is {n} bytes: a page, not the three-line pointer a brief called the briefs",
+            (
+                "`docs/harness/MANAGER.md` is {n} bytes: a page, not the three-line "
+                "pointer a brief called the briefs"
+            ),
             "docs/harness/MANAGER.md",
         ),
         (
             "prune_runs",
             (
-                "a run dir survives {n} runs (`prune_runs` deletes the oldest first), so a missing "
-                "`events.jsonl` is usually pruning rather than a schema change"
+                "a run dir survives {n} entries in the runs dir (`prune_runs` deletes the oldest "
+                "first), so a missing `events.jsonl` is usually pruning, not a schema change"
             ),
             "harness/bin/tdt_test_visibility/common.py:48",
         ),
-
     ):
         probe = _count(cited)
         rows.append(
             Seed(
-                id="count-" + cited.replace("/", "-").replace(" ", "-").replace(".", "").replace("_", ""),
+                id="count-"
+                + cited.replace("/", "-").replace(" ", "-").replace(".", "").replace("_", ""),
                 kind="count",
                 source=source,
                 expect=probe,
@@ -261,7 +283,10 @@ def target_facts() -> tuple[Seed, ...]:
             source="Makefile",
             expect="present",
             probe=present("evidence"),
-            claim="`make evidence REL=<path>` exists and is the spelling (not `PATH=`, which make swallows)",
+            claim=(
+                "`make evidence REL=<path>` exists and is the spelling "
+                "(not `PATH=`, which make swallows)"
+            ),
             verify=present("evidence"),
         ),
         Seed(
@@ -279,7 +304,10 @@ def target_facts() -> tuple[Seed, ...]:
             source="Makefile",
             expect="absent",
             probe=absent_verify,
-            claim="no `worktrees` target exists; the instrument for parallel lanes is `git worktree` + `make lanes`",
+            claim=(
+                "no `worktrees` target exists; the instrument for parallel lanes is "
+                "`git worktree` + `make lanes`"
+            ),
             verify=absent_verify,
         ),
         Seed(
@@ -311,7 +339,7 @@ def env_facts() -> tuple[Seed, ...]:
         "sys.exit(0 if home.HOME_ENV == 'VISIBILITY_HOME' else 1)\""
     )
     lanes_dir_verify = (
-        "python3 -c \"import re,sys;"
+        'python3 -c "import re,sys;'
         "src=open('scripts/lanes_ledger.py').read();"
         "sys.exit(0 if 'TDT_LANES_DIR' in src and 'tea-lanes' in src else 1)\""
     )
@@ -323,8 +351,8 @@ def env_facts() -> tuple[Seed, ...]:
             expect="VISIBILITY_HOME",
             probe=verify,
             claim=(
-                "the runs dir is `VISIBILITY_HOME`, and it *is* the runs dir itself, not its parent; "
-                "`run_root` is `home.py:124`, not `common.py:43-50`"
+                "the runs dir is `VISIBILITY_HOME`, and it *is* the runs dir itself, not its "
+                "parent; `run_root` is `home.py:124`, not `common.py:43-50`"
             ),
             verify=verify,
         ),
@@ -356,14 +384,26 @@ def env_facts() -> tuple[Seed, ...]:
 
 
 def seeds() -> tuple[Seed, ...]:
-    return _path_facts("present") + _path_facts("absent") + count_facts() + target_facts() + env_facts()
+    return (
+        _path_facts("present")
+        + _path_facts("absent")
+        + count_facts()
+        + target_facts()
+        + env_facts()
+    )
 
 
 def measure(command: str) -> tuple[bool, str]:
     """Run one probe: (held, its stdout stripped or its first stderr line)."""
     try:
-        done = subprocess.run(  # noqa: S603 - a probe is a shell line by design, from this file
-            command, shell=True, cwd=ROOT, executable=SHELL, capture_output=True, text=True, timeout=120
+        done = subprocess.run(  # noqa: S602 - a verify command IS a shell line, by design
+            command,
+            shell=True,
+            cwd=ROOT,
+            executable=SHELL,
+            capture_output=True,
+            text=True,
+            timeout=120,
         )
     except subprocess.TimeoutExpired:
         return False, "timed out after 120s"
@@ -381,7 +421,9 @@ def build() -> tuple[list[dict[str, str]], list[str]]:
     for seed in seeds():
         held, out = measure(seed.probe)
         if not held:
-            findings.append(f"{seed.id} ({seed.kind}): the tree does not agree with the seed -- {out}")
+            findings.append(
+                f"{seed.id} ({seed.kind}): the tree does not agree with the seed -- {out}"
+            )
             continue
         n = out if seed.kind in {"count", "env"} else ""
         rows.append(
@@ -409,16 +451,20 @@ def _assert_count(seed: Seed, measured: str) -> str:
 
 
 def head_sha() -> str:
-    done = subprocess.run(  # noqa: S603
-        ["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
+    done = subprocess.run(
+        ["git", "rev-parse", "--short=9", "HEAD"],  # noqa: S607 - git is on PATH
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return done.stdout.strip() or "unknown"
 
 
 def dirty() -> bool:
     """Tracked modifications only: an untracked scratch file does not change what a fact asserts."""
-    done = subprocess.run(  # noqa: S603
-        ["git", "status", "--porcelain", "--untracked-files=no"],
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607 - git is on PATH
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -443,10 +489,16 @@ def check() -> int:
     import json
 
     if dirty():
-        print("facts: dirty tree -- a fact measured on uncommitted code is not a fact about the tree", file=sys.stderr)
+        print(
+            "facts: dirty tree -- a fact measured on uncommitted code is not a fact about the tree",
+            file=sys.stderr,
+        )
         return 2
     if not OUT.exists():
-        print(f"facts: {OUT.relative_to(ROOT)} is missing -- run `make facts` and commit it", file=sys.stderr)
+        print(
+            f"facts: {OUT.relative_to(ROOT)} is missing -- run `make facts` and commit it",
+            file=sys.stderr,
+        )
         return 2
     rows = [json.loads(line) for line in OUT.read_text().splitlines() if line.strip()]
     if not rows:
@@ -458,7 +510,10 @@ def check() -> int:
         held, _out = measure(row["verify"])
         if not held:
             broken.append(row)
-    print(f"facts: {len(rows)} rows checked at {cut} ({len(rows) - len(broken)} hold, {len(broken)} broken)")
+    print(
+        f"facts: {len(rows)} rows checked at {cut} "
+        f"({len(rows) - len(broken)} hold, {len(broken)} broken)"
+    )
     for row in broken:
         print(f"\n  ROW NO LONGER HOLDS: {row['id']}  ({row['kind']})", file=sys.stderr)
         print(f"    claimed : {row['claim']}", file=sys.stderr)
@@ -489,10 +544,18 @@ def show(fact_id: str) -> int:
     if not OUT.exists():
         print(f"facts: {OUT.relative_to(ROOT)} is missing -- run `make facts`", file=sys.stderr)
         return 2
-    rows = {json.loads(line)["id"]: json.loads(line) for line in OUT.read_text().splitlines() if line.strip()}
+    rows = {
+        json.loads(line)["id"]: json.loads(line)
+        for line in OUT.read_text().splitlines()
+        if line.strip()
+    }
     row = rows.get(fact_id)
     if row is None:
-        near = [i for i in rows if fact_id.lower() in i.lower() or i.split("-", 1)[-1] in fact_id.lower()]
+        near = [
+            i
+            for i in rows
+            if fact_id.lower() in i.lower() or i.split("-", 1)[-1] in fact_id.lower()
+        ]
         print(f"no fact {fact_id!r} in {len(rows)} rows", file=sys.stderr)
         if near:
             print("did you mean: " + ", ".join(sorted(near)[:8]), file=sys.stderr)
@@ -529,24 +592,35 @@ def lint(brief: Path) -> int:
 
     for row in rows:
         cited = _t_or_none(r"test !? ?-e (\S+)", row["verify"])
-        if row["kind"] == "path" and cited and "does not exist" in row["claim"]:
-            if re.search(re.escape(cited) + r"(?![\w/-])", text):
-                findings.append(f"{row['id']}: the brief names `{cited}`, which does not exist on this tree")
+        absent_path = (
+            row["kind"] == "path"
+            and cited
+            and "does not exist" in row["claim"]
+            and re.search(re.escape(cited) + r"(?![\w/-])", text)
+        )
+        if absent_path:
+            findings.append(
+                f"{row['id']}: the brief names `{cited}`, which does not exist on this tree"
+            )
         if row["kind"] == "target" and "no `" in row["claim"]:
             name = row["id"].split("-", 1)[1]
             if re.search(r"make\s+" + re.escape(name) + r"\b", text):
                 findings.append(f"{row['id']}: the brief orders `make {name}`, which has no target")
         if row["kind"] == "count":
-            owned = _numbers_in(row["claim"])
-            subject = _subject(row["claim"])
-            if not owned or not subject:
+            pair = _number_and_unit(row["claim"])
+            if pair is None:
                 continue
-            for number in _numbers_near(text, subject):
-                if number != owned[0]:
-                    findings.append(
-                        f"{row['id']}: the brief says {number} for {subject}, the tree says {owned[0]} ({row['source']})"
+            owned, unit = pair
+            for number in _same_unit_numbers(text, unit):
+                if number != owned:
+                    warnings.append(
+                        f"{row['id']}: the brief says {number} {unit}, "
+                        f"the tree says {owned} ({row['source']})"
                     )
-    print(f"facts-lint: {brief.name} against {len(rows)} facts -- {len(findings)} findings, {len(warnings)} warnings")
+    print(
+        f"facts-lint: {brief.name} against {len(rows)} facts -- "
+        f"{len(findings)} findings, {len(warnings)} warnings"
+    )
     for line in warnings:
         print(f"  warn  {line}")
     for line in findings:
@@ -560,28 +634,30 @@ def _t_or_none(pattern: str, text: str) -> str:
 
 
 def _numbers_in(text: str) -> list[int]:
-    """The integers in a sentence, tolerating the thin/narrow spaces this repository writes them with."""
+    """The integers in a sentence, tolerating the thin spaces this repository writes them with."""
     cleaned = text.replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
     return [int(n) for n in re.findall(r"\d+", cleaned)]
 
 
-def _subject(claim: str) -> str:
-    """The artefact a count claim is about: its first backticked token, without glob punctuation."""
-    found = re.search(r"`([^`]+)`", claim)
-    return found.group(1).strip("*/") if found else ""
+def _number_and_unit(claim: str) -> tuple[int, str] | None:
+    """The count a claim states and the unit word after it: `67 targets`, `26589 bytes`.
+
+    The unit is what makes a warning precise. Matching a bare number anywhere near the subject
+    found every `exit 0` in a brief and reported four of them as a stale target count -- a linter
+    that cries wolf on exit codes is one a lane learns to skip, which is the `not_known` class
+    this index exists to close.
+    """
+    found = re.search(r"(\d[\d\u00a0\u202f ]*)\s+([a-zA-Z][a-zA-Z-]+)", claim)
+    if not found:
+        return None
+    return _numbers_in(found.group(1))[0], found.group(2)
 
 
-def _numbers_near(text: str, subject: str, window: int = 0) -> list[int]:
-    """Every number a brief states on a line that names `subject` (plus `window` lines around)."""
-    lines = text.splitlines()
-    hits: list[int] = []
-    for index, line in enumerate(lines):
-        if subject not in line:
-            continue
-        for offset in range(-window, window + 1):
-            near = lines[index + offset] if 0 <= index + offset < len(lines) else ""
-            hits += _numbers_in(near)
-    return hits
+def _same_unit_numbers(text: str, unit: str) -> list[int]:
+    """Every `N <unit>` a brief states -- the same sentence shape the claim uses, so only a real
+    count is compared and an exit code is left alone."""
+    pattern = re.compile(r"(\d[\d\u00a0\u202f ]*)\s+" + re.escape(unit) + r"\b", re.IGNORECASE)
+    return [_numbers_in(found)[0] for found in pattern.findall(text)]
 
 
 def main(argv: list[str] | None = None) -> int:

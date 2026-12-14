@@ -48,7 +48,9 @@ def test_every_count_row_asserts_the_number_it_recorded() -> None:
     assert counted, "no count rows: the class this guards is not in the file at all"
     for row in counted:
         assert row["verify"].startswith('test "$('), row["id"]
-        assert " -eq " in row["verify"], f"{row['id']} re-measures without comparing: {row['verify']}"
+        assert " -eq " in row["verify"], (
+            f"{row['id']} re-measures without comparing: {row['verify']}"
+        )
 
 
 def test_every_path_row_verifies_by_existence_not_by_prose() -> None:
@@ -69,7 +71,9 @@ def test_an_absent_path_row_exists_and_a_present_one_too() -> None:
 # --- 2. a contradicted seed is a finding, never a flipped row -----------------------------------
 
 
-def test_a_seed_the_tree_contradicts_is_a_finding_and_not_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_seed_the_tree_contradicts_is_a_finding_and_not_a_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The defect this refuses: a path row that says 'absent' about a file that is present."""
     lie = facts.Seed(
         id="path-this-tree-has",
@@ -87,7 +91,7 @@ def test_a_seed_the_tree_contradicts_is_a_finding_and_not_a_row(monkeypatch: pyt
 
 
 def test_an_unmeasurable_count_is_never_written(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A count whose probe prints nothing must not become `0` -- that is a false fact, not a low one."""
+    """A count whose probe prints nothing must never be written, as `0` least of all."""
     bad = facts.Seed(
         id="count-broken",
         kind="count",
@@ -124,13 +128,15 @@ def test_verified_at_is_a_commit_and_not_a_date() -> None:
     import re
 
     for row in rows():
-        assert re.fullmatch(r"[0-9a-f]{7,40}", row["verified_at"]), f"{row['id']}: {row['verified_at']!r}"
+        assert re.fullmatch(r"[0-9a-f]{7,40}", row["verified_at"]), (
+            f"{row['id']}: {row['verified_at']!r}"
+        )
 
 
 def test_the_tree_census_is_classified_so_the_index_cannot_be_an_orphan() -> None:
-    """`make facts` must be a target the census knows, or a tool nobody can find (test_tool_inventory)."""
-    import explain_targets
-    import makefile_census
+    """`make facts` must be a target the census knows, or a tool nobody can find."""
+    import explain_targets  # pyrefly: ignore[missing-import]
+    import makefile_census  # pyrefly: ignore[missing-import]
 
     targets = makefile_census.makefile_targets(facts.ROOT.joinpath("Makefile").read_text())
     assert "facts" in targets and "fact" in targets

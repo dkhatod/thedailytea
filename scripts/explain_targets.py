@@ -381,7 +381,7 @@ NON_GATES: tuple[NonGate, ...] = (
     ),
     NonGate(
         target="fact",
-        does="prints one `evidence/facts.jsonl` row - claim, source, and the command that proves it",
+        does="prints one `evidence/facts.jsonl` row: claim, source, and the command proving it",
         because=(
             "a reader for a brief to paste from, not a measurement: exit 1 is 'no such id', and "
             "the verdict on the tree belongs to `make facts ARGS=--check`"
