@@ -5,8 +5,7 @@ It prints the pin it used. The work log directory is live -- concurrent lanes ad
 same command a minute later can report a different sample; the pin is what makes two runs comparable.
 """
 
-# ruff: noqa: E501, T201, RUF001 -- the page is a prose template and this is a CLI that writes it;: its table rows are one line each so a reader
-# can see a column rather than guess at a wrap, and every line below is data, not code.
+# ruff: noqa: E501, T201 -- a prose template whose table rows are one line each, written by a CLI.
 from __future__ import annotations
 
 import sys
