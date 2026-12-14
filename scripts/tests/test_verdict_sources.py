@@ -88,6 +88,27 @@ def test_the_tool_exit_note_beside_a_count_does_not_blind_the_reader() -> None:
     assert read.explained
 
 
+#: A header with a clause that is not the exit note: the note is tolerated in parentheses today,
+#: and any other second sentence on that line read as no header at all — every count zero.
+STATIC_TRAILING_CLAUSE = """static_delta vs HEAD
+
+ruff: 1 introduced, 12 pre-existing, 0 fixed (ruff check exit 1) -- diffed since 1084f1ea
+  INTRODUCED:
+    scripts/probe.py|F401
+
+static_delta: FAIL - this tree introduces 1 static failure(s)
+"""
+
+
+def test_a_trailing_clause_after_the_exit_note_does_not_blind_the_reader() -> None:
+    """`static_delta` prints counts first and prose after; the counts are the field read."""
+    read = sources.read_static(STATIC_TRAILING_CLAUSE, 1)
+
+    assert read.preexisting == 12
+    assert [red.name for red in read.introduced] == ["scripts/probe.py"]
+    assert read.explained
+
+
 def test_a_static_delta_that_could_not_run_is_unexplained_not_clean() -> None:
     """Exit 2 is "cannot check out the base": no evidence, so nothing may read it as green."""
     read = sources.read_static("static_delta: cannot check out nope: fatal: invalid reference\n", 2)
@@ -125,6 +146,27 @@ def test_a_changed_file_outside_every_scope_is_named_from_the_size_output() -> N
 def test_an_over_budget_file_is_a_breach_and_a_recorded_ceiling_is_debt() -> None:
     """Growth blocks; a ceiling written down as its budget is debt, and the two differ."""
     read = sources.read_sizes(SIZES_OVER, 1)
+
+    assert [red.name for red in read.introduced] == ["scripts/probe.py"]
+    assert [found.one for found in read.debt] == [
+        "scripts/explain_gates.py: 715 lines, over ceiling 700 (recorded debt)"
+    ]
+    assert read.explained
+
+
+#: The same two lines with one more true thing on them: `--base` appends `, was N at REF` to a
+#: breach, and a gate is free to append its baseline to a debt row. A line format belongs to the
+#: tool that prints it, so a reader that anchors at the line's end goes blind the day it gains a
+#: column — the state this pair was measured in (0 introduced beside the tool exiting 1).
+SIZES_GROWN = """size: scripts/probe.py: 704 lines, budget 700, was 690 at origin/main
+size: scripts/explain_gates.py: 715 lines, over ceiling 700 (recorded debt) -- baseline 12 Dec
+size: 2 changed file(s) checked, 1 over budget, 1 over ceiling
+"""
+
+
+def test_a_new_clause_on_a_size_line_does_not_blind_the_reader() -> None:
+    """The fields are the path and the count; the rest of the line belongs to the gate."""
+    read = sources.read_sizes(SIZES_GROWN, 1)
 
     assert [red.name for red in read.introduced] == ["scripts/probe.py"]
     assert [found.one for found in read.debt] == [

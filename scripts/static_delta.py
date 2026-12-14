@@ -56,10 +56,19 @@ PYREFLY_EXCLUDES = (
     "frontend/scripts/**",
 )
 RUFF_LINE = re.compile(r"^(?P<path>[^\s:][^:]*):\d+:\d+: (?P<code>[A-Z]+[0-9]+)")
-RUFF_FORMAT_OLD = re.compile(r"^Would reformat: (?P<path>.+)$")  # ruff <= 0.15
-RUFF_FORMAT_NEW = re.compile(r"^\s+--> (?P<path>[^:]+):\d+:\d+$")  # ruff >= 0.16
-PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]$")
-PYREFLY_LOCATION = re.compile(r"^\s+--> (?P<path>[^:]+):\d+:\d+$")
+#: **A line format belongs to the tool that prints it, so a parser anchored at the end of the line
+#: breaks silently when the printer adds a column. Match the field, not the line's end.** Every
+#: pattern below follows that rule; each was measured blind by a clause added to its own sample.
+#: (ruff <= 0.15, kept as the tool printed it: the payload runs to the line's end, and a path may
+#: contain spaces, so no delimiter can separate it from a clause. A clause lands *in* the path — a
+#: key that matches no tree and is listed by name — never the empty set that reads as clean.)
+RUFF_FORMAT_OLD = re.compile(r"^Would reformat: (?P<path>.+)$")
+#: A tool's `--> path:row:col` location line, in ruff format's diff (0.16) and in pyrefly's report.
+#: One owner for one shape: this was two byte-identical patterns, and the `$` on both dropped every
+#: finding of a run whose locations gained a clause.
+LOCATION = re.compile(r"^\s+--> (?P<path>[^:]+):\d+:\d+")
+#: `ERROR <message> [code]`: the code is the field, the message before it is the tool's prose.
+PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]")
 #: A size breach as the gate prints it, with or without the `was N at BASE` clause `--base` adds.
 #: The `$` here once made every signature of a delta run vanish: the row read 0 introduced with
 #: the tool exiting 1, which is the silent pass this whole file exists to prevent.
@@ -162,7 +171,7 @@ def format_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | Non
     )
     found: set[str] = set()
     for line in out.splitlines():
-        match = RUFF_FORMAT_OLD.match(line.strip()) or RUFF_FORMAT_NEW.match(line)
+        match = RUFF_FORMAT_OLD.match(line.strip()) or LOCATION.match(line)
         if match:
             found.add(tree_key(match["path"].strip(), cwd))
     return found, code
@@ -191,7 +200,7 @@ def pyrefly_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | No
         if error:
             pending = error["code"]
             continue
-        location = PYREFLY_LOCATION.match(line)
+        location = LOCATION.match(line)
         if location and pending:
             found.add(f"{tree_key(location['path'].strip(), cwd)}|{pending}")
             pending = None

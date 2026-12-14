@@ -28,6 +28,7 @@ fallback with the reason in `why`, and the caller's `git rev-parse` is what refu
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import lanes  # pyrefly: ignore[missing-import] - a sibling script
@@ -55,12 +56,12 @@ class Base:
     source: str = "merge-base"
 
 
-def resolve(explicit: str | None, lane: str | None = None) -> Base:
+def resolve(explicit: str | None, lane: str | None = None, root: Path | None = None) -> Base:
     """The base for this run: `--base`, else this lane's claim, else the merge base."""
     if explicit:
         return Base(explicit, "given by --base", "given")
     live = live_claims()
-    mine = owned(live, lane)
+    mine = owned(live, lane, root)
     if len(mine) == 1:
         return claimed(mine[0])
     why = several(mine) if mine else absent(live, lane)
@@ -74,16 +75,21 @@ def live_claims() -> list[Claim]:
     return [claim for claim in claims if not lanes.stale_reason(claim, lanes.DEFAULT_TTL_MIN)]
 
 
-def owned(live: list[Claim], lane: str | None) -> list[Claim]:
+def owned(live: list[Claim], lane: str | None, root: Path | None = None) -> list[Claim]:
     """The claims this run could belong to: the named lane, or the ones made in this checkout.
 
     Not the process: ten live claims shared one session pid on 14 Dec, so host, pid and branch
     matched for all of them. The checkout a claim was made in is the only identity left, and a
     lane that is not in that checkout names itself with `--lane`.
+
+    The checkout is an *argument*, defaulting to `lanes.ROOT`, and not the constant alone: a
+    `tmp_path` can never equal a path resolved at import, so a test of this function could only
+    stub the constant — proving the stub, not the reader. Same shape as `tree_source`'s `root=`:
+    the real caller says nothing and gets the checkout it runs in.
     """
     if lane:
         return [claim for claim in live if claim["lane"] == lane]
-    here = str(lanes.ROOT.resolve())
+    here = str((root or lanes.ROOT).resolve())
     return [claim for claim in live if claim.get("cwd") == here]
 
 

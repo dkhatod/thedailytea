@@ -47,6 +47,15 @@ SIZES = "size: harness/tests/seedutil.py: 84 lines, budget 83\n"
 SIZES_DELTA = "size: harness/tests/seedutil.py: 84 lines, budget 83, was 80 at origin/main\n"
 
 
+#: Every sample line with one more true thing on it. A line format belongs to the tool that
+#: prints it, so a parser anchored at the line's end yields nothing the day that tool gains a
+#: column — measured on this tree: `check_sizes --base` appended `, was N at REF` to its breach
+#: line and the sizes row read 0 introduced beside the tool exiting 1.
+def with_suffix(text: str, suffix: str = " (14 Dec)") -> str:
+    """The tool's own output with one more clause appended to every line of it."""
+    return "".join(f"{line}{suffix}\n" for line in text.splitlines())
+
+
 @pytest.fixture
 def captured(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     calls: list[list[str]] = []
@@ -103,6 +112,46 @@ def test_every_parser_reads_the_output_its_tool_prints(
     found, code = check(cwd, "origin/main")
     assert found == expected
     assert code == 1  # the tool's own verdict travels with the signatures
+
+
+@pytest.mark.parametrize(
+    ("check", "sample", "expected"),
+    [
+        (static_delta.format_signatures, with_suffix(RUFF_FORMAT_NEW), {"harness/tests/x.py"}),
+        (
+            static_delta.pyrefly_signatures,
+            with_suffix(PYREFLY),
+            {"scripts/kill_map.py|missing-import"},
+        ),
+        (static_delta.size_signatures, with_suffix(SIZES), {"harness/tests/seedutil.py"}),
+    ],
+    ids=["format-0.16", "pyrefly", "sizes"],
+)
+def test_a_new_column_on_the_line_does_not_blind_the_parser(
+    check, sample: str, expected: set[str], sizes_tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One more true thing on the line is the tool's business; the field is what is read here."""
+    monkeypatch.setattr(static_delta, "run", sample_run(1, sample))
+    cwd = sizes_tree if check is static_delta.size_signatures else SAMPLE_CWD
+    found, code = check(cwd, "origin/main")
+    assert found == expected
+    assert code == 1
+
+
+def test_the_legacy_reformat_shape_names_its_payload_rather_than_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The one parser deliberately left anchored to the line's end, and why it is not silent.
+
+    `Would reformat: <path>` (ruff <= 0.15) puts the payload last with no delimiter before it, and
+    a path may contain spaces, so nothing can separate a path from a clause appended to that line:
+    the clause lands *in* the path. That is a key no tree matches — printed by name in the listing,
+    never the empty set a reader takes for `nothing to attribute`. The rule against anchoring buys
+    nothing here, and the shape died in ruff 0.16, so it stays as the tool printed it.
+    """
+    monkeypatch.setattr(static_delta, "run", sample_run(1, with_suffix(RUFF_FORMAT_OLD)))
+    found, _code = static_delta.format_signatures(SAMPLE_CWD, "origin/main")
+    assert found == {"harness/tests/x.py (14 Dec)"}
 
 
 def test_tree_key_is_the_identity_for_a_path_that_is_already_relative(tmp_path: Path) -> None:
