@@ -184,10 +184,10 @@ default above.
 | `make verify-static-changed` | The same checks scoped to the python files this branch changed, for lanes (`FILES="a.py b.py"` scopes it by hand); the PR gate keeps the repo-wide form |
 | `make check-sizes-changed` | Sizes for the files you changed only (uncommitted and untracked against `HEAD`; `BASE=origin/main` adds branch commits), green while the tree's other files are red |
 | `make verify-static-delta BASE=origin/main` | Attribution: the four static checks at base vs here; fails only on failures this tree introduces |
+| `make explain` | Every gate on one line: what it proves, roughly its cost, when it runs. `ARGS=<gate-or-rule-id>` gives the failure it prevents (with the commit that paid for it), the common false causes, the smallest honest fix and the command that reproduces it; `ARGS="--from-log <path>"` reads a saved red log (ANSI/OSC-8 stripped) and names only the gates whose signatures it contains; `ARGS=--list` is `id<TAB>kind` for another tool |
 | `make verify-fast` | Code review gate: linters, type checks, fast tests |
 | `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
 | `make flake-test FILES="a b" RUNS=10 [DBT=template] [SERVER=url]` | Repeat-run those test files in fresh processes with shuffled node order (a private database each with `DBT`) and name the nodes whose outcome varies, with the runs that diverged; bare `make flake-test` proves the instrument itself in seconds |
-| `make check-scaffold` | Reports which Foundation pieces exist and which are missing |
 | `make docs` | Regenerates the OpenAPI schema and TypeScript client |
 | `uv run harness/bin/harness.py --help` | Inspect change checks and private feedback commands |
 

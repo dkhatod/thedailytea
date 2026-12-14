@@ -322,3 +322,13 @@ sabotage:
 .PHONY: mutation-score
 mutation-score:
 	$(or $(wildcard .venv/bin/python),python3) scripts/mutation_probe.py $(MODULE) $(ARGS)
+
+# --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
+# The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
+# line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or
+# log-rule id, `--list`, or `--from-log <path|->` (a saved pytest/gate log; ANSI and OSC-8 colour
+# is stripped first - that colour once produced a false PASS, commit 9e4ea688).
+ARGS ?=
+.PHONY: explain
+explain:
+	uv run python scripts/explain.py $(ARGS)

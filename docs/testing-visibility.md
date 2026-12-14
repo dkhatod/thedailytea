@@ -193,6 +193,16 @@ make verify-static FILES="a.py b.py"          # scoped by hand
 
 `verify-static-delta` runs the same four checks at `BASE` and here, compares failure *signatures* as sets, and fails only on failures this tree **introduces**; pre-existing reds are reported, not fatal. `verify-static-changed` includes untracked and renamed python files, so a new test file cannot slip past. The size gate has no path filter, so it stays repo-wide — `make check-sizes-changed` is the scoped form.
 
+When the red is already saved as a log, read it instead of rerunning it:
+
+```sh
+make explain ARGS="--from-log <saved.log>"   # only the gates that log's lines belong to
+make explain                                              # every gate: what it proves, cost, when
+make explain ARGS=--list                                  # id<TAB>kind, for another tool
+```
+
+The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each cited gate then prints the failure it prevents, the false causes, the smallest honest fix and the command that reproduces it locally.
+
 ## 5. Env-gated tests
 
 ```sh
