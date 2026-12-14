@@ -120,6 +120,29 @@ def test_a_report_with_no_file_attribute_is_read_from_its_classname(tmp_path: Pa
     }
 
 
+def test_a_collection_error_is_a_red_named_by_its_file(tmp_path: Path) -> None:
+    """A module that cannot import is red for the whole tree, and pytest names the *file*.
+
+    Measured at this base: `harness/tests/test_capacity.py` imports `harness.core.capacity`, which
+    the commit that added the test did not add, so `harness/tests` collects nothing at all and
+    pytest writes `<testcase classname="" name="harness.tests.test_capacity"><error/></testcase>`.
+    A ledger that cannot name that is a ledger with a hole where the worst red is.
+    """
+    body = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="0.02">
+    <testcase classname="" name="harness.tests.test_capacity" time="0.000">
+      <error message="ImportError: cannot import name 'capacity'">x</error>
+    </testcase>
+  </testsuite>
+</testsuites>
+"""
+
+    found = reds.discover(a_report(tmp_path, body))
+
+    assert found == {reds.Red(suite="harness/tests", test="test_capacity.py")}
+
+
 def test_a_parametrised_red_is_matched_by_its_function_name(tmp_path: Path) -> None:
     """`test_x[arm-1]` and `test_x[arm-2]` are one row: the cause is the test, not the arm."""
     found = reds.discover(

@@ -181,32 +181,39 @@ def _bare(name: str) -> str:
     return name.split("[", 1)[0]
 
 
-def _suite_of(case: ET.Element) -> str:
-    """The tree a testcase ran in, from `file=` when it says one, else its dotted `classname=`.
+def _red_of(case: ET.Element) -> Red:
+    """The red one testcase names, from whichever of the three shapes pytest wrote.
 
-    pytest here writes `<testcase classname="scripts.tests.test_report" name="…" />` and no `file`
-    attribute at all (measured on this repo's own report), so a reader that insists on `file` puts
-    every red in `"."` and two suites that share a test name collapse into one row.
+    1. `file="scripts/tests/test_x.py"` -- a test that ran; the suite is the file's directory.
+    2. `classname="scripts.tests.test_x"` -- the same, from the dotted name (pytest here writes
+       `classname` and `name` and **no** `file` attribute at all: measured on this repo's report).
+    3. `classname="" name="harness.tests.test_capacity"` -- a module that could not even be
+       imported (`--continue-on-collection-errors`), named by *file*: a whole tree's red, and the
+       one shape a ledger must not have a hole where the worst red is.
     """
-    file = case.get("file") or ""
-    if "/" in file:
-        return str(Path(file).parent.as_posix())
+    name = case.get("name") or "unknown"
     classname = case.get("classname") or ""
-    if "." in classname:
-        return classname.rsplit(".", 1)[0].replace(".", "/")
-    return file or classname or "unknown"
+    file = case.get("file") or ""
+    if classname and "." in classname:
+        return Red(suite=classname.rsplit(".", 1)[0].replace(".", "/"), test=_bare(name))
+    if not classname and "." in name:
+        suite, module = name.rsplit(".", 1)
+        return Red(suite=suite.replace(".", "/"), test=f"{module}.py")
+    if "/" in file:
+        return Red(suite=str(Path(file).parent.as_posix()), test=_bare(name))
+    return Red(suite=file or classname or "unknown", test=_bare(name))
 
 
 def discover(report: Path) -> set[Red]:
-    """The reds in one pytest JUnit report: a `failure` or an `error`, by suite and plain name."""
-    found: set[Red] = set()
+    """The reds in one pytest JUnit report: a `failure`, an `error` or a collection error."""
     # The report is pytest's own output from this tree, never a file from elsewhere: S314's
     # vulnerable-parser warning is about untrusted XML, and this reader is handed our own run.
     tree = ET.parse(report).getroot()  # noqa: S314 - our own run's report, not untrusted input
+    found: set[Red] = set()
     for case in tree.iter("testcase"):
         if not any(case.find(tag) is not None for tag in ("failure", "error")):
             continue
-        found.add(Red(suite=_suite_of(case), test=_bare(case.get("name") or "unknown")))
+        found.add(_red_of(case))
     return found
 
 
@@ -347,6 +354,10 @@ def report_of(suites: Sequence[str] = SUITES) -> Path | None:
             "--no-header",
             "-p",
             "no:randomly",
+            # A module that cannot import is *a red*, not an unreadable run: without this pytest
+            # exits 2 and writes no report at all, so the worst red a tree can carry (a suite that
+            # collects nothing) would be the one this tool cannot see.
+            "--continue-on-collection-errors",
             f"--junitxml={name}",
         ],
         cwd=ROOT,
