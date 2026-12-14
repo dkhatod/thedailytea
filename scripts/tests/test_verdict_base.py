@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -31,6 +30,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
 
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -46,13 +46,8 @@ OTHER = "other.py"
 
 
 def git(root: Path, *args: str) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = proc_run(("git", *args), cwd=root)  # fixed git argv, no shell; git is on PATH
+    assert done.code == 0, done.output
     return done.stdout.strip()
 
 
@@ -345,13 +340,8 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
 
 
 def make_dry(root: Path, *args: str) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ("make", "-n", *args),  # noqa: S607 - make is on PATH
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = proc_run(("make", "-n", *args), cwd=root)  # fixed argv, no shell; make is on PATH
+    assert done.code == 0, done.output
     return done.stdout
 
 
