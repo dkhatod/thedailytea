@@ -156,7 +156,7 @@ ENTRIES: tuple[Entry, ...] = (
         note="the paragraph that teaches the rule cites code; rot the symbol and the "
         "sweep must say so.",
     ),
-    # --- verify-static-changed's four checks (the Makefile owns the list) -----
+    # --- verify-static-changed's five checks (the Makefile owns the list) ---------
     Entry(
         name="verify-static-ruff-check",
         guard="Makefile::SCOPED_STATIC::uv run ruff check",
@@ -207,7 +207,20 @@ ENTRIES: tuple[Entry, ...] = (
         gate="make verify-static-changed",
         expect="over budget",
         note="the whole target end to end: it discovers the changed file, runs all "
-        "four checks and stops at the red one.",
+        "five checks and stops at the red one.",
+    ),
+    Entry(
+        name="doc-headings",
+        guard="Makefile::SCOPED_STATIC::uv run python scripts/check_doc_headings.py",
+        target="docs/extension-seams.md",
+        find="## 2. Reserved now (all cheap)\n",
+        replace="",
+        gate="uv run python scripts/check_doc_headings.py",
+        expect="heading removed with no replacement",
+        note="tonight's incident, in one line: a stale whole-file copy took two sections "
+        "out of harness/README.md (46 lines) and no check noticed. Deleting one heading "
+        "line from a doc that survives must be red. The target is a 103-line doc no lane "
+        "edits, unchanged against origin/main, so the mutation touches nobody's tree.",
     ),
     # --- visibility selectors (harness/bin/tdt_test_visibility/selector.py) ---
     Entry(

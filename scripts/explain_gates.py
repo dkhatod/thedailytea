@@ -151,7 +151,10 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="verify-static-changed",
         kind="make",
-        proves="the ruff/format/pyrefly lane is clean on the python files this branch changed",
+        proves=(
+            "the python files this branch changed are ruff/format/pyrefly clean, and no tracked "
+            "doc lost a heading against the base"
+        ),
         cost="seconds",
         when="a lane's own loop, before it pays for `make verify-fast`",
         sha="f4ed2e39",
@@ -163,8 +166,12 @@ GATES: tuple[Gate, ...] = (
             "FILES= empty falls back to the repo-wide form and blames other lanes",
             "only files inside the repository are listed: an experiment elsewhere is missed",
             "vulture and the size budgets are skipped here (whole-tree facts)",
+            "a doc lost a heading: restore the section, or record the decision with "
+            "`--allow <file>:<heading>` (13 Dec: a stale whole-file copy took 46 lines out of "
+            "harness/README.md)",
         ),
-        fix="pass the files you touched; the bare form derives them from `git diff HEAD`",
+        fix="pass the files you touched; the bare form derives them and runs the doc-heading "
+        "check either way",
         reproduce="make verify-static-changed",
     ),
     Gate(

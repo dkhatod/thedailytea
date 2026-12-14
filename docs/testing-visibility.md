@@ -38,6 +38,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
 | Did my compose change a page? | `uv run python scripts/page_hashes.py --check` — the canonical plan of three cheap nights, hashed per `(day, frame, style)` (baseline: `backend/tests/page_hashes.json`); red names the day and the first path that moved, exit 2 when there is no baseline |
+| Did a doc lose a `##` section since the base? | `uv run python scripts/check_doc_headings.py` — every heading a change removed with no replacement anywhere in that file, with the `--allow '<file>:<heading>'` line that records a decision; a relevel or a move keeps the words and passes, a reword or a deletion fails; `--all` compares the whole corpus, exit 2 when there is no base or no tracked doc |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |

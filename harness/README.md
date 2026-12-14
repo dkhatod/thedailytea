@@ -56,6 +56,14 @@ One line each. Every one produced a wrong answer, not only a delay.
 - **`ruff format <dir>` rewrites files you do not own.** Name the files (or scope by pathspec) —
   a lane reverted two `vitest_*` files it had never touched (13 Dec). Same rule as commits: pathspec,
   never a directory.
+- **A whole-file copy of a doc can delete a section a neighbour just added, and nothing notices.**
+  On 13 Dec a lane committed `harness/README.md` from a worktree written against an older copy: two
+  sections (46 lines, and the exit contracts inside them) were gone, and the only reason they were
+  found is that a second copy existed to diff against. A doc that can lose a section is a doc nobody
+  can trust, so the heading set is now checked: `uv run python scripts/check_doc_headings.py` (inside
+  `make verify-static-changed`, on a docs-only change too) names every heading a change removed with
+  no replacement. A relevel or a move keeps the words and passes; a reword or a deletion has to be
+  recorded with `--allow '<file>:<heading>'`. Edit a doc in place, never by copying a whole old file.
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main
