@@ -130,9 +130,6 @@ STEP_RULES: tuple[StepRule, ...] = (
     # detached worktree it mutates, and its gate is the mutation, not the install.
     StepRule(r"\bmake sabotage\b", "sabotage", "the sabotage target, run from CI in a worktree"),
     StepRule(r"\bmake flake-test\b", "flake-test", "the flake hunt's --selftest, run from CI"),
-    StepRule(
-        r"\bmake instruments\b", "instruments", "the instrument check: every probe must refuse"
-    ),
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),

@@ -39,43 +39,8 @@ commit actually paid for, not a theory about what could go wrong.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-# classify_run() returns this for a CI step that is declared setup, never a gate.
-
-
-@dataclass(frozen=True)
-class Gate:
-    """One thing that can be red: the call it changes, what it proves, how to fix it."""
-
-    id: str
-    kind: str  # "make" | "ci" | "prep"
-    decision: str  # one sentence, imperative: the call a person makes differently
-    proves: str  # one line: what a green run proves
-    cost: str  # one line: roughly how long, warm or cold
-    when: str  # one line: when it runs
-    sha: str  # a real commit of this repository that paid for the gate
-    prevents: str  # the failure that commit paid for
-    causes: tuple[str, ...]  # common false causes: what usually fools you
-    fix: str  # the smallest honest fix
-    reproduce: str  # the exact command that shows the red locally
-    # (code, what it means) only where the rc is overloaded; empty for plain red/green.
-    exits: tuple[tuple[str, str], ...] = ()
-
-
-@dataclass(frozen=True)
-class Retire:
-    """A gate that can only name a decision someone else makes: the owner's delete list.
-
-    Declared here, never deleted here. A blank `decision` is a question nobody has
-    looked at; this is the answer "nothing of its own", with what keeping it costs,
-    so the audit can be green today while the list stays printed until someone acts.
-    """
-
-    id: str  # a gate id `GATES` holds
-    why: str  # why the call belongs to another gate, in one sentence
-    cost: str  # lines + tests + files to keep, measured, and what deletion would break
-
+from explain_gate_audit import AUDIT_GATES  # pyrefly: ignore[missing-import]
+from explain_gate_shape import Gate, Retire  # pyrefly: ignore[missing-import]
 
 # The exit contract of every gate that runs through the observer (run_core.py: child 0 +
 # green verdict -> 0; child 0 + any other verdict -> 2; otherwise the child's own code).
@@ -638,40 +603,6 @@ GATES: tuple[Gate, ...] = (
         reproduce="make flake-test",
     ),
     Gate(
-        id="instruments",
-        kind="make",
-        decision=(
-            "trust a tool's refusal, or hear in 90 seconds that it answers what it cannot measure"
-        ),
-        proves=(
-            "every declared instrument, handed one malformed input, exits non-zero *and* prints the "
-            "refusal it promised — never a table of `—` and never a traceback"
-        ),
-        cost="about 3 s for three probes, all local; it writes a scratch fixture and nothing else",
-        when="nightly's guards job, and by hand after changing an instrument's exit contract",
-        sha="27c2b20dc",
-        prevents=(
-            "`make capacity-report` printed `—` in every `cpu_s` column of a real receipts file and "
-            "exited 0, so a caller could not tell the page from a measurement; a blind reviewer "
-            "spent 75 minutes finding it, and `make instruments` finds it in 90 seconds"
-        ),
-        causes=(
-            "a probe is declared for an instrument you just changed: the phrase it must print is "
-            "the contract, so update both",
-            "the tool refused for the wrong reason (no lake, no venv): that is why each probe "
-            "requires a phrase and not just an exit code",
-            "`make` answers 2 for any failed recipe, so a probe runs the module: a red under "
-            "`make` cannot say *which* refusal it saw",
-        ),
-        fix="make the instrument refuse the input, or move the input out of the declared set",
-        reproduce="make instruments",
-        exits=(
-            ("0", "every declared probe refused its malformed input"),
-            ("1", "an instrument answered an input it cannot measure — the red this exists for"),
-            ("2", "the filter selected no probe: a check that measured nothing is not a green"),
-        ),
-    ),
-    Gate(
         id="ci-e2e",
         kind="ci",
         decision="merge a surface change, or hear about the broken flow from the owner",
@@ -929,7 +860,7 @@ GATES: tuple[Gate, ...] = (
         ),
         reproduce="make test-value",
     ),
-)
+) + AUDIT_GATES
 
 # The shapes that only restate the tool: a decision that opens this way is the gate's own
 # name said again, which is the failure the `decision` field exists to catch. Data, not a

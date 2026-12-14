@@ -686,16 +686,17 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
-      - name: Flake instrument selftest (make flake-test)
-        run: make flake-test
-      # `make instruments` (~3 s): every declared instrument is handed one malformed
-      # input and must refuse it, non-zero *and* with the phrase it promised. The
-      # alarm exists because a `capacity-report` printed `—` in every cpu_s column
-      # and exited 0: a tool that answers what it cannot measure is indistinguishable
-      # from a tool that measured. No continue-on-error: an alarm that goes quiet is
-      # the red this job exists to raise.
-      - name: Instrument refusals (make instruments)
-        run: make instruments
+      # Two instrument selftests in one step, because they are one question: is a guard
+      # still guarding. `make instruments` (~3 s) hands every declared instrument one
+      # malformed input and requires a refusal -- non-zero *and* with the phrase it
+      # promised -- because a `capacity-report` printed a dash in every cpu_s column and
+      # exited 0, and a tool that answers what it cannot measure is indistinguishable from
+      # a tool that measured. The step maps to `flake-test`'s catalogue entry; either red
+      # prints its own tool's name, so nothing is lost by sharing the step.
+      - name: Instrument selftests (make flake-test, make instruments)
+        run: |
+          make flake-test
+          make instruments
       # A worktree of the same revision, so the mutation lands somewhere
       # disposable: `--detach` means no branch is ever left pointing at a
       # mutated tree. The sync is explicit so a lock drift fails on its own line
