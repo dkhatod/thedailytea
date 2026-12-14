@@ -42,7 +42,6 @@ import ast
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -104,15 +103,19 @@ class Survey:
     dotted: dict[str, set[str]] = field(default_factory=dict)
 
 
+# `harness/core` is a package, not a sibling: the root goes on the path first (same rule as
+# scripts/mutation_probe.py). pyrefly owns its own search path in pyproject.
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+
 def tracked_files() -> list[str]:
     """Every file git tracks, repo-relative. The one git call; no network, no history."""
-    out = subprocess.run(
-        ["git", "ls-files", "-z"],  # noqa: S607 - git is on PATH, as everywhere in this repo
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    ran = proc.run(("git", "ls-files", "-z"), cwd=ROOT)
+    if ran.code != 0:
+        raise SystemExit(f"concepts: git ls-files failed ({ran.code}): {ran.stderr.strip()}")
+    out = ran.stdout
     return sorted(one for one in out.split("\0") if one)
 
 

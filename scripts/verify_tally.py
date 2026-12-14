@@ -44,6 +44,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".cache" / "verify-tally"
 
+# `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness
+# is a package: the repo root goes on the path so the one process runner can be imported.
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 #: The trees verify-fast's pytest runs. Keep this equal to the Makefile's list.
 TREES = ("backend/tests", "harness/tests", "scripts/edition_reel/tests")
 
@@ -256,14 +262,8 @@ def changed_paths(rev: str) -> list[str]:
     branch and an agent's uncommitted work are both measured — the question is "what did
     this branch touch", not "what did it commit".
     """
-    result = subprocess.run(  # noqa: S603 - a fixed git command, no shell
-        ["git", "diff", "--name-only", rev],  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
+    result = proc.run(["git", "diff", "--name-only", rev], cwd=ROOT)
+    if result.code != 0:
         raise SystemExit(f"verify-tally: cannot diff against {rev!r}: {result.stderr.strip()}")
     return [line for line in result.stdout.splitlines() if line.endswith(".py")]
 

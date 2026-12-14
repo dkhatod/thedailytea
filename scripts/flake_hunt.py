@@ -60,7 +60,6 @@ import importlib.util
 import os
 import random
 import signal
-import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -78,6 +77,12 @@ BACKEND = REPO_ROOT / "backend"
 # as a script (`sys.path[0]` is then `scripts/`) and imported by its tests, and pyrefly resolves
 # the dotted form from the project root without widening the shared search path in pyproject.
 sys.path.insert(0, str(REPO_ROOT))
+
+# pyrefly cannot see either form: `harness/` is not on its search path (pyproject owns that list).
+from harness.core import (  # noqa: E402 - after REPO_ROOT  # pyrefly: ignore[missing-import]
+    ids,
+    proc,
+)
 
 from scripts.flake_report import (  # noqa: E402 - after REPO_ROOT, which it needs
     EXIT_NO_MEASUREMENT,
@@ -255,17 +260,9 @@ def collect(files: list[str]) -> dict[str, list[str]]:
     """
     found: dict[str, list[str]] = {}
     for one in files:
-        out = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [*PYTEST, one, "--collect-only", "-q", "-p", "no:randomly"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        out = proc.run([*PYTEST, one, "--collect-only", "-q", "-p", "no:randomly"], cwd=REPO_ROOT)
         nodes = [
-            f"{one}::{line.strip().split('::', 1)[1]}"
-            for line in out.stdout.splitlines()
-            if "::" in line
+            f"{one}::{ids.parse(line).address}" for line in out.stdout.splitlines() if "::" in line
         ]
         if not nodes:
             print(f"nothing collected from {one}: {(out.stdout or out.stderr).strip()[-300:]}")
@@ -274,22 +271,18 @@ def collect(files: list[str]) -> dict[str, list[str]]:
     return found
 
 
-def run_pytest(
-    order: list[str], env: dict[str, str], report: Path, timeout: float
-) -> subprocess.CompletedProcess[str]:
+def run_pytest(order: list[str], env: dict[str, str], report: Path, timeout: float) -> proc.Ran:
     """One pytest process over `order`, writing its junit report to `report`.
 
     `timeout` is the whole sweep's budget: the cap is otherwise only checked *between* iterations,
     so a child that never returns would hang the sweep with nothing to show for it. A run that
-    outlives the entire budget is certainly one, so bounding each child by it costs nothing.
+    outlives the entire budget is certainly one, so bounding each child by it costs nothing. A
+    child we had to kill comes back as `proc.TIMEOUT`, never as an exception.
     """
-    return subprocess.run(  # noqa: S603 - fixed argv, no shell
+    return proc.run(
         [*PYTEST, *order, "-q", "--no-header", f"--junitxml={report}"],
         cwd=REPO_ROOT,
         env=env,
-        capture_output=True,
-        text=True,
-        check=False,
         timeout=timeout,
     )
 
@@ -327,10 +320,12 @@ def states_from(report: Path, file: str, nodes: list[str]) -> dict[str, tuple[st
     modules = dotted_modules(file)
     found: dict[str, tuple[str, str]] = {}
     for node in nodes:
-        *klass, name = node.split("::")[1:]
-        classnames = [f"{module}.{'.'.join(klass)}" if klass else module for module in modules]
+        ident = ids.parse(node)
+        classnames = [
+            f"{module}.{'.'.join(ident.classes)}" if ident.classes else module for module in modules
+        ]
         found[node] = next(
-            (cases[(one, name)] for one in classnames if (one, name) in cases),
+            (cases[(one, ident.name)] for one in classnames if (one, ident.name) in cases),
             ("missing", ""),
         )
     return found
@@ -360,9 +355,14 @@ def run_once(
         env = child_env(url, seed=rng.randrange(2**32))
         report = report_path(work, iteration, index)
         started = time.perf_counter()
-        run_pytest(order, env, report, cap_seconds)
+        ran = run_pytest(order, env, report, cap_seconds)
         seconds = time.perf_counter() - started
-        file = nodes[0].split("::", 1)[0]
+        if ran.timed_out:
+            # The whole sweep's budget was spent by one child: certain to be a hang, and worth
+            # no time measurement, so the run reports zero rather than a number it cannot know.
+            stalled = ("timeout", "this run exceeded the sweep's time budget")
+            return Run(dict.fromkeys(nodes, stalled), 0.0, report)
+        file = ids.file_of(nodes[0])
         if not report.is_file():
             silent = ("no-report", "pytest wrote no report: a collection error or a crash")
             return Run(dict.fromkeys(nodes, silent), seconds, report)
@@ -372,34 +372,6 @@ def run_once(
         # collides with the next sweep and eats disk on a laptop.
         if server is not None:
             drop_scratch(server, name)
-
-
-def _guarded(
-    nodes: list[str],
-    iteration: int,
-    index: int,
-    *,
-    work: Path,
-    server: URL | None,
-    template: str | None,
-    seed: int,
-    cap_seconds: float,
-) -> Run:
-    """`run_once`, with a timeout turned into evidence instead of ending the sweep."""
-    try:
-        return run_once(
-            nodes,
-            iteration=iteration,
-            index=index,
-            work=work,
-            server=server,
-            template=template,
-            seed=seed,
-            cap_seconds=cap_seconds,
-        )
-    except subprocess.TimeoutExpired:
-        stalled = ("timeout", "this run exceeded the sweep's time budget")
-        return Run(dict.fromkeys(nodes, stalled), 0.0, report_path(work, iteration, index))
 
 
 def sweep(
@@ -433,8 +405,10 @@ def sweep(
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             outcomes = list(
                 pool.map(
-                    lambda job: _guarded(
-                        *job,
+                    lambda job: run_once(
+                        job[0],
+                        iteration=job[1],
+                        index=job[2],
                         work=work,
                         server=server,
                         template=template,
@@ -445,7 +419,7 @@ def sweep(
                 )
             )
         for (group, _, _), ran in zip(plan, outcomes, strict=True):
-            file = group[0].split("::", 1)[0]
+            file = ids.file_of(group[0])
             seconds[file] = seconds.get(file, 0.0) + ran.seconds
             for node in group:
                 state, why = ran.states[node]

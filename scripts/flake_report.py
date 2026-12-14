@@ -27,6 +27,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from harness.core.ids import file_of  # pyrefly: ignore[missing-import]  # the one node-id parser
+
 EXIT_STABLE, EXIT_UNSTABLE, EXIT_NO_MEASUREMENT = 0, 1, 2
 
 #: A node that never ran (no report, or a timeout) or skipped everywhere is missing evidence.
@@ -45,11 +47,6 @@ class Swept:
     seconds: dict[str, float]
     runs: int
     capped: bool
-
-
-def file_of(node: str) -> str:
-    """The path part of a node id."""
-    return node.split("::", 1)[0]
 
 
 def is_unstable(history: list[tuple[int, str]]) -> bool:

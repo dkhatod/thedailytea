@@ -63,6 +63,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GATE_TIMEOUT_S = 180.0
 
+# `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness
+# is a package: the repo root goes on the path so the one process runner can be imported.
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 # Verdicts a row can carry. The first four are the ones the selftest pins.
 BITE = "BITE"
 INEFFECTIVE = "INEFFECTIVE"
@@ -429,14 +435,8 @@ def _touches(root: Path, entry: Entry) -> bool:
 # --------------------------------------------------------------- the catalogue
 def git_status(root: Path) -> tuple[str, ...]:
     """`git status --porcelain`, as a comparable snapshot."""
-    done = subprocess.run(
-        ("git", "status", "--porcelain"),  # noqa: S607 - git is on PATH
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if done.returncode != 0:
+    done = proc.run(("git", "status", "--porcelain"), cwd=root)
+    if done.code != 0:
         return ("<not a git working tree>",)
     return tuple(done.stdout.splitlines())
 

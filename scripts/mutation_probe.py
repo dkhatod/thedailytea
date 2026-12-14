@@ -50,7 +50,6 @@ import ast
 import hashlib
 import os
 import re
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -58,14 +57,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-# `scripts/` is not on pyrefly's search path (pyproject owns that list); the import resolves at run
-# time because this file always executes from `scripts/`, as the tests do too.
-from mutation_catalogue import Mutation, mutations, subsample  # pyrefly: ignore[missing-import]
-
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "harness" / "bin"
-#: Our own sentinel for a killed subprocess, never a pytest exit code.
-TIMEOUT_EXIT = 124
+
+# `scripts/` is not on pyrefly's search path (pyproject owns that list); the sibling import
+# resolves at run time because this file always executes from `scripts/`, as the tests do too.
+# The repo root is put on the path for the same reason: `harness/core` is a package, not a sibling.
+sys.path.insert(0, str(ROOT))
+
+from harness.core import ids, proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from mutation_catalogue import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    Mutation,
+    mutations,
+    subsample,
+)
+
+#: The one sentinel for a child we killed at its budget (`harness/core/proc.py`); never a pytest
+#: exit code. Named here because the verdicts below are written in terms of it.
+TIMEOUT_EXIT = proc.TIMEOUT
 #: The bar a module is measured against; a score below it is the finding, not a failure to hide.
 TARGET = 0.80
 
@@ -184,7 +193,6 @@ def restore(path: Path, original: str) -> None:
     path.write_bytes(original.encode("utf-8"))
 
 
-FAILED_NODEID = re.compile(r"^(?:FAILED|ERROR)\s+(\S+)", re.M)
 COUNTS = re.compile(r"(\d+) (passed|failed|error|errors)")
 
 
@@ -195,8 +203,8 @@ def verdict(code: int, output: str) -> tuple[str, str]:
     fixture failure prints `ERROR tests/test_x.py - TypeError`, with no nodeid to quote. An
     *interrupted* run (exit 2) or a missing selection measured nothing and is not a kill.
     """
-    spotted = FAILED_NODEID.findall(output)
-    named = [one for one in spotted if "::" in one]
+    spotted = ids.spotted_nodeids(output)
+    named = [one for one in spotted if ids.parse(one).address]
     if code == 1 and (named or spotted):
         return "killed", (named or spotted)[0]
     if code == 0:
@@ -225,19 +233,10 @@ def run_pytest(files: Sequence[str], *, cwd: Path, timeout_s: float) -> tuple[in
         *files,
     ]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    try:
-        done = subprocess.run(  # noqa: S603 - fixed argv, no shell, this module composes every word
-            command,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-            env=env,
-        )
-    except subprocess.TimeoutExpired:
+    ran = proc.run(command, cwd=cwd, env=env, timeout=timeout_s)
+    if ran.timed_out:
         return TIMEOUT_EXIT, "timeout"
-    return done.returncode, f"{done.stdout or ''}{done.stderr or ''}"
+    return ran.code, ran.output
 
 
 def _prove(path: Path, digest: str) -> None:
@@ -356,7 +355,7 @@ def lake_files(conn: object, source_file: str, line: int) -> tuple[str, ...]:
         " WHERE source_file = ? AND (runner IS NULL OR runner = 'pytest')",
         [source_file],
     ).fetchall()
-    files = {str(nodeid).split("::")[0] for nodeid, ranges in rows if line in expand(ranges or [])}
+    files = {ids.file_of(str(nodeid)) for nodeid, ranges in rows if line in expand(ranges or [])}
     return tuple(sorted(files))
 
 
@@ -438,10 +437,10 @@ def _describe(one: Outcome) -> str:
 
 
 def baseline(module: Path, chosen: list[Mutation], select: Any, run: Any) -> str:
-    """Run the tests the mutants will use, unmutated. Non-empty means the score cannot be trusted."""
+    """Run the tests the mutants will use, unmutated. Non-empty means the score cannot be
+    trusted."""
     # `select` is `select_files`, which answers (files, where-the-answer-came-from); taking the
-    # whole tuple put a str beside tuples in the set and raised TypeError mid-run (found by the
-    # core lane, and by my own smoke test, 13 Dec).
+    # whole tuple put a str beside tuples in the set and raised TypeError mid-run.
     files = sorted({name for mutation in chosen for name in select(mutation)[0]})
     if not files:
         return ""
@@ -492,7 +491,8 @@ def _summary(report: Report, module: Path) -> int:
         print(
             f"\n{module}: BASELINE RED -- no score. {report.baseline_failing}\n"
             "        a mutant cannot be 'killed' by a test that was already failing: fix the red\n"
-            "        (or narrow the selection) and run again. Exit 2, because this measured nothing."
+            "        (or narrow the selection) and run again. "
+            "Exit 2, because this measured nothing."
         )
         return 2
     judged = report.judged
@@ -518,8 +518,7 @@ def _summary(report: Report, module: Path) -> int:
     for one in report.outcomes:
         if one.verdict == "invalid":
             print(f"INVALID   {module}:{one.mutation.line}  [{one.mutation.ident}] {one.detail}")
-    # A score exists but nothing was detected: 0% is not a pass, it is "nothing proved".
-    # The red team found `make mutation-score && echo ok` printing ok beside 0 killed / 3 judged.
+    # A score exists but nothing was detected: 0% is not a pass, it is "nothing proved" (red team).
     if judged and not report.killed:
         return 2
     return 0 if judged else 1
@@ -546,13 +545,8 @@ def main(argv: list[str] | None = None) -> int:
 
     status = 0
     for module in modules:
-        dirty = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ["git", "status", "--porcelain", "--", str(module)],  # noqa: S607 - on PATH by design
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
+        tracked = ["git", "status", "--porcelain", "--", str(module)]
+        dirty = proc.run(tracked, cwd=ROOT).stdout.strip()
         if dirty:
             print(
                 f"refused: {module} has uncommitted edits, so a mutant would land on them.\n"
@@ -561,13 +555,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         report = report_module(module, args, ROOT)
         status = max(status, _summary(report, module))
-        after = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ["git", "status", "--porcelain", "--", str(module)],  # noqa: S607 - on PATH by design
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
+        after = proc.run(tracked, cwd=ROOT).stdout.strip()
         print(f"restore: {module} shows no change to git ({sha256(module)[:12]})")
         if after:
             print(f"REFUSED TO FINISH: git still sees {after}")

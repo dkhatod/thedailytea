@@ -7,8 +7,8 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1113 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1227 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2340 either way.
+- **1244 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2357 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1214,7 +1214,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 10 | 16 |
+| `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 11 | 16 |
 | `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template and output columns. | 9 | 11 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 8 | 2 |
@@ -1222,6 +1222,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 7 | 87 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 281 |
+| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 4 | 39 |
+| `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
 | `run_root` | `harness/bin/tdt_test_visibility/common.py::run_root` | — | 4 | 7 |
 | `safe_location` | `harness/bin/tdt_test_visibility/summary.py::safe_location` | Reduce any path that may leave cwd to a bare basename. | 4 | 17 |
 | `write_json` | `harness/bin/tdt_test_visibility/common.py::write_json` | — | 4 | 2 |
@@ -1234,7 +1236,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `compress_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::compress_lines` | Sorted line numbers -> flattened ``[start, end, ...]`` range pairs. | 3 | 16 |
 | `defect-density` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures. | 3 | 42 |
 | `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Total total_ms by source file in the latest run, with share of that run's total. | 3 | 19 |
-| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 3 | 39 |
 | `order-dependent` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates. | 3 | 37 |
 | `parse_list` | `harness/bin/tdt_test_visibility/vitest.py::parse_list` | — | 3 | 36 |
 | `read_json` | `harness/bin/tdt_test_visibility/common.py::read_json` | — | 3 | 2 |
@@ -1243,7 +1244,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `render_for_run` | `harness/bin/tdt_test_visibility/render_markdown.py::render_for_run` | Use the renderer bound to the run's manifest, never a summary claim. | 3 | 11 |
 | `risk-heatmap` | `harness/bin/tdt_test_visibility/reports_sql/risk.py::REPORTS_RISK` | Where to add tests next, per backend/app file: churn x thin coverage x failure history. | 3 | 70 |
 | `route-risk` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures. | 3 | 97 |
-| `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 3 | 39 |
 | `skip-census` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs. | 3 | 30 |
 | `COMPLETE_RUNS` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::COMPLETE_RUNS` | The completeness floor, as the three CTEs that implement it: ``run_sizes`` (results and decided results per run), ``lake_max`` (the largest run) and ``complete_runs`` (``run_id, started_at``). | 2 | 19 |
 | `DiscoveryUnit` | `harness/bin/tdt_test_visibility/vitest.py::DiscoveryUnit` | — | 2 | 12 |

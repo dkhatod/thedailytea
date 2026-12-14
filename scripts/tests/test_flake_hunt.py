@@ -32,7 +32,8 @@ from sqlalchemy.engine import make_url
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import flake_hunt  # noqa: E402  # pyrefly: ignore[missing-import]
+import flake_hunt
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 COUNTER = """\
 import pathlib
@@ -195,18 +196,20 @@ def test_a_failed_run_still_drops_its_database(
     )
     monkeypatch.setattr(flake_hunt, "drop_scratch", lambda srv, name: dropped.append(name))
 
-    def explode(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        raise subprocess.TimeoutExpired(cmd="pytest", timeout=1.0)
+    def stalled(*_args: object, **_kwargs: object) -> proc.Ran:
+        # A child we killed comes back as the sentinel, never as an exception: `proc.run` swallows
+        # TimeoutExpired by contract, and this test used to assert the old raising shape.
+        return proc.Ran(proc.TIMEOUT, "", "", ("pytest",))
 
-    monkeypatch.setattr(flake_hunt, "run_pytest", explode)
+    monkeypatch.setattr(flake_hunt, "run_pytest", stalled)
     nodes = ["x.py::test_one"]
-    with pytest.raises(subprocess.TimeoutExpired):
-        flake_hunt.run_once(
-            nodes, iteration=0, index=0, work=tmp_path, server=server, template="tea_tpl"
-        )
+    run = flake_hunt.run_once(
+        nodes, iteration=0, index=0, work=tmp_path, server=server, template="tea_tpl"
+    )
+    assert run.states[nodes[0]][0] == "timeout", "a killed child is named, not an exception"
     assert created == dropped, "the run created a database it did not drop"
 
-    vanished = subprocess.CompletedProcess(args=["pytest"], returncode=1, stdout="", stderr="")
+    vanished = proc.Ran(1, "", "", ("pytest",))
     monkeypatch.setattr(flake_hunt, "run_pytest", lambda *a, **k: vanished)
     run = flake_hunt.run_once(
         nodes, iteration=1, index=0, work=tmp_path, server=server, template=None
@@ -222,11 +225,11 @@ def test_every_child_is_bounded_by_the_sweep_budget(
     returns hangs the sweep with nothing to show for it."""
     seen: list[float] = []
 
-    def record(_argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+    def record(_argv: list[str], **kwargs: object) -> proc.Ran:
         seen.append(kwargs["timeout"])  # type: ignore[arg-type]
-        return subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
+        return proc.Ran(0, "", "", ())
 
-    monkeypatch.setattr(flake_hunt.subprocess, "run", record)
+    monkeypatch.setattr(flake_hunt.proc, "run", record)
     flake_hunt.run_pytest(["x.py::test_one"], {}, tmp_path / "r.xml", 17.0)
     assert seen == [17.0]
 
