@@ -29,6 +29,7 @@ from pathlib import Path
 import pytest
 
 from harness.core.selftest import (  # pyrefly: ignore[missing-import]
+    MANIFEST,
     ConfigError,
     audit,
     classify_tree,
@@ -36,6 +37,7 @@ from harness.core.selftest import (  # pyrefly: ignore[missing-import]
     grade_answer,
     grade_refusal,
     load_manifest,
+    main,
     render,
 )
 
@@ -352,3 +354,117 @@ def test_every_entry_point_on_disk_is_registered_in_the_manifest() -> None:
     manifest = load_manifest(ROOT / "harness" / "selftest.toml")
     report = audit(manifest, root=ROOT, allow_dirty=True, rows=False)
     assert report.unregistered == (), render(report)
+
+
+# --- three inputs for the registry: a valid file, bad syntax, and a bad shape -----------------
+#
+# LAW-QUEUE §48: a config defect must refuse by name. A traceback out of a *manifest* reads like a
+# broken gate, and the reader debugs the wrong file. Every case below goes through `main`, because
+# `load_manifest` raising is not the promise — the promise is what a person sees when they run it.
+
+BAD_INPUTS = {
+    # syntax: unterminated table array
+    "syntax": '[[instrument\nname = "x"\n',
+    # shape: the section is not a list of tables at all
+    "null-shaped": "instrument = [1, 2]\n",
+    # shape: a row that is a list, not a table — the `null` hole, in TOML's spelling
+    "row-is-a-list": '[[instrument]]\nname = "x"\nvalid = []\ninvalid = []\n',
+    # shape: an empty registry, which would print "0 instruments · all green"
+    "empty": "instrument = []\n",
+    # shape: a row missing the command it runs (the `runs=` a registry row must have)
+    "missing-runs": (
+        '[[instrument]]\nname = "x"\nentry = "harness/probe/main.py"\n'
+        'timeout = 5\ninvoker = "manual: t"\n'
+        'valid = { args = [], expect = "row" }\ninvalid = { args = [], expect = "refuses" }\n'
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(BAD_INPUTS))
+def test_a_bad_manifest_refuses_by_name_and_never_tracebacks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    path = _manifest(tmp_path, BAD_INPUTS[case])
+    code = main(["--manifest", str(path), "--root", str(tmp_path), "--allow-dirty"])
+    assert code == 1, f"{case}: exit {code}, not a named config refusal"
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.out + captured.err, f"{case}: traceback, not a refusal"
+    assert "CONFIG" in captured.err, f"{case}: no CONFIG line: {captured.err!r}"
+
+
+def test_the_valid_manifest_in_this_checkout_loads_and_names_its_instruments() -> None:
+    manifest = load_manifest(ROOT / "harness" / "selftest.toml")
+    assert {r.name for r in manifest.rows} >= {"capacity-report", "reviews", "facts", "life"}
+    assert all(r.valid.args is not None and r.invalid.expect == "refuses" for r in manifest.rows)
+
+
+# --- the widening: a gate `scripts/` holds is either registered or named as unregistered --------
+
+
+def _with_script(root: Path, recipe: str, name: str = "gate") -> Path:
+    """A sandbox with `scripts/<name>.py` and a Makefile carrying `recipe` (tab-led or a comment)."""
+    (root / "scripts").mkdir(exist_ok=True)
+    (root / "scripts" / f"{name}.py").write_text(
+        'import argparse\n\nif __name__ == "__main__":\n    pass\n', encoding="utf-8"
+    )
+    (root / "Makefile").write_text(recipe, encoding="utf-8")
+    return root
+
+
+def test_a_script_a_recipe_runs_is_a_command_the_scan_sees(tmp_path: Path) -> None:
+    """The blind review's finding: four gates landed in `scripts/` and `harness/*/*.py` saw none."""
+    root = _sandbox(tmp_path)
+    _with_script(root, "gate:\n\tuv run python scripts/gate.py\n")
+    assert "scripts/gate.py" in discover_entry_points(root), discover_entry_points(root)
+
+
+def test_a_script_only_a_comment_names_is_not_a_command(tmp_path: Path) -> None:
+    """`scripts/validate_catalog.py` is named on a tab-indented recipe *comment* and never existed."""
+    root = _sandbox(tmp_path)
+    _with_script(root, "gate:\n\t# the validators (scripts/gate.py) never landed\n\t@true\n")
+    assert "scripts/gate.py" not in discover_entry_points(root), discover_entry_points(root)
+
+
+def test_a_script_no_recipe_runs_is_a_step_not_a_command(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path)
+    _with_script(root, "gate:\n\t@true\n")
+    assert "scripts/gate.py" not in discover_entry_points(root), discover_entry_points(root)
+
+
+def test_a_row_for_a_script_that_is_not_on_the_tree_is_a_phantom_red(tmp_path: Path) -> None:
+    """The `who` regression: a registry row for `scripts/who.py` and `make who`, neither existing."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root).replace(
+        'entry = "harness/probe/main.py"', 'entry = "scripts/who.py"'
+    ).replace(f'command = "{root / "harness" / "probe" / "main.py"}"', 'command = "make who"')
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    page = render(report)
+    assert report.exit_code() == 1, page
+    assert "PHANTOM" in page and "scripts/who.py" in page, page
+    assert "make who" in page and "unlanded" in page, page
+
+
+def test_an_unlanded_name_that_is_on_the_tree_is_a_phantom_red(tmp_path: Path) -> None:
+    """The other direction: `reds` and `harness-docs` printed NOT ON THIS TREE while both were."""
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root) + '\n[[unlanded]]\nname = "main"\nwhere = "not on any branch"\n'
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    page = render(report)
+    assert "PHANTOM" in page, page
+    assert "IS on this tree" in page, page
+
+
+def test_an_exclusion_that_matches_nothing_is_a_phantom_red(tmp_path: Path) -> None:
+    root = _sandbox(tmp_path, "probe.sh:")
+    body = _body(root) + '\n[[excluded]]\nglob = "scripts/gone_*.py"\nwhy = "a family"\n'
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    assert "matches no entry point" in render(report), render(report)
+
+
+# --- the real tree: the registry describes instruments that exist -----------------------------
+
+
+def test_no_phantom_on_this_tree() -> None:
+    """The page's claim in one assertion: every instrument row names a file and a target that run."""
+    report = audit(load_manifest(MANIFEST), root=ROOT, allow_dirty=True, rows=False)
+    assert report.phantom == (), render(report)
