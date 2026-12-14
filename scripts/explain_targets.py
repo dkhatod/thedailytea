@@ -400,6 +400,11 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="land-gate",
+        does="re-runs the static gate at a merge sha and records the lake row `make life` counts",
+        because="exit 1 is an already-merged landing's health, not a call on the tree you hold",
+    ),
+    NonGate(
         target="mem-map",
         does="measures per-file peak MB, or prints the lake's ranking with `ARGS=--report`",
         because=(

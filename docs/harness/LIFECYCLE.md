@@ -1,5 +1,11 @@
 # Lifecycles: how long work takes, and whether what landed stayed green
 
+**TL;DR:** `make life` derives four event types from records that already exist and prints one page
+— lead time, change-failure, wip age — where a missing end is `NOT MEASURED`, never `0`, and a
+derived row is labelled `backfilled` and kept out of every total. A run covers a landing only while
+its sha is reachable, so `make land-gate ARGS="--sha <merge>"` is how `covered_by_gate` rises. Both
+are declared non-gates in `make explain`; the life tests are three files, one per behaviour.
+
 `make life` prints one page over `<shared checkout>/.cache/tdt-visibility/events.jsonl`. It exists
 because the other instruments answer different questions: `make reds` says *what is broken*,
 `make scorecard` says *what the harness costs and whether anyone uses it*, and the work logs say
@@ -122,7 +128,8 @@ introduces a size failure in `scripts/explain_targets.py`; it is reported red an
 make life                      # derive, append what is new, print the page and its cut
 make life ARGS=--json          # the same facts as one object, for a trend line
 make life ARGS=--no-append     # render what the file already holds, write nothing
-uv run pytest harness/tests/test_life.py -q    # 28 tests: the rules, and the four row types
+uv run pytest harness/tests/test_life.py harness/tests/test_life_page.py \
+                harness/tests/test_life_coverage.py -q   # 28 tests, one file per behaviour
 ```
 
 Exit 0 means the page was produced; **2 means it measured nothing** (no log, or no lake and no git
@@ -133,9 +140,10 @@ lost.
 ## Giving a landing coverage that lasts
 
 ```
-uv run python scripts/land_gate.py --sha 965ad0f4d     # base defaults to the landing's parent
-uv run python scripts/land_gate.py --sha 965ad0f4d --base 1084f1eaa --json
-uv run python scripts/land_gate.py --sha 965ad0f4d --keep     # leave the checkout to re-read
+make land-gate ARGS="--sha 965ad0f4d"                  # base defaults to the landing's parent
+make land-gate ARGS="--sha 965ad0f4d --base 1084f1eaa --json"
+make land-gate ARGS="--sha 965ad0f4d --keep"           # leave the checkout to re-read
+uv run python scripts/land_gate.py --sha 965ad0f4d     # the same, without make
 ```
 
 It opens a detached worktree at the merge commit and runs that tree's own integration gate there --
@@ -146,8 +154,18 @@ wrong tree: refusing is a red row, and a red row is honest. A landing whose tree
 whose gate is red, is reported that way and stays red -- a size budget is never re-recorded to turn
 the row green.
 
-`scripts/land_gate.py` exits 0 when every gate is green, 1 when one is red (and names which), 2
-when the sha cannot be gated at all. A run that measured nothing — a mistyped script name, an
-empty worktree — lands as red, which is the point: the only unacceptable answer is green. The
-checkout is removed after the run (a fresh one costs ~2 s from the wheel cache); `--keep` re-reads
-it, and six kept checkouts are ~4.5 GB.
+`make land-gate` exits 0 when every gate is green, 1 when one is red (and names which), 2 when
+the sha cannot be gated at all. A run that measured nothing — a mistyped script name, an empty
+worktree — lands as red, which is the point: the only unacceptable answer is green. The checkout is
+removed after the run (a fresh one costs ~2 s from the wheel cache); `--keep` re-reads it, and six
+kept checkouts are ~4.5 GB.
+
+It is a declared **non-gate** in `make explain`, one step removed for the same reason `make life`
+is: a red here names an already-merged landing's health, never a call on the tree you are holding,
+and the answer a caller acts on is the row it records rather than the exit code.
+
+The life tests are three files because they own three behaviours — the deriver
+(`test_life.py`), the page it feeds (`test_life_page.py`) and the coverage the lake answers
+(`test_life_coverage.py`) — and the fixtures they share (`harness/tests/lifefix.py`) go through
+the real `life_derive.row` and `life.page`, so a fixture cannot drift from the row contract it
+stands in for.

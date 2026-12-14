@@ -576,6 +576,19 @@ reds:
 life:
 	@uv run python scripts/life.py $(ARGS)
 
+# ARGS=--sha <merge> [--base <ref>] [--keep] [--json]. Re-runs the integration gate *at* a
+# landing's merge sha, in a scratch checkout it removes afterwards, and records the run in the
+# lake with stage `land-gate` -- which is how `make life`'s `covered_by_gate` counter goes up on a
+# sha that survives a prune. A sha no ref reaches is refused (exit 2) rather than gated: that
+# refusal is the whole point, because a run on a dangling object covers every landing under it
+# until `git gc` deletes the object and the coverage together.
+# Exit 0 every gate green · 1 a gate red (named) · 2 the sha cannot be gated, so nothing was
+# measured and nothing was recorded. Not in `make explain`'s gate catalogue: it judges a tree that
+# is already merged, so a red names the past landing's health and never a call on yours.
+.PHONY: land-gate
+land-gate:
+	@uv run python scripts/land_gate.py $(ARGS)
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or
