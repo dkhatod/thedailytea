@@ -83,6 +83,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   Never weaken assertions, widen ignores or move baselines to hide a failure.
 - Test visibility: [docs/testing-visibility.md](docs/testing-visibility.md) — query the lake
   (`observe report|sql|digest|brief|affected`) before rerunning suites.
+- Before editing a file in a shared checkout, claim it: `make lanes CLAIM="a.py b.py" LANE=<name>`
+  (≤5 files, no directories, advisory and expiring) and release with `ARGS=--release`. The ledger is
+  shared by every worktree of the clone, because the loss this prevents happened *between* trees.
 - Report friction as you hit it, not in your final message: `make friction OBS='obstacle → cost →
   smallest fix'`. One line, no path to remember. No sensitive data. Agents file only; never read
   or search the inbox.
