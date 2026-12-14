@@ -229,7 +229,12 @@ them a judgement:
    test exists), at least one **owner test executed at this sha** appears in the lake. "Owner test"
    is `verify_tally.owners_of` — the import-name and file-stem mapping the tally's `--changed`
    selection already uses, one partition, never a second. A module with **no** owner test is named
-   as a gap too: nothing could produce that evidence.
+   too, with the remedy (`write a test that names it`) — and it is **UNKNOWN**, not `NOT SAFE`:
+   nothing could produce that evidence, and absence is unmeasurable, never unsafe (ADR-0194). The
+   same goes for a module no recorded run measured: on a fresh branch every owner test reads
+   `0 of N executed` because the lake holds no run for this content, and that is a gap in the
+   *measurement*, answered by `make test-visible`. `NOT SAFE` from this clause requires a run that
+   measured the module's content and skipped its owner tests — evidence, not absence.
 2. **No introduced failure.** A failing nodeid is this change's only if the base's recorded results
    do not contain it — the differential rule `static_delta` applies to lint, at test-name level.
 3. **Escalation is data.** `scripts/escalation_paths.json` (a review artefact beside
@@ -238,10 +243,12 @@ them a judgement:
    `escalated: <path> — run verify-fast` and exits 2 rather than pretending coverage is enough.
 4. **Missing evidence is named, never averaged.** One line per module,
    `<module>  0 of N owner test(s) executed  ->  make test-visible`, capped at twelve with the rest
-   counted. A gate whose failure is a paragraph is a gate people route around.
+   counted; a line that cannot block says `not a block` under it, so absence cannot be skimmed as a
+   fault. A gate whose failure is a paragraph is a gate people route around.
 
-Exit codes: **0** evidence complete, **1** a named gap or an introduced red, **2** unmeasurable (no
-lake, no run at a qualifying sha, a red with no base run, or an escalated path), **3** usage — its
+Exit codes: **0** evidence complete, **1** a gap a recorded run left or an introduced red, **2**
+unmeasurable (no lake, no run at a qualifying sha, no run recorded for a touched module, a red with
+no base run, or an escalated path), **3** usage — its
 own code, because `make` returns 2 for any failed recipe and a mistyped flag must never read as
 "could not measure". **The join key is the blob, not the sha** (ADR-0192): a run's evidence applies to a
 module when the blob id it measured equals HEAD's blob id for that module's file (`git cat-file`), one module
@@ -252,31 +259,52 @@ the table, so it proves nothing and the block says so.
 
 It runs no suite: it runs the two cheap gates (`static_delta` and `check_sizes --changed`, about five
 seconds) and the ownership pass (0.08 s for seven modules; 2 s for this branch's 220), reads what the
-lake already recorded at this sha, and decides. `make verdict ARGS="--base origin/main"` (the default),
-`ARGS=--json` for a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
+lake already recorded at this sha, and decides. **A change with zero modules is answered, not
+refused:** when no changed file is `.py`/`.svelte`/`.ts` (docs, config, images — the most frequent
+change class here), clause 1 has no subject, so the lake question is vacuous rather than unanswered
+and the answer is `SAFE` with `0 modules touched (docs/config only)` in the block. `make verdict
+ARGS="--base <integration-ref>"` — the default is `origin/main`, which is the wrong base for a
+branch cut from another lane; `ARGS=--json` for a machine, `ARGS=--slow` to add the mutation
+(`sabotage`) guard set — about 40 s, and it quotes
 sabotage's own closing line (`16/16 guards bit (16 BITE, 1 UNCOVERED)`, 14 Dec), because a total
 with an uncovered guard is not a fully proved set.
 
-The first line is one of three, and the third exists so the other two cannot lie:
+The first line is one of four, and the fourth exists so the other three cannot lie:
 
     VERDICT: SAFE TO MERGE
+    VERDICT: SAFE TO MERGE  (nothing in scope to check: check-sizes, verify-fast measured nothing)
     VERDICT: NOT SAFE: ruff F401 in scripts/probe.py
     VERDICT: UNKNOWN: no verify-fast run in the lake at 9152c466
 
 UNKNOWN is reachable by design and is never a variant of SAFE: a required gate with no evidence,
-a gate that ran vacuous ("nothing changed, so nothing was checked"), a suite run that covered none
-of the test files reaching this change, a changed file outside every scope, a red with no run at
-the base to attribute it, and a gate whose output the readers could not parse all say UNKNOWN. An
-introduced failure outranks all of them. Under the verdict: what ran with its command and exit,
-what did not run (every catalogue gate, named with its command), what was already red at base
-(attributed, not blocking), what sits outside every scope, and the named debt.
+a suite run that covered none of the test files reaching this change, a changed file outside every
+scope, a red with no run at the base to attribute it, a module no recorded run measured (absence,
+not a fault — ADR-0194), and a gate whose output the readers could not parse all say UNKNOWN. An
+introduced failure outranks all of them. **A gate that ran vacuous is reported, not answered:** "green
+(vacuous: nothing changed, so nothing was checked)" means there was nothing in its scope, so it
+inherits the answer the rest produced and appears in `WHAT RAN` and, for a SAFE, on the first line —
+it may not manufacture a block, because a documentation-only change would then be unpassable by
+construction (5 of main's 20 newest revisions, ADR-0194). Under the verdict: what ran with its
+command and exit, what did not run (every catalogue gate, named with its command), what was already
+red at base (attributed, not blocking), what sits outside every scope, and the named debt.
 
 Coverage is measured, not assumed: a run counts as suite evidence only if it executed a test file
 `verify_tally` names for the fast gate, and the bar is the test files that reach this change —
 with the suite-wide fraction printed beside it, so a green that is about 2 of 611 files says so.
-Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN, 3 usage. `make` itself exits 2 for any failed recipe, so a
-caller that reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py`
+Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN, 3 usage. **`make` returns 2 for any failed recipe**, so `$?`
+cannot tell NOT SAFE (1) from UNKNOWN (2): the target prints the tool's own code on its last line,
+`verdict: exit 2 — 0 = SAFE; 1 = NOT SAFE; ...`, to stderr so `ARGS=--json` stays parseable — the
+same rule `make mttc` follows. A caller that needs the code as a code runs `scripts/verdict.py`
 directly.
+
+**Measured on merged history, before and after the fixes.** S2b transplanted the gate into the 20
+newest revisions `origin/main` had already accepted: 13 of 20 blocked, **0 reached `SAFE`**, and 3 of
+the blocks were absence answered as a block. Re-run on the same 20 with the fixed gate
+(ADRs [0192](adr/0192-evidence-qualifies-by-content-not-by-sha.md) and
+[0194](adr/0194-absence-is-unknown-and-vacuity-is-not-a-block.md), table and commands in the ADR):
+**10 blocked, 5 `SAFE`, 5 `UNKNOWN`, 0 false alarms among the 10 clean changes.** The two blocks that
+remain among non-artefact rows are the gate being right: both trees were red by their own recorded
+size budgets. The gate is still **advisory** until the owner promotes it on a larger n.
 
 **`verify-fast` is advisory for a change, and nothing was deleted.** The suite is not less run: CI
 (`verify.yml`) still runs the observed backend cut on every push, the nightly job runs

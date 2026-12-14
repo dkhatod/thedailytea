@@ -11,7 +11,6 @@ reads as clean (commit 9e4ea688).
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -22,7 +21,12 @@ sys.path.insert(0, str(SCRIPTS))
 
 import verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_lake as join  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources as sources  # noqa: E402  # pyrefly: ignore[missing-import]
+
+# `harness/bin` is appended, never inserted: `harness/` is a namespace package and
+# `harness/bin/harness.py` would shadow it for `verdict`'s own `harness.core` import.
+sys.path.append(str(SCRIPTS.parent / "harness" / "bin"))
 from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Basis,
     Found,
@@ -89,27 +93,63 @@ def test_a_gate_that_did_not_run_is_unknown_not_safe() -> None:
     assert "no run at 9152c466" in said.reason
 
 
-def test_a_gate_that_ran_vacuous_is_unknown_not_safe() -> None:
-    """Rule 2: "green (vacuous: nothing changed)" is a green that measured nothing."""
+def test_a_gate_that_ran_vacuous_does_not_manufacture_a_block() -> None:
+    """Vacuity is reported, never a verdict of its own (ADR-0194).
+
+    A documentation-only change has no file the size gate measures, so the gate answers
+    "green (vacuous: nothing changed, so nothing was checked)". The old clause read that as
+    UNKNOWN *before* the lake clause, so SAFE was unreachable for every documentation-only
+    change -- by clause order, and measured on 5 of main's 20 newest revisions (S2b, B2).
+    It inherits the surrounding answer instead, and says so on the first line.
+    """
+    basis = a_basis(
+        ran=(
+            Ran("verify-static", STATIC, 0, "0 introduced"),
+            Ran(
+                "check-sizes",
+                SIZES,
+                0,
+                "green (vacuous: nothing changed, so nothing was checked)",
+                vacuous=True,
+            ),
+            Ran("verify-fast", TESTS, 0, f"covered {SUITE}/{SUITE}"),
+        )
+    )
+
+    said = answer.decide(basis)
+    drawn = answer.render(said, basis)
+
+    assert said.state == "SAFE", said.reason
+    assert "nothing in scope to check" in said.line(), said.line()
+    assert "VACUOUS" in drawn, "the measurement is still reported in the block"
+
+
+def test_vacuity_does_not_soften_a_missing_gate() -> None:
+    """Inheriting the answer is not absorbing it: a missing gate still says UNKNOWN."""
     said = answer.decide(
         a_basis(
             ran=(
                 Ran("verify-static", STATIC, 0, "0 introduced"),
-                Ran(
-                    "check-sizes",
-                    SIZES,
-                    0,
-                    "green (vacuous: nothing changed, so nothing was checked)",
-                    vacuous=True,
-                ),
-                Ran("verify-fast", TESTS, 0, f"covered {SUITE}/{SUITE}"),
-            )
+                Ran("check-sizes", SIZES, 0, "green (vacuous: nothing changed)", vacuous=True),
+            ),
+            missing=(Missing("verify-fast", "make test-visible", "no run at 9152c466"),),
         )
     )
 
-    assert said.state == "UNKNOWN"
-    assert "vacuous" in said.reason
-    assert "check-sizes" in said.reason
+    assert said.state == "UNKNOWN", said.reason
+    assert "verify-fast" in said.reason
+
+
+def test_vacuity_does_not_soften_an_introduced_failure() -> None:
+    """A red is an answer and vacuity is the lack of one: the red decides."""
+    said = answer.decide(
+        a_basis(
+            ran=(Ran("check-sizes", SIZES, 0, "green (vacuous: nothing changed)", vacuous=True),),
+            introduced=(Red("scripts/probe.py", "ruff F401"),),
+        )
+    )
+
+    assert said.state == "NOT SAFE", said.reason
 
 
 def test_a_partial_run_is_judged_by_the_files_that_reach_the_change() -> None:
@@ -131,7 +171,11 @@ def test_a_partial_run_is_judged_by_the_files_that_reach_the_change() -> None:
     with_gaps = answer.decide(
         a_basis(
             ran=(Ran("verify-static", STATIC, 0, "0 introduced"), partial),
-            gaps=(answer.Gap("backend/app/services/layouts.py", ("a.py", "b.py"), ()),),
+            gaps=(
+                answer.Gap(
+                    "backend/app/services/layouts.py", ("a.py", "b.py"), (), run_recorded=True
+                ),
+            ),
         )
     )
 
@@ -454,6 +498,7 @@ def test_a_module_whose_owner_tests_did_not_run_is_not_safe_and_names_the_remedy
                     "backend/app/services/layouts.py",
                     ("backend/tests/test_layouts.py", "backend/tests/test_editions.py"),
                     ("backend/tests/test_layouts.py",),
+                    run_recorded=True,
                 ),
             )
         )
@@ -462,18 +507,100 @@ def test_a_module_whose_owner_tests_did_not_run_is_not_safe_and_names_the_remedy
     assert said.state == "NOT SAFE", said.reason
     assert "backend/app/services/layouts.py" in said.reason
     assert "1 of 2" in said.reason, "the count of executed owner tests is the evidence"
-    shown = answer.render(said, a_basis(gaps=(answer.Gap("m.py", ("a.py",), ()),)))
+    shown = answer.render(
+        said, a_basis(gaps=(answer.Gap("m.py", ("a.py",), (), run_recorded=True),))
+    )
     assert "NO EVIDENCE FOR" in shown, "the line a lane acts on must be in the output"
     assert "m.py  0 of 1 owner test(s) executed  ->  make test-visible" in shown
 
 
-def test_a_module_no_test_names_is_a_gap_not_a_pass() -> None:
-    """A module with zero owner tests has nothing that *could* execute: the worst shape."""
-    said = answer.decide(a_basis(gaps=(answer.Gap("backend/app/fetch/new_source.py", (), ()),)))
+def test_a_module_no_run_recorded_is_unknown_not_not_safe() -> None:
+    """Absence of evidence is unmeasurable, never unsafe (ADR-0194).
 
-    assert said.state == "NOT SAFE", said.reason
+    The shape S2b measured on 3 of main's 20 newest revisions: a fresh tree whose lake holds
+    no run for this content, so every owner test reports `0 of N executed`. Nothing ran and
+    failed; nothing ran at all. The old clause order answered NOT SAFE from that absence --
+    evidence that was never recorded -- which is the block the ADR removes.
+    """
+    said = answer.decide(
+        a_basis(
+            ran=(Ran("verify-static", STATIC, 0, "0 introduced"),),
+            gaps=(
+                answer.Gap(
+                    "backend/app/services/layouts.py",
+                    ("backend/tests/test_layouts.py",),
+                    (),
+                    run_recorded=False,
+                ),
+            ),
+            missing=(
+                Missing(
+                    "verify-fast",
+                    "make test-visible",
+                    "no run in the lake measured content equal to 9152c466 for any changed file",
+                ),
+            ),
+        )
+    )
+
+    assert said.state == "UNKNOWN", said.reason
+    assert "verify-fast" in said.reason, "the gate-level remedy is the one a lane can run"
+    drawn = answer.render(
+        said,
+        a_basis(
+            gaps=(
+                answer.Gap(
+                    "backend/app/services/layouts.py",
+                    ("backend/tests/test_layouts.py",),
+                    (),
+                    run_recorded=False,
+                ),
+            ),
+            missing=(Missing("verify-fast", "make test-visible", "no run"),),
+        ),
+    )
+    assert "backend/app/services/layouts.py" in drawn
+    assert "make test-visible" in drawn
+    assert "not a block" in drawn, "the block says which of its findings may not block"
+
+
+def test_a_module_no_test_names_is_unmeasured_not_a_block() -> None:
+    """A naming gap is unmeasurable by this gate: it names the module and the remedy."""
+    gap = answer.Gap("backend/app/fetch/new_source.py", (), (), run_recorded=False)
+
+    said = answer.decide(a_basis(gaps=(gap,)))
+    drawn = answer.render(said, a_basis(gaps=(gap,)))
+
+    assert said.state == "UNKNOWN", said.reason
     assert "backend/app/fetch/new_source.py" in said.reason
     assert "no test names it" in said.reason
+    assert "write a test that names it" in drawn, "a gap whose remedy is unnamed is a wall"
+
+
+def test_a_naming_gap_with_a_recorded_run_is_unmeasured_too() -> None:
+    """A run measured this module's content and no test names it: still no evidence of a fault."""
+    said = answer.decide(
+        a_basis(gaps=(answer.Gap("backend/app/fetch/new_source.py", (), (), run_recorded=True),))
+    )
+
+    assert said.state == "UNKNOWN", said.reason
+    assert "nothing could run" in said.reason
+
+
+def test_an_unrecorded_gap_cannot_soften_a_recorded_one() -> None:
+    """A red is an answer and absence is not: the recorded gap carries the NOT SAFE."""
+    said = answer.decide(
+        a_basis(
+            gaps=(
+                answer.Gap("backend/app/aaa.py", ("backend/tests/test_aaa.py",), (), False),
+                answer.Gap("backend/app/zzz.py", ("backend/tests/test_zzz.py",), (), True),
+            )
+        )
+    )
+
+    assert said.state == "NOT SAFE", said.reason
+    assert "backend/app/zzz.py" in said.reason, "the recorded gap is the one that blocks"
+    assert "aaa.py" not in said.reason
 
 
 def test_an_escalated_path_is_unknown_and_names_verify_fast() -> None:
@@ -500,9 +627,9 @@ def test_an_introduced_red_outranks_an_escalation() -> None:
 
 def test_a_base_run_is_only_needed_to_attribute_a_red() -> None:
     """A tree with no red at HEAD has introduced nothing: demanding a base run would be noise."""
-    assert verdict.needs_base(sources.TallyRead()) is False
+    assert join.needs_base(sources.TallyRead()) is False
     red = Red("backend/tests/test_x.py::test_it", "new test red")
-    assert verdict.needs_base(sources.TallyRead(unattributed=(red,))) is True
+    assert join.needs_base(sources.TallyRead(unattributed=(red,))) is True
 
 
 def test_a_usage_error_exits_three_so_it_cannot_be_read_as_unmeasurable() -> None:
@@ -545,146 +672,3 @@ def test_the_catalogue_carries_the_verdict_decision_and_all_four_exit_codes() ->
     assert {code for code, _why in entry.exits} == {"0", "1", "2", "3"}, (
         "usage must not be readable as unmeasurable"
     )
-
-
-# --- the join: content, not sha (ADR-0192) ---------------------------------------------
-# These run real git against a real repository, because the claim is about blob ids and a
-# fake git would only test the fake. The falsifier is the pair: a run ten commits behind must
-# still be named for the module that stood still, and must still be refused for the module
-# that moved. Both directions use the same repository and the same run.
-
-
-def _git(repo: Path, *args: str) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return done.stdout.strip()
-
-
-def a_branch(tmp_path: Path, *, commits: int = 10) -> tuple[Path, str]:
-    """A repository where `app.py` stood still for `commits` commits and `notes.md` moved.
-
-    Returns the repo and the sha the run was made at; HEAD is the tip, `commits` later.
-    """
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    for line in (
-        ("init", "-q", "-b", "main"),
-        ("config", "user.email", "lane@example.com"),
-        ("config", "user.name", "lane"),
-    ):
-        _git(repo, *line)
-    (repo / "app.py").write_text("VALUE = 1\n")
-    (repo / "other.py").write_text("OTHER = 1\n")
-    (repo / "notes.md").write_text("start\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "the change the run measured")
-    measured = _git(repo, "rev-parse", "HEAD")
-    for index in range(commits):
-        (repo / "notes.md").write_text(f"start\n{index}\n")
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "-m", f"doc {index}")
-    return repo, measured
-
-
-def blobs(repo: Path, sha: str, paths: tuple[str, ...]) -> dict[str, str | None]:
-    """`path -> blob id` at one sha, through the same call the gate makes."""
-    found = verdict.blob_ids([(sha, path) for path in paths], root=repo)
-    return {path: found[(sha, path)] for path in paths}
-
-
-def test_a_run_ten_commits_back_still_proves_the_module_that_stood_still(tmp_path: Path) -> None:
-    """Evidence joins by content: ten commits later `app.py` is the same file, so it counts."""
-    repo, measured = a_branch(tmp_path)
-    head = _git(repo, "rev-parse", "HEAD")
-    changed = ("app.py",)
-    run = sources.RunRows("r1", measured, False, files=("tests/test_app.py",))
-
-    proved = verdict.measured_paths(
-        run, blobs(repo, head, changed), blobs(repo, measured, changed), changed
-    )
-
-    owners = {"app.py": ("tests/test_app.py",)}
-    assert proved == frozenset({"app.py"}), (
-        "the sha moved ten times; the blob did not, and the blob is the identity"
-    )
-    assert verdict.gaps_for(owners, verdict.evidence_by_module(owners, [run], {"r1": proved})) == ()
-
-
-def test_one_module_that_moved_after_the_run_is_refused_and_the_other_is_kept(
-    tmp_path: Path,
-) -> None:
-    """One stale blob must not discard the evidence for everything else -- nor count for itself."""
-    repo, measured = a_branch(tmp_path)
-    (repo / "other.py").write_text("OTHER = 2\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "a later edit to one module")
-    head = _git(repo, "rev-parse", "HEAD")
-    changed = ("app.py", "other.py")
-    run = sources.RunRows("r1", measured, False, files=("tests/test_app.py", "tests/test_other.py"))
-
-    proved = verdict.measured_paths(
-        run, blobs(repo, head, changed), blobs(repo, measured, changed), changed
-    )
-    owners = {"app.py": ("tests/test_app.py",), "other.py": ("tests/test_other.py",)}
-    gaps = verdict.gaps_for(owners, verdict.evidence_by_module(owners, [run], {"r1": proved}))
-
-    assert proved == frozenset({"app.py"})
-    assert gaps == (answer.Gap("other.py", ("tests/test_other.py",), ()),)
-
-
-def test_a_dirty_run_proves_the_content_it_recorded(tmp_path: Path) -> None:
-    """A run over an uncommitted tree measured *that* content; its blob set is the identity."""
-    repo, measured = a_branch(tmp_path)
-    (repo / "app.py").write_text("VALUE = 2\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "the edit the run measured but never committed")
-    head = _git(repo, "rev-parse", "HEAD")
-    changed = ("app.py",)
-    at_measured = blobs(repo, measured, changed)
-    at_head = blobs(repo, head, changed)
-    assert at_measured != at_head, "the premise: the commit and the tip disagree about app.py"
-
-    honest = sources.RunRows("r1", measured, True, ("tests/test_app.py",), (), dict(at_head))
-    stale = sources.RunRows("r2", measured, True, ("tests/test_app.py",), (), dict(at_measured))
-
-    assert verdict.measured_paths(honest, at_head, at_measured, changed) == frozenset({"app.py"}), (
-        "the worktree held exactly the content the tip holds, so the run did measure it"
-    )
-    assert verdict.measured_paths(stale, at_head, at_measured, changed) == frozenset(), (
-        "a recorded overlay that differs from the tip is a different file, however equal the sha"
-    )
-
-
-def test_a_dirty_run_that_recorded_no_content_proves_nothing(tmp_path: Path) -> None:
-    """A row from before the blob set existed is `unknown`, never a guess -- both ways."""
-    repo, measured = a_branch(tmp_path)
-    head = _git(repo, "rev-parse", "HEAD")
-    changed = ("app.py",)
-    at_measured = blobs(repo, measured, changed)
-    at_head = blobs(repo, head, changed)
-    legacy = sources.RunRows("r1", measured, True, ("tests/test_app.py",), (), None)
-
-    assert verdict.measured_paths(legacy, at_head, at_measured, changed) == frozenset(), (
-        "any changed path might be the one it had edited, so it proves none of them"
-    )
-    clean = sources.RunRows("r2", measured, False, ("tests/test_app.py",), (), None)
-    assert verdict.measured_paths(clean, at_head, at_measured, changed) == frozenset({"app.py"}), (
-        "a clean row needs no overlay: blobs at its sha are what it measured"
-    )
-
-
-def test_the_newest_matching_run_decides_a_tests_outcome() -> None:
-    """Two runs at one sha: the later one's row wins, as the lake's own rule says."""
-    row = sources.TestRow
-    newest = sources.RunRows("r2", "bbbb", False, (), (row("t::a", "t.py", "passed"),))
-    oldest = sources.RunRows("r1", "bbbb", False, (), (row("t::a", "t.py", "failed"),))
-
-    kept = verdict.newest_rows((newest, oldest), ("r1", "r2"))
-
-    assert [one.outcome for one in kept] == ["passed"]
-    assert verdict.newest_rows((newest, oldest), ("zzz",)) == (), "a run nobody admits is no row"

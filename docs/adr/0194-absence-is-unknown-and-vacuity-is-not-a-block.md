@@ -1,6 +1,7 @@
 # ADR-0194: absence is UNKNOWN, and vacuity is not a block
 
-- **Status:** accepted (corrects ADR-0191's clause order; the gate stays **advisory** until re-measured)
+- **Status:** accepted (corrects ADR-0191's clause order; re-measured 2026-12-14 — 0 of 10 clean
+  changes blocked, see *Re-measurement* — and the gate stays **advisory** until the owner promotes it)
 - **Date:** 2026-12-14
 - **Deciders:** owner, manager
 - **Related:** ADR-0191 (the merge gate), ADR-0192 (evidence by content), S2b
@@ -37,10 +38,16 @@ advisory until it is re-measured.**
    the gap and the remedy, and exits with the unmeasurable code. A block requires evidence that something is wrong.
 2. **Vacuity is not a block.** A change the size gate does not measure (or a tree with nothing in scope) is
    reported as *"nothing in scope to check"* and inherits the surrounding verdict — it may not manufacture a block.
-3. **`SAFE` must be reachable**, and a test must prove it end to end on a tree with a fed lake — the state S2b
-   could not produce.
-4. **The advisory status stands** until a re-run of S2b on the fixed gate reports **≤ 5 % real false alarms**; that
-   re-run is the promotion criterion, and it is a number, not a judgement.
+   **Zero modules touched is that same vacuity, on the clause the lake answers:** when no changed file is Python or
+   Svelte/TS, clause 1 ("does every module this change touches have an executed owner test?") has no subject, so the
+   answer is `SAFE` with `0 modules touched (docs/config only)` printed. Docs and config are the most frequent change
+   class here, and a gate that calls them unmeasurable is a gate every doc author learns to route around.
+3. **`SAFE` must be reachable**, and tests must prove it end to end: one on a tree with a **fed lake** (the state S2b
+   could not produce) and the falsifier pair where one `backend/app` line beside the docs returns `UNKNOWN`/2.
+4. **The advisory status stands** until a re-run of S2b on the fixed gate measures the criterion, which is a number
+   in two strata, not a judgement: **false alarms among the *clean* changes it can judge must be ≤ 5 %** on
+   **n ≈ 25–30**, with **true positives reported beside the rate, never inside it**. A block on a change that was red
+   by its own recorded numbers is the gate being right; counting it as a false alarm was the original bar's error.
 5. **The exit contract is carried by the script, not by `make`**: any target that wraps the gate prints the tool's
    own code on its last line, as every other tool here does.
 
@@ -61,15 +68,6 @@ advisory until it is re-measured.**
 ### Neutral
 
 - The four clauses and the four exits do not change; only which clause may produce which answer.
-
-## Alternatives considered
-
-- **Promote the gate now and fix the defects later:** rejected — 30 % false alarms on merged history is exactly the
-  condition the kill criterion was written to prevent.
-- **Keep the gate blocking only on modules with recorded evidence:** rejected as a patch over the same defect; the
-  clause order is wrong, not the threshold.
-- **Delete the gate:** rejected — its content join (ADR-0192) is the only reason a run eleven commits back counts,
-  and the harness has no other merge question.
 
 ## Amendment (14 Dec, after the six were opened one by one)
 
@@ -99,3 +97,41 @@ six were the gate being **right**.
 
 Also carried forward as a defect in its own right: a **naming false negative** in `tests_for` on an old tree
 (`harness/bin/env.py` read `no test names it` while `harness/tests/test_friction.py:25` imports it).
+
+## Re-measurement (2026-12-14)
+
+The same 20 revisions S2b used (`git rev-list --first-parent -n 20 origin/main`, sha list unchanged),
+transplanted the same way, with the fixed gate at `8a436720`. Command per row and for the set, plus
+the per-row validity assertion, is in
+`harness-local/agent-workflow/evidence/studies/s2b-specificity/rerun/RESULT.md` (unversioned work;
+the numbers are here because a ruling's numbers must have history).
+
+| measure | before (S2b) | after (this run) |
+|---|---|---|
+| raw blocked / 20 | 13 (65 %) | 10 (50 %) |
+| reached `SAFE` / 20 | **0** | **5** (plus 5 `UNKNOWN`, all honest absence) |
+| **false alarms among the 10 clean changes** | **3 (30 %)** | **0 (0 %)** |
+| true positives, reported beside the rate | 2 | 2 |
+| transplant artefacts (today's budgets on an old tree) | 7 | 7 |
+| toolchain drift (`5421a5c3`) | 1 | 1 |
+
+**What this decides.** The rate the criterion asks for is met on this sample — 0 of 10 clean changes
+blocked — and the two blocks that remain among non-artefact rows are the gate being right about trees
+that were red by their own recorded numbers (`54f265cc`, `7792be88`). The sample is n = 20, below the
+25–30 the criterion names, so the gate stays **advisory**: promoting it is the owner's decision on a
+larger n, not a conclusion this table can carry by itself.
+
+What the fixes did to the rows, measured: three absence blocks (`0afe7da5`, `54bad31f`, `7239b49d`)
+became `UNKNOWN` with the module and remedy printed; five vacuity rows (`db5085eb`, `b7cb12fd`,
+`45b6dccd`, `94401ab8`, `818f2737`) became `SAFE`; two rows with no recorded run and real modules
+(`07d4ae3b`, `f24ad247`) stayed `UNKNOWN`, which is B1 and is honest.
+
+## Alternatives considered
+
+- **Promote the gate now and fix the defects later:** rejected — 30 % false alarms on merged history is exactly the
+  condition the kill criterion was written to prevent.
+- **Keep the gate blocking only on modules with recorded evidence:** rejected as a patch over the same defect; the
+  clause order is wrong, not the threshold.
+- **Delete the gate:** rejected — its content join (ADR-0192) is the only reason a run eleven commits back counts,
+  and the harness has no other merge question.
+

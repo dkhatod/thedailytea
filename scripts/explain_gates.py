@@ -276,25 +276,25 @@ GATES: tuple[Gate, ...] = (
             " evidenced, and did it break anything'"
         ),
         causes=(
-            "0 of N owner test(s) executed: run `make test-visible`, which writes the lake row"
-            " this gate reads",
+            "0 of N owner test(s) executed with a run recorded for this content: run `make"
+            " test-visible`, which writes the lake row this gate reads",
             "no lake at this sha (a worktree has none): point TDT_VISIBILITY_HOME at the clone's"
-            " runs, or run the observed cut once",
+            " runs, or run the observed cut once - this is UNKNOWN, never NOT SAFE",
             "an escalated path (schema, auth, concurrency, composition core, the lake): the gate"
             " cannot answer and names `make verify-fast`, which is the answer, not a failure",
         ),
         fix=(
-            "read the NO EVIDENCE FOR lines: each names its module and the one command that"
-            " produces the missing row; the order the block decides in is scripts/verdict_answer.py"
+            "read the NO EVIDENCE FOR lines: each names its module, the remedy, and whether it"
+            " may block; the order the block decides in is scripts/verdict_answer.py"
         ),
         reproduce="make verdict",
         exits=(
             ("0", "every touched module had an executed owner test, and no red is new"),
-            ("1", "a named gap (a module with no executed test) or a red the base did not have"),
+            ("1", "a gap a recorded run left, or a red the base did not have - never absence"),
             (
                 "2",
-                "unmeasurable: no lake, no run at any qualifying sha, a red with no base run to"
-                " attribute it, or an escalated path - read it as no evidence, never as a pass",
+                "unmeasurable: no lake, no run at a qualifying sha, no run recorded for a touched"
+                " module, a red with no base run, or an escalated path - never a pass",
             ),
             ("3", "usage error: a mistyped flag, which `make` would otherwise report as 2"),
         ),

@@ -8,14 +8,19 @@ as a pass -- so every fact arrives with its provenance beside it and nothing is 
 The three states exist because two would lie:
 
     SAFE      every required gate produced evidence, and this change introduced nothing
-    NOT SAFE  this change introduced a failure; the first one is named
+    NOT SAFE  this change introduced a failure, or a recorded run measured a module and
+              skipped its owner tests; the first one is named
     UNKNOWN   something that could have answered was not measured, so nothing may claim
               the change is safe
 
-A gate that did not run, a gate that ran vacuously ("nothing changed, so nothing was
-checked"), a suite run that covered part of the tree, a changed file outside every scope,
-a red with no base run to attribute it, and a gate whose output could not be read all say
-UNKNOWN. An introduced failure outranks every one of them: a red is a red.
+A gate that did not run, a suite run that covered part of the tree, a changed file outside
+every scope, a red with no base run to attribute it, and a gate whose output could not be
+read all say UNKNOWN. So does a module no run in the lake recorded evidence for: absence is
+unmeasurable, never unsafe (ADR-0194), so it names the gap and the one command that fills it.
+A block requires evidence that something is wrong, and a gate that ran vacuous ("nothing
+changed, so nothing was checked") is reported rather than answered: it measured nothing
+because there was nothing in its scope. An introduced failure outranks every one of them:
+a red is a red.
 """
 
 from __future__ import annotations
@@ -99,16 +104,44 @@ class Gap:
     `owners` empty is a different failure from `owners` present and none executed: nothing
     *could* run, against nothing *did* run. The first needs a test written, the second needs
     one run, and the remedy line says which — a gap whose remedy is unnamed is a wall.
+
+    `run_recorded` is the fact that separates a hole from an absence (ADR-0194): true when a
+    run in the lake measured content equal to HEAD for this module, so its missing owner
+    evidence is a hole in *this change's* measurement; false when no run measured it at all,
+    which is unmeasurable and never unsafe. Only a hole may block.
     """
 
     module: str
     owners: tuple[str, ...] = ()
     executed: tuple[str, ...] = ()
+    run_recorded: bool = False
 
     def detail(self) -> str:
         if not self.owners:
             return "no test names it"
         return f"{len(self.executed)} of {len(self.owners)} owner test(s) executed"
+
+    def blocks(self) -> bool:
+        """Whether this gap is evidence something is wrong, or only an absence.
+
+        One way to be evidence: an owner test exists and a run that measured this module's
+        content did not execute it (a hole in this change's measurement). A module no test
+        names cannot block either — nothing could run, and a naming gap is a defect in the
+        test tree, not in this change (ADR-0194).
+        """
+        return bool(self.owners) and self.run_recorded
+
+    def unmeasured_reason(self) -> str:
+        """Why this gap cannot speak: the sentence the UNKNOWN answer carries."""
+        if not self.owners:
+            return "no test names it, so nothing could run"
+        return f"{self.detail()} and no run recorded for this content"
+
+    def remedy(self) -> str:
+        """The one command (or act) that produces the evidence this gap lacks."""
+        if not self.owners:
+            return "write a test that names it"
+        return NO_EVIDENCE_REMEDY
 
 
 @dataclass(frozen=True)
@@ -149,7 +182,7 @@ class Verdict:
 
     def line(self) -> str:
         if self.state == "SAFE":
-            return "VERDICT: SAFE TO MERGE"
+            return "VERDICT: SAFE TO MERGE" + (f"  ({self.reason})" if self.reason else "")
         return f"VERDICT: {self.state}: {self.reason}"
 
 
@@ -160,14 +193,22 @@ def decide(basis: Basis) -> Verdict:
 
     1. an introduced failure -- a red is an answer, so it outranks even escalation;
     2. a red nobody can attribute (no run at base): the one case a base run is needed for;
-    3. a gate that ran vacuous ("nothing changed, so nothing was checked");
-    4. a changed file outside every scope: no run, however complete, could measure it;
-    5. **escalated**: the declared list says this gate cannot answer, so it names the gate
+    3. a changed file outside every scope: no run, however complete, could measure it;
+    4. **escalated**: the declared list says this gate cannot answer, so it names the gate
        that can (`run verify-fast`) instead of pretending coverage is enough;
-    6. **gaps**: a module this change touched whose owner tests did not execute -- the worst
-       shape being a module no test names at all;
-    7. a gate that exited non-zero for a reason no reader could name;
-    8. a required gate with no evidence at all.
+    5. **gaps that block**: a module whose content a run measured and whose owner tests did
+       not execute -- evidence this change was not measured where it was measured before;
+    6. a gate that exited non-zero for a reason no reader could name;
+    7. a required gate with no evidence at all;
+    8. **gaps that do not block**: a module nothing recorded evidence for. Absence is
+       unmeasurable, never unsafe (ADR-0194), so it says UNKNOWN and names the remedy.
+
+    Vacuity is not one of those steps. A gate that measured nothing because nothing in its
+    scope changed ("nothing changed, so nothing was checked") is *reported* -- in `WHAT RAN`,
+    marked `VACUOUS`, and in a SAFE answer's first line -- and inherits the answer the rest of
+    the basis produced. It may not manufacture a block: that clause came first, so a change
+    touching no size-measured file could never be SAFE, in any tree, with any amount of
+    evidence (ADR-0194; measured on 5 of main's 20 newest revisions).
 
     Everything below 1 is UNKNOWN or a named gap, never SAFE: evidence that measures nothing
     cannot be counted as a pass just because nothing in it failed. The suite-wide coverage
@@ -186,11 +227,6 @@ def decide(basis: Basis) -> Verdict:
             f"{len(basis.unattributed)} red(s) at {head} and no run at {basis.base} to say"
             f" whose they are: {first.name}",
         )
-    for one in basis.ran:
-        if one.vacuous:
-            return Verdict(
-                "UNKNOWN", f"{one.gate} ran vacuous ({one.detail}), so nothing was measured"
-            )
     if basis.outside_scope:
         first = sorted(basis.outside_scope, key=lambda found: found.one)[0]
         return Verdict(
@@ -201,9 +237,10 @@ def decide(basis: Basis) -> Verdict:
     if basis.escalated:
         first = sorted(basis.escalated, key=lambda one: (one.path, one.family))[0]
         return Verdict("UNKNOWN", f"escalated: {first.path} — run verify-fast")
-    if basis.gaps:
-        first = sorted(basis.gaps, key=lambda gap: gap.module)[0]
-        rest = f" (+{len(basis.gaps) - 1} more)" if len(basis.gaps) > 1 else ""
+    blocking = sorted((gap for gap in basis.gaps if gap.blocks()), key=lambda gap: gap.module)
+    if blocking:
+        first = blocking[0]
+        rest = f" (+{len(blocking) - 1} more)" if len(blocking) > 1 else ""
         return Verdict(
             "NOT SAFE", f"no executed evidence for {first.module}: {first.detail()}{rest}"
         )
@@ -216,7 +253,26 @@ def decide(basis: Basis) -> Verdict:
     if basis.missing:
         first = sorted(basis.missing, key=lambda miss: miss.gate)[0]
         return Verdict("UNKNOWN", f"{first.gate}: {first.why}")
-    return Verdict("SAFE")
+    unmeasured = sorted((gap for gap in basis.gaps if not gap.blocks()), key=lambda gap: gap.module)
+    if unmeasured:
+        first = unmeasured[0]
+        rest = f" (+{len(unmeasured) - 1} more)" if len(unmeasured) > 1 else ""
+        return Verdict(
+            "UNKNOWN", f"{first.module}: {first.unmeasured_reason()}{rest} -> {first.remedy()}"
+        )
+    return Verdict("SAFE", _vacuous_note(basis))
+
+
+def _vacuous_note(basis: Basis) -> str:
+    """The gates that measured nothing, in one clause, for a SAFE answer to carry.
+
+    Silence is not the same as a pass, so a SAFE that rests partly on a gate with nothing in
+    its scope says so on its own first line rather than in a body a reader skims.
+    """
+    quiet = [one.gate for one in basis.ran if one.vacuous]
+    if not quiet:
+        return ""
+    return f"nothing in scope to check: {', '.join(quiet)} measured nothing"
 
 
 def measured(basis: Basis) -> set[str]:
@@ -308,12 +364,16 @@ def render(said: Verdict, basis: Basis) -> str:
     if basis.gaps:
         # One line per module, because a lane acts on a module. The remedy is printed beside the
         # finding: the same tool produces the row this gate reads, so the gap is one command away.
+        # A gap that cannot block says so, because a reader who cannot tell absence from a fault
+        # treats every line here as a red (ADR-0194).
         out += [
             "",
             f"NO EVIDENCE FOR ({len(basis.gaps)} module(s) this change touched, one command each)",
         ]
         for gap in sorted(basis.gaps, key=lambda one: one.module)[:MAX_SHOWN]:
-            out.append(f"  {gap.module}  {gap.detail()}  ->  {NO_EVIDENCE_REMEDY}")
+            out.append(f"  {gap.module}  {gap.detail()}  ->  {gap.remedy()}")
+            if not gap.blocks():
+                out.append(f"      not a block: {gap.unmeasured_reason()} (ADR-0194)")
         out += (
             [
                 f"  … and {len(basis.gaps) - MAX_SHOWN} more module(s); {NO_EVIDENCE_REMEDY}"

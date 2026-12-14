@@ -515,17 +515,23 @@ mem-map:
 # `make explain` answers "what is this red for?"; this answers the question a lane actually
 # asks, in one block whose first line is the answer and whose body is the basis for it.
 # Three states, because two would lie: SAFE TO MERGE / NOT SAFE: <one reason> / UNKNOWN:
-# <what is missing>. A gate that did not run, a gate that ran vacuous ("nothing changed"),
-# a suite run that covered part of the tree, a changed file outside every scope and a red
-# with no base run to attribute it all say UNKNOWN -- so an absence can never read as a
-# pass. It runs none of the work again: static delta and the size gate run (~5 s), the
+# <what is missing>. A gate that did not run, a suite run that covered part of the tree, a
+# changed file outside every scope and a red with no base run to attribute it all say UNKNOWN
+# -- so an absence can never read as a pass. Absence is UNKNOWN and never NOT SAFE, and a
+# gate that ran vacuous ("nothing changed") is reported without manufacturing a verdict
+# (ADR-0194). It runs none of the work again: static delta and the size gate run (~5 s), the
 # suite comes from the runs the lake already recorded at this sha, coverage measured
 # against verify_tally's own file list. Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN (the observer's
-# "no evidence" code). ARGS carries --base <ref>, --json, or --slow, which adds the
+# "no evidence" code), 3 usage. ARGS carries --base <ref>, --json, or --slow, which adds the
 # mutation (sabotage) guard set. See docs/testing-visibility.md.
+#
+# `make` returns 2 for ANY failed recipe, so `$?` cannot tell NOT SAFE (1) from UNKNOWN (2):
+# the tool's own code is printed on the last line this target prints (the mttc rule), to
+# stderr so that ARGS=--json keeps its output parseable.
+VERDICT_LEGEND ?= 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage
 .PHONY: verdict
 verdict:
-	uv run python scripts/verdict.py $(ARGS)
+	@uv run python scripts/verdict.py $(ARGS); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
 
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
