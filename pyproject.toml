@@ -103,9 +103,11 @@ packages = ["backend/app"]
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 # `-m "not slow"` in verify-fast; live-network smoke tests are marked slow and
-# must never block a merge (§13).
+# must never block a merge (§13). A node that composes the corpus before it can
+# assert is the same kind of cost (`test_curated_opener`'s desk-page law: 353 s
+# cold against 4.2 s warm, measured 14 Dec 2026), so the marker names all three.
 markers = [
-  "slow: needs live network or a Docker boot; excluded from verify-fast",
+  "slow: needs live network, a Docker boot, or a cold corpus compose; excluded from verify-fast",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
