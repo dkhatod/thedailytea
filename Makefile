@@ -140,7 +140,7 @@ verify-static-delta:
 
 verify-static-changed:
 	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \
-	if [ -z "$$files" ]; then echo "no changed python files"; exit 0; fi; \
+	if [ -z "$$files" ]; then echo "verify-static-changed: green (vacuous: nothing changed, so nothing was checked)"; exit 0; fi; \
 	set -- $$files; \
 	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
 	$(call SCOPED_STATIC,$$files) && \

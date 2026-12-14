@@ -70,8 +70,31 @@ def _contracts() -> list[dict]:
 
 
 def test_importlinter_config_exists() -> None:
-    """A missing [tool.importlinter] table makes `import-linter` exit 0."""
-    assert _importlinter_config(), "no [tool.importlinter] config in pyproject.toml"
+    """A missing [tool.importlinter] table makes `import-linter` exit 0.
+
+    The header alone is not the fact to assert: `[[tool.importlinter.contracts]]`
+    re-creates the parent table, so a renamed header still loads a truthy table
+    with no `root_packages`. import-linter then has nothing to check and exits 0.
+    """
+    config = _importlinter_config()
+    assert config.get("root_packages"), (
+        "no [tool.importlinter] config in pyproject.toml (needs root_packages)"
+    )
+
+
+def test_the_guard_fails_when_only_the_header_is_renamed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A single header rename must be red, not only the whole-namespace mutation."""
+    original = PYPROJECT.read_text()
+    mutated = original.replace("[tool.importlinter]", "[tool.importlinter_sabotaged]", 1)
+    assert mutated != original
+    target = tmp_path / "pyproject.toml"
+    target.write_text(mutated, encoding="utf-8")
+    monkeypatch.setitem(globals(), "PYPROJECT", target)
+
+    with pytest.raises(AssertionError):
+        test_importlinter_config_exists()
 
 
 def test_contracts_are_declared() -> None:

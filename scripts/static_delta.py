@@ -159,6 +159,12 @@ def pyrefly_signatures(cwd: Path) -> set[str]:
 
 
 def size_signatures(cwd: Path) -> set[str]:
+    script = cwd / "scripts" / "check_sizes.py"
+    if not script.exists():
+        # A base ref that predates the size gate has no size failures to attribute. Running
+        # ROOT's script here instead made both sides of the comparison the same tree, so a size
+        # red could never be reported as introduced: a silent pass, not an attribution.
+        return set()
     _, out = run(
         [
             "uv",
@@ -167,7 +173,7 @@ def size_signatures(cwd: Path) -> set[str]:
             "--project",
             str(ROOT),
             "python",
-            str(ROOT / "scripts" / "check_sizes.py"),
+            str(script),
         ],
         cwd,
     )

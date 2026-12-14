@@ -29,6 +29,7 @@ def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (repo / "backend" / "tests").mkdir(parents=True)
     (repo / "scripts").mkdir()  # --write records into it, as in the real tree
     git(repo, "init", "-q")
+    git(repo, "commit", "--allow-empty", "-qm", "init")  # HEAD exists, so --changed can diff
     monkeypatch.setattr(check_sizes, "ROOT", repo)
     monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
     return repo
@@ -87,6 +88,7 @@ def test_changed_is_green_when_the_lane_files_fit(
     assert check_sizes.main(["--changed"]) == 0
     out = capsys.readouterr().out
     assert "size: 1 changed file(s) checked, 0 over budget, 0 over ceiling" in out
+    assert "vacuous" not in out
     assert check_sizes.main([]) == 1
 
 
@@ -101,7 +103,9 @@ def test_changed_honours_an_explicit_base(
     commit(repo, "grown past budget")
 
     assert check_sizes.main(["--changed"]) == 0
-    assert "size: 0 changed file(s) checked" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "size: green (vacuous: nothing changed, so nothing was checked)" in out
+    assert "changed file(s) checked" not in out
 
     assert check_sizes.main(["--changed", "HEAD~1"]) == 1
     assert f"grown.py: {CEILING + 1} lines" in capsys.readouterr().out
@@ -206,3 +210,142 @@ def test_base_with_an_unknown_ref_fails_instead_of_passing(
     make_repo(tmp_path, monkeypatch)
     with pytest.raises(SystemExit):
         check_sizes.main(["--base", "no-such-ref"])
+
+
+def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Nothing was asked, so nothing was checked; the line must not read as a pass."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "docs/note.md", 2)
+
+    assert check_sizes.main(["--changed"]) == 0
+    out = capsys.readouterr().out
+
+    assert "size: green (vacuous: nothing changed, so nothing was checked)" in out
+    assert "changed file(s) checked" not in out
+
+
+def test_write_with_a_path_filter_leaves_other_budgets_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Re-recording one file must not absorb another lane's in-flight growth."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/mine.py", 60)
+    write(repo, "backend/tests/other_lane.py", 120)
+    check_sizes.BUDGETS.write_text(
+        json.dumps({"backend/tests/other_lane.py": 80}), encoding="utf-8"
+    )
+
+    assert check_sizes.main(["--write", "backend/tests/mine.py"]) == 0
+    assert "1 file(s)" in capsys.readouterr().out
+    assert json.loads(check_sizes.BUDGETS.read_text()) == {
+        "backend/tests/mine.py": 60,
+        "backend/tests/other_lane.py": 80,  # the other lane's number, untouched
+    }
+
+    # A directory names every file under it, so a new scope is one word to record.
+    # A file under 50 lines is named by it but still gets no budget.
+    write(repo, "backend/tests/tiny.py", 20)
+    assert check_sizes.main(["--write", "backend/tests"]) == 0
+    assert json.loads(check_sizes.BUDGETS.read_text()) == {
+        "backend/tests/mine.py": 60,
+        "backend/tests/other_lane.py": 120,
+    }
+
+
+def test_write_with_a_path_it_cannot_measure_fails_loudly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A typo in the filter must not record nothing and read as success."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "docs/note.md", 2)
+
+    with pytest.raises(SystemExit) as exit_info:
+        check_sizes.main(["--write", "docs"])
+
+    assert "no file in scope" in str(exit_info.value)
+    assert not check_sizes.BUDGETS.exists()
+
+
+def test_files_under_fifty_lines_are_exempt_and_say_so_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A 16-line budget is noise: two documented fields must not be a gate failure."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/tiny.py", 20)
+    write(repo, "backend/tests/small.py", 30)
+    check_sizes.BUDGETS.write_text(
+        json.dumps({"backend/tests/tiny.py": 16, "backend/tests/small.py": 5}),
+        encoding="utf-8",
+    )
+
+    assert check_sizes.main([]) == 0
+    out = capsys.readouterr().out
+    assert "2 file(s) under 50 lines" in out
+    assert out.count("under 50 lines") == 1  # once for the tree, never per file
+
+    # From 50 lines the recorded number is design signal again.
+    write(repo, "backend/tests/edge.py", 51)
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/edge.py": 50}), encoding="utf-8")
+    assert check_sizes.main([]) == 1
+    assert "budget 50" in capsys.readouterr().out
+
+    # A number recorded while the file was tiny is stale, not a ceiling.
+    write(repo, "backend/tests/stale.py", 60)
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/stale.py": 20}), encoding="utf-8")
+    assert check_sizes.main([]) == 0
+    assert "over budget, 0 over ceiling" in capsys.readouterr().out
+
+
+def test_scripts_is_a_scope_so_a_giant_script_is_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Witnessed at HEAD: a 2,500-line `scripts/` file was reported as 0 checked."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "scripts/zz_giant.py", 701)
+
+    assert check_sizes.main(["--changed"]) == 1
+    out = capsys.readouterr().out
+
+    assert "scripts/zz_giant.py: 701 lines, budget 700" in out
+    assert "outside every scope" not in out
+
+
+def test_a_changed_file_outside_every_scope_is_named_not_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A whole code root nobody scoped must fail as unmeasured, never pass as clean."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "elsewhere/giant.py", 800)
+
+    assert check_sizes.main(["--changed"]) == 1
+    out = capsys.readouterr().out
+
+    assert (
+        "size: 1 changed file(s) are outside every scope, so they were not measured: "
+        "elsewhere/giant.py" in out
+    )
+    assert "vacuous" not in out
+
+
+def test_an_unreadable_file_fails_instead_of_counting_as_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`chmod 000` on an 800-line file read as empty and passed at HEAD."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/hidden.py", 800)
+    path = repo / "backend/tests" / "hidden.py"
+    path.chmod(0)
+    try:
+        try:
+            path.read_text()
+        except OSError:
+            pass
+        else:
+            pytest.skip("this user can read a chmod 000 file, so the case cannot be built")
+        with pytest.raises(SystemExit) as exit_info:
+            check_sizes.main([])
+        assert "cannot read" in str(exit_info.value)
+    finally:
+        path.chmod(0o644)
