@@ -2,8 +2,9 @@
 
 The owner's ruling on set 11 (`docs/decisions.md`, "the pin is the step the ladder chose") was
 about space: the pane that *prevented a large gap* won. The numbers behind it are a correction to
-the instrument, not a taste note — the rejected pane had *smaller* foot slack (1 px vs 12) and an
-83 px hole mid-column, so `slack_px` alone recommended the page nobody wanted.
+the instrument, not a taste note — on the page the owner judged the rejected pane had *smaller*
+foot slack (1 px vs 12), 19 % more interior air (108 px vs 91) and a bigger hole mid-column
+(36 px vs 19), so `slack_px` alone recommended the page nobody wanted.
 
 So a comparison row states three things for each pane, and never slack alone:
 

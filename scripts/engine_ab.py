@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -75,7 +76,57 @@ from engine_ab_space import Space  # noqa: E402  # pyrefly: ignore[missing-impor
 
 from app.curated.styles import load_style  # noqa: E402
 
-DEFAULT_OUT = ROOT / "harness-local" / "agent-workflow" / "evidence" / "engine-ab"
+#: Where an evidence run writes: one path, stated once, resolved against the tree that reads it.
+EVIDENCE = Path("harness-local") / "agent-workflow" / "evidence" / "engine-ab"
+
+
+def _worktrees(start: Path) -> list[Path]:
+    """Every checkout that shares `start`'s git directory, the primary one first.
+
+    `git worktree list` is the only thing that knows this: the repository's common dir may live
+    outside every checkout (`tea-pgstack` borrows `thedailytea/.git`), so a `.git` path is not a
+    tree path, and `--show-toplevel` names the worktree you are standing in, which is the one place
+    an owner does not look.
+    """
+    try:
+        asked = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", "-C", str(start), "worktree", "list", "--porcelain"],  # noqa: S607 - git on PATH
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return []
+    if asked.returncode != 0:
+        return []
+    return [
+        Path(line.removeprefix("worktree "))
+        for line in asked.stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+
+
+def shared_root(start: Path = ROOT) -> Path:
+    """The checkout whose `harness-local/` a reader looks in: never a worktree's private copy.
+
+    A linked worktree gets its own `harness-local/`, gitignored and invisible to the owner, so
+    composing from one used to write a fresh index and fifteen megabytes of sheets where nobody
+    looks. The tree that answers is this one when it already holds the instrument's evidence,
+    otherwise the checkout that holds it (the one the last run wrote), otherwise the repository's
+    primary checkout. A directory outside a repository keeps `start`, and `--out` overrides.
+    """
+    trees = _worktrees(start)
+    here = start / EVIDENCE
+    if here.is_dir():
+        return start
+    holding = [tree for tree in trees if (tree / EVIDENCE).is_dir()]
+    if holding:
+        # The copy the last run wrote is the copy the owner is reading; a stale twin loses.
+        return max(holding, key=lambda tree: (tree / EVIDENCE).stat().st_mtime)
+    return trees[0] if trees else start
+
+
+DEFAULT_OUT = shared_root() / EVIDENCE
 
 
 # --------------------------------------------------------------------------- the run
@@ -575,6 +626,16 @@ def render_saved(out: Path) -> int:
     print(f"index   {out / 'index.html'}")
     for one in pairs:
         print(f"pair    {one.title}: {one.pages_differ} of {len(one.changes)} pages differ")
+        spent_room = one.space
+        print(
+            "space   "
+            + "   ".join(
+                f"{side.upper()} {spent_room[side]['foot_px']} · {spent_room[side]['air_px']}"
+                f" · {spent_room[side]['hole_px']}"
+                for side in ("a", "b")
+            )
+            + "   (foot · air · hole px)"
+        )
     return 0
 
 

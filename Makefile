@@ -184,11 +184,16 @@ verify-fast: warm-compose faces-check verify-static
 #   make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes and the wrong step
 #   make engine-ab ARGS="--expect identical"           # an identity claim, red if a page moves
 #   make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"   # any style knob as the B
+#   make engine-ab ARGS="--render-only"                # re-print and re-render the last run's row
+#
+# The command prints the index path it wrote, from a worktree too (its default is the main
+# checkout, where the owner reads it); `AB_OUT=<dir>` moves it. The echo that used to restate that
+# path here was a second owner of it and named the wrong file the moment --out was passed.
 AB_DAY ?= live-2026-11-16
+AB_OUT ?=
 .PHONY: engine-ab
 engine-ab:
-	uv run python scripts/engine_ab.py --day $(AB_DAY) $(ARGS)
-	@echo "index   harness-local/agent-workflow/evidence/engine-ab/index.html"
+	uv run python scripts/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
 .PHONY: reel reel-warm reel-serve reel-tests
 reel:

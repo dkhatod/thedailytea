@@ -70,8 +70,9 @@ def _sheet(path: str, label: str, n: int, frame: str = "a4") -> str:
 def _space(side: Space | None) -> str:
     """One pane's foot · air · hole, with the largest hole's two primitives in its title.
 
-    `slack_px` alone misled the owner: the rejected pane had *smaller* foot slack and an 83 px
-    hole mid-column. The three numbers stand together, so a reader can see where the room went.
+    `slack_px` alone misled the owner: the rejected pane had *smaller* foot slack and a bigger
+    hole mid-column (36 px against 19 where he judged). The three numbers stand together, so a
+    reader can see where the room went.
     """
     if side is None:
         return "—"

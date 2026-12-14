@@ -1,8 +1,9 @@
 """Falsifiers for the A/B row's space numbers and the ruling's rendering from data.
 
-`slack_px` alone once argued against the page the owner preferred: the rejected pane had *smaller*
-foot slack and an 83 px mid-column hole. The first test below is that exact shape, so a change that
-goes back to measuring the foot alone fails here rather than in front of the owner.
+`slack_px` alone once argued against the page the owner preferred: on set 11's page 11 the
+rejected pane had *smaller* foot slack (1 px against 12) and a bigger mid-column hole (36 against
+19). The first test below is a synthetic version of exactly that shape, so a change that goes back
+to measuring the foot alone fails here rather than in front of the owner.
 
 The last test renders the artefact from `costs.json` and `changes.json` alone — no composition —
 because the ruling has to stay a row of data: 3.1x must never appear without the page count it
@@ -14,6 +15,8 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -176,3 +179,22 @@ def test_the_ruling_row_renders_from_the_two_records_alone(tmp_path: Path) -> No
     assert "1 · 50 · 83" in page, "the rejected pane's smaller foot and bigger hole are shown"
     assert "shown at 38% of the a4 frame" in page, "a thumbnail states its scale"
     assert "foot · air · hole px" in page, "the page row carries the three numbers"
+
+
+def test_a_re_render_prints_the_pair_row_a_lane_quotes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lane that quotes a pair's three numbers must read them, not re-derive them.
+
+    The first set-11 report mixed a real foot reading with air and hole numbers no plan in the
+    evidence carried, and the landing report quoted the identity pair's 1800 · 10324 · 492 for a
+    pair whose panes differ. Both were avoidable by one printed row: foot · air · hole for A and
+    B, beside `pages differ`, straight out of `changes.json`.
+    """
+    costs, changes = _records()
+    (tmp_path / "costs.json").write_text(json.dumps(costs))
+    (tmp_path / "changes.json").write_text(json.dumps(changes))
+    assert engine_ab.render_saved(tmp_path) == 0
+    printed = capsys.readouterr().out
+    assert "space   A 24 · 68 · 0" in printed, "foot and air add over the two pages, A named"
+    assert "B 1 · 50 · 83" in printed, "the B pane's row is printed beside it"

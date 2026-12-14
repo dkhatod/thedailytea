@@ -79,12 +79,59 @@ costs the same 65 and moves seven, so *the saving is the walk, not the step*. A 
 
 **A page's space is three numbers, never foot slack alone.** `engine_ab_space.py` reads the
 critic's own geometry and states, per page and per paper: **foot** (the empty page under the last
-flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column) and
-**hole** (the largest such gap, with the two primitives it stands between). The owner's ruling turned
-on exactly this distinction: the rejected pane had *smaller* foot slack (1 px vs 12) and an
-83 px hole, so a foot-only metric recommended the page nobody wanted. `--render-only` rebuilds the
+flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column, with the
+gap at a column's top and the page's foot both excluded) and **hole** (the largest such gap, with
+the two primitives it stands between). The owner's ruling turned on exactly this distinction, and
+[the table below](#set-11-reconciled) is the row it is made of. `--render-only` rebuilds the
 index and the README from `costs.json` and `changes.json` alone — no composition, no shooting, no
-measurement — so the ruling stays a row of data a later lane can re-read.
+measurement — and prints each pair's `foot · air · hole` row beside its `pages differ`, so a lane
+quotes that line instead of re-deriving the geometry:
+
+```
+pair    desks honoured · 30 pages at step -0.5 vs a ladder pinned to +1 (a step it did not choose): 7 of 30 pages differ
+space   A 1800 · 10324 · 492   B 1819 · 10287 · 492   (foot · air · hole px)
+```
+
+`--out` defaults to **the checkout the owner reads**, not the directory the script happens to sit
+in: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
+because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
+lands. `AB_OUT=<dir>` moves it.
+
+### Set 11, reconciled
+
+The owner judged set 11, which is `changes.json` **pair index 2** (the index numbers it **3**),
+`desks-ladder → desks-pin+1`: **7 of 30 pages differ**. Pair 0 is the accepted pin,
+`desks-ladder → desks-pin-0.5`, where the two panes must be identical — that identity is the
+point of the pair, not a property of the paper.
+
+| pair | panes | foot · air · hole (A) | foot · air · hole (B) | pages differ |
+|---|---|---|---|---|
+| 0 · the step the ladder chose | identical by construction | 1800 · 10324 · 492 | 1800 · 10324 · 492 | 0 of 30 |
+| **2 · the step it did not choose (set 11)** | **the judged pair** | **1800 · 10324 · 492** | **1819 · 10287 · 492** | **7 of 30** |
+| 2 · page 11 of that pair | the two panes, one page | 12 · 91 · 19 | 1 · 108 · 36 | moved |
+
+The rejected pane leaves **less** foot (1 px against 12) and **more** air and a **bigger hole**
+(108 against 91; 36 against 19, the gap between `3? No, +, ++` and the body under it). That is the
+ruling's own shape — foot slack alone recommends the page the owner refused — at the size it
+actually has.
+
+**Which of the two earlier readings was wrong.** The first report's *foot* pair (12 px against
+1 px) is pair 2's page 11 and reproduces exactly; its air and hole (128 against 187; 15 against 83)
+reproduce in **no** stored plan — 0 of the 1,148 cached plans of this corpus carry (foot 12, air
+128) or (foot 1, air 187), under either the pairwise measure here or the earlier merged-ink one
+(`evidence/slack/air.py`). Those two numbers were therefore never this page's. The landing report
+was wrong differently: it measured the pin pairs, where both panes are the same bytes, and quoted
+their `1800 · 10324 · 492` as the set-11 row — true of pair 0, false of pair 2, whose B pane is
+`1819 · 10287 · 492`. Both readings are one mistake wearing two coats: **a row was quoted without
+saying which pair it came from.** Every row above names its pair and its page, and
+`--render-only` prints the pair line.
+
+Reproduce it from the stored plans alone (`--render-only` needs no compose; the page row is in
+`changes.json` under `pairs[2].rows`, `n: 11`):
+
+```bash
+make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole beside pages differ
+```
 
 ### The reel
 
