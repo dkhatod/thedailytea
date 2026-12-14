@@ -13,7 +13,7 @@ that must come with the reason:
 - **extensibility** — the data a second caller changes, and the second caller you can name today;
 - **flexibility** — what is a choice (data/style row) versus a procedure (code), and why each is where
   it is;
-- **future-proofing** — what happens when this changes: what is versioned, what is additive, and what
+- **maintainability** (headroom before/after, churn, owner left behind — or the reason it is not measured) · **future-proofing** — what happens when this changes: what is versioned, what is additive, and what
   would force a rewrite of records already stored.
 
 A design that is fast but cannot be extended, or extensible but unmeasurable, fails the bar it did not

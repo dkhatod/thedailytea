@@ -2,9 +2,10 @@
 
 A separate module because it is a different job from `facts.py`: that file *reads* a captured
 artefact and never writes one, and this one writes the artefact and never renders. It exists at
-all for the reason `harness/report/sources/` exists — `STUDIES.md` lives under `harness-local/`,
-which `.gitignore` excludes, so a page read from it could not be reproduced from a clone and
-`make scorecard ARGS=--check` would have nothing to compare.
+all for the reason `harness/report/sources/` exists — the study table is captured, not read live,
+so a page read from it is reproducible from a clone and `make scorecard ARGS=--check` has something
+to compare. (The page itself is tracked now, at `docs/harness/STUDIES.md`; the capture stays because
+it records the `sha` the table was taken at, not because the path is private.)
 
 The captured document carries `sha` and `at`, and `facts.trust()` refuses one without them: a
 bare number in a file is a transcription, not evidence.
@@ -26,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
     STUDIES,
+    STANDARD,
     WORKFLOW,
     Ran,
     Runner,
@@ -38,12 +40,11 @@ _STUDY_ROW = re.compile(r"^\*\*S\d+")
 def capture(root: Path = ROOT, run: Runner | None = None, out: Any = sys.stdout) -> int:
     """Re-take `sources/studies.json` from `STUDIES.md`, the page that owns the study table.
 
-    Captured rather than read live for the reason `harness/report/sources/` exists: `STUDIES.md`
-    is under `harness-local/`, which `.gitignore` excludes, so a page read from it could not be
-    reproduced from a clone and the guard would have nothing to compare. The document carries the
-    sha and the day it was taken at, and `trust()` refuses one without them.
+    Captured rather than read live for the reason `harness/report/sources/` exists: the capture
+    records the `sha` the table was taken at, so a reader can tell whether the tree still owns it.
+    The page is tracked at `docs/harness/STUDIES.md` (`facts.STANDARD`), not under `harness-local/`.
     """
-    page = root / WORKFLOW / "STUDIES.md"
+    page = root / STANDARD / "STUDIES.md"
     try:
         text = page.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -52,7 +53,7 @@ def capture(root: Path = ROOT, run: Runner | None = None, out: Any = sys.stdout)
     sha = (run or _default_run(root))(["git", "rev-parse", "HEAD"])
     studies = parse_studies(text, root)
     document = {
-        "via": str(WORKFLOW / "STUDIES.md"),
+        "via": str(STANDARD / "STUDIES.md"),
         "sha": (sha.stdout if isinstance(sha.stdout, str) else "").strip(),
         "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "studies": studies,
@@ -104,7 +105,7 @@ def _study_path(ident: str, root: Path) -> str:
     )
     if found:
         return str(found[-1].relative_to(root) / "RESULT.md")
-    return f"{WORKFLOW}/STUDIES.md §{ident}"
+    return f"{STANDARD}/STUDIES.md §{ident}"
 
 
 def _default_run(root: Path) -> Runner:

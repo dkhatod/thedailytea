@@ -207,3 +207,56 @@ page, because it is trusted.
 
 **The adoption bar this sets:** if a change does not move the median from 54 KB toward 8 KB, it is not a routing fix — it is
 another page nobody reads.
+
+## 12. The operator's ledger — what session mining measured, and the determinism contract
+
+`session-miner` produced the first numbers about how *the fleet* spends effort, not just how one lane spends time
+(`evidence/context/SESSION-MINING.md`, `session-usage.jsonl`, 431 rows; `mine.py` recomputes in 20 s).
+
+### What it measured (and where each number is trustworthy)
+
+| finding | value | trust |
+|---|---|---|
+manager turns | **3 021** | reconciles 3 021/3 021 (`totalTokens == input + output + cacheRead`) |
+**subagent output tokens** | **23 063 762 — 11.25×** the manager's 2 050 378 | from 380 launch/complete notices; **output only** |
+compactions | **5**, not 30 (my brief's tally came from a different, larger log) | the log's own records |
+`grep '"input":'` | overstates by **2.25×** (3 keys collide: `usage.input`, `usage.cost.input`, lane-notice `input`) | a **determinism bug**, not a measurement |
+`contextPercent` vs `turnCount` | correlate **0.935** | one of those field names is lying — do not pick the flattering reading |
+
+**The reading that matters:** the fleet burns **eleven parts subagent to one part manager**, so thrift belongs in briefs,
+reports and durabilily rules — *not* in making the manager read less. And the manager's 1.09 B `totalTokens` is dominated by
+**cacheRead**, i.e. re-reading context it already paid for: that is the cost of *not* having a routed 160 B answer.
+
+### What is valuable, what is not
+
+- **Valuable:** the manager/subagent ratio (allocation), compactions (context pressure), per-lane output (effort proxy), tool
+  histogram with error rate (which verbs fail), and lane wall-clock from launch→complete.
+- **Not valuable:** `totalTokens` as "cost" (cache-dominated), any per-lane **prompt** spend (not recoverable: notices carry no
+  `cacheRead`, and `input/turn`=870 is below any real prompt), and message content of any kind.
+- **A trap to name:** three different keys call themselves `input`. Any script that greps for a metric name instead of reading
+  its schema will be wrong by 2.25× — the same class of error as a doc claiming a path that does not exist.
+
+### The determinism contract (this is the price of using the data at all)
+
+The session log is **live and append-only**, so every published number must state the cut it was computed on:
+
+1. **Pin the snapshot** by `(byte_size, sha256_prefix)`; `mine.py` pins `35 190 392` bytes and its output (minus the volatile
+   `DISK` line) hashes to `b162b996…` on every run. **No cut, no number.**
+2. **Separate volatile rows** (on-disk size, wall clock of the run) from deterministic rows; a `--check` compares only
+   deterministic rows against a committed aggregate.
+3. **Commit the aggregate, never the log**: `evidence/context/aggregates/<sha>-<bytes>.json` — small, diffable, reviewable, and
+   free of content. The log stays local.
+4. **Reprocess to verify**: `make session-report --check` re-runs `mine.py` against the same cut and fails if a deterministic
+   row moved — the same guard as `report --check` and `scorecard --check`, so one mental model covers all three.
+5. **Join by lane, not by time**: subagent notices carry ids; map them to lane names from the prompt's first line, then to
+   `lane.closed` events when the event log lands. **Cost per landed commit** is the only fleet number worth defending.
+
+### What we should build, in order
+
+1. `make session-report` (+ `--json`, `--check`) over the pinned cut, printing five rows: turns · manager vs subagent output
+   share · compactions · tool error rate · lane wall-clock p50. **One page, under 8 KB, no content.**
+2. The **lane join** once `events.jsonl` exists: `lane → tokens_out → landed? → cost per landed commit`. That single line
+   decides whether the fleet is worth its tokens, and nothing else on this page does.
+3. A **trade study** (two arms, N≥3): the same five questions from the étude, answered with (a) the current brief and (b) a
+   brief carrying its five routed answers inline at 160–273 B each. Measure tokens to first correct action. **That is the
+   experiment the 11.25× ratio pays for.**

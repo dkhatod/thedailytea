@@ -100,7 +100,7 @@ brief is at fault for it.
 
 ## Where this rule is enforced
 
-`briefs/HEAD.md` (the lane's side: correct the premise, own the design inside the constraint) and this
+`docs/harness/HEAD.md` (the lane's side: correct the premise, own the design inside the constraint) and this
 file (the manager's side). The worklog self-review asks both questions afterwards: *did the brief leave
 a design decision open where it should have?* and *did the manager answer with a mechanism?*
 
@@ -156,3 +156,15 @@ A refusal that names how to get the fact is an answer; a guess is not.
 - **Always name the reversibility cost.** "One row", "a revert commit", "a rewrite" are different answers.
 - **When the lane's evidence beats your intention, change the intention** and say so in the ruling; that is the `AGENTS.md`
   provisional path, and it is what made ADR-0194 possible.
+
+## The lane's side of the same contract: ask front-heavy, then act
+
+Asking is **not** a cost — an avoidable stall is. So the shape of a good lane:
+
+- **Before the first commit**: ask everything that changes *what* you build. One question per fork, with your recommendation, the
+  evidence you already hold, and what you will do if nobody answers. **No upper bound on this.**
+- **After the first commit**: prefer the record (`recon/`, `EXEMPLARS.md`, ADRs, `STANDARD-CHANGELOG`) and the reversible option;
+  escalate only when the fork is irreversible or the intent is genuinely ambiguous.
+- **When the owner is inactive**: apply the **exemplar test** (the six moves), take the most reversible in-scope option, say you
+  took it, and write `DEFERRED (<question>, <falsifier>, <expiry>)` so a human can audit the choice later. Never idle.
+- **Never guess at intent to look independent** — a late intent change is a briefing defect, and the lane pays for it twice.

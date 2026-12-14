@@ -1,4 +1,4 @@
-> **Standard:** the block in `briefs/HEAD.md` — read it first. It carries `be-ambitious` (applied to *this brief* too),
+> **Standard:** the block in `docs/harness/HEAD.md` — read it first. It carries `be-ambitious` (applied to *this brief* too),
 > red-first (`test-driven-development`), the five-command kit, and the report shape. **A brief that restates
 > `HEAD.md` has two owners and will disagree with it within a month** — point, do not copy.
 

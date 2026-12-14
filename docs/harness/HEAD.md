@@ -1,4 +1,8 @@
 <!-- BRIEF-HEAD:v1 — every brief opens with this block verbatim. Change it here, not in a brief. -->
+**TL;DR:** the standard is this page plus `docs/harness/HOWTO-report.md` (the exit), `HOWTO-change.md`
+(the change) and `HOWTO-tooling.md` (the commands); the work log is `docs/harness/WORKLOG.md`. Commit
+inside ten minutes and write `STATE.md` at every commit; `--base 1084f1eaa`, never `origin/main`; a wide
+gate in a lane is a question for the owner, not a habit. Every claim carries the command that made it.
 
 **The standard.** Approach this task with such an elite level of efficiency that it would be physically
 impossible for the owner not to get the best possible result. This output should be the most impressive
@@ -23,15 +27,40 @@ briefs. So:
 - **The only hard cap is the read cut (~8 KB per page)**: past it a file is served as a stub that looks like an end of file.
   A page that must be read whole stays under it; a page that needs more gets a **5-line TL;DR** at the top and sections that can
   be read alone.
-- **Pointer files stay ≤ 5 lines** — that cap is about duplication, not brevity: a pointer that grows is a fork.
+- **A second home is a red, not a pointer.** The standard used to exist twice: a tracked page in
+  `docs/harness/` and a copy under `harness-local/agent-workflow/` kept alive so old references resolved.
+  The copies are deleted (owner ruling 14 Dec, `docs/harness/MANAGER.md` sec "Break-first") and
+  `scripts/harness_docs.py` fails if one comes back or if a shipping page still names an old path.
 - **Everything else is a substance test, not a size test**: every paragraph carries a claim, a number with its unit, or a
   command; each recommendation names an **owner** and a **reversibility cost**; nothing is reported as done that was not run.
   A short page of assertions is worse than a long page of evidence — *slop is confident prose without a source*.
 
+**Two of my own instructions were wrong, measured tonight** (do not repeat them): *`make evidence PATH=…`* cannot work — make
+exports the command-line variable into the recipe's environment, so `PATH=x` breaks every child (`/bin/sh: uv: command not
+found`); the spelling is **`make evidence REL=…`**. And *`pytest harness/tests -k "lanes or sizes"`* selects **nothing** (650
+deselected) — name the files a change owns instead of guessing at a `-k` selector.
+
+**Two paths that two lanes in a row got wrong** (fix them in your brief if you see them): the receipts module is
+`harness/bin/tdt_test_visibility/lake_receipts.py` — **`harness/tests/visibility_receipts.py` has never existed in this repo**;
+and `static_delta --base origin/main` cannot be green in a shared checkout because it lints the gitignored `harness-local/**`
+(653 of 819 findings live only there) — use `--base 1084f1eaa` and say so if the tool still names files that are not yours.
+
+**Test smart, not wide.** A full suite or a top-level gate takes minutes and proves things about other people's commits; the
+scoped tools answer "did *I* break anything" in seconds. Use them: `check_sizes --changed`, `static_delta --base 1084f1eaa`,
+`make verdict`, and the test files your change owns. **Never start `verify-fast`/`verify-full` in a lane** — if you believe a
+wide gate is required, say why in the report and let the owner rule on it. Measured across 15 lane logs: `check_sizes` 22
+mentions, `make verdict` 20, `static_delta` 15 — and `verify-fast` 7, almost all of them *skipped*. The lanes already vote with
+their commands.
+
+**If a brief names a target that is not on your tree, say so and use the path.** Two measured cases tonight: `make evidence REL=…`
+exists only on an **unlanded** branch (write to `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/<lane>/`
+directly and note it), and `timeout` is not on every machine (`command -v timeout || use perl alarm`). A missing target is a
+finding, not a reason to stop.
+
 **The work log, before the report.** Every lane writes `evidence/worklogs/lanes/<lane>.md` — the *path*, not the result:
 where you started, the recon that paid and the recon that did not, each dead end with its price, what you could not find,
 where you waited, the one deletion you believe in, three lines for the next lane, and your estimates tagged `evidenced`
-or `unevidenced`. Shape: `briefs/WORKLOG.md`. The receipts say what was guarded; **only this says why.** Free-form prose
+or `unevidenced`. Shape: `docs/harness/WORKLOG.md`. The receipts say what was guarded; **only this says why.** Free-form prose
 is welcome; do not record content, secrets or personal data.
 
 **Work so that your death is cheap.** A lane can stop mid-turn — the model ends, the process dies, the harness reports
@@ -51,7 +80,7 @@ by a watchdog with nothing committed is indistinguishable from a lane that never
 **The report shape.** One line per property — performance, efficiency, extensibility,
 flexibility, future-proofing — and "not measured" is a legal answer that must come with the
 reason; then the five commands you ran and the ones you skipped, and the handoff. The words
-are `briefs/HOWTO-report.md`.
+are `docs/harness/HOWTO-report.md`.
 
 **Documentation ships with the change, never after it.** If you add or alter a capability, the page that
 answers *how do I use this and how do I check it* changes in the **same commit**, and it names what the
@@ -64,7 +93,8 @@ the most expensive way there is.
 - what does this red gate prove, and how do I fix it? → `make explain ARGS=<gate>`
 - will this run kill the machine? → `make cost CMD='pytest …' ARGS='--cap <MB>'`
 
-- is this red mine, or pre-existing? → `make verdict`
+- is this red mine, or pre-existing? → `make verdict`, a question the green-base ruling retired: ask *is anything
+  red that is not fixed or accepted?* → `make reds`
 - is someone else editing this file? → `make lanes CLAIM="<file>" LANE=<lane>`
 
 **If a file comes back as `Cut, N B, stored whole`, that is not the end of it** — it is a truncated
@@ -74,10 +104,10 @@ fails on one past 8 KB); otherwise re-read it with `ctx_execute` or a line range
 
 **The rest of the standard is three files, moved verbatim — read the one your question is about.**
 
-- `briefs/HOWTO-report.md` — the five properties, a ruling's numbers, the handoff, the command
+- `docs/harness/HOWTO-report.md` — the five properties, a ruling's numbers, the handoff, the command
   `LOG` block, the five commands you ran and the ones you skipped.
-- `briefs/HOWTO-change.md` — the recon index before you re-derive anything, the second user,
+- `docs/harness/HOWTO-change.md` — the recon index before you re-derive anything, the second user,
   owning the update, dethroning a fact, the brief that waives the DESIGN exit, the design you
   own inside the constraint.
-- `briefs/HOWTO-tooling.md` — a baseline red, `coworktree`, `check_sizes
+- `docs/harness/HOWTO-tooling.md` — a baseline red, `coworktree`, `check_sizes
   --changed`, a red that is yours until you prove it is not, the search excludes.

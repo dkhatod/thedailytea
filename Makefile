@@ -685,7 +685,7 @@ cost:
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
 
 # --- Capacity: what each command class costs, then the rung the queue books (docs/testing-visibility.md) ---
-# The design of record is `harness-local/agent-workflow/CAPACITY.md`, and the correction that
+# The design of record is `docs/harness/CAPACITY.md`, and the correction that
 # governs it is the owner's: the scarce resource is **CPU, not RAM**. Tests were saturating the
 # machine and slowing the owner's own work while the 2.3 GB peaks never hurt, so this reads `cpu_s`
 # (utime+stime, written by `scripts/memguard.sh` since the capacity lane) beside wall `seconds`.
