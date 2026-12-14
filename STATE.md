@@ -220,3 +220,14 @@ to name the `F` that `/tmp/batt/branch_tests.txt` could not print — its run wa
 
 **Last thing that worked:** `git coworktree add /tmp/wt-batt -b land/battery 330aa53fd` + `uv sync`
 (758 MB `.venv`, 0 exit); claims on `STATE.md evidence/reds.jsonl` as `battery-reds` (expires 19:21).
+
+**Handoff (`battery-reds`, after the commits):** the failing branch test was
+`scripts/tests/test_lanes_claim_verbs.py::test_the_unlanded_list_only_holds_targets_this_tree_lacks`
+— stale `UNLANDED = {"fact": …}`, introduced by `c489c200b` (facts lane), green on
+`lane/claim-kit-verbs`' own tip `3a157c5ee`. Fixed in `7c78fd488`. `lane/worktree-truth` is **BLOCKED**
+(8 conflicted paths; two independent `scripts/evidence.py` implementations — the owner must choose).
+The reds ledger went 8 → 2: five fixed (one row deleted, `make report`, `make concepts`, one
+`[[registered]]` row, three were `rg` absent from `/bin/sh`'s PATH), two accepted with owners and
+future expiries. **Waiting on:** background job `j367` = final `make reds` + `make selftest` serial;
+both paste into `/tmp/batt-final/`. Work log:
+`harness-local/agent-workflow/evidence/worklogs/lanes/battery-reds.md` (shared checkout).
