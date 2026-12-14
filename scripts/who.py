@@ -44,8 +44,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import concepts  # noqa: E402  # pyrefly: ignore[missing-import]
+import tree_source  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: A lane asks *who uses the component I just wrote*, and a component it has not committed yet is
+#: the usual case, so this reader measures the checkout. The ledger's default is `HEAD`.
+tree_source.WORKING_INDEX = True
 
 LAKE = Path(".cache") / "tdt-visibility" / "visibility.duckdb"
 #: The wire contract: the schema and the client generated from it.
