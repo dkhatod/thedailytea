@@ -14,6 +14,13 @@ The briefs gate is live and red: 72 active briefs in the manager checkout, 72 re
 A fenced example of the shape is not a claim: `lint.py` reads the brief with fenced
 blocks removed, so the first brief that explains the gate does not fail it. Test added.
 
+## Last thing still moving (census)
+`make explain` reported `1 unclassified` in this worktree and `0` at `27c2b20dc`: the
+`claims` make target arrived with the register and was never classified, so
+`scripts/tests/test_explain.py` went red on the base branch. A `NonGate` row is added (the bare call
+is a table; `--check`/`--expired` are the opt-in verdicts) — 60 targets, 36 declared non-gate,
+0 unclassified.
+
 ## Next command
 `python3 harness-local/agent-workflow/briefs/lint.py | grep your-brief.md` — a new brief must carry a
 `## CLAIMS` block of 1–3 rows or the line `Predicts nothing (reason: …)`.

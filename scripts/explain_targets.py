@@ -130,6 +130,20 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="claims",
+        does=(
+            "lists the open predictions in `claims.jsonl`, soonest expiry first; "
+            "`ARGS=--score` prints hit rate and Brier per lane, `ARGS=--check` audits every row, "
+            "`ARGS='--check --lane <name>'` answers one lane's close, `ARGS=--judge` appends an "
+            "outcome"
+        ),
+        because=(
+            "the bare call is a table and exits 0; the verdict is opt-in (`--check`, `--expired`) "
+            "and it is a fact about the register, not about the tree - a claim that expires "
+            "unjudged is a lane's silence, and silence is not a code defect any other gate sees"
+        ),
+    ),
+    NonGate(
         target="concepts",
         does=(
             "checks the ledger against the tree it renders (`--check` is the default); "
