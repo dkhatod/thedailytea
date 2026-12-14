@@ -30,7 +30,8 @@ pointed at when the claim was made, and `cwd` is the checkout that made it. Clai
 else already holds still writes the claim and prints `note: <lane> claims <path> since <time>
 (<age>)`: the ledger reports, it does not arbitrate.
 
-**`sha` is the base `make verdict` diffs against.** The per-lane base cannot come from git: on a
+**`sha` is the base `make verdict` diffs against**, and the base `check_sizes --changed` splits a
+lane's own size numbers from the branch's ([details](testing-visibility.md#2b-one-block-that-answers-should-i-merge-this-change-make-verdict)). The per-lane base cannot come from git: on a
 stacked branch `git merge-base HEAD origin/main` *is* `origin/main`, so a lane diffs its siblings'
 commits instead of its own (646 files on 14 Dec). A claim is a record of a moment, so the sha is
 one: **widening a claim keeps the sha it started at**, or a verdict already counting against it

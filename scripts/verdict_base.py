@@ -49,12 +49,16 @@ class Base:
 
     ref: str
     why: str
+    #: Which of the three answers this is: `given` (`--base`), `claim` (the sha one claim recorded),
+    #: or `merge-base` (the fallback). A gate that must not narrow its own scope reads this rather
+    #: than the words in `why`: a lane's own change set exists only in the `claim` case.
+    source: str = "merge-base"
 
 
 def resolve(explicit: str | None, lane: str | None = None) -> Base:
     """The base for this run: `--base`, else this lane's claim, else the merge base."""
     if explicit:
-        return Base(explicit, "given by --base")
+        return Base(explicit, "given by --base", "given")
     live = live_claims()
     mine = owned(live, lane)
     if len(mine) == 1:
@@ -99,7 +103,7 @@ def claimed(claim: Claim) -> Base:
     when = lanes.age(lanes.minutes_since(claim["started"]))
     behind = distance(sha)
     stale = f", {behind} commits behind HEAD" if behind > STALE_COMMITS else ""
-    return Base(sha, f'recorded when lane "{name}" claimed these paths, {when}{stale}')
+    return Base(sha, f'recorded when lane "{name}" claimed these paths, {when}{stale}', "claim")
 
 
 def several(mine: list[Claim]) -> str:

@@ -32,9 +32,21 @@ dev-only experiments.
                                                    # in-flight growth to their own lanes
     python scripts/check_sizes.py --quiet          # summary line only
 
-`--changed` is the lane's form: the whole-tree gate is red for files no lane owns, so a lane needs
-the same per-file lines narrowed to the files it touched, and an exit code that answers "is *my*
-work over budget?" rather than "is the tree?" (to answer the second, run without the flag).
+`--changed` is the lane's form, and it answers in two labelled lines: **this change's verdict
+first, the branch's debt second.** A lane on a stacked branch read `544 changed files, 15 over
+ceiling` and could not tell whether one of them was its own, so the first line counts and names
+only the files this change grew - the ones its exit code is about - and the second counts every
+file the branch changed, labelled as not yours:
+
+    size: 1 changed file(s) of yours · 1 over budget (backend/tests/mine.py) · 1 over ceiling
+          branch: 544 changed · 0 over budget · 15 over ceiling · yours since 4f2a1c9d (claim)
+
+"Yours" is the change set of the lane's own base: `--base` when a caller gives one (the gate's floor
+and the lane's base are one ref), otherwise the sha this checkout's live claim recorded - a stacked
+branch's merge base with `origin/main` **is** `origin/main`, so git cannot answer it. With no claim
+and no `--base` the tool cannot split, says so on one line, and keeps the branch's verdict: it never
+guesses a narrower set. Named debt, standing debt and the branch line never enter the exit code;
+a file this change grew past its budget, or a changed code file in no scope, always does.
 """
 
 from __future__ import annotations
@@ -75,6 +87,9 @@ EXEMPT = (
 
 #: A file under 50 lines has no size design signal; its recorded budget is noise.
 SMALL_FILE_LINES = 50
+
+#: How many paths a summary line names before it counts the rest. Enough to recognize your own.
+NAMED = 3
 
 
 def lines(path: Path) -> int:
@@ -143,6 +158,34 @@ def changed_files(base: str) -> list[str]:
     return sorted({path for path in paths if path})
 
 
+def lane_base(explicit: str | None) -> tuple[str | None, str]:
+    """Which files are this lane's, and the clause a reader can check that against.
+
+    `--base` when the caller gave one: the gate's floor and the lane's own base are one ref, so a
+    caller that names a base also names its change set. Otherwise the commit this checkout's live
+    claim recorded. `None` means the tool cannot split, and `main` prints the reason.
+    """
+    if explicit:
+        return explicit, "given by --base"
+    return ledger_base()
+
+
+def ledger_base() -> tuple[str | None, str]:
+    """This checkout's live claim as the lane's base, or None and why the ledger cannot say.
+
+    `scripts/verdict_base.py` owns which commit a lane diffs against, and it is imported here
+    rather than re-derived: a stacked branch's merge base with `origin/main` **is** `origin/main`,
+    so "which files are mine" is a recorded fact, not a git query. Imported late because a base
+    worktree's copy of this script is run for its own tree and need not ship the ledger's readers.
+    """
+    import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+
+    chosen = verdict_base.resolve(None)
+    if chosen.source == "claim":
+        return chosen.ref, chosen.why
+    return None, chosen.why
+
+
 def lines_at_ref(ref: str) -> dict[str, int]:
     """Per-path line counts at `ref`, through one throwaway worktree.
 
@@ -178,6 +221,13 @@ def lines_at_ref(ref: str) -> dict[str, int]:
             check=False,
         )
         shutil.rmtree(worktree, ignore_errors=True)
+
+
+def names_of(paths: list[str], limit: int = NAMED) -> str:
+    """A capped, sorted list of paths: a count alone never answers "is one of them mine?"."""
+    ordered = sorted(paths)
+    shown = ", ".join(ordered[:limit])
+    return shown + (f" and {len(ordered) - limit} more" if len(ordered) > limit else "")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -258,8 +308,18 @@ def main(argv: list[str]) -> int:
         BUDGETS.write_text(json.dumps(budgets, indent=2, sort_keys=True) + "\n")
         return 0
     unmeasured: list[str] = []
+    branch: set[str] = set()
+    own: set[str] | None = None
+    own_ref: str | None = None
+    own_why = ""
     if args.changed is not None:
-        touched = set(changed_files(args.changed))
+        branch = set(changed_files(args.changed))
+        own_ref, own_why = lane_base(args.base)
+        # Same set when the caller named one base for both: there is nothing to split, and saying
+        # "cannot split" there would report a choice as a limitation.
+        if own_ref is not None and own_ref != args.changed:
+            own = set(changed_files(own_ref))
+        touched = branch | (own or set())
         scoped = {rel for rel, _size, _ceiling in files}
         # A changed code file in no scope root has no ceiling to test: say so, never "green".
         unmeasured = sorted(rel for rel in touched - scoped if code_like(rel))
@@ -268,7 +328,10 @@ def main(argv: list[str]) -> int:
             print("size: green (vacuous: nothing changed, so nothing was checked)")
             return 0
 
-    base_counts = lines_at_ref(args.base) if args.base else {}
+    # The floor a file is measured from: the caller's `--base`, else this lane's own base. Both
+    # are "the size before this change", which is why one ref answers both questions.
+    floor_ref = args.base or (own_ref if own is not None else None)
+    base_counts = lines_at_ref(floor_ref) if floor_ref else {}
     # Two different readings, named separately and counted per FILE: a recorded budget
     # is the ratchet (this file grew); a ceiling is the design cap, named as debt when a
     # budget is on file and fatal only for a file with none. A file can breach both, and
@@ -278,7 +341,7 @@ def main(argv: list[str]) -> int:
     over_ceiling_files: set[str] = set()
     over_budget_files: set[str] = set()
     standing: list[str] = []
-    named_debt: list[str] = []
+    named_debt: list[tuple[str, int, int]] = []
     small_exempt = 0
     for rel, size, ceiling in files:
         if size < SMALL_FILE_LINES:
@@ -301,55 +364,104 @@ def main(argv: list[str]) -> int:
                 # (`docs/decisions.md` rule 4, debt is named never hidden): reported by name,
                 # never a failure by itself. A file with no recorded budget defaults to the
                 # ceiling, so a new file over it still fails as growth.
-                named_debt.append(f"{rel}: {size} lines, over ceiling {ceiling} (recorded debt)")
+                named_debt.append((rel, size, ceiling))
         if not reasons:
             continue
         already_over = floor is not None and floor >= size
         if already_over:
-            # This size predates the base: debt, not this change's growth.
-            standing.append(
-                f"{rel}: {size} lines ({', '.join(reasons)}; already {floor} at {args.base})"
-            )
+            # This size predates the base: debt, not this change's growth. Named, because "is one
+            # of them mine?" is a question the paths answer and a count never does.
+            standing.append(rel)
             continue
         if floor is not None:
-            reasons.append(f"was {floor} at {args.base}")
+            reasons.append(f"was {floor} at {floor_ref}")
         breaches[rel] = reasons
 
-    for rel, reasons in breaches.items():
-        print(f"size: {rel}: {sizes[rel]} lines, {', '.join(reasons)}")
-    problems = list(breaches) + unmeasured
+    measured = {rel for rel, _size, _ceiling in files}
+    theirs = [rel for rel in breaches if own is not None and rel not in own]
+    mine = [rel for rel in breaches if own is None or rel in own]
+    mine_unmeasured = [rel for rel in unmeasured if own is None or rel in own]
+    theirs_unmeasured = [rel for rel in unmeasured if own is not None and rel not in own]
+    for rel in mine:
+        print(f"size: {rel}: {sizes[rel]} lines, {', '.join(breaches[rel])}")
+    problems = mine + mine_unmeasured
     if not args.quiet:
-        for debt in named_debt:
-            print(f"size: {debt}")
+        # Every named-debt row, one line each, while there is one set: those rows are what
+        # `verdict_sources` reads as the gate's debt. Split, they collapse to one line that says
+        # whose branch carries them, because fifteen rows of a neighbour's debt is the noise this
+        # tool exists to stop.
+        if own is None:
+            for rel, size, ceiling in named_debt:
+                print(f"size: {rel}: {size} lines, over ceiling {ceiling} (recorded debt)")
         if small_exempt:
             print(
                 f"size: {small_exempt} file(s) under {SMALL_FILE_LINES} lines exempt from the "
                 "budget — a tiny budget is noise, not a design signal"
             )
         print()
-    scope = (
-        f"{len(files)} changed file(s) checked"
-        if args.changed is not None
-        else (f"{len(files)} files, {len(budgets)} budgets")
-    )
-    print(
-        f"size: {scope}, {len(over_budget_files)} over budget, "
-        f"{len(over_ceiling_files)} over ceiling"
-    )
-    if unmeasured:
+    if own is None:
+        scope = (
+            f"{len(files)} changed file(s) checked"
+            if args.changed is not None
+            else (f"{len(files)} files, {len(budgets)} budgets")
+        )
+        print(
+            f"size: {scope}, {len(over_budget_files)} over budget, "
+            f"{len(over_ceiling_files)} over ceiling"
+        )
+        if own_ref is None and args.changed is not None:
+            print(f"size: cannot split: {own_why} — the counts above are every changed file")
+    else:
+        # Two lines, two questions: the first is this change's verdict, the second is the branch's
+        # ledger. They are never summed, and only the first decides the exit code.
+        grown_budget = [rel for rel in mine if rel in over_budget_files]
+        grown_ceiling = [rel for rel in mine if rel in over_ceiling_files]
+        names = f" ({names_of(grown_budget)})" if grown_budget else ""
+        print(
+            f"size: {len(own & measured)} changed file(s) of yours · "
+            f"{len(grown_budget)} over budget{names} · {len(grown_ceiling)} over ceiling"
+        )
+        print(
+            f"      branch: {len(branch & measured)} changed · "
+            f"{len(branch & over_budget_files)} over budget · "
+            f"{len(branch & over_ceiling_files)} over ceiling · "
+            f"yours since {own_ref} ({own_why})"
+        )
+    if unmeasured and own is None:
         print(
             f"size: {len(unmeasured)} changed file(s) are outside every scope, so they were not "
             f"measured: {', '.join(unmeasured)}"
         )
+    if mine_unmeasured and own is not None:
+        print(
+            f"size: {len(mine_unmeasured)} changed file(s) of yours are outside every scope, so "
+            f"they were not measured: {', '.join(mine_unmeasured)}"
+        )
+    if theirs_unmeasured:
+        print(
+            f"size: {len(theirs_unmeasured)} changed file(s) elsewhere on the branch are outside "
+            f"every scope, not yours: {', '.join(names_of(theirs_unmeasured, 5))}"
+        )
+    if theirs:
+        print(
+            f"size: {len(theirs)} file(s) grown past budget on the branch and not yours: "
+            f"{names_of(theirs, 5)}"
+        )
     if standing:
         print(
-            f"size: {len(standing)} file(s) already this large at {args.base} and not grown "
-            "since — standing debt, not this change's"
+            f"size: {len(standing)} file(s) already this large at {floor_ref} and not grown "
+            f"since — standing debt, not this change's: {names_of(standing, 5)}"
         )
     if named_debt:
+        rels = [rel for rel, _size, _ceiling in named_debt]
+        whose = (
+            "on the branch — named debt, not yours"
+            if own is not None
+            else "— named debt, not growth"
+        )
         print(
-            f"size: {len(named_debt)} file(s) over the hard ceiling at their recorded budget — "
-            "named debt, not growth"
+            f"size: {len(named_debt)} file(s) over the hard ceiling at their recorded budget "
+            f"{whose}: {names_of(rels, 5)}"
         )
     return 1 if problems else 0
 

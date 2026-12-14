@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CEILING = 700  # backend/tests/*.py in check_sizes.SCOPES: a file with no budget gets this
+NO_CLAIM = "no claim was made in this checkout"
 
 
 def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -32,6 +33,8 @@ def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(repo, "commit", "--allow-empty", "-qm", "init")  # HEAD exists, so --changed can diff
     monkeypatch.setattr(check_sizes, "ROOT", repo)
     monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
+    # A fixture has no claim ledger, and this clone's live claims are not the fixture's lane.
+    monkeypatch.setattr(check_sizes, "ledger_base", lambda: (None, NO_CLAIM))
     return repo
 
 
@@ -210,6 +213,119 @@ def test_base_with_an_unknown_ref_fails_instead_of_passing(
     make_repo(tmp_path, monkeypatch)
     with pytest.raises(SystemExit):
         check_sizes.main(["--base", "no-such-ref"])
+
+
+def touch(repo: Path, rel: str) -> None:
+    """Edit a file without changing its line count: the lane that touches debt it did not grow."""
+    path = repo / rel
+    path.write_text(path.read_text().replace("x0 =", "y0 =", 1))
+
+
+def test_a_clean_lane_on_a_dirty_branch_prints_your_line_then_the_branch_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The measured complaint: `544 changed, 15 over ceiling` never says whether one is yours.
+
+    The branch has a neighbour's over-budget file that predates this lane's base; the lane's own
+    file fits. Both numbers print, the verdict is the lane's, and the branch's debt is named on a
+    line of its own - because "is one of them mine?" is a question only the names answer.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/theirs.py", CEILING + 5)
+    commit(repo, "a neighbour's file, over budget")
+    write(repo, "backend/tests/mine.py", 60)
+    commit(repo, "mine, under budget")
+
+    assert check_sizes.main(["--changed", "HEAD~2", "--base", "HEAD~1"]) == 0
+    out = capsys.readouterr().out
+
+    assert "size: 1 changed file(s) of yours · 0 over budget · 0 over ceiling" in out, out
+    assert "branch: 2 changed · 1 over budget · 1 over ceiling" in out, out
+    assert "yours since HEAD~1" in out, out
+    # The branch's red never prints as a red of yours, and it is named so a reader can rule it out.
+    assert f"size: backend/tests/theirs.py: {CEILING + 5} lines" not in out, out
+    assert "theirs.py" in out and "standing debt" in out, out
+
+
+def test_a_red_of_your_own_still_reds_and_your_line_names_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No verdict may become more permissive: your line names the file, and the exit is 1."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/theirs.py", CEILING + 5)
+    commit(repo, "a neighbour's file, over budget")
+    write(repo, "backend/tests/mine.py", 60)
+    commit(repo, "mine, under budget")
+    write(repo, "backend/tests/mine.py", CEILING + 1)  # grown past the budget it sat at
+
+    assert check_sizes.main(["--changed", "HEAD~2", "--base", "HEAD~1"]) == 1
+    out = capsys.readouterr().out
+
+    assert "size: 1 changed file(s) of yours · 1 over budget (backend/tests/mine.py)" in out, out
+    assert f"size: backend/tests/mine.py: {CEILING + 1} lines, budget {CEILING}" in out, out
+    assert "branch: 2 changed · 2 over budget · 2 over ceiling" in out, out
+
+
+def test_your_own_debt_unchanged_is_named_and_does_not_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file of yours over a budget it already exceeded at your base is debt, not this change."""
+    repo = make_repo(tmp_path, monkeypatch)
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/debt.py": 700}), encoding="utf-8"
+    )
+    write(repo, "backend/tests/debt.py", CEILING + 5)
+    write(repo, "backend/tests/theirs.py", CEILING + 5)
+    commit(repo, "two files over budget, one mine")
+    touch(repo, "backend/tests/debt.py")  # in my change set, exactly the size it was
+
+    assert check_sizes.main(["--changed", "HEAD~1", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+
+    assert "size: 1 changed file(s) of yours · 0 over budget · 0 over ceiling" in out, out
+    assert "backend/tests/debt.py" in out and "standing debt" in out, out
+    assert "branch: 2 changed · 2 over budget · 2 over ceiling" in out, out
+
+
+def test_a_claimed_base_splits_without_a_base_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--changed origin/main` alone must split: the base is the one this lane's claim recorded."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/theirs.py", CEILING + 5)
+    commit(repo, "a neighbour's file, over budget")
+    write(repo, "backend/tests/mine.py", 60)
+    commit(repo, "mine, under budget")
+    monkeypatch.setattr(
+        check_sizes,
+        "ledger_base",
+        lambda: ("HEAD~1", 'recorded when lane "split" claimed these paths, just now'),
+    )
+    write(repo, "backend/tests/mine.py", CEILING + 1)
+
+    assert check_sizes.main(["--changed", "HEAD~2"]) == 1
+    out = capsys.readouterr().out
+
+    assert "size: 1 changed file(s) of yours · 1 over budget (backend/tests/mine.py)" in out, out
+    assert 'yours since HEAD~1 (recorded when lane "split" claimed these paths, just now)' in out, (
+        out
+    )
+
+
+def test_it_says_it_cannot_split_instead_of_guessing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No claim, no base: one set, the old line, the branch's verdict - and the reason printed."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/theirs.py", CEILING + 5)
+    commit(repo, "over budget")
+
+    assert check_sizes.main(["--changed", "HEAD~1"]) == 1
+    out = capsys.readouterr().out
+
+    assert "size: 1 changed file(s) checked, 1 over budget, 1 over ceiling" in out, out
+    assert f"size: cannot split: {NO_CLAIM}" in out, out
+    assert "changed file(s) of yours" not in out, out
 
 
 def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(

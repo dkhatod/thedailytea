@@ -42,6 +42,9 @@ PYREFLY = (
     "ERROR Cannot find module `mutation_probe` [missing-import]\n   --> scripts/kill_map.py:12:5\n"
 )
 SIZES = "size: harness/tests/seedutil.py: 84 lines, budget 83\n"
+# The delta form: `--base` appends where the floor came from, and a parser anchored with `$`
+# matched nothing it printed — the sizes row went to 0 introduced with the tool exiting 1.
+SIZES_DELTA = "size: harness/tests/seedutil.py: 84 lines, budget 83, was 80 at origin/main\n"
 
 
 @pytest.fixture
@@ -79,8 +82,17 @@ def sample_run(code: int, text: str):
         (static_delta.format_signatures, RUFF_FORMAT_OLD, {"harness/tests/x.py"}),
         (static_delta.pyrefly_signatures, PYREFLY, {"scripts/kill_map.py|missing-import"}),
         (static_delta.size_signatures, SIZES, {"harness/tests/seedutil.py"}),
+        (static_delta.size_signatures, SIZES_DELTA, {"harness/tests/seedutil.py"}),
     ],
-    ids=["ruff-json", "ruff-concise", "format-0.16", "format-old", "pyrefly", "sizes"],
+    ids=[
+        "ruff-json",
+        "ruff-concise",
+        "format-0.16",
+        "format-old",
+        "pyrefly",
+        "sizes",
+        "sizes-delta",
+    ],
 )
 def test_every_parser_reads_the_output_its_tool_prints(
     check, sample: str, expected: set[str], sizes_tree: Path, monkeypatch: pytest.MonkeyPatch
@@ -88,7 +100,7 @@ def test_every_parser_reads_the_output_its_tool_prints(
     """A parser that silently stops matching is a check that passes without measuring."""
     monkeypatch.setattr(static_delta, "run", sample_run(1, sample))
     cwd = sizes_tree if check is static_delta.size_signatures else SAMPLE_CWD
-    found, code = check(cwd)
+    found, code = check(cwd, "origin/main")
     assert found == expected
     assert code == 1  # the tool's own verdict travels with the signatures
 
@@ -115,8 +127,8 @@ def test_one_unchanged_file_is_never_both_introduced_and_fixed(tmp_path: Path) -
     directory, so the gate reports one introduced and one fixed for the same untouched file.
     """
     tree, alias = _violating_tree(tmp_path, "import os\n")  # F401, untouched on both sides
-    via_real, _ = static_delta.ruff_signatures(tree)
-    via_alias, _ = static_delta.ruff_signatures(alias)
+    via_real, _ = static_delta.ruff_signatures(tree, "origin/main")
+    via_alias, _ = static_delta.ruff_signatures(alias, "origin/main")
     assert (via_alias - via_real, via_real - via_alias) == (set(), set())
 
 
@@ -127,8 +139,8 @@ def test_a_new_violation_is_still_introduced(tmp_path: Path) -> None:
     for tree, body in ((base, "x = 1\n"), (current, "import os\n")):
         tree.mkdir()
         (tree / "a.py").write_text(body, encoding="utf-8")
-    base_keys, _ = static_delta.ruff_signatures(base)
-    current_keys, _ = static_delta.ruff_signatures(current)
+    base_keys, _ = static_delta.ruff_signatures(base, "origin/main")
+    current_keys, _ = static_delta.ruff_signatures(current, "origin/main")
     assert current_keys - base_keys == {"a.py|F401"}
     assert base_keys - current_keys == set()
 
@@ -136,23 +148,53 @@ def test_a_new_violation_is_still_introduced(tmp_path: Path) -> None:
 def test_size_signatures_runs_the_script_of_the_tree_it_is_given(
     sizes_tree: Path, captured: list[list[str]]
 ) -> None:
-    assert static_delta.size_signatures(sizes_tree) == (set(), 0)
-    assert captured[0][-1] == str(sizes_tree / "scripts" / "check_sizes.py")
-    assert captured[0][-1] != str(static_delta.ROOT / "scripts" / "check_sizes.py")
+    assert static_delta.size_signatures(sizes_tree, "origin/main") == (set(), 0)
+    script = captured[0][captured[0].index("python") + 1]
+    assert script == str(sizes_tree / "scripts" / "check_sizes.py")
+    assert script != str(static_delta.ROOT / "scripts" / "check_sizes.py")
+    # The delta form, not the whole tree: the gate is asked which files GREW past budget.
+    assert captured[0][-4:] == ["--changed", "origin/main", "--base", "origin/main"]
 
 
 def test_size_signatures_have_nothing_to_say_for_a_base_without_the_gate(
     tmp_path: Path, captured: list[list[str]]
 ) -> None:
     """A base ref that predates the size gate has no size failures to attribute — and says so."""
-    assert static_delta.size_signatures(tmp_path) == (set(), None)
+    assert static_delta.size_signatures(tmp_path, "origin/main") == (set(), None)
     assert captured == []
+
+
+def test_the_whole_tree_is_still_asked_when_there_is_no_base_to_attribute_against(
+    sizes_tree: Path, captured: list[list[str]]
+) -> None:
+    """Without `--base` static_delta reports the tree, so sizes must run the whole-tree gate."""
+    assert static_delta.size_signatures(sizes_tree, None) == (set(), 0)
+    assert captured[0][captured[0].index("python") + 1] == str(
+        sizes_tree / "scripts" / "check_sizes.py"
+    )
+
+
+def test_a_one_sided_check_never_reports_a_vacuous_base_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`base check_sizes exit 0` is what a vacuous green looks like: sizes must not print it.
+
+    The sizes probe compares against the base inside the tool, so the base checkout is never
+    asked — and a reader must not be told it answered.
+    """
+    two_sided = static_delta.note_for("ruff", "ruff check", 1, (set(), 1), "origin/main")
+    assert two_sided == "ruff check exit 1, base ruff check exit 1", two_sided
+    one_sided = static_delta.note_for("sizes", "check_sizes", 1, None, "origin/main")
+    assert one_sided == "check_sizes exit 1, delta vs origin/main measured in the probe", one_sided
+    assert "base" not in one_sided, one_sided
 
 
 def test_the_summary_names_the_tool_and_its_exit_code(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`format: 0 failing` hid a parser that matched nothing. `(ruff format exit 1)` cannot."""
-    monkeypatch.setattr(static_delta, "CHECKS", {"fake": ("fake tool", lambda _cwd: (set(), 2))})
+    monkeypatch.setattr(
+        static_delta, "CHECKS", {"fake": ("fake tool", lambda _cwd, _base: (set(), 2))}
+    )
     assert static_delta.main([]) == 0
     assert "fake tool exit 2" in capsys.readouterr().out

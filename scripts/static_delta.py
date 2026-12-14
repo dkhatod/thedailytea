@@ -16,7 +16,9 @@ Signature shape per check (stable across the tools' cosmetic output):
     ruff    ``path|CODE``            (concise output; colour disabled)
     format  ``path``                 (ruff format --check)
     pyrefly ``path|code``            (the bracketed error code)
-    sizes   ``path``                 (one line per over-budget file)
+    sizes   ``path``                 (one line per file that GREW past budget since the base;
+                                      the comparison is made inside `check_sizes`, not by asking
+                                      the base checkout, which can only answer vacuously)
 
 Exit codes: 0 when nothing was introduced (pre-existing reds are reported, not
 fatal), 1 when the working tree introduced at least one failure, 2 on a usage
@@ -58,7 +60,15 @@ RUFF_FORMAT_OLD = re.compile(r"^Would reformat: (?P<path>.+)$")  # ruff <= 0.15
 RUFF_FORMAT_NEW = re.compile(r"^\s+--> (?P<path>[^:]+):\d+:\d+$")  # ruff >= 0.16
 PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]$")
 PYREFLY_LOCATION = re.compile(r"^\s+--> (?P<path>[^:]+):\d+:\d+$")
-SIZE_LINE = re.compile(r"^size: (?P<path>\S+): \d+ lines, budget \d+$")
+#: A size breach as the gate prints it, with or without the `was N at BASE` clause `--base` adds.
+#: The `$` here once made every signature of a delta run vanish: the row read 0 introduced with
+#: the tool exiting 1, which is the silent pass this whole file exists to prevent.
+SIZE_LINE = re.compile(r"^size: (?P<path>\S+): \d+ lines, budget \d+")
+#: Checks whose base-side answer is computed *inside* the probe against the base ref. A base
+#: checkout asked `--changed <its own ref>` answers `vacuous: nothing changed` and exits 0, and
+#: printing that beside the working tree's read as "the base is clean" — the exact confusion
+#: `check_sizes --changed HEAD` is famous for. So they are not run there, and the note says so.
+ONE_SIDED = frozenset({"sizes"})
 MAX_LISTED = 25
 
 
@@ -83,7 +93,7 @@ def tree_key(path: str, cwd: Path) -> str:
     return os.path.relpath(os.path.realpath(os.path.join(cwd, path)), os.path.realpath(cwd))
 
 
-def ruff_signatures(cwd: Path) -> tuple[set[str], int | None]:
+def ruff_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]:
     """`path|CODE` per finding, from JSON when the tool provides it."""
     code, out = run(
         [
@@ -137,7 +147,7 @@ def ruff_signatures(cwd: Path) -> tuple[set[str], int | None]:
     return found, code
 
 
-def format_signatures(cwd: Path) -> tuple[set[str], int | None]:
+def format_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]:
     """Every file ruff would reformat, in both output shapes ruff has used.
 
     Ruff <= 0.15 printed `Would reformat: <path>`. 0.16 prints a diff whose header is
@@ -158,7 +168,7 @@ def format_signatures(cwd: Path) -> tuple[set[str], int | None]:
     return found, code
 
 
-def pyrefly_signatures(cwd: Path) -> tuple[set[str], int | None]:
+def pyrefly_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]:
     code, out = run(
         [
             "uv",
@@ -188,7 +198,15 @@ def pyrefly_signatures(cwd: Path) -> tuple[set[str], int | None]:
     return found, code
 
 
-def size_signatures(cwd: Path) -> tuple[set[str], int | None]:
+def size_signatures(cwd: Path, base: str | None) -> tuple[set[str], int | None]:
+    """The files that grew past budget since `base`, as the gate itself decides it.
+
+    The whole-tree gate was the defect: on a stacked branch it lists every file the branch grew,
+    so a neighbour's debt arrived here as *introduced*. `--changed base --base base` is the same
+    question `scripts/check_sizes_delta.py` answers - files grown since the base, debt left alone -
+    and this probe and that reader must not disagree. Without a base there is nothing to attribute
+    against, so the whole tree is reported, which is what the `--base`-less mode means.
+    """
     script = cwd / "scripts" / "check_sizes.py"
     if not script.exists():
         # A base ref that predates the size gate has no size failures to attribute. Running
@@ -196,6 +214,7 @@ def size_signatures(cwd: Path) -> tuple[set[str], int | None]:
         # red could never be reported as introduced: a silent pass, not an attribution. `None`
         # says "not run" rather than the `0` a clean run gives, so the summary cannot confuse them.
         return set(), None
+    delta = ["--changed", base, "--base", base] if base else []
     code, out = run(
         [
             "uv",
@@ -205,6 +224,7 @@ def size_signatures(cwd: Path) -> tuple[set[str], int | None]:
             str(ROOT),
             "python",
             str(script),
+            *delta,
         ],
         cwd,
     )
@@ -217,7 +237,7 @@ def size_signatures(cwd: Path) -> tuple[set[str], int | None]:
 
 
 #: The tool's name (not the check's: a reader must know which program answered), then the function.
-CHECKS: dict[str, tuple[str, Callable[[Path], tuple[set[str], int | None]]]] = {
+CHECKS: dict[str, tuple[str, Callable[[Path, str | None], tuple[set[str], int | None]]]] = {
     "ruff": ("ruff check", ruff_signatures),
     "format": ("ruff format", format_signatures),
     "pyrefly": ("pyrefly", pyrefly_signatures),
@@ -228,6 +248,20 @@ CHECKS: dict[str, tuple[str, Callable[[Path], tuple[set[str], int | None]]]] = {
 def exit_note(tool: str, code: int | None, *, base: bool = False) -> str:
     """The tool's own verdict beside the count: a bare `0` can hide a silent parser."""
     return f"{'base ' if base else ''}{tool} " + ("not run" if code is None else f"exit {code}")
+
+
+def note_for(
+    name: str, tool: str, code: int | None, base_side: tuple[set[str], int | None] | None, ref: str
+) -> str:
+    """The parentheses after a check's counts: what ran, where, and how its base was measured.
+
+    A one-sided check never says `base <tool> exit 0`, because at the base nothing has changed
+    against itself: that `0` is the vacuous green, not a clean tree.
+    """
+    if name in ONE_SIDED:
+        return f"{exit_note(tool, code)}, delta vs {ref} measured in the probe"
+    base_code = None if base_side is None else base_side[1]
+    return f"{exit_note(tool, code)}, {exit_note(tool, base_code, base=True)}"
 
 
 def render(
@@ -256,7 +290,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     checks = {n: c for n, c in CHECKS.items() if not args.only or n in args.only}
-    current = {name: check(ROOT) for name, (_tool, check) in checks.items()}
+    current = {name: check(ROOT, args.base) for name, (_tool, check) in checks.items()}
     if args.base is None:
         total = sum(len(items) for items, _code in current.values())
         for name, (items, code) in current.items():
@@ -282,7 +316,11 @@ def main(argv: list[str]) -> int:
                 f"static_delta: cannot check out {args.base}: {add.stderr.strip()}", file=sys.stderr
             )
             return 2
-        base = {name: check(worktree) for name, (_tool, check) in checks.items()}
+        base = {
+            name: check(worktree, args.base)
+            for name, (_tool, check) in checks.items()
+            if name not in ONE_SIDED
+        }
     finally:
         subprocess.run(  # noqa: S603 - fixed argv, no shell
             ["git", "worktree", "remove", "--force", str(worktree)],  # noqa: S607 - git is on PATH
@@ -297,12 +335,12 @@ def main(argv: list[str]) -> int:
     print(f"static_delta vs {args.base}\n")
     for name, (tool, _check) in checks.items():
         cur_items, cur_code = current[name]
-        base_items, base_code = base[name]
+        base_items = base.get(name, (set(), None))[0]
         introduced = cur_items - base_items
         fixed = base_items - cur_items
         preexisting = cur_items & base_items
         introduced_total += len(introduced)
-        note = f"{exit_note(tool, cur_code)}, {exit_note(tool, base_code, base=True)}"
+        note = note_for(name, tool, cur_code, base.get(name), args.base)
         print("\n".join(render(name, introduced, preexisting, fixed, note)))
     if introduced_total:
         print(f"\nstatic_delta: FAIL — this tree introduces {introduced_total} static failure(s)")

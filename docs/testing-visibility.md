@@ -285,6 +285,26 @@ in the same sentence. `make verdict BASE=origin/main` or `ARGS='--base …'` sti
 two lanes claim in one checkout both are named and `LANE=<name>` picks one: identity by process is
 not an identity, since ten live claims shared one pid on 14 Dec.
 
+**A lane's size answer is two lines, and the second is not the lane's.** `check_sizes --changed
+origin/main` used to print one count for the whole branch — `544 changed files, 15 over ceiling` — which
+never said whether one of those files was the lane's own. It now splits on the same base rule as the
+verdict above: yours is the change set of `--base` when a caller gives one, else the sha the claim
+recorded, and the branch's numbers follow as debt that never enters the exit code.
+
+```
+size: 1 changed file(s) of yours · 1 over budget (backend/tests/mine.py) · 1 over ceiling
+      branch: 544 changed · 0 over budget · 15 over ceiling · yours since 4f2a1c9d (recorded when lane "cover" claimed these paths, 12m ago)
+size: 15 file(s) over the hard ceiling at their recorded budget on the branch — named debt, not yours: …
+```
+
+A file grown past its budget since that base, or a changed code file in no scope, still exits `1` and is
+named on the first line; a file already over budget at the base is debt, named as such and never fatal.
+With no claim and no `--base` there is no change set to split, so the tool prints
+`size: cannot split: <why>` and keeps the branch's verdict instead of guessing a narrower one.
+`static_delta`'s sizes row asks the same question (`check_sizes --changed BASE --base BASE`), so a
+neighbour's standing debt can no longer arrive there as *introduced*, and
+`scripts/check_sizes_delta.py` is that answer as a table (`make check-sizes-delta BASE=<ref>`).
+
 The first line is one of four, and the fourth exists so the other three cannot lie:
 
     VERDICT: SAFE TO MERGE

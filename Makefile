@@ -48,10 +48,11 @@ setup-browsers:
 check-sizes:
 	uv run python scripts/check_sizes.py
 
-# A lane's own size answer: did the files *I* touched grow past budget? Same per-file lines as
-# `check-sizes`, narrowed to work in progress (uncommitted and untracked against BASE), and green
-# when the tree's other files are red. Pass BASE=origin/main to include branch commits. Never add
-# it to `verify-static`: the PR gate must still see the whole tree.
+# A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
+# files this change grew (its verdict), then the branch's counts as debt that never enters the exit
+# code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
+# to make the branch line the whole branch. Never add it to `verify-static`: the PR gate must still
+# see the whole tree.
 check-sizes-changed:
 	uv run python scripts/check_sizes.py --changed $(BASE)
 
