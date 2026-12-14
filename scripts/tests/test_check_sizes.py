@@ -329,6 +329,31 @@ def test_a_changed_file_outside_every_scope_is_named_not_green(
     assert "vacuous" not in out
 
 
+def test_every_python_package_under_harness_is_scoped() -> None:
+    """ADR 0189 added `harness/core` after the table was written, so a lane touching it was told
+    "outside every scope" — a wrong red, read as a real one twice.
+
+    This reads the real tree (`ROOT`, not a scratch repo) on purpose: the defect is a directory
+    that exists here and has no `SCOPES` row, and only the real directories can catch the next
+    package ADR 0189 spawns before a lane finds it by being wrongly failed.
+    """
+    py_scopes = [root for root, suffix, _ceiling in check_sizes.SCOPES if suffix == ".py"]
+    directories = {
+        path.parent.relative_to(check_sizes.ROOT).as_posix()
+        for path in (check_sizes.ROOT / "harness").rglob("*.py")
+        if not check_sizes.exempt(path.relative_to(check_sizes.ROOT).as_posix())
+    }
+    unscoped = sorted(
+        directory
+        for directory in directories
+        if not any(directory == scope or directory.startswith(f"{scope}/") for scope in py_scopes)
+    )
+
+    # A wrong ROOT walks nothing and would pass this test vacuously: green must mean measured.
+    assert directories, "no python package found under harness/: the walk is broken, not the table"
+    assert not unscoped, f"harness package(s) no SCOPES row measures: {unscoped}"
+
+
 def test_an_unreadable_file_fails_instead_of_counting_as_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

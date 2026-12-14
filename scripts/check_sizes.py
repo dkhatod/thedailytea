@@ -57,6 +57,7 @@ SCOPES = (
     ("backend/migrations", ".py", 700),
     ("frontend/src", ".svelte", 1900),
     ("harness/bin", ".py", 700),
+    ("harness/core", ".py", 700),
     ("harness/tests", ".py", 700),
     ("plugins", ".py", 700),
     ("scripts", ".py", 700),
