@@ -142,6 +142,22 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="selftest",
+        does=(
+            "runs every instrument registered in `harness/selftest.toml` with a valid input (it "
+            "must answer), an invalid one (it must refuse: `NOT MEASURED`, exit 2, or a line "
+            "naming the absence), times each, checks its invoker and prints one page in 90 s"
+        ),
+        because=(
+            "its subject is the instruments, not the product: a red row names a tool that stopped "
+            "answering or stopped refusing, and every gate it guards has its own entry here, so "
+            "this is the loop's own report. Exit 1 says an instrument failed to answer, which is "
+            "not a fact about the code under review. Provisional: if the owner rules that its "
+            "exit code is the answer, it needs a Gate entry in `scripts/explain_gates.py`, which "
+            "was at its 948-line budget when this landed and must be split first"
+        ),
+    ),
+    NonGate(
         target="capacity-report",
         does=(
             "prices `<runs>/receipts.jsonl` per command class -- n, peak p50/p95, cpu_s p50/p95, "

@@ -631,7 +631,9 @@ verdict:
 # 90 s for the whole page, and it runs **instruments only** — no tests, no composes, no renders,
 # because a suite inside the gate would recreate the slowness it avoids. Exit 0 all green, 1 any
 # answer/refusal/invoker/registration failure, 2 dirty tree (it cannot vouch for itself) — the same
-# three codes as `report --check` and `reds`. Registering a new instrument is part of building it:
+# three codes as `report --check` and `reds` — and `make` reports 2 for any failed recipe, so the
+# real code is the page's last line (`selftest: exit 1 — 1 red(s)`), never make's. Registering a
+# new instrument is part of building it:
 # a row in harness/selftest.toml with its `entry` and its `invoker`, or a `[[registered]]` line
 # saying why it is a helper rather than a gate. ARGS=--only <name> prints one row alone, which is
 # the fastest way to answer "is my instrument registered, and does it still refuse?".

@@ -445,7 +445,7 @@ def render(report: Report) -> str:
     )
     lines = [head]
     for outcome in rows:
-        flag = "" if outcome.green else "  <-- " + outcome.reds[0]
+        flag = "" if outcome.green else "  <-- " + outcome.reds[0][:150]
         slow = " slow:" if outcome.seconds > 20 else ""
         invoker = (
             f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
