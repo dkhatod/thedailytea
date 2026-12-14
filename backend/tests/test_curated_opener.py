@@ -252,22 +252,23 @@ def _desk_days() -> tuple[str, ...]:
     cold desk day costs half a minute, so the reader timed out before it read the frame it came
     for (7 December 2026). Naming the days is the same reading and a sixth of the work.
 
-    What the narrowed read still costs is `COLD_DESK_READ_S` below: twelve days is a compose, not
+    What the narrowed read still costs is `COLD_NODE_S` below: twelve days is a compose, not
     a lookup, whenever this checkout has no compose cache.
     """
     return tuple(one[0] for one in real_day_plans() if one[0].endswith("-desks"))
 
 
-#: What a cold read of `_desk_days()` costs, measured 14 Dec 2026: 353 s for the 12 unique desk
-#: days (mean 29.4 s, max 71.0 s) against 4.2 s warm. The compose cache
+#: What this node costs from an empty compose cache, measured 14 Dec 2026 on a cold checkout:
+#: **416 s** (353 s of it composing the 12 unique desk days, mean 29.4 s and max 71.0 s; the rest
+#: is the plan read the bundles key on), against **4.2 s** on the same read warm. The compose cache
 #: (`harness-local/cache/compose/`) is untracked and per-checkout, so a fresh worktree pays the
 #: cold number and a warm one pays the warm number: **the same blob, two runtimes**, which is how
-#: one run dies at the 300 s cap and the next passes in 5.4 s. A cap below the cold number
-#: asserts nothing (`conftest.DEFAULT_TIMEOUT_S` was 300 s, and the cold read is 353 s).
-COLD_DESK_READ_S = 353.0
-#: Twice the measured cold read: the margin load and a slower disk never turn a pass into a
+#: one run died at the 300 s cap and the next passed in 5.4 s. `conftest.DEFAULT_TIMEOUT_S` (300 s)
+#: sat below the cold cost, so the cap asserted nothing.
+COLD_NODE_S = 416.0
+#: Twice the measured cold run: a slower disk and a loaded machine never turn a pass into a
 #: failure, and a hang still ends the node instead of the suite.
-DESK_READ_BUDGET_S = int(COLD_DESK_READ_S * 2)
+DESK_READ_BUDGET_S = int(COLD_NODE_S * 2)
 
 
 @pytest.mark.slow
@@ -279,7 +280,7 @@ def test_no_desk_page_prints_ink_past_the_content_foot(frame_id: str) -> None:
     `slow` and the budget above are this node's cost, declared instead of inherited: it composes
     twelve desk days before it can read one page, and `-m 'not slow'` keeps that out of the fast
     path so `verify-fast` never pays six minutes for it on a cold cache. See the numbers at
-    `COLD_DESK_READ_S`.
+    `COLD_NODE_S`.
     """
     bundles = read_house_bundles(_desk_days())
     if not bundles:

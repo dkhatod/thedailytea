@@ -37,6 +37,14 @@ A4 = next(one for one in STYLE.frames if one.frame_id == "a4")
 PHONE = next(one for one in STYLE.frames if one.frame_id == "phone")
 ROOM_PX = A4.height_px - A4.margin_top_px - A4.margin_bottom_px
 
+#: What the corpus band-hole law costs, measured 14 Dec 2026: 285.6 s for twelve unique desk days
+#: (the same number warm or cold: this test composes in the process instead of reading the
+#: station's cached bundle). 95 % of `conftest.DEFAULT_TIMEOUT_S`, so the cap meant to catch a
+#: hang sat inside the honest cost and the first busy machine turned it red.
+CORPUS_COMPOSE_S = 285.6
+#: Twice the measured compose: the same rule the opener's desk read uses.
+CORPUS_COMPOSE_BUDGET_S = int(CORPUS_COMPOSE_S * 2)
+
 
 def _pool(count: int, *, picture: bool = True) -> dict[str, ItemFacts]:
     """`count` items, every third with its own landscape still (one file drawn once)."""
@@ -367,6 +375,8 @@ def test_a_short_column_fill_never_prints_past_its_datum() -> None:
     assert bottom <= ROOM_PX, "a filled spine never prints past the body box"
 
 
+@pytest.mark.slow
+@pytest.mark.timeout(CORPUS_COMPOSE_BUDGET_S)
 def test_the_corpus_pages_have_no_band_hole_over_the_limit() -> None:
     """Zero intra-band cell holes over `SPINE_HOLE_PX` across every captured desk day.
 
@@ -374,6 +384,9 @@ def test_the_corpus_pages_have_no_band_hole_over_the_limit() -> None:
     compositor measures while it chooses and fills each page (a candidate band's cells are
     filled to its datum by the same code that prints it), grouped by the column each cell
     stands in.
+
+    `slow` and `CORPUS_COMPOSE_BUDGET_S` are this node's cost, declared: it composes the corpus
+    in the process on every run, which is 285.6 s and nothing the cache can shorten.
     """
     from app.curated.critic.rhythm import score
     from app.curated.dev.review import CORPUS, real_day_plans
