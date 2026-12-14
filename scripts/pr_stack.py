@@ -63,9 +63,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from harness.core import proc  # pyrefly: ignore[missing-import] - the one runner, not a second
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    # Read as a script *and* imported by a test: `harness.core` must resolve either way. A
+    # script that runs under a runner is not the same as a script run directly.
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+
 RULES = ROOT / "scripts" / "stack_rules.json"
 
 #: What a slice commit says, so a reviewer can always walk back to the unsplit commit.

@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1145 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1324 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2469 either way.
+- **1146 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1325 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2471 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1235,13 +1235,13 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 13 | 16 |
 | `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template and output columns. | 10 | 11 |
+| `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
-| `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 8 | 2 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 8 | 87 |
+| `run_root` | `harness/bin/tdt_test_visibility/common.py::run_root` | — | 6 | 7 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 288 |
-| `run_root` | `harness/bin/tdt_test_visibility/common.py::run_root` | — | 5 | 7 |
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 4 | 19 |
 | `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 4 | 39 |
@@ -1306,7 +1306,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Found` | `scripts/verdict_answer.py::Found` | One thing a gate named, and the command whose output named it. | 4 | 6 |
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 4 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 4 | 16 |
-| `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 3 | 8 |
+| `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
+| `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `PageChange` | `scripts/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
 | `Pair` | `scripts/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
 | `Space` | `scripts/engine_ab_space.py::Space` | How one page spends its room: the foot it leaves, the air inside, the largest hole. | 2 | 17 |
