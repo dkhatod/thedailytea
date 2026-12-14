@@ -124,3 +124,50 @@ def test_a_citation_that_holds_is_no_finding(check: Any, tmp_path: Path) -> None
     )
     doc(tmp_path, "the clears (`repositories/read_state.py::forget`, `read_state.py:2`, `:1`)")
     assert check.scan(tmp_path) == []
+
+
+# --- the Makefile is cited as a target, not as a line range ----------------------------------
+
+
+MAKEFILE = "verify-fast:\n\tuv run pytest -q\nverify-docs:\n\tuv run python scripts/x.py\n"
+
+
+def test_a_makefile_target_that_exists_is_no_finding(check: Any, tmp_path: Path) -> None:
+    """The durable form for the one file everybody cites: a name you can type."""
+    write(tmp_path, "Makefile", MAKEFILE)
+    doc(tmp_path, "it runs (`Makefile::verify-fast`)")
+    assert check.scan(tmp_path) == []
+
+
+def test_a_makefile_target_that_does_not_exist_is_a_finding(check: Any, tmp_path: Path) -> None:
+    """The whole point: `Makefile:3` read as `verify-fast` for months at a setup recipe."""
+    write(tmp_path, "Makefile", MAKEFILE)
+    doc(tmp_path, "it runs (`Makefile::verify-turbo`)")
+    (finding,) = check.scan(tmp_path)
+    assert finding.problem == "no such target", finding.problem
+    assert finding.cited == "Makefile::verify-turbo"
+
+
+def test_a_makefile_line_range_is_fragile_and_says_so(check: Any, tmp_path: Path) -> None:
+    """A line number on a file every lane edits rots on the next insertion, so it is a finding."""
+    write(tmp_path, "Makefile", MAKEFILE)
+    doc(tmp_path, "it runs (`Makefile:1`)")
+    (finding,) = check.scan(tmp_path)
+    assert finding.problem.startswith("fragile"), finding.problem
+    assert "Makefile::verify-fast" in finding.problem, finding.problem
+
+
+def test_a_guard_string_is_a_mention_not_a_citation(check: Any, tmp_path: Path) -> None:
+    """`Makefile::SCOPED_STATIC::uv run ruff` names a *variable* and a command, not a target:
+    reading it as one turned the catalogue's own guard strings into findings."""
+    write(
+        tmp_path,
+        "Makefile",
+        "SCOPED_STATIC = uv run ruff check $(1)\nverify-static:\n\t$(call SCOPED_STATIC,x)\n",
+    )
+    write(
+        tmp_path,
+        "scripts/sabotage_catalogue.py",
+        'GUARD = "Makefile::SCOPED_STATIC::uv run ruff"\n',
+    )
+    assert check.scan(tmp_path) == []

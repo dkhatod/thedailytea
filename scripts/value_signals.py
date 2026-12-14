@@ -32,6 +32,11 @@ sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
+if str(SCRIPTS) not in sys.path:  # `make test-value` runs from the repo root, the tests do not
+    sys.path.insert(0, str(SCRIPTS))
+
+import kill_map  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
+
 CACHE = ROOT / ".cache" / "tdt-visibility" / "test-value"
 LAKE = ROOT / ".cache" / "tdt-visibility" / "visibility.duckdb"
 MEMORY = ROOT / ".cache" / "tdt-visibility" / "memory.jsonl"
@@ -349,11 +354,14 @@ def kill_maps_in(directory: Path) -> list[Path]:
 
     The corpus, the collection cache and a memory report may sit in the same directory; reading
     one of those as a kill map would report a missing signal that is not missing.
+
+    *Which* files are candidates is `kill_map.maps`' question: it owns the layout (a map sits at
+    the module's own path, so three `plan.py` files are three maps) and it keeps one document per
+    module, so a cache that still holds a stem-keyed map beside its replacement counts the module
+    once. The shape stays checked here.
     """
-    if not directory.is_dir():
-        return []
     found: list[Path] = []
-    for path in sorted(directory.glob("*.json")):
+    for path in kill_map.maps(directory):
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):

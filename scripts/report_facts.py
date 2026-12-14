@@ -11,10 +11,12 @@ the reason. There is no fallback constant, no default and no `or 0`, because a p
 from a source that was not read is the defect this whole page exists to catch.
 
 A slow fact (the example sweep is 50 s, a mutation probe is minutes) is read from a captured
-artefact under `harness/report/sources/`: a header naming who produced the line (`# via:`), the
-tree (`# sha:`) and the day (`# at:`), then the tool's own line. An artefact without that header
-is refused by name — a bare number in a file is a transcription, not evidence. `make report
-ARGS=--capture` re-takes them; `capture()` below is that command.
+artefact under `harness/report/sources/`, in one of two shapes: a header naming who produced the
+line (`# via:`), the tree (`# sha:`) and the day (`# at:`) followed by the tool's own line, or —
+when the tool writes JSON — a document carrying `sha` and `at` itself. Either way an artefact
+without the tree it was measured on is refused by name, because a bare number in a file is a
+transcription, not evidence. `make report ARGS=--capture` re-takes them; `capture()` below is
+that command.
 
 Nothing here renders and nothing here decides an exit code.
 """
@@ -157,18 +159,20 @@ def mutation_floor(root: Path) -> tuple[Cell, ...]:
     """Every kill map and every refusal the probe left in `sources/`, in file-name order.
 
     A kill map is the probe's own JSON (`kill_map.is_kill_map` is the one owner of its shape), so
-    the percentage is computed from `killed`/`judged` rather than copied from a summary line.
+    the percentage is computed from `killed`/`judged` rather than copied from a summary line. Which
+    files are maps is `kill_map.maps`' answer: the layout mirrors the module's path, so a flat
+    `glob` here would show a tree of nested maps as "no kill map".
     """
     sources = root / SOURCES
     cells: list[Cell] = []
     location = SOURCES / "kill-map"
-    maps = sorted((sources / "kill-map").glob("*.json")) if (sources / "kill-map").is_dir() else []
-    for path in maps:
+    for path in kill_map.maps(sources / "kill-map"):
+        shown = path.relative_to(sources / "kill-map").as_posix()
         document = _read_json(path)
         if not isinstance(document, dict) or not kill_map.is_kill_map(document):
             cells.append(
                 _not_measured(
-                    f"{location}/{path.name}",
+                    f"{location}/{shown}",
                     "is not a kill map (kill_map.is_kill_map refused it)",
                     live=False,
                 )
@@ -178,7 +182,7 @@ def mutation_floor(root: Path) -> tuple[Cell, ...]:
         if not judged:
             cells.append(
                 _not_measured(
-                    f"{location}/{path.name}",
+                    f"{location}/{shown}",
                     "judged no mutants — the probe could not score this module",
                     live=False,
                 )
@@ -189,7 +193,7 @@ def mutation_floor(root: Path) -> tuple[Cell, ...]:
             f"({round(100 * killed / judged)} %) · {document.get('survived', '?')} survived · "
             f"taken {document.get('at', 'undated')}"
         )
-        cells.append(Cell(text=text, source=f"{location}/{path.name} (`--keep-kills`)", live=False))
+        cells.append(Cell(text=text, source=f"{location}/{shown} (`--keep-kills`)", live=False))
     if not cells:
         return (
             _not_measured(
@@ -245,27 +249,30 @@ def sizes(run: Runner) -> Cell:
 
 
 # --- fact 5: examples ----------------------------------------------------------------------
+#: The sweep, and the document it writes: `--json` is the same run, so the page reads counts and
+#: the tree they were measured on instead of transcribing the tool's stdout (two runs on one tree
+#: gave 3 disagreed in 49 s and 1 in 15 s — a tail is not an artefact).
 EXAMPLES = "uv run python scripts/check_examples.py"
-_EXAMPLE = re.compile(r"^(?P<all>\d+) examples, (?P<ran>\d+) ran, (?P<skip>\d+) skipped")
-_MASKED = re.compile(r"(?P<dis>\d+) disagreed(?: \(of which (?P<masked>\d+) are make-masked\))?")
+EXAMPLES_JSON = "examples.json"
+#: Every key the page needs; a document missing one is NOT MEASURED, never a partial sentence.
+_EXAMPLE_KEYS = ("examples", "ran", "skipped", "disagreed", "unrunnable", "seconds", "at", "sha")
 
 
 def examples(root: Path) -> Cell:
     """Read from the captured artefact: the sweep is 50 s, well past what one page may spend."""
-    return _captured(root, "examples.txt", EXAMPLES, _example_text)
+    return _captured_json(root, EXAMPLES_JSON, EXAMPLES, _example_text)
 
 
-def _example_text(line: str) -> str | None:
-    match = _EXAMPLE.match(line)
-    if not match:
+def _example_text(document: dict[str, Any]) -> str | None:
+    """The page's sentence, from the counts the tool wrote — every number the run produced."""
+    if any(key not in document for key in _EXAMPLE_KEYS):
         return None
-    rest = _MASKED.search(line)
-    disagreed = rest.group("dis") if rest else "?"
-    masked = f" ({rest.group('masked')} make-masked)" if rest and rest.group("masked") else ""
-    cost = re.search(r"\[([\d.]+) s\]", line)
+    masked = document.get("make-masked")
     return (
-        f"{match.group('all')} examples · {match.group('ran')} ran · {match.group('skip')} skipped"
-        f" · {disagreed} disagreed{masked}" + (f" · {cost.group(1)} s" if cost else "")
+        f"{document['examples']} examples · {document['ran']} ran · "
+        f"{document['skipped']} skipped · {document['disagreed']} disagreed"
+        + (f" ({masked} make-masked)" if masked is not None else "")
+        + f" · {document['seconds']} s"
     )
 
 
@@ -389,6 +396,47 @@ def _captured(root: Path, name: str, display: str, summarise: Callable[[str], st
     )
 
 
+def _captured_json(
+    root: Path, name: str, display: str, summarise: Callable[[dict[str, Any]], str | None]
+) -> Cell:
+    """One captured artefact whose body is a document, not a tool's line.
+
+    The same rule as `_captured`, with the stamp inside the document: `sha` and `at` are written by
+    the tool that measured, so a stranger can go back to that tree and re-run it. An artefact
+    without them is a transcription, not evidence, and is refused by name here too.
+    """
+    where = f"{SOURCES}/{name}"
+    document = _read_json(root / SOURCES / name)
+    if isinstance(document, _Unreadable):
+        return _not_measured(
+            where,
+            f"{document.why} — `make report ARGS=--capture` re-takes it with `{display} --json`",
+            live=False,
+        )
+    if not isinstance(document, dict):
+        return _not_measured(where, "is not a JSON object, so it is not a run", live=False)
+    missing = [key for key in ("sha", "at") if not document.get(key)]
+    if missing:
+        return _not_measured(
+            where,
+            f"has no {'/'.join(missing)} — a number without the tree that produced it is a "
+            "transcription, not an artefact",
+            live=False,
+        )
+    summary = summarise(document)
+    if summary is None:
+        return _not_measured(
+            where,
+            f"its document is not the shape `{display} --json` writes: {sorted(document)}",
+            live=False,
+        )
+    return Cell(
+        text=summary,
+        source=f"{where} — `{display} --json` at {document['sha']} ({document['at']})",
+        live=False,
+    )
+
+
 # --- capturing the slow facts --------------------------------------------------------------
 def _header(via: str, root: Path) -> str:
     """Who produced the line, and where: `via` is a command, or the page a study verdict lives on.
@@ -402,12 +450,17 @@ def _header(via: str, root: Path) -> str:
 
 
 def _capture_examples(root: Path) -> str:
-    result = proc.run(_argv(EXAMPLES), cwd=root, timeout=600)
-    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    body = next((line for line in reversed(lines) if _EXAMPLE.match(line)), "")
-    if not body:
-        return f"no summary line: exit {result.code} — {_first(result.stderr) or 'no output'}"
-    return body
+    """Re-take the sweep's own document; `""` means it is on disk, else why it is not.
+
+    The file is removed first: a crashed sweep that left the previous run's JSON in place would
+    be an artefact claiming a tree it never measured, which is worse than a missing one.
+    """
+    target = root / SOURCES / EXAMPLES_JSON
+    target.unlink(missing_ok=True)
+    result = proc.run([*_argv(EXAMPLES), "--json", str(target)], cwd=root, timeout=600)
+    if target.is_file():
+        return ""
+    return f"exit {result.code} — {_first(result.stderr) or 'no output'}"
 
 
 def _capture_studies(root: Path) -> dict[str, tuple[str, str]]:
@@ -465,15 +518,24 @@ def capture(root: Path = ROOT, out: Any = sys.stdout) -> int:
     sources = root / SOURCES
     sources.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
-    body = _header(EXAMPLES, root) + f"{_capture_examples(root)}\n"
-    (sources / "examples.txt").write_text(body, encoding="utf-8")
-    written.append("examples.txt")
+    refused = _capture_examples(root)
+    if refused:
+        print(f"capture: {EXAMPLES_JSON} was not written — {refused}", file=out)
+    else:
+        written.append(EXAMPLES_JSON)
     for name, (via, line) in _capture_studies(root).items():
         (sources / name).write_text(_header(via, root) + f"{line}\n", encoding="utf-8")
         written.append(name)
-    copied = _copy_kill_maps(root, sources)
+    copied, legacy = _copy_kill_maps(root, sources)
     written += copied
     print(f"capture: {len(written)} artefact(s) under {SOURCES}/ — " + ", ".join(written), file=out)
+    if legacy:
+        print(
+            f"capture: read {len(legacy)} stem-keyed map(s) once — "
+            + ", ".join(legacy)
+            + "; a map written now sits at its module's own path, so it can say which module it",
+            file=out,
+        )
     if not copied:
         print(
             "capture: no kill map to copy. A mutation probe is minutes per module:\n"
@@ -484,15 +546,26 @@ def capture(root: Path = ROOT, out: Any = sys.stdout) -> int:
     return 0
 
 
-def _copy_kill_maps(root: Path, sources: Path) -> list[str]:
-    """Copy the probe's own JSON and its logs: the artefact, not a summary of it."""
+def _copy_kill_maps(root: Path, sources: Path) -> tuple[list[str], list[str]]:
+    """Copy the probe's own JSON: the artefact, not a summary of it, at the path it was written.
+
+    The nesting is kept because it *is* the key: `kill-map/backend/app/.../plan.py` says which of
+    the three `plan.py` modules the percentage belongs to. `kill_map.maps` chooses the files (one
+    per module); a stem-keyed map it hands back has no path-keyed replacement, so it is read once
+    and named in the second return value rather than silently renamed into looking current.
+    """
     copied: list[str] = []
+    legacy: list[str] = []
     cache = root / ".cache/tdt-visibility/test-value/kill-map"
-    for path in sorted(cache.glob("*.json")) if cache.is_dir() else []:
+    for path in kill_map.maps(cache):
         document = _read_json(path)
-        if isinstance(document, dict) and kill_map.is_kill_map(document):
-            target = sources / "kill-map"
-            target.mkdir(parents=True, exist_ok=True)
-            (target / path.name).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
-            copied.append(f"kill-map/{path.name}")
-    return copied
+        if not isinstance(document, dict) or not kill_map.is_kill_map(document):
+            continue
+        shown = path.relative_to(cache)
+        target = sources / "kill-map" / shown
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+        copied.append(f"kill-map/{shown.as_posix()}")
+        if kill_map.is_legacy(cache, path, document):
+            legacy.append(shown.as_posix())
+    return copied, legacy

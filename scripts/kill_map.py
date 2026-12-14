@@ -42,15 +42,84 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def path_for(target: Path, module: Path) -> Path:
-    """One document per module. A `.json` path is that one file; anything else is a directory.
+def path_for(target: Path, module: Path, *, root: Path) -> Path:
+    """One document per module, under the module's own path. A `.json` path is that one file;
+    anything else is a directory.
+
+    Keyed by the module's **path**, not its stem: three `plan.py` files in three packages were one
+    `plan.json`, each module overwriting the last, so a percentage beside `plan.py` belonged to
+    whichever module finished last and could not be reproduced. Mirrored under `target`, a
+    collision is impossible rather than rarer: two modules are two paths.
 
     The rule keys on the suffix, not on whether the directory exists yet: keyed on existence, the
     first module's document became the file for the second module and silently overwrote it.
     """
     if target.suffix == SUFFIX:
         return target
-    return target / (module.stem + SUFFIX)
+    return (target / _where(module, root)).with_suffix(SUFFIX)
+
+
+def _where(module: Path, root: Path) -> Path:
+    """The module's path from `root`, or from the filesystem root when it sits outside the tree.
+
+    `--keep-kills` takes whatever path a caller gives it, so the fallback is a real case: an
+    absolute path is still unique, which is the only property this key needs.
+    """
+    resolved = module.resolve()
+    try:
+        return resolved.relative_to(Path(root).resolve())
+    except ValueError:
+        return Path(*resolved.parts[1:])
+
+
+def _keyed(directory: Path, path: Path, module: str) -> bool:
+    """True when this file's name is the module's own path — the key this format uses now."""
+    return path.relative_to(directory) == Path(module).with_suffix(SUFFIX)
+
+
+def is_legacy(directory: Path, path: Path, document: Any) -> bool:
+    """True when the file is named by the module's stem: a map from before the path key.
+
+    It is not wrong, only nameless — the document still says which module it measured, so it can
+    be read. What it cannot do is sit *beside* a path-keyed map of the same module, because the
+    two would be two rows and two copies of one number that disagree.
+    """
+    module = document.get("module") if isinstance(document, dict) else None
+    return isinstance(module, str) and bool(module) and not _keyed(directory, path, module)
+
+
+def maps(directory: Path) -> list[Path]:
+    """Every kill map under `directory`, one per module, the path-keyed name winning.
+
+    One owner of "which files in this directory are maps", because a reader that missed the
+    nested layout would report a module as having no kill map while its map sat on disk. A
+    stem-keyed file is read only when no path-keyed map covers the same module: the day after
+    this rule changed, a cache holds both, and counting both halves each module's share.
+
+    Whether a file is well *formed* is not decided here — an unparsable file is passed through so
+    the caller can refuse it by name rather than have it vanish (`is_kill_map` is that check).
+    """
+    if not directory.is_dir():
+        return []
+    named: dict[str, Path] = {}
+    unreadable: list[Path] = []
+    for path in sorted(directory.rglob("*" + SUFFIX)):
+        document = _read(path)
+        module = document.get("module") if isinstance(document, dict) else None
+        if not isinstance(module, str) or not module:
+            unreadable.append(path)
+            continue
+        if module not in named or _keyed(directory, path, module):
+            named[module] = path
+    return sorted([*named.values(), *unreadable])
+
+
+def _read(path: Path) -> Any:
+    """The file's JSON, or `None` — a map this reader cannot parse is the caller's refusal."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def refuse_many(modules: list[Path], target: str) -> str:
@@ -120,7 +189,7 @@ def write(
     out: Any = sys.stdout,
 ) -> Path:
     """Write the document, then say in one line what a reader may conclude from it."""
-    path = path_for(target, module)
+    path = path_for(target, module, root=root)
     path.parent.mkdir(parents=True, exist_ok=True)
     found = document(report, module, source=source, root=root, head=head, file_sha256=file_sha256)
     path.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")

@@ -214,7 +214,7 @@ The contracts that gate a style are in `backend/app/curated/contracts/` (the `St
 
 `make verify-fast` runs ruff, pyrefly, import-linter, the backend and harness fast tests and
 svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `make verify-docs` runs
-the harness seam check, `scrub` and the harness tests (`Makefile:49-52,67-78,104-107`). CI runs the
+the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
 Playwright `@smoke` subset, so the full local suite is not covered by that job.
 
 On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the

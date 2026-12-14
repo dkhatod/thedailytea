@@ -17,7 +17,9 @@ Python parse:
 
 Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
 survives only the first two checks, so a moved function inside a surviving file passes it — say
-what you mean, not where you saw it.
+what you mean, not where you saw it. The Makefile is cited the same way, as a target you can type:
+`Makefile::verify-fast`. `Makefile:3` read as `verify-fast` for months while line 3 was a setup
+recipe, so a line there is a finding named `fragile`.
 
     uv run python scripts/check_doc_citations.py
 """
@@ -31,6 +33,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
+    sys.path.insert(0, str(SCRIPTS))
+
+import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
 #: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
@@ -66,6 +73,29 @@ CITATION = re.compile(
     r"(?::(?P<start>\d+)(?:-(?P<end>\d+))?)?"
     r"(?![\w])"
 )
+
+#: `Makefile::verify-fast` is a name you can type, so it is checkable; `Makefile:3` is a line, and
+#: that one read as `verify-fast` for months while line 3 was a setup recipe — so a line number is
+#: a finding named `fragile`. The `(?![:\w])` refuses the sabotage catalogue's guard strings
+#: (`Makefile::TARGET::command`), which name a variable and a command, not a target.
+MAKEFILE = re.compile(
+    r"(?<![\w/])Makefile(?:::(?P<target>[A-Za-z0-9_.-]+)(?![:\w])|:(?P<line>\d+)(?!\w))"
+)
+
+
+def _targets(root: Path) -> set[str] | None:
+    """Every name `make` accepts here, or None without a readable Makefile.
+
+    The parser is `scripts/explain_targets.makefile_targets`, the one owner of what a target is,
+    so this sweep and `make explain` cannot disagree about which names exist. None is not
+    `set()`: a tree with no Makefile is not a tree whose targets are all missing.
+    """
+    try:
+        text = (root / "Makefile").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return set(explain_targets.makefile_targets(text))
+
 
 #: Citations of code that was deliberately deleted, or never written. Keyed by the doc and the
 #: citation as written, so moving a line does not silently renew the licence.
@@ -169,6 +199,8 @@ def _walk(root: Path) -> Iterator[tuple[Path, int, re.Match[str]]]:
             for match in CITATION.finditer(line):
                 if match.group("symbol") or match.group("start"):
                     yield doc, number, match
+            for match in MAKEFILE.finditer(line):
+                yield doc, number, match
 
 
 def _check(
@@ -178,6 +210,8 @@ def _check(
     cited = match.group(0)
     if (doc.relative_to(root).as_posix(), cited) in HISTORICAL:
         return None
+    if match.re is MAKEFILE:
+        return _check_makefile(root, doc, number, match)
     path, problem = _resolve(root, index, match.group("path"))
     where = (str(doc.relative_to(root)), number, cited)
     if path is None:
@@ -191,6 +225,17 @@ def _check(
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")
     return None
+
+
+def _check_makefile(root: Path, doc: Path, number: int, match: re.Match[str]) -> Finding | None:
+    """A target citation must name a target; a line citation is fragile and says so."""
+    where = (str(doc.relative_to(root)), number, match.group(0))
+    if match.group("line"):
+        return Finding(*where, "fragile: cite the target (`Makefile::verify-fast`), not a line")
+    targets = _targets(root)
+    if targets is None:
+        return Finding(*where, "this tree has no readable Makefile")
+    return None if match.group("target") in targets else Finding(*where, "no such target")
 
 
 def seen(root: Path = ROOT) -> int:
@@ -217,7 +262,8 @@ def main() -> int:
         return 0
     print("\n".join(format(findings)))
     print(
-        f"\n{len(findings)} citations name code that is not there. Write the file and the symbol."
+        f"\n{len(findings)} citations name code that is not there. "
+        "Write the file and the symbol, or `Makefile::target`."
     )
     return 1
 

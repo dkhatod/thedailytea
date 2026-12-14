@@ -197,10 +197,10 @@ def proof_env() -> dict[str, str]:
 def portable(red: str, tree: Path) -> str:
     """The quote names the file the way the tree does, not through the disposable tree's path.
 
-    `--tb=line` under xdist prints the resolved path
-    (`/private/var/…/verify-commit-85f2332e-t0jxyqtl/tree/scripts/tests/test_zz_broken.py:5:`) and
-    the tree is deleted when the run ends, so the quote would name a directory a reader cannot
-    open. Both spellings are stripped because on macOS `/var/…` and `/private/var/…` are one tree.
+    `--tb=line` under xdist prints the resolved path, with the disposable tree's own prefix
+    (`/private/var/…/<run>/tree/`) in front of the file the tree does carry, and the tree is
+    deleted when the run ends, so the quote would name a directory a reader cannot open. Both
+    spellings are stripped because on macOS `/var/…` and `/private/var/…` are one tree.
     """
     for spelling in sorted({str(tree), os.path.realpath(str(tree))}, key=len, reverse=True):
         prefix = f"{spelling}/"

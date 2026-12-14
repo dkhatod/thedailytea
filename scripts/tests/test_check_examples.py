@@ -24,13 +24,21 @@ Reverting this file leaves the tree unchanged; reverting the classifier makes
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent))
 
 import check_examples as ce  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+
+def _git(*args: str) -> str:
+    """What git says the tree is, asked the same way the tool asks it."""
+    return proc.run(["git", *args], cwd=ce.ROOT).stdout.strip()
 
 
 def _doc(*lines: str) -> str:
@@ -195,3 +203,99 @@ def test_fail_flag_is_the_whole_difference_between_report_and_gate() -> None:
 
     assert ce.exit_code(rows, fail=True) == 1
     assert ce.exit_code(rows, fail=False) == 0
+
+
+# --- the run as data, for the page that reads it ---------------------------------------------
+
+
+def _rows():
+    """Two rows, one agreed and one not: enough for every count to have a value but 0 and 1."""
+    text = _doc(
+        "scripts/check_sizes.py", "scripts/check_doc_citations.py", "make concepts ARGS=--write"
+    )
+    examples = ce.docs_examples(text, "docs/fixture.md")
+    return ce.classify_all(
+        examples, runner=_runner({"scripts/check_sizes.py": (3, "size: 2 over")})
+    )
+
+
+def test_the_json_states_the_counts_the_summary_line_states(tmp_path: Path) -> None:
+    """One run, two renderings: a number in the JSON that the line does not say is a second owner.
+
+    `make report` used to transcribe the last line of this tool's stdout, which is why a
+    disagreement count could not be re-read later without re-running a 50 s sweep. The file and the
+    line must still be the same measurement, or the page is quoting a tool that disagrees with
+    itself.
+    """
+    rows = _rows()
+    document = ce.record(rows, root=tmp_path, seconds=12.34)
+    summary = ce.summary(rows)
+
+    assert f"{document['examples']} examples, {document['ran']} ran" in summary, summary
+    assert f"{document['skipped']} skipped" in summary, summary
+    assert f"{document['unrunnable']} unrunnable, {document['disagreed']} disagreed" in summary
+    assert document["disagreed"] == 1 and document["ran"] == 2, document
+    assert document["seconds"] == 12.3
+
+
+def test_the_json_names_the_tree_it_measured_not_the_clock(tmp_path: Path) -> None:
+    """`at` and `sha` come from git: a committed artefact that moves when nothing was measured
+    makes `make report ARGS=--check` red in every lane that re-captures the same tree."""
+    out = tmp_path / "examples.json"
+    code = ce.main(
+        [
+            "--root",
+            str(ce.ROOT),
+            "--only",
+            "docs/testing-visibility.md",
+            "--no-run",
+            "--json",
+            str(out),
+        ]
+    )
+    document = json.loads(out.read_text(encoding="utf-8"))
+
+    assert code == 3, "a static-only sweep measured nothing; it still writes what it saw"
+    assert document["sha"] == _git("rev-parse", "--short", "HEAD")
+    assert document["at"] == _git("log", "-1", "--format=%cs")
+    assert set(document) >= {
+        "examples",
+        "ran",
+        "skipped",
+        "disagreed",
+        "unrunnable",
+        "seconds",
+        "at",
+        "sha",
+    }
+
+
+def test_the_text_this_tool_prints_does_not_change_with_json(capsys, tmp_path: Path) -> None:
+    """`--json` adds a file, not a line: every lane and every doc reads the same stdout."""
+    argv = ["--root", str(ce.ROOT), "--only", "docs/testing-visibility.md", "--no-run"]
+    code = ce.main(argv)
+    plain = capsys.readouterr().out
+    code_with = ce.main([*argv, "--json", str(tmp_path / "examples.json")])
+    with_json = capsys.readouterr().out
+
+    assert (code, plain) == (code_with, with_json)
+
+
+def test_an_unwritable_json_path_is_named_not_a_traceback(capsys, tmp_path: Path) -> None:
+    """A filename where a directory should be is a usage error with the path in it."""
+    blocker = tmp_path / "blocker"
+    blocker.write_text("", encoding="utf-8")
+    code = ce.main(
+        [
+            "--root",
+            str(ce.ROOT),
+            "--only",
+            "docs/testing-visibility.md",
+            "--no-run",
+            "--json",
+            str(blocker / "examples.json"),
+        ]
+    )
+
+    assert code == 2
+    assert "json" in capsys.readouterr().err

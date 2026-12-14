@@ -373,7 +373,7 @@ li { margin: 4px 0; }
     <tr><td><code>frontend/</code></td><td>The web app</td><td>SvelteKit, Svelte 5. A minimal skeleton today: one landing page, a print-ready shell. <span class="cite">frontend/src/routes/+page.svelte:1</span></td></tr>
     <tr><td><code>plugins/rss/</code></td><td>The first plugin</td><td>The RSS source connector. Manifest plus a fetch stub; the real fetch arrives in sub-project 2. <span class="cite">plugins/rss/plugin.toml:7</span></td></tr>
     <tr class="grp"><td colspan="3">Your day-to-day</td></tr>
-    <tr><td><code>Makefile</code></td><td>Verification</td><td><code>verify-fast</code> (linters, tests, svelte-check) and <code>verify-full</code> (adds the full test suite and e2e). The OpenAPI drift check and Docker boot run in CI. <span class="cite">Makefile:3, Makefile:10</span></td></tr>
+    <tr><td><code>Makefile</code></td><td>Verification</td><td><code>verify-fast</code> (linters, tests, svelte-check) and <code>verify-full</code> (adds the full test suite and e2e). The OpenAPI drift check and Docker boot run in CI. <span class="cite">Makefile::verify-fast, Makefile::verify-full</span></td></tr>
     <tr><td><code>scripts/</code></td><td>One-off tools</td><td><code>setup.sh</code> (uv bootstrap), <code>setup.py</code> (full setup), <code>migrate.py</code>.</td></tr>
     <tr><td><code>AGENTS.md</code></td><td>Agent rules</td><td>The rules the AI coding agent follows. Its "hard invariants" list doubles as a short map of the team's key decisions.</td></tr>
     <tr class="grp"><td colspan="3">Understanding it</td></tr>
@@ -665,8 +665,8 @@ li { margin: 4px 0; }
   <h3>Verification</h3>
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>Runs</th></tr>
-    <tr><td><code>make verify-fast</code> <span class="cite">Makefile:3</span></td><td>ruff, Pyrefly, import-linter, pytest (fast), svelte-check.</td></tr>
-    <tr><td><code>make verify-full</code> <span class="cite">Makefile:10</span></td><td>Everything in verify-fast, plus the full pytest run, Vitest, and Playwright. The OpenAPI/client drift check and the Docker build-and-boot run in CI.</td></tr>
+    <tr><td><code>make verify-fast</code> <span class="cite">Makefile::verify-fast</span></td><td>ruff, Pyrefly, import-linter, pytest (fast), svelte-check.</td></tr>
+    <tr><td><code>make verify-full</code> <span class="cite">Makefile::verify-full</span></td><td>Everything in verify-fast, plus the full pytest run, Vitest, and Playwright. The OpenAPI/client drift check and the Docker build-and-boot run in CI.</td></tr>
   </table></div>
   <p>Nothing runs these for you on a status change: run the focused test for your change
   while you work, <code>make verify-fast</code> before review, and the full suite once on

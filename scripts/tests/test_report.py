@@ -75,8 +75,10 @@ class Tree:
         return self
 
     def kill_map(self, name: str, document: dict) -> Tree:
+        """A map under `sources/kill-map/`, at whatever path `name` gives: the writer keys a map
+        on the module's own path, so a fixture must be able to nest one."""
         maps = self.root / "harness" / "report" / "sources" / "kill-map"
-        maps.mkdir(parents=True, exist_ok=True)
+        (maps / name).parent.mkdir(parents=True, exist_ok=True)
         (maps / name).write_text(json.dumps(document))
         return self
 
@@ -152,11 +154,21 @@ def full_tree(tmp_path: Path) -> Tree:
                 "seconds": 1.0,
             },
         )
-        .captured(
-            "examples.txt",
-            "100 examples, 50 ran, 47 skipped (x), 0 unrunnable, 3 disagreed"
-            " (of which 2 are make-masked)  [41.2 s]",
-            cmd="check_examples",
+        .source(
+            "examples.json",
+            json.dumps(
+                {
+                    "examples": 100,
+                    "ran": 50,
+                    "skipped": 47,
+                    "unrunnable": 0,
+                    "disagreed": 3,
+                    "make-masked": 2,
+                    "seconds": 41.2,
+                    "at": "2026-12-14",
+                    "sha": "deadbeef",
+                }
+            ),
         )
         .captured("s2-specificity.txt", "the study is UNSCORABLE, not safe")
         .captured("s4-discovery.txt", "4 rows known, 1 reproducible, 2 UNSCORABLE")
@@ -281,6 +293,26 @@ def test_exit_is_zero_only_when_every_fact_is_measured(tmp_path: Path) -> None:
     assert not answer.missing, [c.why for c in answer.missing]
 
 
+def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
+    """The stamp moved from a header into the document; the rule that needs it did not move.
+
+    A run's counts are only evidence beside the tree they were measured on, because the same sweep
+    gives different numbers on the same tree (3 disagreed in 49 s, then 1 in 15 s). A document
+    that drops `sha` is a transcription and the page says so rather than printing the counts.
+    """
+    tree = full_tree(tmp_path)
+    tree.source(
+        "examples.json",
+        json.dumps({"examples": 100, "ran": 50, "skipped": 47, "disagreed": 3, "seconds": 41.2}),
+    )
+    page = report.build(tmp_path, run=fake_run(every_fact()))
+    cell = next(cell for row in page.rows if row.label == "examples" for cell in row.cells)
+
+    assert not cell.measured, cell
+    assert "sha" in cell.why, cell.why
+    assert "100" not in cell.text
+
+
 def test_the_committed_page_is_current() -> None:
     """The drift guard: regenerate and fail when the committed page differs.
 
@@ -325,3 +357,38 @@ def test_check_still_fails_when_an_artefact_moves(tmp_path: Path) -> None:
 
     assert code == 1, said
     assert "drifted" in said
+
+
+def test_a_map_at_the_module_path_reaches_the_page_and_a_stem_keyed_one_does_not_double_it(
+    tmp_path: Path,
+) -> None:
+    """The kill map's identity is the module path, seen from the reader's side.
+
+    A flat `glob` in this reader reported "no kill map" for a tree of nested maps — the same defect
+    as the stem key, one layer out: the writer says which module a percentage belongs to, and the
+    page drops the fact. The flat `matte.json` this fixture already holds is the *same* module as
+    the nested one, so it is one row carrying the newer map, not two rows disagreeing.
+    """
+    tree = full_tree(tmp_path)
+    tree.kill_map(
+        "backend/app/core/matte.json",
+        {
+            "tool": "mutation_probe",
+            "module": "backend/app/core/matte.py",
+            "sha": "deadbeef",
+            "at": "2026-12-14",
+            "mutants": [{"ident": "m1"}],
+            "judged": 20,
+            "killed": 10,
+            "survived": 10,
+            "invalid": 0,
+            "skipped": 0,
+            "seconds": 1.0,
+        },
+    )
+    page = report.build(tmp_path, run=fake_run(every_fact()))
+    floor = next(row for row in page.rows if row.label == "mutation floor")
+
+    assert len(floor.cells) == 1, "one module is one row, whichever names its map has"
+    assert "10 of 20" in floor.cells[0].text, floor.cells[0].text
+    assert floor.cells[0].source.endswith("kill-map/backend/app/core/matte.json (`--keep-kills`)")

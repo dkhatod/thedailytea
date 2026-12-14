@@ -264,15 +264,23 @@ make lanes ARGS='--check <path>'                            # who is editing thi
 ## Do the documented commands actually run? (example sweep)
 
 ```sh
-uv run python scripts/check_examples.py            # 162 examples, 50 ran, 111 skipped, 2 disagreed
+uv run python scripts/check_examples.py            # 177 examples, 52 ran, 125 skipped, 3 disagreed
 uv run python scripts/check_examples.py --no-run   # the static layer only: zero children
+uv run python scripts/check_examples.py --json <path>   # the same run as data, for `make report`
 ```
+
+`--json PATH` writes the counts, the cost in seconds, and the tree it measured (`sha`, the
+commit's date) — never the clock, so re-capturing a tree that measured nothing new cannot move
+the committed page. `make report` reads that document instead of transcribing this tool's stdout:
+two runs on one tree gave 3 disagreed in 49 s and 1 in 15 s, so the line is a property of the run
+and the document is what makes it checkable later. The text output is identical with or without
+the flag.
 
 Every command this repo tells a person to type is extracted — the fenced `sh` blocks in
 `docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and the 27 `make explain` gates'
 `reproduce` lines — and the read-only ones are run **once**, bounded, against a throwaway
 visibility lake that is never the shared one. Each row prints
-`source · command · exit · promised · verdict`, and the **162** is the first count this repo has
+`source · command · exit · promised · verdict`, and the **177** is the first count this repo has
 had of its own executable documentation surface: 47 % of those lines carry a placeholder
 (`<gate>`, `…`, `$OBS`), which the sweep substitutes from one small table and otherwise **names**
 in the skip count rather than dropping.

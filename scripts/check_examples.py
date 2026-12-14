@@ -8,7 +8,7 @@ one would have been caught by **running the example once**.
 
     N examples, M ran, K skipped (why), U unrunnable (missing target/script), J disagreed
 
-The four rules that make it honest:
+The five rules that make it honest:
 
 * **The static layer runs first and costs nothing.** `make brief` names a target that never
   existed; the safety rule would file it as `skipped (not read-only)` and bury the class that cost
@@ -20,9 +20,16 @@ The four rules that make it honest:
   `make mttc` printing `exit 3` arrives at a caller as 2. That is `make-masked`, its own count.
 * **A report, not a gate.** Exit 0 once anything was measured, 3 when nothing was; `--fail` is
   the whole difference.
+* **`--json PATH` writes the same run as data, not a second run.** Two runs of this sweep on one
+  tree gave 3 disagreed in 49 s and then 1 in 15 s, so a number quoted from its stdout is an
+  artefact with a sha and a date — and `make report` used to transcribe exactly that line. The
+  document carries the counts, the cost, and the tree it measured (`sha`, `at` from git, never
+  the clock, so a re-capture that measured nothing new cannot move the committed page). The text
+  output is unchanged, byte for byte, with or without the flag.
 
     uv run python scripts/check_examples.py            # the table
     uv run python scripts/check_examples.py --no-run   # the static layer only, zero children
+    uv run python scripts/check_examples.py --json PATH   # ... and the same run as data
 
 It never runs a write: `make friction` files a record in a shared, INSERT-only inbox and
 `make concepts ARGS=--write` rewrites a tracked file, so both are refused by name. `make reel` runs
@@ -33,6 +40,7 @@ admission rule for `RUNS_THEN_FAILS`, never my judgement.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -460,18 +468,62 @@ def _skips(rows: list[Row]) -> list[tuple[str, int]]:
 
 def summary(rows: list[Row]) -> str:
     """The one line: `N examples, M ran, K skipped (why), U unrunnable, J disagreed`."""
-
-    def count(verdicts: set[str]) -> int:
-        return sum(row.verdict in verdicts for row in rows)
-
-    masked = sum(row.verdict == "make-masked" for row in rows)
+    counts = tally(rows)
+    masked = counts["make-masked"]
     why = ", ".join(f"{many} {reason}" for reason, many in _skips(rows)) or "none"
-    skipped = sum(_is_skip(row.verdict) for row in rows)
     return (
-        f"{len(rows)} examples, {count(RAN)} ran, {skipped} skipped ({why}), "
-        f"{count(UNRUNNABLE)} unrunnable, {count(DISAGREED)} disagreed "
+        f"{counts['examples']} examples, {counts['ran']} ran, {counts['skipped']} skipped ("
+        f"{why}), {counts['unrunnable']} unrunnable, {counts['disagreed']} disagreed "
         f"(of which {masked} are make-masked)"
     )
+
+
+def tally(rows: list[Row]) -> dict[str, int]:
+    """The counts, in one place: the summary line and `--json` may not disagree about a run."""
+    return {
+        "examples": len(rows),
+        "ran": sum(row.verdict in RAN for row in rows),
+        "skipped": sum(_is_skip(row.verdict) for row in rows),
+        "unrunnable": sum(row.verdict in UNRUNNABLE for row in rows),
+        "disagreed": sum(row.verdict in DISAGREED for row in rows),
+        "make-masked": sum(row.verdict == "make-masked" for row in rows),
+    }
+
+
+def record(rows: list[Row], *, root: Path, seconds: float) -> dict[str, Any]:
+    """One run as data: the counts above, the tree it measured, and what it cost.
+
+    `at` and `sha` are the tree's, from git, never the clock: the file is committed beside the page,
+    and a re-capture that measured nothing new must not move the page or redden `--check`. A
+    count that moved between two runs of this tool is an artefact with a sha and a date — which is
+    what this document is for — not a property of the tree.
+    """
+    sha, at = _tree(root)
+    return {**tally(rows), "seconds": round(seconds, 1), "at": at, "sha": sha}
+
+
+def text(stream: str | bytes) -> str:
+    """A child's stdout as text: `proc.run` types it `str | bytes`, `text=True` makes it str."""
+    return stream if isinstance(stream, str) else stream.decode("utf-8", "replace")
+
+
+def _tree(root: Path) -> tuple[str, str]:
+    """Short sha and commit date of the tree `root` is in, or `unknown` when it has no git."""
+    out = [
+        text(proc.run(["git", *argv], cwd=root).stdout).strip()
+        for argv in (["rev-parse", "--short", "HEAD"], ["log", "-1", "--format=%cs"])
+    ]
+    return out[0] or "unknown", out[1] or "unknown"
+
+
+def _write_json(path: Path, document: dict[str, Any]) -> str:
+    """Write the document, or say why it could not: `""` means it is on disk."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+    except OSError as error:
+        return f"json: {path}: {error}"
+    return ""
 
 
 def exit_code(rows: list[Row], *, fail: bool = False) -> int:
@@ -568,6 +620,13 @@ def main(argv: list[str] | None = None) -> int:
         "--no-run", action="store_true", help="the static layer only, zero children"
     )
     parser.add_argument("--fail", action="store_true", help="exit 1 on a finding (the gate)")
+    parser.add_argument(
+        "--json",
+        metavar="PATH",
+        default="",
+        help="also write this run as JSON — counts, the tree's sha and date, seconds — for"
+        " `make report`",
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
@@ -586,7 +645,13 @@ def main(argv: list[str] | None = None) -> int:
             shutil.rmtree(scratch, ignore_errors=True)
     print(render(rows))
     print()
-    print(f"{summary(rows)}  [{time.perf_counter() - started:.1f} s]")
+    elapsed = time.perf_counter() - started
+    print(f"{summary(rows)}  [{elapsed:.1f} s]")
+    if args.json:
+        refused = _write_json(Path(args.json), record(rows, root=root, seconds=elapsed))
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
     return exit_code(rows, fail=args.fail)
 
 

@@ -53,6 +53,12 @@ arithmetic.
   ten files that import the app never execute those endpoints — a real finding, printed).
 - A second `--report` is ~3 s: the maps are JSON under `.cache/tdt-visibility/test-value/kill-map/`
   and the collection (7167 nodeids, ~8 s, ~2.1 GB) is cached; `--refresh-collect` re-measures it.
+  **One file per module, at the module's own path** — `kill-map/backend/app/curated/editor/plan.json`,
+  not `kill-map/plan.json`. The document's identity is the module path, so three `plan.py` modules
+  are three maps; keyed by stem they were one, each overwriting the last. A stem-keyed map from
+  before that rule is still read (the document says which module it measured) and named once, but
+  a path-keyed map of the same module wins, because two maps of one module are two numbers for one
+  fact.
 - The hint `source: importers` in a map means the lake had no per-line rows for that module and the
   probe fell back to the import graph. Prime it once with
   `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest <files>`.
