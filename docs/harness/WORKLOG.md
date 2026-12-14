@@ -62,7 +62,10 @@ Estimated seconds saved / lost, each tagged `evidenced` (a receipt row, a run id
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 For each of the five kit commands and any verb you skipped, one line:
-`make cost — not_known | not_needed | blocked (error: …) | wrong_shape (ran, then I used …)`.
+`make cost — not_known | not_needed | blocked (error: …) | wrong_shape (ran, then I used …) | not_used | not_run | not_present | not_found`.
+**The three extra values are not sloppiness — three lanes invented them in one night.** `not_used` (the verb existed, I chose another),
+`not_run` (it was not applicable to this work), `not_present` (the target does not exist on my base). Use them rather than forcing a
+wrong label; a lane inventing a value is telling us the enum is wrong.
 **This is the field that distinguishes a bad tool from an invisible one**; the two have opposite fixes and a usage count
 cannot tell them apart. `not_known` here is a briefing defect with a location, and it is the single most useful thing you can
 write for the next lane.

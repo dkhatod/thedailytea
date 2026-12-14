@@ -64,6 +64,7 @@ PROMOTED: dict[str, str] = {
     "LANDING": "briefs",
     "TEMPLATE": "briefs",
     "WRITING": "briefs",
+    "STANDARD-CHANGELOG": "briefs",
     "MANAGER": "",
     "LANE-RITUAL": "",
     "EXEMPLARS": "",
