@@ -45,14 +45,10 @@ JSON
 ''', expect = "row" }
 invalid = { args = [], expect = "refuses" }
 
-[[instrument]]
-name = "who"
-entry = "scripts/who.py"
-command = "make who"
-timeout = 20
-invoker = "manual: a lane's second question — after `make find TERM=…` says the thing exists, this says who owns the fact. Nobody automates it; the reader is the implementer"
-valid = { args = ["NAME=capacity"], expect = "text" }
-invalid = { args = [], expect = "refuses" }
+# `who` was retired by `refactor(harness): retire who and mem-map` (relanded by lane/harness-audit:
+# "the two targets nothing ever ran are gone"). Its row survived that landing for a day and made
+# `make selftest` red on the integration head: an [[instrument]] row is a claim that the target
+# exists, so a retired instrument must lose its row in the same commit that removes the recipe.
 
 [[instrument]]
 name = "find"
@@ -101,6 +97,14 @@ why = """`make scorecard` (`python -m harness.scorecard`) landed from lane/score
 this branch was cut. It wants a row: its valid probe is a priced table from a non-empty lake and its
 invalid probe is the refusal for an empty one, and the second is exactly what the empty-lake fixture
 this branch built a defect over can supply. That row is the scorecard lane's to write."""
+
+[[registered]]
+entry = "harness/bin/claims.py"
+why = """`make claims` runs this script directly and it has a real legend (`0` falsifiable · `1` a claim
+with no falsifier, expiry or evidence), so it wants an [[instrument]] row: its valid probe is
+`--check --score` on the landed register and its invalid probe is a register with a claim that has
+no falsifier. That row is the claims lane's to write, and `make ops` reads the target's own legend
+until it exists."""
 
 [[registered]]
 entry = "harness/session/report.py"

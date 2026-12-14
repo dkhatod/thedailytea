@@ -384,6 +384,23 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="ops",
+        does=(
+            "runs the unattended loop in order — `selftest`, the ordered landing queue (measured, "
+            "never merged), `report`/`scorecard`/`life` and their `--check`, `reds`/`claims`/"
+            "`flakes` — then writes `evidence/ops/<date>.md`: what ran, what is green, three "
+            "numbers, the queue, and what needs the owner with a reversible default and a date"
+        ),
+        because=(
+            "the answer is the page and the ordered list on it, not the exit code: exit 1 is kept "
+            "for the two hard stops (`selftest` red, or no page at all) and exit 2 says a row is "
+            "red or NOT MEASURED — which is normal overnight (an open red, a dirty `scorecard "
+            "--check`) and must not stop a landing. Provisional: the day a person types it in CI "
+            "and its exit code decides a merge, it becomes a Gate and needs a row in "
+            "`scripts/explain_gates.py`"
+        ),
+    ),
+    NonGate(
         target="pr-stack",
         does=(
             "splits the branch into three review branches by the reviewer's question, and proves "
