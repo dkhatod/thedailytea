@@ -12,7 +12,7 @@ live for hours because **no gate ever ran the instruments**:
 | required | a missing manifest field defaulting to something, instead of being a config error |
 | empty-reason | `exit 1` with no line saying what is missing — indistinguishable from a crash |
 | dirty | a gate vouching for a tree it did not measure (exit 2, like `report --check`) |
-| unmeasured | a hard-coded `rg` killed the gate; a gate that died cannot vouch (exit 2, `NOT MEASURED`) |
+| unmeasured | a hard-coded `rg` killed the gate; a dead gate cannot vouch (`NOT MEASURED`) |
 | budget | a 90 s gate that quietly becomes ten minutes |
 | capacity | the one instrument here: it must answer a priced row **and** refuse an empty lake |
 
