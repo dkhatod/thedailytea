@@ -35,6 +35,7 @@ from harness.core import proc  # noqa: E402, I001 - must precede `explain`  # py
 
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 
 SETUP = "setup"
 EXPLAIN = REPO / "scripts" / "explain.py"
@@ -78,6 +79,16 @@ def _workflow_text() -> str:
     return "\n".join(p.read_text() for p in sorted((REPO / ".github" / "workflows").glob("*.yml")))
 
 
+def _declared_non_gates() -> set[str]:
+    """Targets the catalogue itself says are not gates.
+
+    The name heuristic below (`check-*` is a gate) is a guess; `scripts/explain_targets.py` owns the
+    fact, and two owners of one fact is the defect this file exists to catch. `check-sizes-delta` is
+    a reader with a `check-` name, so the census now asks the catalogue instead of the spelling.
+    """
+    return {row.target for row in explain_targets.NON_GATES}
+
+
 def _gate_targets() -> set[str]:
     """Every Makefile target a newcomer can be red on: CI runs it, or it is a gate by name,
     plus the prerequisites those pull in."""
@@ -92,7 +103,7 @@ def _gate_targets() -> set[str]:
             continue
         closure.add(name)
         stack.extend(dep for dep in _prereqs(name) if dep in targets)
-    return closure
+    return closure - _declared_non_gates()
 
 
 def _run_steps() -> list[tuple[str, str]]:
