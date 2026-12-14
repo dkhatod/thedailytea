@@ -1,0 +1,108 @@
+"""The one adapter that is ours: a guarded run is a turn by a human or a lane.
+
+`scripts/memguard.sh` already appends one JSON line per guarded run to `<runs>/receipts.jsonl`
+(peak, seconds, exit, sha, command, sometimes the branch and the lane). That file is the only trace
+a contributor leaves when they fix something **without an agent** -- which is most of the people a
+harness-shaped report silently drops. So it becomes rows here rather than a second table in the
+report, and it obeys the same contract:
+
+- **`tokens` is `null` + `missing`.** A receipt has no token counts and never will; a `0` would say
+  the run was free.
+- **`turn` is `null` + `missing`.** A guarded run has a duration (`seconds`) and no ordinal.
+- **`lane` is the row's own `lane` when the guard wrote one, else resolved from the branch by the
+  lane registry, else `null` + `missing`.** That is the join key, so an unresolved lane is visible
+  rather than merged into a bucket called "other".
+
+`role` is `operator`, not `user`: nobody typed a prompt. Content never enters the row -- `cmd` is
+deliberately *not* copied, because a command line can carry a path or a token; the report reads
+counts, classes and exit codes only.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from harness.bin.tdt_test_visibility.lake_receipts import receipts_path  # pyrefly: ignore[missing-import]
+
+from . import schema
+
+#: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
+TOOL = "guarded-run"
+
+
+@dataclass(slots=True)
+class Receipts:
+    """The run rows and the cut they came from. `rows == []` means the lake was read and empty."""
+
+    path: Path
+    pin: dict[str, Any]
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    bad: int = 0
+
+
+def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, Any]:
+    """One guarded run, expressed as one contract row."""
+    lane = receipt.get("lane") or None
+    missing = ["tokens", "turn"]
+    if lane is None:
+        missing.append("lane")
+    seconds = receipt.get("seconds")
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
+        seconds = None
+        missing.append("seconds")
+    exit_code = receipt.get("exit")
+    tool_ok = None if not isinstance(exit_code, int) or isinstance(exit_code, bool) else exit_code == 0
+    if tool_ok is None:
+        missing.append("tool_ok")
+    return {
+        "schema": schema.SCHEMA_VERSION,
+        "source": {
+            "harness": "receipts",
+            "host": schema.host_hash(),
+            "user_hash": schema.user_hash(),
+            "session": "receipts",
+            "bytes": pin["bytes"],
+            "sha256": pin["sha256"],
+        },
+        "rev": {"repo": "tea-pgstack", "cwd": None, "branch": receipt.get("branch") or None},
+        "ts": receipt.get("ts"),
+        "turn": None,
+        "role": "operator",
+        "tokens": None,
+        "tool": TOOL,
+        "tool_ok": tool_ok,
+        "lane": lane,
+        "seconds": seconds,
+        "missing": missing,
+    }
+
+
+def load(explicit: str | Path | None = None) -> Receipts | None:
+    """Every parseable receipt as a row, plus the file's pin. None when the lake does not exist.
+
+    The lake is per checkout (`<runs>/receipts.jsonl`, `TDT_VISIBILITY_HOME` overrides), so a
+    fresh worktree has none: that returns None and the report says NOT MEASURED, naming the path it
+    looked at. Silence is not zero.
+    """
+    path = Path(explicit).expanduser() if explicit else receipts_path()
+    if not path.is_file():
+        return None
+    pin = schema.pin(path)
+    rows: list[dict[str, Any]] = []
+    bad = 0
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            receipt = json.loads(line)
+        except json.JSONDecodeError:
+            bad += 1
+            continue
+        if not isinstance(receipt, dict):
+            bad += 1
+            continue
+        rows.append(row_from_receipt(receipt, pin))
+    return Receipts(path=path, pin=pin, rows=rows, bad=bad)
