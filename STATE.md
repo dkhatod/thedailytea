@@ -51,11 +51,16 @@ pass writes about itself. So this was an additive reconcile, not a structural on
    `ba79f9372`) and now inside this file. Proved: `ls …/evidence/worklogs/lanes/` → no `landing-6.md`;
    `grep -rl landing-6 --include=*.md /Users/dkat/Documents/cs` → 0 hits. The classification is reused
    **from its only home**.
-2. **The standard's path is `harness-local/agent-workflow/briefs/HEAD.md` on this tree, not
-   `docs/harness/HEAD.md`.** The brief and changelog 33 both say the tracked `docs/harness/` is
-   canonical and the `harness-local/` copies are deleted. On `d88ccbf5a`: `ls docs/harness` → **absent**,
-   `ls harness-local/agent-workflow/briefs | wc -l` → 96 files. Changelog 33's ruling is on an unlanded
-   branch. A finding, not a reason to stop.
+2. **`docs/harness/HEAD.md` IS on this tree — my own first premise was wrong, and the correction is the
+   finding.** I ran `ls docs/harness` in the *shared checkout* (`feat/postgres-slices-a-f`) and wrote
+   "absent" from it; in the worktree, `git ls-tree -r HEAD -- docs/harness` → **20 files, `HEAD.md`
+   9340 B tracked**, and `harness-local/agent-workflow/briefs/` is **0 files in HEAD** (untracked on
+   disk only). So the brief's path was right and mine was the false premise — the exact class
+   (`path_absent` proved in the wrong tree) that `make facts` exists to answer. `diff` of the two copies:
+   39 lines, the tracked one is better on every path (it says `docs/harness/…`, the untracked copy still
+   says `briefs/…`) and the untracked one has one paragraph the tracked one lacks ("Bound the work…").
+   `docs/harness/STANDARD-CHANGELOG.md` does **not** exist, so the 35-entry changelog still lives only
+   in the untracked directory.
 3. **`make reviews`, `make value` and `make beta` are not on this tree.** The battery the brief names
    uses three targets that only exist on unlanded branches (`make reviews` ← `lane/reviews`) or under
    another name (`make value` → **`make test-value`** exists; `make beta` → absent everywhere). The
