@@ -29,12 +29,20 @@ because a green that measured nothing is the failure this repository keeps payin
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+#: The repository this script lives in, so `harness.core.proc` imports as a package whatever
+#: directory the guard is run from: `main` reads `Path.cwd()`, which may be a scratch clone.
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+#: `git ls-files` over four roots on a warm cache takes about 20 ms; a checkout that takes longer
+#: than this has a lock, not a slow disk, and HEAD.md forbids an unbounded command.
+GIT_BUDGET_S = 30
 
 #: The promoted set: name -> the `harness-local/agent-workflow/` subdirectory its pointer sits in.
 #: Two roots because the brief family (`HEAD.md`, the HOWTOs, `TEMPLATE.md`) was already under
@@ -106,15 +114,10 @@ def _speaks(line: str) -> bool:
 
 def _tracked(root: Path) -> list[str]:
     """Tracked paths, staged files included, relative to `root`."""
-    told = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "--", *LIVE_ROOTS],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if told.returncode != 0:
-        raise SystemExit(f"harness-docs: `git ls-files` failed in {root}: {told.stderr.strip()}")
-    return [line for line in told.stdout.splitlines() if line.strip()]
+    told = proc.run(["git", "ls-files", "--", *LIVE_ROOTS], cwd=root, timeout=GIT_BUDGET_S)
+    if not told.ok:
+        raise SystemExit(f"harness-docs: `git ls-files` failed in {root} (exit {told.code}): {str(told.stderr).strip()}")
+    return [line for line in str(told.stdout).splitlines() if line.strip()]
 
 
 def _pointer(root: Path, name: str) -> tuple[Path | None, list[Finding]]:
@@ -239,10 +242,8 @@ def check(root: Path = ROOT, tracked: list[str] | None = None) -> tuple[list[Fin
 
 
 def main(argv: list[str] | None = None) -> int:
-    told = subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False
-    )
-    if told.returncode != 0:
+    told = proc.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, timeout=GIT_BUDGET_S)
+    if not told.ok:
         print(f"harness-docs: {ROOT} is not a checkout, so no page was measured", file=sys.stderr)
         return 2
     findings, summary = check()
