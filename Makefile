@@ -41,9 +41,10 @@ faces-check:
 setup-browsers:
 	cd frontend && npm run test:e2e:install
 
-# The ceilings are a gate, not a style note: no file may grow past its recorded budget, and a file
-# already over its ceiling must shrink when it is touched. Generated code and dev-only experiments are
-# exempt by name in scripts/check_sizes.py.
+# The ceilings are a gate, not a style note: no file may grow past its recorded budget, and a new
+# file starts at its ceiling. A file already over a ceiling at its recorded budget is named debt, not
+# a failure (docs/decisions.md rule 4). Generated code and dev-only experiments are exempt by name in
+# scripts/check_sizes.py.
 check-sizes:
 	uv run python scripts/check_sizes.py
 
@@ -191,6 +192,28 @@ test-visible:
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
+# --- Flake hunting (scripts/flake_hunt.py; docs/development-setup.md, command table) ---
+# "Is this suite flaky?" as a command the repo owns, not a /tmp script that dies with the
+# session. Each file runs RUNS times, one process each, node order shuffled and PYTHONHASHSEED
+# fresh; with DBT each run clones that database and drops it in a `finally`. Exit 1 means a node
+# changed its outcome, 2 means the sweep measured nothing (read that before believing a green),
+# 3 means the selftest failed. Bare `make flake-test` runs --selftest: seconds, and it must be
+# green before any sweep you intend to quote. A 20-file sweep belongs under memguard — see the
+# script's docstring for the command.
+FILE ?=
+RUNS ?= 10
+DBT ?=
+# The server scratch databases live on: TEST_DATABASE_URL's server by default, which is unset in
+# an env-stripped lane or a checkout whose test database has drifted. Named here so a lane never
+# has to export a variable to run the target.
+SERVER ?=
+# One physical line: a newline inside this would end the recipe, and the rest of the flags would
+# be handed to a fresh shell with nothing to hunt.
+FLAKE_ARGS = $(if $(strip $(DBT)),--db-template $(DBT)) $(if $(strip $(SERVER)),--server-url $(SERVER)) $(if $(strip $(FILES)),--files $(FILES),$(if $(strip $(FILE)),--files $(FILE),--selftest))
+.PHONY: flake-test
+flake-test:
+	uv run python scripts/flake_hunt.py --runs $(RUNS) $(FLAKE_ARGS)
+
 # --- Env-stripped lane ---
 # The matte class: code that reads the developer's environment (MATTE_MODEL_DIR,
 # MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) passes on one machine and
@@ -274,3 +297,19 @@ docs: docs-openapi docs-validate
 # cannot block the drift check.
 docs-drift: docs-openapi
 	git diff --exit-code openapi.json frontend/src/lib/api/generated
+
+# Sabotage: prove every guard *can* fail. Each entry mutates one file, asserts
+# the gate goes red for that guard's own reason string, restores the file byte
+# for byte (hash before/after, asserted) and asserts green again; the run then
+# asserts `git status --porcelain` is unchanged. Discovery fails the run when a
+# new guard has no mutation, so a guard cannot arrive unproven.
+# Run it in your own worktree: a mutation is a real edit for the length of one
+# gate command. ~32 s warm on this tree. Exit 0 = every guard bit, 1 = a guard
+# is silent, 2 = nothing was proved (see `uv run python scripts/sabotage.py -h`).
+# Nightly: run this as its own job step, in a detached worktree of the night's
+# revision (`git coworktree add`), so a red names the guard that stopped biting
+# instead of hiding inside an hour-long suite. `--selftest` proves the tool's own
+# verdicts and belongs in the same job.
+.PHONY: sabotage
+sabotage:
+	uv run python scripts/sabotage.py
