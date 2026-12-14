@@ -29,7 +29,8 @@ import duckdb
 
 _TOOL_DIR = Path(__file__).resolve().parents[1] / "bin"
 if str(_TOOL_DIR) not in sys.path:
-    sys.path.insert(0, str(_TOOL_DIR))
+    # Appended: `harness/bin/harness.py` would shadow the `harness` package at position 0.
+    sys.path.append(str(_TOOL_DIR))
 
 from tdt_test_visibility import lake  # noqa: E402
 

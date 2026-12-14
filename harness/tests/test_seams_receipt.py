@@ -23,7 +23,9 @@ import pytest
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(BIN))
+# Appended, never inserted at 0: `harness/bin/harness.py` would shadow the `harness`
+# package, and a full-directory run then fails to import `harness.core` (13 Dec).
+sys.path.append(str(BIN))
 
 import env  # noqa: E402
 import seams  # noqa: E402

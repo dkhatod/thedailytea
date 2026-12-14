@@ -17,9 +17,27 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+
+def _load(name: str):
+    """Load harness/core/<name>.py by path.
+
+    `harness/bin/harness.py` shadows the `harness` package as soon as any test puts
+    `harness/bin` on sys.path -- `import harness` then finds that file, not the package
+    (13 Dec: a full `pytest harness/tests` could not import `harness.core`). Loading by
+    path keeps the primitive testable without depending on sys.path order. The structural
+    fix is to move `tdt_test_visibility` out of `bin/` so `bin/` never needs the path.
+    """
+    import importlib.util as _ilu
+
+    spec = _ilu.spec_from_file_location(f"harness_core_{name}", REPO / "harness" / "core" / f"{name}.py")
+    module = _ilu.module_from_spec(spec)
+    sys.modules.setdefault(f"harness_core_{name}", module)
+    spec.loader.exec_module(module)  # pyrefly: ignore[missing-attribute]
+    return module
+
 sys.path.insert(0, str(REPO))
 
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+proc = _load("proc")  # noqa: E402 - by path; see _load
 
 
 def test_the_childs_own_exit_code_passes_through() -> None:

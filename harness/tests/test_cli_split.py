@@ -18,7 +18,9 @@ import pytest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 TOOL_DIR = ROOT / "harness" / "bin"
-sys.path.insert(0, str(TOOL_DIR))
+# Appended, not inserted at 0: `harness/bin/harness.py` would shadow the `harness` package,
+# and a full-directory run then cannot import `harness.core` (13 Dec).
+sys.path.append(str(TOOL_DIR))
 PY = Path(sys.executable)
 FORBIDDEN = (
     "tdt_test_visibility.playwright",
