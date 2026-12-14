@@ -342,3 +342,122 @@ def test_a_missing_register_is_a_usage_error_not_a_green(
 ) -> None:
     """A gate that passes because its input is absent is the vacuum this repository refuses."""
     assert run(capsys, "--file", str(tmp_path / "absent.jsonl"))[0] == claims.EXIT_USAGE
+
+
+# --- 7. one lane's rows, and nobody else's --------------------------------------------------
+#
+# A lane closes with a sentence about its own rows. These tests are what makes that sentence
+# checkable: the filter is exact, it cannot inherit a neighbour's held claim, it is read-only, and
+# a lane name that does not exist is exit 2 rather than the quiet zero that looks like a pass.
+
+
+def _two_lanes(path: Path) -> Path:
+    return write(
+        path,
+        row("mine", lane="claims", predicted={"effect": "x", "confidence": 0.8}),
+        row("theirs", lane="claims-gate", predicted={"effect": "x", "confidence": 0.9}),
+        {"outcome_of": "mine", "verdict": "held", "evidence": "e1", "judged": "2026-12-14T12:00Z"},
+        {
+            "outcome_of": "theirs",
+            "verdict": "failed",
+            "evidence": "e2",
+            "judged": "2026-12-14T12:00Z",
+        },
+    )
+
+
+def test_score_lane_prints_the_one_line_a_report_pastes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _two_lanes(tmp_path / "c.jsonl")
+    code, out = run(capsys, "--file", str(path), "--score", "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert out.splitlines()[0] == "lane/claims: 1 row, 1 held, 0 open"
+    assert "theirs" not in out and "claims-gate" not in out
+
+
+def test_a_neighbour_lane_is_not_this_lane(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exact matching: `claims` must not be satisfied by `claims-gate`'s failed row, or by the
+    reverse — a prefix match would let a lane quote a neighbour's outcome as its own."""
+    path = _two_lanes(tmp_path / "c.jsonl")
+    code, out = run(
+        capsys, "--file", str(path), "--score", "--lane", "claims-gate", "--today", TODAY
+    )
+    assert code == claims.EXIT_OK
+    assert out.splitlines()[0] == "lane/claims-gate: 1 row, 0 held, 1 failed, 0 open"
+
+
+def test_an_open_row_is_counted_open_not_held(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write(tmp_path / "c.jsonl", row("open1", lane="claims"))
+    code, out = run(capsys, "--file", str(path), "--score", "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert out.splitlines()[0] == "lane/claims: 1 row, 0 held, 1 open"
+
+
+def test_an_expired_row_is_failed_in_the_tally_as_in_the_score(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The tally and the score must never disagree; silence is not a pass in either."""
+    path = write(tmp_path / "c.jsonl", row("late", lane="claims", expires="2026-12-01"))
+    code, out = run(capsys, "--file", str(path), "--score", "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert out.splitlines()[0] == "lane/claims: 1 row, 0 held, 1 failed, 0 open"
+
+
+def test_an_unknown_lane_is_a_usage_error_that_names_the_real_ones(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _two_lanes(tmp_path / "c.jsonl")
+    code, out = run(
+        capsys, "--file", str(path), "--score", "--lane", "no-such-lane", "--today", TODAY
+    )
+    assert code == claims.EXIT_USAGE
+    assert "claims-gate" in out and "claims" in out
+
+
+def test_lane_without_check_or_score_is_refused_rather_than_a_silent_no_op(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _two_lanes(tmp_path / "c.jsonl")
+    code, out = run(capsys, "--file", str(path), "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_USAGE
+    assert "with neither it would print nothing" in out
+
+
+def test_check_lane_ignores_a_defect_owned_by_another_lane(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write(
+        tmp_path / "c.jsonl",
+        row("mine", lane="claims"),
+        row("theirs", lane="claims-gate", falsifier=""),
+    )
+    assert run(capsys, "--file", str(path), "--check")[0] == claims.EXIT_RED
+    code, out = run(capsys, "--file", str(path), "--check", "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert out.splitlines()[0] == "lane/claims: 1 row, 0 held, 1 open"
+    assert "theirs" not in out
+
+
+def test_check_lane_is_still_red_on_this_lane_s_own_defect(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write(tmp_path / "c.jsonl", row("mine", lane="claims", falsifier=""))
+    code, out = run(capsys, "--file", str(path), "--check", "--lane", "claims", "--today", TODAY)
+    assert code == claims.EXIT_RED and "no-falsifier" in out
+
+
+def test_lane_never_writes_to_the_register(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Read-only: the lane records outcomes with `--judge`, so a report cannot be manufactured by
+    reading."""
+    path = _two_lanes(tmp_path / "c.jsonl")
+    before = path.read_bytes()
+    run(capsys, "--file", str(path), "--score", "--lane", "claims", "--today", TODAY)
+    run(capsys, "--file", str(path), "--check", "--lane", "claims", "--today", TODAY)
+    assert path.read_bytes() == before

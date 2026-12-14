@@ -40,7 +40,9 @@ NON_GATES: tuple[NonGate, ...] = (
             "lists the open predictions soonest-expiry first; `--score` is the calibration (hit "
             "rate + Brier per lane), `--judge` appends an outcome as a new row, `--check`"
             " refuses a "
-            "claim with no falsifier, no expiry or a `written` later than its own commit"
+            "claim with no falsifier, no expiry or a `written` later than its own commit, and "
+            "`--check|--score --lane <name>` answers one lane's close as a tally a report can "
+            "paste instead of describing"
         ),
         because=(
             "a register, not a verdict on the tree: exit 1 from `--expired` or `--check` says a "

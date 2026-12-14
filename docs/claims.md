@@ -41,9 +41,23 @@ make claims ARGS=--expired                                     # overdue ones; e
 make claims ARGS='--judge <id>=held --evidence <pointer>'       # append the outcome as a NEW row
 make claims ARGS=--score                                        # hit rate + Brier per lane and overall
 make claims ARGS=--check                                        # fail on a claim that cannot be falsified
+make claims ARGS='--check --lane <name>'                        # one lane's rows, and a tally to paste
 ```
 
 `--file <path>` reads another register (that is how the red proofs in the evidence dir are planted).
+
+`--lane <name>` narrows `--check` or `--score` to one lane and prints its first line as
+`lane/<name>: N rows, H held, O open` (`…, F failed, …` once a claim has failed). That line is the
+lane-close answer to "did this lane's rows resolve?" — pasted from the register instead of written
+by the lane, so a closed lane cannot describe its own record. Matching is **exact**: `claims` never
+picks up `claims-gate`'s row. It is read-only; outcomes still arrive through `--judge`. A name with
+no rows is exit 2 naming the lanes that exist, and `--lane` with neither `--check` nor `--score` is
+exit 2 as well — a filter that prints nothing is a green for the wrong reason.
+
+```text
+$ make claims ARGS='--score --lane capacity'
+lane/capacity: 1 row, 1 held, 0 open
+```
 
 An outcome is **appended**, never edited: `{"outcome_of": …, "verdict": "held|failed", "evidence": …,
 "judged": …}`. The prediction line stays byte-identical, so a later reader can see what was predicted *before*
@@ -65,6 +79,17 @@ coin) per lane and overall, then one sentence naming whether the register's conf
 | `written-in-future` | a stamp later than now, which cannot have been written before the work |
 | `retro-fit` | `written` later than the last commit touching any `implements` path — printed with the sha and date it compared |
 | `duplicate-id` | two predictions, one score |
+
+## 3a. The gate that makes a lane write the row
+
+A register is a habit until something refuses the work without a row. `harness-local/agent-workflow/briefs/lint.py`
+is that refusal: a brief carries **either** a `## CLAIMS` block of 1–3 rows —
+`claim · confidence 0–1 · falsifier · expiry` — **or** the single line
+`Predicts nothing (reason: …)`. Neither is red and the message names the file; both together is red
+too. There is no grace period: every brief written before the gate existed is red until it says one
+of the two things. The versioned half of the rule is `scripts/tests/test_briefs_lint.py`, which
+skips where `harness-local/` is absent and otherwise proves each form green and each malformed row
+red.
 
 ## 4. The escape hatch, and why it is quarantined
 
