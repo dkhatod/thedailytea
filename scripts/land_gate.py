@@ -137,6 +137,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--sha", required=True, help="the merge commit to gate")
     parser.add_argument("--base", help="what to attribute against (default: the landing's parent)")
     parser.add_argument("--dir", help="where the detached worktree goes (default <tmp>/land-gate)")
+    parser.add_argument("--keep", action="store_true", help="leave the worktree on disk to re-read")
     parser.add_argument("--json", action="store_true", help="the row as one object, for a ledger")
     args = parser.parse_args(argv)
 
@@ -158,6 +159,11 @@ def main(argv: list[str]) -> int:
     base = base_of(sha, args.base)
     tree = checkout(sha, Path(args.dir) if args.dir else SCRATCH / sha[:12])
     code, found = gate(tree, base)
+    if not args.keep:
+        # A sweep of six landings is ~4.5 GB of venv and six entries in `git worktree list`; the
+        # row is already in the lake, so the checkout has no remaining reader. `--keep` re-reads it.
+        git("worktree", "remove", "--force", str(tree))
+        git("worktree", "prune")
     row = {
         "sha": sha,
         "base": base,
@@ -171,8 +177,9 @@ def main(argv: list[str]) -> int:
         print(json.dumps(row, indent=2, sort_keys=True))
     else:
         gates = " · ".join(f"{name} {found.get(name, 1)}" for name, _script, _flags in GATES)
+        kept = "kept" if args.keep else "removed after the run (--keep re-reads it)"
         print(f"land-gate {sha[:9]} reachable · base {base[:9]} · {gates}")
-        print(f"  tree {tree} · lake run recorded: {row['recorded']} (stage {STAGE})")
+        print(f"  tree {tree} {kept} · lake run recorded: {row['recorded']} (stage {STAGE})")
     return 0 if code == 0 and all(value == 0 for value in row["gates"].values()) else 1
 
 

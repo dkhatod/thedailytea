@@ -135,6 +135,7 @@ lost.
 ```
 uv run python scripts/land_gate.py --sha 965ad0f4d     # base defaults to the landing's parent
 uv run python scripts/land_gate.py --sha 965ad0f4d --base 1084f1eaa --json
+uv run python scripts/land_gate.py --sha 965ad0f4d --keep     # leave the checkout to re-read
 ```
 
 It opens a detached worktree at the merge commit and runs that tree's own integration gate there --
@@ -147,4 +148,6 @@ the row green.
 
 `scripts/land_gate.py` exits 0 when every gate is green, 1 when one is red (and names which), 2
 when the sha cannot be gated at all. A run that measured nothing — a mistyped script name, an
-empty worktree — lands as red, which is the point: the only unacceptable answer is green.
+empty worktree — lands as red, which is the point: the only unacceptable answer is green. The
+checkout is removed after the run (a fresh one costs ~2 s from the wheel cache); `--keep` re-reads
+it, and six kept checkouts are ~4.5 GB.
