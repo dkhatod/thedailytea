@@ -665,12 +665,15 @@ li { margin: 4px 0; }
   <h3>Verification</h3>
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>Runs</th></tr>
+    <tr><td><code>make verdict</code> <span class="cite">Makefile::verdict</span></td><td>The merge question: an executed owner test for every module you touched, and no red the base did not have. It reads the visibility lake and runs no suite. <code>docs/testing-visibility.md</code> §2b owns the clauses.</td></tr>
     <tr><td><code>make verify-fast</code> <span class="cite">Makefile::verify-fast</span></td><td>ruff, Pyrefly, import-linter, pytest (fast), svelte-check.</td></tr>
     <tr><td><code>make verify-full</code> <span class="cite">Makefile::verify-full</span></td><td>Everything in verify-fast, plus the full pytest run, Vitest, and Playwright. The OpenAPI/client drift check and the Docker build-and-boot run in CI.</td></tr>
   </table></div>
   <p>Nothing runs these for you on a status change: run the focused test for your change
   while you work, <code>make verify-fast</code> before review, and the full suite once on
-  the final revision before merge. <code>AGENTS.md</code> (Prove and maintain) is canonical; in CI,
+  the final revision. <code>make verdict</code> answers the merge question — evidence for every
+  module you touched, never a green suite (<code>docs/testing-visibility.md</code> §2b owns the
+  clauses). <code>AGENTS.md</code> (Prove and maintain) is canonical; in CI,
   the OpenAPI/client drift check, the Docker build-and-boot, and the Playwright smoke run
   still apply.</p>
 
@@ -1392,7 +1395,7 @@ li { margin: 4px 0; }
   <ol>
     <li>Read <code>AGENTS.md</code> first — plus <code>frontend/AGENTS.md</code> or <code>backend/AGENTS.md</code> for that work — then the topic owner in <code>docs/</code> for your question.</li>
     <li>Make the smallest change that proves the outcome, with tests at the consuming surface; for a fix or a new behavior, show the test failing before and passing after.</li>
-    <li>For code, verify as you go: focused tests while working, <code>make verify-fast</code> before review, and — if the diff touches a seam — <code>uv run harness/bin/harness.py check --fail-on-seam --base &lt;ref&gt;</code> before merge.</li>
+    <li>For code, verify as you go: focused tests while working, <code>make verify-fast</code> before review (advisory), and <code>make verdict</code> before merge — evidence for every module you touched, not a green suite. If the diff touches a seam, <code>uv run harness/bin/harness.py check --fail-on-seam --base &lt;ref&gt;</code> too.</li>
     <li>For code, run the full suite once on the final revision before merge.</li>
   </ol>
   <p class="cite">AGENTS.md (Prove and maintain), harness/README.md</p>
@@ -1412,7 +1415,7 @@ li { margin: 4px 0; }
     <tr><td>No secret or content logging.</td><td>Redaction runs at the root logger, but the rule is not to rely on it. <span class="cite">backend/app/main.py:40, AGENTS.md</span></td></tr>
     <tr><td>Migrations run on the direct URL.</td><td>Advisory locks do not survive a transaction-mode pooler. <span class="cite">backend/app/migrations.py:51</span></td></tr>
     <tr><td>Ask early when intent is unclear.</td><td>Check the caller and docs. If they disagree, explain the choice and recommend a path. <span class="cite">AGENTS.md (Decide and build)</span></td></tr>
-    <tr><td>Match verification to risk.</td><td>Check a typo directly. For code, run focused tests while working, <code>verify-fast</code> before review, and the full suite (<code>make verify-full</code>) once on the final revision. <span class="cite">AGENTS.md (Prove and maintain)</span></td></tr>
+    <tr><td>Match verification to risk.</td><td>Check a typo directly. For code, run focused tests while working, <code>verify-fast</code> before review, <code>make verdict</code> before merge, and the full suite (<code>make verify-full</code>) once on the final revision. <span class="cite">AGENTS.md (Prove and maintain)</span></td></tr>
     <tr><td>A new composition stage is a core change with an ADR.</td><td>The stage list is closed; additive seams are the extension model. <span class="cite">docs/composition.md:47, docs/extension-seams.md</span></td></tr>
   </table></div>
   <p>The one aside worth keeping: the window clock is
