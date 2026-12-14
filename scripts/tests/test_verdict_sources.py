@@ -547,7 +547,7 @@ def test_an_unreadable_escalation_list_raises_rather_than_escalating_nothing(
         sources.read_escalations(tmp_path / "absent.json", ["backend/app/worker.py"])
 
 
-# --- the lake's own spelling of a path, shared with `make who` ------------------------
+# --- the lake's own spelling of a path, shared with the claim kit ---------------------
 
 
 def test_a_vitest_path_counts_as_executed_without_the_frontend_prefix() -> None:

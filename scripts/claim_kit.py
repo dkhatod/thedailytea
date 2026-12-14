@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """The four answers a claim prints, so a lane never has to remember the discovery commands.
 
-Two of two reinstated lanes never ran `make find` or `make who` before designing, and one found
+Two of two reinstated lanes never ran `make find` before designing, and one found
 the merge gate by `grep -rln` after twelve minutes of reading. The instruments worked; they were
 not on screen at the moment of need. A tool that must be remembered is a habit, and habits are
 the first thing lost under deadline. So the answers ride on the one command every lane types
@@ -157,7 +157,7 @@ class Indexes:
 
 
 def who(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
-    """Who imports it: the import graph `make who` reads, Python and component imports only."""
+    """Who imports it: the import graph, Python and component imports only."""
     surveyed = indexes.surveyed
     components = indexes.components if any(one.endswith(".svelte") for one in paths) else {}
     out: dict[str, Answer] = {}

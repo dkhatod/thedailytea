@@ -570,6 +570,22 @@ ARGS ?=
 explain:
 	uv run python scripts/explain.py $(ARGS)
 
+# --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
+# The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
+# invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and
+# on 14 Dec it was a person: a blind reviewer spent 75 minutes finding a `capacity-report` that
+# printed `—` in every cpu_s column of a real receipts file and exited 0. This runs one malformed
+# input at each declared probe and requires a non-zero exit *and* the phrase the refusal promised —
+# an exit code alone cannot tell "refused this input" from "could not find its venv".
+# It runs the module, never `make`: make answers 2 for any failed recipe, which would erase exactly
+# the distinction this target exists to draw (`check_examples.py` calls it `make-masked`).
+# The declared set is one tuple in the module: an instrument with no refusing input is not declared,
+# and the honest place to record that is its census row, not a green tick from an easier probe.
+# Exit 0 all refused, 1 an instrument answered what it cannot measure, 2 the filter selected nothing.
+.PHONY: instruments
+instruments:
+	uv run python scripts/instruments.py $(ARGS)
+
 # --- Private feedback: the one command every brief carries (harness/README.md) ---
 # A lane files 'obstacle → cost → smallest fix' the moment a real obstacle costs it time, so the
 # observation is searchable and owned instead of a chat message that dies with the session. This is
@@ -590,7 +606,7 @@ friction:
 # anything: the detector reports.
 # `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
 TERM ?=
-.PHONY: concepts find who
+.PHONY: concepts find
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
 
@@ -598,35 +614,22 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
-# --- Who owns this fact (scripts/who.py) ---
-# The question a lane asks next, once `make find` has said a thing exists: where the value comes
-# from, who reads it, who asserts it, what breaks if it changes and what gate the change hits.
-# Every role comes from an index already on disk -- `git grep`, the import graph behind `make
-# find`, `harness/harness.toml` and the visibility lake -- so one call costs about half a second.
-# Its docstring names what it cannot see, the run prints that line last, and a lake table with no
-# row prints `NOT MEASURED` rather than `0` (an empty table is not an absence).
-NAME ?=
-who:
-	@test "$(origin NAME)" = "command line" || { echo 'usage: make who NAME=<fact-or-component>'; exit 2; }
-	@uv run python scripts/who.py "$(NAME)"
-
-# --- Memory map: what a selection costs per file, before you pay it (scripts/mem_profile.py) ---
-# FILES unset prints what the lake already knows, which is free. FILES="<dir|glob|file>" measures
-# one file per process under scripts/memguard.sh and appends a row to
-# .cache/tdt-visibility/memory.jsonl, so "which file owns the 10 GB" has a per-file answer instead
-# of a kill. MEM_CAP_MB caps each file; the 330 s outer cap is also the shard hint: a selection
-# that does not fit is `--shard 1/3`, 2/3, 3/3. It reuses the FILES variable the lane checks
-# already use (and is already safe from the `PATH=` trap: make exports a command-line variable into
-# the recipe, so FILES= is the right name and PATH= would stop `uv` resolving).
-# It measures each file whole. verify-fast also passes `-m "not slow"`; to mirror that, pass
-# `--extra -m --extra "not slow"` straight to the tool. The target does not, because a slow file's
-# price is exactly what a lane wants to see before paying for it.
-MEM_CAP_MB ?= 3072
-MEM_ARGS = $(if $(strip $(FILES)),$(foreach f,$(FILES),--globs "$(f)") --cap-mb $(MEM_CAP_MB),--report)
-.PHONY: mem-map
-mem-map:
-	sh scripts/memguard.sh $(MEM_CAP_MB) 330 uv run python scripts/mem_profile.py $(MEM_ARGS)
-
+# --- Who owns this fact: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) -----
+# `make who` mapped one fact across six indexes (origin, producer, contract, client, renderer,
+# asserter, importers, gates). Nothing invoked it, nothing consumed it, and it never appeared in a
+# single receipt: `scripts/who.py` and its 519-line test were maintained for a habit, not a reader.
+# The one line it stood for, for the question a lane actually asks next -- where does this value
+# come from and what breaks if it changes:
+#   git grep -n '<fact>'            # every spelling you can think of, plus `make find TERM=<fact>`
+# `make find` (scripts/concepts.py) is the index that stays: it answers *does a thing for this
+# already exist*, which is the question two reinstated lanes actually needed.
+# --- Memory map: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) ------------
+# `make mem-map` was a target with no invoker and no reader: `scripts/mem_profile.py` writes the
+# per-file rows, `scripts/cost.py` imports it as a library, and the wrapper existed only to add a
+# cap and a name. The one line it stood for, unchanged -- 3072 MB per file, 330 s outer cap, the
+# guard's own shard hint on a selection that does not fit:
+#   sh scripts/memguard.sh 3072 330 uv run python scripts/mem_profile.py --globs 'backend/tests'
+# `--report` instead of `--globs` prints what the lake already knows, which is free.
 # --- The merge verdict: one block that answers "should I merge this change?" --------------
 # `make explain` answers "what is this red for?"; this answers the question a lane actually
 # asks, in one block whose first line is the answer and whose body is the basis for it.
@@ -699,10 +702,14 @@ cost:
 # kill is exit 124/137 or `seconds` within 2 s of the cap, and the page names which rule fired; a
 # class whose runs all died of their cap says `p95 is a lower bound` rather than presenting the cap
 # as the work's duration. ARGS=--json is the same table for the queue. Exits 2 when it measured
-# nothing -- an empty table would read as "everything is cheap", the same rule `make cost` follows.
+# nothing -- an empty table would read as "everything is cheap", the same rule `make cost` follows
+# -- and 2 again when *no* row carries `cpu_s`: a page whose own heading is unmeasured (every cell
+# `—`) is not a cheap page, and the RAM fallback printed under it is then a guess wearing a CPU
+# label. The peaks and wall times are real, so the page still prints; the exit code is the verdict.
 .PHONY: capacity-report
+CAPACITY_LEGEND ?= 0 priced, at least one class reports cpu_s; 2 NOT MEASURED: no receipt row, or no row carries cpu_s
 capacity-report:
-	uv run python -m harness.core.capacity report $(ARGS)
+	uv run python -m harness.core.capacity report $(ARGS); rc=$$?; echo "capacity-report: exit $$rc — $(CAPACITY_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two

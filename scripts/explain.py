@@ -371,7 +371,7 @@ def render_census(
     if not gates:
         lines.append("# no gate measured: this census has nothing to pass")
         return 3, "\n".join(lines)
-    return (3 if failing else 0), "\n".join(lines)
+    return (3 if failing else 0), "\n".join(lines + explain_targets.deletion_queue_lines())
 
 
 def render_listing() -> str:
