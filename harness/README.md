@@ -64,6 +64,11 @@ One line each. Every one produced a wrong answer, not only a delay.
   `make verify-static-changed`, on a docs-only change too) names every heading a change removed with
   no replacement. A relevel or a move keeps the words and passes; a reword or a deletion has to be
   recorded with `--allow '<file>:<heading>'`. Edit a doc in place, never by copying a whole old file.
+- **A raw `subprocess.run` under `scripts/` is a red test.** `harness/tests/test_primitive_duplication.py`
+  pins one process runner, `harness.core.proc.run`: argv, cwd, env, timeout, `input=` for stdin,
+  `text=False` for bytes, a child's own code passed through, and `proc.TIMEOUT` (124) when *we*
+  killed it. It captures both streams and never raises, so there is no `check=`; `to_log=` writes
+  them to a file instead. Adding a call is adding an allowlist entry, and that gate counts both.
 - A long file is truncated on read; read the range you need with
   `sed -n '120,180p' <file>` rather than trusting one read call.
 - A worktree must run `uv sync` once, or its commands silently use the main

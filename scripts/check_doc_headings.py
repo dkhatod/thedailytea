@@ -43,11 +43,17 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+#: The repository this script lives in, so `harness.core.proc` imports as a package whatever
+#: directory the sweep is measured in: `main` reads `Path.cwd()`, which may be a scratch clone.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 #: `^#{1,3} ` — ATX headings of level 1-3 only, as the sections a reader navigates by. A closing
 #: sequence (`## Cost ##`) is stripped from the key, not from the line the finding quotes.
@@ -101,21 +107,16 @@ def compare(base_text: str, head_text: str) -> list[str]:
     return [heading for heading in headings(base_text) if _key(heading) not in survivors]
 
 
-def _git(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ["git", *args],  # noqa: S607 - git is on PATH
-        cwd=root,
-        capture_output=True,
-        text=text,
-        check=False,
-    )
+def _git(root: Path, *args: str, text: bool = True) -> proc.Ran:
+    """One git question about `root`; `text=False` for the NUL-framed and batch answers."""
+    return proc.run(["git", *args], cwd=root, text=text)
 
 
 def resolve(root: Path, base: str) -> str | None:
     """The commit `base` names in this tree, or None. Never guesses a default base."""
     done = _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     found = done.stdout.strip()
-    return found if done.returncode == 0 and found else None
+    return found if done.code == 0 and found else None
 
 
 def tracked_docs(root: Path) -> list[str]:
@@ -141,12 +142,11 @@ def base_docs(root: Path, sha: str) -> dict[str, str]:
     if not blobs:
         return {}
     wanted = sorted(set(blobs.values()))
-    read = subprocess.run(
-        ["git", "cat-file", "--batch"],  # noqa: S607 - git is on PATH
+    read = proc.run(
+        ["git", "cat-file", "--batch"],
         cwd=root,
         input=("\n".join(wanted) + "\n").encode(),
-        capture_output=True,
-        check=False,
+        text=False,
     )
     texts: dict[str, str] = {}
     at = 0

@@ -14,13 +14,16 @@ speculation into its transcript, which is exactly the cost this file prevents. S
 
 from __future__ import annotations
 
-import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 GUARD = REPO / "scripts" / "memguard.sh"
+sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
 
 
 def run(
@@ -29,16 +32,13 @@ def run(
     env = {"MEMGUARD_RECEIPT": str(receipt), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
     if timeout_env:
         env.update(timeout_env)
-    done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
-        ["sh", str(GUARD), *guard_args],  # noqa: S607 - `sh` from PATH, exactly as the guard does
-        capture_output=True,
-        text=True,
-        check=False,
+    done = proc.run(
+        ["sh", str(GUARD), *guard_args],
         env=env,
         timeout=60,
     )
     written = receipt.read_text() if receipt.exists() else ""
-    return done.returncode, written
+    return done.code, written
 
 
 def test_a_green_run_leaves_a_receipt_with_its_peak_and_exit(tmp_path: Path) -> None:
@@ -78,27 +78,21 @@ def test_a_timeout_names_timeout_and_exits_124(tmp_path: Path) -> None:
 
 
 def test_bad_usage_is_rejected_rather_than_guessing(tmp_path: Path) -> None:
-    done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
-        ["sh", str(GUARD), "--abort-on-timeout=abc", "256", "10", "true"],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=False,
+    done = proc.run(
+        ["sh", str(GUARD), "--abort-on-timeout=abc", "256", "10", "true"],
         timeout=60,
     )
-    assert done.returncode == 2
+    assert done.code == 2
     assert "bad grace" in done.stderr
 
 
 @pytest.mark.parametrize("guard", [GUARD])
 def test_the_guard_is_tracked_because_a_fresh_clone_must_have_it(guard: Path) -> None:
     """It lived under gitignored `harness-local/`, so every new agent re-invented `timeout`."""
-    tracked = subprocess.run(  # noqa: S603 - this repo's git, fixed argv, no shell
-        ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(guard.relative_to(REPO))],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=False,
+    tracked = proc.run(
+        ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(guard.relative_to(REPO))],
     )
-    assert tracked.returncode == 0, tracked.stderr
+    assert tracked.code == 0, tracked.stderr
 
 
 def test_no_command_is_usage_not_ok(tmp_path: Path) -> None:
@@ -109,13 +103,10 @@ def test_no_command_is_usage_not_ok(tmp_path: Path) -> None:
     AGENTS.md and harness/README.md hand a lane (14 Dec).
     """
     for argv in ([], ["900"], ["900", "600"]):
-        done = subprocess.run(  # noqa: S603 - fixed argv, our own guard, no shell
-            ["sh", str(GUARD), *argv],  # noqa: S607 - `sh` from PATH, as the guard does
-            capture_output=True,
-            text=True,
-            check=False,
+        done = proc.run(
+            ["sh", str(GUARD), *argv],
             timeout=60,
         )
-        assert done.returncode == 2, (argv, done.stdout, done.stderr)
+        assert done.code == 2, (argv, done.stdout, done.stderr)
         assert "usage: memguard.sh" in done.stderr
         assert "ok:" not in done.stdout + done.stderr

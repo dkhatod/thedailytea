@@ -16,6 +16,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -103,3 +105,61 @@ def test_a_timeout_reports_no_output_rather_than_a_partial_line() -> None:
 
     assert ran.timed_out is True
     assert ran.stdout == ""
+
+
+def test_input_reaches_the_childs_stdin_and_its_answer_is_text() -> None:
+    """`git cat-file --batch` is a protocol on stdin; a caller with bytes to write needs `input`.
+
+    Without it the child reads EOF at once and answers nothing, which is the falsifier: drop the
+    argument and stdout is `\n`, not `dlrow\n`.
+    """
+    ran = proc.run(
+        [sys.executable, "-c", "import sys; print(sys.stdin.read()[::-1])"],
+        input="world",
+    )
+
+    assert (ran.code, ran.stdout) == (0, "dlrow\n")
+
+
+def test_a_binary_run_keeps_bytes_and_refuses_to_join_them_as_text() -> None:
+    """A blob is not UTF-8; decoding it would lose the bytes a caller indexes into."""
+    ran = proc.run(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"],
+        input=b"\xff\x00raw",
+        text=False,
+    )
+
+    assert (ran.code, ran.stdout) == (0, b"\xff\x00raw")
+    assert isinstance(ran.stderr, bytes)
+    with pytest.raises(TypeError):
+        _ = ran.output
+
+
+def test_a_binary_timeout_keeps_its_mode_instead_of_handing_back_empty_text() -> None:
+    """The sentinel branch must not answer a bytes caller with `""`.
+
+    A caller indexing `ran.stdout` for `b"\\n"` would fail on the *timeout* path, which is the
+    one path a reader never exercises by hand.
+    """
+    ran = proc.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5, text=False)
+
+    assert (ran.code, ran.stdout, ran.stderr) == (proc.TIMEOUT, b"", b"")
+
+
+def test_a_binary_log_file_is_written_without_a_decoder(tmp_path: Path) -> None:
+    """`to_log` together with `text=False` keeps the file's bytes and the mode's empty streams.
+
+    Measured: subprocess writes the handle's file descriptor directly, so opening the log `w` or
+    `wb` changes nothing observable here -- what a caller can be wrong about is the *returned*
+    `Ran`, which must carry `b""` rather than the `None` a logged run leaves in `stdout`.
+    """
+    log = tmp_path / "bin.log"
+
+    ran = proc.run(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff\\n')"],
+        to_log=log,
+        text=False,
+    )
+
+    assert (ran.code, ran.stdout, ran.stderr) == (0, b"", b"")
+    assert log.read_bytes() == b"\xff\n"

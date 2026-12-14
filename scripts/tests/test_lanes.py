@@ -23,7 +23,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -31,8 +30,10 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent))
 
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 X = "scripts/x.py"
 Y = "scripts/y.py"
@@ -60,13 +61,12 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def git(root: Path, *args: str) -> str:
-    return subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
         cwd=root,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    )
+    assert done.code == 0, done.stderr
+    return done.stdout
 
 
 def ledger(root: Path) -> Path:
@@ -182,10 +182,11 @@ def test_a_bare_release_refuses_when_the_session_owns_several_lanes(
     write_claim(root, "lane-a", (X,), pid=lanes.owner())
     write_claim(root, "lane-b", (Y,), pid=lanes.owner())
 
-    code, out, _ = run(capsys, "--release")
+    code, out, err = run(capsys, "--release")
 
     assert code == 2, "a refusal is a usage error (2), not a failed release"
-    assert "2 claims belong to this process tree" in out and "lane-a, lane-b" in out
+    said = out + err  # a refusal is an error: it prints to stderr
+    assert "2 claims belong to this process tree" in said and "lane-a, lane-b" in said
     assert (ledger(root) / "lane-a.json").is_file(), "nothing was released"
     assert (ledger(root) / "lane-b.json").is_file()
 
@@ -221,13 +222,12 @@ def test_a_claim_outlives_the_process_that_made_it(
     """
     root = repo(tmp_path, monkeypatch)
     neighbour = dict(os.environ, TDT_LANES_DIR=str(ledger(root)))
-    subprocess.run(  # noqa: S603 - a fixed argv, and the tool under test
+    made = proc.run(
         (sys.executable, str(SCRIPTS / "lanes.py"), "--claim", X, "--lane", "lane-a"),
         cwd=root,
         env=neighbour,
-        check=True,
-        capture_output=True,
     )
+    assert made.code == 0, made.stderr
 
     code, out, _ = run(capsys, "--check", X)
 

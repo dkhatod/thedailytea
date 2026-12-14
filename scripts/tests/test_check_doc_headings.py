@@ -15,7 +15,6 @@ retitle: pass), a heading **reworded** (a section replaced: fail), a heading **d
 from __future__ import annotations
 
 import importlib.util
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDE = "docs/guide.md"
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 
 def load_sweep() -> Any:
@@ -45,13 +47,11 @@ def sweep() -> Any:
 
 # --------------------------------------------------------------------------- fixtures
 def _git(repo: Path, *args: str) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],  # noqa: S607 - git on PATH
+    done = proc.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
         cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
     )
+    assert done.code == 0, done.stderr
     return done.stdout.strip()
 
 

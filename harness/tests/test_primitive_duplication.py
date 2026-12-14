@@ -28,8 +28,10 @@ _LANE = "another lane owns this file tonight (the brief excludes it); repoint af
 _PLAIN = "a plain call proc.run already covers; outside the five files stage 1 repointed"
 _STREAM = "streams the child with check=True and no capture; proc.run captures and never raises"
 _TEST = "test plumbing: it launches this repo's own CLI or git for a fixture, not a product run"
-_STDIN = "test plumbing, and it feeds stdin; proc.run has no `input` yet"
-_BYTES = "keeps bytes (no text=True); proc.run decodes both streams as text"
+_CHECKED = (
+    "a product run under `check=True`: one site raises on a failed `sips`, the other catches "
+    "`CalledProcessError`; repointing swaps an exception contract for a sentinel"
+)
 _TREE = "kills a process *tree*, not a child: a session and killpg, a contract proc.run refuses"
 
 #: path -> (sites today, why it is not repointed). Both numbers may only go down.
@@ -42,7 +44,7 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/edition_reel/loop.py": (1, _PLAIN),
     "scripts/edition_reel/verdict_draft.py": (1, _PLAIN),
     "scripts/edition_reel/tests/test_page_shots.py": (2, _TREE),
-    "scripts/morning_review/build.py": (2, _BYTES),
+    "scripts/morning_review/build.py": (2, _CHECKED),
     "scripts/mutation_check.py": (6, "owns its apply/restore/hash trio; moves with core/restore"),
     "scripts/nightly_export.py": (2, _PLAIN),
     "scripts/page_png.py": (2, _PLAIN),
@@ -50,8 +52,6 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/seam_impact.py": (1, _PLAIN),
     "scripts/showcase_png.py": (1, _PLAIN),
     "scripts/tests/test_check_sizes.py": (1, _TEST),
-    "scripts/tests/test_explain.py": (15, _STDIN),
-    "scripts/tests/test_memguard.py": (3, _TEST),
     "scripts/tests/test_page_pictures.py": (1, _TEST),
     "scripts/tests/test_reel_warm.py": (1, _TEST),
     "scripts/tests/test_sabotage.py": (1, _TEST),
@@ -92,8 +92,9 @@ def test_no_file_under_scripts_gained_a_raw_runner() -> None:
     }
     assert not added and not grown, (
         f"a raw `subprocess.run` under scripts/ (added: {added}, grown: {grown}). "
-        "Use harness.core.proc.run -- argv, cwd, env, timeout -- and take the sentinel it "
-        "documents: a child's code passes through, our own timeout comes back as proc.TIMEOUT."
+        "Use harness.core.proc.run -- argv, cwd, env, timeout, input, text -- and take the "
+        "sentinel it documents: a child's code passes through, our own timeout comes back as "
+        "proc.TIMEOUT."
     )
 
 
@@ -101,12 +102,12 @@ def test_the_allowlist_may_only_shrink() -> None:
     """A lane may not answer the gate above by adding an entry: the sizes are pinned here."""
     found = counted()
     gone = sorted(set(GRANDFATHERED) - set(found))
-    assert len(GRANDFATHERED) == 21, (
+    assert len(GRANDFATHERED) == 19, (
         f"the allowlist holds {len(GRANDFATHERED)} files and may only shrink; {gone} no longer "
         "runs a raw child, so delete its entry and lower this number"
     )
     sites = sum(sites for sites, _why in GRANDFATHERED.values())
-    assert sites == 56, (
+    assert sites == 38, (
         f"the allowlist holds {sites} sites and may only shrink; {gone} may be the reason, so "
         "delete its entries and lower this number"
     )

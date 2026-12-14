@@ -38,7 +38,7 @@ under stage 1 so a tool may import another.
 
 ```
 harness/core/        primitives; imports nothing from the layers
-  proc.py            run a command: timeout, env, cwd, exit contract, S603/S607 in one place
+  proc.py            run a command: timeout, env, cwd, input, text/bytes, exit contract, S603/S607 in one place
   ids.py             nodeid / failure id parsing and normalisation, both runners
   restore.py         hash-guarded file mutation and restore (used by mutation + sabotage + drills)
   dbclone.py         clone/drop a test database, `WITH (FORCE)`, leftover GC

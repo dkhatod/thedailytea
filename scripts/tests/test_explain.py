@@ -21,13 +21,16 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
+
+# Before `explain`: importing it puts `harness/bin` on sys.path, and then `import harness` finds
+# `harness/bin/harness.py` instead of the package (13 Dec, and test_core_proc.py's docstring).
+from harness.core import proc  # noqa: E402, I001 - must precede `explain`  # pyrefly: ignore[missing-import]
 
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -115,10 +118,8 @@ def test_the_map_gives_one_line_per_gate_with_its_proof_cost_and_trigger() -> No
 
     A map that silently omits a gate is the `scripts/tests` hole of commit 203937b8, one level up.
     """
-    listed = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-        [sys.executable, str(EXPLAIN), "--list"], capture_output=True, text=True, check=False
-    )
-    assert listed.returncode == 0, listed.stderr
+    listed = proc.run([sys.executable, str(EXPLAIN), "--list"])
+    assert listed.code == 0, listed.stderr
     rows_listed = [line.split("\t") for line in listed.stdout.splitlines() if line.strip()]
     # `--list` now carries two kinds: gate ids and log-rule ids. The map is one row per GATE,
     # so the gate half must still be a subset of it - and every rule id it names must be
@@ -126,10 +127,8 @@ def test_the_map_gives_one_line_per_gate_with_its_proof_cost_and_trigger() -> No
     ids = {row[0] for row in rows_listed if row[1] != "rule"}
     rules = {row[0] for row in rows_listed if row[1] == "rule"}
 
-    mapped = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-        [sys.executable, str(EXPLAIN)], capture_output=True, text=True, check=False
-    )
-    assert mapped.returncode == 0, mapped.stderr
+    mapped = proc.run([sys.executable, str(EXPLAIN)])
+    assert mapped.code == 0, mapped.stderr
     rows = {
         line.split("\t")[0]: line.split("\t")[1:]
         for line in mapped.stdout.splitlines()
@@ -181,13 +180,10 @@ def test_every_ci_step_is_either_a_gate_we_explain_or_a_declared_setup() -> None
 def test_every_cited_incident_is_a_real_commit_in_this_repository() -> None:
     """`do not invent` — git itself is the judge, so a plausible-looking sha cannot get in."""
     shas = sorted({gate.sha for gate in explain_gates.GATES})
-    checked = subprocess.run(  # noqa: S603 - this repo's own git, fixed argv, no shell
-        [shutil.which("git") or "git", "cat-file", "--batch-check=%(objecttype)"],
+    checked = proc.run(
+        ["git", "cat-file", "--batch-check=%(objecttype)"],
         cwd=REPO,
         input="\n".join(shas) + "\n",
-        capture_output=True,
-        text=True,
-        check=False,
     )
     answers = checked.stdout.split()
     assert len(answers) == len(shas), checked.stderr
@@ -249,14 +245,11 @@ FAILED backend/tests/test_curated_spine_rules.py::test_no_row_stands_flush_on_th
 
 def test_a_ruff_log_with_colour_escape_codes_is_read_as_the_static_gate() -> None:
     """Commit 9e4ea688: colour and OSC-8 escapes defeated a line regex and produced a false PASS."""
-    read = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    read = proc.run(
         [sys.executable, str(EXPLAIN), "--from-log", "-"],
         input=RUFF_LOG,
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert read.returncode == 0, read.stderr
+    assert read.code == 0, read.stderr
     assert "static" in read.stdout
     assert explain.scan_log(RUFF_LOG)[0].rule == "ruff-error"
 
@@ -271,32 +264,25 @@ def test_a_log_with_no_known_signature_says_so_and_exits_one(tmp_path: Path) -> 
     """Silence is the worst answer: an unexplained red must say that it is unexplained."""
     log = tmp_path / "unknown.log"
     log.write_text("some tool said something nobody taught me to read\n")
-    read = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    read = proc.run(
         [sys.executable, str(EXPLAIN), "--from-log", str(log)],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert read.returncode == 1
+    assert read.code == 1
     assert "no known gate signature" in read.stdout
     assert "explain_gates.py" in read.stdout
 
 
 def test_an_unknown_id_lists_the_ids_it_knows() -> None:
     """A typo must teach, not 404 (`make explain statick`)."""
-    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-        [sys.executable, str(EXPLAIN), "statick"], capture_output=True, text=True, check=False
-    )
-    assert told.returncode == 2
+    told = proc.run([sys.executable, str(EXPLAIN), "statick"])
+    assert told.code == 2
     assert "static" in told.stdout
 
 
 def test_a_rule_id_explains_its_gate_and_its_fix() -> None:
     """The brief's second door: `make explain <rule-id>`, for the signature a log just showed."""
-    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-        [sys.executable, str(EXPLAIN), "pytest-failed"], capture_output=True, text=True, check=False
-    )
-    assert told.returncode == 0, told.stderr
+    told = proc.run([sys.executable, str(EXPLAIN), "pytest-failed"])
+    assert told.code == 0, told.stderr
     assert "smallest honest fix" in told.stdout.lower()
 
 
@@ -319,13 +305,10 @@ def test_a_log_with_several_codes_of_one_rule_prints_every_code_and_its_count(
     """A confident partial answer is the worst shape: the log said 24 things, this said one."""
     log = tmp_path / "witness.log"
     log.write_text(MANY_CODES_LOG)
-    read = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    read = proc.run(
         [sys.executable, str(EXPLAIN), "--from-log", str(log)],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert read.returncode == 0, read.stderr
+    assert read.code == 0, read.stderr
     out = read.stdout
     lines = [line.strip() for line in out.splitlines()]
     for code in ("F401  x21", "RUF100  x2", "F541  x1"):
@@ -340,23 +323,17 @@ def test_a_noisy_rule_states_the_count_it_did_not_print(tmp_path: Path) -> None:
     """`and N more` is allowed; silence is not. --all prints the rest."""
     log = tmp_path / "wide.log"
     log.write_text("\n".join(f"F4{i:02d} [*] rule {i} fired" for i in range(12)))
-    capped = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    capped = proc.run(
         [sys.executable, str(EXPLAIN), "--from-log", str(log)],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert capped.returncode == 0, capped.stderr
+    assert capped.code == 0, capped.stderr
     assert "12 distinct codes" in capped.stdout, capped.stdout[:300]
     assert "and 4 more" in capped.stdout, capped.stdout[:600]
     assert "F411" not in capped.stdout
-    whole = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    whole = proc.run(
         [sys.executable, str(EXPLAIN), "--from-log", str(log), "--all"],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert whole.returncode == 0, whole.stderr
+    assert whole.code == 0, whole.stderr
     assert "F411" in whole.stdout and "and 4 more" not in whole.stdout
 
 
@@ -383,13 +360,10 @@ def test_the_map_renders_the_data_and_not_a_second_copy_of_it(monkeypatch) -> No
 
 def test_the_listing_names_the_log_rules_too_so_a_tool_can_key_on_them() -> None:
     """`--list` is the machine door: an id a tool cannot list is an id it cannot name."""
-    listed = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    listed = proc.run(
         [sys.executable, str(EXPLAIN), "--list"],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert listed.returncode == 0, listed.stderr
+    assert listed.code == 0, listed.stderr
     rows = [tuple(line.split("\t")) for line in listed.stdout.splitlines() if line.strip()]
     assert ("pytest-failed", "rule") in rows, rows[:3]
     assert ("ruff-error", "rule") in rows
@@ -398,13 +372,10 @@ def test_the_listing_names_the_log_rules_too_so_a_tool_can_key_on_them() -> None
 
 def test_the_listing_is_machine_checkable_and_stable() -> None:
     """`--list` must be parseable by another agent: `id<TAB>kind`, sorted, exit 0."""
-    listed = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    listed = proc.run(
         [sys.executable, str(EXPLAIN), "--list"],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert listed.returncode == 0
+    assert listed.code == 0
     rows = [line.split("\t") for line in listed.stdout.splitlines() if line.strip()]
     assert rows, "empty listing"
     assert all(len(row) == 2 for row in rows), rows[:3]
@@ -424,10 +395,8 @@ def test_the_observer_lane_has_a_row_and_states_what_its_exit_codes_mean() -> No
     docs/testing-visibility.md, which is not where a newcomer looks for a gate.
     """
     for name in ("observe", "test-visible"):
-        told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-            [sys.executable, str(EXPLAIN), name], capture_output=True, text=True, check=False
-        )
-        assert told.returncode == 0, told.stdout + told.stderr
+        told = proc.run([sys.executable, str(EXPLAIN), name])
+        assert told.code == 0, told.stdout + told.stderr
         assert "exit codes" in told.stdout, told.stdout
         assert "untrustworthy" in told.stdout, told.stdout
 
@@ -445,10 +414,8 @@ def test_two_words_reach_the_helpful_id_message_instead_of_argparse_dying() -> N
 
     The answer - the id lists, and that F401 is a code and not an id - never printed at all.
     """
-    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
-        [sys.executable, str(EXPLAIN), "ruff", "F401"], capture_output=True, text=True, check=False
-    )
-    assert told.returncode == 2, told.stdout
+    told = proc.run([sys.executable, str(EXPLAIN), "ruff", "F401"])
+    assert told.code == 2, told.stdout
     assert told.stderr == "", told.stderr
     assert "no gate or rule id" in told.stdout
     assert "ruff F401" in told.stdout
@@ -457,12 +424,9 @@ def test_two_words_reach_the_helpful_id_message_instead_of_argparse_dying() -> N
 
 def test_two_words_that_contain_a_known_id_explain_that_id() -> None:
     """`observe run` is the spelling a reader types; the row must be reachable by it."""
-    told = subprocess.run(  # noqa: S603 - fixed argv of this repo's own script
+    told = proc.run(
         [sys.executable, str(EXPLAIN), "observe", "run"],
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    assert told.returncode == 0, told.stdout + told.stderr
+    assert told.code == 0, told.stdout + told.stderr
     assert "showing 'observe'" in told.stdout, told.stdout[:200]
     assert "exit codes" in told.stdout
