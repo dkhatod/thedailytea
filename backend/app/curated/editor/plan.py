@@ -46,6 +46,7 @@ from .order import (
     rundown,
     totals,
 )
+from .quotes import with_quote_display
 from .route import RouteDecision, seed_decision, seed_decisions, select_routes
 from .select import select
 from .signals import pool_cadence
@@ -407,7 +408,7 @@ def _with_direction(
                 routes=seeds,
                 held=_partition(plan),
             ),
-            "features": features,
+            "features": with_quote_display(features, facts, pull, style=style),
             "text_run": run,
         }
     )

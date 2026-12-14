@@ -55,7 +55,12 @@ def compose_lead(
         frame.content_px,
         cuts,
     )
-    items = body_items(style, item, cuts, frame.columns_px[0]) if section.stream else []
+    inline = feature.quotes.inline if feature.quotes is not None else ()
+    items = (
+        body_items(style, item, cuts, frame.columns_px[0], inline_quotes=inline)
+        if section.stream
+        else []
+    )
     return place(
         style=style,
         frame=frame,

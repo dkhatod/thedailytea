@@ -28,6 +28,7 @@ from app.curated.facts.form import judge_form
 from app.curated.facts.quotables import Quotable, quotables
 
 from .eligibility import eligibility_of
+from .quotes import quote_blocks
 from .types import EditError
 
 #: The words a SOURCE states before the paper paces its article from inside (decision 23,
@@ -131,7 +132,7 @@ def long_reads(
                 item_id=item_id,
                 words=words,
                 pictures=len(item_pictures(item)),
-                quotes=sum(1 for block in item.body if block.kind == "quote"),
+                quotes=len(quote_blocks(item)),
                 pull=pull,
                 pull_at=at,
                 pull_in_place=in_place,

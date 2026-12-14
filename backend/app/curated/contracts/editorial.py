@@ -36,6 +36,9 @@ from .minutes import spelled_extent as spelled_extent
 from .minutes import spelled_minutes as spelled_minutes
 from .minutes import whole_minutes as whole_minutes
 
+# Re-exported: the editor states the decision and flow reads the same model from the plan.
+from .quote_display import QuoteDisplay as QuoteDisplay
+
 #: The four reader choices (design §6). A change makes a new edition.
 Time = Annotated[str, Field(pattern=r"^(short|medium|long)$")]
 Lean = Annotated[str, Field(pattern=r"^(catch up|read)$")]
@@ -122,6 +125,12 @@ class PullQuote(CuratedModel):
 QUOTE_MIN_WORDS = 12
 QUOTE_MAX_WORDS = 36
 
+#: How many of one story's own quote blocks print as display quotes (owner ruling, 14 December
+#: 2026): two large, the rest in the reading measure. The number is stated here once; a style
+#: carries it as `quotes_displayed` so a paper may print one or three, and the editor falls back
+#: to this value when it has no style to ask.
+QUOTE_DISPLAY_SHOWN = 2
+
 
 class TextRun(CuratedModel):
     """The longest run of consecutive printed full articles, and the words it sets.
@@ -159,6 +168,13 @@ class Feature(CuratedModel):
     )
     cut: BodyCut | None = Field(
         default=None, description="The one editor-owned body cut for a reading feature."
+    )
+    quotes: QuoteDisplay | None = Field(
+        default=None,
+        description=(
+            "Which of the story's own quote blocks print large and which print in the measure "
+            "(owner ruling, 14 December 2026). None when the body holds no quote block."
+        ),
     )
 
     @property

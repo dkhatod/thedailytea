@@ -41,6 +41,7 @@ RULES = {
     "junk": text.junk,
     "refs": membership.refs,
     "whole": membership.whole,
+    "quotes": membership.quotes,
     "cut": cuts.cut,
     "reasons": membership.reasons,
     "orphan": text.orphan,

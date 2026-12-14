@@ -451,6 +451,8 @@ def _stream_of(
                 end_block=end_block,
                 drop_cap=bool(opener and opener.drop_cap),
                 start_block=cut.start_block if cut is not None else 0,
+                # The editor's quote decision: the blocks it printed inline, and no others.
+                inline_quotes=feature.quotes.inline if feature.quotes is not None else (),
             )
         )
         if tailed:
