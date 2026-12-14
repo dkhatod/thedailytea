@@ -1,0 +1,4 @@
+# via: uv run python scripts/check_examples.py
+# sha: 4900a321c
+# at: 2026-12-14
+176 examples, 52 ran, 124 skipped (90 not read-only, 1 placeholder: [-0.5], 2 writes: warm, 6 writes: docker, 3 unsafe: a redirect or a pipe, 6 writes: ingest, 1 placeholder: [--json], 3 placeholder: <run-id>, 2 placeholder: …, 2 placeholder: <ref>, 1 placeholder: <saved.log>, 2 writes: observe run, 2 writes: the shared inbox is INSERT-only, 2 the sweep must never run itself, 1 writes: sabotage), 0 unrunnable, 1 disagreed (of which 0 are make-masked)  [15.3 s]

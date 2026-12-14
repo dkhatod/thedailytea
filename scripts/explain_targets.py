@@ -240,6 +240,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="report",
+        does=(
+            "writes harness/report/report.{html,md} and prints the markdown: one row per fact, "
+            "each read from the artefact that owns it"
+        ),
+        because=(
+            "a reader over facts other tools produced, not a verdict of its own: exit 2 means a "
+            "fact on the page had no artefact to read, which is a gap in its sources and says "
+            "nothing about whether this change is fit to merge; `ARGS=--check` guards its own "
+            "committed output, and no gate runs it"
+        ),
+    ),
+    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"

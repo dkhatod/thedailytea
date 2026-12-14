@@ -428,6 +428,21 @@ test-value:
 .PHONY: test-health
 test-health:
 	uv run python scripts/test_health.py --report $(ARGS)
+# --- One page a stranger can read (scripts/report.py) ---
+# Every row is a fact read from an artefact: the defect corpus, a kill map, the static delta, the
+# size ledger, the example sweep, `make explain`'s census and the studies' own status. Fast facts
+# are measured on every run (about 3 s); the slow ones (the example sweep is 50 s, a mutation probe
+# is minutes) are captured into harness/report/sources with the command and sha they were taken at.
+# A fact it cannot measure prints NOT MEASURED with the reason and the page exits 2 — never a zero.
+# A reader, not a gate: `make explain ARGS=report` says why, and no target runs it.
+#   make report                    # write harness/report/report.{html,md}, print the markdown
+#   make report ARGS=--capture     # re-take the slow artefacts first (about a minute)
+#   make report ARGS=--check       # regenerate and fail when the committed page has drifted
+#   make report ARGS=--md          # print the markdown only, write nothing
+REPORT_LEGEND ?= 0 every fact measured; 1 --check found drift; 2 a fact this page could not measure
+.PHONY: report
+report:
+	uv run python scripts/report.py $(ARGS); rc=$$?; echo "report: exit $$rc — $(REPORT_LEGEND)" >&2; exit $$rc
 
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one

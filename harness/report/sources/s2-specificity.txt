@@ -1,0 +1,4 @@
+# via: harness-local/agent-workflow/evidence/studies/s2-specificity/RESULT.md
+# sha: 4900a321c
+# at: 2026-12-14
+Following the protocol exactly therefore produced 20 identical `UNKNOWN`s for one structural reason, and the study is UNSCORABLE, not safe.
