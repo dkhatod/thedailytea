@@ -1,20 +1,23 @@
-# STATE — lane `claims`
+# STATE — lane `claims-gate`
 
-Worktree `/tmp/wt-claims2`, branch `lane/claims`, base `27c2b20dc`.
+Worktree `/tmp/wt-cgate`, branch `lane/claims-gate`, base `lane/claims` @ `673752b64`
+(**not** `land/queue` @ `3796715ab`: `harness/bin/claims.py` exists only on `lane/claims`, so the
+object this lane gates is not on the integration tip yet. Stacked on purpose — see the work log).
 
 ## Last thing that worked
-`make claims` (list / --expired / --judge / --score / --check) + `claims.jsonl` (5 predictions,
-1 outcome), 18 tests green, ruff clean, check_sizes 0 over budget. All five proofs captured in
-`evidence/claims/proof-*.txt`.
+The gate is live and red: `python3 harness-local/agent-workflow/briefs/lint.py` names all 71 active
+briefs (none carries a `## CLAIMS` block or the opt-out line yet). `make claims ARGS='--check
+--lane claims-gate'` prints `lane/claims-gate: 2 rows, 0 held, 2 open`; the retro-fit guard is red
+on my own row until this lane's commit exists — the honest state, not a bug.
 
 ## Next command
-`make claims ARGS=--score` → the report. Nothing is half-built.
+`make claims ARGS='--score --lane claims-gate'` after the commit → expect the guard green, 2 open.
 
 ## Open question
-Rows 1, 3, 4, 5 expire 2026-12-21 judged by nothing but their own expiry. Row 4 needs the
-pytest-receipts lane to land a `pytest11` hook; the row fails by default if it does not.
+`--lane` applies to `--check`/`--score` only. Should lane close also require the tally line in the
+report (a lint rule on reports), or stay a paste-by-hand habit? Left out: that is a report-shape
+change, not a claims one.
 
 ## Deleted / not done
-- `_git_root()` was added after the guard silently read `/tmp` as the repository (a silent pass).
-- A by-line-number `sed` rewrite of my own file mangled 6 regions; see the worklog, it cost ~10 min.
-- No `verify-fast` / `verify-full` run: the standard forbids it in a lane, and the change owns 2 files.
+- No retro-fit of the other 70 briefs (each needs one `## CLAIMS` block or one opt-out line).
+- `scripts/tests/test_briefs_lint.py` skips where `harness-local/` is absent (CI), by design.

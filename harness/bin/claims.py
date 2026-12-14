@@ -31,6 +31,11 @@ An expired claim with no judgement scores as **failed**: silence is not a pass, 
 evidence gate applies to absence. `--expired` exits 1 for the same reason -- an expired claim is an
 unmeasured prediction, and unmeasured is not held.
 
+`--lane NAME` narrows `--check` and `--score` to one lane's rows and prints the tally a report can
+paste instead of describing -- ``lane/<name>: N rows, H held, O open`` -- so "did this lane's rows
+resolve?" is answered by the register, not by the lane's own prose. It is read-only: the lane still
+records each outcome with `--judge`, and an unknown lane is exit 2 rather than a quiet zero.
+
 Exit codes: 0 = green (or a list printed); 1 = red (a defect or an expired claim); 2 = usage or an
 unreadable register. The real code is repeated on the last stderr line as ``claims: exit <n> --
 <why>``, because a failed `make` recipe reports 2 whatever the command returned.
@@ -223,6 +228,31 @@ def _open_rows(
     return [item for item in rows if item["open"]]
 
 
+def _for_lane(predictions: list[dict], lane: str) -> list[dict]:
+    """The rows one lane owns. Matching is exact: `claims` is not `claims-gate`, which would
+    otherwise inherit a neighbour's held claim and report it as its own."""
+    return [row for row in predictions if str(row.get("lane", "")) == lane]
+
+
+def _lane_line(rows: list[dict], judged: dict[str, dict], today: datetime.date) -> str:
+    """One pastable line: how many of this lane's rows exist, held, or are still open.
+
+    `open` is what `--score` cannot resolve either (no outcome and not yet expired), so the tally
+    and the score never disagree. An expired-unjudged row counts as failed -- silence is not a pass.
+    """
+    resolved = _resolved(rows, judged, today)
+    held = sum(1 for item in resolved if item["held"])
+    failed = len(resolved) - held
+    still_open = len(rows) - len(resolved)
+    plural = "row" if len(rows) == 1 else "rows"
+    tail = (
+        f"{held} held, {failed} failed, {still_open} open"
+        if failed
+        else f"{held} held, {still_open} open"
+    )
+    return f"lane/{rows[0].get('lane')}: {len(rows)} {plural}, {tail}"
+
+
 def cmd_list(predictions, judged, today) -> int:
     rows = _open_rows(predictions, judged, today)
     if not rows:
@@ -347,7 +377,9 @@ def _calibration(items: list[dict]) -> str:
     )
 
 
-def cmd_score(predictions, judged, today) -> int:
+def cmd_score(predictions, judged, today, lane: str | None = None) -> int:
+    if lane is not None:
+        print(_lane_line(predictions, judged, today))
     resolved = _resolved(predictions, judged, today)
     expired = [item for item in resolved if item["how"] == "expired"]
     backfilled = [item for item in resolved if item["row"].get("backfilled") is True]
@@ -363,11 +395,11 @@ def cmd_score(predictions, judged, today) -> int:
     print(f"  {'lane':<18} {'n':>3} {'hit':>6} {'brier':>7}")
     if not resolved:
         print("  (nothing resolved)")
-    for lane, items in sorted(lanes.items(), key=lambda pair: (-_brier(pair[1])[2], pair[0]))[
+    for name, items in sorted(lanes.items(), key=lambda pair: (-_brier(pair[1])[2], pair[0]))[
         :MAX_GROUPS
     ]:
         n, hit, brier = _brier(items)
-        print(f"  {lane:<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}")
+        print(f"  {name:<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}")
     n, hit, brier = _brier(resolved)
     print(
         f"  {'OVERALL':<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}  "
@@ -436,7 +468,16 @@ def _defects(predictions: list[dict], root: Path | None) -> list[tuple[str, str]
     return found
 
 
-def cmd_check(predictions, judgements, broken, root: Path | None) -> int:
+def cmd_check(
+    predictions,
+    judgements,
+    broken,
+    root: Path | None,
+    lane: str | None = None,
+    today: datetime.date | None = None,
+) -> int:
+    if lane is not None:
+        print(_lane_line(predictions, _verdicts(judgements), today or _utc_now().date()))
     defects = _defects(predictions, root)
     guardable = [
         row
@@ -510,6 +551,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="fail on a claim that cannot be falsified"
     )
+    parser.add_argument(
+        "--lane",
+        metavar="NAME",
+        help="only this lane's rows, with --check or --score; prints `lane/NAME: N rows, ...`",
+    )
     parser.add_argument("--today", help="score as if today were this day (YYYY-MM-DD); for tests")
     args = parser.parse_args(argv)
 
@@ -521,15 +567,32 @@ def main(argv: list[str] | None = None) -> int:
     today = _parse_day(args.today) or _utc_now().date()
     judged = _verdicts(judgements)
 
+    if args.lane is not None:
+        if not (args.check or args.score):
+            sys.stderr.write(
+                "claims: exit 2 — --lane narrows a --check or a --score; with neither it would "
+                "print nothing, and a filter that prints nothing is green for the wrong reason\n"
+            )
+            return EXIT_USAGE
+        lane_rows = _for_lane(predictions, args.lane)
+        if not lane_rows:
+            known = sorted({str(row.get("lane", "—")) for row in predictions})
+            sys.stderr.write(
+                f"claims: exit 2 — no row for lane '{args.lane}'; the register names: "
+                f"{', '.join(known) or '(none)'}\n"
+            )
+            return EXIT_USAGE
+        predictions = lane_rows
+
     if args.judge:
         if not predictions:
             sys.stderr.write(f"claims: exit 2 — no register at {path}\n")
             return EXIT_USAGE
         return cmd_judge(predictions, path, args.judge, args.evidence)
     if args.check:
-        return cmd_check(predictions, judgements, broken, _git_root(path.parent))
+        return cmd_check(predictions, judgements, broken, _git_root(path.parent), args.lane, today)
     if args.score:
-        return cmd_score(predictions, judged, today)
+        return cmd_score(predictions, judged, today, args.lane)
     if args.expired:
         return cmd_expired(predictions, judged, today)
     return cmd_list(predictions, judged, today)
