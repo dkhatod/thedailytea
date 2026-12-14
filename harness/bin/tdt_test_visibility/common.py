@@ -39,110 +39,11 @@ def digest_file(path: Path) -> str:
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
-
-def git_dir(root: Path | None = None) -> Path | None:
-    """The clone's shared git dir, from either kind of checkout, without running git.
-
-    In the main checkout `.git` is a directory; in a linked worktree it is a one-line pointer
-    file. Everything one-per-clone (the claim ledger, the friction inbox, the shared-checkout
-    pointer this module writes) hangs off this directory, which is the only place two worktrees
-    of the same clone can both reach without versioning anything.
-    """
-    here = root if root is not None else TOOL_DIR.parents[1]
-    marker = here / ".git"
-    try:
-        if marker.is_dir():
-            return marker
-        if marker.is_file():
-            text = marker.read_text(encoding="utf-8").strip()
-            if text.startswith("gitdir:"):
-                shared = Path(text.split(":", 1)[1].strip())
-                return shared if shared.is_absolute() else (here / shared).resolve()
-    except OSError:
-        return None
-    return None
+# Where the shared lake and evidence dir are is `home`'s fact; re-exported so every caller of
+# `run_root` keeps one name and one place to read it.
+from .home import run_root  # noqa: E402,F401  # pyrefly: ignore[missing-import]
 
 
-def shared_git_dir(root: Path | None = None) -> Path | None:
-    """The git dir EVERY worktree of this clone reaches: `<clone>/.git`, never `.../worktrees/x`."""
-    found = git_dir(root)
-    if found is not None and found.parent.name == "worktrees":
-        return found.parent.parent
-    return found
-
-
-def clone_root(root: Path | None = None) -> Path:
-    """The main checkout of the clone this one belongs to: `<clone>/.git -> <clone>`."""
-    here = root if root is not None else TOOL_DIR.parents[1]
-    shared = shared_git_dir(here)
-    return shared.parent if shared is not None and shared.name == ".git" else here
-
-
-POINTER = "tea-shared-checkout"
-
-
-def _lake(checkout: Path) -> bool:
-    """Whether this checkout has ingested a lake, i.e. is the one the lanes actually read."""
-    return (checkout / ".cache" / "tdt-visibility" / "visibility.duckdb").is_file()
-
-
-def _recorded(here: Path) -> Path | None:
-    """The checkout a previous lane registered in `<git-dir>/tea-shared-checkout`."""
-    shared = shared_git_dir(here)
-    if shared is None:
-        return None
-    try:
-        found = Path((shared / POINTER).read_text(encoding="utf-8").strip())
-    except OSError:
-        return None
-    return found if found.is_dir() else None
-
-
-def _remember(checkout: Path) -> None:
-    """Register the checkout that holds the lake, once, for every worktree made after it."""
-    shared = shared_git_dir(checkout)
-    if shared is None or (shared / POINTER).exists():
-        return
-    try:
-        (shared / POINTER).write_text(str(checkout) + "\n", encoding="utf-8")
-    except OSError:  # a read-only .git is not an error: the fallbacks still resolve
-        pass
-
-
-def shared_checkout(root: Path | None = None) -> Path:
-    """The checkout whose `.cache` and `harness-local/` every worktree of this clone shares.
-
-    `git coworktree add` carries `.worktreeinclude` and not `.cache`, so a linked worktree
-    starts with an empty lake and a COPY of the evidence dir: every run it makes lands where
-    nobody reads it, and its `RESULT.md` goes into a worktree that will be deleted (measured
-    cost, 14 Dec: three minutes and six `NOT MEASURED` rows in one page; one nearly-lost work
-    log). The clone's main checkout is not the answer on a machine with many lanes -- the lakes
-    are wherever the lanes work -- so the first checkout that HAS a lake records itself in the
-    shared git dir, which is where `tea-lanes` and `tea-friction` already live. One file, no
-    versioned state, removed by `rm`.
-
-    Order: this checkout when it has the lake; else the recorded one; else the clone's own.
-    """
-    here = root if root is not None else TOOL_DIR.parents[1]
-    if _lake(here):
-        _remember(here)
-        return here
-    recorded = _recorded(here)
-    if recorded is not None:
-        return recorded
-    return clone_root(here)
-
-
-def run_root() -> Path:
-    """Every run dir the observer writes and reads: `TDT_VISIBILITY_HOME`, else the shared one."""
-    override = os.environ.get("TDT_VISIBILITY_HOME")
-    if override:
-        return Path(override).resolve()
-    return shared_checkout() / ".cache" / "tdt-visibility" / "runs"
-
-
-# 20 keeps enough local history for current and last-stage comparison without
-# unbounded growth; older runs are removed oldest-first by directory name.
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
     """Remove the oldest observer runs; keep pointer targets and protected paths."""
     if not root.is_dir():

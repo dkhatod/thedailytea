@@ -66,12 +66,18 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
+# The cap, the refusal and the words it uses live in `claim_message`: one decision, one file.
+from claim_message import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    MAX_PATHS,
+    Refusal,
+    code_paths,
+    expansion,
+    refuse_over_limit,
+)
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HOST = socket.gethostname()
 DEFAULT_TTL_MIN = 90.0
-#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
-MAX_PATHS = 5
 #: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
 #: lost file — and the change that must ship its doc is the same change.
 DOC_SUFFIX = ".md"
@@ -81,9 +87,6 @@ EXPIRY_WARN_MIN = 10.0
 LEDGER_NAME = "tea-lanes"
 #: A claim is a promise about files. These make it a promise about a tree instead.
 PATTERN_CHARS = "*?["
-#: Directories whose contents are never the thing a lane edits, so a refusal that offers the
-#: expanded claim does not offer 2 000 `__pycache__` entries.
-NOISE = frozenset({"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".ruff_cache"})
 LANE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 #: Stripped so a claim cannot be redirected into another repository (`friction_record.py`).
 GIT_ENV = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
@@ -93,10 +96,6 @@ WRAPPERS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish", "make", "uv", 
 WRAPPER_PREFIXES = ("python",)
 
 Claim = dict[str, Any]
-
-
-class Refusal(Exception):
-    """A path or lane that cannot be claimed, in the words a lane needs to fix it."""
 
 
 # --- where the ledger is -----------------------------------------------------
@@ -210,49 +209,6 @@ def alive(pid: int) -> bool:
 # --- what may be claimed -----------------------------------------------------
 
 
-def files_under(directory: Path) -> list[str]:
-    """The claimable files under a directory, repo-relative, in a stable order.
-
-    Capped at what one claim can hold plus one, because the answer's only use is a message: a
-    lane that is told *which* files can paste the line, and a lane told `214 files` knows to
-    split. Walking the rest would be the tool doing the reading it is refusing to do.
-    """
-    found: list[str] = []
-    for path in sorted(directory.rglob("*")):
-        if not path.is_file() or NOISE & set(path.parts):
-            continue
-        try:
-            found.append(path.relative_to(ROOT).as_posix())
-        except ValueError:  # pragma: no cover - a symlink out of the tree
-            continue
-    return found
-
-
-def expansion(message: str, directory: Path) -> Refusal:
-    """A directory refusal that carries the claim it would have accepted.
-
-    A glob is refused by this tool, so naming one (`CLAIM=".github/workflows/**"`) would be a
-    trap: the pasted line has to be files. Over the limit the line would itself be refused, so
-    the message says how wide the tree is and offers only the first five.
-    """
-    found = files_under(directory)
-    if not found:
-        return Refusal(f"{message}; it holds no file to claim")
-    head = found[:MAX_PATHS]
-    quoted = " ".join(head)
-    if len(found) <= MAX_PATHS:
-        return Refusal(
-            f'{message}\n        it holds {len(found)} file(s); this is the claim it would accept:\n'
-            f'          make lanes CLAIM="{quoted}" LANE=<your lane>'
-        )
-    return Refusal(
-        f"{message}\n        it holds {len(found)} file(s), more than the {MAX_PATHS} code paths "
-        "one claim may hold; name the ones you will change, or claim these and split the job "
-        "into another lane:\n"
-        f'          make lanes CLAIM="{quoted}" LANE=<your lane>'
-    )
-
-
 def claimable(raw: str) -> str:
     """A claimed path as the ledger stores it — repo-relative — or a Refusal saying why not."""
     text = raw.strip()
@@ -261,7 +217,9 @@ def claimable(raw: str) -> str:
     if any(character in text for character in PATTERN_CHARS):
         raise Refusal(f"{text}: a claim covers files, not a pattern; name each file")
     if text.endswith("/"):
-        raise expansion(f"{text} is a directory; a claim covers files, name the file", ROOT / text)
+        raise expansion(
+            f"{text} is a directory; a claim covers files, name the file", ROOT / text, ROOT
+        )
     path = Path(text)
     full = (path if path.is_absolute() else ROOT / path).resolve()
     try:
@@ -269,13 +227,10 @@ def claimable(raw: str) -> str:
     except ValueError:
         raise Refusal(f"{text}: outside this checkout; a claim is about this tree") from None
     if full.is_dir():
-        raise expansion(f"{text} is a directory; a claim covers files, name the file", full)
+        raise expansion(
+            f"{text} is a directory; a claim covers files, name the file", full, ROOT
+        )
     return relative.as_posix()
-
-
-def code_paths(paths: list[str]) -> list[str]:
-    """The paths that consume one of the five slots — everything a documentation page is not."""
-    return [one for one in paths if not one.endswith(DOC_SUFFIX)]
 
 
 def discovery(paths: list[str], *, root: Path = ROOT) -> int:
@@ -424,39 +379,6 @@ def fail(message: str) -> int:
     return 2
 
 
-def refuse_over_limit(given: list[str], held: list[str] = ()) -> str:
-    """The over-limit message: how many, which to drop, and how to split the job.
-
-    `7 code paths were given` made a lane recount its own command line and guess. The paths
-    that do not fit are the whole answer, and a second lane is the rest of it.
-    """
-    code = code_paths(given)
-    room = max(MAX_PATHS - len(code_paths(list(held))), 0)
-    fits, drops = code[:room], code[room:]
-    if held:
-        head = (
-            f"this lane already claims {len(code_paths(list(held)))} code path(s); adding "
-            f"{len(code)} would pass the {MAX_PATHS} one claim may hold ({len(drops)} over)"
-        )
-    else:
-        head = (
-            f"a claim covers at most {MAX_PATHS} paths of code, and {len(code)} were given "
-            f"({len(drops)} over)"
-        )
-    lines = [head]
-    if fits:
-        lines.append(f"        keep these {len(fits)}: {' '.join(fits)}")
-    lines.append(f"        over the limit: {' '.join(drops)}")
-    lines.append(
-        "        drop the extras, or split the job: claim the ones above in this lane and give "
-        "the rest a lane of their own — two claims, two owners, no shared file"
-    )
-    lines.append(
-        "        (a `.md` is documentation: recorded with the rest without consuming a slot)"
-    )
-    return "\n".join(lines)
-
-
 def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     if not lane or not lane.strip():
         return fail("--claim needs --lane <name>: a claim without an owner is a rumour")
@@ -598,7 +520,7 @@ def shared_dirs() -> list[str]:
 
     Both frictions this answers were silent: a worktree's runs landed in an empty lake and its
     `RESULT.md` in a copy of `harness-local/`, and nothing printed either path. The resolution
-    itself is one owner (`scripts/evidence.py` -> `tdt_test_visibility.common.shared_checkout`);
+    itself is one owner (`scripts/evidence.py` -> `tdt_test_visibility.home.shared_checkout`);
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:
