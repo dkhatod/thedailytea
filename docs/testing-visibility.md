@@ -15,6 +15,7 @@ make visibility-report REPORT=slow         # = $OBS report slow
 2. Reports/`sql`/`affected`/`digest`/`brief` only read the DuckDB lake beside the run dirs (§11). None runs a test.
 3. Before the first ingest there is no lake file: reports and `sql` print `no lake data yet`, exit 0 — "no evidence", not "zero failures". One observed run or `$OBS ingest` creates it.
 4. **No `--help` anywhere:** empty argv, `--help`, `-h`, bogus subcommands, bad flags all print USAGE to stderr, exit 2. This page is the help.
+5. **A `run`'s exit code is its verdict:** red iff a test failed, and `2` when the tests passed but observation is untrustworthy (§10b) — read `2` as no evidence, never as a pass. A *usage* error also exits 2, but it prints USAGE and records no run.
 
 ## First evidence on a fresh checkout (verified)
 
@@ -182,7 +183,7 @@ Thresholds reported, not gated (values in the `nightly.yml` comment); gating aft
 
 ## 4b. Is this red mine?
 
-The repo-wide static gate is honestly red for reasons that predate your change (see the known-reds note in the recon index). Do not hand-build a clean worktree to find out — ask:
+The repo-wide static gate is honestly red for reasons that predate your change. Do not hand-build a clean worktree to find out — ask:
 
 ```sh
 make verify-static-delta                      # ruff, format, pyrefly, sizes: origin/main vs here
