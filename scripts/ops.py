@@ -63,13 +63,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ops_page import (
+from ops_page import (  # pyrefly: ignore[missing-import]
     claims_facts,
     reds_facts,
     render,
     selftest_facts,
 )
-from ops_types import (
+from ops_types import (  # pyrefly: ignore[missing-import]
     BUDGET_S,
     EXIT_CLEAN,
     EXIT_FINDING,
@@ -386,8 +386,15 @@ def landing_queue(budget: int) -> Measure:
             }
         )
     # The order a lander takes them: fewest commits first (the cheapest review to read), then by
-    # name so two runs of the loop print the same order.
-    rows.sort(key=lambda r: (9_999 if r["ahead"] < 0 else r["ahead"], str(r["branch"])))
+    # name so two runs of the loop print the same order. `ahead` arrives as `object` from a JSON
+    # row, so it is coerced once here rather than trusted to be an int.
+    def commits(row: dict[str, object]) -> int:
+        try:
+            return int(str(row.get("ahead", 0)))
+        except ValueError:
+            return 0
+
+    rows.sort(key=lambda r: (9_999 if commits(r) < 0 else commits(r), str(r["branch"])))
     landable = sum(1 for r in rows if r["verdict"] == "LANDABLE")
     return Measure(
         "land",
@@ -529,10 +536,10 @@ def write_page(
             Measure("stopped", RED, 0.0, hard_stop, {}),
         ]
     rows = [m for m in measures if m.key != "page"]
+    slowest = max(rows, key=lambda m: m.seconds) if rows else None
     over = seconds > BUDGET_S
     budget_note = ""
-    if over:
-        slowest = max(rows, key=lambda m: m.seconds)
+    if over and slowest is not None:
         budget_note = (
             f"**OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest `{slowest.key}` "
             f"{slowest.seconds:.0f} s.** The promise is a loop that can run twice; the fix is in "
@@ -557,7 +564,9 @@ def write_page(
                 UNMEASURED,
                 time.monotonic() - started,
                 f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest "
-                f"`{slowest.key}` {slowest.seconds:.0f} s",
+                f"`{slowest.key}` {slowest.seconds:.0f} s"
+                if slowest
+                else f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s",
                 {"path": str(path), "lines": text.count(chr(10))},
             ),
             EXIT_FINDING,
