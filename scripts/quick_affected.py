@@ -264,7 +264,10 @@ def select(root: Path, *, base: str, changed: list[str] | None = None, cap: int 
             "`make test-visible` runs the rest)"
         )
         read.nodeids = read.nodeids[:cap]
-    if not read.nodeids:
+    # Only an *absence* falls back. A `stale` file is an answer: the lake knows of a run and the
+    # content does not match, so the manifest's seven other tests are not evidence about it and
+    # running them would make the fallback read like a measurement of the thing it skipped.
+    if not read.nodeids and read.covered == 0:
         return _fallback(root, read, changed, covered=read.covered)
     return read
 

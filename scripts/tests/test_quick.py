@@ -1,0 +1,215 @@
+"""`make quick` and its selector: the four stages, the edge, and the words each absence gets.
+
+The gate this file guards is a *page*, so the assertions are about what it says and what it
+refuses to say. Three of them are the failure modes the brief paid for:
+
+* a red is **named** by its candidate, not summarised as "shape: red" - a lane that has to run the
+  node by hand to learn which scan failed has paid twice;
+* `affected: unknown (<file> - no run executed it)` is printed **per file**, because the one thing
+  a coverage reader must never do is answer "no tests" when the truth is "nobody measured";
+* the manifest fallback says `from the manifest (N), not from the lake (0 covered)` - a fallback
+  that reads like a measurement is the defect `docs/testing-visibility.md` exists to name.
+
+`test_a_stage_that_cannot_measure_is_exit_2` is the third exit code, and it is the one a happy-path
+test always forgets: `make quick` may not read "budget exhausted" as green.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+
+import quick  # noqa: E402  # pyrefly: ignore[missing-import]
+import quick_affected as qa  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def test_the_four_stages_are_declared_with_promises_that_fit_the_claim() -> None:
+    """60 s is a sum of four promises, not a hope: a stage added without a promise is unmeasured."""
+    assert set(quick.STAGE_BUDGET) == {"shape", "static", "sizes", "affected"}
+    assert sum(quick.STAGE_BUDGET.values()) <= 60.0
+
+
+def test_every_candidate_is_named_and_carries_a_measurement() -> None:
+    """A candidate with no seconds cannot be included-or-excluded honestly."""
+    for candidate in (*quick.CANDIDATES, *quick.EXCLUDED):
+        assert candidate.seconds > 0, candidate.name
+        assert candidate.where, f"{candidate.name} has a cost with no sha, so it is about nothing"
+
+
+def test_only_candidates_under_the_budget_are_in_the_daily_set() -> None:
+    """The include rule, as a fact about the table rather than a promise about a run."""
+    assert [c for c in quick.CANDIDATES if c.seconds >= quick.SHAPE_BUDGET] == []
+
+
+def test_an_excluded_candidate_is_over_the_budget_and_says_why() -> None:
+    """The complement: an exclusion under budget would be a gate quietly dropped."""
+    for candidate in quick.EXCLUDED:
+        assert candidate.seconds >= quick.SHAPE_BUDGET or candidate.why, candidate.name
+        assert candidate.why, candidate.name
+
+
+def test_a_red_stage_names_the_candidate_and_its_line() -> None:
+    """A red that says only 'shape' costs a lane the walk back through eight nodes."""
+    stage = quick.Stage("shape", 20.0)
+    stage.reds.append("raw-runner - a raw `subprocess.run` under scripts/ (added: ['x.py'])")
+    page = quick.render([stage], base="abc", seconds=1.25)
+    assert "RED: raw-runner" in page
+    assert "added: ['x.py']" in page
+
+
+def test_a_skipped_stage_prints_its_reason_and_never_reads_green() -> None:
+    stage = quick.Stage("static", 15.0)
+    stage.skipped.append("static: skipped (no python file changed - the linters were not run)")
+    page = quick.render([stage], base="abc", seconds=0.1)
+    assert "skipped: static:" in page
+    assert "no python file changed" in page
+
+
+def test_a_stage_that_cannot_measure_is_exit_2(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unmeasurable is its own code: green would be a claim the run did not earn."""
+    unmeasurable = quick.Stage("shape", 20.0)
+    unmeasurable.unmeasurable = "shape: 20.0 s of 20 s spent before citations"
+    monkeypatch.setattr(quick, "stage_shape", lambda **_kw: unmeasurable)
+    monkeypatch.setattr(quick, "stage_static", lambda **_kw: quick.Stage("static", 15.0))
+    monkeypatch.setattr(quick, "stage_sizes", lambda **_kw: quick.Stage("sizes", 8.0))
+    monkeypatch.setattr(quick, "stage_affected", lambda **_kw: quick.Stage("affected", 15.0))
+    assert quick.main(["--base", "HEAD"]) == 2
+
+
+def test_a_red_stage_is_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    red = quick.Stage("sizes", 8.0)
+    red.reds.append("sizes - 1 over budget")
+    monkeypatch.setattr(quick, "stage_shape", lambda **_kw: quick.Stage("shape", 20.0))
+    monkeypatch.setattr(quick, "stage_static", lambda **_kw: quick.Stage("static", 15.0))
+    monkeypatch.setattr(quick, "stage_sizes", lambda **_kw: red)
+    monkeypatch.setattr(quick, "stage_affected", lambda **_kw: quick.Stage("affected", 15.0))
+    assert quick.main(["--base", "HEAD"]) == 1
+
+
+def test_a_clean_run_is_exit_0(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(quick, "porcelain", lambda: [])
+    for name in ("shape", "static", "sizes", "affected"):
+        monkeypatch.setattr(
+            quick, f"stage_{name}", lambda _n=name, **_kw: quick.Stage(_n, 1.0), raising=True
+        )
+    assert quick.main(["--base", "HEAD"]) == 0
+
+
+def test_the_footer_names_what_quick_cannot_see() -> None:
+    """The docstring and the footer are the only place a reader learns the limits."""
+    for phrase in ("logic bug", "cross-cutting", "scripts/", "frontend type gate"):
+        assert phrase in quick.FOOTER, phrase
+
+
+def test_the_unknown_line_is_the_one_the_brief_specified() -> None:
+    assert qa.unmeasured("backend/app/x.py") == (
+        "affected: unknown (backend/app/x.py \u2014 no run executed it)"
+    )
+
+
+def test_changed_files_sees_an_untracked_file_against_a_base(tmp_path: Path) -> None:
+    """`git diff` cannot see an untracked file, and a lane's newest work is exactly that."""
+    from core import proc  # pyrefly: ignore[missing-import]
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    proc.run(["git", "init", "-q"], cwd=repo)
+    (repo / "tracked.py").write_text("x = 1\n")
+    proc.run(["git", "add", "tracked.py"], cwd=repo)
+    proc.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "one"], cwd=repo)
+    (repo / "new.py").write_text("y = 2\n")
+    assert qa.changed_files(repo, "HEAD") == ["new.py"]
+
+
+@pytest.fixture()
+def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A real lake, with one run that executed `backend/app/x.py` and one test that owns it.
+
+    The lake is genuine (`lake.connect` creates the schema) and only the *git* side is stubbed,
+    because the question here is the join and the three words, not git: `blobs_at`, `merge_base`
+    and `current_blob` are the three seams that would otherwise need a repository with history.
+    """
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    (tmp_path / "runs").mkdir()
+    sys.path.insert(0, str(REPO / "harness" / "bin"))
+    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+    conn = lake.connect()
+    conn.execute("INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', 'runsha', false)")
+    conn.execute(
+        "INSERT INTO test_coverage (run_id, nodeid, source_file, runner) "
+        "VALUES ('r1', 'backend/tests/test_x.py::one', 'backend/app/x.py', 'pytest')"
+    )
+    conn.execute(
+        "INSERT INTO test_results (run_id, nodeid, file) "
+        "VALUES ('r1', 'backend/tests/test_x.py::one', 'backend/tests/test_x.py')"
+    )
+    return tmp_path
+
+
+def drive(monkeypatch: pytest.MonkeyPatch, *, now: str, start: str, seen: str) -> qa.Read:
+    """`select` over the seeded lake, with the git side answering the three blobs."""
+    monkeypatch.setattr(qa, "changed_files", lambda *_a, **_kw: ["backend/app/x.py"])
+    monkeypatch.setattr(qa, "merge_base", lambda *_a, **_kw: "basesha")
+    monkeypatch.setattr(qa, "current_blob", lambda *_a, **_kw: now)
+    monkeypatch.setattr(
+        qa,
+        "blobs_at",
+        lambda _root, sha, paths: (
+            dict.fromkeys(paths, seen) if sha == "runsha" else dict.fromkeys(paths, start)
+        ),
+    )
+    return qa.select(REPO, base="basesha")
+
+
+def test_a_run_that_saw_the_bytes_the_change_starts_from_is_an_edge(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Factor one: the run predates the edit and executed the version being edited."""
+    read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="blob-at-base")
+    assert read.nodeids == ["backend/tests/test_x.py::one"], read.lines
+    assert "the bytes this change starts from" in "\n".join(read.lines)
+
+
+def test_a_run_that_saw_these_exact_bytes_is_an_edge(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Factor two: the run already executed this content, which is the strongest evidence."""
+    read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="blob-of-my-edit")
+    assert read.nodeids == ["backend/tests/test_x.py::one"], read.lines
+    assert "this content" in "\n".join(read.lines)
+
+
+def test_a_run_that_saw_another_content_is_stale_and_is_not_selected(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Factor three: content in neither side of the diff proves nothing about this diff."""
+    read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="someone-elses")
+    assert read.nodeids == [], read.lines
+    assert any("affected: stale" in line for line in read.lines), read.lines
+
+
+def test_a_file_no_run_executed_is_unknown_and_never_a_zero(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one thing a coverage reader must not do: answer 'no tests' for 'not measured'."""
+    monkeypatch.setattr(qa, "changed_files", lambda *_a, **_kw: ["scripts/quick.py"])
+    read = qa.select(REPO, base="basesha")
+    assert "affected: unknown (scripts/quick.py \u2014 no run executed it)" in read.lines
+
+
+def test_no_edge_anywhere_falls_back_to_the_manifest_and_says_so(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fallback that reads like a measurement is the defect this page exists to name."""
+    read = qa.select(REPO, base="basesha", changed=["scripts/quick.py"])
+    joined = "\n".join(read.lines)
+    assert "from the manifest" in joined
+    assert "not from the lake (0 covered)" in joined
+    assert read.source == "manifest"

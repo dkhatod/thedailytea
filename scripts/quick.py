@@ -158,9 +158,10 @@ EXCLUDED: tuple[Candidate, ...] = (
         "instrument-set",
         "uv run python -m harness.core.selftest",
         0.30,
-        why="the answer/refuse/refusal half is the 90 s class, and on this host it cannot answer "
-        "at all: one row shells to ripgrep and this host has no `rg` (FileNotFoundError, exit 1, "
-        "0.30 s) — `unregistered` asks the one cheap part of the same question in 0.39 s",
+        why="the answer/refuse/refusal half is the 90 s class, and it cannot answer here at "
+        "all: `_grep` shells to ripgrep, `rg` is not on the PATH the child inherits, and the run "
+        "dies with FileNotFoundError instead of naming the absence (exit 1, 0.30 s). "
+        "`unregistered` asks the one cheap part of the same question in 0.39 s",
     ),
     Candidate(
         "docs-gate",
