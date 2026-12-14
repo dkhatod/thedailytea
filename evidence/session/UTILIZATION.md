@@ -1,44 +1,43 @@
 # Utilization study — is the kit reached for, where is it skipped, which class dominates
 
-**Sample: 15 lane work logs** (`harness-local/agent-workflow/evidence/worklogs/lanes/`, 152 689 B,
-pin digest `4772f1d9fd4a50b2`, also in `evidence/session/aggregate.json`) against **310 lane branches**
-that exist in the repo. Counts only: no prompt, command line or file
-content is copied from a log.
+**Sample: 16 lane work logs** (`harness-local/agent-workflow/evidence/worklogs/lanes/`,
+same cut as `evidence/session/aggregate.json` (`--check` holds it) pin, 16 counted of 17 excluded) against **310 lane branches**. Counts
+only: no prompt, command line or file content is copied from a log. Regenerate with
+`uv run python evidence/session/gen_utilization.py`; the same cut is in `evidence/session/aggregate.json`.
 
-Reproduce: `make session-report ARGS="--worklogs harness-local/agent-workflow/evidence/worklogs/lanes --known-lanes 310"`
-— the per-lane rows are `--json` → `study.lanes`.
+The work log directory is **live** — concurrent lanes add files — so this sample grew during the
+lane: at the cut the brief was written against it was routed 3 · not_known 10 · not_needed 20 · blocked 2 · wrong_shape 7 (39 rows, 8 lanes), 15 work logs. Both cuts are named because a study
+that silently changes its denominator is how a report becomes a rumour.
 
 ## The three answers
 
-1. **Is it reached for?** No — it is the lane's first move in 3 of
-   15 readable lanes (20%), and
-   7 of 15 work logs never considered it at all.
-2. **Where is it skipped?** Inside lanes that did use it: 39 skip rows across
-   8 lanes, and every `not_known` names the page that failed to say so.
+1. **Is it reached for?** No — a kit verb is the first move in 4 of 16 readable lanes
+   (25%), and 7 of 16 work logs never considered the kit at all.
+2. **Where is it skipped?** Inside lanes that did use it: 45 skip rows across
+   9 lanes, and every `not_known` names the page that failed to say so.
 3. **Which class dominates — that class IS the fix.** `not_needed` at
-   20 of 39 rows, and it is a *correct choice*, not a
-   defect: the fix is to stop counting a lane that decided a verb was unnecessary as a miss. The
-   class that is a real defect is `not_known` (10 rows, each naming a
-   page in `HEAD.md`), and `wrong_shape` (7 rows, each naming a verb
-   whose interface did not fit).
+   23 of 45 rows, and it is a *correct choice*, not a defect: the fix is to stop
+   counting a lane that decided a verb was unnecessary as a miss. The classes that are real defects
+   are `not_known` (10 rows, each naming a page in `HEAD.md`) and `wrong_shape` (8
+   rows, each naming a verb whose interface did not fit).
 
 ## Totals
 
 | column | value |
 |---|---|
-| work logs read | 15 |
-| with a §10 row | 8 |
-| **silent** (no §10 row: never considered the kit) | **7 of 15** |
-| **silent entirely** (lane branches that left no work log) | **295 of 310** |
-| first move `routed` / `re-derived` / `unknown` | 3 / 12 / 0 |
-| skip rows | 39 over 8 lanes |
-| verbs named (mentions, not uses) | find 15 · verdict 18 · cost 18 · lanes 30 · evidence 4 |
-| skip classes | not_known 10 · not_needed 20 · blocked 2 · wrong_shape 7 |
+| work logs counted | 16 (excluded: session-adapters) |
+| with a §10 row | 9 |
+| **silent** (no §10: never considered the kit) | **7 of 16** |
+| **silent entirely** (lane branches with no work log) | **294 of 310** |
+| first move `routed` / `re-derived` / `unknown` | 4 / 12 / 0 |
+| skip rows | 45 over 9 lanes |
+| verbs named (mentions, not uses) | find 17 · verdict 19 · cost 20 · lanes 31 · evidence 7 |
+| skip classes | not_known 10 · not_needed 23 · blocked 4 · wrong_shape 8 |
 
-`routed share` has **no denominator** for 12 of 15 lanes: only 3 work logs keep the
-`LOG` jsonl block (`ci-coverage` 54 rows, `devx-synthesis` 24, `doc-etude` 6), so their share is
-`null` + `missing`, never 0. The last column below is a **mentions proxy** (backticked commands in
-the whole log), labelled because a mention is not a run.
+`routed share` has **no denominator** for 16−3 lanes: only 3 work logs keep the `LOG` jsonl
+block (`ci-coverage` 54 rows, `devx-synthesis` 24, `doc-etude` 6), so their share is `null` +
+`missing`, never 0. The last column is a **mentions proxy** (backticked commands in the whole log),
+labelled because a mention is not a run.
 
 ## Per lane
 
@@ -59,28 +58,30 @@ the whole log), labelled because a mention is not a run.
 | `suite-stratum` | re-derived | `gh api .../artifacts` | find1/verdict3 | — (no §10) | 0.25 |
 | `tables-port` | re-derived | `git log --oneline -1 origin/main` | find2/verdict1/cost2/lanes5 | not_·1 not_·1 wron·1 | 0.645 |
 | `tables-split` | re-derived | `wc -l backend/app/plugins/blocks.py` | find1/verdict2/cost1/lanes3 | not_·1 not_·5 | 0.35 |
+| `worktree-truth` | routed | `make find TERM=shared_checkout` | find2/verdict1/cost2/lanes1/evidence3 | not_·3 bloc·2 wron·1 | 0.684 |
 
 ## Corrections to the numbers I was handed
 
 | claim | verdict |
 |---|---|
-| verb mentions `lanes 30 · cost 18 · verdict 18 · explain 16 · find 15` | **confirmed exactly** — whole-file counts of ``make X``; `evidence 4` was not in the claim and is added |
-| skip classes `not_known 10 · not_needed 20 · blocked 3 · wrong_shape 7` | **`blocked` 3 → 2.** The third is prose: `ci-coverage.md` §2 says *"the escape-sequence guard is what blocked it"*. The other three match exactly, and the honest total is **39 rows**, not 40. |
-| a lane that ignored the kit leaves no row | **confirmed, and it is the largest number here**: 7 of 15 work logs have no §10, and 295 of 310 lane branches left no work log |
+| verb mentions `lanes 30 · cost 18 · verdict 18 · explain 16 · find 15` | **confirmed exactly** at the 15-lane cut — whole-file counts of ``make X``; `evidence 4` was not in the claim and is added |
+| skip classes `not_known 10 · not_needed 20 · blocked 3 · wrong_shape 7` | **`blocked` 3 → 2.** The third is prose: `ci-coverage.md` §2 says *"the escape-sequence guard is what blocked it"*. The other three match exactly; the honest total at that cut is **39 rows**, not 40. |
+| a lane that ignored the kit leaves no row | **confirmed, and it is the largest number here**: 7 of 16 work logs have no §10, and 294 of 310 lane branches left no work log |
 
 ## What this cannot see
 
 - **Subagent internals.** A manager's notice is one row; a subagent's turns are invisible.
 - **Session-level token/output share, compactions, tool error rate.** No telemetry plugin is
-  installed, so `make session-report` prints `NOT MEASURED` for those and says why. This study
-  answers the *lane* question only.
+  installed, so `make session-report` prints `NOT MEASURED` for those and says why.
 - **A mention is not a use.** `verbs` counts the string ``make cost`` in a log — a lane naming a verb
   to explain skipping it raises the count. The skip classes are the honest signal.
-- **Lanes with no work log.** 295 of 310 branches: the population the instrument
+- **Lanes with no work log.** 294 of 310 branches: the population the instrument
   exists for and the one it cannot measure, counted rather than dropped.
-- **The private tree is per checkout.** This study read 15 logs; a worktree created before the
-  last five lanes landed has a 10-file snapshot and reports 10. The page prints the directory and
-  the pin it read, so two runs are compared instead of argued about.
+- **The private tree is per checkout.** This study read 16 logs from the shared checkout; a
+  worktree created earlier has an 11-file snapshot and reports 10 counted. The page prints the
+  directory and the pin it read, so two runs are compared instead of argued about.
+- **Its own lane.** `session-adapters.md` is excluded by rule (`utilization.EXCLUDED`): including the
+  lane that built the instrument moves `routed` 3 → 4 and skip rows 39 → 45.
 
 ## Method (so a reader can disagree with the rule, not the number)
 
@@ -90,12 +91,7 @@ the whole log), labelled because a mention is not a run.
   moves; a path with no argument (`harness/verdict`, `scripts/tests/*.py`) is a mention, not a run.
 - **routed**: `make find|explain|cost|verdict|lanes|evidence|who|concepts|reds|report|scorecard|
   capacity-report|mem-map|friction|sabotage|page-end|mttc|cover|judge|tests|engine-ab|flake-test|
-  verify-*|check-sizes`, `harness/bin/harness.py`, `scripts/{report,explain,concepts,lanes,check_sizes}.py`.
-  Anything else that runs is `re-derived`.
-- **silent**: no §10 section. **silent_lanes_of_known**: lane branches minus work logs, deduped by name.
-- **This lane is excluded from its own study.** `session-adapters.md` is written by the lane that built
-  the instrument; adding it moves `routed` 3 → 4, skip rows 39 → 45, silent still 7 of 16. A lane
-  grading the kit it is currently using is not an independent observation, so the sample stays 15 and
-  the exclusion is stated rather than silent.
-- The three sentences are generated by `utilization.three_sentences`, so the page and this file cannot
-  disagree; a change to one is a change to both.
+  verify-*|check-sizes`, `harness/bin/harness.py`, `scripts/(report|explain|concepts|lanes|check_sizes).py`.
+- **silent**: no §10 section. **silent_lanes_of_known**: lane branches minus work logs, deduped.
+- The three sentences come from `utilization.three_sentences`, so the page and this file cannot
+  disagree; changing one is changing both.
