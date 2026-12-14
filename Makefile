@@ -743,6 +743,27 @@ VERDICT_LEGEND ?= 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage
 verdict:
 	@uv run python scripts/verdict.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
 
+# --- The lane's fast gate: four stages, ≤ 60 s (scripts/quick.py) ---------------------------
+# `verify-fast` is ~700 s and the suite ~284 s, so a lane asking "did *I* break something" ran
+# neither and shipped. Changelog 34 is the receipt: every scoped gate green, and two cheap
+# tree-shape gates red on the commit (`test_no_file_under_scripts_gained_a_raw_runner`, and
+# `test_the_scan_reads_this_tree` after a `STATE.md` lost its headings). Both live in the suite
+# and neither needs it. So this is the 20 s path over the steps that are cheap *and whole-tree*:
+# tree-shape (each candidate discovered, measured, and included only under 5 s), the scoped
+# linters on your files, `check_sizes --changed`, and the tests the lake says your change can
+# reach. Every stage prints its seconds and every skip, because a silent skip is a lie with good
+# manners. A changed file with no coverage edge prints `affected: unknown (<file> — no run
+# executed it)`; with no edge anywhere it falls back to the fast gate's manifest and says so.
+# The base is the lane's claim sha, never `origin/main`: the reading is stated in the verdict
+# rule above, and `$(origin BASE)` is the same guard for the same reason.
+# It cannot see a logic bug, a cross-cutting change, the frontend type gate, anything under
+# `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
+# 0 green, 1 red, 2 dirty tree; make reports 2 for any failed recipe, so the tool's own code is
+# the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
+.PHONY: quick
+quick:
+	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
+
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input
 # (it must answer with a line carrying a value), an invalid one (it must refuse: `NOT MEASURED`,

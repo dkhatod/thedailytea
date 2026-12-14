@@ -160,6 +160,16 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),
     Provenance("page-end", "none", 0, "manual"),
+    Provenance(
+        "quick",
+        "none",
+        0,
+        "manual",
+        declared="the reader of its page is a lane deciding whether to commit, and a lane is not "
+        "code, so 0 readers is the honest count and the row shows in the deletion queue until a "
+        "gate reads it - the same shape as `selftest` and `claims`. Its invoker is a lane "
+        "too; `make verdict` looks at the lake, not at this page",
+    ),
     Provenance("pr-stack", "the three review branches", 0, "manual"),
     Provenance(
         "reds",
