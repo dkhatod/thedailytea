@@ -59,6 +59,7 @@ from scripts import report  # noqa: E402 - after ROOT  # pyrefly: ignore[missing
 from scripts.report_facts import Cell, Row  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 from harness.scorecard import facts  # noqa: E402 - after ROOT
+from harness.scorecard.capture import capture  # noqa: E402 - after ROOT
 
 Ran = report.Ran
 
@@ -109,52 +110,52 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
             Row(
                 "guarded runs",
                 "scripts/memguard.sh",
-                (facts.guarded_runs(rows, path), facts.cpu_cost(rows)),
+                (facts.guarded_runs(rows, path, root), facts.cpu_cost(rows)),
             ),
             Row(
                 "tool mix",
-                "`harness/scorecard/facts.py` § tool_of",
+                "harness/scorecard/facts.py § tool_of",
                 (facts.tool_mix(rows, len(rows), path),),
             ),
             Row(
                 "lane attribution",
-                "`harness/scorecard/facts.py` § lane_attribution",
+                "harness/scorecard/facts.py § lane_attribution",
                 (facts.lane_attribution(rows, path),),
             ),
             Row(
                 "gate cost p50/p95",
-                "`harness/scorecard/facts.py` § percentile",
+                "harness/scorecard/facts.py § percentile",
                 (facts.gate_cost(rows, path),),
             ),
             Row(
                 "suite peaks",
-                "`harness/scorecard/facts.py` § killed",
+                "harness/scorecard/facts.py § killed",
                 (facts.suite_peaks(rows, path),),
             ),
             Row(
                 "landing latency",
-                "`harness/scorecard/facts.py` § landing_latency",
+                "harness/scorecard/facts.py § landing_latency",
                 (facts.landing_latency(root, run),),
             ),
             Row(
                 "unlanded patches",
-                "`scripts/lanes.py` owns claims; this row owns what did not land",
+                "scripts/lanes.py owns claims; this row owns what did not land",
                 (facts.unlanded(root, run),),
             ),
             Row(
                 "adoption",
-                "`harness/scorecard/facts.py` § adoption",
+                "harness/scorecard/facts.py § adoption",
                 (facts.adoption(rows, path),),
             ),
             *facts.trust(root),
             Row(
                 "interviews",
-                "`harness-local/agent-workflow/evidence/worklogs/interviews.jsonl`",
+                "harness-local/agent-workflow/evidence/worklogs/interviews.jsonl",
                 (facts.interviews(root),),
             ),
             Row(
                 "work logs",
-                "`harness-local/agent-workflow/evidence/worklogs/lanes/`",
+                "harness-local/agent-workflow/evidence/worklogs/lanes/",
                 (facts.work_logs(root),),
             ),
         ),
@@ -298,7 +299,7 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
         print(said, file=out)
         return code
     if args.capture:
-        return facts.capture(args.root, out=out)
+        return capture(args.root, out=out)
     rendered = page(args.root)
     if args.json:
         sys.stdout.write(render_json(rendered))

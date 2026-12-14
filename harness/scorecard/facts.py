@@ -43,6 +43,7 @@ import math
 import re
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -85,8 +86,6 @@ ALTERNATIVES = {
 }
 
 _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_STUDY_STATUS = re.compile(r"\[\[(Observed|Partial|Unstarted)\]\]")
-_STUDY_ROW = re.compile(r"^\*\*S\d+")
 _END_STAMP = re.compile(r"^\s*(?:end|ended|finished)\s*[:=]\s*(\S+)\s*$", re.IGNORECASE)
 _SHA = re.compile(r"\b([0-9a-f]{7,40})\b")
 
@@ -143,7 +142,17 @@ def _cell(
 
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
-def guarded_runs(rows: list[dict[str, Any]], path: Path) -> Cell:
+def display(path: Path, root: Path | None = None) -> str:
+    """A path a reader can find: relative to the tree when it lives under it, else absolute."""
+    if root is not None:
+        try:
+            return str(path.relative_to(root))
+        except ValueError:
+            pass
+    return str(path)
+
+
+def guarded_runs(rows: list[dict[str, Any]], path: Path, root: Path | None = None) -> Cell:
     """How many guarded runs, over what window, and how many ended non-zero."""
 
     def build() -> str:
@@ -153,12 +162,12 @@ def guarded_runs(rows: list[dict[str, Any]], path: Path) -> Cell:
         non_zero = sum(1 for row in rows if row.get("exit"))
         return f"{len(rows)} runs · {n(seconds)} s wall · {window} · {non_zero} non-zero exit(s)"
 
-    return _cell(rows, str(path), build, path)
+    return _cell(rows, display(path, root), build, path)
 
 
 def cpu_cost(rows: list[dict[str, Any]]) -> Cell:
     """The cost story in the owner's unit. Wall time is *not* a substitute, and says so."""
-    source = "a receipt's `cpu_s` field"
+    source = "a receipt's cpu_s field"
     present = [row["cpu_s"] for row in rows if isinstance(row.get("cpu_s"), (int, float))]
     if not present:
         return Cell(
@@ -228,13 +237,13 @@ def tool_mix(rows: list[dict[str, Any]], total: int, path: Path | None = None) -
             parts.append(f"(unclassified) {unclassified} ({share} %) — `cmd` unparsable")
         return " · ".join(parts)
 
-    return _cell(rows, "`cmd` → `tool_of()` in this module", build, path)
+    return _cell(rows, "cmd → tool_of() in this module", build, path)
 
 
 # --- 3. lane attribution --------------------------------------------------------------------
 def lane_attribution(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
     """Per-lane adoption only if a receipt carries `lane`. Never a split inferred from `branch`."""
-    source = "a receipt's `lane` field (#170)"
+    source = "a receipt's lane field (#170)"
     with_lane = [row for row in rows if row.get("lane")]
     if with_lane and len(with_lane) == len(rows):
         counts = Counter(str(row["lane"]) for row in with_lane)
@@ -304,7 +313,7 @@ def gate_cost(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
                 )
         return " · ".join(parts)
 
-    return _cell(rows, "`cmd` → gate; `seconds` nearest-rank p50/p95", build, path)
+    return _cell(rows, "cmd → gate; seconds nearest-rank p50/p95", build, path)
 
 
 # --- 5. suite peaks -------------------------------------------------------------------------
@@ -354,7 +363,7 @@ def suite_peaks(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
             )
         return " · ".join(parts)
 
-    return _cell(rows, "`peak_mb`, `exit`, `seconds` vs `timeout_s`", build, path)
+    return _cell(rows, "peak_mb, exit, seconds vs timeout_s", build, path)
 
 
 # --- 8. adoption ----------------------------------------------------------------------------
@@ -388,19 +397,21 @@ def adoption(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
                 if count
                 else f"{name} 0 (never used)"
             )
-        slow = [
-            f"{name} vs {ALTERNATIVES[name]}"
-            for name in CHEAP_PATHS
-            if _count(counts, name) and any(key in counts for key in _slow_names(name))
-        ]
+        pairs = []
+        for name in CHEAP_PATHS:
+            slow = sum(counts.get(key, 0) for key in _slow_names(name))
+            if _count(counts, name) and slow:
+                pairs.append(f"{name} {_count(counts, name)} vs {ALTERNATIVES[name]} {slow} runs")
         paired = (
-            "paired before/after: " + ", ".join(slow)
-            if slow
-            else "no paired before/after in these receipts (the fast half has no row)"
+            "pairs with a run on both sides: "
+            + ", ".join(pairs)
+            + " — different inputs, so no speedup is claimed here"
+            if pairs
+            else "no paired before/after in these receipts (the slow half has no row)"
         )
         return " · ".join(used) + f" · {paired}"
 
-    return _cell(rows, "`cmd` → `tool_of()`, over every guarded run", build, path)
+    return _cell(rows, "cmd → tool_of(), over every guarded run", build, path)
 
 
 # --- 6. landing latency ---------------------------------------------------------------------
@@ -429,7 +440,7 @@ def landing_latency(root: Path, run: Runner | None = None) -> Cell:
     Nothing reconstructs a stamp after the fact, so a log without one is *not* a lane that landed
     instantly: it is a lane whose latency is unknown, and the cell counts it.
     """
-    source = "`end:` + `landed:` in a lane log; `git log -1 --format=%H %ct <sha>`"
+    source = "end: + landed: in a lane log; git log -1 --format=%H %ct <sha>"
     logs = lane_logs(root)
     stamped: list[tuple[Path, str, str]] = []
     for path in logs:
@@ -493,13 +504,25 @@ def _worktrees(text: str) -> list[dict[str, str]]:
     return trees
 
 
+def _ask_many(ask: Runner, argvs: list[list[str]], workers: int = 8) -> list[Ran]:
+    """The same questions, nearly at once. 245 `git` children in a row cost 7 s; eight at a time, 1 s.
+
+    Read-only git in separate worktrees, so there is nothing to serialise — and the row is worth
+    measuring only if it is cheap enough that a lane runs the whole page between two commands.
+    """
+    if len(argvs) <= 1:
+        return [ask(argv) for argv in argvs]
+    with ThreadPoolExecutor(max_workers=min(workers, len(argvs))) as pool:
+        return list(pool.map(ask, argvs))
+
+
 def unlanded(root: Path, run: Runner | None = None) -> Cell:
     """Worktrees, branches ahead of the integration ref, and dirty trees — computed, never stored.
 
     No file owns this: it is true only at the moment it is rendered, which is why the guard
     treats it as volatile and why a stored copy would be worse than no row.
     """
-    source = "`git worktree list`, `rev-list --count`, `status --porcelain` (live)"
+    source = "git worktree list, rev-list --count, status --porcelain (live)"
     ask = run or _default_run(root)
     base = ask(["git", "rev-parse", "--verify", "origin/main"])
     if base.code != 0:
@@ -516,25 +539,24 @@ def unlanded(root: Path, run: Runner | None = None) -> Cell:
         return Cell(
             text="", source=source, measured=False, why=f"`git worktree list` refused ({listing.code})"
         )
+    branches = [tree["branch"] for tree in trees if tree.get("branch")]
+    detached = len(trees) - len(branches)
+    questions = [["git", "rev-list", "--count", f"origin/main..{branch}"] for branch in branches]
+    questions += [["git", "-C", tree["path"], "status", "--porcelain"] for tree in trees]
+    answers = _ask_many(ask, questions)
+    counts, statuses = answers[: len(branches)], answers[len(branches) :]
     ahead: list[str] = []
-    dirty = detached = 0
-    for tree in trees:
-        branch = tree.get("branch", "")
-        if not branch:
-            detached += 1
-        else:
-            count = ask(["git", "rev-list", "--count", f"origin/main..{branch}"])
-            said = (count.stdout if isinstance(count.stdout, str) else "").strip()
-            if count.code == 0 and said.isdigit() and int(said):
-                ahead.append(f"{branch} +{said}")
-        status = ask(["git", "-C", tree["path"], "status", "--porcelain"])
-        if (status.stdout if isinstance(status.stdout, str) else "").strip():
-            dirty += 1
+    for branch, count in zip(branches, counts):
+        said = (count.stdout if isinstance(count.stdout, str) else "").strip()
+        if count.code == 0 and said.isdigit() and int(said):
+            ahead.append(f"{branch} +{said}")
+    dirty = sum(1 for status in statuses if (status.stdout if isinstance(status.stdout, str) else "").strip())
     parts = [f"{len(trees)} worktrees"]
+    named = ", ".join(ahead[:4]) + (f", +{len(ahead) - 4} more" if len(ahead) > 4 else "")
     if len(ahead) == 1:
-        parts.append(f"1 branch ahead of origin/main ({ahead[0]})")
+        parts.append(f"1 branch ahead of origin/main ({named})")
     elif ahead:
-        parts.append(f"{len(ahead)} branches ahead of origin/main ({', '.join(ahead)})")
+        parts.append(f"{len(ahead)} branches ahead of origin/main ({named})")
     else:
         parts.append("no branch ahead of origin/main")
     if detached:
@@ -665,79 +687,6 @@ def _mentions(path: Path, word: str) -> bool:
         return word in path.read_text(encoding="utf-8", errors="replace").lower()
     except OSError:
         return False
-
-
-# --- capture: the one private page this row reads -------------------------------------------
-def capture(root: Path = ROOT, run: Runner | None = None, out: Any = sys.stdout) -> int:
-    """Re-take `sources/studies.json` from `STUDIES.md`, the page that owns the study table.
-
-    Captured rather than read live for the reason `harness/report/sources/` exists: `STUDIES.md`
-    is under `harness-local/`, which `.gitignore` excludes, so a page read from it could not be
-    reproduced from a clone and the guard would have nothing to compare. The document carries the
-    sha and the day it was taken at, and `trust()` refuses one without them.
-    """
-    page = root / WORKFLOW / "STUDIES.md"
-    try:
-        text = page.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        print(f"capture: no {page} on this tree — nothing re-taken", file=out)
-        return 2
-    sha = (run or _default_run(root))(["git", "rev-parse", "HEAD"])
-    studies = parse_studies(text, root)
-    document = {
-        "via": str(WORKFLOW / "STUDIES.md"),
-        "sha": (sha.stdout if isinstance(sha.stdout, str) else "").strip(),
-        "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "studies": studies,
-    }
-    target = root / STUDIES
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
-    print(f"capture: {len(studies)} study row(s) → {STUDIES}", file=out)
-    return 0
-
-
-def parse_studies(text: str, root: Path = ROOT) -> list[dict[str, str]]:
-    """The seven-study table as data: id, status, the number, the kill criterion, the path.
-
-    The `today` cell is prose and often long, so the row keeps the clause up to its first `;` or
-    `.` — the part that opens with a number — and names the page the rest of it lives on.
-    """
-    studies: list[dict[str, str]] = []
-    for line in text.splitlines():
-        if not _STUDY_ROW.match(line):
-            continue
-        cells = [cell.strip() for cell in line.split("|")]
-        if len(cells) < 5:
-            continue
-        ident = cells[0].replace("**", "").strip()
-        today = cells[3].replace("**", "")
-        marker = _STUDY_STATUS.search(today)
-        number = re.split(r"(?<=[.;])\s+", _STUDY_STATUS.sub("", today).strip(" ,;"))[0].strip()
-        studies.append(
-            {
-                "id": ident,
-                "status": marker.group(1) if marker else "",
-                "today": number,
-                "kill": cells[4].replace("**", "").strip(),
-                "path": _study_path(ident, root),
-            }
-        )
-    return studies
-
-
-def _study_path(ident: str, root: Path) -> str:
-    """Where the study's own record lives: its result file when one exists, else the table's row."""
-    directory = root / WORKFLOW / "evidence/studies"
-    prefix = ident.split()[0].lower() if ident else ""
-    found = (
-        sorted(path for path in directory.glob(f"{prefix}*") if (path / "RESULT.md").is_file())
-        if prefix and directory.is_dir()
-        else []
-    )
-    if found:
-        return str(found[-1].relative_to(root) / "RESULT.md")
-    return f"{WORKFLOW}/STUDIES.md §{ident}"
 
 
 def _default_run(root: Path) -> Runner:
