@@ -52,7 +52,7 @@ USAGE = (
     "usage: observe run <stage> [--runner playwright --playwright-mode discovery|execute "
     "[--playwright-port PORT ...] | --runner vitest --vitest-mode discovery|execute] "
     "[--input NAME=PATH ...] -- <command ...>\n"
-    "       observe show <run-id|current> [--json]\n"
+    "       observe show <run-id|current> [--json] | resume [<run-id>|current] [flags]\n"
     "       observe report <name|--list> [--limit N --runs-window N --threshold-ms N] "
     "[--strict|--strict-metric csv]\n"
     '       observe sql "<SELECT/WITH query>"\n'

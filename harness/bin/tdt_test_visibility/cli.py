@@ -12,6 +12,7 @@ from typing import Any
 
 from .common import digest_bytes, read_json, run_root
 from .render_markdown import render_for_run as render_for
+from .resume import resume_main  # the killed-run reader: stdlib + .common only
 from .run_core import USAGE
 from .run_core import run_command as core_run_command
 from .summary import build_summary, with_staleness
@@ -474,6 +475,7 @@ def _sql_command(args: list[str]) -> int:
 COMMANDS = {
     "run": run_command,
     "show": show_command,
+    "resume": resume_main,
     "report": _report_command,
     "sql": _sql_command,
     "ingest": _ingest_command,
