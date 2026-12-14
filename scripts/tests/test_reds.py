@@ -31,6 +31,10 @@ import reds  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TODAY = "2026-12-14"
 
+#: The two reds `JUNIT` reports, named once: a test that changes one changes this line only.
+PAGE = reds.Red(suite="scripts/tests", test="test_the_committed_page_is_current")
+LAKE = reds.Red(suite="harness/tests", test="test_ingest_names_the_lake")
+
 JUNIT = """<?xml version="1.0" encoding="utf-8"?>
 <testsuites>
   <testsuite name="pytest" errors="0" failures="1" skipped="0" tests="3" time="0.30">
@@ -124,7 +128,8 @@ def test_a_parametrised_red_is_matched_by_its_function_name(tmp_path: Path) -> N
             JUNIT.replace(
                 '<testcase classname="scripts.tests.test_report" name="test_the_page_has_rows"\n'
                 '              file="scripts/tests/test_report.py" time="0.10" />',
-                '<testcase classname="scripts.tests.test_report" name="test_the_page_has_rows[arm-1]"\n'
+                '<testcase classname="scripts.tests.test_report"'
+                ' name="test_the_page_has_rows[arm-1]"\n'
                 '              file="scripts/tests/test_report.py" time="0.10">\n'
                 '      <failure message="arm 1 is red">x</failure>\n'
                 '    </testcase>',
@@ -169,7 +174,9 @@ def test_a_red_in_no_row_is_untracked_and_exits_1(tmp_path: Path) -> None:
 
 def test_an_open_row_exits_1_even_when_the_suite_is_green(tmp_path: Path) -> None:
     """The row a lane opens and never closes: a green run must not erase the debt."""
-    ledger = a_ledger(tmp_path, a_row(state="open"), a_row(id="lake", test="test_ingest_names_the_lake"))
+    ledger = a_ledger(
+        tmp_path, a_row(state="open"), a_row(id="lake", test="test_ingest_names_the_lake")
+    )
 
     verdict = reds.evaluate(reds.read(ledger), set())
 
@@ -184,12 +191,14 @@ def test_an_accepted_row_with_reason_owner_and_a_future_expiry_is_green(tmp_path
             state="accepted",
             owner="harness",
             fix_commit=None,
-            accepted={"reason": "a render that finishes under a runner is its own design",
-                      "expiry": "2026-12-21"},
+            accepted={
+                "reason": "a render that finishes under a runner is its own design",
+                "expiry": "2026-12-21",
+            },
         ),
     )
 
-    verdict = reds.evaluate(reds.read(ledger), {reds.Red("scripts/tests", "test_the_committed_page_is_current")})
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
 
     assert verdict.code == 0, verdict.text()
     assert "3 accepted" in verdict.text() or "1 accepted" in verdict.text()
@@ -201,11 +210,14 @@ def test_an_accepted_row_past_its_expiry_is_an_open_red(tmp_path: Path) -> None:
         a_row(
             state="accepted",
             fix_commit=None,
-            accepted={"reason": "a render under a runner is its own design", "expiry": "2026-12-13"},
+            accepted={
+                "reason": "a render under a runner is its own design",
+                "expiry": "2026-12-13",
+            },
         ),
     )
 
-    verdict = reds.evaluate(reds.read(ledger), {reds.Red("scripts/tests", "test_the_committed_page_is_current")})
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
 
     assert verdict.code == 1
     assert "EXPIRED" in verdict.text()
@@ -226,7 +238,7 @@ def test_an_accepted_row_without_reason_owner_and_expiry_is_refused(tmp_path: Pa
             ),
         )
 
-        verdict = reds.evaluate(reds.read(ledger), {reds.Red("scripts/tests", "test_the_committed_page_is_current")})
+        verdict = reds.evaluate(reds.read(ledger), {PAGE})
 
         assert verdict.code == 1, missing
         assert missing in verdict.text(), verdict.text()
@@ -235,11 +247,15 @@ def test_an_accepted_row_without_reason_owner_and_expiry_is_refused(tmp_path: Pa
 def test_an_accepted_row_with_no_owner_is_refused(tmp_path: Path) -> None:
     ledger = a_ledger(
         tmp_path,
-        a_row(state="accepted", owner="", fix_commit=None,
-              accepted={"reason": "because", "expiry": "2026-12-21"}),
+        a_row(
+            state="accepted",
+            owner="",
+            fix_commit=None,
+            accepted={"reason": "because", "expiry": "2026-12-21"},
+        ),
     )
 
-    verdict = reds.evaluate(reds.read(ledger), {reds.Red("scripts/tests", "test_the_committed_page_is_current")})
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
 
     assert verdict.code == 1
     assert "owner" in verdict.text()
@@ -247,7 +263,11 @@ def test_an_accepted_row_with_no_owner_is_refused(tmp_path: Path) -> None:
 
 def test_a_row_marked_fixed_whose_test_is_red_is_not_fixed(tmp_path: Path) -> None:
     """The ledger and the suite disagree: the row lied, or the fix was reverted. Either is red."""
-    ledger = a_ledger(tmp_path, a_row(state="fixed"), a_row(id="lake", test="test_ingest_names_the_lake", suite="harness/tests"))
+    ledger = a_ledger(
+        tmp_path,
+        a_row(state="fixed"),
+        a_row(id="lake", test="test_ingest_names_the_lake", suite="harness/tests"),
+    )
 
     verdict = reds.evaluate(reds.read(ledger), reds.discover(a_report(tmp_path)))
 
@@ -276,16 +296,28 @@ def test_a_report_it_cannot_read_is_exit_2_not_a_green_tree(tmp_path: Path) -> N
     assert verdict == 2
 
 
-def test_the_summary_says_what_it_counted(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_summary_says_what_it_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A census for the reader: how many open, accepted (and how many expire this week), fixed."""
     ledger = a_ledger(
         tmp_path,
         a_row(state="open", id="a"),
         a_row(state="open", id="b"),
-        a_row(state="accepted", id="c", test="test_the_committed_page_is_current",
-              fix_commit=None, accepted={"reason": "r", "expiry": "2026-12-21"}),
-        a_row(state="accepted", id="d", test="test_ingest_names_the_lake",
-              fix_commit=None, accepted={"reason": "r", "expiry": "2026-12-16"}),
+        a_row(
+            state="accepted",
+            id="c",
+            test="test_the_committed_page_is_current",
+            fix_commit=None,
+            accepted={"reason": "r", "expiry": "2026-12-21"},
+        ),
+        a_row(
+            state="accepted",
+            id="d",
+            test="test_ingest_names_the_lake",
+            fix_commit=None,
+            accepted={"reason": "r", "expiry": "2026-12-16"},
+        ),
         a_row(id="e", test="test_a_fixed_one"),
     )
 
@@ -324,7 +356,9 @@ def test_one_week_of_history_says_so_instead_of_inventing_a_slope(
 ) -> None:
     ledger = a_ledger(tmp_path, a_row(state="open", id="a", opened="2026-12-14"))
 
-    reds.main(["--json"], reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=False))
+    reds.main(
+        ["--json"], reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=False)
+    )
 
     said = json.loads(capsys.readouterr().out)
     assert said["trend"] == "1 data point (no series yet)", said["trend"]

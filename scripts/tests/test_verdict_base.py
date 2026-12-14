@@ -30,9 +30,9 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
 
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Basis,
     Escalated,

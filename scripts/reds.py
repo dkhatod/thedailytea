@@ -109,9 +109,9 @@ class Verdict:
             lines.append(f"  {'id':<26}{'state':<11}{'expires':<12}{'owner':<22}test")
         for row in (*self.open, *self.accepted):
             lines.append(
-                f"  {str(row['id']):<26}{str(row['state']):<11}"
-                f"{_expiry_text(row):<12}{str(row.get('owner') or '-'):<22}"
-                f"{str(row['suite'])}::{str(row['test'])}"
+                f"  {row['id']!s:<26}{row['state']!s:<11}"
+                f"{_expiry_text(row):<12}{row.get('owner') or '-'!s:<22}"
+                f"{row['suite']!s}::{row['test']!s}"
             )
         for said in self.refused:
             lines.append(f"REFUSED  {said}")
@@ -200,7 +200,10 @@ def _suite_of(case: ET.Element) -> str:
 def discover(report: Path) -> set[Red]:
     """The reds in one pytest JUnit report: a `failure` or an `error`, by suite and plain name."""
     found: set[Red] = set()
-    for case in ET.parse(report).getroot().iter("testcase"):
+    # The report is pytest's own output from this tree, never a file from elsewhere: S314's
+    # vulnerable-parser warning is about untrusted XML, and this reader is handed our own run.
+    tree = ET.parse(report).getroot()  # noqa: S314 - our own run's report, not untrusted input
+    for case in tree.iter("testcase"):
         if not any(case.find(tag) is not None for tag in ("failure", "error")):
             continue
         found.add(Red(suite=_suite_of(case), test=_bare(case.get("name") or "unknown")))
@@ -235,7 +238,9 @@ def _week_end(one: dt.date) -> dt.date:
     return _week_start(one) + dt.timedelta(6)
 
 
-def _history(rows: Iterable[dict[str, Any]], today: dt.date, verdict: Verdict) -> list[dict[str, Any]]:
+def _history(
+    rows: Iterable[dict[str, Any]], today: dt.date, verdict: Verdict
+) -> list[dict[str, Any]]:
     """`open` and `accepted` at each ISO week from the first row to this one, so it is a series.
 
     A row is live in a week when it opened on or before that week's last day and has not closed
@@ -273,7 +278,9 @@ def _history(rows: Iterable[dict[str, Any]], today: dt.date, verdict: Verdict) -
     return weeks
 
 
-def evaluate(rows: Sequence[dict[str, Any]], live: set[Red], *, today: dt.date | None = None) -> Verdict:
+def evaluate(
+    rows: Sequence[dict[str, Any]], live: set[Red], *, today: dt.date | None = None
+) -> Verdict:
     """The ledger against the suite: which rows need a reader, which reds need a row."""
     today = today or dt.date.today()
     month = (today.year, today.month)
@@ -284,7 +291,8 @@ def evaluate(rows: Sequence[dict[str, Any]], live: set[Red], *, today: dt.date |
         state = row.get("state")
         if state not in STATES:
             verdict.refused.append(
-                f"{row.get('id')} ({row.get('_line')}): state {state!r} is not one of {sorted(STATES)}"
+                f"{row.get('id')} ({row.get('_line')}): state {state!r} is not one of"
+                f" {sorted(STATES)}"
             )
         elif state == "open":
             verdict.open.append(row)
@@ -350,7 +358,10 @@ def report_of(suites: Sequence[str] = SUITES) -> Path | None:
     if done.code in (0, 1) and name.is_file():
         return name
     last = done.output.strip().splitlines()[-1] if done.output.strip() else "no output"
-    print(f"reds: the suite did not produce a report to read (exit {done.code}); {last}", file=sys.stderr)
+    print(
+        f"reds: the suite did not produce a report to read (exit {done.code}); {last}",
+        file=sys.stderr,
+    )
     return None
 
 
@@ -367,10 +378,17 @@ def main(argv: Sequence[str] | None = None, job: Job | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="counts per ISO week, for a trend line")
     parser.add_argument("--ledger", type=Path, default=None, help=f"the record (default {LEDGER})")
     parser.add_argument(
-        "--from", dest="report", type=Path, default=None, help="a JUnit report to read instead of running"
+        "--from",
+        dest="report",
+        type=Path,
+        default=None,
+        help="a JUnit report to read instead of running",
     )
     parser.add_argument(
-        "--suites", nargs="+", default=list(SUITES), help=f"the trees to run (default {' '.join(SUITES)})"
+        "--suites",
+        nargs="+",
+        default=list(SUITES),
+        help=f"the trees to run (default {' '.join(SUITES)})",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
