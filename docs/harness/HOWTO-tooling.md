@@ -16,8 +16,7 @@ defaults to `HEAD`.
 
 `make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*
 break something" ran neither. Changelog 34 is the receipt: every scoped gate green and **two cheap
-tree-shape gates red on the commit**. `make quick` is the seconds answer - 8-10 s warm on this tree,
-measured best of 3 - and it prints its own four lines with seconds, so an overrun is visible rather
+tree-shape gates red on the commit**. `make quick` is the seconds answer - 9.7 / 10.6 / 11.5 s warm on this tree, best of 3 - and it prints its own four lines with seconds, so an overrun is visible rather
 than felt.
 
 | stage | promise | what it runs |

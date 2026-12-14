@@ -28,7 +28,7 @@ LANE_GATES: tuple[Gate, ...] = (
             "and the size budget on your files, and the tests the lake says your change can "
             "reach - each printed with its seconds and its skips"
         ),
-        cost="8-10 s warm on this tree (best of 3); the soft promise is 60 s",
+        cost="9.7/10.6/11.5 s warm on this tree (best of 3); the soft promise is 60 s",
         when="before every commit, in place of verify-fast, which a lane must never start",
         sha="330aa53fd",
         prevents=(
