@@ -423,15 +423,17 @@ defect-replay:
 # --- Cost: what a selection costs, before you pay it (scripts/cost.py) ---
 # CMD is the command a lane is about to type. make expands it into the recipe and sh word-splits
 # it, so quote the whole value: `make cost CMD='pytest backend/tests -m "not slow"'`. ARGS passes
-# the tool's own flags: ARGS=--record measures each file under scripts/memguard.sh first, then
-# answers. It prices a pytest selection, not a gate (`make explain ARGS=<gate>` owns that), names
-# every file it cannot price instead of printing 0, and exits 2 when it measured nothing. make
-# turns any failing recipe into its own exit 2, so the tool's own code (1 = some files unknown)
-# is the last line it prints; `uv run python scripts/cost.py -- <cmd>` returns it as a code.
+# the tool's own flags: ARGS='--cap 2000' answers the question that kills lanes -- fits / would be
+# killed at 2000 MB / unknown while a file has no recorded peak -- and ARGS=--record measures each
+# file under scripts/memguard.sh first, then answers both halves. It prices a pytest selection,
+# not a gate (`make explain ARGS=<gate>` owns that), names every file it cannot price instead of
+# printing 0, and exits 2 when it measured nothing. make turns any failing recipe into its own
+# exit 2, so the tool's own code (1 = some files unknown) is the last line it prints; `uv run
+# python scripts/cost.py -- <cmd>` returns it as a code.
 CMD ?=
 .PHONY: cost
 cost:
-	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS=--record]'; exit 2; }
+	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS="--cap 2000|--record"]'; exit 2; }
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
 # --- Reach: what a diff can reach, before a lane pays for the suite (docs/reach.md) ---
 .PHONY: reach

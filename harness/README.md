@@ -98,6 +98,20 @@ have. Every file it cannot price is named `UNKNOWN` beside a `?`, never 0 MB or 
 lane that reads 0 for an unmeasured file starts a 10 GB run. `mem s` and `lake s` are two
 different clocks (sequential guard-timed, contended parallel) and are never averaged.
 
+A lane asking "can I run this?" asks about memory as well as minutes, so the same command
+answers the half that kills. `peak: 1798 MB (measured <when>)` is a recorded measurement with
+its date; `peak: ? (unmeasured)` is a file with no row, and it is not cheap. `ARGS='--cap 2000'`
+— the number you were about to hand `memguard.sh` — turns that into one of `cap: fits at
+2000 MB`, `cap: would be killed at 2000 MB`, `cap: may be killed` in the band the records cannot
+settle, or `cap: unknown` while any file in the selection has no peak. It is an estimate: it
+gates nothing and refuses no run.
+
+A batch is not a peak. The guard kills when the largest single **process** passes the cap, so
+peaks accumulate across the files one worker runs one after another: `cost` prints a floor (the
+largest file) and the calibrated ceiling `sum - (n-1) x 230 MB` (`mem_profile.py --limits`), and
+divides that ceiling over `-n W` worker shares, marked `estimated`. The 10 GB `-n 4` kill was a
+worker holding its share of the sum, not the largest file.
+
 | exit | means |
 | ---- | ----- |
 | 0 | every file in the selection is known |
@@ -110,7 +124,8 @@ form that hands you 1 (some files unknown) as a code.
 
 `-k`/`-m` keep the file set and label the answer an upper bound: resolving them means collecting,
 which pays the memory this tool prices. `ARGS=--record` measures each file under
-`scripts/memguard.sh` through `scripts/mem_profile.py`, then answers again.
+`scripts/memguard.sh` through `scripts/mem_profile.py`, then answers again — `--cap MB` is then
+both the cap it records under (3072 when absent) and the cap it judges against.
 
 ## How many shipped defects would this suite have caught? (defect replay)
 

@@ -33,6 +33,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import cost  # noqa: E402  # pyrefly: ignore[missing-import]
+import peak  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REPO = SCRIPTS.parent
 # The two files `make mem-map` really measured (`.cache/tdt-visibility/memory.jsonl`).
@@ -285,3 +286,130 @@ def test_record_argv_delegates_to_the_profiler():
     assert argv[:1] == [CHEAP]
     assert "--cap-mb" in argv and "3072" in argv
     assert argv[argv.index("--extra") :] == ["--extra", "-m", "--extra", "not slow"]
+
+
+# --- 5. the memory question: will this be killed, not only how long ---------------------
+# Why this section exists: a lane read `cost.py`, understood it, and declined to use it --
+# "it models the clock while the risk was memory". Both numbers come from the same recorded
+# rows, so the answer a lane needs is one line: does this die under the cap I am about to use?
+
+
+def priced(
+    capsys, memory: Path, *command: str, cost_flags: tuple[str, ...] = ()
+) -> tuple[int, str]:
+    """One run against a synthetic memory lake and no visibility lake: (exit code, stdout).
+
+    `cost_flags` go before the `--` (the tool's own); `command` after it (pytest's selection).
+    """
+    code = run(
+        "--memory",
+        str(memory),
+        "--lake",
+        str(memory.parent / "none.duckdb"),
+        *cost_flags,
+        "--",
+        "pytest",
+        *command,
+    )
+    return code, capsys.readouterr().out
+
+
+def test_a_recorded_peak_says_when_it_was_measured(tmp_path, capsys):
+    """A peak is a measurement with a date, not a property of the file. Say which."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    code, text = priced(capsys, mem, CHEAP)
+    assert code == 0
+    assert "peak: 239 MB (measured 2026-12-14T02:27:08Z)" in text, text
+
+
+def test_an_unmeasured_peak_is_a_question_mark_never_zero(tmp_path, capsys):
+    """The batch ceiling may not read as a ceiling over a file nobody measured."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    code, text = priced(capsys, mem, CHEAP, NO_ROW)
+    assert code == 1
+    line = next(line for line in text.splitlines() if "? (unmeasured)" in line)
+    assert "1 of 2" in line, line
+    assert "peak: 0 MB" not in text and "0 MB (measured" not in text, text
+
+
+def test_a_peak_below_the_guard_sample_is_unmeasured_not_zero(tmp_path, capsys):
+    """A row from a child shorter than the guard's 0.5 s sample records 0 MB: that is unknown."""
+    mem = memory_lake(tmp_path, row(CHEAP, 0, 0.3))
+    _, text = priced(capsys, mem, CHEAP, cost_flags=("--cap", "2000"))
+    assert "0 MB (measured" not in text, text
+    assert "? (unmeasured)" in text, text
+    assert "cap: unknown at 2000 MB" in text, text
+
+
+def test_a_cap_says_the_selection_fits(tmp_path, capsys):
+    """The question a lane actually asks: does this die under the cap I am about to use?"""
+    code, text = priced(
+        capsys, memory_lake(tmp_path, row(CHEAP, 239, 2.3)), CHEAP, cost_flags=("--cap", "2000")
+    )
+    assert code == 0
+    assert "cap: fits at 2000 MB" in text, text
+
+
+def test_a_cap_says_the_selection_would_be_killed(tmp_path, capsys):
+    """239 MB alone against a 200 MB cap: the kill is certain, and it is not a test failure."""
+    code, text = priced(
+        capsys, memory_lake(tmp_path, row(CHEAP, 239, 2.3)), CHEAP, cost_flags=("--cap", "200")
+    )
+    assert code == 0, "a kill verdict is not a gate: the exit code stays the estimate's"
+    line = next(line for line in text.splitlines() if "would be killed" in line)
+    assert "cap: would be killed at 200 MB" in line and "239 MB" in line, line
+
+
+def test_a_cap_is_unknown_when_one_file_has_no_peak(tmp_path, capsys):
+    """One unpriced file can be the one that dies, so no verdict may be claimed for the set."""
+    code, text = priced(
+        capsys,
+        memory_lake(tmp_path, row(CHEAP, 239, 2.3)),
+        CHEAP,
+        NO_ROW,
+        cost_flags=("--cap", "2000"),
+    )
+    assert code == 1
+    line = next(line for line in text.splitlines() if line.startswith("cap:"))
+    assert "cap: unknown at 2000 MB" in line, line
+    assert "no recorded peak for 1 of 2 file(s)" in line, line
+
+
+def test_the_batch_bound_says_peaks_accumulate_in_one_worker(tmp_path, capsys):
+    """Two files in one process compose: 477 MB of rows less one 230 MB interpreter."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3), row(ALSO_CHEAP, 238, 1.7))
+    code, text = priced(capsys, mem, CHEAP, ALSO_CHEAP)
+    assert code == 0
+    line = next(line for line in text.splitlines() if line.startswith("peak:"))
+    assert "at most 247 MB" in line, line
+    assert "accumulate" in line and "477" in line and "230" in line, line
+
+
+def test_workers_divide_the_bound_because_the_guard_kills_one_process(tmp_path, capsys):
+    """`-n 2` over four 1 000 MB files: two files per worker, so 2 000 - 230 = 1 770 MB each."""
+    flat = [CHEAP, ALSO_CHEAP, NO_ROW, "backend/tests/test_account.py"]
+    mem = memory_lake(tmp_path, *[row(name, 1000, 10.0) for name in flat])
+    code, text = priced(capsys, mem, "-n", "2", *flat)  # pytest's flags: after the `--`
+    assert code == 0
+    line = next(line for line in text.splitlines() if line.startswith("peak:"))
+    assert "at most 1770 MB" in line and "per worker" in line, line
+    assert "estimated" in line, line
+
+
+def test_no_cap_still_names_the_question_but_answers_only_the_clock(tmp_path, capsys):
+    """Additive: without `--cap` there is no verdict, and the time line is the one it was."""
+    code, text = priced(capsys, memory_lake(tmp_path, row(CHEAP, 239, 2.3)), CHEAP)
+    assert code == 0
+    assert "cap: not asked" in text, text
+    assert "cap: fits" not in text and "cap: would be killed" not in text, text
+    assert "time: 2.3 s over 1 known file(s), sequential and guard-timed" in text, text
+
+
+def test_an_unknown_worker_count_is_not_divided_by_a_guess():
+    """`-n auto` cannot say how many workers, so the bound stays the whole selection's.
+
+    Conservative on purpose: dividing by a guessed count would print a number nobody measured,
+    and the floor (the largest single file) is what settles a kill either way.
+    """
+    rows = [(1000, "2026-12-14T02:27:08Z"), (1000, "2026-12-14T02:27:08Z")]
+    assert peak.demand_of(rows, ["-n", "auto"], 2) == peak.demand_of(rows, [], 2)

@@ -286,7 +286,16 @@ def render_report(rows: list[Row]) -> str:
     return "\n".join(out)
 
 
-LIMITS = """\
+# One interpreter plus the app import: the cheapest end of the 230-240 MB measured 14 Dec (see
+# LIMITS below). Subtracting the cheapest end from a sum leaves the highest bound, which is the
+# safe direction for a number a lane uses to choose a cap.
+#
+# One owner for the figure: `cost.py` reads it to bound an n-file process, so the arithmetic a
+# lane is shown and the arithmetic `--limits` explains cannot drift apart.
+BASELINE_MB = 230
+
+
+LIMITS = f"""\
 Limits of every number above. Quote one without these and it flatters itself.
 - Largest single process, not the tree: four workers at 500 MB read as 500 MB, never 2000.
   So the sum of these rows is neither the peak of a parallel run nor its lower bound.
@@ -298,7 +307,7 @@ Limits of every number above. Quote one without these and it flatters itself.
   shows up.
 - No `-n` here: this explains the parallel figure, it does not reproduce it.
 - Rows compose into a bound: an n-file process peaks between its largest row and
-  sum(rows) - (n-1) x baseline (~230-240 MB: one interpreter + the app import). Measured
+  sum(rows) - (n-1) x baseline ({BASELINE_MB}-240 MB: one interpreter + the app import). Measured
   14 Dec: five curated files 2953 MB (bound 3067); four mixed files 241 MB (bound 281)."""
 
 

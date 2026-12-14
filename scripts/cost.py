@@ -8,15 +8,32 @@ its files, looks both up, and states how much of the answer is unknown:
 
     make cost CMD="pytest backend/tests/test_feed_compose.py"
     make cost CMD='pytest backend/tests -m "not slow"'
+    make cost CMD="pytest backend/tests/test_x.py" ARGS='--cap 2000'   # will it be killed?
     make cost CMD="pytest backend/tests/test_x.py" ARGS=--record   # measure it, then answer
 
 ## What it prints, and what it refuses
 
 Per file: peak MB, the memory lake's sequential seconds, the lake's duration, the number
-of tests the duration came from, the age of the row, and its state. Then a total that is
-**not a peak**, the largest single file, and a confidence block naming every file it could
-not price. An unknown file prints `UNKNOWN` and `?` -- never 0 MB or 0 s. That is the whole
-point: a lane that reads 0 for an unmeasured file believes it and starts a 10 GB run.
+of tests the duration came from, the age of the row, and its state. Then what the selection
+demands of one process -- a floor and a calibrated ceiling, because a sum is **not** a peak --
+and a confidence block naming every file it could not price. An unknown file prints
+`UNKNOWN` and `?` -- never 0 MB or 0 s. That is the whole point: a lane that reads 0 for an
+unmeasured file believes it and starts a 10 GB run.
+
+## The memory question: will this be killed?
+
+A lane asking "can I run this?" asks two things, and the clock is the cheap half. The peak is
+the half that kills, so beside the clock:
+
+    peak: 1795 MB (measured 2026-12-14T06:19:22Z) -- one file, one process
+    cap: would be killed at 1500 MB (a single recorded file alone peaks 1795 MB)
+
+The peak is a recorded measurement from the memory lake and says when it was taken; a file with
+no row prints `? (unmeasured)`, never 0. `--cap MB` is the number you were about to hand the
+guard, and answers **fits** / **would be killed** / **may be killed** (the band the records
+cannot settle) / **unknown** (any file in the selection has no peak). No cap is not a refusal:
+the line names the flag and the run proceeds. `scripts/peak.py` owns that arithmetic -- the
+floor, the calibrated `sum - (n-1) x interpreter` ceiling, the `-n W` division and the words.
 
 Exit: **0** every file fully known · **1** an estimate was produced but some files are
 unknown or duration-only (each one named) · **2** nothing is known about any file, or the
@@ -54,6 +71,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import mem_profile as mp  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+import peak as pk  # pyrefly: ignore[missing-import] - the memory half of this answer
 
 REPO = Path(__file__).resolve().parents[1]
 MEMORY = REPO / ".cache" / "tdt-visibility" / "memory.jsonl"
@@ -349,12 +367,7 @@ def price(files: list[str], history: dict[str, Mem], durations: dict[str, Lake])
 
 
 # --- what it prints ---------------------------------------------------------------------
-
-_LIMITS = (
-    "rows compose: a process holding n of these peaks between its largest row and "
-    "sum - (n-1) x one interpreter (`scripts/mem_profile.py --limits` states the calibrated "
-    "figure)"
-)
+# The memory half (what one process must hold, and whether a cap kills it) lives in `peak.py`.
 
 
 def _age_days(stamp: str, now: datetime) -> str:
@@ -408,6 +421,7 @@ def render(
     *,
     memory: Path,
     lake_note: str,
+    cap: int | None = None,
     now: datetime | None = None,
 ) -> tuple[str, int]:
     """The estimate, and the exit code its evidence supports."""
@@ -415,6 +429,11 @@ def render(
     unknown = sum(1 for cell in prices if cell.state == "unknown")
     partial = sum(1 for cell in prices if cell.state == "partial")
     known = [(cell, cell.mem) for cell in prices if cell.mem is not None]
+    demand = pk.demand_of(
+        [(cell.mem.peak_mb, cell.mem.ts) for cell in prices if cell.mem is not None],
+        selection.extras,
+        len(prices),
+    )
 
     out = [f"cost of: {' '.join(command)}"]
     out += [f"  note: {caveat}" for caveat in selection.caveats]
@@ -430,18 +449,9 @@ def render(
         f"unknown ({share} % unknown)"
     )
 
+    out += pk.peak_lines(demand, memory)
+    out.append(pk.cap_line(demand, cap))
     if known:
-        peaks = [mem.peak_mb for _, mem in known]
-        summed = sum(peaks)
-        if len(known) == 1:
-            out.append(
-                f"peak: {max(peaks)} MB, the largest single file (one file here, one process)"
-            )
-        else:
-            out.append(
-                f"peak: at least {max(peaks)} MB (largest single file), at most {summed} MB "
-                f"(the sum, which is not a peak: {_LIMITS})"
-            )
         seconds = sum(mem.seconds for _, mem in known)
         left_out = total - len(known)
         out.append(
@@ -459,20 +469,11 @@ def render(
             f"{_age_days(max(stamps), now)} d old, {len(known)} row(s), sample size "
             f"{sum(mem.samples for _, mem in known)}; this tree is {mp.git_commit(REPO)}"
         )
-    else:
-        # Say which half is missing, and do not call a known duration "nothing". "no memory
-        # row and no lake duration" was printed beside a 1.0 s row (harness/tests/test_scrub.py,
-        # 14 Dec): readable, and false.
-        if partial:
-            out.append(
-                f"peak unknown: no memory-lake row for any file above, and the lake has durations, "
-                f"not peaks (`make mem-map FILES='<globs>'` gives one); memory lake {memory}"
-            )
-        else:
-            out.append(
-                f"nothing known: no memory row and no lake duration for any file above "
-                f"(the memory lake is {memory})"
-            )
+    elif not demand.measured and not partial:
+        out.append(
+            "nothing known: no memory row and no lake duration for any file above "
+            f"(the memory lake is {memory})"
+        )
     if lake_note:
         out.append(f"durations: {lake_note}")
     out.append(
@@ -521,7 +522,12 @@ def record_argv(files: list[str], *, cap_mb: int, cap_s: int, extras: list[str])
 
 
 def estimate(
-    command: list[str], *, memory: Path = MEMORY, lake: Path = LAKE, root: Path = REPO
+    command: list[str],
+    *,
+    memory: Path = MEMORY,
+    lake: Path = LAKE,
+    root: Path = REPO,
+    cap: int | None = None,
 ) -> tuple[str, int, str]:
     """(what to print, exit code, why it refused) -- the whole answer, side-effect free."""
     selection = clarify(command, root)
@@ -533,7 +539,7 @@ def estimate(
     durations, lake_note = lake_history(lake)
     prices = price(selection.files, history, durations)
     prices += [Price(name, None, None, absent=True) for name in selection.missing]
-    text, code = render(command, selection, prices, memory=memory, lake_note=lake_note)
+    text, code = render(command, selection, prices, memory=memory, lake_note=lake_note, cap=cap)
     if not memory.is_file():
         text = (
             f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "
@@ -551,10 +557,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--memory", type=Path, default=MEMORY, help="the memory lake")
     parser.add_argument("--lake", type=Path, default=LAKE, help="the visibility lake")
     parser.add_argument("--record", action="store_true", help="measure the files, then answer")
-    parser.add_argument("--cap-mb", type=int, default=3072, help="per-file cap for --record")
+    parser.add_argument(
+        "--cap",
+        type=int,
+        default=None,
+        metavar="MB",
+        help=(
+            "the RSS cap you will run under: answers fits / would be killed. Also the per-file "
+            "cap for --record (3072 when absent). No cap given, no verdict -- and no gate either "
+            "way"
+        ),
+    )
     parser.add_argument("--cap-s", type=int, default=240, help="per-file timeout for --record")
     parser.add_argument("command", nargs="*", help="the command to price, after `--` (pytest only)")
     args = parser.parse_args(argv)
+    record_cap = args.cap if args.cap is not None else 3072
 
     if args.record:
         selection = clarify(args.command)
@@ -571,7 +588,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         code = mp.main(
             record_argv(
-                selection.files, cap_mb=args.cap_mb, cap_s=args.cap_s, extras=selection.extras
+                selection.files, cap_mb=record_cap, cap_s=args.cap_s, extras=selection.extras
             )
         )
         if code:
@@ -580,7 +597,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
 
-    text, code, reason = estimate(args.command, memory=args.memory, lake=args.lake)
+    text, code, reason = estimate(args.command, memory=args.memory, lake=args.lake, cap=args.cap)
     if reason:
         print(reason, file=sys.stderr)
         return code
