@@ -146,6 +146,7 @@ jobs:
       # also installs the frontend tree and runs svelte-check, which this job has
       # no Node for and the frontend job already does. One gate, one owner.
       - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
+        id: backend-fast
         run: |
           uv run ruff check .
           # The two excludes are the Makefile's: harness-local/ is gitignored scratch
@@ -196,6 +197,7 @@ jobs:
           SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       - name: Run slow tests (fast tests already ran inside verify-fast)
+        id: backend-slow
         run: |
           ci_slow_rc=0
           uv run python harness/bin/observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow || ci_slow_rc=$?
@@ -279,6 +281,12 @@ jobs:
       # red regardless of this step's exit code.
       - name: Test gate verdict (observed rc)
         if: always()
+        env:
+          # The measurement step's own outcome, so a skipped step can be told apart from a
+          # gate that had nothing to read. Run 49331920870: the docs-drift step failed, so the
+          # verify-fast step never ran and this gate blamed itself for the silence.
+          FAST_STEP_OUTCOME: ${{ steps.backend-fast.outcome }}
+          SLOW_STEP_OUTCOME: ${{ steps.backend-slow.outcome }}
         run: |
           # A MISSING rc is not a pass. `:-0` made a skipped, renamed or partially re-run
           # step — the case where nothing measured anything — indistinguishable from green
@@ -289,6 +297,17 @@ jobs:
             rc=$(printenv "$var" || true)
             case "$rc" in
               ''|*[!0-9]*)
+                if [ "$var" = "CI_BACKEND_FAST_RC" ]; then
+                  outcome="$FAST_STEP_OUTCOME"
+                  step="verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)"
+                else
+                  outcome="$SLOW_STEP_OUTCOME"
+                  step="Run slow tests (fast tests already ran inside verify-fast)"
+                fi
+                if [ "$outcome" = "skipped" ]; then
+                  echo "::error title=visibility gate did not run::$var is unset because the '$step' step was skipped (a prior step failed and named the failure above); this gate did not fail, that step did."
+                  gate_rc=2; break
+                fi
                 echo "::error title=visibility gate did not run::$var is unset or non-numeric ('${rc}'), so this job cannot vouch for the backend tests. A missing measurement is not a pass."
                 gate_rc=2; break;;
             esac

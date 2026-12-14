@@ -942,3 +942,32 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     )
     assert "continue-on-error" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
+
+
+FAST_STEP = "verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)"
+SLOW_STEP = "Run slow tests (fast tests already ran inside verify-fast)"
+
+
+def test_gate_names_the_step_that_was_skipped_instead_of_blaming_itself() -> None:
+    # Run 49331920870: the docs-drift step failed, so the verify-fast step never
+    # ran, so CI_BACKEND_FAST_RC was never exported -- and the always() gate
+    # reported "the gate did not run" about a step that never had the chance. The
+    # gate must still fail (a missing measurement is not a pass), but it has to
+    # say which step was skipped and that a prior step is the failure, not it.
+    section = _verify_job("backend")
+    gate = _step_block(section, "Test gate verdict (observed rc)")
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    # Both measurement steps are addressable, and the gate reads their outcomes.
+    fast = _step_block(section, FAST_STEP)
+    slow = _step_block(section, SLOW_STEP)
+    assert "id: backend-fast" in fast
+    assert "id: backend-slow" in slow
+    assert "steps.backend-fast.outcome" in gate
+    assert "steps.backend-slow.outcome" in gate
+    # The skipped case names the step and points at the prior failure.
+    assert "skipped" in executable
+    assert "a prior step failed" in executable
+    assert "'$FAST_STEP_NAME'" in executable or "verify-fast, Python half" in executable
+    # Strictness kept: a missing rc that is *not* a skip still fails the gate.
+    assert "is unset or non-numeric" in executable
+    assert 'exit "$gate_rc"' in executable
