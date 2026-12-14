@@ -258,6 +258,15 @@ standing, and one that touches a module refuses that module and nothing else. A 
 measured the *recorded* content in `run_blobs` instead of any commit's; a dirty row that recorded none predates
 the table, so it proves nothing and the block says so.
 
+The blob set is **printed on every run's own line**, e.g. `20261214T213344-055ccf9c4c green 231895ms blobs: 4
+recorded`, in four distinct forms because they are four different facts: `blobs: N recorded`; `blobs: 0
+recorded (clean tree)` (the set is legitimately empty: nothing differed from HEAD); `blobs: none (N paths
+differ, over the cap of 5 000)`; and `blobs: unknown` (git could not answer; never `0`, because a failed probe
+is not a clean tree). Over the cap the set is recorded as *not recorded*, never as the pairs that fitted: the
+reader falls back to the run's sha for a path the overlay omits, so a truncated overlay would prove a path the
+run had edited. The empty set was invisible for 116 runs before this line existed — every run since the probe
+landed was clean, and nothing on screen said so.
+
 It runs no suite: it runs the two cheap gates (`static_delta` and `check_sizes --changed`, about five
 seconds) and the ownership pass (0.08 s for seven modules; 2 s for this branch's 220), reads what the
 lake already recorded at this sha, and decides. **A change with zero modules is answered, not
@@ -724,7 +733,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `test_coverage` | one test's executed line ranges for one source file (`TDT_COVERAGE_NIGHTLY=1`) | `scripts/mutation_probe.py` selection (which test file ran the mutated line), `reach` |
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
-| `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted) | `make verdict`'s content join (ADR-0192) |
+| `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
 | `selection_runs` | one shadow selector decision: selected nodeids + reasons + escapes | `reach`, selector backtests |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
