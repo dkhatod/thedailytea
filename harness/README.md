@@ -162,6 +162,17 @@ For documentation alone, `make verify-docs BASE=origin/main` adds `scrub`
 and harness tests. Omit `BASE` only for uncommitted changes. Scrub is a
 heuristic for current files, not a privacy audit of Git history.
 
+### The seam no linter can see
+
+`harness/tests/test_seam_paths.py` is the gate on the harness→product edge that ADR 0189 decision 2
+promised and no linter could check — a blind review found the library loading `scripts/static_delta.py`
+by filesystem path at import time (an edge with **no import statement**, so `ruff`, `pyrefly` and
+`import-linter` all passed it) and reaching the product app only through `route_map`, so the test reads
+the library's own syntax and names the file and line; and the same edge becomes an `import-linter`
+contract the day `tdt_test_visibility` leaves `bin/`, because `root_packages` can only model a package
+the tool can import, and installing it while it sits in `bin/` would put every module beside it on
+every dev process's `sys.path`.
+
 ## Checking a product decision
 
 Follow [the topic map](../docs/README.md#start-by-task) to the current
