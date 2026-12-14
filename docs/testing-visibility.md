@@ -37,6 +37,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | A killed run: what finished, what to run next | `$OBS resume [<run-id>|current]` — files per bucket, then a command for the rest; `scripts/verify_shard.py --cap 900 FILES…` runs a shard so this exists |
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
+| Did my compose change a page? | `uv run python scripts/page_hashes.py --check` — the canonical plan of three cheap nights, hashed per `(day, frame, style)` (baseline: `backend/tests/page_hashes.json`); red names the day and the first path that moved, exit 2 when there is no baseline |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
