@@ -344,6 +344,21 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
                 )
 
     started = dt.datetime.now().isoformat(timespec="seconds")
+    mine = next(
+        (c for c in claims if c["lane"] == lane and not stale_reason(c, ttl)), None
+    )
+    if mine is not None:
+        # A second claim in the same lane widens it; it does not replace it. Replacing
+        # silently dropped the first file, so a manager editing three files held only the
+        # last one -- the exact loss this ledger exists to prevent.
+        merged = list(mine["paths"]) + [path for path in paths if path not in mine["paths"]]
+        if len(merged) > MAX_PATHS:
+            return fail(
+                f"{lane} already claims {len(mine['paths'])} path(s); adding {len(paths)} "
+                f"would pass the {MAX_PATHS}-path limit: release first, or split the job"
+            )
+        paths = merged
+        started = mine["started"]
     record = {
         "lane": lane,
         "paths": paths,
@@ -358,7 +373,10 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     temporary.write_text(json.dumps(record, indent=1) + "\n")
     os.replace(temporary, target)
 
-    print(f"claimed {len(paths)} path(s) as {lane} since {clock(started)}: {' '.join(paths)}")
+    print(
+        f"{'widened to' if mine is not None else 'claimed'} {len(paths)} path(s) as {lane} "
+        f"since {clock(started)}: {' '.join(paths)}"
+    )
     print("release with: make lanes ARGS=--release")
     return 0
 

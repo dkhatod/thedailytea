@@ -153,6 +153,26 @@ def test_a_claim_records_the_lane_the_paths_and_the_session(
     dt.datetime.fromisoformat(record["started"])  # a stranger can read when it started
 
 
+def test_a_second_claim_in_the_same_lane_widens_it_instead_of_replacing_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect this test exists for: a manager claiming three files in sequence held only the
+    last one. The ledger's whole job is to prevent a silent loss, so a silent overwrite of an
+    earlier path in the same lane is the same failure it was built against."""
+    root = repo(tmp_path, monkeypatch)
+
+    assert run(capsys, "--claim", X, "--lane", "lane-a")[0] == 0
+    code, out, _ = run(capsys, "--claim", Y, "--lane", "lane-a")
+
+    assert code == 0
+    assert "widened to 2 path(s) as lane-a" in out
+    record = json.loads((ledger(root) / "lane-a.json").read_text())
+    assert record["paths"] == [X, Y], "the first path survived the second claim"
+    # Re-claiming a path already held is not an error and does not duplicate it.
+    assert run(capsys, "--claim", X, "--lane", "lane-a")[0] == 0
+    assert json.loads((ledger(root) / "lane-a.json").read_text())["paths"] == [X, Y]
+
+
 def test_the_ledger_follows_the_common_dir_so_every_worktree_shares_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
