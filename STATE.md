@@ -30,7 +30,7 @@ the **landing pack** is the deliverable.
     883 px at BOTH a4(646) and phone(330) · 17 ruled parts {1,2} px · 16 rows
     NOTE: stacked:false at 330 px — the phone measure does NOT reflow (pack TRAP T1)
 
-## The author's stopped `verify-fast` — recovered (pack TRAP T10)
+## The author's stopped `verify-fast` — recovered (pack TRAP T9)
 
 Its log survived at `/tmp/pi-bg/j319-1797273911748.log`:
 
