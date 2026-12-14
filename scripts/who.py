@@ -44,6 +44,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import concepts  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 LAKE = Path(".cache") / "tdt-visibility" / "visibility.duckdb"
@@ -406,13 +407,10 @@ def lake_lines(measured: Lake, asserters: list[str], carriers: set[str]) -> list
         )
     else:
         # The lake records a Vitest node's path without the `frontend/` prefix
-        # (`src/lib/paper/sources.test.ts`), so an exact join misses every frontend test. Match the
-        # path or its tail, and say which files that found rather than assuming the two agree.
-        seen = [
-            path
-            for path in asserters
-            if path in measured.tested or any(path.endswith("/" + one) for one in measured.tested)
-        ]
+        # (`src/lib/paper/sources.test.ts`), so an exact join misses every frontend test. The rule
+        # lives in `verdict_sources.executed` because the evidence gate joins the same two lists;
+        # two spellings of one join is how a gate and a map start disagreeing about what ran.
+        seen = [path for path in asserters if verdict_sources.executed(path, measured.tested)]
         out.append(
             f"  ran       {len(seen)} of {len(asserters)} asserter file(s) have a row in this "
             f"lake's {measured.rows.get('runs', 0)} observed run(s); "

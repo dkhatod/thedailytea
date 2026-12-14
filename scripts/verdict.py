@@ -28,7 +28,7 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -38,8 +38,11 @@ import quarantine  # pyrefly: ignore[missing-import] - a sibling script
 import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 from harness.core import proc  # pyrefly: ignore[missing-import] - the one proc primitive
 from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling script
+    NO_EVIDENCE_REMEDY,
     Basis,
+    Escalated,
     Found,
+    Gap,
     Missing,
     Ran,
     Red,
@@ -52,10 +55,13 @@ from verdict_sources import (  # pyrefly: ignore[missing-import] - a sibling scr
     LAKE_COMMAND,
     SIZES_COMMAND,
     STATIC_COMMAND,
+    EscalationError,
     LakeRead,
     SizesRead,
     StaticRead,
     TallyRead,
+    executed,
+    read_escalations,
     read_lake,
     read_sizes,
     read_static,
@@ -64,6 +70,9 @@ from verdict_sources import (  # pyrefly: ignore[missing-import] - a sibling scr
 
 #: The exit contract. UNKNOWN is 2, the observer's own "no evidence" code, never zero.
 EXITS = {"SAFE": 0, "NOT SAFE": 1, "UNKNOWN": 2}
+#: A usage error gets its own code: `make` returns 2 for any failed recipe, so a mistyped flag
+#: that exited 2 would be indistinguishable from "this gate could not measure".
+USAGE = 3
 
 #: What every gate command inherits. TMPDIR is resolved on purpose: `static_delta` checks
 #: its base ref out under `tempfile.mkdtemp()`, and on this host that name is `/var/.../T/x`
@@ -206,7 +215,8 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
         ),
     ]
     missing: list[Missing] = []
-    tally = _lake_evidence(head, base_full, files, needed, ran, missing)
+    escalated = _escalations(changed, missing)
+    tally, gaps = _lake_evidence(head, base_full, files, changed, needed, ran, missing)
     introduced = _merge(
         stats.introduced,
         sized.introduced,
@@ -262,6 +272,8 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
         unattributed=tally.unattributed,
         outside_scope=sized.outside,
         debt=tuple(debt),
+        gaps=gaps,
+        escalated=escalated,
         branch=_branch(),
         changed=changed,
         memory=memory_rows(head),
@@ -374,26 +386,58 @@ def _sizes_detail(read: SizesRead, changed: int) -> str:
     return ", ".join(parts)
 
 
+def needs_base(tally: TallyRead) -> bool:
+    """Whether a base run is required to answer: only a red has anything to attribute.
+
+    A tree with no red at HEAD has introduced nothing, and that is provable without a base.
+    Demanding one anyway made every first use UNKNOWN until the nightly lake caught up.
+    """
+    return bool(tally.unattributed)
+
+
+def gaps_for(owners: Mapping[str, Sequence[str]], covered: Iterable[str]) -> tuple[Gap, ...]:
+    """The modules this change touched that no executed test reaches, per module, never averaged.
+
+    Two shapes and both are named: `owners` empty (nothing could run -- a test must be written)
+    and owners present with none executed (a test must be run). The second is the lane's usual
+    state after it edits a module and runs only its neighbours.
+    """
+    ran = set(covered)
+    return tuple(
+        Gap(module, tuple(found), tuple(one for one in found if executed(one, ran)))
+        for module, found in sorted(owners.items())
+        if not set(found) & ran
+    )
+
+
 def _lake_evidence(
     head: str,
     base_full: str,
     files: Sequence[str],
+    changed: Sequence[str],
     needed: Sequence[str],
     ran: list[Ran],
     missing: list[Missing],
-) -> TallyRead:
+) -> tuple[TallyRead, tuple[Gap, ...]]:
     """The suite, from the runs the lake recorded -- never from running it again here."""
-    run_it = "make verify-fast  (or: make test-visible)"
-    read = _read_or_say(head, base_full, files, run_it, missing)
+    run_it = f"{NO_EVIDENCE_REMEDY}  (or: make verify-fast)"
+    owners = verify_tally.owners_of(
+        [path for path in changed if path.endswith(".py") and not is_test_file(path)], files
+    )
+    shas = qualifying_shas(head, changed, clean=lambda sha, paths: diff_clean(sha, head, paths))
+    read = _read_or_say(shas, base_full, files, run_it, missing)
     if read is None:
-        return TallyRead()
+        # No lake to read is not "no tests ran": the gap list would be a guess, so it stays empty
+        # and the Missing line above carries the whole answer.
+        return TallyRead(), ()
     tally = read_tally(read.here, read.there if read.has_base else None, command=LAKE_COMMAND)
+    gaps = gaps_for(owners, read.covered_files)
     if not read.suite_runs:
-        why = f"no verify-fast run in the lake at {head[:8]}"
+        why = f"no run in the lake at {head[:8]} that executed a test file of the fast gate"
         if read.other:
             why += f" (only {', '.join(sorted(set(read.other)))})"
         missing.append(Missing("verify-fast", run_it, why))
-        return tally
+        return tally, gaps
     reaching = len(set(read.covered_files) & set(needed))
     dirty = f", {len(read.dirty)} dirty" if read.dirty else ""
     ran.append(
@@ -401,13 +445,15 @@ def _lake_evidence(
             "verify-fast",
             LAKE_COMMAND,
             1 if tally.introduced else 0,
-            f"{len(read.suite_runs)} run(s) at {head[:8]}, {reaching}/{len(needed)} test file(s)"
-            f" that reach this change, {read.covered}/{len(files)} of the fast gate{dirty}",
+            f"{len(read.suite_runs)} run(s) over {len(shas)} qualifying sha(s),"
+            f" {reaching}/{len(needed)} test file(s) that reach this change,"
+            f" {read.covered}/{len(files)} of the fast gate, {len(gaps)} module(s) uncovered"
+            f"{dirty}",
             covered=reaching,
             expected=len(needed),
         )
     )
-    if not read.has_base:
+    if needs_base(tally):
         missing.append(
             Missing(
                 "verify-fast@base",
@@ -415,11 +461,55 @@ def _lake_evidence(
                 f"no run in the lake at base {base_full[:8]} to attribute the reds",
             )
         )
-    return tally
+    return tally, gaps
+
+
+def qualifying_shas(
+    head: str, changed: Sequence[str], *, clean: Callable[[str, Sequence[str]], bool]
+) -> tuple[str, ...]:
+    """The shas whose runs measured this change: HEAD, plus any that differ only outside it.
+
+    A run's sha is the commit its tree held, so a doc-only commit after a full cut makes that
+    cut "stale" under an exact-sha rule -- and a gate whose evidence a doc edit can erase is a
+    gate people route around. `clean` is injected because it is `git diff`, and a test that
+    spawns git to test a rule is testing git.
+    """
+    candidates = [head, *recent_shas(head)]
+    return tuple(sorted({sha for sha in candidates if sha == head or clean(sha, changed)}))
+
+
+def recent_shas(head: str, *, limit: int = 8) -> tuple[str, ...]:
+    """The shas of the newest runs the lake recorded, newest first: the candidates above.
+
+    Bounded because every candidate costs one `git diff`: a lake holding a thousand runs must not
+    turn a seconds-long gate into a minutes-long one. Newest first, because the run a lane just
+    made is the one whose evidence it is asking about.
+    """
+    with contextlib.suppress(Exception):
+        conn = open_lake()
+        try:
+            rows = conn.execute(  # type: ignore[attr-defined]
+                "SELECT g.sha FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
+                " WHERE g.sha <> ? GROUP BY g.sha ORDER BY max(r.started_at) DESC LIMIT ?",
+                [head, limit],
+            ).fetchall()
+        finally:
+            with contextlib.suppress(Exception):
+                conn.close()  # type: ignore[attr-defined]
+        return tuple(str(row[0]) for row in rows)
+    return ()
+
+
+def diff_clean(sha: str, head: str, paths: Sequence[str]) -> bool:
+    """Whether `sha` differs from HEAD only outside `paths` -- git's answer, not ours."""
+    if not paths:
+        return True
+    done = proc.run(["git", "diff", "--quiet", sha, head, "--", *paths], cwd=repo_root())
+    return done.code == 0
 
 
 def _read_or_say(
-    head: str, base_full: str, files: Sequence[str], run_it: str, missing: list[Missing]
+    shas: Sequence[str], base_full: str, files: Sequence[str], run_it: str, missing: list[Missing]
 ) -> LakeRead | None:
     """The lake, or a Missing that says which failure stopped it -- never an empty pass."""
     try:
@@ -428,13 +518,31 @@ def _read_or_say(
         missing.append(Missing("verify-fast", run_it, f"the lake could not be read: {exc}"))
         return None
     try:
-        return read_lake(conn, head, base_full, files=files)
+        return read_lake(conn, shas, base_full, files=files)
     except Exception as exc:
         missing.append(Missing("verify-fast", run_it, f"the lake query failed: {exc}"))
         return None
     finally:
         with contextlib.suppress(Exception):
             conn.close()  # type: ignore[attr-defined]
+
+
+def _escalations(changed: Sequence[str], missing: list[Missing]) -> tuple[Escalated, ...]:
+    """The changed paths the declared list says this gate cannot judge.
+
+    `scripts/escalation_paths.json` is a review artefact beside the size budgets: a path on it
+    means the evidence question has no answer, and the honest reply is "run verify-fast". A list
+    that cannot be read is not "nothing escalates", so it becomes a Missing and the answer is
+    UNKNOWN -- a gate that cannot name its own blind spot reads as green.
+    """
+    document = repo_root() / "scripts" / "escalation_paths.json"
+    try:
+        return read_escalations(document, changed)
+    except EscalationError as reason:
+        missing.append(
+            Missing("escalation", document.name, f"the declared list cannot be read: {reason}")
+        )
+        return ()
 
 
 def _sabotage(timeout: float) -> Ran:
@@ -469,9 +577,22 @@ def sabotage_summary(text: str) -> str:
     return lines[-1][:200] if lines else "no output"
 
 
+class Usage(argparse.ArgumentParser):
+    """argparse, but a mistyped flag exits 3: a code of its own, never 2.
+
+    The tool answers in 0/1/2, and `make` collapses any failed recipe to 2, so a usage error
+    sharing 2 with "unmeasurable" is the one confusion a caller cannot undo after the fact.
+    """
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(USAGE)
+
+
 def main(argv: Sequence[str]) -> int:
-    """Print the block, then exit 0 SAFE / 1 NOT SAFE / 2 UNKNOWN."""
-    parser = argparse.ArgumentParser(
+    """Print the block, then exit 0 SAFE / 1 NOT SAFE / 2 UNKNOWN, or 3 for a usage error."""
+    parser = Usage(
         prog="scripts/verdict.py",
         description="One block that answers: should I merge this change?",
     )

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,17 +24,18 @@ sys.path.insert(0, str(SCRIPTS))
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import check_sizes_delta  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 CEILING = 700  # backend/tests/*.py in check_sizes.SCOPES
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
+    """A fixture's own git call: loud on failure, because a broken fixture measures nothing."""
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
         cwd=repo,
-        check=True,
-        capture_output=True,
     )
+    assert done.ok, f"git {' '.join(args)} failed: {done.output}"
 
 
 def write(repo: Path, rel: str, count: int) -> None:

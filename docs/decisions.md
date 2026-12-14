@@ -121,6 +121,17 @@ composition cheaper silently shrinks an unrelated search. [ADR 0121](adr/0121-th
 says choices are data and procedures are code; a budget derived from work done is the same mistake in
 the other direction. Budgets are configured, measured and reported — never inferred from what happened.
 
+**Confirmed — the merge bar is evidence about this change, not a green suite (owner's ruling,
+14 December 2026).** `make verdict` is the merge gate: for every module a change touches, an owner
+test executed at this sha must appear in the lake, and no failing nodeid may be absent from the
+base's recorded results. `scripts/escalation_paths.json` declares the five families (migrations,
+auth, concurrency, the composition core, the lake) whose change means the gate cannot answer and
+`make verify-fast` must. `verify-fast` is demoted from merge prerequisite to advisory. What does
+**not** change: `verify.yml` still runs the observed backend cut on every push, the nightly job runs
+`backend/tests`, and the weekly soak runs `make verify-full` — *advisory is about blocking a merge,
+not about running*. Nothing is deleted; the debloat of superseded docs is its own pass.
+[docs/testing-visibility.md](testing-visibility.md) §2b owns the clauses and the exit codes.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

@@ -79,6 +79,39 @@ class Found:
 
 
 @dataclass(frozen=True)
+class Escalated:
+    """A changed path the declared list says this gate cannot judge, and who judges instead.
+
+    The list is a review artefact (`scripts/escalation_paths.json`), not a heuristic: a path
+    landing on it means the evidence question has no answer here, so the honest reply is the
+    name of the gate that does have one. `reason` is the file's own sentence, never ours.
+    """
+
+    path: str
+    family: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class Gap:
+    """One module this change touched, and the executed evidence it has (none, or some).
+
+    `owners` empty is a different failure from `owners` present and none executed: nothing
+    *could* run, against nothing *did* run. The first needs a test written, the second needs
+    one run, and the remedy line says which — a gap whose remedy is unnamed is a wall.
+    """
+
+    module: str
+    owners: tuple[str, ...] = ()
+    executed: tuple[str, ...] = ()
+
+    def detail(self) -> str:
+        if not self.owners:
+            return "no test names it"
+        return f"{len(self.executed)} of {len(self.owners)} owner test(s) executed"
+
+
+@dataclass(frozen=True)
 class Basis:
     """Everything the verdict is allowed to know: facts, each with its provenance."""
 
@@ -93,11 +126,18 @@ class Basis:
     unattributed: tuple[Red, ...]
     outside_scope: tuple[Found, ...]
     debt: tuple[Found, ...]
+    gaps: tuple[Gap, ...] = ()
+    escalated: tuple[Escalated, ...] = ()
     branch: str = ""
     changed: tuple[str, ...] = ()
     memory: tuple[Found, ...] = ()
     unmeasured: tuple[Found, ...] = ()
     optional: tuple[Ran, ...] = ()
+
+
+#: The one command that produces the evidence a gap asks for. It is the observed cut, so the
+#: run it makes is a lake row at this sha -- the gate's own input, produced by the gate's own tool.
+NO_EVIDENCE_REMEDY = "make test-visible"
 
 
 @dataclass(frozen=True)
@@ -116,13 +156,24 @@ class Verdict:
 def decide(basis: Basis) -> Verdict:
     """The answer, from the facts alone: a red first, then every way of not knowing.
 
-    The order is the contract. An introduced failure is the answer even when other gates
-    are silent -- a red is a red -- and every path below it is UNKNOWN, never SAFE: a gate
-    that produced no evidence, or evidence that measures nothing, cannot be counted as a
-    pass just because nothing in it failed.
+    The order is the contract, and each step is a measured fact, never a judgement:
 
-    A blind scope outranks partial coverage: no run, however complete, could have measured
-    a file that sits outside every scope root, so that gap is the one worth naming first.
+    1. an introduced failure -- a red is an answer, so it outranks even escalation;
+    2. a red nobody can attribute (no run at base): the one case a base run is needed for;
+    3. a gate that ran vacuous ("nothing changed, so nothing was checked");
+    4. a changed file outside every scope: no run, however complete, could measure it;
+    5. **escalated**: the declared list says this gate cannot answer, so it names the gate
+       that can (`run verify-fast`) instead of pretending coverage is enough;
+    6. **gaps**: a module this change touched whose owner tests did not execute -- the worst
+       shape being a module no test names at all;
+    7. a gate that exited non-zero for a reason no reader could name;
+    8. a required gate with no evidence at all.
+
+    Everything below 1 is UNKNOWN or a named gap, never SAFE: evidence that measures nothing
+    cannot be counted as a pass just because nothing in it failed. The suite-wide coverage
+    fraction (`Ran.covered/expected`) is *reported*, not decided on: the bar is the modules
+    this change touched, because demanding the whole suite is what blocked six lanes on
+    somebody else's reds (14 Dec).
     """
     head = basis.head_sha[:8]
     if basis.introduced:
@@ -147,13 +198,15 @@ def decide(basis: Basis) -> Verdict:
             f"{len(basis.outside_scope)} changed file(s) outside every scope, so unmeasured:"
             f" {first.one}",
         )
-    for one in basis.ran:
-        if one.covered is not None and one.expected and one.covered < one.expected:
-            return Verdict(
-                "UNKNOWN",
-                f"{one.gate} covered {one.covered}/{one.expected} test file(s) at {head},"
-                " so the rest of the suite was not measured",
-            )
+    if basis.escalated:
+        first = sorted(basis.escalated, key=lambda one: (one.path, one.family))[0]
+        return Verdict("UNKNOWN", f"escalated: {first.path} — run verify-fast")
+    if basis.gaps:
+        first = sorted(basis.gaps, key=lambda gap: gap.module)[0]
+        rest = f" (+{len(basis.gaps) - 1} more)" if len(basis.gaps) > 1 else ""
+        return Verdict(
+            "NOT SAFE", f"no executed evidence for {first.module}: {first.detail()}{rest}"
+        )
     for one in basis.ran:
         if one.code and not one.explained:
             return Verdict(
@@ -251,6 +304,31 @@ def render(said: Verdict, basis: Basis) -> str:
         for miss in basis.missing:
             out.append(f"  {miss.gate:<16} {miss.why}")
             out.append(f"      would come from  {miss.command}")
+
+    if basis.gaps:
+        # One line per module, because a lane acts on a module. The remedy is printed beside the
+        # finding: the same tool produces the row this gate reads, so the gap is one command away.
+        out += [
+            "",
+            f"NO EVIDENCE FOR ({len(basis.gaps)} module(s) this change touched, one command each)",
+        ]
+        for gap in sorted(basis.gaps, key=lambda one: one.module)[:MAX_SHOWN]:
+            out.append(f"  {gap.module}  {gap.detail()}  ->  {NO_EVIDENCE_REMEDY}")
+        out += (
+            [
+                f"  … and {len(basis.gaps) - MAX_SHOWN} more module(s); {NO_EVIDENCE_REMEDY}"
+                " measures every one of them"
+            ]
+            if len(basis.gaps) > MAX_SHOWN
+            else []
+        )
+
+    if basis.escalated:
+        out += ["", "ESCALATED BY THE DECLARED LIST (this gate cannot answer here)"]
+        for one in sorted(basis.escalated, key=lambda one: (one.family, one.path)):
+            out.append(f"  {one.path}  [{one.family}]  ->  make verify-fast")
+            if one.reason:
+                out.append(f"      why: {one.reason}")
 
     unmeasured = not_run(basis)
     out += [

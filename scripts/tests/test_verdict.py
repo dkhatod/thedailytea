@@ -14,11 +14,14 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_sources as sources  # noqa: E402  # pyrefly: ignore[missing-import]
 from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Basis,
     Found,
@@ -108,27 +111,44 @@ def test_a_gate_that_ran_vacuous_is_unknown_not_safe() -> None:
     assert "check-sizes" in said.reason
 
 
-def test_a_partial_suite_run_is_unknown_not_safe() -> None:
-    """A run that covered 12 of 213 test files measured 6% of the suite, not the suite."""
-    said = answer.decide(
+def test_a_partial_run_is_judged_by_the_files_that_reach_the_change() -> None:
+    """The merge bar moved: a partial run is measured against *this change*, not the suite.
+
+    Two cases, and both are asserted, because the demoted rule is the one worth keeping: a run
+    that covered 12 of 213 files but every file that reaches this change is evidence; the same
+    run that covered 5 of the 7 files that reach it is **not** evidence for the other two, and
+    the reason names them. The suite-wide fraction alone still buys nothing.
+    """
+    partial = Ran(
+        "verify-fast",
+        TESTS,
+        0,
+        "a --changed selection, not the suite",
+        covered=12,
+        expected=SUITE,
+    )
+    with_gaps = answer.decide(
         a_basis(
-            ran=(
-                Ran("verify-static", STATIC, 0, "0 introduced"),
-                Ran("check-sizes", SIZES, 0, "1 changed file checked"),
-                Ran(
-                    "verify-fast",
-                    TESTS,
-                    0,
-                    "a --changed selection, not the suite",
-                    covered=12,
-                    expected=SUITE,
-                ),
-            )
+            ran=(Ran("verify-static", STATIC, 0, "0 introduced"), partial),
+            gaps=(answer.Gap("backend/app/services/layouts.py", ("a.py", "b.py"), ()),),
         )
     )
 
-    assert said.state == "UNKNOWN"
-    assert "12/213" in said.reason or "partial" in said.reason
+    assert with_gaps.state == "NOT SAFE", with_gaps.reason
+    assert "backend/app/services/layouts.py" in with_gaps.reason
+    assert "0 of 2" in with_gaps.reason
+
+    complete = answer.decide(
+        a_basis(
+            ran=(Ran("verify-static", STATIC, 0, "0 introduced"), partial),
+            gaps=(),
+        )
+    )
+
+    assert complete.state == "SAFE", (
+        "a partial run that executed every test reaching this change is this change's evidence;"
+        f" the suite's own completeness is nightly's question: {complete.reason}"
+    )
 
 
 def test_a_changed_file_outside_every_scope_is_unknown_not_safe() -> None:
@@ -414,4 +434,113 @@ def test_the_last_sabotage_line_is_used_when_there_is_no_summary() -> None:
     """A tool killed mid-run has no summary: the last word it printed is still the evidence."""
     assert verdict.sabotage_summary("starting\nkilled at the 300 s budget\n") == (
         "killed at the 300 s budget"
+    )
+
+
+# --- the evidence clause: every module this change touches, named, with a remedy ---------
+#
+# "Is there executed evidence for every module this change touches, and did this change introduce
+# a failure?" These are the rules that make the first half of that sentence answerable, and the
+# remedy they print is the difference between a gate and a wall.
+
+
+def test_a_module_whose_owner_tests_did_not_run_is_not_safe_and_names_the_remedy() -> None:
+    """Real shape: 8 owner test files reach this change, 2 executed. The other 6 are named."""
+    said = answer.decide(
+        a_basis(
+            gaps=(
+                answer.Gap(
+                    "backend/app/services/layouts.py",
+                    ("backend/tests/test_layouts.py", "backend/tests/test_editions.py"),
+                    ("backend/tests/test_layouts.py",),
+                ),
+            )
+        )
+    )
+
+    assert said.state == "NOT SAFE", said.reason
+    assert "backend/app/services/layouts.py" in said.reason
+    assert "1 of 2" in said.reason, "the count of executed owner tests is the evidence"
+    shown = answer.render(said, a_basis(gaps=(answer.Gap("m.py", ("a.py",), ()),)))
+    assert "NO EVIDENCE FOR" in shown, "the line a lane acts on must be in the output"
+    assert "m.py  0 of 1 owner test(s) executed  ->  make test-visible" in shown
+
+
+def test_a_module_no_test_names_is_a_gap_not_a_pass() -> None:
+    """A module with zero owner tests has nothing that *could* execute: the worst shape."""
+    said = answer.decide(a_basis(gaps=(answer.Gap("backend/app/fetch/new_source.py", (), ()),)))
+
+    assert said.state == "NOT SAFE", said.reason
+    assert "backend/app/fetch/new_source.py" in said.reason
+    assert "no test names it" in said.reason
+
+
+def test_an_escalated_path_is_unknown_and_names_verify_fast() -> None:
+    """Escalation is the absence of an answer, not a failure: it says who answers instead."""
+    said = answer.decide(
+        a_basis(escalated=(answer.Escalated("backend/app/worker.py", "concurrency", "a race"),))
+    )
+
+    assert said.state == "UNKNOWN", said.reason
+    assert said.reason == "escalated: backend/app/worker.py — run verify-fast"
+
+
+def test_an_introduced_red_outranks_an_escalation() -> None:
+    """A red is an answer; escalation is the absence of one: the answer wins."""
+    said = answer.decide(
+        a_basis(
+            introduced=(Red("backend/tests/test_x.py::test_it", "verify-static"),),
+            escalated=(answer.Escalated("backend/app/worker.py", "concurrency", "a race"),),
+        )
+    )
+
+    assert said.state == "NOT SAFE", said.reason
+
+
+def test_a_base_run_is_only_needed_to_attribute_a_red() -> None:
+    """A tree with no red at HEAD has introduced nothing: demanding a base run would be noise."""
+    assert verdict.needs_base(sources.TallyRead()) is False
+    red = Red("backend/tests/test_x.py::test_it", "new test red")
+    assert verdict.needs_base(sources.TallyRead(unattributed=(red,))) is True
+
+
+def test_a_usage_error_exits_three_so_it_cannot_be_read_as_unmeasurable() -> None:
+    """`make` returns 2 for any failed recipe, so usage needs a code of its own."""
+    with pytest.raises(SystemExit) as caught:
+        verdict.main(["--no-such-flag"])
+
+    assert caught.value.code == 3
+
+
+def test_the_escalation_file_declares_five_families_whose_paths_still_exist() -> None:
+    """A renamed directory would silently stop escalating: the list is checked against the tree."""
+    document = json.loads((SCRIPTS / "escalation_paths.json").read_text(encoding="utf-8"))
+
+    assert "cannot answer" in document["_about"], "the file says what escalation means"
+    families = document["families"]
+    assert [one["name"] for one in families] == [
+        "migrations",
+        "auth",
+        "concurrency",
+        "composition-core",
+        "lake",
+    ], "five declared families, no sixth invented at review time"
+    missing = [
+        path
+        for one in families
+        for path in one["paths"]
+        if not (SCRIPTS.parent / path.rstrip("/")).exists()
+    ]
+    assert not missing, f"escalation paths that no longer exist: {missing}"
+    assert all(one["reason"].strip() for one in families), "each family says why, in the file"
+
+
+def test_the_catalogue_carries_the_verdict_decision_and_all_four_exit_codes() -> None:
+    """A gate a lane is told to run must be one `make explain` knows, code by code."""
+    entry = next((gate for gate in verdict.explain_gates.GATES if gate.id == "verdict"), None)
+
+    assert entry is not None, "the merge gate has no row in scripts/explain_gates.py"
+    assert entry.decision == "merge, or name the evidence that is missing"
+    assert {code for code, _why in entry.exits} == {"0", "1", "2", "3"}, (
+        "usage must not be readable as unmeasurable"
     )

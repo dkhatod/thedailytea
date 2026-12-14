@@ -189,3 +189,87 @@ def test_a_timed_out_test_is_reported_in_its_own_column(tmp_path: Path) -> None:
     assert (passed, failed) == (0.0, 1.0), "the alarm is not a failed test"
     assert [one.split(":", 1)[0] for one in causes] == ["test_real"]
     assert [one.split(":", 1)[0] for one in timeouts] == ["test_busy"]
+
+
+def test_owners_of_names_each_modules_own_tests_and_tests_for_is_their_union(
+    tmp_path: Path,
+) -> None:
+    """One partition, two answers: `owners_of` names the owner per module, `tests_for` unions it.
+
+    The gate needs the *per module* answer (which module has no executed test), and the tally's
+    `--changed` selection needs the union. If the two ever disagree, a change can be "covered"
+    by a file the selection never picked, so the union is asserted to be exactly the parts.
+    """
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "app").mkdir()
+    (tmp_path / "tests" / "test_orders.py").write_text(
+        "from app.orders import place\n", encoding="utf-8"
+    )
+    (tmp_path / "tests" / "test_both.py").write_text(
+        "import app.orders\nimport app.cart\n", encoding="utf-8"
+    )
+    files = ["tests/test_orders.py", "tests/test_both.py", "tests/test_cart.py"]
+    (tmp_path / "tests" / "test_cart.py").write_text("app/cart.py\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(["app/orders.py", "app/cart.py"], files, root=tmp_path)
+
+    assert list(owners) == ["app/orders.py", "app/cart.py"], "each module is its own row"
+    assert owners["app/orders.py"] == ("tests/test_both.py", "tests/test_orders.py")
+    assert owners["app/cart.py"] == ("tests/test_both.py", "tests/test_cart.py")
+    union = verify_tally.tests_for(["app/orders.py", "app/cart.py"], files, root=tmp_path)
+    assert union == sorted({one for found in owners.values() for one in found}), (
+        "tests_for must be the union of owners_of, never a second partition"
+    )
+
+
+def test_a_module_with_no_owner_test_has_an_empty_row_not_no_row(tmp_path: Path) -> None:
+    """`{}` and `{'m': ()}` are different claims: "asked" vs "no test names it at all"."""
+    (tmp_path / "test_one.py").write_text("nothing to see\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(["app/lonely.py"], ["test_one.py"], root=tmp_path)
+
+    assert owners == {"app/lonely.py": ()}
+
+
+def test_the_trees_are_the_ones_the_makefile_runs() -> None:
+    """The manifest and `make verify-fast` must name the same directories, or coverage lies.
+
+    Measured 14 Dec: `scripts/tests` (35 files) was in the Makefile's pytest line and missing
+    from `TREES`, so every `scripts/` module read as "no test names it" in the evidence gate and
+    `scripts/tests` sat in no coverage count. One list is the owner; the other is checked.
+    """
+    import re
+
+    makefile = (SCRIPTS.parent / "Makefile").read_text(encoding="utf-8")
+    exported = dict(re.findall(r"^export (\w+_TESTS) := (\S+)$", makefile, re.MULTILINE))
+    line = next(
+        one
+        for one in makefile.splitlines()
+        if one.startswith("\tuv run pytest") and "$(REEL_TESTS)" in one
+    )
+    for name, path in exported.items():
+        line = line.replace(f"$({name})", path)
+    named = set(re.findall(r"(?:backend|harness|scripts)/[\w/]*tests", line))
+
+    assert named == set(verify_tally.TREES), (
+        "verify_tally.TREES and the Makefile's pytest line disagree:"
+        f" {sorted(named)} against {sorted(verify_tally.TREES)}"
+    )
+
+
+def test_a_bare_stem_is_not_a_module_name(tmp_path: Path) -> None:
+    """`scripts/who.py` reduced to `who` matched 331 of 662 test files: a bare word owns nothing.
+
+    Measured 14 Dec in the evidence gate: every test that said "who owns this" counted as an
+    owner test of `scripts/who.py`, so one unrelated run would have read as evidence for it.
+    """
+    (tmp_path / "test_who_owns.py").write_text("who owns this fact?\n", encoding="utf-8")
+    (tmp_path / "test_names_it.py").write_text("backend/app/services/who.py\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(
+        ["backend/app/services/who.py"], ["test_who_owns.py", "test_names_it.py"], root=tmp_path
+    )
+
+    assert owners["backend/app/services/who.py"] == ("test_names_it.py",), (
+        "only a file that names the module (its dotted or slash path) owns it"
+    )

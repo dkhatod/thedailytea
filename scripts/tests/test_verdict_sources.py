@@ -10,10 +10,12 @@ red".
 from __future__ import annotations
 
 import datetime
+import json
 import sys
 from pathlib import Path
 
 import duckdb
+import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -455,3 +457,77 @@ def test_a_red_carries_the_premise_the_test_stated() -> None:
     (red,) = sources.read_tally((row,), ()).introduced
 
     assert red.detail.startswith("The one property a reader skims for")
+
+
+# --- escalation: the declared list of paths the gate refuses to judge -----------------
+#
+# "Changing one of these means the evidence gate cannot answer; run verify-fast." The list is
+# data, so the two ways it can lie are tested here: a prefix that matches too much, and a file
+# that is missing (which must raise, never escalate nothing).
+
+
+def an_escalations(tmp_path: Path, families: list[dict[str, object]]) -> Path:
+    document = tmp_path / "escalation_paths.json"
+    document.write_text(json.dumps({"_about": "declared", "families": families}), encoding="utf-8")
+    return document
+
+
+def test_an_escalation_matches_its_prefix_and_never_a_shared_stem(tmp_path: Path) -> None:
+    """`backend/app/worker.py` escalates that file, not `backend/app/worker_helpers.py`."""
+    document = an_escalations(
+        tmp_path,
+        [
+            {
+                "name": "concurrency",
+                "paths": ["backend/app/worker.py", "backend/app/jobs/"],
+                "reason": "a race is not a module's evidence",
+            }
+        ],
+    )
+
+    exact = sources.read_escalations(document, ["backend/app/worker.py", "backend/app/fetch/x.py"])
+    shared_stem = sources.read_escalations(document, ["backend/app/worker_helpers.py"])
+    directory = sources.read_escalations(document, ["backend/app/jobs/run.py"])
+
+    assert [(one.path, one.family) for one in exact] == [("backend/app/worker.py", "concurrency")]
+    assert exact[0].reason == "a race is not a module's evidence", "the file's words, not ours"
+    assert shared_stem == (), "a file entry is a path, never a prefix"
+    assert [one.path for one in directory] == ["backend/app/jobs/run.py"]
+
+
+def test_an_unreadable_escalation_list_raises_rather_than_escalating_nothing(
+    tmp_path: Path,
+) -> None:
+    """Absence of the list is not "nothing escalates": that would read as a pass."""
+    with pytest.raises(sources.EscalationError):
+        sources.read_escalations(tmp_path / "absent.json", ["backend/app/worker.py"])
+
+
+# --- the lake's own spelling of a path, shared with `make who` ------------------------
+
+
+def test_a_vitest_path_counts_as_executed_without_the_frontend_prefix() -> None:
+    """The lake stores `src/lib/paper/sources.test.ts`; the tree has `frontend/src/...`."""
+    tested = {"src/lib/paper/sources.test.ts", "backend/tests/test_probe.py"}
+
+    assert sources.executed("frontend/src/lib/paper/sources.test.ts", tested)
+    assert sources.executed("backend/tests/test_probe.py", tested)
+    assert not sources.executed("frontend/src/lib/paper/other.test.ts", tested), (
+        "a suffix rule must not match a sibling file with a different name"
+    )
+
+
+def test_the_lake_reads_a_run_at_every_qualifying_sha() -> None:
+    """A run at a sha that differs from HEAD only outside the change is still this tree."""
+    conn = a_lake(
+        [
+            ("r1", "verify-fast", "green", "aaaa", False),
+            ("r2", "verify-fast", "green", "cccc", False),
+        ]
+    )
+
+    read = sources.read_lake(conn, ("aaaa", "cccc"), "bbbb", files=("backend/tests/test_probe.py",))
+
+    assert read.covered == 1
+    assert set(read.suite_runs) == {"r1", "r2"}, "both qualifying shas are evidence"
+    assert not read.has_base

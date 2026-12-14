@@ -244,6 +244,46 @@ GATES: tuple[Gate, ...] = (
         reproduce="make verify-tally",
     ),
     Gate(
+        id="verdict",
+        kind="make",
+        decision="merge, or name the evidence that is missing",
+        proves=(
+            "every module this change touches has an executed owner test at this sha, and no"
+            " red is absent from the base: the lake's rows, never a suite run by this tool"
+        ),
+        cost="about 5 s: two cheap gates plus lake queries; it runs no tests",
+        when="before merging a change; advisory gates and nightly keep the whole suite exercised",
+        sha="a9fd2043",
+        prevents=(
+            "`make verify-fast` was the merge prerequisite, so six reds at origin/main blocked"
+            " lanes whose change was not the cause: 'is the suite green' became 'is this change"
+            " evidenced, and did it break anything'"
+        ),
+        causes=(
+            "0 of N owner test(s) executed: run `make test-visible`, which writes the lake row"
+            " this gate reads",
+            "no lake at this sha (a worktree has none): point TDT_VISIBILITY_HOME at the clone's"
+            " runs, or run the observed cut once",
+            "an escalated path (schema, auth, concurrency, composition core, the lake): the gate"
+            " cannot answer and names `make verify-fast`, which is the answer, not a failure",
+        ),
+        fix=(
+            "read the NO EVIDENCE FOR lines: each names its module and the one command that"
+            " produces the missing row; the order the block decides in is scripts/verdict_answer.py"
+        ),
+        reproduce="make verdict",
+        exits=(
+            ("0", "every touched module had an executed owner test, and no red is new"),
+            ("1", "a named gap (a module with no executed test) or a red the base did not have"),
+            (
+                "2",
+                "unmeasurable: no lake, no run at any qualifying sha, a red with no base run to"
+                " attribute it, or an escalated path - read it as no evidence, never as a pass",
+            ),
+            ("3", "usage error: a mistyped flag, which `make` would otherwise report as 2"),
+        ),
+    ),
+    Gate(
         id="check-sizes",
         kind="make",
         decision="split the module, or add a responsibility to a file already at its limit",
@@ -835,49 +875,6 @@ GATES: tuple[Gate, ...] = (
             "reads is scripts/defect_corpus.json, and an absent signal is never a zero"
         ),
         reproduce="make test-value",
-    ),
-    Gate(
-        id="verdict",
-        kind="make",
-        decision=(
-            "merge this change now, or fix the first named reason before asking anyone for "
-            "integration"
-        ),
-        proves=(
-            "every gate the verdict requires produced evidence and this change introduced no "
-            "failure; the block lists each command with its exit code"
-        ),
-        cost="about 6 s: static delta, sizes, the lake's runs at this sha, the memory rows",
-        when="the last step before asking for integration; `--slow` adds the mutation guards",
-        sha="67857273",
-        prevents=(
-            "a merge decided from a hundred facts nobody joined, and a vacuous gate counting "
-            "toward SAFE: 67857273's first run said NOT SAFE and was right"
-        ),
-        causes=(
-            "check-sizes against the merge base counts named debt the tree already carried: "
-            "`make check-sizes` alone is green",
-            "no run in the lake at this sha reads as UNKNOWN, never SAFE: run `make verify-fast` "
-            "first",
-            "a changed file outside every gate's scope makes the answer UNKNOWN, not clean",
-        ),
-        fix=(
-            "read the VERDICT line and the first named reason; each row states its command and "
-            "exit code, and the rules are scripts/verdict_answer.py"
-        ),
-        reproduce="make verdict",
-        exits=(
-            (
-                "0",
-                "SAFE TO MERGE: every required gate produced evidence and nothing was introduced",
-            ),
-            ("1", "NOT SAFE: this change introduced a failure, and the first one is named"),
-            (
-                "2",
-                "UNKNOWN: something that could have answered was not measured, so nothing may "
-                "claim safe",
-            ),
-        ),
     ),
 )
 

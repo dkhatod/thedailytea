@@ -37,7 +37,6 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -48,6 +47,12 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    # Read as a script *and* imported by a test: `harness.core` must resolve either way.
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+
 TIMEOUT = -1
 
 #: Where the commands a person reads live. `docs/archive/` is absent on purpose: an archived page
@@ -514,12 +519,10 @@ def isolated_env(root: Path) -> tuple[dict[str, str], Path]:
     # The docs' fresh-checkout story opens with `$OBS ingest`, which is a write and therefore
     # skipped. Give the children the state that line leaves behind — an empty lake *with a
     # schema* — or a dependent example reports a lake that is absent, not empty, as a failure.
-    subprocess.run(  # noqa: S603 - fixed argv built from our own root, never a shell
+    proc.run(
         [sys.executable, str(root / "harness" / "bin" / "observe"), "ingest"],
         cwd=root,
         env=env,
-        capture_output=True,
-        check=False,
         timeout=180,
     )
     return env, scratch
@@ -534,14 +537,12 @@ def run_bounded(
     except ValueError:
         return (127, "unparseable command")
     try:
-        done = subprocess.run(  # noqa: S603 - the argv list is the documented example, no shell
-            argv, cwd=root, capture_output=True, text=True, timeout=timeout, env=env, check=False
-        )
-    except subprocess.TimeoutExpired:
-        return (TIMEOUT, "")
+        done = proc.run(argv, cwd=root, env=env, timeout=timeout)
     except OSError as error:
         return (127, str(error))
-    return (done.returncode, (done.stdout or "") + (done.stderr or ""))
+    if done.timed_out:
+        return (TIMEOUT, "")
+    return (done.code, done.output)
 
 
 def _static_only(examples: list[Example], root: Path) -> list[Row]:

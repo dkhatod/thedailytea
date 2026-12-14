@@ -8,8 +8,12 @@ a real lake cannot be made to hold zero rows on demand — so that single test b
 What must not happen, in the order the brief names them:
 
 1. an empty table reads as `0` instead of `NOT MEASURED`;
-2. a fact counted in one spelling only (13 files instead of 16 for `last_success_at`);
+2. a fact counted in one spelling only (14 files instead of 17 for `last_success_at`);
 3. an edge no index holds (who *renders* a component) silently credited to its importers.
+
+Two of these counts are facts about today's tree, so a commit that adds a file naming
+`last_success_at` moves them: re-measure with `make who NAME=last_success_at` before reading a red
+here as a defect in the tool.
 """
 
 from __future__ import annotations
@@ -38,9 +42,9 @@ def text_of(*args, **kwargs) -> str:
 
 
 def test_last_success_at_is_counted_in_every_spelling_on_the_real_tree():
-    """13 files carry the snake name; the camel hop adds 3, and one of them is an asserter."""
+    """14 files carry the snake name; the camel hop adds 3, and one of them is an asserter."""
     out = text_of("last_success_at", lake=ROOT / ".cache/tdt-visibility/visibility.duckdb")
-    assert "16 file(s) name it" in out, out
+    assert "17 file(s) name it" in out, out
     # The four spellings the study found, each discovered by a different rule.
     for spelling in ("last_success_at", "lastSuccessAt", "success_at", "lastSuccessText"):
         assert spelling in out, f"{spelling} missing from the names line:\n{out}"
@@ -95,8 +99,8 @@ def test_an_empty_route_table_prints_not_measured_and_never_zero(empty_lake: Pat
     out = text_of("last_success_at", lake=empty_lake)
     assert "NOT MEASURED" in out, out
     assert "route_owners has 0 row" in out, out
-    # The grep still measured 16 files: the empty table costs one column, never the map.
-    assert "16 file(s) name it" in out
+    # The grep still measured 17 files: the empty table costs one column, never the map.
+    assert "17 file(s) name it" in out
 
 
 def test_a_missing_lake_is_unmeasured_rather_than_clean(tmp_path: Path):

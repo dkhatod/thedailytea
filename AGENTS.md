@@ -78,8 +78,14 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   code with `make verify-fast` (run the seconds-fast `make verify-static`
   before committing). For changed seams include branch commits:
   `uv run harness/bin/harness.py check --fail-on-seam --base <integration-ref>`.
-- Before code integration run `make verify-full` once on the final revision; it
-  includes fast. CI runs only Playwright smoke plus separate OpenAPI/Docker checks.
+- The merge question is `make verdict`: does every module this change touches have an
+  executed owner test at this sha, and did the change introduce a failure? It runs no
+  suite — it reads the lake (0 evidence complete, 1 a named gap or an introduced red,
+  2 unmeasurable, 3 usage). `make verify-fast` is **advisory for a change**: run it when
+  you want the suite, not as a merge prerequisite. The whole suite stays exercised by
+  nightly (`backend/tests`, nightly.yml) and the weekly soak (`make verify-full` on the
+  final revision); CI runs the observed backend cut on every push, so *advisory* is about
+  blocking a merge, never about running.
   Cite checks, counts and limits. Reproduce unrelated failures on the base
   (`make verify-static-delta` says whether a red is yours; never hand-build
   a clean worktree to find out).

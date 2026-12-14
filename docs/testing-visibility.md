@@ -214,10 +214,36 @@ A query never skips a test. Holding one is a committed decision with a deadline:
 
 ## 2b. One block that answers "should I merge this change?" (`make verdict`)
 
-`$OBS report …` answers a question about the lake; `make verdict` answers the question a lane
-actually asks, and prints the basis for its answer under it. It runs no suite: it runs the two
-cheap gates (`static_delta` and `check_sizes --changed`, about five seconds), reads what the lake
-already recorded at this sha, and decides. `make verdict ARGS="--base origin/main"` (the default),
+**The merge question is not "is the suite green".** It is: *is there executed evidence for every
+module this change touches, and did this change introduce a failure?* Six reds at `origin/main`
+blocked lanes whose change was not their cause (14 Dec); a green-suite prerequisite answers a
+question about somebody else's tree. `make verdict` is that merge gate, in four clauses, none of
+them a judgement:
+
+1. **Coverage of the change.** For every changed Python module (and Svelte/TS file where an owner
+   test exists), at least one **owner test executed at this sha** appears in the lake. "Owner test"
+   is `verify_tally.owners_of` — the import-name and file-stem mapping the tally's `--changed`
+   selection already uses, one partition, never a second. A module with **no** owner test is named
+   as a gap too: nothing could produce that evidence.
+2. **No introduced failure.** A failing nodeid is this change's only if the base's recorded results
+   do not contain it — the differential rule `static_delta` applies to lint, at test-name level.
+3. **Escalation is data.** `scripts/escalation_paths.json` (a review artefact beside
+   `scripts/size_budgets.json`) lists five families — migrations, auth, concurrency, the composition
+   core, the lake — whose change **means this gate cannot answer**: it prints
+   `escalated: <path> — run verify-fast` and exits 2 rather than pretending coverage is enough.
+4. **Missing evidence is named, never averaged.** One line per module,
+   `<module>  0 of N owner test(s) executed  ->  make test-visible`, capped at twelve with the rest
+   counted. A gate whose failure is a paragraph is a gate people route around.
+
+Exit codes: **0** evidence complete, **1** a named gap or an introduced red, **2** unmeasurable (no
+lake, no run at a qualifying sha, a red with no base run, or an escalated path), **3** usage — its
+own code, because `make` returns 2 for any failed recipe and a mistyped flag must never read as
+"could not measure". A trusted run at a sha that differs from HEAD **only outside** the changed
+paths counts: a doc-only commit invalidating an hour-old cut is how a gate earns a workaround.
+
+It runs no suite: it runs the two cheap gates (`static_delta` and `check_sizes --changed`, about five
+seconds) and the ownership pass (0.08 s for seven modules; 2 s for this branch's 220), reads what the
+lake already recorded at this sha, and decides. `make verdict ARGS="--base origin/main"` (the default),
 `ARGS=--json` for a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
 sabotage's own closing line (`16/16 guards bit (16 BITE, 1 UNCOVERED)`, 14 Dec), because a total
 with an uncovered guard is not a fully proved set.
@@ -239,8 +265,17 @@ what did not run (every catalogue gate, named with its command), what was alread
 Coverage is measured, not assumed: a run counts as suite evidence only if it executed a test file
 `verify_tally` names for the fast gate, and the bar is the test files that reach this change —
 with the suite-wide fraction printed beside it, so a green that is about 2 of 611 files says so.
-Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN. `make` itself exits 2 for any failed recipe, so a caller that
-reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py` directly.
+Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN, 3 usage. `make` itself exits 2 for any failed recipe, so a
+caller that reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py`
+directly.
+
+**`verify-fast` is advisory for a change, and nothing was deleted.** The suite is not less run: CI
+(`verify.yml`) still runs the observed backend cut on every push, the nightly job runs
+`backend/tests -m "not slow"` with coverage, and the weekly soak (`make verify-full`) runs the slow
+marks and vitest. *Advisory is about blocking a merge, not about running* — the suite is what turns
+a real assertion red (14 of the 19 replayed defects are caught by a test the fix had to write);
+this gate is what stops a merge that has no evidence at all, and what keeps somebody else's red
+from stopping yours.
 
 **`mttc` supersedes `mttr` for the speed claim.** `mttr` times a *signature* until some later run no longer carries it, so a run that never executed that test counts as resolution — a proxy for "someone fixed it". `mttc` times a *test file* from its first red to the run that **closed** it: green there with the file observed at least as widely as when it failed, or a failure recorded as pre-existing (`$OBS attribute <run-id> <file>`, INSERT-only; `test_results` is never mutated). A red nobody closed is counted in `never_attributed` and never folded into a median; until the lake holds enough runs **and** enough closed episodes — the page names both floors, which are constants in `reports_sql/attribution.py`, not knobs — the answer is `UNKNOWN — insufficient history`, never `0`. The page states both rules, and prints the run count beside every duration: wall clock moves with the machine, counts do not.
 

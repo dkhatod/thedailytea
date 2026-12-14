@@ -56,6 +56,7 @@ SCOPES = (
     ("backend/tests", ".py", 700),
     ("backend/migrations", ".py", 700),
     ("frontend/src", ".svelte", 1900),
+    ("harness", ".py", 700),
     ("harness/bin", ".py", 700),
     ("harness/core", ".py", 700),
     ("harness/tests", ".py", 700),
@@ -101,14 +102,18 @@ def tracked_files(root: Path | None = None) -> list[tuple[str, int, int]]:
     """(relative path, lines, ceiling) for every file in scope, under `root` (default ROOT)."""
     scan_root = ROOT if root is None else root
     found: list[tuple[str, int, int]] = []
+    seen: set[str] = set()
     for root_name, suffix, ceiling in SCOPES:
         base = scan_root / root_name
         if not base.exists():
             continue
         for path in base.rglob(f"*{suffix}"):
             rel = str(path.relative_to(scan_root))
-            if exempt(rel) or not path.is_file():
+            # Scope roots nest (`harness` holds `harness/bin`): a nested file is measured once,
+            # under the narrower root that listed it first, never counted twice.
+            if exempt(rel) or not path.is_file() or rel in seen:
                 continue
+            seen.add(rel)
             found.append((rel, lines(path), ceiling))
     return sorted(found)
 

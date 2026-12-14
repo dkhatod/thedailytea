@@ -1521,9 +1521,9 @@
   "plugins/youtube/youtube/__init__.py": 865,
   "scripts/check_dead_names.py": 525,
   "scripts/check_doc_citations.py": 226,
-  "scripts/check_examples.py": 593,
+  "scripts/check_examples.py": 594,
   "scripts/check_page_contract.py": 489,
-  "scripts/check_sizes.py": 353,
+  "scripts/check_sizes.py": 358,
   "scripts/concept_scan.py": 174,
   "scripts/concepts.py": 672,
   "scripts/corpus_measure.py": 269,
@@ -1617,6 +1617,6 @@
   "scripts/tests/test_sabotage.py": 250,
   "scripts/tests/test_static_delta.py": 158,
   "scripts/tests/test_tool_inventory.py": 124,
-  "scripts/tests/test_verify_tally.py": 191,
-  "scripts/verify_tally.py": 504
+  "scripts/tests/test_verify_tally.py": 275,
+  "scripts/verify_tally.py": 550
 }

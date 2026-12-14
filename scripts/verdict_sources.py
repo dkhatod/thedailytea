@@ -12,12 +12,15 @@ Nothing here runs a command. `verdict_gather` runs them; these read what came ba
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 from verdict_answer import (  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+    Escalated,
     Found,
     Red,
 )
@@ -240,6 +243,50 @@ def _split(rows: Iterable[TestRow], command: str) -> tuple[dict[str, Red], tuple
     return reds, tuple(timed)
 
 
+# --- escalation: the declared list of paths this gate refuses to judge ------------------
+
+
+class EscalationError(Exception):
+    """The declared list could not be read, so no path can be said to be safe from escalation."""
+
+
+def read_escalations(document: Path, changed: Sequence[str]) -> tuple[Escalated, ...]:
+    """Which changed paths the reviewable list says this gate cannot answer, and who answers.
+
+    A path escalates when it *is* a listed file or sits under a listed directory (a prefix
+    ending in `/`). A listed file is never a prefix: `backend/app/worker.py` must not escalate
+    `backend/app/worker_helpers.py`, because that pair is exactly how a list like this rots.
+    An unreadable list raises rather than returning nothing: no list is not "nothing escalates".
+    """
+    try:
+        document_data = json.loads(document.read_text(encoding="utf-8"))
+        families = document_data["families"]
+    except (OSError, ValueError, KeyError, TypeError) as reason:
+        raise EscalationError(f"{document}: {reason}") from None
+    found: list[Escalated] = []
+    for family in families:
+        name = str(family.get("name", ""))
+        reason = str(family.get("reason", ""))
+        for prefix in family.get("paths") or []:
+            listed = str(prefix)
+            for path in changed:
+                matched = path.startswith(listed) if listed.endswith("/") else path == listed
+                if matched:
+                    found.append(Escalated(path, name, reason))
+    return tuple(sorted(found, key=lambda one: (one.path, one.family)))
+
+
+def executed(path: str, tested: Iterable[str]) -> bool:
+    """Whether a test path has a row in the lake: the path, or its tail.
+
+    The lake records a Vitest node's path without the `frontend/` prefix
+    (`src/lib/paper/sources.test.ts`) while the tree has `frontend/src/...`, so an exact join
+    would report every frontend test as unexecuted. Match the path or its tail — the same rule
+    `make who` prints, and both call this one function so the two answers cannot drift.
+    """
+    return any(path == one or path.endswith("/" + one) for one in tested)
+
+
 # --- the lake, read as SQL over the observer's own schema ------------------------------
 
 #: Runs whose observer verdict is one of these measured something we may read. `unknown`
@@ -249,7 +296,7 @@ TRUSTED_VERDICTS = ("green", "red")
 RUN_QUERY = (
     "SELECT r.run_id, r.stage, r.verdict, g.sha, g.dirty"
     " FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
-    " WHERE g.sha IN (?, ?)"
+    " WHERE g.sha IN ({heads}) OR g.sha = ?"
 )
 COVER_QUERY = "SELECT DISTINCT run_id, file FROM test_results WHERE run_id IN ({rows})"
 #: Newest outcome per test, so a red a later run fixed is not red -- the "newest row wins"
@@ -294,12 +341,21 @@ def _ids(conn: object, run_ids: Sequence[str], sql: str) -> list[dict[str, objec
     return _rows(conn, sql.format(rows=",".join("?" * len(run_ids))), run_ids)
 
 
-def read_lake(conn: object, head_sha: str, base_sha: str, *, files: Sequence[str]) -> LakeRead:
-    """The lake's runs at this sha and the base, read by `files` -- the fast gate's list."""
+def read_lake(
+    conn: object, head_shas: Sequence[str] | str, base_sha: str, *, files: Sequence[str]
+) -> LakeRead:
+    """The lake's runs at each qualifying sha and the base, read by `files` -- the fast gate's list.
+
+    `head_shas` is a list because a trusted run at a sha that differs from HEAD only *outside*
+    this change measured this change's files too (a doc-only commit invalidates nothing). The
+    caller decides which shas qualify; this reader only says what they recorded.
+    """
+    head_set = (head_shas,) if isinstance(head_shas, str) else tuple(head_shas)
     manifest = frozenset(files)
-    runs = _rows(conn, RUN_QUERY, [head_sha, base_sha])
+    query = RUN_QUERY.format(heads=",".join("?" * len(head_set)) or "NULL")
+    runs = _rows(conn, query, [*head_set, base_sha])
     trusted = [run for run in runs if run["verdict"] in TRUSTED_VERDICTS]
-    head_ids = [str(run["run_id"]) for run in trusted if run["sha"] == head_sha]
+    head_ids = [str(run["run_id"]) for run in trusted if run["sha"] in head_set]
     base_ids = [str(run["run_id"]) for run in trusted if run["sha"] == base_sha]
     here_suite = _suite_ids(conn, head_ids, manifest)
     there_suite = _suite_ids(conn, base_ids, manifest)
@@ -317,7 +373,7 @@ def read_lake(conn: object, head_sha: str, base_sha: str, *, files: Sequence[str
         covered=len(executed),
         covered_files=tuple(sorted(executed)),
         dirty=tuple(
-            str(run["run_id"]) for run in trusted if run["sha"] == head_sha and run["dirty"]
+            str(run["run_id"]) for run in trusted if run["sha"] in head_set and run["dirty"]
         ),
     )
 
