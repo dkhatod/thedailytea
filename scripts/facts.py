@@ -90,7 +90,9 @@ def _path_facts(expect: str) -> tuple[Seed, ...]:
         Seed(
             id=f"path-{cited.strip('/').replace('/', '-').replace('*', 'star').replace('{', '').replace('}', '').replace(',', '')}",
             kind="path",
-            source="evidence/study/lanes.jsonl",
+            # The owner of an existence fact is the filesystem, so the row names the path itself;
+            # `evidence/study/lanes.jsonl` is where the *premise* came from, a different question.
+            source=cited,
             expect=expect,
             probe=f"test -e {cited}" if expect == "present" else f"test ! -e {cited}",
             claim=(
@@ -466,6 +468,20 @@ def check() -> int:
     return 1 if broken else 0
 
 
+def listing() -> int:
+    """Every id, one per line, so `make fact ID=` never needs a guess or a grep into JSON."""
+    import json
+
+    if not OUT.exists():
+        print(f"facts: {OUT.relative_to(ROOT)} is missing -- run `make facts`", file=sys.stderr)
+        return 2
+    for line in OUT.read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            print(f"{row['id']}\t{row['kind']}")
+    return 0
+
+
 def show(fact_id: str) -> int:
     """Reader #1: one line a brief can paste, in place of the paragraph it used to write."""
     import json
@@ -574,6 +590,8 @@ def main(argv: list[str] | None = None) -> int:
         return check()
     if "--id" in args:
         return show(args[args.index("--id") + 1])
+    if "--list" in args:
+        return listing()
     if "--lint" in args:
         return lint(Path(args[args.index("--lint") + 1]))
     rows, findings = build()
