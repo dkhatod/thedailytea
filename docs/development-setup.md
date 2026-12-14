@@ -186,6 +186,7 @@ default above.
 | `make verify-static-delta BASE=origin/main` | Attribution: the four static checks at base vs here; fails only on failures this tree introduces |
 | `make verify-fast` | Code review gate: linters, type checks, fast tests |
 | `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
+| `make flake-test FILES="a b" RUNS=10 [DBT=template] [SERVER=url]` | Repeat-run those test files in fresh processes with shuffled node order (a private database each with `DBT`) and name the nodes whose outcome varies, with the runs that diverged; bare `make flake-test` proves the instrument itself in seconds |
 | `make check-scaffold` | Reports which Foundation pieces exist and which are missing |
 | `make docs` | Regenerates the OpenAPI schema and TypeScript client |
 | `uv run harness/bin/harness.py --help` | Inspect change checks and private feedback commands |
