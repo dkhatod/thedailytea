@@ -9,7 +9,6 @@ directory per run so a total can be read back without guessing which files are t
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,6 +16,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def test_a_child_that_overruns_is_killed_with_its_whole_group() -> None:
@@ -325,7 +325,7 @@ def _repo(tmp_path: Path) -> Path:
         ("add", "."),
         ("commit", "-qm", "first"),
     ):
-        subprocess.run((git, *command), cwd=repo, check=True, capture_output=True)  # noqa: S603
+        assert proc_run((git, *command), cwd=repo).code == 0
     return repo
 
 

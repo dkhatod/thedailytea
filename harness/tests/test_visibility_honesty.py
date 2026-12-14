@@ -265,7 +265,7 @@ def test_ingest_names_the_lake_it_wrote(
 ) -> None:
     rc, out, err = _run_cli(capsys, monkeypatch, tmp_path / "vis", "ingest")
     assert rc == 0
-    assert "ingested=0 spans=0 pruned=0" in out
+    assert "ingested=0 receipts=0 spans=0 pruned=0" in out
     assert str(_lake_file(tmp_path / "vis")) in _source_line(out)
     assert err == ""
 

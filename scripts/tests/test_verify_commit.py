@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,6 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 import verify_commit  # noqa: E402  # pyrefly: ignore[missing-import]
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import TIMEOUT, Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ROW = re.compile(
     r"^  (?P<label>\S.*?)\s{2,}(?P<status>PASS|RED)\s+(?P<cost>\d+\.\d s)\s{2,}(?P<detail>.+)$"
@@ -426,25 +426,28 @@ def test_the_full_output_of_every_proof_is_kept_beside_the_quoted_line(
     assert "x" * 400 in said, "the row's one line is a quote of this file, not a replacement"
 
 
+def _git(root: Path, *command: str) -> str:
+    """One git command in a fixture repository, its stdout, and a red test if git refused."""
+    done = proc_run((shutil.which("git") or "git", *command), cwd=root)
+    assert done.code == 0, done.output
+    return done.stdout.strip()
+
+
 def _repo(tmp_path: Path) -> Path:
     """A git repository with one commit: `git diff` and `worktree add` need a HEAD."""
-    git = shutil.which("git") or "git"
     repo = tmp_path / "repo"
     repo.mkdir()
-    subprocess.run((git, "init", "-q"), cwd=repo, check=True, capture_output=True)  # noqa: S603
-    for key, value in (("user.email", "lane@example.invalid"), ("user.name", "lane")):
-        subprocess.run(  # noqa: S603
-            (git, "config", key, value), cwd=repo, check=True, capture_output=True
-        )
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "lane@example.invalid")
+    _git(repo, "config", "user.name", "lane")
     (repo / "a.py").write_text("one\n", encoding="utf-8")
     git_commit(repo, "first")
     return repo
 
 
 def git_commit(repo: Path, message: str) -> None:
-    git = shutil.which("git") or "git"
     for command in (("add", "-A"), ("commit", "-qm", message)):
-        subprocess.run((git, *command), cwd=repo, check=True, capture_output=True)  # noqa: S603
+        _git(repo, *command)
 
 
 def rows_of(printed: str) -> list[re.Match]:
@@ -454,25 +457,13 @@ def rows_of(printed: str) -> list[re.Match]:
 def test_the_real_tree_is_at_the_sha_and_is_gone_afterwards(tmp_path: Path) -> None:
     """The tree must be *at the sha*: the difference between this and `make verify-fast`."""
     repo = _repo(tmp_path)
-    git = shutil.which("git") or "git"
     (repo / "a.py").write_text("two\n", encoding="utf-8")
     git_commit(repo, "second")
-    sha = subprocess.run(  # noqa: S603
-        (git, "rev-parse", "HEAD"), cwd=repo, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    sha = _git(repo, "rev-parse", "HEAD")
 
     made = verify_commit.prepare_tree(sha, run=verify_commit.proc.run, root=repo)
     try:
-        assert (
-            subprocess.run(  # noqa: S603
-                (git, "rev-parse", "HEAD"),
-                cwd=made.path,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout.strip()
-            == sha
-        )
+        assert _git(made.path, "rev-parse", "HEAD") == sha
         assert (made.path / "a.py").read_text(encoding="utf-8") == "two\n"
         assert made.made >= 0 and made.synced >= 0
     finally:

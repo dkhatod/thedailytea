@@ -1,0 +1,400 @@
+"""`make reds`: the ledger that makes hiding impossible, and the three exits it promises.
+
+The rule it serves is the owner's, and it is a rule rather than a preference because three lanes
+in one night each spent a turn proving a red was pre-existing -- and each was right, and each was
+still standing on a broken floor. So a red is either `fixed` or `accepted` **with a reason, an
+owner and an expiry**, and "pre-existing" is not a status.
+
+What a test of this can and cannot see: it reads a ledger and a JUnit report written by hand, so
+it pins the *semantics* (which state exits which code) and not the suite. The suite is the caller's
+problem -- `make reds` runs it, and a run it cannot read is exit 2 rather than a quiet green.
+
+FALSIFIER: make an `accepted` row's expiry yesterday and drop its `owner`; this file goes red on
+`test_an_accepted_row_past_its_expiry_is_an_open_red` and
+`test_an_accepted_row_without_reason_owner_and_expiry_is_refused`, which is the whole point of the
+state: an acceptance is a debt with a date, never a place to put a red.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent))
+
+import reds  # noqa: E402  # pyrefly: ignore[missing-import]
+
+TODAY = "2026-12-14"
+
+#: The two reds `JUNIT` reports, named once: a test that changes one changes this line only.
+PAGE = reds.Red(suite="scripts/tests", test="test_the_committed_page_is_current")
+LAKE = reds.Red(suite="harness/tests", test="test_ingest_names_the_lake")
+
+JUNIT = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" errors="0" failures="1" skipped="0" tests="3" time="0.30">
+    <testcase classname="scripts.tests.test_report" name="test_the_committed_page_is_current"
+              file="scripts/tests/test_report.py" time="0.10">
+      <failure message="assert 1 == 0">the page is stale</failure>
+    </testcase>
+    <testcase classname="harness.tests.test_visibility_honesty" name="test_ingest_names_the_lake"
+              file="harness/tests/test_visibility_honesty.py" time="0.10">
+      <error message="FileNotFoundError">no such file</error>
+    </testcase>
+    <testcase classname="scripts.tests.test_report" name="test_the_page_has_rows"
+              file="scripts/tests/test_report.py" time="0.10" />
+  </testsuite>
+</testsuites>
+"""
+
+
+def a_row(**over: object) -> dict[str, object]:
+    """One ledger row, fixed by default: every test below changes exactly what it is about."""
+    row: dict[str, object] = {
+        "id": "report-page",
+        "state": "fixed",
+        "test": "test_the_committed_page_is_current",
+        "suite": "scripts/tests",
+        "cause": "the committed page said `static delta: committed 50 introduced … live 0`",
+        "introduced_at": "unknown",
+        "owner": "observe output shape",
+        "opened": "2026-12-14",
+        "fix_commit": "168bf4bfd",
+    }
+    row.update(over)
+    return row
+
+
+def a_ledger(tmp_path: Path, *rows: dict[str, object]) -> Path:
+    written = tmp_path / "reds.jsonl"
+    written.write_text("".join(json.dumps(one) + "\n" for one in rows), encoding="utf-8")
+    return written
+
+
+def a_report(tmp_path: Path, body: str = JUNIT) -> Path:
+    written = tmp_path / "junit.xml"
+    written.write_text(body, encoding="utf-8")
+    return written
+
+
+def a_job(tmp_path: Path, ledger: Path, *, report: Path | None = None) -> reds.Job:
+    return reds.Job(
+        ledger=ledger,
+        report=report if report is not None else a_report(tmp_path),
+        today=TODAY,
+        dirty=False,
+    )
+
+
+def test_both_reds_in_the_report_are_read_with_their_suite_and_plain_name(tmp_path: Path) -> None:
+    """A failure and an error are reds; the passing case in the same file is not."""
+    found = reds.discover(a_report(tmp_path))
+
+    assert found == {
+        reds.Red(suite="scripts/tests", test="test_the_committed_page_is_current"),
+        reds.Red(suite="harness/tests", test="test_ingest_names_the_lake"),
+    }
+
+
+def test_a_report_with_no_file_attribute_is_read_from_its_classname(tmp_path: Path) -> None:
+    """pytest 9 writes `classname` and `name` and no `file=`: a suite read from the dotted name.
+
+    Measured on this repo's own run: `<testcase classname="scripts.tests.test_report" name="…" />`
+    with no `file` attribute at all, so a reader that insists on `file` puts every red in `"./"`
+    and two suites with the same test name become one row.
+    """
+    body = JUNIT.replace('\n              file="scripts/tests/test_report.py"', "").replace(
+        '\n              file="harness/tests/test_visibility_honesty.py"', ""
+    )
+
+    found = reds.discover(a_report(tmp_path, body))
+
+    assert found == {
+        reds.Red(suite="scripts/tests", test="test_the_committed_page_is_current"),
+        reds.Red(suite="harness/tests", test="test_ingest_names_the_lake"),
+    }
+
+
+def test_a_collection_error_is_a_red_named_by_its_file(tmp_path: Path) -> None:
+    """A module that cannot import is red for the whole tree, and pytest names the *file*.
+
+    Measured at this base: `harness/tests/test_capacity.py` imports `harness.core.capacity`, which
+    the commit that added the test did not add, so `harness/tests` collects nothing at all and
+    pytest writes `<testcase classname="" name="harness.tests.test_capacity"><error/></testcase>`.
+    A ledger that cannot name that is a ledger with a hole where the worst red is.
+    """
+    body = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="0.02">
+    <testcase classname="" name="harness.tests.test_capacity" time="0.000">
+      <error message="ImportError: cannot import name 'capacity'">x</error>
+    </testcase>
+  </testsuite>
+</testsuites>
+"""
+
+    found = reds.discover(a_report(tmp_path, body))
+
+    assert found == {reds.Red(suite="harness/tests", test="test_capacity.py")}
+
+
+def test_a_parametrised_red_is_matched_by_its_function_name(tmp_path: Path) -> None:
+    """`test_x[arm-1]` and `test_x[arm-2]` are one row: the cause is the test, not the arm."""
+    found = reds.discover(
+        a_report(
+            tmp_path,
+            JUNIT.replace(
+                '<testcase classname="scripts.tests.test_report" name="test_the_page_has_rows"\n'
+                '              file="scripts/tests/test_report.py" time="0.10" />',
+                '<testcase classname="scripts.tests.test_report"'
+                ' name="test_the_page_has_rows[arm-1]"\n'
+                '              file="scripts/tests/test_report.py" time="0.10">\n'
+                '      <failure message="arm 1 is red">x</failure>\n'
+                "    </testcase>",
+            ),
+        )
+    )
+
+    assert reds.Red(suite="scripts/tests", test="test_the_page_has_rows") in found
+
+
+def test_a_ledger_that_tracks_every_red_is_green(tmp_path: Path) -> None:
+    """Tracking a red is not the same as fixing it: an accepted red is a tracked red."""
+    accepted = {"reason": "fixture drift, owned and dated", "expiry": "2027-01-15"}
+    ledger = a_ledger(
+        tmp_path,
+        a_row(state="accepted", fix_commit=None, accepted=accepted),
+        a_row(
+            id="lake",
+            test="test_ingest_names_the_lake",
+            suite="harness/tests",
+            state="accepted",
+            fix_commit=None,
+            accepted=accepted,
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(a_ledger_path := ledger), reds.discover(a_report(tmp_path)))
+
+    assert verdict.code == 0, verdict.text()
+    assert a_ledger_path.exists()
+
+
+def test_a_red_in_no_row_is_untracked_and_exits_1(tmp_path: Path) -> None:
+    ledger = a_ledger(tmp_path, a_row())
+
+    verdict = reds.evaluate(reds.read(ledger), reds.discover(a_report(tmp_path)))
+
+    assert verdict.code == 1
+    assert "UNTRACKED (new)" in verdict.text()
+    assert "test_ingest_names_the_lake" in verdict.text()
+
+
+def test_an_open_row_exits_1_even_when_the_suite_is_green(tmp_path: Path) -> None:
+    """The row a lane opens and never closes: a green run must not erase the debt."""
+    ledger = a_ledger(
+        tmp_path, a_row(state="open"), a_row(id="lake", test="test_ingest_names_the_lake")
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), set())
+
+    assert verdict.code == 1
+    assert "open" in verdict.text()
+
+
+def test_an_accepted_row_with_reason_owner_and_a_future_expiry_is_green(tmp_path: Path) -> None:
+    ledger = a_ledger(
+        tmp_path,
+        a_row(
+            state="accepted",
+            owner="harness",
+            fix_commit=None,
+            accepted={
+                "reason": "a render that finishes under a runner is its own design",
+                "expiry": "2026-12-21",
+            },
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 0, verdict.text()
+    assert "3 accepted" in verdict.text() or "1 accepted" in verdict.text()
+
+
+def test_an_accepted_row_past_its_expiry_is_an_open_red(tmp_path: Path) -> None:
+    ledger = a_ledger(
+        tmp_path,
+        a_row(
+            state="accepted",
+            fix_commit=None,
+            accepted={
+                "reason": "a render under a runner is its own design",
+                "expiry": "2026-12-13",
+            },
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 1
+    assert "EXPIRED" in verdict.text()
+
+
+def test_an_accepted_row_without_reason_owner_and_expiry_is_refused(tmp_path: Path) -> None:
+    """A row this reader cannot honour refuses the run rather than being quietly ignored."""
+    for missing in ("reason", "expiry"):
+        accepted = {"reason": "because", "expiry": "2026-12-21"}
+        del accepted[missing]
+        ledger = a_ledger(
+            tmp_path,
+            a_row(
+                id=f"no-{missing}",
+                state="accepted",
+                fix_commit=None,
+                accepted=accepted,
+            ),
+        )
+
+        verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+        assert verdict.code == 1, missing
+        assert missing in verdict.text(), verdict.text()
+
+
+def test_an_accepted_row_with_no_owner_is_refused(tmp_path: Path) -> None:
+    ledger = a_ledger(
+        tmp_path,
+        a_row(
+            state="accepted",
+            owner="",
+            fix_commit=None,
+            accepted={"reason": "because", "expiry": "2026-12-21"},
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 1
+    assert "owner" in verdict.text()
+
+
+def test_a_row_marked_fixed_whose_test_is_red_is_not_fixed(tmp_path: Path) -> None:
+    """The ledger and the suite disagree: the row lied, or the fix was reverted. Either is red."""
+    ledger = a_ledger(
+        tmp_path,
+        a_row(state="fixed"),
+        a_row(id="lake", test="test_ingest_names_the_lake", suite="harness/tests"),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), reds.discover(a_report(tmp_path)))
+
+    assert verdict.code == 1, verdict.text()
+    assert "STILL RED" in verdict.text()
+
+
+def test_a_dirty_tree_is_exit_2_because_it_cannot_vouch_for_itself(tmp_path: Path) -> None:
+    ledger = a_ledger(tmp_path, a_row())
+
+    verdict = reds.main(
+        [],
+        reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=True),
+    )
+
+    assert verdict == 2
+
+
+def test_a_report_it_cannot_read_is_exit_2_not_a_green_tree(tmp_path: Path) -> None:
+    """A run whose report says nothing is a measurement that did not happen: never `0 reds`."""
+    ledger = a_ledger(tmp_path, a_row())
+
+    verdict = reds.main(
+        [], reds.Job(ledger=ledger, report=Path("/nonexistent/junit.xml"), today=TODAY, dirty=False)
+    )
+
+    assert verdict == 2
+
+
+def test_the_summary_says_what_it_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A census for the reader: how many open, accepted (and how many expire this week), fixed."""
+    ledger = a_ledger(
+        tmp_path,
+        a_row(state="open", id="a"),
+        a_row(state="open", id="b"),
+        a_row(
+            state="accepted",
+            id="c",
+            test="test_the_committed_page_is_current",
+            fix_commit=None,
+            accepted={"reason": "r", "expiry": "2026-12-21"},
+        ),
+        a_row(
+            state="accepted",
+            id="d",
+            test="test_ingest_names_the_lake",
+            fix_commit=None,
+            accepted={"reason": "r", "expiry": "2026-12-16"},
+        ),
+        a_row(id="e", test="test_a_fixed_one"),
+    )
+
+    code = reds.main(
+        [], reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=False)
+    )
+
+    printed = capsys.readouterr().out
+    assert code == 1
+    assert "Reds: 2 open · 2 accepted (2 expire this week) · 1 fixed this month" in printed, printed
+
+
+def test_json_carries_the_counts_per_week_so_the_floor_is_a_series(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = a_ledger(
+        tmp_path,
+        a_row(state="open", id="a", opened="2026-12-08"),
+        a_row(id="b", test="test_a_fixed_one", opened="2026-12-08", closed="2026-12-14"),
+    )
+
+    code = reds.main(
+        ["--json"], reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=False)
+    )
+
+    said = json.loads(capsys.readouterr().out)
+    assert code == 1, "the open row is still open"
+    assert said["open"] == 1
+    assert [week["week"] for week in said["weeks"]] == ["2026-12-07", "2026-12-14"], said["weeks"]
+    assert said["weeks"][0]["open"] == 1 and said["weeks"][-1]["open"] == 1
+    assert said["trend"] == "2 data points", said["trend"]
+
+
+def test_one_week_of_history_says_so_instead_of_inventing_a_slope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = a_ledger(tmp_path, a_row(state="open", id="a", opened="2026-12-14"))
+
+    reds.main(
+        ["--json"], reds.Job(ledger=ledger, report=a_report(tmp_path), today=TODAY, dirty=False)
+    )
+
+    said = json.loads(capsys.readouterr().out)
+    assert said["trend"] == "1 data point (no series yet)", said["trend"]
+
+
+def test_the_committed_ledger_is_itself_well_formed() -> None:
+    """The ledger this repo ships must parse and honour its own rule, whatever its states are."""
+    rows = reds.read(reds.LEDGER)
+
+    assert rows, "evidence/reds.jsonl is the record; an empty one is not a clean floor"
+    assert len({row["id"] for row in rows}) == len(rows), "an id names one red"
+    for row in rows:
+        assert row["state"] in {"open", "fixed", "accepted"}, row["id"]
+        assert row["test"] and row["suite"] and row["cause"], row["id"]
+        assert row["opened"], row["id"]

@@ -37,7 +37,7 @@ make visibility-report REPORT=slow         # = $OBS report slow
 ## First evidence on a fresh checkout (verified)
 
 ```sh
-$OBS ingest        # ingested=0 spans=0 pruned=0; creates the (empty) lake file + schema
+$OBS ingest        # ingested=0 receipts=0 spans=0 pruned=0; creates the (empty) lake file + schema
 $OBS sql "SELECT count(*) AS runs FROM runs"   # now a real table: runs = 0 (before ingest: "no lake data yet")
 $OBS report slow   # 0 rows matched — the lake exists, it just has no runs yet
 make test-visible  # first real evidence: observed verify-fast lane (auto-ingests on finish)

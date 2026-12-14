@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -27,6 +26,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The five counts, in the order the summary line prints them, as pytest reported them.
 COUNTS = {
@@ -243,16 +243,13 @@ def counts_from_runner(path: Path, tmp_path: Path, *flags: str) -> dict[str, int
     """Run the counts runner on one file and return what it wrote, through the real pytest."""
     written = tmp_path / "counts.json"
     # A fixed argv of this interpreter and one of our own files: the flags are the test's own.
-    done = subprocess.run(  # noqa: S603
+    done = proc_run(
         [sys.executable, "scripts/pytest_counts.py", str(path), "-q", *flags],
         cwd=REPO,
         env={**os.environ, "TDT_PYTEST_COUNTS": str(written)},
-        capture_output=True,
-        text=True,
         timeout=120,
-        check=False,
     )
-    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.code == 0, done.output
     return json.loads(written.read_text())
 
 

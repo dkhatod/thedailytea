@@ -166,7 +166,7 @@ class Page:
             "Reproduce: `make report` (fast facts live) · `make report ARGS=--capture` "
             "(re-take the slow artefacts) · `make report ARGS=--check` (fail if this page has "
             f"drifted). {said} What all of this cost the harness — runs, seconds, peaks, kills, "
-            "adoption — is `make scorecard`."
+            "adoption — is `make scorecard`. Reds: `make reds` — fixed, or accepted with an expiry."
         )
 
 
