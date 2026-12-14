@@ -275,6 +275,22 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="scorecard",
+        does=(
+            "writes harness/scorecard/scorecard.{html,md} and prints the markdown: what the "
+            "harness costs and whether anyone uses it, from the guarded runs' receipts, git, "
+            "the study table and the lanes' own logs"
+        ),
+        because=(
+            "a reader over facts other tools produced, not a verdict of its own: exit 2 means a "
+            "row had no artefact to read (`lane attribution` says so until #170 lands, and "
+            "`landing latency` until a lane stamps its end), which says nothing about whether "
+            "this change is fit to merge; `ARGS=--check` guards its own committed output, and no "
+            "gate runs it — a CI runner's receipts are empty, so the page there would be all "
+            "NOT MEASURED and would teach people to ignore it"
+        ),
+    ),
+    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
