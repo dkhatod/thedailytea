@@ -11,8 +11,8 @@ Nested tables flatten: an inner table's cell words join the outer cell (with the
 kept, never dropped) — the nested shape is the stated refusal, the words are not.
 
 The words a table holds travel under `header`/`rows`/`cells`, never flattened into a
-paragraph, so `block_word_texts` in `app.plugins.words` (the one traversal every consumer
-uses) sees them.
+paragraph, so `block_word_texts` in `app.plugins.words` (the traversal `feedparse` filtering
+and `fullstory` counting use) sees them.
 """
 
 from __future__ import annotations
