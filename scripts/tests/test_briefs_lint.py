@@ -36,7 +36,7 @@ assert _spec is not None and _spec.loader is not None
 briefs_lint = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(briefs_lint)
 
-BASE = """> **Standard:** `briefs/HEAD.md`
+BASE = """> **Standard:** `docs/harness/HEAD.md`
 
 # A brief under test
 

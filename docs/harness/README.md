@@ -1,12 +1,15 @@
 # The harness standard, routed by a question
 
 The law a lane works under is tracked here, so it can be reviewed, diffed and rolled back like any
-other file. Every old path that used to hold it is now a pointer — three lines that name the page —
-so a brief written yesterday still resolves. `make harness-docs` fails if a pointer grows back into
-a copy, or if a page that ships still cites the old path.
+other file. The copies that used to hold it under `harness-local/agent-workflow/` are **gone, not
+pointers** — a second home is a red (`HEAD.md`), because two homes disagree within a month. The
+manager edits these pages too, through a lane like everyone else. `make harness-docs` fails if a copy
+comes back, or if a page that ships still cites the old path.
 
 **Before you start**
 
+- What changed since my brief was written? → `STANDARD-CHANGELOG.md` (14 Dec is archived in
+  `STANDARD-CHANGELOG-2026-12-14.md` and `STANDARD-CHANGELOG-2026-12-14-early.md`)
 - What am I held to, and what are the five commands? → `HEAD.md`
 - What does a finished report look like? → `HOWTO-report.md`
 - How do I write a page that earns its bytes? → `WRITING.md`
@@ -36,7 +39,8 @@ a copy, or if a page that ships still cites the old path.
 (`STANDARD.md`), the per-lane commissions and the voices stay in `harness-local/agent-workflow/briefs/`;
 the recon pages stay in `harness-local/agent-workflow/recon/`. Those are working evidence and
 commissions, not law, and they are not versioned. Promoting either one is a decision with an owner,
-not a tidy-up for the next lane that notices them.
+not a tidy-up for the next lane that notices them — and once promoted, the copy it came from is
+deleted, because the promoted set in `scripts/harness_docs.py` has exactly one home each, here.
 
 **The only mechanical length.** A page read whole stays under 8 KB; a longer page opens with a
 five-line `**TL;DR:**` before its first section, so a reader who stops there knows where to jump.

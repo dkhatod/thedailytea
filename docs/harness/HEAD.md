@@ -59,8 +59,8 @@ their commands.
 Two sentences of thinking is cheaper than 159 seconds of the wrong build.
 
 **If a brief names a target that is not on your tree, say so and use the path.** Two measured cases tonight: `make evidence REL=…`
-exists only on an **unlanded** branch (write to `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/<lane>/`
-directly and note it), and `timeout` is not on every machine (`command -v timeout || use perl alarm`). A missing target is a
+exists only on an **unlanded** branch (write to `<clone>/harness-local/agent-workflow/evidence/<lane>/` directly and note it),
+and `timeout` is not on every machine (`command -v timeout || use perl alarm`). A missing target is a
 finding, not a reason to stop.
 
 **The work log, before the report.** Every lane writes `evidence/worklogs/lanes/<lane>.md` — the *path*, not the result:
