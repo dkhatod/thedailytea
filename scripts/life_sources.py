@@ -7,7 +7,7 @@ function is one question to an existing record -- `git log --merges`, `<git-comm
 the visibility lake, `events.jsonl` -- and an absent answer is returned as absence (`[]`, `""`,
 `None` plus `missing`), never as a default that looks measured.
 
-`TDT_LIFE_EVENTS` moves the log and `TDT_VISIBILITY_HOME` moves the lake, which is how the tests
+`TDT_LIFE_EVENTS` moves the log and `VISIBILITY_HOME` moves the lake, which is how the tests
 point both at a fixture; nothing else sets them.
 """
 

@@ -514,7 +514,7 @@ def test_a_partial_lifecycle_names_the_missing_event(tmp_path: Path) -> None:
 
 
 def lake_with(tmp_path: Path, observations: list[tuple[str, int, str, str]]) -> Path:
-    """A lake at the path `TDT_VISIBILITY_HOME` resolves to, holding one node's outcomes."""
+    """A lake at the path `VISIBILITY_HOME` resolves to, holding one node's outcomes."""
     duckdb = pytest.importorskip("duckdb")
     path = tmp_path / "visibility.duckdb"
     conn = duckdb.connect(str(path))
@@ -556,7 +556,7 @@ def test_the_lake_seam_finds_a_flip_and_refuses_a_first_red(
 ) -> None:
     """`passed` then `failed` is a regression; a node never seen green is a first red.
 
-    The seam is `TDT_VISIBILITY_HOME`, the override the observer itself honours, so this test
+    The seam is `VISIBILITY_HOME`, the override the observer itself honours, so this test
     exercises the real SQL (`read_flips`) and never the real lake.
     """
     lake_with(
@@ -567,7 +567,7 @@ def test_the_lake_seam_finds_a_flip_and_refuses_a_first_red(
             ("t.py::test_never_green", 2, "failed", "b"),
         ],
     )
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
 
     flips, firsts = life.read_flips()
 
@@ -580,7 +580,7 @@ def test_a_gate_run_that_failed_is_not_a_lane_green(
 ) -> None:
     """The lane's green is a run that passed; a red run at the same branch is not one."""
     lake_with(tmp_path, [("t.py::test_x", 1, "failed", "a")])
-    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
 
     runs = life.read_runs()
 
