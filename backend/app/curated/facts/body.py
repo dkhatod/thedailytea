@@ -298,10 +298,10 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 if block.picture is not None
                 else None
             )
-            if refusal in ("author_image", "source_chrome", "promotional_mark", "beacon"):
+            if refusal in ("author_image", "source_chrome", "beacon"):
                 if refusal == "beacon" and address:
                     refused_beacons.add(address)
-                kind = refusal if refusal in ("promotional_mark", "beacon") else "source_chrome"
+                kind = "source_chrome" if refusal != "beacon" else "beacon"
                 edits.append((kind, address or ""))
                 continue
             if address and photo_key(address) in author_marks:
