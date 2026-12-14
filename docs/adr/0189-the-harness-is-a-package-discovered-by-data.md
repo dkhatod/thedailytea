@@ -117,7 +117,12 @@ Structure is not done when it looks tidy. It is done when these four are observe
   architecture.
 - Not a package rename or a publishable distribution. The name stays `thedailytea`; `[project.scripts]`
   is the only new surface.
-- Not a rewrite of the visibility lake. `lake.py` moves to `harness/core/` unchanged.
+- Not a rewrite of the visibility lake — and `lake.py` does not move to `harness/core/` unchanged.
+  Measured on 13 Dec 2026, it has seven module-level sibling imports from `harness/bin/tdt_test_visibility/`
+  (`common`, `coverage_collect`, `federation`, `lake_churn`, `lake_ingest`, `runner_common`, `route_map`),
+  and `route_map` is the library's one edge into the product app (`app.config`, `app.main`). Stage 1 is
+  therefore the core extraction of what the lake *stands on*; the lake itself moves once those primitives
+  exist and that edge is declared in a gate rather than a paragraph.
 
 ## Provisional
 
