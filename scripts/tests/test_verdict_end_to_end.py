@@ -65,17 +65,6 @@ GREEN_STATIC = (
 )
 
 
-#: The real ownership pass, before the fixture points its default root at a scratch tree
-#: (`owners_of` binds `root=ROOT` at definition time, so a patched module global is not enough).
-#: `test_files` is the same seam and the same trap: it binds `root=ROOT` too, so without it the
-#: manifest is this checkout's 698 files while `owners_of` reads the scratch tree -- and the first
-#: file the checkout has and the tree does not (`backend/tests/test_account.py`) is a
-#: FileNotFoundError from a fixture disagreement, not a verdict.
-real_tests_for = verify_tally.tests_for
-real_owners_of = verify_tally.owners_of
-real_test_files = verify_tally.test_files
-
-
 def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A scratch git repository, wired in as every root the verdict reads from.
 
@@ -109,17 +98,6 @@ def a_gate_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(check_sizes, "ROOT", repo)
     monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
     monkeypatch.setattr(verify_tally, "ROOT", repo)
-    monkeypatch.setattr(verify_tally, "test_files", lambda **_: real_test_files(root=repo))
-    monkeypatch.setattr(
-        verify_tally,
-        "tests_for",
-        lambda paths, files, **_: real_tests_for(paths, files, root=repo),
-    )
-    monkeypatch.setattr(
-        verify_tally,
-        "owners_of",
-        lambda modules, files, **_: real_owners_of(modules, files, root=repo),
-    )
     monkeypatch.setattr(verdict, "gate", a_gate)
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
     return repo
@@ -199,11 +177,9 @@ def test_a_clean_code_change_on_a_fed_lake_is_safe_end_to_end(
     code = verdict.main(["--base", base])
     drawn = capsys.readouterr().out
 
-    assert drawn.splitlines()[0].startswith("VERDICT: SAFE TO MERGE"), drawn.splitlines()[0]
-    # The line grew the base it answered against (`base <sha> (given by --base)`) when a base
-    # could come from the claim, the flag or the default: the pin that ended at the verdict word
-    # had been passing only because the FileNotFoundError above reached it first.
-    assert base[:8] in drawn.splitlines()[0], drawn.splitlines()[0]
+    assert drawn.splitlines()[0] == f"VERDICT: SAFE TO MERGE   base {base[:8]} (given by --base)", (
+        drawn.splitlines()[0]
+    )
     assert "nothing in scope to check" not in drawn, "this change was measured"
     assert code == 0
 

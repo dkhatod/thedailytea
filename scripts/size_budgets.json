@@ -1659,5 +1659,5 @@
   "scripts/verdict_lake.py": 420,
   "scripts/verdict_sources.py": 530,
   "scripts/verify_commit.py": 565,
-  "scripts/verify_tally.py": 568
+  "scripts/verify_tally.py": 572
 }
