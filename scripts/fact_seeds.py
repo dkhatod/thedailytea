@@ -131,6 +131,9 @@ def _count(cited: str) -> str:
         "Makefile targets": "grep -cE '^[a-z][a-z0-9_-]*:' Makefile",
         "docs/harness/HEAD.md commands": "grep -cE '^- .*\u2192 ' docs/harness/HEAD.md",
         "docs/harness/MANAGER.md": "wc -c < docs/harness/MANAGER.md | tr -d ' '",
+        ".github/workflows/verify.yml": (
+            "grep -cE '^  [a-z][a-z0-9_-]*:$' .github/workflows/verify.yml"
+        ),
         "prune_runs": (
             "python3 -c \"import inspect,sys;sys.path.insert(0,'harness/bin');"
             "from tdt_test_visibility.common import prune_runs;"
@@ -187,6 +190,14 @@ def count_facts() -> tuple[Seed, ...]:
                 "pointer a brief called the briefs"
             ),
             "docs/harness/MANAGER.md",
+        ),
+        (
+            ".github/workflows/verify.yml",
+            (
+                "`.github/workflows/verify.yml` declares {n} jobs; `make explain`'s `when:` "
+                "line says which gate each runs, and no prose joins the two"
+            ),
+            ".github/workflows/verify.yml",
         ),
         (
             "prune_runs",
@@ -309,6 +320,45 @@ def schema_facts() -> tuple[Seed, ...]:
     )
 
 
+def boundary_facts() -> tuple[Seed, ...]:
+    """Two facts a brief gets wrong about its own deliverable, each one grep away.
+
+    `harness-local/` is `.gitignore:12`, so the standard, the briefs and `scripts/facts.py`'s own
+    readers can never be committed from it: a lane told to "commit the brief" has an impossible
+    premise (`doc-etude`'s finding). And a receipt is appended to `<runs>/receipts.jsonl` by
+    `scripts/memguard.sh`, which is why "does a receipt know its lane" was 46x of reading for a
+    241 B answer.
+    """
+    receipts = "grep -q 'receipts.jsonl' scripts/memguard.sh"
+    ignored = "grep -q '^harness-local/$' .gitignore"
+    return (
+        Seed(
+            id="boundary-harness-local",
+            kind="env",
+            source=".gitignore:12",
+            expect="ignored",
+            probe=ignored,
+            claim=(
+                "`harness-local/` is git-ignored, so a brief, the standard's private copy and the "
+                "brief linter cannot be committed from it -- a deliverable path there is impossible"
+            ),
+            verify=ignored,
+        ),
+        Seed(
+            id="receipts-owner",
+            kind="env",
+            source="scripts/memguard.sh:83",
+            expect="appended",
+            probe=receipts,
+            claim=(
+                "a receipt is one JSON line appended to `<runs>/receipts.jsonl` by "
+                "`scripts/memguard.sh`, so it says a command ran, never what passed"
+            ),
+            verify=receipts,
+        ),
+    )
+
+
 def env_facts() -> tuple[Seed, ...]:
     """Environment knobs a brief names, read from the module that owns them.
 
@@ -377,5 +427,6 @@ def seeds() -> tuple[Seed, ...]:
         + count_facts()
         + schema_facts()
         + target_facts()
+        + boundary_facts()
         + env_facts()
     )
