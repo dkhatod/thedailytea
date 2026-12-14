@@ -27,6 +27,7 @@ sys.path.insert(0, str(SCRIPTS.parent / "backend"))
 import engine_ab  # noqa: E402  # pyrefly: ignore[missing-import]
 import engine_ab_compose as machine  # noqa: E402  # pyrefly: ignore[missing-import]
 import engine_ab_index as artefact  # noqa: E402  # pyrefly: ignore[missing-import]
+import engine_ab_page as view  # noqa: E402  # pyrefly: ignore[missing-import]
 import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # --------------------------------------------------------------------------- fixtures
@@ -42,6 +43,7 @@ def _text(
     lines: int = 3,
     role: str = "body",
     item: str = "i-1",
+    words: str = "line 0",
 ) -> dict:
     return {
         "type": "text",
@@ -53,7 +55,11 @@ def _text(
         "size_px": size,
         "line_px": size * 1.4,
         "item_id": item,
-        "lines": [{"text": f"line {one}", "width_px": w - 1} for one in range(lines)],
+        "lines": [
+            {"text": words if one == 0 else f"line {one}", "width_px": w - 1}
+            for one in range(lines)
+        ],
+        "numbers": [{"value": 22.5, "key": "read-min"}] if words != "line 0" else [],
     }
 
 
@@ -168,15 +174,40 @@ def test_classify_reports_every_kind() -> None:
             _text(40, 600, 700, 120, item="i-2"),
         ],
     )
+    priced = _page(
+        1,
+        [
+            _picture(40, 60, 200, 300),
+            _text(40, 400, 700, 120, item="i-1", words="22½ min"),
+            _text(40, 600, 700, 120, item="i-2"),
+        ],
+    )
+    repriced = _page(
+        1,
+        [
+            _picture(40, 60, 200, 300),
+            _text(40, 400, 700, 120, item="i-1", words="22 min"),
+            _text(40, 600, 700, 120, item="i-2"),
+        ],
+    )
 
-    assert _pair(None, base).kind == "page_added"
-    assert _pair(base, None).kind == "page_removed"
-    assert _pair(base, other_item).kind == "items_changed"
-    assert _pair(base, reordered).kind == "items_reordered"
-    assert _pair(base, rescaled).kind == "type_rescaled"
-    assert _pair(base, moved).kind == "reflowed"
-    assert _pair(base, wider).kind == "pictures_rescaled"
-    assert _pair(base, json.loads(json.dumps(base))).kind == "identical"
+    landed = {
+        "page_added": _pair(None, base),
+        "page_removed": _pair(base, None),
+        "items_changed": _pair(base, other_item),
+        "items_reordered": _pair(base, reordered),
+        "type_rescaled": _pair(base, rescaled),
+        "reflowed": _pair(base, moved),
+        "pictures_rescaled": _pair(base, wider),
+        # the reader's own bytes found this one: a step reprices the preview words, and no box moves
+        "figures_repriced": _pair(priced, repriced),
+        "identical": _pair(base, json.loads(json.dumps(base))),
+    }
+    assert set(landed) == set(artefact.KINDS), "a class the table can print has no test"
+    for kind, row in landed.items():
+        assert row.kind == kind, f"{kind} landed in {row.kind}"
+        assert len(row.text) > 20, f"the {kind} row prints no sentence a reader can act on"
+    assert "22" in landed["figures_repriced"].text
 
 
 def test_a_changed_row_carries_the_numbers_it_changed() -> None:
@@ -358,7 +389,7 @@ def test_index_pairs_every_page_and_marks_only_changed_ones(tmp_path: Path) -> N
     # page 2 identical, the rest rescaled: the row set is the max, and the marking is per row.
     b.plan["pages"][1] = a.plan["pages"][1]
     changes = artefact.classify(a.plan["pages"], b.plan["pages"])
-    html = artefact.index_html(
+    html = view.index_html(
         engines=[a, b],
         pairs=[artefact.Pair(title="desks", a=a, b=b, changes=changes)],
         costs=artefact.costs([a, b], {}),
@@ -380,7 +411,7 @@ def test_a_day_that_composed_twice_names_both_papers(tmp_path: Path) -> None:
     free = _engine(tmp_path, "A · desk-free · ladder", 3, step=1.0, desks=False, picture=250)
     assert desked.label != free.label
     assert free.slug != desked.slug
-    html = artefact.index_html(
+    html = view.index_html(
         engines=[desked, free],
         pairs=[
             artefact.Pair(
@@ -420,12 +451,12 @@ def test_the_control_is_the_first_thing_the_index_states(tmp_path: Path) -> None
     """`0 of 30 differ` is unfalsifiable until the shooter is proved to draw the same PNG twice."""
     a = _engine(tmp_path, "A · desks · ladder", 2, step=-0.5, desks=True)
     again = _engine(tmp_path, "A · shot twice", 2, step=-0.5, desks=True)
-    html = artefact.index_html(
+    html = view.index_html(
         engines=[a, again],
         pairs=[],
         costs=artefact.costs([a, again], {}),
         notes=[],
-        control=artefact.Control(first=a, second=again, identical=True, differing=[]),
+        controls=[artefact.Control(first=a, second=again, identical=True, differing=[])],
     )
     assert html.index("shot twice") < html.index(a.label), "the control comes before the pairs"
     assert "byte-identical" in html
@@ -460,47 +491,6 @@ def test_a_broken_picture_is_named_with_its_page(tmp_path: Path, monkeypatch) ->
     engine = _engine(tmp_path, "A · desks · ladder", 2, step=-0.5, desks=True)
     report = machine.shoot_engine(engine, pictures=tmp_path / "pics", port=1, root=tmp_path)
     assert report.holed == [(2, "The last ferry")], "the holed page is named with its picture"
-
-
-@pytest.mark.parametrize(
-    "kind",
-    [
-        "page_added",
-        "page_removed",
-        "items_changed",
-        "items_reordered",
-        "type_rescaled",
-        "reflowed",
-        "pictures_rescaled",
-        "identical",
-    ],
-)
-def test_every_kind_of_the_taxonomy_has_a_row_sentence(kind: str) -> None:
-    """No class may print an empty sentence: the index row is the only thing a reader sees."""
-    base = _page(1, [_picture(40, 60, 200, 300), _text(40, 400, 700, 120)])
-    samples = {
-        "page_added": (None, base),
-        "page_removed": (base, None),
-        "items_changed": (base, _page(1, [_text(0, 0, 10, 10, item="i-9")])),
-        "items_reordered": (
-            _page(1, [_text(0, 0, 10, 10, item="i-1"), _text(0, 20, 10, 10, item="i-2")]),
-            _page(1, [_text(0, 0, 10, 10, item="i-2"), _text(0, 20, 10, 10, item="i-1")]),
-        ),
-        "type_rescaled": (
-            base,
-            _page(1, [_picture(40, 60, 200, 300), _text(40, 400, 700, 120, size=16)]),
-        ),
-        "reflowed": (base, _page(1, [_picture(40, 60, 200, 300), _text(40, 410, 700, 132)])),
-        "pictures_rescaled": (
-            base,
-            _page(1, [_picture(40, 60, 230, 326), _text(40, 400, 700, 120)]),
-        ),
-        "identical": (base, base),
-    }
-    before, after = samples[kind]
-    row = _pair(before, after)
-    assert row.kind == kind
-    assert len(row.text) > 20, f"the {kind} row prints no sentence a reader can act on"
 
 
 # --------------------------------------------------------------------------- the instrument
@@ -584,8 +574,10 @@ def test_the_verdict_tests_the_claim_it_was_given(tmp_path: Path) -> None:
     a = _engine(tmp_path, "A · desks · ladder", 3, step=-0.5, desks=True)
     same = _engine(tmp_path, "B · desks · pin -0.5", 3, step=-0.5, desks=True, pin=-0.5)
     other = _engine(tmp_path, "C · desks · pin +1", 3, step=1.0, desks=True, pin=1.0, picture=300)
-    good = artefact.Control(first=a, second=same, identical=True, differing=[])
-    bad = artefact.Control(first=a, second=same, identical=False, differing=[2])
+    good = [artefact.Control(first=a, second=same, identical=True, differing=[], compared=3)]
+    bad = [artefact.Control(first=a, second=same, identical=False, differing=[2], compared=3)]
+    # one failing control is enough: the two day classes are two papers, both must be proved
+    mixed = good + bad
 
     assert artefact.verdict([_pair_of(a, same)], good, "identical").code == 0
     assert artefact.verdict([_pair_of(a, other)], good, "identical").code == 1
@@ -593,6 +585,7 @@ def test_the_verdict_tests_the_claim_it_was_given(tmp_path: Path) -> None:
     assert artefact.verdict([_pair_of(a, same)], bad, "control").code == 1
     # an unfalsifiable zero is not a proof: a failed control fails the identity claim too
     assert artefact.verdict([_pair_of(a, same)], bad, "identical").code == 1
+    assert artefact.verdict([_pair_of(a, same)], mixed, "identical").code == 1
     assert "control" in artefact.verdict([_pair_of(a, same)], bad, "identical").line
 
 
@@ -619,7 +612,7 @@ def test_the_control_compares_only_the_pages_this_run_drew(tmp_path: Path) -> No
     control = artefact.control_of(a, again, pages=[1, 2])
     assert control.compared == 2, "the control counted pages it never drew"
     assert control.identical is True and control.differing == []
-    assert "2 pages" in artefact.verdict([], control, "control").line
+    assert "2 pages" in artefact.verdict([], [control], "control").line
 
 
 def test_a_cache_hit_is_priced_by_the_fresh_shot_of_the_same_ladder(tmp_path: Path) -> None:
@@ -641,7 +634,7 @@ def test_a_cache_hit_is_priced_by_the_fresh_shot_of_the_same_ladder(tmp_path: Pa
         one["cache_hit"] = one["label"] == "A · desks · ladder"
     assert artefact.compose_cost(ladder, hit) == 107
     assert artefact.compose_cost(pinned, hit) == 46, "a composed engine is priced by its own work"
-    page = artefact.index_html(
+    page = view.index_html(
         engines=[ladder, fresh, pinned],
         pairs=[_pair_of(ladder, pinned)],
         costs=hit,
@@ -660,4 +653,20 @@ def test_the_page_template_is_a_file_the_review_surface_owns() -> None:
     assert "only-changed" in page, "the filter's state persists across pairs"
     assert "prefers-reduced-motion" in page
     assert "<dialog" not in page, "no mouse-only overlay: a sheet is a link, so it takes focus"
-    assert artefact.PAGE.replace("{{body}}", "") == page.replace("{{body}}", "")
+    assert view.PAGE.replace("{{body}}", "") == page.replace("{{body}}", "")
+
+
+def test_a_page_that_exists_on_one_side_only_has_one_sheet(tmp_path: Path) -> None:
+    """A row never points at a file the other paper never drew: that renders as a broken image."""
+    a = _engine(tmp_path, "A · desk-free · ladder", 3, step=1.0, desks=False)
+    b = _engine(tmp_path, "B · desk-free · pin -0.5", 4, step=-0.5, desks=False, pin=-0.5)
+    page = view.index_html(
+        engines=[a, b],
+        pairs=[_pair_of(a, b)],
+        costs=artefact.costs([a, b], {}),
+        notes=[],
+    )
+    added = next(row for row in artefact.classify(a.pages, b.pages) if row.n == 4)
+    assert added.kind == "page_added"
+    assert 'src="shots/deskfree-ladder/a4/page-04.png"' not in page, "a sheet the A paper has not"
+    assert 'src="shots/deskfree-pin-0.5/a4/page-04.png"' in page, "the page B added, drawn"

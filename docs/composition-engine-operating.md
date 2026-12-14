@@ -59,7 +59,7 @@ papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-f
 no pair ever compares across them and every label states both axes.
 
 Two independent readings, deliberately: each row's **kind** is read from the plan (`classify`, ordered
-rules: page added, stories changed, order, type, text boxes, picture boxes, identical) and the
+rules: page added, stories changed, order, type, text boxes, picture boxes, printed figures, identical) and the
 reel's `pixel_changed` row is read from the **PNG bytes**, so a page the classifier calls identical is
 checked against what the reader actually drew. The run shoots the same paper twice (the shipped
 cache, then a throwaway one) and calls it a **control**: unless those two are byte-identical, "0 pages

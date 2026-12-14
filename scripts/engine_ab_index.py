@@ -21,7 +21,6 @@ until the shooter is proved to draw one paper identically twice.
 from __future__ import annotations
 
 import hashlib
-import html as html_text
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +38,7 @@ KINDS = (
     "type_rescaled",
     "reflowed",
     "pictures_rescaled",
+    "figures_repriced",
     "identical",
 )
 
@@ -113,6 +113,29 @@ def _boxes(primitives: Sequence[dict[str, Any]]) -> list[tuple[Any, Any, Any, An
     ]
 
 
+def _figures(page: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Every figure a page prints, in order: each line's words and each number's value.
+
+    This is the class the reader's own bytes taught us. A scale step does not scale type, but it
+    reprices the preview words (`flow/settlement.py:32`), so `22½ min` prints as `22 min` — the
+    glyphs, their widths and the number behind them all move while every box and every type size
+    stays put. Measured: 4 of the 7 pages that differ on the reader's own paper are this and
+    nothing else, and without this rule the classifier called them identical.
+    """
+    found: list[tuple[str, Any]] = []
+    for primitive in page.get("primitives") or ():
+        for line in primitive.get("lines") or ():
+            found.append(("words", line.get("text")))
+        for number in primitive.get("numbers") or ():
+            found.append(("number", number.get("value")))
+    return found
+
+
+def _short(value: Any, limit: int = 44) -> str:
+    text = str(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def _px(value: Any) -> str:
     return "?" if value is None else f"{value:g}"
 
@@ -132,10 +155,10 @@ def classify_page(
     """What kind of change this page pair is, first rule that matches, with its numbers.
 
     Ordered because the classes nest: a page whose stories changed also moved its boxes, and
-    calling that "reflowed" would report a dropped story as a layout decision. `type_rescaled`
-    is checked before `reflowed` and is measured **empty** on every compared pair today — the
-    class exists so "a scale step never moves type" is a rule that could fail, not a claim made
-    in prose. Every rule here reads only the plan: the reader's pixels are a separate highlight.
+    calling that "reflowed" would report a dropped story as a layout decision. Every rule but the
+    last reads the plan; the reader's own PNG bytes are the independent check (`pixel_findings`),
+    and they are what taught this classifier its blind spot: four pages whose only change was a
+    repriced reading-time figure (`figures_repriced`) compared equal on boxes and type.
     """
     page = after if after is not None else before or {}
     number = n or int(page.get("n") or 0)
@@ -227,8 +250,22 @@ def classify_page(
             "pictures_rescaled",
             f"{changed} of {len(pictures_left)} pictures rescaled: {detail}",
         )
+    figures_left, figures_right = _figures(before), _figures(after)
+    if figures_left != figures_right:
+        index, one, two = _first_difference(figures_left, figures_right)
+        changed = sum(1 for a, b in zip(figures_left, figures_right, strict=False) if a != b) + abs(
+            len(figures_left) - len(figures_right)
+        )
+        return PageChange(
+            number,
+            "figures_repriced",
+            f"{changed} of {len(figures_left)} printed figures changed: "
+            f"“{_short(one[-1] if one else '')}” → “{_short(two[-1] if two else '')}”",
+        )
     return PageChange(
-        number, "identical", f"{len(left)} primitives at the same boxes with the same type"
+        number,
+        "identical",
+        f"{len(left)} primitives at the same boxes with the same type and the same figures",
     )
 
 
@@ -316,20 +353,21 @@ class Verdict:
     line: str
 
 
-def verdict(pairs: Sequence[Pair], control: Control | None, expect: str) -> Verdict:
-    """Whether the claim held. `control` asks the *instrument* to prove itself first.
+def verdict(pairs: Sequence[Pair], controls: Sequence[Control], expect: str) -> Verdict:
+    """Whether the claim held. The controls ask the *instrument* to prove itself first.
 
-    - `control` (the default): the same paper shot twice must be byte-identical. Without it,
+    - `control` (the default): every paper shot twice must be byte-identical. Without it,
       "0 pages differ" also describes a shooter that draws nothing.
     - `identical`: the claim a lane makes about its own change — every pair must have no changed
-      page. The control is still required, because an unfalsifiable zero is not a proof.
+      page. The controls are still required, because an unfalsifiable zero is not a proof.
     - `none`: an evidence run. There is nothing to pass or fail; the page is the product.
     """
-    if expect in ("control", "identical") and control is not None and not control.identical:
+    broken = [one for one in controls if not one.identical]
+    if expect in ("control", "identical") and broken:
         return Verdict(
             1,
             "FAILED: the control drew the same paper differently on pages "
-            f"{control.differing} — nothing else on the page can be trusted",
+            f"{[one.differing for one in broken]} — nothing else on the page can be trusted",
         )
     if expect == "identical":
         moved = [f"{pair.title}: {len(pair.changed)}" for pair in pairs if pair.changed]
@@ -338,9 +376,10 @@ def verdict(pairs: Sequence[Pair], control: Control | None, expect: str) -> Verd
         compared = sum(len(pair.changes) for pair in pairs)
         return Verdict(0, f"identical: 0 of {compared} compared pages differ")
     if expect == "control":
-        if control is None:
+        if not controls:
             return Verdict(0, "no control shot")
-        return Verdict(0, f"the control drew {control.compared} pages byte-identically")
+        drawn = ", ".join(f"{one.compared} pages" for one in controls)
+        return Verdict(0, f"the {len(controls)} control(s) drew {drawn} byte-identically")
     return Verdict(0, "no claim tested (--expect none)")
 
 
@@ -392,100 +431,6 @@ def control_of(
     )
 
 
-def _chip(change: PageChange) -> str:
-    return f'<span class="chip {change.kind}">{change.kind.replace("_", " ")}</span>'
-
-
-def _rows(pair: Pair, first: int = 1, frame: str = "a4") -> str:
-    """One row per page: both sheets, the chip, the sentence, and a deep link to the row.
-
-    A sheet is a link to the drawing at the frame's own pixels (794 px wide on a4), so a reviewer
-    opens 100% in a tab with the keyboard, not through a mouse-only overlay.
-    """
-    out = []
-    for change in pair.changes:
-        n = change.n
-        same = change.kind == "identical"
-        cls = "row same" if same else "row changed"
-        left = f"shots/{pair.a.slug}/{frame}/page-{n:02d}.png"
-        right = f"shots/{pair.b.slug}/{frame}/page-{n:02d}.png"
-        out.append(
-            f'<tr class="{cls}" data-kind="{change.kind}" id="pair{first}-page{n}">'
-            f'<td class="page">{n}</td>'
-            f'<td class="sheet"><a href="{left}">'
-            f'<img loading="lazy" src="{left}" alt="{pair.a.label} page {n}"></a></td>'
-            f'<td class="sheet"><a href="{right}">'
-            f'<img loading="lazy" src="{right}" alt="{pair.b.label} page {n}"></a></td>'
-            f'<td class="what">{"" if same else _chip(change)}<span>'
-            f"{html_text.escape(change.text)}</span></td></tr>"
-        )
-    return "\n".join(out)
-
-
-def index_html(
-    *,
-    engines: Sequence[Paper],
-    pairs: Sequence[Pair],
-    costs: dict[str, Any],
-    notes: Sequence[str],
-    control: Control | None = None,
-    claimed: Verdict | None = None,
-    frame: str = "a4",
-) -> str:
-    """The one page a reviewer opens: the claim, the control, each pair, then the cost table."""
-    day = html_text.escape(pairs[0].a.day if pairs else engines[0].day)
-    body = [f"<h1>{day} — two engines, page by page</h1>"]
-    if claimed is not None:
-        body.append(
-            f'<p class="claim {"bad" if claimed.code else "good"}">'
-            f"{html_text.escape(claimed.line)}</p>"
-        )
-    body.append(_headline(pairs, costs))
-    if pairs:
-        body.append(
-            '<div class="bar"><label><input type="checkbox" id="only-changed">'
-            " only the pages that differ</label>"
-            '<span class="jump">'
-            + " ".join(
-                f'<a href="#pair-{number}">{number}</a>' for number in range(1, len(pairs) + 1)
-            )
-            + f'</span><span class="hint">a sheet opens at the {frame} frame\'s own pixels; '
-            "#pair2-page9 is a page's address</span></div>"
-        )
-    if control is not None:
-        verdict = "byte-identical" if control.identical else "DIFFERENT"
-        body.append(
-            '<section class="control"><h2>The control: the same paper shot twice</h2>'
-            f"<p><b>{verdict}</b> on {control.compared} pages: "
-            f"{html_text.escape(control.first.label)} read the shipped compose cache "
-            f"(<code>cache_hit={control.first.cache_hit}</code>); "
-            f"{html_text.escape(control.second.label)} composed the same ladder again into a "
-            f"throwaway cache (<code>{control.second.composes} compositions, "
-            f"{control.second.seconds} s</code>). "
-            "Without this pair, “0 pages differ” would only say the shooter is consistent with "
-            "itself — which a shooter that draws nothing also is.</p>"
-            + (
-                '<p class="warn">Pages that differ: '
-                f"{', '.join(str(one) for one in control.differing)}"
-                " — an identical paper drew differently, so no other row on this page can be"
-                " trusted.</p>"
-                if control.differing
-                else ""
-            )
-            + "</section>"
-        )
-    for number, pair in enumerate(pairs, 1):
-        body.append(_pair_section(number, pair, costs, frame))
-    body.append(_cost_table(costs))
-    if notes:
-        body.append(
-            '<section class="notes"><h2>What this page does not prove</h2><ul>'
-            + "".join(f"<li>{html_text.escape(one)}</li>" for one in notes)
-            + "</ul></section>"
-        )
-    return PAGE.replace("{{body}}", "\n".join(body))
-
-
 def compose_cost(engine: Paper, costs: dict[str, Any]) -> int:
     """What composing that paper costs: a cache hit measures nothing, so the fresh shot answers.
 
@@ -501,114 +446,9 @@ def compose_cost(engine: Paper, costs: dict[str, Any]) -> int:
     return int(same[0]["composes"]) if same else 0
 
 
-def _answer(pair: Pair) -> str:
-    """What the pair's second engine is, in the words of the axis it moved on."""
-    if pair.b.pin is not None and pair.b.pin == pair.a.step:
-        return "pin at the step the ladder chose"
-    if pair.b.pin is not None:
-        return "pin at a step the ladder did not choose"
-    return pair.b.variant or "another style"
-
-
-def _headline(pairs: Sequence[Pair], costs: dict[str, Any] | None = None) -> str:
-    """The sentence a reader meets first, computed from the rows it stands on.
-
-    Never prose written after the fact: every number here is one the page's own table repeats.
-    """
-    parts = []
-    for pair in pairs:
-        before = compose_cost(pair.a, costs or {})
-        saved = before / pair.b.composes if pair.b.composes else 0.0
-        spent = f"{before} → {pair.b.composes} compositions"
-        if pair.changed:
-            parts.append(
-                f"<b>{_answer(pair)} = {len(pair.changed)} of {len(pair.changes)} pages "
-                f"differ</b> ({html_text.escape(pair.b.label)}, {spent})"
-            )
-        else:
-            parts.append(
-                f"<b>{_answer(pair)} = identical pages, {saved:.1f}x cheaper</b> "
-                f"({html_text.escape(pair.a.label)}: 0 of {len(pair.changes)} pages differ, "
-                f"{spent})"
-            )
-    return '<p class="headline">' + "<br>".join(parts) + "</p>" if parts else ""
-
-
-def _pair_section(
-    number: int, pair: Pair, costs: dict[str, Any] | None = None, frame: str = "a4"
-) -> str:
-    counts = pair.counts
-    named = [
-        ("page count", counts["page_added"] + counts["page_removed"]),
-        ("which stories print", counts["items_changed"]),
-        ("story order", counts["items_reordered"]),
-        ("type sizes", counts["type_rescaled"]),
-        ("content position (text boxes)", counts["reflowed"]),
-        ("picture sizes", counts["pictures_rescaled"]),
-        ("identical", counts["identical"]),
-    ]
-    table = "".join(
-        f'<tr><td>{html_text.escape(name)}</td><td class="n">{value}</td></tr>'
-        for name, value in named
-    )
-    before = compose_cost(pair.a, costs or {})
-    saved = before / pair.b.composes if pair.b.composes else 0.0
-    return (
-        f'<section class="pair" id="pair-{number}">'
-        f"<h2>{number}. {html_text.escape(pair.title)}</h2>"
-        f'<p class="verdict"><b>{len(pair.changed)} of {len(pair.changes)} pages differ.</b> '
-        f"{html_text.escape(pair.a.day)} · "
-        f"{html_text.escape(pair.a.label)} — {len(pair.a.pages)} pages, step "
-        f"{pair.a.step:+g}, {before} compositions, {pair.a.seconds} s. "
-        f"{html_text.escape(pair.b.label)} — {len(pair.b.pages)} pages, step {pair.b.step:+g}, "
-        f"{pair.b.composes} compositions, {pair.b.seconds} s ({saved:.1f}x fewer).</p>"
-        '<table class="kinds"><tr><th>what changed</th><th class="n">pages</th></tr>'
-        f"{table}</table>"
-        f'<table class="pages"><tr><th>page</th><th>{html_text.escape(pair.a.label)}</th>'
-        f"<th>{html_text.escape(pair.b.label)}</th><th>what moved</th></tr>"
-        f"{_rows(pair, number, frame)}</table></section>"
-    )
-
-
-def _compose_mode(one: dict[str, Any]) -> str:
-    """How that engine reached its paper: the shipped cache, a throwaway one, or its own pin."""
-    if one["cache_hit"]:
-        return "cache hit"
-    return "fresh compose" if one["fresh"] else "composed"
-
-
-def _cost_table(costs: dict[str, Any]) -> str:
-    rows = []
-    for one in costs.get("engines", []):
-        rows.append(
-            f"<tr><td>{html_text.escape(one['label'])}</td>"
-            f"<td>{'desks' if one['desks'] else 'desk-free'}</td>"
-            f"<td class='n'>{one['step']:+g}</td><td class='n'>{one['pages']}</td>"
-            f"<td class='n'>{one['composes']}</td><td class='n'>{one['seconds']:.1f}</td>"
-            f"<td class='n'>{one['peak_mb']:.0f}</td>"
-            f"<td>{_compose_mode(one)}</td></tr>"
-        )
-    pictures = costs.get("pictures") or {}
-    warmed = ""
-    if pictures:
-        warmed = (
-            f"<p class='pictures'>Pictures: {pictures.get('urls', 0)} addresses, "
-            f"{pictures.get('fetched', 0)} fetched ({pictures.get('added_kb', 0)} KB added), "
-            f"{pictures.get('reused', 0)} already cached, "
-            f"{len(pictures.get('failures') or ())} failure(s), {pictures.get('seconds', 0)} s. "
-            "Peak MB is sampled process RSS (every 0.25 s) during that engine's composition.</p>"
-        )
-    return (
-        '<section class="cost"><h2>What each engine cost</h2><table><tr><th>engine</th>'
-        "<th>desks</th><th>step</th><th>pages</th><th>compositions</th><th>seconds</th>"
-        f"<th>peak MB</th><th>compose</th></tr>{''.join(rows)}</table>{warmed}</section>"
-    )
-
-
-#: The page is a template, not a Python string: a reviewer tuning the surface edits markup and
-#: CSS without touching the classifier, and the artefact stays one self-contained file beside
-#: its sheets (`{{body}}` is the only hole in it).
-PAGE = (Path(__file__).with_name("engine_ab_page.html")).read_text()
+def day_class(engine: Paper) -> str:
+    """Which of the day's two papers an engine composed, in one phrase."""
+    return "desks honoured" if engine.desks else "desk-free"
 
 
 def pixel_findings(pairs: Sequence[Pair], frame: str) -> list[dict[str, Any]]:

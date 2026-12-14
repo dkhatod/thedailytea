@@ -24,9 +24,9 @@ Exit code: 1 when a picture is missing from the warm cache (the page is named an
 and 1 when the claim `--expect` asked for fails. `--expect control` is the default, because
 "0 pages differ" means nothing until the same paper has been drawn identically twice.
 
-Composition and shooting: `scripts/engine_ab_compose.py`. The classifier and the page a reviewer
-reads: `scripts/engine_ab_index.py`. Nothing here is imported by the app, and no product file,
-default or style row is touched.
+Composition and shooting: `engine_ab_compose.py`. What changed: `engine_ab_index.py`. The page a
+reviewer reads: `engine_ab_page.py` and its template. Nothing here is imported by the app, and no
+product file, default or style row is touched.
 
     make engine-ab AB_DAY=live-2026-11-16 ARGS="--also-desk-free --pin 1"
 """
@@ -63,11 +63,12 @@ from engine_ab_index import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Pair,
     control_of,
     costs,
-    index_html,
+    day_class,
     pairs_for,
     pixel_findings,
     verdict,
 )
+from engine_ab_page import index_html  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.styles import load_style  # noqa: E402
 
@@ -215,10 +216,22 @@ def main(argv: list[str] | None = None) -> int:
         engines.append(engine)
         _announce(engine)
 
-    control_engine = compose_engine(
-        day, label="A · shot twice", desks=True, pin=None, out=out, fresh=True, frame=frame
-    )
-    engines.append(control_engine)
+    # One control per day class: the same ladder composed again into a throwaway cache. It is the
+    # proof that the shooter draws one paper twice, and the only honest measure of what the ladder
+    # costs when it is not a cache hit — a pin's saving may not be divided by 0 compositions.
+    controls: list[Control] = []
+    for ladder in (one for one in (desked, free) if one is not None):
+        fresh = compose_engine(
+            day,
+            label=f"A · shot twice{'' if ladder.desks else ' (desk-free)'}",
+            desks=ladder.desks,
+            pin=None,
+            out=out,
+            fresh=True,
+            frame=frame,
+        )
+        engines.append(fresh)
+        _announce(fresh)
 
     pictures: dict[str, Any] = {}
     if not args.no_warm_pictures:
@@ -235,11 +248,19 @@ def main(argv: list[str] | None = None) -> int:
 
     # A partial run (`--pages`) reviews those pages and says so: a row whose sheet was never
     # drawn would be a broken image, and a count over undrawn pages would be a guess.
-    both = drawn[desked.slug] & drawn[control_engine.slug]
-    only = drawn[desked.slug] | drawn[control_engine.slug]
+    only = set().union(*drawn.values()) if drawn else set()
+    for ladder in (one for one in (desked, free) if one is not None):
+        second = next(one for one in engines if one.fresh and one.desks == ladder.desks)
+        controls.append(
+            control_of(
+                ladder,
+                second,
+                frame=frame,
+                pages=sorted(drawn[ladder.slug] & drawn[second.slug]),
+            )
+        )
     pairs = pairs_for(engines, desked, free, only=only)
-    control = control_of(desked, control_engine, frame=frame, pages=sorted(both))
-    claim = verdict(pairs, control, args.expect)
+    claim = verdict(pairs, controls, args.expect)
     picture_findings = pixel_findings(pairs, frame)
     notes = [
         "The pin is not landed: no product default, style row or reader path changed.",
@@ -253,11 +274,12 @@ def main(argv: list[str] | None = None) -> int:
             f"This run drew {len(only)} of {len(desked.pages)} pages (--pages); every count on "
             "this page is of the pages it drew, not of the paper."
         )
-    if control.differing:
-        notes.append(
-            "The control FAILED: the same paper drew differently on pages "
-            f"{control.differing}. No other row on this page can be trusted."
-        )
+    for one in controls:
+        if one.differing:
+            notes.append(
+                f"The {day_class(one.first)} control FAILED: the same paper drew differently on "
+                f"pages {one.differing}. No row for that day class can be trusted."
+            )
     (out / "costs.json").write_text(json.dumps(costs(engines, pictures), indent=1) + "\n")
     (out / "changes.json").write_text(
         json.dumps(
@@ -276,7 +298,15 @@ def main(argv: list[str] | None = None) -> int:
                     for pair in pairs
                 ],
                 "pixel_changed": picture_findings,
-                "control": {"identical": control.identical, "differing": control.differing},
+                "controls": [
+                    {
+                        "day_class": day_class(one.first),
+                        "identical": one.identical,
+                        "differing": one.differing,
+                        "compared": one.compared,
+                    }
+                    for one in controls
+                ],
             },
             indent=1,
         )
@@ -288,18 +318,19 @@ def main(argv: list[str] | None = None) -> int:
             pairs=pairs,
             costs=costs(engines, pictures),
             notes=notes,
-            control=control,
             claimed=claim,
             frame=frame,
+            controls=controls,
         )
     )
-    (out / "README.md").write_text(_readme(engines, pairs, control, pictures))
+    (out / "README.md").write_text(_readme(engines, pairs, controls, pictures))
     print(f"index   {out / 'index.html'}")
     print(f"claim   {claim.line}")
-    print(
-        f"control {'byte-identical' if control.identical else 'DIFFERENT'} on "
-        f"{control.compared} pages"
-    )
+    for one in controls:
+        print(
+            f"control {'byte-identical' if one.identical else 'DIFFERENT'} "
+            f"({day_class(one.first)}) on {one.compared} pages"
+        )
     for label, n, name in holed:
         print(f"holed   {label} page {n}: picture {name} is not in the warm cache")
     if holed and not args.allow_missing_pictures:
@@ -345,7 +376,7 @@ def _other_step(step: float) -> float:
 def _readme(
     engines: Sequence[Engine],
     pairs: Sequence[Pair],
-    control: Control | None,
+    controls: Sequence[Control],
     pictures: dict[str, Any],
 ) -> str:
     lines = [
@@ -375,16 +406,14 @@ def _readme(
             f"- **{pair.title}**: {len(pair.changed)} of {len(pair.changes)} pages differ "
             f"({pair.counts})"
         )
-    if control is not None:
-        verdict = "byte-identical" if control.identical else "DIFFERENT"
-        lines += [
-            "",
-            "## The control",
-            "",
-            f"The same paper shot twice is {verdict}"
-            f" on {len(control.first.pages)} pages. This is the precondition for every"
-            " “0 pages differ” above.",
-        ]
+    if controls:
+        lines += ["", "## The controls", ""]
+        for one in controls:
+            verdict = "byte-identical" if one.identical else "DIFFERENT"
+            lines.append(
+                f"- the {day_class(one.first)} paper, shot twice: **{verdict}** on "
+                f"{one.compared} pages. This is the precondition for that day class's zeros."
+            )
     if pictures:
         lines += [
             "",
