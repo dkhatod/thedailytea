@@ -84,6 +84,7 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "body": "body",
     "body-dropcap": "body",
     "long-read-body": "body",
+    "longread-standfirst": "deck",  # a long read's standfirst is its deck, not a body line
     "quote": "body",
     "quote-by": "credit",
     "label": "label",
@@ -120,11 +121,10 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "numbers-label": "label",
     "numbers-value": "body",
     "pairing-meta": "label",
-    # The furniture's remaining roles (round 5). Each of these read the fallback until the
-    # fallback stopped being gold: a role this table does not state is body now, so every role
-    # the style prints states its own row. These nine print as the accent because that is what
-    # they drew before this table read them (a stated gold, not a silent one); a role that
-    # should read as ink moves here, one line at a time.
+    # The furniture's remaining roles (round 5). These nine print as the accent because that is
+    # what they drew before this table read them (a stated gold, not a silent one); a role that
+    # should read as ink moves here, one line at a time. A role left unstated is body, and the
+    # four `cover-lead-type*` blocks read that fallback for their deck until the row above.
     "cover-date": "label",
     "cover-briefing-row": "label",
     "cover-contents-row": "label",
