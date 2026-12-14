@@ -25,6 +25,7 @@ from app.curated.flow.furniture.covers import (
 )
 from app.curated.flow.furniture.head import cover_box
 from app.curated.styles import load_style
+from tests.compose_cache import real_days
 from tests.curated_editor_fixtures import legacy_picture
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
@@ -419,10 +420,14 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
     assert display, "the sections cover prints no display-weight lead"
     # Ranked picks at row weight: the numeral is now its OWN cell (owner decision 23 Nov),
     # so the number and the headline are two primitives of the same row, never one string.
+    # The pick's own rung comes from the sheet's list-row row (`row-title`): a type front sets
+    # its picks under the standfirst (the 14 December review), and one style row moves this pin
+    # with the page instead of a second owner of the number living here.
+    row_step = style.types["row-title"].size_px
     picks = [
         words
         for primitive, words in texts
-        if primitive.group_id == "cover:cast" and (primitive.size_px or 0) == 24
+        if primitive.group_id == "cover:cast" and (primitive.size_px or 0) == row_step
     ]
     ranks = [
         words
@@ -491,10 +496,8 @@ CORPUS_MARK = "the private corpus is not here"
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=CORPUS_MARK)
 def test_every_real_day_gets_the_cover_its_shape_chooses() -> None:
     """The station's days, each read by the rule: the names are the answer, not a mock."""
-    from app.curated.dev.review import _real_days
-
     chosen = {}
-    for name, plan, pool in _real_days():
+    for name, plan, pool in real_days():
         chosen[name] = first_cover(plan, {item.item_id: item for item in pool}).name
     assert len(chosen) >= 5, chosen
     assert len(set(chosen.values())) >= 2, f"every day got the same cover: {chosen}"
@@ -503,12 +506,11 @@ def test_every_real_day_gets_the_cover_its_shape_chooses() -> None:
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=CORPUS_MARK)
 def test_a_real_days_picture_lead_chooses_the_picture_cover() -> None:
     """A printable lead picture takes a picture cover; a refused one never takes a plate."""
-    from app.curated.dev.review import _real_days
     from app.curated.facts.pictures import can_dominate
 
     picks = []
     refused = []
-    for name, plan, pool in _real_days():
+    for name, plan, pool in real_days():
         facts = {item.item_id: item for item in pool}
         lead = facts.get(plan.lead or "")
         if lead is None or lead.picture is None:

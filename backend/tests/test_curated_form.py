@@ -16,11 +16,11 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import BodyBlock, Length
+from app.curated.dev.review import CORPUS
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.form import FormJudgement, judge_form
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 RETOUCHED = ROOT / "harness-local" / "corpus" / "refetched"
 LABELS = ROOT / "harness-local" / "corpus" / "labels" / "forms.jsonl"
 DEALS_LEAD = "42388265-4003-4d95-a270-82e4724ebaec"

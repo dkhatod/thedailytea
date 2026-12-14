@@ -48,7 +48,17 @@ async def test_spotify_is_not_offered_when_the_instance_has_no_spotify_app(
 ) -> None:
     await sign_up(api, users)
     providers = (await api.get("/v1/connections/providers")).json()
-    assert providers == [{"provider": "spotify", "configured": False}]
+    assert providers == [
+        {
+            "provider": "spotify",
+            "configured": False,
+            "redirect_uri": None,
+            "client_id": None,
+            "public_base_url": None,
+            "source": "environment",
+            "can_manage": False,
+        }
+    ]
 
     r = await api.post("/v1/connections/spotify/start", json={})
     assert r.status_code == 404
@@ -60,7 +70,18 @@ async def test_spotify_is_offered_when_the_instance_has_set_it_up(
 ) -> None:
     client, _ = await signed_in(stack, users)
     providers = (await client.get("/v1/connections/providers")).json()
-    assert providers == [{"provider": "spotify", "configured": True}]
+    _u = urlsplit(REDIRECT_URI)
+    assert providers == [
+        {
+            "provider": "spotify",
+            "configured": True,
+            "redirect_uri": REDIRECT_URI,
+            "client_id": f"{CLIENT_ID[:4]}\u2026{CLIENT_ID[-4:]}",  # API masks: first4\u2026last4
+            "public_base_url": f"{_u.scheme}://{_u.netloc}",
+            "source": "environment",
+            "can_manage": False,
+        }
+    ]
 
 
 async def test_an_unknown_provider_is_a_404(stack: Stack, users: list[str]) -> None:

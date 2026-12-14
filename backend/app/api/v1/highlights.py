@@ -58,6 +58,7 @@ async def create_highlight(
         quote=payload.quote,
         colour=payload.colour,
         note=payload.note,
+        edition_id=payload.edition_id,
     )
     await session.commit()
     # 201 when this call made the mark, 200 when the reader already had it: a

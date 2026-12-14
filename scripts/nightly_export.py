@@ -3,7 +3,7 @@
 Read-only on the dev DB. Uses `harness-local/freeze/capture_day.py` in memory so
 the bundle shape and projection stay in one place. A "day" is 05:30 in the
 reader's morning timezone; the as-of cut is `fetched_at <= that instant`, which
-matches the curated pool read (`repositories/editions.py:177-190`): latest
+matches the curated pool read (`repositories/editions.py::load_pool`): latest
 version per item, no time predicate. Generated files go to `corpus/nightly`; the
 pinned `corpus/real` is never touched. Prints counts and file names only.
 
@@ -196,7 +196,7 @@ def build_status(
         "pool_window": {
             "start": None,
             "end": "inclusive fetched_at <= local 05:30",
-            "source": "backend/app/repositories/editions.py:177-190",
+            "source": "backend/app/repositories/editions.py::load_pool",
         },
         "days": days,
         "fetched_at_by_day": dict(sorted(fetched_at_by_day.items())),

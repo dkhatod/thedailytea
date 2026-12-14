@@ -23,6 +23,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -43,6 +46,10 @@ class StoredFacts:
     facts: dict[str, Any]
     content_digest: str | None
     facts_version: str
+    #: When this measurement was taken (epoch seconds; 0 for records written
+    #: before the field existed). A late, older measurement must never
+    #: overwrite a newer one for the same address (slice F5).
+    measured_at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -84,11 +91,13 @@ class PictureFactsStore:
             return None
         digest = record.get("content_digest")
         version = record.get("facts_version")
+        measured = record.get("measured_at")
         return StoredFacts(
             address=address.strip(),
             facts=facts,
             content_digest=digest if isinstance(digest, str) else None,
             facts_version=version if isinstance(version, str) else FACTS_VERSION,
+            measured_at=float(measured) if isinstance(measured, (int, float)) else 0.0,
         )
 
     def write(
@@ -97,16 +106,29 @@ class PictureFactsStore:
         facts: dict[str, Any],
         *,
         content_digest: str | None = None,
+        measured_at: float | None = None,
     ) -> Path:
-        """State one address's facts. Written aside and renamed: a reader sees old or new."""
+        """State one address's facts. Written aside and renamed: a reader sees old or new.
+
+        A write older than the stored measurement is dropped, not applied:
+        out-of-order delivery (a slow worker re-measuring after a newer
+        pass) cannot regress newer facts (slice F5). The partial file is
+        unique per writer process/thread so concurrent writers cannot tear
+        each other's staging file before the rename.
+        """
+        taken_at = time.time() if measured_at is None else measured_at
+        existing = self.read(address)
+        target = self.path(address)
+        if existing is not None and existing.measured_at > taken_at:
+            return target
         record: dict[str, Any] = {
             "address": address.strip(),
             "facts": facts,
             "facts_version": FACTS_VERSION,
             "content_digest": content_digest,
+            "measured_at": taken_at,
         }
-        target = self.path(address)
-        partial = target.with_suffix(".part")
+        partial = self.root / f"{self.key(address)}.{os.getpid()}.{threading.get_ident()}.part"
         partial.write_text(json.dumps(record, sort_keys=True))
         partial.replace(target)
         return target

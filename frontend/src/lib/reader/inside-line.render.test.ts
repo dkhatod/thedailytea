@@ -7,7 +7,7 @@ import PlacedSheet from './PlacedSheet.svelte';
 /**
  * The index line is the row the composer charged (`INSIDE_ROWS`), and the
  * reader adds nothing to it. The lead token was a probe for the old composer's
- * page 1 (docs/studies/production-t5c.md); it also gave the row a second reason
+ * page 1; it also gave the row a second reason
  * to clip, so it is gone until the overhaul designs page 1 (production-t5e).
  *
  * `wideline` (`lib/server/fixtures.ts`) is the columns edition with the long

@@ -11,6 +11,7 @@ from app.core.sources import config_hash, identity_config
 from app.onboarding.catalog import STARTER_SOURCES, StarterSource
 from app.onboarding.configured_defaults import CONFIGURED_DEFAULTS
 from app.repositories.errors import NotFoundError
+from app.repositories.library import LibraryRepository
 from app.repositories.sources import SourceRepository
 from app.services.papers import list_paper_sources
 from app.services.sources import _follow
@@ -83,14 +84,11 @@ async def apply_initial_source_selection(
     available = {entry.source.id for entry in current}
     if not selected <= shown or not shown <= available:
         raise NotFoundError("source")
-    for source_id in shown - selected:
-        await session.execute(
-            text(
-                "DELETE FROM profile_sources WHERE user_id = :user_id"
-                " AND profile_id = :profile_id AND source_id = :source_id"
-            ),
-            {"user_id": user_id, "profile_id": profile_id, "source_id": source_id},
-        )
+    # One unlink writer (library.remove_links): it also closes follow
+    # episodes in the same transaction (slice B2).
+    await LibraryRepository(session, user_id=user_id).remove_links(
+        profile_id=profile_id, source_ids=sorted(shown - selected)
+    )
 
 
 async def select_first_composer(

@@ -89,10 +89,13 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
     each stating `news.read_demoted` with the knob that left it out. Each read is cut to the desk's
     `page_cap` by the settle, so a read cannot outgrow the paper.
     """
+    # A full feature with no cut (the editor found no legal break) still prints its whole
+    # body: the editor priced it at those words, so a cut gate here would leave the page
+    # with only its headline and the settlement at zero (ADR-0088 amendment 13 §5).
     pours = [
         feature
         for feature in features
-        if feature.cut is not None and feature.mode == "full" and state.facts[feature.item_id].body
+        if feature.mode == "full" and state.facts[feature.item_id].body
     ]
     if not pours:
         return []

@@ -23,7 +23,6 @@ class Look:
 
     name: str
     min_span: int
-    max_span: int
     needs: frozenset[str]
     flow: Flow
     unit: str
@@ -44,7 +43,6 @@ LOOKS: Mapping[str, Look] = {
     "story": Look(
         name="story",
         min_span=6,
-        max_span=12,
         # A story sets a body in columns: a headline with air under it is the
         # defect this field exists to refuse, not a story.
         needs=frozenset({"title", "body"}),
@@ -55,7 +53,6 @@ LOOKS: Mapping[str, Look] = {
     "brief": Look(
         name="brief",
         min_span=4,
-        max_span=12,
         # A brief is a headline and a clipped body (page-contract §4): the same
         # claim as a story, held to fewer rows.
         needs=frozenset({"title", "body"}),
@@ -66,7 +63,6 @@ LOOKS: Mapping[str, Look] = {
     "line": Look(
         name="line",
         min_span=4,
-        max_span=12,
         needs=frozenset({"title"}),
         flow="stack",
         unit="line",
@@ -75,7 +71,6 @@ LOOKS: Mapping[str, Look] = {
     "row": Look(
         name="row",
         min_span=4,
-        max_span=12,
         needs=frozenset({"title"}),
         flow="stack",
         unit="row",
@@ -84,7 +79,6 @@ LOOKS: Mapping[str, Look] = {
     "tile": Look(
         name="tile",
         min_span=4,
-        max_span=12,
         # ADR-0078 §1: a tile is a picture *and* a caption. Without a title the cell has no
         # way to say what it shows, so the block narrows to a row (TASK-DK0266).
         needs=frozenset({"art", "title"}),
@@ -95,7 +89,6 @@ LOOKS: Mapping[str, Look] = {
     "agenda": Look(
         name="agenda",
         min_span=4,
-        max_span=12,
         needs=frozenset({"when"}),
         flow="grouped",
         unit="agenda",
@@ -107,7 +100,6 @@ LOOKS: Mapping[str, Look] = {
     "contents": Look(
         name="contents",
         min_span=4,
-        max_span=12,
         needs=frozenset({"title"}),
         flow="stack",
         unit="line",

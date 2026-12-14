@@ -45,7 +45,6 @@ class CutReason(StrEnum):
     """Cut codes (docs/composition.md §5), plus the review's duplicate code."""
 
     WINDOW = "cut_window"
-    SEEN = "cut_seen"
     CAP = "cut_cap"
     UNPLACEABLE = "cut_unplaceable"
     # The paper had no room for it that day (composer-design §9, §15). The item

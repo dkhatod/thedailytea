@@ -27,10 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.core.retention import RETENTION_REGISTRY
 from app.db import Database
-from app.main import create_app
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -58,21 +58,10 @@ _SWEEP = (
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    # Local, not `api`: sweeps the ids its committed requests created.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     # Sources have no cascade from users, so every table goes before the user.
     await session.rollback()
     if _CREATED:
@@ -325,6 +314,141 @@ async def test_forget_keeps_passes_and_drops_a_row_with_nothing_left(
     # Forget is absolute, so a second call is still 204 and changes nothing.
     assert (await client.delete("/v1/reads")).status_code == 204
     assert await _row(session, user_id, edition_id, seen) == kept
+
+
+async def test_a_stale_generation_write_cannot_recreate_forgotten_reads(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D fence: an act issued before a forget (old generation) is
+    dropped after it; a fresh-generation open records normally."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert detail["read_generation"] == 0
+
+    assert (
+        await client.put(
+            f"/v1/editions/{edition_id}/reads/{items[0]}",
+            json={"opened": True, "generation": 0},
+        )
+    ).status_code == 204
+    assert (await client.delete("/v1/reads")).status_code == 204
+    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
+
+    # The in-flight replay of the pre-forget write: valid edition, dropped act.
+    stale = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0},
+    )
+    assert stale.status_code == 204
+    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
+    assert await _row(session, user_id, edition_id, items[0]) is None
+
+    fresh_detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert fresh_detail["read_generation"] == 1
+    fresh = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[1]}",
+        json={"seen": True, "generation": 1},
+    )
+    assert fresh.status_code == 204
+    assert await _row(session, user_id, edition_id, items[1]) is not None
+
+
+async def test_a_paper_forget_fences_stale_writes_for_that_paper(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D fence, per-paper forget: replaying a pre-forget act for an
+    edition of the forgotten paper cannot recreate its reads."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    profile_id = await session.scalar(
+        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_id}
+    )
+    await session.commit()
+    assert (
+        await client.put(
+            f"/v1/editions/{edition_id}/reads/{items[0]}",
+            json={"opened": True, "generation": 0, "paper_generation": 0},
+        )
+    ).status_code == 204
+    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert (detail["read_generation"], detail["paper_generation"]) == (0, 1)
+    stale = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
+    )
+    assert stale.status_code == 204
+    assert await _row(session, user_id, edition_id, items[0]) is None
+
+
+async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D4 refinement: a per-paper forget bumps only that paper's
+    scope. An in-flight act on another paper's edition, issued under the
+    pre-forget generations, still records."""
+    user_id = await _reader(client, session)
+    edition_a, _items_a = await _composed(session, user_id)
+    edition_b, items_b = await _composed(session, user_id)
+    profile_a = await session.scalar(
+        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_a}
+    )
+    await session.commit()
+
+    first = await client.put(
+        f"/v1/editions/{edition_b}/reads/{items_b[0]}",
+        json={"opened": True, "depth_bp": 1000, "generation": 0, "paper_generation": 0},
+    )
+    assert first.status_code == 204
+    assert (await client.delete(f"/v1/profiles/{profile_a}/memory")).status_code == 204
+
+    replay = await client.put(
+        f"/v1/editions/{edition_b}/reads/{items_b[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
+    )
+    assert replay.status_code == 204
+    row = await _row(session, user_id, edition_b, items_b[0])
+    assert row is not None and row["depth_bp"] == 9000
+
+
+async def test_an_act_on_a_twice_printed_item_is_one_row_not_a_500(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D/D1 (QA): the same version printed in two sections (front +
+    latest) is still one read row per item; recording an act on it must
+    not raise CardinalityViolation from duplicate conflict rows."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    version_id = await session.scalar(
+        text(
+            "SELECT item_version_id FROM edition_items"
+            " WHERE edition_id = :e AND item_version_id IN"
+            " (SELECT id FROM item_versions WHERE item_id = :i) LIMIT 1"
+        ),
+        {"e": edition_id, "i": items[0]},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO edition_items (edition_id, user_id, section_key, position,"
+            " item_version_id, display, reasons, page, row, col, col_span, row_span,"
+            " block_key, role, part, parts, block_start, block_end, continues_on_page,"
+            " continued_from_page, lines)"
+            " SELECT edition_id, user_id, 'latest-duplicate', 99, item_version_id, display,"
+            " reasons, page, row, col, col_span, row_span, 'latest-duplicate', role, part, parts,"
+            " block_start, block_end, continues_on_page, continued_from_page, lines"
+            " FROM edition_items WHERE edition_id = :e AND item_version_id = :v LIMIT 1"
+        ),
+        {"e": edition_id, "v": version_id},
+    )
+    await session.commit()
+
+    seen = await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"seen": True})
+    assert seen.status_code == 204, seen.text
+    opened = await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"opened": True})
+    assert opened.status_code == 204, opened.text
+    row = await _row(session, user_id, edition_id, items[0])
+    assert row is not None and row["seen_at"] is not None and row["read_at"] is not None
 
 
 async def test_forget_keeps_the_other_readers_rows(

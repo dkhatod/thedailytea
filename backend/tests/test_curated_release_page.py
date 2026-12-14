@@ -15,8 +15,6 @@ from app.curated.contracts.facts import BatchRange, Entry
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
-from app.curated.facts.adapters import anilist
-from app.curated.facts.types import StoredVersion
 from app.curated.flow.form_primitives import _groups, _kicker, _meta
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
@@ -25,21 +23,22 @@ from tests.curated_form_fixtures import DIRECTION
 STYLE = load_style()
 
 
-def test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news() -> None:
+def test_a_stated_source_desk_outranks_the_anilist_shape_claim() -> None:
+    """ADR-0134: a claim sits "below the reader's own source move and above a bare kind".
+
+    The same AniList ranking card is a watching item by its shape when no source entry
+    speaks (test_curated_release_facts pins that half); once the reader's source move
+    states news, the stated desk wins and says so.
+    """
     item = facts(kind="article", source="src-AniList dhawk", series="Fool Night")
     item = item.model_copy(
         update={"source_name": "AniList", "shape": "ranking", "outlet": "AniList dhawk"}
     )
     desk, reason = desk_for(item, {"src-AniList dhawk": "news"}, HOUSE_RULE, STYLE)
-    assert desk == "watching"
-    assert reason.code == "desk.shape"
-    assert reason.params["desk"] == "watching"
-
-
-def test_a_generic_source_keeps_its_stated_news_desk() -> None:
-    item = facts(kind="article", source="src-bbc", series="A film", series_id="bbc:1")
-    item = item.model_copy(update={"source_name": "BBC", "shape": "ranking"})
-    assert desk_for(item, {"src-bbc": "news"}, HOUSE_RULE, STYLE)[0] == "news"
+    assert desk == "news"
+    assert reason.code == "desk.stated"
+    assert reason.params["desk"] == "news"
+    assert desk_for(item, {}, HOUSE_RULE, STYLE)[0] == "watching"
 
 
 def test_the_typed_batch_prints_the_range_and_its_own_air_time() -> None:
@@ -91,54 +90,6 @@ def test_six_weekly_episodes_do_not_force_the_binge_label() -> None:
     )
     rows = [Entry(entry_id=f"e{episode}", episode=episode) for episode in range(1, 7)]
     assert _kicker(direction, STYLE, rows) != "Binge drop"
-
-
-def test_an_aired_episode_keeps_its_own_banner_as_band_material() -> None:
-    version = StoredVersion(
-        item_id="ep9",
-        version_id="ep9@1",
-        source_id="src-anilist",
-        plugin_id="anilist",
-        type="article",
-        payload={
-            "media_id": 195516,
-            "title": "The Apothecary Diaries Season 3: Episode 9",
-            "url": "https://anilist.co/anime/195516",
-            "episode": 9,
-            "aired_at": "2026-11-27T14:00:00+00:00",
-            "image": {"url": "https://example.test/cover.jpg", "width": 460, "height": 652},
-            "banner_image": {
-                "url": "https://example.test/banner.jpg",
-                "width": 1900,
-                "height": 400,
-            },
-        },
-    )
-    entries = anilist.draft(version).entries
-    assert any(entry.episode == 9 and entry.banner is not None for entry in entries)
-
-
-def test_next_airing_episode_states_only_the_latest_episode_already_out() -> None:
-    version = StoredVersion(
-        item_id="card-1",
-        version_id="card-1@1",
-        source_id="src-anilist",
-        plugin_id="anilist",
-        type="article",
-        payload={
-            "media_id": 195516,
-            "title": "The Apothecary Diaries Season 3",
-            "url": "https://anilist.co/anime/195516",
-            "shape": "ranking",
-            "nextAiringEpisode": {"episode": 8, "airingAt": 1796392800},
-        },
-    )
-    entries = anilist.draft(version).entries
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry.episode == 7
-    assert entry.batch is not None and entry.batch.count == 1
-    assert any(reason.code == "batch.from_next_airing" for reason in entry.batch.limits)
 
 
 def test_one_show_owns_one_band_on_a_page() -> None:

@@ -41,7 +41,7 @@
 	// The recipe box is a workspace too: writing a recipe needs the room, and a
 	// fifth primary destination would crowd the four the paper already has.
 	const settingsWorkspace = $derived(
-		page.route.id === '/papers/[slug]/settings' || page.route.id === '/recipes'
+		page.route.id === '/papers/[slug]/settings' || page.route.id === '/papers/[slug]/atlas' || page.route.id === '/recipes'
 	);
 	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
 	let { children }: LayoutProps = $props();

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
-import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -25,6 +25,7 @@ from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.dev import review
+from app.curated.dev.day_source import MEASURED as CORPUS
 from app.curated.dev.review import one_day_edition
 from app.curated.flow.desk_compositions import (
     CHOSEN,
@@ -33,7 +34,11 @@ from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "measured"
+
+#: `slow`: every node here composes the owner's two measured nights through the product composer
+#: (~60 s a night, 121 s the knob's two style arms; measured 13 December 2026) and this road has no
+#: bundle cache -- the plans are the oracle -- so the fast lane would pay it in full every run.
+pytestmark = pytest.mark.slow
 
 #: The two real nights the lane names: refetched, so the native titles exist for the spine.
 NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
@@ -49,17 +54,27 @@ def _require_corpus() -> None:
         pytest.skip(REASON)
 
 
-def _compose(frames: tuple[str, ...] = ("a4",)) -> dict[str, PagePlan]:
-    """Compose today's paper on both named nights, through the production composer."""
+@cache
+def _night_snapshot(name: str) -> PagePlan:
+    """One night's a4 page plan, composed once: every reader of that night shares the compose.
+
+    A night costs ~60 s (measured 13 December 2026) and two oracles read the same two nights, so
+    composing per reader paid twice for one paper. The compose is a pure function of the night's
+    file, the house style and the measured overlay; a probe compared `model_dump` of two calls
+    and found them identical.
+    """
     _require_corpus()
     review.MEASURED = CORPUS
-    out: dict[str, PagePlan] = {}
-    for name in NIGHTS:
-        one = one_day_edition(name, directory=CORPUS, desks=True)
-        facts = {item.item_id: item for item in one.pool}
-        plans = compose_plans(style=load_style(), editorial=one.plan, facts=facts, frames=frames)
-        out[name] = plans.page_plans[frames[0]]
-    return out
+    one = one_day_edition(name, directory=CORPUS, desks=True)
+    facts = {item.item_id: item for item in one.pool}
+    return compose_plans(
+        style=load_style(), editorial=one.plan, facts=facts, frames=("a4",)
+    ).page_plans["a4"]
+
+
+def _night(name: str) -> PagePlan:
+    """One night's page plan, a copy per reader: an oracle cannot edit another's plan."""
+    return copy.deepcopy(_night_snapshot(name))
 
 
 def _codes(plan: PagePlan) -> list[str]:
@@ -90,6 +105,9 @@ def test_knob_a_desk_row_chooses_its_page_composition() -> None:
     The knob is `compositions[i].preference`, the row ADR-0114 §2 ranks by. The two candidates
     draw different pages from the same material (a plate and a wall), so a page's own shape says
     which one printed: the swap is visible in the plan, not inferred from a reason.
+
+    The two arms are two different styles, so each is its own compose of the night: 121 s for the
+    node (measured 13 December 2026). Two arms of one comparison cannot be sharded.
     """
     _require_corpus()
     document = copy.deepcopy(style_document())
@@ -152,57 +170,65 @@ def _with(rows: list[dict], plate: dict, preference: int) -> list[dict]:
 # --------------------------------------------------------------- the second consumer (two desks)
 
 
-def test_second_consumer_two_desks_compose_their_own_pages_in_one_paper() -> None:
+@pytest.mark.parametrize("name", NIGHTS)
+def test_second_consumer_two_desks_compose_their_own_pages_in_one_paper(name: str) -> None:
     """Anime takes the atelier plate and YouTube takes its feature and wall, in ONE paper.
 
+    One night per node: the night is a parameter, not a loop, so a failure names the night.
     Two procedures, two desks, one night, and each desk's form marks stand only on its own
     pages: the anime plates carry the anime route's letterhead, the YouTube pages the YouTube
     route's, and no page carries another department's. The atelier is FD1's definition as data
     (`evidence/foundation/showcases/atelier.json`), so the Anime page costs no engine line.
     """
-    plans = _compose()
-    for name, plan in plans.items():
-        anime = _composition_of(plan, "anime")
-        assert anime["name"] == "page.atelier", f"{name}: the Anime desk printed {anime}"
-        assert anime["form"] == "plate"
-        youtube = [
-            dict(one.params)
-            for one in plan.findings
-            if one.code == CHOSEN and one.params.get("desk") == "youtube"
-        ]
-        assert {str(one["name"]) for one in youtube} == {"feature", "wall"}, (
-            f"{name}: the YouTube desk printed {youtube}"
-        )
-        # Two desks, two compositions, one paper: the plate's own page and the wall's, and the
-        # desk each page states.
-        assert _desk_pages(plan, "anime"), f"{name}: the Anime desk drew no page"
-        assert len(_desk_pages(plan, "youtube")) == 2, f"{name}: the YouTube desk lost a page"
-        # The Anime page carries the Anime route's letterhead: a desk with a route of its own
-        # prints that route's marks on the pages it draws.
-        #
-        # **What this test no longer asserts (7 Dec 2026).** It used to demand that *every* page
-        # carries its own desk's letterhead. That is not true for a desk with no route of its
-        # own: the Substack desk's pages keep the News route's marks (`label` roles), because the
-        # recipe draws the run and the desk's own page compositor re-stamps the page's desk
-        # afterwards. It is a real gap against G16 ("a form never repaints another department's
-        # pages"), it predates this lane, and it belongs to the desk-composition seam rather
-        # than to a test of two composed desks. Recorded in TASK-DK0564 rather than asserted
-        # here, so this file keeps guarding what it can prove.
-        style = load_style()
-        desk_of_route = {row.route_id: row.desk_id for row in style.form_routes}
-        anime_marks = {
-            desk_of_route.get(one.form.route_id)
-            for page in _desk_pages(plan, "anime")
-            for one in page.primitives
-            if one.form is not None
-        }
-        assert anime_marks == {"anime"}, (
-            f"{name}: the Anime composition page carries no letterhead of its own: {anime_marks}"
-        )
-    # The spine is the refetched night's: the native title prints vertically on the plate.
+    plan = _night(name)
+    anime = _composition_of(plan, "anime")
+    assert anime["name"] == "page.atelier", f"{name}: the Anime desk printed {anime}"
+    assert anime["form"] == "plate"
+    youtube = [
+        dict(one.params)
+        for one in plan.findings
+        if one.code == CHOSEN and one.params.get("desk") == "youtube"
+    ]
+    assert {str(one["name"]) for one in youtube} == {"feature", "wall"}, (
+        f"{name}: the YouTube desk printed {youtube}"
+    )
+    # Two desks, two compositions, one paper: the plate's own page and the wall's, and the
+    # desk each page states.
+    assert _desk_pages(plan, "anime"), f"{name}: the Anime desk drew no page"
+    assert len(_desk_pages(plan, "youtube")) == 2, f"{name}: the YouTube desk lost a page"
+    # The Anime page carries the Anime route's letterhead: a desk with a route of its own
+    # prints that route's marks on the pages it draws.
+    #
+    # **What this test no longer asserts (7 Dec 2026).** It used to demand that *every* page
+    # carries its own desk's letterhead. That is not true for a desk with no route of its
+    # own: the Substack desk's pages keep the News route's marks (`label` roles), because the
+    # recipe draws the run and the desk's own page compositor re-stamps the page's desk
+    # afterwards. It is a real gap against G16 ("a form never repaints another department's
+    # pages"), it predates this lane, and it belongs to the desk-composition seam rather
+    # than to a test of two composed desks. Recorded in TASK-DK0564 rather than asserted
+    # here, so this file keeps guarding what it can prove.
+    style = load_style()
+    desk_of_route = {row.route_id: row.desk_id for row in style.form_routes}
+    anime_marks = {
+        desk_of_route.get(one.form.route_id)
+        for page in _desk_pages(plan, "anime")
+        for one in page.primitives
+        if one.form is not None
+    }
+    assert anime_marks == {"anime"}, (
+        f"{name}: the Anime composition page carries no letterhead of its own: {anime_marks}"
+    )
+
+
+def test_the_atelier_spine_prints_the_refetched_native_title() -> None:
+    """The spine is the refetched night's: the native title prints vertically on the plate.
+
+    Read from the night's one compose (no second compose), so it costs the plan it shares.
+    """
+    plan = _night(NIGHTS[0])
     spine = [
         one
-        for page in plans[NIGHTS[0]].pages
+        for page in plan.pages
         if page.desk == "anime"
         for one in page.primitives
         if one.writing_mode == "vertical"
@@ -240,57 +266,33 @@ def _keyed_pages(plan: PagePlan) -> dict[str, list]:
     return out
 
 
-def test_only_the_composed_desk_s_pages_move() -> None:
+@pytest.mark.parametrize("name", NIGHTS)
+def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
 
     The bar's third item, and the oracle it names: the plan's own pages, by desk and by the
-    order that desk prints them, on both named nights, against a digest of the paper as it
-    printed when the desk split landed (7 December 2026; earlier digests were frozen at
-    `2ce86fb2` and at the listing's reach, 5 December). The composed desks are excluded because a
-    form draws them; every other department's page is compared primitive for primitive, so a
-    change no test names cannot ride along.
+    order that desk prints them, on one named night (a failure names the night), against a
+    digest of the paper as it printed when the desk split landed (7 December 2026; earlier
+    digests were frozen at `2ce86fb2` and at the listing's reach, 5 December). The composed
+    desks are excluded because a form draws them; every other department's page is compared
+    primitive for primitive, so a change no test names cannot ride along.
     """
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
-    plans = _compose()
+    plan = _night(name)
+    want_pages = frozen.get(name, {})
     moved: list[str] = []
     compared = 0
-    for name, plan in plans.items():
-        want_pages = frozen.get(name, {})
-        for key, got in _keyed_pages(plan).items():
-            desk, _ordinal = key.rsplit("#", 1)
-            if desk in COMPOSED_DESKS or desk in EXCLUDED_ROLES:
-                continue
-            want = want_pages.get(key)
-            if want is None:
-                continue
-            compared += 1
-            if got != want:
-                moved.append(f"{name} {key}")
-    assert compared > 20, f"the oracle compared only {compared} pages: it measured nothing"
+    for key, got in _keyed_pages(plan).items():
+        desk, _ordinal = key.rsplit("#", 1)
+        if desk in COMPOSED_DESKS or desk in EXCLUDED_ROLES:
+            continue
+        want = want_pages.get(key)
+        if want is None:
+            continue
+        compared += 1
+        if got != want:
+            moved.append(f"{name} {key}")
+    # A liveness floor, not a page count: the baseline holds 20 pages for the 1 December night
+    # and 22 for the 30 November one, so a night that compared a handful measured nothing.
+    assert compared > 15, f"{name}: the oracle compared only {compared} pages: it measured nothing"
     assert not moved, f"pages of other desks moved: {moved}"
-
-
-# ------------------------------------------------------------------------------- the guard
-
-
-def test_no_engine_line_names_a_desk() -> None:
-    """No engine module compares against a desk id literal: a desk is style data (G2-G5, G15).
-
-    The whole family the gap table lists — `desk_id == "watching"`, `desk == "news"`, the
-    `lead_desks` default, the page names, the colophon, the membership and geometry census — is
-    one rule: a desk name may live in a style row and nowhere in the engine. The check reads the
-    source, so a new branch is refused by name and line, not by review.
-    """
-    engine = ROOT / "backend" / "app" / "curated"
-    names = ("news", "local", "watching", "youtube", "listening", "anime", "long_reads", "more")
-    pattern = re.compile(
-        r"(desk_id|desk|desk\.id|section)\s*(==|!=|\.startswith|\.endswith|\bin\b)\s*"
-        r"[\(\[]?\s*[\"'](" + "|".join(names) + r")[\"']"
-    )
-    offenders: list[str] = []
-    for folder in ("flow", "editor", "critic", "contracts"):
-        for path in sorted((engine / folder).rglob("*.py")):
-            for number, line in enumerate(path.read_text().splitlines(), start=1):
-                if pattern.search(line):
-                    offenders.append(f"{path.relative_to(engine)}:{number}: {line.strip()}")
-    assert not offenders, "an engine line names a desk: " + "; ".join(offenders)

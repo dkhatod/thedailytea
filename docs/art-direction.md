@@ -1,3 +1,8 @@
+---
+governs: backend/app/curated/critic/art/ backend/app/curated/contracts/art.py backend/app/curated/contracts/type_ground.py
+verified: 2026-12-14
+---
+
 # Art direction: one paper, many voices
 
 | | |
@@ -24,10 +29,14 @@ Every page has two layers.
 Two tests follow, and both are measured, not judged:
 
 1. **The ghost test.** Remove every picture and every word. The skeleton that remains (margins,
-   baseline, running head, folio) is the same on every page of the edition, in every section,
-   on the paper stock and on the dark stock. Tolerance: zero. The test reads type and furniture
-   only: a picture may bleed, crop and cross anything, and a poster's title still sits on the
-   grid line nearest the art's quiet region. A grid is what makes a bold crop look intended.
+   baseline, running head, folio) is the same on every page that prints a running head, in every
+   section, on the paper stock and on the dark stock. Tolerance: zero. A page may instead state
+   that it prints no thin head — a back room (the contents, More) or a whole sheet the style names
+   in `beat.sheet_sections` (a rest, a desk's cinema or its wall) — and the test reads that
+   statement rather than charging the page: §4's opener rule is what a page states, not what a
+   reader assumes. The test reads type and furniture only: a picture may bleed, crop and cross
+   anything, and a poster's title still sits on the grid line nearest the art's quiet region. A
+   grid is what makes a bold crop look intended.
 2. **The cover test.** Remove the house hand. No two pages in the edition have the same
    composition. This is "no page feels reused" (§13), measured as the shape fingerprint.
 
@@ -243,7 +252,7 @@ a photograph speaks photography. The house hand (the folio, the running head, th
 **News is a calm reading experience.** The text is the spine. A picture in an article prints where its
 author placed it, sized by its role: a picture that a paragraph points at takes the column; a strong
 photograph at a natural break may take both columns as a pause; a minor picture may sit small in the
-margin with its caption. A pull quote comes from the story's own words and stands at a break. A
+margin with its caption. A pull quote comes from the story's own words and stands at a break, and a story shows at most two of its own quotations large: the ruled band is the page's voice, and a page that shouts three of them has stopped speaking and started quoting (owner, 14 December 2026; [page kit](curated-edition-page-kit.md#73a-how-many-of-a-storys-quotations-print-large) owns the number). The rest of the author's quotations are read in the measure. A
 figure prints only a number the story states, at most one per spread, and only when that number is the story's point; the text already carries the other numbers. A pull quote stands inside the article's own flow, as magazines set it: in the column, or across the columns at a break. A story may be visualized once, as one figure at the moment it happens (a timeline across the columns when time is the story), so the figure adds immersion and does not repeat the text beside it. No page keeps an empty margin rail. A long read is not set at the highest density the page allows: it uses one measure per page (one or two columns, each 45 to 65 characters, so the page width is used) and generous leading, and its details give the article depth, so the read is remembered. Cohesion comes from one structure: the measure never changes on a page; every detail (a modest pull quote, a chapter plate) stands between paragraphs, after the paragraph it belongs to, never inside one; all details share one treatment (a ruled band); and the page has two widths only, the reading column and the page frame. Boldness lives in the opener (a hero picture, or a
 type-led opener when no picture is strong) and in at most one chapter plate at a section break. The
 opener may bring a picture forward from later in the article for immersion, and its reason says so.

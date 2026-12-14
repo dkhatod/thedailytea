@@ -329,6 +329,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Papers */
+        get: operations["list_user_papers_v1_profiles_get"];
+        put?: never;
+        /**
+         * Post Paper
+         * @description Create another paper for this reader (slice D3; frontend wiring later).
+         */
+        post: operations["post_paper_v1_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/default": {
         parameters: {
             query?: never;
@@ -2183,6 +2204,16 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
+            /**
+             * Read Generation
+             * @default 0
+             */
+            read_generation: number;
+            /**
+             * Paper Generation
+             * @default 0
+             */
+            paper_generation: number;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -2210,6 +2241,8 @@ export interface components {
             published_at?: string | null;
             /** Source */
             source?: string | null;
+            /** Source Id */
+            source_id?: string | null;
             /** Summary */
             summary?: string | null;
             /** Body */
@@ -2264,6 +2297,13 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             facets?: components["schemas"]["FacetView"] | null;
+        };
+        /** EditionListResponse */
+        EditionListResponse: {
+            /** Items */
+            items: components["schemas"]["EditionSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * EditionNote
@@ -2352,6 +2392,16 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
+            /**
+             * Read Generation
+             * @default 0
+             */
+            read_generation: number;
+            /**
+             * Paper Generation
+             * @default 0
+             */
+            paper_generation: number;
             /** Ms */
             ms: number;
             /**
@@ -2368,6 +2418,10 @@ export interface components {
              * @default 0
              */
             ceiling_cuts: number;
+            /** Page Plans */
+            page_plans?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * EditionScore
@@ -2411,6 +2465,28 @@ export interface components {
              * @default 0.7
              */
             peak_threshold: number;
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Item Count */
+            item_count: number;
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Cut Count */
+            cut_count: number;
         };
         EffectCode: string;
         /**
@@ -2729,6 +2805,8 @@ export interface components {
             colour: "amber" | "sky" | "rose" | "sage";
             /** Note */
             note?: string | null;
+            /** Edition Id */
+            edition_id?: string | null;
         };
         /** HighlightList */
         HighlightList: {
@@ -2932,6 +3010,8 @@ export interface components {
             item_title: string | null;
             /** Item Url */
             item_url: string | null;
+            /** Source Name */
+            source_name?: string | null;
         };
         /**
          * KeptOut
@@ -3513,6 +3593,22 @@ export interface components {
             C: number;
             /** H */
             H: number;
+        };
+        /**
+         * PaperCreate
+         * @description Create a paper: a name, and optionally an authored layout.
+         *
+         *     Without a layout the paper starts from the same preset as the default
+         *     paper; its schedule always starts from the reader's default cadence
+         *     (changeable afterwards in Paper Settings).
+         */
+        PaperCreate: {
+            /** Name */
+            name: string;
+            /** Layout */
+            layout?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** PaperOut */
         PaperOut: {
@@ -4375,6 +4471,10 @@ export interface components {
              * @default false
              */
             dismissed: boolean;
+            /** Generation */
+            generation?: number | null;
+            /** Paper Generation */
+            paper_generation?: number | null;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -4383,6 +4483,10 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /** Generation */
+            generation?: number | null;
+            /** Paper Generation */
+            paper_generation?: number | null;
         };
         /** ReadSetPayload */
         ReadSetPayload: {
@@ -4429,7 +4533,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent";
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent" | "material";
             /** Code */
             code: string;
             /** Params */
@@ -6073,6 +6177,72 @@ export interface operations {
             };
         };
     };
+    list_user_papers_v1_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_paper_v1_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_default_paper_v1_profiles_default_get: {
         parameters: {
             query?: never;
@@ -6852,7 +7022,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionListResponse"];
                 };
             };
             /** @description Validation Error */

@@ -24,5 +24,11 @@ RETENTION_REGISTRY: frozenset[str] = frozenset(
         # A mark in the margin (ADR-0014): the reader wrote it, so pruning the
         # text it points at must not delete their note.
         "item_highlights",
+        # A kept source cites one exact version (slice E14); pruning it
+        # would repoint the citation the way the old latest-read did.
+        "note_sources",
+        # A qualification decision references its exact evaluated version
+        # (slice B3); pruning it would orphan the evidence of the decision.
+        "qualifications",
     }
 )

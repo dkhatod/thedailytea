@@ -18,7 +18,9 @@ import pytest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 TOOL_DIR = ROOT / "harness" / "bin"
-sys.path.insert(0, str(TOOL_DIR))
+# Appended, not inserted at 0: `harness/bin/harness.py` would shadow the `harness` package,
+# and a full-directory run then cannot import `harness.core` (13 Dec).
+sys.path.append(str(TOOL_DIR))
 PY = Path(sys.executable)
 FORBIDDEN = (
     "tdt_test_visibility.playwright",
@@ -28,7 +30,25 @@ FORBIDDEN = (
     "tdt_test_visibility.ports",
     "tdt_test_visibility.playwright_runner",
     "tdt_test_visibility.vitest_runner",
+    "tdt_test_visibility.vitest_adapter",
 )
+# What the default post-run lake upkeep legitimately loads: cli._auto_ingest
+# imports the lake chain in-process after the observed run finishes, and the
+# chain reaches vitest.py for name fingerprints (lake_vitest_ingest). Presence
+# after the run is therefore not an adapter leak; the adapter modules below
+# must never load on a pytest-path run, at startup or before auto-ingest.
+LAKE_CHAIN = (
+    "tdt_test_visibility.coverage_collect",
+    "tdt_test_visibility.federation",
+    "tdt_test_visibility.lake",
+    "tdt_test_visibility.lake_ingest",
+    "tdt_test_visibility.lake_vitest_ingest",
+    "tdt_test_visibility.vitest",
+    "duckdb",
+)
+ADAPTERS = tuple(name for name in FORBIDDEN if name != "tdt_test_visibility.vitest")
+WATCHED = tuple(dict.fromkeys((*FORBIDDEN, *LAKE_CHAIN)))
+WATCHED_SCRIPT_LIST = repr(list(WATCHED))
 
 
 def make_repo(tmp_path: Path) -> Path:
@@ -77,32 +97,43 @@ def probe(tmp_path: Path, script: str, *, runner_args: tuple[str, ...] = ()) -> 
     }
 
 
-IMPORT_SCRIPT = """
+def assert_run_isolated(result: dict) -> None:
+    """Startup and the moment before auto-ingest load no adapter or lake
+    module; after the run only the lake chain may appear. `pre_ingest` is
+    None if auto-ingest never ran, which fails loudly instead of passing
+    vacuously."""
+    assert result["startup"] == []
+    assert result["pre_ingest"] == []
+    assert set(result["loaded"]) <= set(LAKE_CHAIN)
+    assert not set(result["loaded"]) & set(ADAPTERS)
+
+
+IMPORT_SCRIPT = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import cli
-loaded = sorted(name for name in (
-    "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
-    "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
-    "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner",
-) if name in sys.modules)
-print("PROBE_JSON=" + json.dumps({"loaded": loaded, "usage": cli.USAGE}))
+loaded = sorted(name for name in {WATCHED_SCRIPT_LIST} if name in sys.modules)
+print("PROBE_JSON=" + json.dumps({{"loaded": loaded, "usage": cli.USAGE}}))
 """
 
-RUN_SCRIPT = """
+RUN_SCRIPT = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import cli
+def watched():
+    return sorted(name for name in {WATCHED_SCRIPT_LIST} if name in sys.modules)
+startup = watched()
+pre_ingest = None
+real_auto_ingest = cli._auto_ingest
+def capturing_auto_ingest():
+    global pre_ingest
+    pre_ingest = watched()
+    return real_auto_ingest()
+cli._auto_ingest = capturing_auto_ingest
 rc = cli.main(["run", "split", *sys.argv[2:], "--", sys.executable,
                "-m", "pytest", "-q"])
-loaded = sorted(name for name in (
-    "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
-    "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
-    "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner",
-) if name in sys.modules)
-print("PROBE_JSON=" + json.dumps({"loaded": loaded, "rc": rc}))
+print("PROBE_JSON=" + json.dumps(
+    {{"loaded": watched(), "startup": startup, "pre_ingest": pre_ingest, "rc": rc}}))
 """
 
 CIRCLE_SCRIPT = """
@@ -121,6 +152,7 @@ print("PROBE_JSON=" + json.dumps({"loaded": loaded}))
 def test_importing_cli_loads_no_adapter_module(tmp_path: Path) -> None:
     make_repo(tmp_path)
     result = probe(tmp_path, IMPORT_SCRIPT)
+    # Startup laziness covers the lake chain too: importing cli pulls neither.
     assert result["loaded"] == []
     assert "observe run <stage>" in result["usage"]
 
@@ -130,7 +162,7 @@ def test_pytest_run_loads_no_adapter_module(tmp_path: Path, runner_args: tuple[s
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT, runner_args=runner_args)
     assert result["rc"] == 0, result["stderr"] + result["stdout"]
-    assert result["loaded"] == []
+    assert_run_isolated(result)
 
 
 def test_core_modules_import_in_any_order_without_a_cycle(tmp_path: Path) -> None:
@@ -163,11 +195,14 @@ def test_cli_argv_and_help_errors_are_unchanged(
 
 
 def test_unknown_runner_fails_closed_without_adapter_imports(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tdt_test_visibility import cli
 
-    os.environ["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    # monkeypatch, not os.environ: a bare assignment leaked the knob into every
+    # later test in the same process (test_visibility_lake's knobs probe failed
+    # only when these files ran together in one process).
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
     assert cli.main(["run", "split", "--runner", "nope", "--", "true"]) == 2
     assert "observer error: unknown runner: nope" in capsys.readouterr().err
 
@@ -272,50 +307,88 @@ def test_default_run_root_is_inside_repo_and_ignored(tmp_path: Path) -> None:
     assert ignored.returncode == 0, ignored.stderr
 
 
-def test_explicit_cross_runner_runs_refuse_structurally(tmp_path: Path) -> None:
+def test_explicit_playwright_run_refuses_structurally(tmp_path: Path) -> None:
     make_repo(tmp_path)
-    for runner, mode_flag in (
-        ("playwright", "--playwright-mode"),
-        ("vitest", "--vitest-mode"),
-    ):
-        result = probe(
-            tmp_path,
-            RUN_SCRIPT,
-            runner_args=("--runner", runner, mode_flag, "discovery"),
-        )
-        assert result["returncode"] == 0, result["stderr"]
-        assert result["rc"] == 2
-        assert result["loaded"] == []
-        assert "observer error: runner_unavailable" in result["stderr"]
-        assert "Traceback" not in result["stderr"]
-        block = result["stderr"].splitlines()
-        assert len(block) <= 7, block
-        assert any(line.startswith("verdict=unknown") for line in block), block
-        assert '"code":"runner_unavailable"' in result["stderr"]
-        assert 'issues=["setup_error"]' in result["stderr"]
-        assert "summary=" in result["stderr"]
-        pointer = stage_pointer(tmp_path, "split")
-        assert pointer["verdict"] == "unknown"
-        assert pointer["rc"] == 2
-        summary = current_summary(tmp_path)
-        assert summary["reason"] == {
-            "kind": "runner",
-            "code": "runner_unavailable",
-            "params": {"runner": runner},
-        }
-        assert summary["verdict"] == "unknown"
-        assert summary["observer_error"] == "CommandShapeError"
+    result = probe(
+        tmp_path,
+        RUN_SCRIPT,
+        runner_args=("--runner", "playwright", "--playwright-mode", "discovery"),
+    )
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    assert_run_isolated(result)
+    assert "observer error: runner_unavailable" in result["stderr"]
+    assert "Traceback" not in result["stderr"]
+    block = result["stderr"].splitlines()
+    assert len(block) <= 7, block
+    assert any(line.startswith("verdict=unknown") for line in block), block
+    assert '"code":"runner_unavailable"' in result["stderr"]
+    assert 'issues=["setup_error"]' in result["stderr"]
+    assert "summary=" in result["stderr"]
+    pointer = stage_pointer(tmp_path, "split")
+    assert pointer["verdict"] == "unknown"
+    assert pointer["rc"] == 2
+    summary = current_summary(tmp_path)
+    assert summary["reason"] == {
+        "kind": "runner",
+        "code": "runner_unavailable",
+        "params": {"runner": "playwright"},
+    }
+    assert summary["verdict"] == "unknown"
+    assert summary["observer_error"] == "CommandShapeError"
+
+
+def test_explicit_vitest_run_without_vitest_token_refuses_after_lazy_adapter_import(
+    tmp_path: Path,
+) -> None:
+    # RUN_SCRIPT's child is a pytest command: the lifted vitest runner must
+    # import its adapter lazily, then refuse the shape by name (rc 2).
+    make_repo(tmp_path)
+    result = probe(
+        tmp_path,
+        RUN_SCRIPT,
+        runner_args=("--runner", "vitest", "--vitest-mode", "discovery"),
+    )
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    # The adapter loads lazily during the run, not at cli import/startup.
+    assert result["startup"] == []
+    assert {"tdt_test_visibility.vitest_adapter", "tdt_test_visibility.vitest"} <= set(
+        result["pre_ingest"]
+    )
+    assert {"tdt_test_visibility.vitest_adapter", "tdt_test_visibility.vitest"} <= set(
+        result["loaded"]
+    )
+    assert "observer error: vitest_token_missing" in result["stderr"]
+    assert "Traceback" not in result["stderr"]
+    block = result["stderr"].splitlines()
+    assert len(block) <= 7, block
+    assert any(line.startswith("verdict=unknown") for line in block), block
+    assert '"code":"vitest_token_missing"' in result["stderr"]
+    assert 'issues=["setup_error"]' in result["stderr"]
+    assert "summary=" in result["stderr"]
+    pointer = stage_pointer(tmp_path, "split")
+    assert pointer["verdict"] == "unknown"
+    assert pointer["rc"] == 2
+    summary = current_summary(tmp_path)
+    assert summary["reason"] == {
+        "kind": "command_shape",
+        "code": "vitest_token_missing",
+        "params": {"runner": "vitest"},
+    }
+    assert summary["verdict"] == "unknown"
+    assert summary["observer_error"] == "CommandShapeError"
 
 
 def test_default_auto_run_is_rc0_without_adapter_imports(tmp_path: Path) -> None:
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT)
     assert result["rc"] == 0, result["stdout"] + result["stderr"]
-    assert result["loaded"] == []
+    assert_run_isolated(result)
     assert current_manifest(tmp_path)["runner"] == "pytest"
 
 
-def test_show_refuses_cross_runner_manifests_structurally(tmp_path: Path) -> None:
+def test_show_refuses_playwright_but_shows_vitest_structurally(tmp_path: Path) -> None:
     make_repo(tmp_path)
     runs = tmp_path / "runs"
     runs.mkdir()
@@ -340,20 +413,34 @@ def test_show_refuses_cross_runner_manifests_structurally(tmp_path: Path) -> Non
     )
     (runs / "CURRENT").write_text(manifestless + "\n", encoding="utf-8")
 
-    for runner, ref in refs.items():
-        result = fresh_show_probe(tmp_path, ref)
-        assert result["returncode"] == 0, result["stderr"]
-        assert result["rc"] == 2
-        assert result["stdout"] == ""
-        assert result["loaded"] == []
-        assert "Traceback" not in result["stderr"]
-        assert json.loads(result["stderr"]) == {
-            "reason": {
-                "kind": "manifest",
-                "code": "runner_unavailable",
-                "params": {"runner": runner},
-            }
+    result = fresh_show_probe(tmp_path, refs["playwright"])
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    assert result["stdout"] == ""
+    assert result["loaded"] == []
+    assert "Traceback" not in result["stderr"]
+    assert json.loads(result["stderr"]) == {
+        "reason": {
+            "kind": "manifest",
+            "code": "runner_unavailable",
+            "params": {"runner": "playwright"},
         }
+    }
+
+    # Vitest manifests show through the summary builder (adapter modules
+    # load only on this path); a bare synthetic manifest is unknown, never
+    # refused.
+    vitest_result = fresh_show_probe(tmp_path, refs["vitest"])
+    assert vitest_result["returncode"] == 0, vitest_result["stderr"]
+    assert vitest_result["rc"] == 0
+    assert vitest_result["loaded"] == [
+        "tdt_test_visibility.vitest",
+        "tdt_test_visibility.vtsummary",
+    ]
+    assert "Traceback" not in vitest_result["stderr"]
+    vitest_summary = json.loads(vitest_result["stdout"])
+    assert vitest_summary["verdict"] == "unknown"
+    assert "renderer_unsupported" in vitest_summary["issues"]
 
     control = fresh_show_probe(tmp_path, "current")
     assert control["returncode"] == 0, control["stderr"]
@@ -445,7 +532,7 @@ def test_non_vitest_manifest_publishes_empty_vitest_object(tmp_path: Path) -> No
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT)
     assert result["rc"] == 0, result["stdout"] + result["stderr"]
-    assert result["loaded"] == []  # fresh interpreter, order-independent
+    assert_run_isolated(result)  # fresh interpreter, order-independent
     vitest = current_manifest(tmp_path)["vitest"]
     assert vitest == {}
     assert "signature" not in vitest

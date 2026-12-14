@@ -1,0 +1,307 @@
+{
+ "tool": "mutation_probe",
+ "module": "backend/app/core/matte.py",
+ "sha": "4900a321caf6f25097574420e80ac238c4a6921d",
+ "file_sha256": "6f4acfa55849b515b4d848f6764940c6900c1875ab9fde333092a5398b2ad90a",
+ "at": "2026-12-14T14:35:13+00:00",
+ "source": "importers",
+ "all_killers": true,
+ "mutants": [
+  {
+   "ident": "cmp@178#0",
+   "line": 178,
+   "kind": "cmp",
+   "note": "== -> !=",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+   "seconds": 8.11,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels"
+   ]
+  },
+  {
+   "ident": "bool@53#0",
+   "line": 53,
+   "kind": "bool",
+   "note": "or -> and",
+   "verdict": "invalid",
+   "detail": "the mutant stops the module importing",
+   "seconds": 1.87,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "negate@178#0",
+   "line": 178,
+   "kind": "negate",
+   "note": "host == name or host.endswith(f\".{name}\") -> not (host == name or host.endswith(f\".{name}\"))",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+   "seconds": 7.2,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels"
+   ]
+  },
+  {
+   "ident": "early-return@179#0",
+   "line": 179,
+   "kind": "early-return",
+   "note": "return row.kind -> pass",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+   "seconds": 7.91,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels"
+   ]
+  },
+  {
+   "ident": "literal@122#0",
+   "line": 122,
+   "kind": "literal",
+   "note": "1 -> 2",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 6.95,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "minmax@209#0",
+   "line": 209,
+   "kind": "minmax",
+   "note": "min -> max",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest",
+   "seconds": 10.18,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest"
+   ]
+  },
+  {
+   "ident": "cmp@204#0",
+   "line": 204,
+   "kind": "cmp",
+   "note": "== -> !=",
+   "verdict": "killed",
+   "detail": "backend/tests/test_cutout_hit_provenance.py::test_a_legacy_plate_is_backfilled_on_a_hit",
+   "seconds": 8.9,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_cutout_hit_provenance.py::test_a_legacy_plate_is_backfilled_on_a_hit",
+    "backend/tests/test_cutout_hit_provenance.py::test_a_second_verified_address_is_kept_beside_the_first",
+    "backend/tests/test_cutout_hit_provenance.py::test_an_inconsistent_record_is_refused_not_repaired",
+    "backend/tests/test_matte_refusals.py::test_a_kind_no_row_serves_states_not_eligible",
+    "backend/tests/test_matte_refusals.py::test_a_body_picture_states_not_eligible_while_rows_serve_leads",
+    "backend/tests/test_matte_refusals.py::test_a_picture_below_the_minimum_states_small_size",
+    "backend/tests/test_matte_refusals.py::test_a_picture_exactly_at_the_minimum_is_eligible",
+    "backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest",
+    "backend/tests/test_matte_refusals.py::test_a_row_exactly_at_the_machines_ceiling_is_a_row_it_can_spare"
+   ]
+  },
+  {
+   "ident": "bool@59#0",
+   "line": 59,
+   "kind": "bool",
+   "note": "or -> and",
+   "verdict": "invalid",
+   "detail": "the mutant stops the module importing",
+   "seconds": 3.06,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "negate@180#0",
+   "line": 180,
+   "kind": "negate",
+   "note": "picture_kind -> not (picture_kind)",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+   "seconds": 7.51,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels"
+   ]
+  },
+  {
+   "ident": "early-return@183#0",
+   "line": 183,
+   "kind": "early-return",
+   "note": "return row.kind -> pass",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+   "seconds": 7.75,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels"
+   ]
+  },
+  {
+   "ident": "literal@134#0",
+   "line": 134,
+   "kind": "literal",
+   "note": "2 -> 3",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte_refusals.py::test_a_tools_file_without_the_optional_blocks_states_the_defaults",
+   "seconds": 6.7,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte_refusals.py::test_a_tools_file_without_the_optional_blocks_states_the_defaults"
+   ]
+  },
+  {
+   "ident": "minmax@283#0",
+   "line": 283,
+   "kind": "minmax",
+   "note": "max -> min",
+   "verdict": "killed",
+   "detail": "backend/tests/test_matte_refusals.py::test_a_session_takes_at_most_four_threads",
+   "seconds": 6.68,
+   "files": [
+    "backend/tests/test_api_cutouts_db.py",
+    "backend/tests/test_cutout_hit_provenance.py",
+    "backend/tests/test_cutout_offer.py",
+    "backend/tests/test_cutout_provenance.py",
+    "backend/tests/test_matte.py",
+    "backend/tests/test_matte_refusals.py",
+    "backend/tests/test_picture_forms.py",
+    "backend/tests/test_picture_poster_facts.py",
+    "backend/tests/test_picture_sizes.py",
+    "scripts/tests/test_measure_printed.py"
+   ],
+   "killers": [
+    "backend/tests/test_matte_refusals.py::test_a_session_takes_at_most_four_threads"
+   ]
+  }
+ ],
+ "judged": 10,
+ "killed": 9,
+ "survived": 1,
+ "invalid": 2,
+ "skipped": 0,
+ "seconds": 82.83
+}

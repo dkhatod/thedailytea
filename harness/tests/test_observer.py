@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -435,7 +436,15 @@ def test_summary_redacts_environment_values_and_item_bodies(tmp_path: Path) -> N
         assert secret not in summary_text
         assert secret not in human_text
     assert SENTINEL in (path / "events.jsonl").read_text(encoding="utf-8")
-    assert SENTINEL in (path / "native" / "pytest.xml").read_text(encoding="utf-8")
+    # Federation step 3 premise change: native/pytest.xml is scrubbed at
+    # finalize before digest/publish (it is now uploaded), so the raw
+    # traceback surface is gone -- failure message/text are bounded.
+    # The parametrized node id still names the sentinel in the testcase
+    # name attribute, exactly as it does in events.jsonl nodeids.
+    native_root = ET.parse(path / "native" / "pytest.xml").getroot()  # noqa: S314 - locally generated JUnit
+    for failure in native_root.iter("failure"):
+        assert len(failure.attrib.get("message", "")) <= 120
+        assert len(failure.text or "") <= 120
 
     assert "failure=" in human_text
     summary = json.loads(summary_text)

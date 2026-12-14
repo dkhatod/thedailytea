@@ -30,6 +30,7 @@ def feature_body(
     end_block: int | None = None,
     drop_cap: bool = False,
     start_block: int = 0,
+    inline_quotes: tuple[int, ...] = (),
 ) -> list[Item]:
     """The body this feature prints: the editor's cut, not a paragraph count."""
     body = list(item.body)
@@ -46,6 +47,7 @@ def feature_body(
         pull=pull,  # type: ignore[arg-type]
         drop_cap=drop_cap,
         start_block=start_block,
+        inline_quotes=inline_quotes,
     )
 
 

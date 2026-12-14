@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.dev.review import CORPUS
 from app.curated.facts import build_facts
 from app.curated.facts.body import cleaned
 from app.curated.facts.body_summary import BRIEF_LABELS, BRIEF_MAX_CHARS, brief
 from app.curated.facts.types import StoredVersion
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
 TITLE = 'Jensen Huang allies build a "war room" to get him back at Nvidia'
 OPENING = (

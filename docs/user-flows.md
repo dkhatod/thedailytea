@@ -1,12 +1,8 @@
 # User flows
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: §2 scheduled compose and §3 reading
-> an edition. See `docs/curated-edition-design.md` §13.
-
 | | |
 |---|---|
-| **Status** | Interaction sequences. §§2–3 are historical; see [the engine](composition-engine.md) for publication and reading. |
+| **Status** | Interaction sequences. §§2–3 are historical (retired 13 November 2026, [§13](curated-edition-design.md)); see [the engine](composition-engine.md) for publication and reading. |
 | **Audience** | New team members, frontend devs, integration testers. |
 | **Role** | Shows how a user action moves through web, api, worker, and DB. |
 

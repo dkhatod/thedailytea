@@ -13,6 +13,7 @@ nothing but the folio in the foot band (§2), which `check.mjs` never had a row 
 from __future__ import annotations
 
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.renditions import identity
 
 from ..geometry import (
     END_MARK,
@@ -23,6 +24,7 @@ from ..geometry import (
     TOLERANCE_PX,
     Box,
     column_bottoms,
+    column_spans,
     folio_band,
     furniture_area,
     head_band,
@@ -55,9 +57,35 @@ BACK_COVER_SECTION = "end"
 #: foot and a record further off is a real disagreement.
 SLACK_RECORD_TOLERANCE_PX = 24
 
+#: The room the style says a reader notices, as the flow reads it too (`pour_section`): above
+#: this many pixels an empty foot is a gap, not air (page kit §7.5). The style's label
+#: `pour.max_trailing_slack_px` owns the number; this is the fallback for a style with none.
+ROOM_FLOOR_PX = 220
+
+#: The codes that account for a page's room: the pour says which field it shared, the end
+#: panel and the colophon state the field they compose, and the page-end offers say which air
+#: a story's close kept on purpose. One owner per fact — a page that states one of these chose
+#: its foot, and the rest ran short.
+ROOM_ACCOUNTS = frozenset(
+    {
+        "fit.more_last_page",
+        "fit.end_field",
+        "fit.colophon_page",
+        "fit.colophon_sheet",
+        "layout.page_shared",
+        "layout.fill_needs_a_page",
+        "page_end.designed_air",
+        "page_end.band_form",
+        "page_end.band_rationed",
+    }
+)
+
 
 #: What may print in a band: the running head's words and its rule, and the folio.
 HEAD_INK = frozenset({"label", "rule"})
+
+#: The page's own furniture: not the flow, so never the ink a gap is measured between.
+FURNITURE_ROLES = frozenset({"folio", "masthead"})
 FOOT_INK = frozenset({"folio"})
 
 
@@ -222,6 +250,149 @@ def slack(ctx: Context) -> list[RuleRow]:
         elif measured > limit:
             rows.append(_row("slack.over_limit", page.n, measured=measured, limit_px=limit))
     return rows
+
+
+def room(ctx: Context) -> list[RuleRow]:
+    """Page kit §7.5: a page's emptiness owes an account, and this rule asks for it twice.
+
+    **Two measures, one law.** The owner's A/B ruling of 14 December is that a page may not
+    leave a large gap where material exists that fits, and that foot slack alone cannot judge
+    a page: the pane the owner rejected had a *smaller* foot (1 px against 12) and an 83 px
+    hole down one column, 46 % more interior air. So a page is named here for either measure —
+    the room at its **foot** (`slack_px`, measured the same way `slack` measures it) or the
+    largest **mid-column hole** (`hole_px`, the tallest empty rectangle inside one column,
+    which is `check.mjs`'s own grid scan restricted to a column so the gutter between two is
+    never a hole).
+
+    **The floor is the style's number.** `pour.max_trailing_slack_px` states it: "a trailing
+    room above it is a gap the reader sees, not air". The pour already reads that label when it
+    decides whether the next section stands in the room it has left, so a page past it is the
+    flow's own finding about itself — and until now no rule checked it, which is how the 1 Dec
+    a4 paper carried 533, 269, 434 and 637 px of foot while the sheet's judge said only "over one
+    sixth", the same thing it says about 160 px. The second measure is there because the owner's
+    A/B ruling of 14 December found the pane he rejected had the *smaller* foot (1 px against 12)
+    and an 83 px hole down one column: a page can be empty in a column and full at its foot.
+
+    The floor is narrower than the one-sixth law on purpose: `slack` owns the law (the widest a
+    foot may be) and `hole` owns the reference judge's 160 by 120 rectangle, while this owns the
+    floor (the widest gap a page may leave *unexplained*), so no two rules name one page for
+    one number.
+
+    **What it cannot see.** A gap a page leaves *sideways*: the 1 Dec a4 paper's page 15 sets its
+    second story at 168 px inside a 306 px column and leaves a 130 by 750 px strip, and no height
+    measure finds it. That is a width misfit and needs its own rule.
+
+    **A page states its account in one of two places**, and `ROOM_ACCOUNTS` is the closed list:
+    its own fit record, where the pour writes the field it shared and a composed department
+    writes the field it closed on; or the edition's findings, where a story's close writes the
+    air it kept (`page_end.designed_air`) and a band's refusal writes why it was not offered. A
+    page that breathes owns its void (`air` judges it), the last page's room is the end panel's
+    (`slack.last_page` judges it), and a page whose material the run cannot serve is exempt by
+    the owner's ruling (`material.picture.absent`: the picture is not there to fill a gap).
+    """
+    floor = int(ctx.style.labels.get("pour.max_trailing_slack_px", str(ROOM_FLOOR_PX)) or 0)
+    if floor <= 0:
+        return []
+    accounted = _accounted_pages(ctx)
+    unserved = _unserved_sources(ctx)
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        if page.air or page.n == ctx.last_page or page.n in accounted:
+            continue
+        if any(one.type == "picture" and identity(one.src) in unserved for one in page.primitives):
+            continue
+        measured = measured_slack(ctx.frame, page)
+        hole_px = column_hole(ctx, page)
+        causes = [name for name, px in (("foot", measured), ("hole", hole_px)) if px > floor]
+        if not causes:
+            continue
+        rows.append(
+            _row(
+                "room.unexplained",
+                page.n,
+                slack_px=measured,
+                hole_px=hole_px,
+                floor_px=floor,
+                cause="+".join(causes),
+            )
+        )
+    return rows
+
+
+def column_hole(ctx: Context, page: Page) -> int:
+    """The tallest vertical gap in one column's ink, below the page's own head.
+
+    A column's ink is the union of the `y` intervals of every box that overlaps it, so a row
+    whose pieces stand at different `x` — a rundown's title at the measure and its minutes at
+    the column's edge — is one band of ink, not a hole. Two artefacts are avoided this way: the
+    34 px gutter between two columns (which a free-rectangle scan reports as a 30 by 920 hole on
+    almost every page) and a narrow strip inside one column where the page's own material is
+    simply not as wide as the column. What is left is the gap a reader sees down the column.
+
+    The walk stops at the page's deepest ink: the room under it is the foot, and `slack_px`
+    owns the foot, so the two measures never name one space twice.
+    """
+    content = page_content(ctx.frame, page)
+    flow = [box for box in ctx.boxes(page) if _is_flow(box)]
+    if not flow:
+        return 0
+    deepest = max(box.bottom for box in flow)
+    tallest = 0
+    for left, width in column_spans(ctx.frame):
+        inside = [
+            (max(box.y, content.y), min(box.bottom, deepest))
+            for box in flow
+            if min(box.right, left + width) - max(box.x, left) > 0
+        ]
+        tallest = max(tallest, _largest_gap(sorted(inside), content.y, deepest))
+    return tallest
+
+
+def _is_flow(box: Box) -> bool:
+    """Whether a box is the page's flow and not its own furniture."""
+    return box.primitive is None or box.primitive.role not in FURNITURE_ROLES
+
+
+def _largest_gap(spans: list[tuple[int, int]], top: int, deepest: int) -> int:
+    """The largest vertical gap between merged ink intervals, from `top` to `deepest`."""
+    reached = top
+    largest = 0
+    for start, end in spans:
+        if start > reached:
+            largest = max(largest, min(start, deepest) - reached)
+        reached = max(reached, end)
+    return largest
+
+
+def _unserved_sources(ctx: Context) -> set[str]:
+    """The picture sources this run cannot serve (`material.picture.absent`, ADR-0121 am.01).
+
+    A page that *reserved a frame* for one of them holds a gap the run caused, not the page:
+    the owner's ruling of 14 December exempts it. Read by source identity, never by item: the
+    item's own body prints on the page with no frame at all — the mechanism removes the
+    drawing — and an item-level exemption would excuse the page's real room, which is how the
+    1 Dec paper's pages 22 and 28 would have gone unnamed (both print an item whose picture the
+    cold cache lacked, and neither holds a picture).
+    """
+    return {
+        identity(str(reason.params["url"]))
+        for reason in ctx.plan.findings
+        if reason.code == "material.picture.absent" and reason.params.get("url")
+    }
+
+
+def _accounted_pages(ctx: Context) -> set[int]:
+    """The pages that say what their room is for, in their fit record or the edition's."""
+    accounted = {
+        page.n for page in ctx.plan.pages if ROOM_ACCOUNTS.intersection(m.code for m in page.fit)
+    }
+    for reason in ctx.plan.findings:
+        if reason.code not in ROOM_ACCOUNTS:
+            continue
+        named = reason.params.get("page")
+        if isinstance(named, int):
+            accounted.add(named)
+    return accounted
 
 
 def furniture(ctx: Context) -> list[RuleRow]:

@@ -9,13 +9,13 @@ nothing else changed.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.renditions import identity
 from app.curated.contracts.shots import Ask, Choice, ask
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
@@ -90,7 +90,14 @@ def picture_part(
     # under it.
     # A part that says `fill` is the box's own hole, so the share does not apply to it.
     # The share is a number a designer tunes, not a fact this module guesses.
-    if ctx.box_h_px > 0 and not primitive.fill:
+    # A ground that says `fill` (its anchor) is the box's hole too: `picture_anchor: fill`
+    # lets its crop cover the box (`contracts/block_language`), and the layer then stretches
+    # its height to the box — capping the height here first would shrink the width to the
+    # share of a box both plates share, so two slots of different widths drew one width.
+    # The share governs body pictures (`contracts/picture.FigureRules.page_share`); a
+    # `top`-anchored ground keeps its own measured height under the share, as before.
+    covers_box = primitive.picture_role == "ground" and primitive.picture_anchor == "fill"
+    if ctx.box_h_px > 0 and not primitive.fill and not covers_box:
         share = style.figure.page_share
         cap = round(ctx.box_h_px * share)
         if cap > 0 and height > cap:
@@ -244,9 +251,8 @@ def _move_scale(style, item, picture, scale):
 
 
 #: A host's width directive, in the three shapes our sources publish: `w_728`, `w=728`, `,w_728,`.
-_WIDTH = re.compile(r"(?<![0-9])(?:w|width)[_=]\d{1,5}(?![0-9])")
-
-
+#: Owned by `contracts/renditions` (`identity`), the module that owns the width table: a page and a
+#: run must not disagree about whether two addresses are one photograph.
 def _stem(url: str | None) -> str:
     """A picture's address without the size a host was asked for: the same photo, two renditions.
 
@@ -255,4 +261,4 @@ def _stem(url: str | None) -> str:
     entirely. Identity is the address, never the width: the size is a decision the page made, not
     a different picture.
     """
-    return _WIDTH.sub("w", url or "")
+    return identity(url)

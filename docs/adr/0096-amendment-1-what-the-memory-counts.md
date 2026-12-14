@@ -38,7 +38,7 @@ Re-read at path:line for this amendment.
 
 | thing the spec needs | state today |
 |---|---|
-| an open recorded from the paper | **built.** `ReaderState.recordOpen` (`frontend/src/lib/reader/state.svelte.ts:625-630`) → `markRead` (`frontend/src/lib/api/reads.ts:14-27`) → `POST /api/editions/[id]/reads` → `POST /v1/editions/{id}/reads` (`backend/app/api/v1/reads.py:58-72`) → `ReadRepository.mark` (`backend/app/repositories/reads.py:36-58`) |
+| an open recorded from the paper | **built.** `ReaderState.recordOpen` (`frontend/src/lib/reader/state.svelte.ts:625-630`) → `markRead` (`frontend/src/lib/api/reads.ts:14-27`) → `POST /api/editions/[id]/reads` → `POST /v1/editions/{id}/reads` (`backend/app/api/v1/reads.py:58-72`) → `ReadRepository.mark` (`backend/app/repositories/reads.py::record`) |
 | the record | `item_reads (user_id, edition_id, item_id, read_at)` (`backend/migrations/versions/20261022_0900_0010_item_reads.py:29-52`); primary key `(user_id, edition_id, item_id)`, keys to `users`, `editions`, `items`, all `ON DELETE CASCADE` |
 | how far the reader read | **absent.** No depth column, no measurement, no emitter |
 | a dismiss | **absent.** No control, no column, no route (`grep -rn dismiss frontend/src` finds only unrelated popovers) |
@@ -145,7 +145,7 @@ CREATE INDEX item_reads_item_idx ON item_reads (user_id, item_id);
 
 `read_at` keeps its name and its meaning (**the reader opened this piece of this edition**); it only
 becomes nullable, because a page seen unopened now writes a row. Existing readers of `read_at`
-(`ReadRepository.list_for_edition`, `backend/app/repositories/reads.py:25-34`) must add
+(`ReadRepository.list_for_edition`, `backend/app/repositories/read_state.py::list_for_edition`) must add
 `WHERE read_at IS NOT NULL`, or a pass would show as an open. That one line, and its test, is the
 whole cost of the widening to existing code.
 
@@ -166,7 +166,7 @@ WHERE ir.user_id = :user_id AND e.profile_id = :profile_id
 
 A reader with two papers keeps two memories. Another reader's row cannot appear: the join states
 the same `user_id` on both sides. A request for another reader's edition answers 404 by the
-repository's existing `INSERT … SELECT FROM edition_items` shape (`reads.py:40-58`), not 403.
+repository's existing `INSERT … SELECT FROM edition_items` shape (`repositories/reads.py::record`), not 403.
 
 ### 3.4 Retention
 
@@ -487,7 +487,7 @@ owner asked to be visible:
 | fact | back-compatible because |
 |---|---|
 | the four new columns | nullable or defaulted, so an existing row reads as "opened, depth 0, no pass, no dismiss"; the stored `read_at` keeps its meaning |
-| `read_at` becoming nullable | one line changes in `list_for_edition` (`reads.py:25-34`); `curated_history`'s opened read already filters `read_at >= :since`, which excludes NULL through three-valued logic |
+| `read_at` becoming nullable | one line changes in `list_for_edition` (`repositories/read_state.py::list_for_edition`); `curated_history`'s opened read already filters `read_at >= :since`, which excludes NULL through three-valued logic |
 | the plan's new fields (`Inputs.memory`, `retired_reasons`, `colophon`) | every one defaults, so a version-3 plan still validates and reads as "no memory" |
 | `SCHEMA_VERSION` `"3"` → `"4"` | rides the one bump ADR-0096 §1 already claims; `composer_version` reads `curated/4`; ADR-0088 a10's rule for a shape change |
 | a paper composed before this amendment | its editions keep no depth; the editor's answer for every consumer is today's behaviour, so no existing edition changes |
@@ -594,7 +594,7 @@ because it changes a contract, a table and a reader-visible surface.
 - **A separate `POST` per act** (`/depth`, `/pass`, `/dismiss`). Rejected: three routes, three
   proxies, three client functions and three repository methods for one row and one statement.
 - **A `series_next` code.** Rejected: `continuity` already states exactly this fact with exactly
-  these params (`signals.py:66-80`, `words.json` `continuity`). Widening its gate is one clause; a
+  these params (`editor/signals.py::continuity`, `words.json` `continuity`). Widening its gate is one clause; a
   second code would be the same sentence twice (rule 4).
 - **`Forget` deleting every row.** Rejected: it would silently un-retire a piece the reader
   dismissed, which is the one thing a dismiss is for.
@@ -651,7 +651,8 @@ Recommendation first in each answer. Q1 changes phase 4 and the code list in §6
 - `harness-local/inbox/arch.md` §6A (memory as a typed per-user editor input)
 - `harness/harness.toml` `[doc_triggers]` (`backend/app/curated/`, `repositories/`, `migrations/`,
   `docs/`, `api/`), `[seam_warn] warn_paths`
-- Code re-read for this amendment: `backend/app/repositories/reads.py:25-71`,
+- Code re-read for this amendment: `backend/app/repositories/read_state.py::list_for_edition`,
+  `backend/app/repositories/reads.py::record`,
   `backend/app/repositories/curated_history.py:28-62`, `backend/app/api/v1/reads.py:44-88`,
   `backend/app/services/curated_compose.py:522-555`, `backend/app/curated/editor/types.py:29-70`,
   `backend/app/curated/editor/select.py:56-70`, `backend/app/curated/editor/signals.py:55-96`,

@@ -127,6 +127,9 @@ def test_upgrade_refuses_partial_editions_without_modifying_them(migration_datab
                 " VALUES ('migration_test','x','user') RETURNING id"
             )
         ).scalar_one()
+        # No composer named — and none can be: this seeds at revision 0016,
+        # before migration 0025 adds the column. The one raw insert that
+        # legitimately cannot name it (step 1b audit exception).
         profile = connection.execute(
             text(
                 "INSERT INTO profiles (user_id,name,schedule,layout)"

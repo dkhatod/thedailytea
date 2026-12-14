@@ -26,7 +26,7 @@ JOIN LATERAL (
     SELECT id, type, title, url, published_at, fetched_at, payload
     FROM item_versions
     WHERE item_id = i.id AND user_id = i.user_id AND user_id = :user_id
-    ORDER BY fetched_at DESC, id DESC LIMIT 1
+    ORDER BY revision DESC LIMIT 1
 ) v ON true
 WHERE i.user_id = :user_id
   AND (NOT CAST(:seen_only AS boolean) OR EXISTS (

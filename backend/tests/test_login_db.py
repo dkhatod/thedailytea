@@ -55,7 +55,7 @@ async def make_client(database: Database, session: AsyncSession) -> AsyncIterato
     await session.commit()
 
 
-@pytest.fixture()
+@pytest.fixture()  # Local, not `api`: a factory that builds an app per patched settings.
 async def client(make_client: ClientFactory) -> httpx.AsyncClient:
     return make_client()
 

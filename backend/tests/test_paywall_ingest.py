@@ -31,6 +31,7 @@ from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest
 from app.repositories.editions import EditionReadRepo
 from app.services.ingest import run_ingest
+from app.services.ingest_store import CONTENT_HASH_VERSION
 from tests.compose_fixtures import link_source, seed_profile, seed_source
 from tests.support import make_user
 
@@ -149,7 +150,9 @@ async def test_a_lost_proof_appends_a_version_and_stops_the_item_printing(
     latest, hash_version = await _latest(session, user_id)
     stored = latest["paywall"]
     assert isinstance(stored, dict) and stored["state"] == "unverified"
-    assert hash_version == 3
+    # The stored row carries the current hash version (the allowlist has
+    # grown since paywall joined it at v3: topics/coverage, then open_at).
+    assert hash_version == CONTENT_HASH_VERSION
 
     # And the paper reads that latest version, so it refuses the item.
     loaded = await EditionReadRepo(session).load_pool(

@@ -677,9 +677,10 @@ def test_filler_rows_are_reserved_in_the_objective() -> None:
     assert 3 <= STRIP_ROWS <= 6
 
 
-def test_the_ceiling_rejects_a_tail_and_following_story() -> None:
+def test_the_ceiling_rejects_a_tail_and_following_story(page_ceiling) -> None:
     # A long story's continuation reaches the ceiling, leaving another story.
     # The paper must fail rather than return either story incomplete.
+    page_ceiling(2)
     first = BlockItem(
         item_version_id=uuid.uuid4(),
         text="x",

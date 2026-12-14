@@ -139,6 +139,9 @@ class Reason(CuratedModel):
         "body",
         # The one colour a page takes from its art (ADR-0113 §2, `flow/accent.py`).
         "accent",
+        # What the material itself could not give: a picture this run could not serve
+        # (ADR-0121 amendment 01, `facts/absence.py`).
+        "material",
     ]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)

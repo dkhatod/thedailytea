@@ -138,8 +138,17 @@ class _Job:
 
 
 def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
-    """Only a first edition waits for a fetch: its pool is empty and the reader just chose."""
-    return trigger == "manual" and first_edition
+    """Every manual press fetches before it composes (ADR-0009; docs/user-flows.md §2a).
+
+    "Generate now" waits for the fetch inside the job, so a press on an empty pool
+    prints the reader's posts and a press whose fetch fails states that failure on
+    the source. `first_edition` does not gate the fetch — it only selects the longer
+    refresh budget in `_refresh`. Scheduled composes do not fetch: their ingest job
+    ran a lead time earlier. Narrowing this to first editions (2026-12-02) made a
+    generate-now press compose the pool as it stood: empty editions, no new posts,
+    and a failing source that never stated `failed`/`unreachable`.
+    """
+    return trigger == "manual"
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -313,6 +322,7 @@ async def _refresh(
     first_edition: bool = False,
     on_source: Callable[[uuid.UUID, int, str], None] | None = None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> None:
     from app.services.refresh import (
         DEFAULT_DEADLINE_S,
@@ -340,6 +350,7 @@ async def _refresh(
             provider_apps=provider_apps,
             on_source=on_source,
             on_stage=on_stage,
+            fence=fence,
         )
 
 
@@ -352,6 +363,7 @@ async def _fetch_one(
     secrets_key: str | None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> None:
     """Fetch one source now ("Fetch now"). It writes a run row and health; no edition."""
     from app.services.ingest import run_ingest
@@ -369,6 +381,7 @@ async def _fetch_one(
                 secrets_key=secrets_key,
                 render=render.render if render else None,
                 provider_apps=provider_apps,
+                fence=fence,
             )
             await session.commit()
         except Exception as exc:  # a database error on this source stays here
@@ -405,6 +418,7 @@ async def _run_ingest(
             secrets_key,
             render,
             provider_apps,
+            fence=(job.id, wid, attempt),
         )
     else:
         await _refresh(
@@ -417,6 +431,7 @@ async def _run_ingest(
             secrets_key,
             render,
             provider_apps,
+            fence=(job.id, wid, attempt),
         )
     # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
     # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
@@ -467,11 +482,9 @@ async def _run_compose(
     from app.services.scheduler import effective_trigger
 
     started = time.monotonic()
-    # A first edition is the one case where the compose must wait for the sources: the reader has
-    # just chosen them and there is nothing in the pool yet. Every other manual compose prints the
-    # pool as it stands — the scheduler's ingest job has already fetched at slot - lead, and the
-    # reader may fetch one source at a time from its own screen. Refreshing here re-fetched every
-    # source and cancelled it at the deadline, 20 s on every compose (measured 2026-12-02).
+    # Every manual press fetches first (ADR-0009; docs/user-flows.md §2a): "generate now"
+    # waits for the fetch inside the job. A scheduled compose does not fetch — its ingest
+    # job ran a lead time earlier. `first_edition` only picks the refresh budget in `_refresh`.
     refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
     stage = "refresh" if refreshing else "compose"
     stage_started = started
@@ -512,6 +525,7 @@ async def _run_compose(
                 first_edition=job.first_edition,
                 on_source=record_source if telemetry is not None else None,
                 on_stage=record_source_stage if telemetry is not None else None,
+                fence=(job.id, wid, attempt),
             )
             record("refresh", stage_started, "ok")
         if job.first_edition:
@@ -525,7 +539,13 @@ async def _run_compose(
         stage = "compose"
         stage_started = time.monotonic()
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
-        edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
+        # The job id is the publication act's retry identity (slice C): if
+        # this process dies after the edition commits but before the job is
+        # finished, the reaped rerun of the same job returns the prior
+        # edition instead of printing a second issue.
+        edition_id = await ComposeService(session).compose(
+            job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
+        )
         record("compose", stage_started, "ok")
         stage = "persist"
         stage_started = time.monotonic()

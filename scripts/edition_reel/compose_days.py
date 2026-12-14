@@ -13,7 +13,7 @@ import os
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ DEFAULT_COMPOSE_CACHE = REPO / "harness-local" / "cache" / "compose"
 sys.path.insert(0, str(REPO / "backend"))
 
 import stages  # noqa: E402
+from served import unserved  # noqa: E402  (the reel's own module: what this run can serve)
 
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
@@ -65,9 +66,18 @@ def input_key(
     overlay_sha256: str | None,
     style_sha256_value: str,
     desks: bool,
+    cannot_serve: Collection[str] = (),
 ) -> str:
-    """The only key that may reuse a bundle: inputs, engine, style and paper version."""
-    payload = [day, engine_sha, corpus_sha256, overlay_sha256, style_sha256_value, desks]
+    """The only key that may reuse a bundle: inputs, engine, style, paper version, and which
+    picture files this run could not serve.
+
+    The absence set is part of the key because it changes the paper: two runs over one day, one
+    with a warm picture cache and one without it, must never read each other's bundle. It is
+    folded in only when it is not empty, so every key written before this existed still answers.
+    """
+    payload: list[Any] = [day, engine_sha, corpus_sha256, overlay_sha256, style_sha256_value, desks]
+    if cannot_serve:
+        payload.append(["cannot_serve", *sorted(cannot_serve)])
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -136,6 +146,66 @@ def cached_compose(
     variant: str = "",
     compose_bundle: Callable[[], dict[str, Any]] | None = None,
     strict: bool = True,
+    picture_cache: Path | None = None,
+) -> dict[str, Any]:
+    """One day's bundle, composed without the pictures this run cannot serve.
+
+    A page states a photograph from facts measured long ago, and a rehearsal whose picture cache
+    is cold has no file behind that address: the reader then draws the dashed `NO PICTURE` box,
+    and a reader reads that as *broken* (ADR-0121). The plan's own printed addresses are what the
+    shooter will ask for, so the second pass withholds exactly those and composes again — the
+    cover re-negotiates to its type front, a plate or a column picture drops out, the words take
+    the measure. With a warm cache the first pass finds nothing absent and nothing is composed
+    twice.
+
+    `picture_cache` is the shooter's own warm directory: the run's capability is read from the one
+    place that serves the files, so a page and the reader cannot disagree about what is there.
+    """
+    first = _cached_once(
+        day,
+        corpus_dir=corpus_dir,
+        measured_dir=measured_dir,
+        engine_sha=engine_sha,
+        style_hash=style_hash,
+        cache_dir=cache_dir,
+        desks=desks,
+        variant=variant,
+        compose_bundle=compose_bundle,
+        strict=strict,
+    )
+    if picture_cache is None:
+        return first
+    withheld = unserved(first["bundle"], picture_cache)
+    if not withheld:
+        return first
+    return _cached_once(
+        day,
+        corpus_dir=corpus_dir,
+        measured_dir=measured_dir,
+        engine_sha=engine_sha,
+        style_hash=style_hash,
+        cache_dir=cache_dir,
+        desks=desks,
+        variant=variant,
+        compose_bundle=compose_bundle,
+        strict=strict,
+        cannot_serve=withheld,
+    )
+
+
+def _cached_once(
+    day: str,
+    *,
+    corpus_dir: Path,
+    measured_dir: Path,
+    engine_sha: str,
+    style_hash: str,
+    cache_dir: Path = DEFAULT_COMPOSE_CACHE,
+    desks: bool = True,
+    variant: str = "",
+    compose_bundle: Callable[[], dict[str, Any]] | None = None,
+    strict: bool = True,
+    cannot_serve: Collection[str] = (),
 ) -> dict[str, Any]:
     """One day's bundle from the shared cache, composed on a miss.
 
@@ -157,6 +227,7 @@ def cached_compose(
         overlay_sha256=overlay_sha,
         style_sha256_value=style_hash,
         desks=desks,
+        cannot_serve=cannot_serve,
     )
     entry = cache_dir / key
     bundle_path = entry / f"{day}.json"
@@ -184,7 +255,12 @@ def cached_compose(
     result: dict[str, Any]
     if compose_bundle is None:
         result = compose_one(
-            day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks, strict=strict
+            day,
+            corpus_dir=corpus_dir,
+            measured_dir=measured_dir,
+            desks=desks,
+            strict=strict,
+            cannot_serve=cannot_serve,
         )
     else:
         bundle = compose_bundle()
@@ -217,6 +293,7 @@ def compose_one(
     desks: bool = True,
     strict: bool = True,
     restyle: Callable[[Style], Style] | None = None,
+    cannot_serve: Collection[str] = (),
 ) -> dict[str, Any]:
     """One day's bundle, its input hashes and its stage timings (seconds).
 
@@ -269,6 +346,9 @@ def compose_one(
                 )
                 kwargs["variants"] = plan_set.variants if plan_set is not None else ()
                 kwargs.setdefault("sequence_reason", sequence_reason)
+                # The one seam the composer states a run's capability on (ADR-0121 amendment 01):
+                # the station composes with the pictures this run could not serve withheld.
+                kwargs.setdefault("cannot_serve", cannot_serve)
                 # ADR-0117: the nightly states a broken edition invariant as a finding and
                 # still gives the reader his paper; tests and dev raise (strict is the default).
                 kwargs.setdefault("strict", strict)

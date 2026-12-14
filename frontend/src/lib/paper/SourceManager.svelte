@@ -10,6 +10,7 @@
 		emptyNote,
 		errorNote,
 		feedHost,
+		fetchFormat,
 		groupSources,
 		isAdded,
 		lastSuccessText,
@@ -157,9 +158,6 @@
 		if (addError?.source) draft = addError.source;
 		if (addError) addOpen = true;
 	});
-
-	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
-	const fetchFormat = (d: Date) => timeFormat.format(d);
 
 	const groups = $derived(
 		groupSources(sources).map((group) => ({

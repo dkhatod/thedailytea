@@ -232,6 +232,27 @@ def test_only_day_files_are_days(tmp_path: Path) -> None:
     assert corpus_days(tmp_path, None) == ["day-2026-11-28"]
 
 
+def test_a_day_may_be_named_the_way_a_person_types_it(tmp_path: Path) -> None:
+    """`--days 2026-11-30` was refused while every other tool takes that spelling.
+
+    The file is `day-2026-11-30.json`; a person types the date, and `page_png.py`'s docstring
+    promises bare dates are fine. Three lanes lost a cycle to a named interface that could not
+    succeed as named, so both spellings resolve and a miss names what is here.
+    """
+    (tmp_path / "day-2026-11-30.json").write_text("{}")
+    (tmp_path / "day-live-2026-11-16.json").write_text("{}")
+    assert corpus_days(tmp_path, ["2026-11-30"]) == ["day-2026-11-30"]
+    assert corpus_days(tmp_path, ["day-2026-11-30"]) == ["day-2026-11-30"]
+    assert corpus_days(tmp_path, ["live-2026-11-16"]) == ["day-live-2026-11-16"]
+    assert corpus_days(tmp_path, ["2026-11-30", "live-2026-11-16"]) == [
+        "day-live-2026-11-16",
+        "day-2026-11-30",
+    ]
+    with pytest.raises(FileNotFoundError) as found:
+        corpus_days(tmp_path, ["2026-10-01"])
+    assert "2026-10-01" in str(found.value) and "e.g." in str(found.value)
+
+
 def test_shooter_decodes_every_image_before_the_screenshot() -> None:
     """A loaded image can still paint white; decode is the gate, not `complete`."""
     source = (SCRIPTS / "shoot.mjs").read_text()

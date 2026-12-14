@@ -1,8 +1,6 @@
 # Decision log
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: rows 4, 18 and 20-23 (the layout, the
-> composer stages and the page rules). See `docs/curated-edition-design.md` §13.
+Rows 4, 18 and 20-23 are historical: they record the legacy page model, the composer stages and the page rules it used, retired as direction on 13 November 2026 (`docs/curated-edition-design.md` §13). They are kept as the record of why, not as instructions.
 
 > Source of truth for: why each choice was made. One entry per decision,
 > cross-referencing the long-form records in `docs/adr/`.
@@ -38,6 +36,141 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 | 21 | Pagination and pointer resolution are composer stages; they are I/O-free and run after selection | Continuation and pointer targets must be frozen into the edition, not computed at read time. They are core changes, not extension seams, because they change the shape of the composed output. |
 | 22 | The Wire respects the global ceiling and states any overage on the last page | "Finite" is a principle, not a paper size. An edition that hides cuts violates "Transparent" (principle 2). The user can raise their own ceiling in settings; the default stays at 200. |
 | 23 | No filler and no pull-quotes; holdovers stay a design note, and a block's archive fill takes the slow-day case | A short page is honest. Filler's every mitigation was a rule about not looking manufactured, and the archive reaches real unread stories through a control the reader already had (ADR-0059, ADR-0060) |
+| 24 | **Provisional.** The Atlas draws a source from the day it first printed in the paper, never from a follow date | Unfollowing deletes the link, so a follow date cannot be proved ([data model](data-model.md#what-a-paper-can-prove)). First printed is a stored, dated fact. Changes if paper-level follow history is stored. |
+| 25 | **Provisional.** Shared names on the Atlas are a labelled text rule over printed titles, source-stated topics and credits; a reader can also ask about a word | No entity table exists and [ADR-0149](adr/0149-recognize-a-source-without-sharing-editorial-choices.md) is only proposed. A name found in two sources is a shared phrase, never the same person or influence. Replace the rule when creator identity is accepted. |
+| 26 | **Provisional.** The Atlas route reads the latest 60 editions through the existing endpoints and says so when earlier printing is not drawn | A compact Atlas read needs a new endpoint, which needs review ([extension seams](extension-seams.md)). Revisit with the PostgreSQL redesign. |
+| 27 | **Provisional.** The reader's last look at an Atlas lives on the device only, as one date per paper | It carries no item opens ([product direction](product-direction.md#give-each-paper-an-atlas)). An account-wide date needs its own review. |
+
+**Accepted — PostgreSQL redesign (landed in slices).** [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) and [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) are accepted as governing direction. Landed and proved through their consumers: per-paper membership with shared-health preservation (ADR-0150), version revisions with locked store + stale-attempt fence, follow episodes, publication request identity with single-INSERT editions, stage-1 qualification evidence with as-of reads, paper-scoped curated history, frozen-id Atlas identity with honest clipping attribution and explicit gaps, the reads clearing-generation fence, verified highlight capture with origin snapshots, exact kept-source versions, reader-scoped job dedupe, and version-gated picture facts. Still **proposed, not built**: coverage revisions/evaluated windows with plugin-attested completeness, qualification decisions for pool items neither printed nor cut, version-body custody splits and any retention pruner, library boards/creator discoveries, projections with watermarks, and any cross-account reuse (ADR-0187's gate stands).
+
+**Accepted — evidence before effort in the test harness.** The suite answers questions before it runs: every observed run lands in a DuckDB lake, twenty reports and five agent routes read it, and `/docs/testing-visibility.md` is the task-first entry. Four rules follow and bind new work: (1) **attribution is a primitive, not a habit** — any gate must answer "is this failure mine?" in one command (`make verify-static-delta BASE=…` diffs failure signatures against a base ref and fails only on introduced failures; `verify-static-changed` scopes every static check to the branch's own files including untracked and renamed); (2) **shadow before gate** — a new gate ships measuring, never enforcing, until it has recorded enough forward data to state its own false-alarm rate (the affected-test selector and the error budgets are both in that state today; nothing is skipped because of them); (3) **gates cannot be faked into silence** — windows count only complete runs, failure rate divides by decided results, scrubbing happens at capture *and* ingest, and artifact uploads carry no raw failure text; (4) **debt is named, never hidden** — `check_sizes` separates "over the recorded budget" (the ratchet) from "over the hard ceiling", and the known-red baseline is written down rather than absorbed. Evidence: six agent lanes independently lost 15–40 minutes each to unattributable reds before (1) landed; a truncated run manufactured a false drift BREACH before (3).
+
+**Provisional — one engine, and coverage is deleted with it.** New papers compose on the curated engine (`ProfileRepository.create` inserts `composer='curated'`; migration 0042 flips the default and existing rows, and its downgrade restores the default only — the data flip is lossy and documented). Legacy coverage is disposable: the legacy compose suite went 35 → 9 cases with every deletion classified as legacy-only or duplicate-with-covering-test, rather than pinning an engine being deleted. What would change this: a product need for the legacy renderer beyond the preview surface (step 6 of ADR-0088 amendment 09), at which point the engine stays and its coverage is rebuilt from the curated contract, not resurrected.
+
+**Proposed — the structure of the code, not only its behaviour.** [ADR-0189](adr/0189-the-harness-is-a-package-discovered-by-data.md) makes the harness one package whose primitives live once and whose reports and checks are found rather than registered; [ADR-0190](adr/0190-concepts-have-homes.md) makes the whole app concept-first: three homes (`ui/`, `concepts/`, `<feature>/`), import only downward, promote a concept at two copies or two consumers and delete it at zero, and one generated index (`docs/concepts.md` + `tdt-find`) so a lane finds the existing thing instead of rebuilding it. **Both are standards now and work orders later:** no file moves, renames or duplicate deletions happen in the current change; each stage is its own PR with its own proof. The measured reason is in the tables — five `*Card` components, two `Sheet.svelte` under different directories, `subprocess.run` in 20 files, zero `scripts/` modules importing another, and 76 backend service modules where "service" names a place rather than an operation.
+
+**Provisional — PostgreSQL redesign.** [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) keeps reader ownership and starts with private computation. Consider cross-account public results only after isolation review and measured benefit. [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) proposes keeping evidence where decisions are made, not reconstructing history from current state. [Compare dated qualification with replay](postgres-design.md#paper-decisions-and-time): current links cannot recover unfollowed history. Prefer replay only if it preserves the same evidence through expiry at lower cost.
+
+**Confirmed — time-to-cause is the harness's headline measure (14 December 2026).** Every other
+instrument answers *is this safe* or *what does it cost*; none answered *did this make anyone faster*,
+which is the claim the harness actually makes. `make mttc` reads the lake it already has: per test file,
+the first red and its attribution, reported as **wall clock and runs needed**, with reds nobody resolved
+counted separately rather than folded into a median. It is a **report, never a gate**: with eight runs it
+prints `UNKNOWN — insufficient history`, because a thin number that reads as instant causation is the
+lie the rest of the harness exists to prevent.
+
+**Confirmed — a published number is reproduced by someone who did not produce it (14 December 2026).**
+Sabotage proves the guards bite and `defect-replay` proves the set finds bugs; neither proves the
+*numbers* reproduce. Five headlines were each measured by the lane that built the instrument, so the
+same branch now carries an independent audit whose failure mode is a correction to the PR body, not a
+repair of the instrument. A number that cannot be reproduced is worse than a missing one: it has already
+been read.
+
+**Confirmed — a gate names the decision it changes, or it is not a gate (14 December 2026).** The
+repository has 46 `make` targets and one merge decision, so `make explain` now carries a `decision:`
+field per gate. A target that cannot name the decision it changes is a tool somebody likes, and the
+answer to it is deletion rather than documentation. The field is censused, not reviewed: `make explain`
+ends with the count (`27 of 27 name the decision they change`) and exits **3** when an entry is blank or
+only restates the tool ("check whether X is valid"), so the field cannot rot. The two entries whose call
+belongs to another gate (`docs-openapi`, `warm-compose`) are declared in `RETIRE` with what keeping them
+costs — the owner's delete list, printed on every run, never deleted by a tool. The same census line
+reports `28 make targets uncatalogued`: a target with no entry cannot name a decision because nobody can
+ask it, which is the bigger hole and its own lane.
+
+**Confirmed — a flaky test is quarantined with an expiry, never tolerated quietly (14 December 2026).**
+Detection without quarantine is a rumour: `flake-test` names the flake and files a brief, and the flake
+keeps failing meanwhile. The ledger has the shape `make lanes` proved — a reason, an owner and a
+deadline, expiring on its own — and `verdict` prints the count. An exemption that never expires is
+territory; one that does is a reminder.
+
+**Confirmed — `reach` is deleted, and the ordering it was meant to buy is not worth code (14 December 2026).**
+Two things were measured before deleting it. First, **nothing consumed it**: `git grep` finds its own
+`make reach` alias, its page and this file — no gate, no CI job, no script imports it. Second, **it never
+produced an order**: its ten flags are `--base --head --root --lake --json --explain --all --escapes
+--global --limit`, and its 14 `sorted()` calls all order a printed list, never a run, so the claim it was
+kept for (a red surfaces in batch 1, not batch 4) was never implemented, let alone measured. What it did
+print today on this tree: 658 python test files = 8 selected + 0 excluded + 650 unknown, because the lake
+holds no run of most files — the honest answer, and one `$OBS sql` already gives.
+
+The ordering question outlives it, so it is answered here instead. On the one recorded run with a
+complete universe and a red (`20261206T074325`, 461 pytest files, 36 red, 857 s) the first red sits at
+file **35** alphabetically and file **2** by `file_churn` — worth **one `-n auto` wave** of 18 files, about
+**33 s of 857 s (4 %)**, and **nothing at all on a green run**, which is every run that is not red. The
+other seven recorded red runs are not evidence: six were killed before their universe completed, the
+seventh was a one-file probe, and three of the six put churn *behind* alphabetical. `pytest --ff` already
+gives last-failed order for no code. So: no partition engine, and no two-line churn key either, until a
+gate consumes the order — `make verify-fast` runs `-x` over the whole tier today. Facts kept from the
+deleted page: a config-only change selects **57 of 5 517** nodeids, the always-core seam set, and on four
+changes it missed **7 of 7** real dependants. What would change this: a red run where the order moves the
+first red by more than one wave, at a consumer that uses it.
+
+**Confirmed — memoise compositions; do not pin the settle step (14 December 2026).** Measured over five
+days: pruning steps that cannot win saves **8 of 572 compositions (1.4 %)** because a day's cheapest
+composition is 10⁴–10⁵ px against a 1 700 px floor; a descend-the-ladder policy saves **17 %** and yet
+cannot express what it learned, because the ladder is edition-wide and the descent's answer is per
+candidate — it saved nothing on the day with the largest bill. **Pinning the step to the previous day's
+choice is 5× but changes the paper: 43 pages (+1) and 30 of 42 differ** on `live-2026-11-16`. Memoising is
+the exact composition key is the only free win, and it is exact: **107 of 107 hits, plan identical**, with
+a first run at 0 hits. A key that leaves out an input does not error — it prints a different paper.
+
+**Accepted — a budget is an input, never a percentage of work performed (14 December 2026).** The
+editor's axis trials are funded at **10 % of the compositions performed** (`arrange.walked`), so making
+composition cheaper silently shrinks an unrelated search. [ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)
+says choices are data and procedures are code; a budget derived from work done is the same mistake in
+the other direction. Budgets are configured, measured and reported — never inferred from what happened.
+
+**Confirmed — the merge bar is evidence about this change, not a green suite (owner's ruling,
+14 December 2026).** `make verdict` is the merge gate: for every module a change touches, an owner
+test executed at this sha must appear in the lake, and no failing nodeid may be absent from the
+base's recorded results. `scripts/escalation_paths.json` declares the five families (migrations,
+auth, concurrency, the composition core, the lake) whose change means the gate cannot answer and
+`make verify-fast` must. `verify-fast` is demoted from merge prerequisite to advisory. What does
+**not** change: `verify.yml` still runs the observed backend cut on a pull request and on a push to
+`main`, the nightly job runs
+`backend/tests`, and the weekly soak runs `make verify-full` — *advisory is about blocking a merge,
+not about running*. Nothing is deleted; the debloat of superseded docs is its own pass.
+[docs/testing-visibility.md](testing-visibility.md) §2b owns the clauses and the exit codes.
+
+**Confirmed — the pin is the step the ladder chose.** The owner judged the engine A/B visually on
+14 Dec (set 11): the pane that *prevented a large gap and used space more effectively* wins. The
+criterion is therefore material fit, and it governs the settle-pin decision — a pin whose saving is
+real only on pages that also leave air does not win. The same criterion is the acceptance test for the
+foot-slack work. Measured: 64 composes / 26.6 s vs 196 / 62.5 s = **3.1×**, with **0 of 30 pages differing** (plan
+and PNG bytes), while a wrong pin (`+1`) costs the same 65 and moves pages. A comparison row must carry
+interior air and the largest mid-column hole beside foot slack — the rejected pane had smaller foot
+slack and a 36 px hole (19 px on the pane he kept), so the foot-only metric argued against the page
+the owner preferred.
+
+**Confirmed — a hole is a page whose run has ended, end mark or no mark (owner's ruling, 14 December
+2026).** `fill_last_page` found a hole by looking for a story's end mark, and only a read the paper
+*cut* carries one, so the paper said nothing about the pages that closed without it: on
+`day-2026-12-01` a4 p21 (an uncut read's last words, **479 px** of foot slack) and p28 (a briefing's
+last row and its picture, **539 px**) were never offered balance, coda, their own picture, the band or
+stated air. The constraint is page-level, not story-level, and `flow/page_end_hole.py` owns the
+predicate because `page_end.py` is 670 lines against the 700 ceiling ([composition engine](composition-engine.md#10-the-pages-end)).
+Measured with one compose per frame: badness a4 **123 547.9 → 94 498.2 (−23.5 %)**, phone
+**131 803.1 → 89 546.3 (−32.1 %)**; p28's foot slack **539 → 18 px** with the news desk's five
+unprinted stories in a `rows` band, p21 states `designed_air {mark: none, air_share: 0.47}` and is
+refused `stories_taken` because p28 took that desk's one pool (GAP-78). No page's band got worse (p9
+keeps 18 px of slack before and after — the D224 property). A quote is not a continuation: p28's story
+is quoted on p30's breather page and its run still ended on p28.
+
+**Proposed — a type front sets the display step (14 December 2026).** A cover that drops a lead
+picture takes its type front, and that front sets the lead in the same display role the pictured
+cover uses: the role's own fit ladder (`TypeSpec.sizes` with its line cap) keeps the largest step
+the measure allows, instead of a map of alternate blocks each carrying one hard-coded size. The front
+breathes once and prints the lead's own words under the headline. Measured on `2026-12-01`: 40 px →
+64 px, eleven air bands → one, and a bare headline → 6 lines of the lead's own words. [ADR-0115 amendment
+01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md) records the debate; the pictured
+cover is part-for-part unchanged. Awaiting the manager's acceptance.
+
+**Confirmed — the branch is reviewed as three stacked PRs, split by the reviewer's question.** 283
+commits and 680 changed files are not a review. `make pr-stack` generates `stack/1-harness` (instruments,
+gates, the docs that bind them), `stack/2-lake` (the evidence store) and `stack/3-art` (the paper), proves
+the last stack's tree equals the branch tip and that no stack touches a later stack's files, keeps each
+source commit's message with `Slice of <sha>.`, and **fails loudly (exit 3) on a path no rule names** —
+a split that drops a file is worse than an unsplit diff. The rules are data
+(`scripts/stack_rules.json`), so a disagreement with one of the ~30 judged paths is a one-line edit.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

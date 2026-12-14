@@ -1,3 +1,8 @@
+---
+governs: Makefile scripts/who.py scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
+verified: 2026-12-14
+---
+
 # Documentation
 
 ## Start by task
@@ -8,14 +13,19 @@ Read one row, not the whole directory. Start with the first link and follow the 
 |---|---|---|
 | Run the app | [Development setup](development-setup.md) | [How do I contribute?](../CONTRIBUTING.md) |
 | Understand the product | [Reader goals](product-direction.md) | [What belongs to a person, a paper or an edition?](product-architecture.md) |
-| Change Collection, Atlas or Paper Settings | [Collection and discovery](product-architecture.md#collection-and-discovery) | [Design tensions](product-architecture.md#paper-settings-decisions-under-pressure) · [Experience](product-direction.md#the-reading-nook) · v5 is historical |
+| Change Collection, Atlas or Paper Settings | [Collection and discovery](product-architecture.md#collection-and-discovery) | [Design tensions](product-architecture.md#paper-settings-decisions-under-pressure) · [Experience](product-direction.md#the-reading-nook) · [User flows](user-flows.md) names the surfaces as built · v5 is historical |
 | Trace a service | [Technical architecture](ARCHITECTURE.md) | [Authentication and API](auth-and-api.md) |
+| Review the PostgreSQL redesign | [Architecture, rationale and key proof](postgres-architecture.md) | [Reader scenarios and workloads](postgres-design.md) · proposal, not current schema |
+| Implement a database-backed feature | [Agent brief: pick one slice](postgres-implementation-brief.md) | [Current guarantees](data-model.md) · [Seam review](extension-seams.md) |
 | Change stored data | [Data model and invariants](data-model.md) | [Generated SQL and ER diagram](schema.md) |
 | Add a source integration | [Plugin SDK and trust boundary](plugins.md) | [Reserved seams](extension-seams.md) |
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
+| Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
+| Judge whether a test is worth keeping | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 names each lake table the cost comes from |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
+| Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |
 
 ## Read in this order
 
@@ -50,6 +60,8 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (�
 | Composition | [Picture facts](picture-facts.md), [ranker interface](composition.md) (legacy page model in §§4–6), [comparison evidence](baseline-provenance.md) |
 | Prior implementations | [Home](homepage-design.md) separates current behavior from its earlier brief. [Paper Settings v5](paper-settings-v5-design.md) is a historical pointer. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
 | Investigations | [Known issues](KNOWN-ISSUES.md), [historical experiments](decisions-log.md), [earlier decisions](decisions.md) |
+| Find an existing concept before building one | [Concept index](concepts.md) — `make find TERM=<term>` | [The ADR that shapes it](adr/0190-concepts-have-homes.md); a row with one consumer stays inline |
+| Who owns a fact: origin, producer, contract, client, renderer, asserter, importers, gates | `make who NAME=<fact-or-component>` — `scripts/who.py`; every role comes from an index already on disk | Its docstring names the three lies it designs out: an empty lake table prints `NOT MEASURED`, never `0`; a fact is counted in every spelling (snake, camel, one `record["key"]` rename, its helpers); and an edge no index holds prints `unproved`, never a count |
 
 ## Expired documents
 
@@ -62,6 +74,9 @@ Use the [decision guide](decision-guide.md) to find a topic, then read the [reco
 ## Conventions
 
 - Give a topic one owner. Link to it instead of copying rules. Preserve incoming anchors or update callers.
+- Cite code as the file and the symbol, `repositories/read_state.py::forget`, not a line range: a split moves the lines and leaves the number pointing at a different function. `make verify-fast` fails on a citation the code no longer answers (`scripts/check_doc_citations.py`).
 - Use searchable domain terms and exact identifiers where they differ. Keep personal plans and agent handoffs out of product docs.
 - Check consumers before changing tables or generated sections: the harness and CI read documentation.
+- A page a lane reads declares its evidence above the first heading: `governs:` the paths whose contract it states, `verified:` the calendar day a human last confirmed it against them. Code that moves under a governed path after that date is named on every run (`scripts/check_doc_freshness.py`, inside `make verify-static`) — a pointer to look at, not a failure; a page still unverified 14 days after its code moved is red. `uv run python scripts/check_doc_freshness.py --add docs/thing.md --governs backend/app/thing.py` writes the block; a page that already declares one is refused. Re-read the page and set a new date, or delete the page. Govern the module whose contract the page states, not every file it mentions in passing.
+- A page states a retirement where the retired thing is, with its date: a page-level `> **Partly expired (DATE).**` banner is an expiry claim `check_doc_freshness` reads and reds 14 days later, while a whole retired document says `Expired on DATE` — a tombstone, and no debt.
 - Never commit secrets. Use obviously fictional examples.

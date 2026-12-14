@@ -65,10 +65,19 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
     # Only `day-*.json` are editions; `export-status.json` is a manifest of fetches.
     days = [path.stem for path in corpus.glob("day-*.json")]
     if chosen is not None:
-        missing = sorted(set(chosen) - set(days))
+        # A person types the date (`2026-11-30`), the file is `day-2026-11-30.json`, and the corpus
+        # name (`live-2026-11-16`) is what the docstrings show. Accept both spellings rather than
+        # refusing the one every other tool takes -- the third lane to lose a cycle to a named
+        # interface that cannot succeed as named.
+        by_name = {name.removeprefix("day-"): name for name in days} | {name: name for name in days}
+        wanted = [by_name[name] for name in chosen if name in by_name]
+        missing = sorted(set(chosen) - set(by_name))
         if missing:
-            raise FileNotFoundError(f"no corpus day(s): {', '.join(missing)}")
-        days = [day for day in days if day in chosen]
+            near = ", ".join(sorted(by_name)[:6])
+            raise FileNotFoundError(
+                f"no corpus day(s): {', '.join(missing)} -- {len(days)} day(s) here, e.g. {near}"
+            )
+        days = [day for day in days if day in wanted]
     if not days:
         # A command that warmed nothing must not exit 0 and say it warmed nothing (G41): the
         # real nights live in `corpus/measured`, and a folder with no `day-*.json` is one the
@@ -91,6 +100,7 @@ def reuse_or_compose(
     style_hash: str,
     workers: int,
     cache_dir: Path = DEFAULT_COMPOSE_CACHE,
+    picture_cache: Path | None = None,
     strict: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
     """Skip only days with an unchanged input/engine/style key and intact bundle files.
@@ -148,6 +158,7 @@ def reuse_or_compose(
                     engine_sha=engine_key,
                     style_hash=style_hash,
                     cache_dir=cache_dir,
+                    picture_cache=picture_cache,
                 ): day
                 for day in pending
             }
@@ -234,6 +245,9 @@ def run(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
+        # The shooter's own warm picture directory: the one place that knows which files this run
+        # can serve, so the plan never prints a frame the reader cannot fill (ADR-0121 am.01).
+        picture_cache=Path(args.cache).resolve(),
         strict=getattr(args, "strict", True),
     )
     if not days:
@@ -406,6 +420,7 @@ def warm(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_sha256(),
         workers=args.workers,
+        picture_cache=Path(args.cache).resolve(),
         strict=getattr(args, "strict", True),
     )
     cache = Path(args.cache).resolve()

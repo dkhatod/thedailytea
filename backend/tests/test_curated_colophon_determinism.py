@@ -15,10 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.dev.review import CORPUS
+
 ROOT = Path(__file__).resolve().parents[2]
 
 #: The private corpus the probe composes; absent on any machine without `harness-local/`.
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
 requires_corpus = pytest.mark.skipif(
     not CORPUS.is_dir(),

@@ -26,6 +26,8 @@ class _NoItem:
     item_id = None
     group_id = None
     note_n = None
+    block_kind = None
+    block_index = None
 
 
 _NO_ITEM = _NoItem()
@@ -185,6 +187,10 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
 
     A part that stands in a head names itself when the block stamped it (a spanning notice
     head names the item it prints); a part of a column item is named by the item.
+
+    A box item's **text** states the body block it prints, exactly as a line run does
+    (`_text_primitive`): a display quote is that kind under a rule, and the critic cannot judge
+    how many a page shows without it (`critic.rules.membership.quotes`).
     """
     # A page coordinate is a whole pixel; a type size may be a half (the sheet's 10.5 label,
     # 13.5 byline), so only the geometry rounds here and the plan keeps the size it was set in.
@@ -271,6 +277,8 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
     return Primitive(
         type="text",
         role=part.role,
+        kind=item.block_kind,
+        block_index=item.block_index,
         cut=part.cut,
         size_px=part.size_px,
         line_px=part.line_px,

@@ -44,9 +44,11 @@ used everywhere.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, tzinfo
 from typing import cast
@@ -57,7 +59,6 @@ from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
     geometry_from_layout,
-    pages_of,
     solve,
     type_spec_from_layout,
 )
@@ -78,7 +79,7 @@ from app.repositories.errors import NotFoundError
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.profiles import ProfileRepository
 from app.services import curated_compose
-from app.services.compose_sections import quiet_notes, section_fill
+from app.services.compose_sections import probe_pages, quiet_notes, section_fill
 from app.services.edition_header import edition_header
 from app.services.edition_rows import cut_row, item_row
 from app.services.edition_writer import write_edition
@@ -140,13 +141,15 @@ class Composed:
     # with the edition and never updated; the legacy engine keeps none, because its
     # page is `frozen_layout`.
     page_plans: Mapping[str, Mapping[str, object]] | None = None
-    #: The pin this edition honoured, with the `at` the composer bound to the attempt. Non-null
-    #: means the write must spend it in the same transaction (`TASK-DK0334`).
-    pin: Mapping[str, object] | None = None
     # Why this edition's engine composed it, as `{kind, code, params}`. A
     # fallback records `composer` / `fell-back` here; a new engine that composed
     # the paper records nothing, because the plan is its record.
     composer_reasons: tuple[Mapping[str, object], ...] = ()
+    # Fingerprint of the effective inputs this edition was decided under
+    # (layout + per-source priority): the evidence key its qualification
+    # decisions are stored under (slice B3). "" = not fingerprinted (direct
+    # constructions in tests/tools write no decisions).
+    evaluation_key: str = ""
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -156,46 +159,6 @@ class Composed:
             for version in (row.get("item_version_id") for row in self.item_rows)
             if isinstance(version, uuid.UUID)
         )
-
-
-PROBE_PAGES = 1
-"""The pages a preview draws for a section that has no length.
-
-One page is the smallest unit that still shows a shape: a rule, a headline and
-the columns under it. Four would show more, but four pages of invented type is a
-paper nobody asked to read, so the preview states the number it used and invites
-a length instead of guessing big.
-"""
-
-
-def _probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mapping[str, object]:
-    """The draft, with the asked-about section given a page if it has no length.
-
-    Only the subject is probed: a section the reader cannot see the question for
-    keeps the length it authored, because a proof must not quietly re-shape the
-    paper around it.
-    """
-    if subject is None:
-        return layout
-    sections = layout.get("sections")
-    if not isinstance(sections, Sequence):
-        return layout
-    schema = layout.get("schema", 1)
-    schema = schema if isinstance(schema, int) else 1
-    probed: list[object] = []
-    changed = False
-    for section in sections:
-        if (
-            isinstance(section, Mapping)
-            and section.get("key") == subject
-            and pages_of(section, schema) is None
-        ):
-            section = {**section, "pages": PROBE_PAGES}
-            changed = True
-        probed.append(section)
-    if not changed:
-        return layout
-    return {**layout, "sections": probed}
 
 
 async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
@@ -212,6 +175,31 @@ async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | N
         return None
 
 
+def evaluation_key(
+    frozen_layout: Mapping[str, object], frozen_sources: Mapping[str, object]
+) -> str:
+    """Fingerprint of the inputs this decision was made under (slice B3).
+
+    Layout plus each source's identity and priority — the per-paper choices
+    a reader can change between editions. Volatile snapshot fields (pool
+    freshness, paywall counts) are excluded: they describe the material,
+    not the instructions, and including them would mint a new key for
+    unchanged instructions every day.
+    """
+    sources = {
+        alias: {"source_id": entry.get("source_id"), "priority": entry.get("priority")}
+        for alias, entry in sorted(frozen_sources.items())
+        if isinstance(entry, Mapping)
+    }
+    payload = json.dumps(
+        {"layout": frozen_layout, "sources": sources},
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 class ComposeService:
     """Composes one edition for one paper. The session's transaction is the
     caller's; `compose()` writes everything and returns the edition id."""
@@ -226,9 +214,24 @@ class ComposeService:
         """The compose reads."""
         return self._reads
 
-    async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
-        """Compose one edition and write it."""
-        return await self.persist(await self.plan(profile_id, now=now, trigger=trigger))
+    async def compose(
+        self,
+        profile_id: uuid.UUID,
+        *,
+        now: datetime,
+        trigger: str,
+        request_key: str | None = None,
+    ) -> uuid.UUID:
+        """Compose one edition and write it.
+
+        `request_key` names the publication act (the worker passes its job
+        id): a retry of the same act returns the prior edition instead of
+        printing a second issue (slice C). Without a key, every call is its
+        own act, as before.
+        """
+        return await self.persist(
+            await self.plan(profile_id, now=now, trigger=trigger), request_key=request_key
+        )
 
     async def plan(
         self,
@@ -278,14 +281,20 @@ class ComposeService:
         # keeps composing the layout it is editing until step 6 replaces that surface;
         # a compose, and a preview of the paper as it stands, go to the curated engine.
         if profile.composer == curated_compose.CURATED and layout is None:
-            return await self._curated(profile, now=now, trigger=trigger)
+            # A question this engine answers only by name, or does not answer at all:
+            # today's paper under another mode's name is the answer a preview must never
+            # give, so it refuses (services/curated_preview.py refuses the request first).
+            if sketch or (fullest and subject is None):
+                raise curated_compose.CuratedQuestionRefused("sketch" if sketch else "fullest")
+            desk = subject if fullest else None
+            return await self._curated(profile, now=now, trigger=trigger, fullest_desk=desk)
         layout = profile.layout if layout is None else layout
         if fullest or sketch:
             # Both questions are about one section, and a section with no length
             # has no allowance to fill. Probe it at one page and let the note say
             # so, instead of answering "how full" with "everything you have ever
             # published" (TASK-DK0180).
-            layout = _probe_pages(layout, subject=subject)
+            layout = probe_pages(layout, subject=subject)
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
         loaded = await self._reads.load_pool(
@@ -609,9 +618,12 @@ class ComposeService:
             ),
             geometry=geometry.to_json(),
             type_spec=type_spec.to_json(),
+            evaluation_key=evaluation_key(layout, frozen_sources),
         )
 
-    async def _curated(self, profile: Profile, *, now: datetime, trigger: str) -> Composed:
+    async def _curated(
+        self, profile: Profile, *, now: datetime, trigger: str, fullest_desk: str | None = None
+    ) -> Composed:
         """Decide a curated edition, and hand it to the same writer a legacy one uses.
 
         The engine's refusal is not caught: a curated paper that cannot be printed fails
@@ -620,7 +632,7 @@ class ComposeService:
         """
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now)
+        ).run(profile, now=now, fullest_desk=fullest_desk)
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,
@@ -650,31 +662,32 @@ class ComposeService:
             type_spec={},
             composer_plan=curated_compose.composer_plan(plans, run.left_out),
             page_plans=curated_compose.stored_plans(plans),
+            evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )
 
-    async def persist(self, composed: Composed) -> uuid.UUID:
-        """Write a decided edition and spend its pin. One transaction, as before.
+    async def persist(self, composed: Composed, *, request_key: str | None = None) -> uuid.UUID:
+        """Write a decided edition. One transaction, as before: a crash before
+        the commit loses the whole edition; the caller commits or rolls back.
 
-        The consume is the **last** statement of the same transaction that inserts the edition, so
-        a crash before the commit loses both: a paper written twice under one pin cannot happen.
-        A pin that is already gone means another attempt won the race, and that attempt refuses by
-        name instead of printing the reader's exception a second time (TASK-DK0334).
+        A retry of an already-committed act (same `request_key`) returns the
+        prior edition before any write: nothing is written.
         """
-        if composed.pin is not None:
-            # Spend first, write second, one transaction: the loser of a two-attempt race refuses
-            # with `PinSpent` **before** it reaches the insert (the edition number is not a lock
-            # either — two decides read the same `MAX(number)`), and a write that fails afterwards
-            # rolls the spend back with it, so the pin survives a failed attempt.
-            from app.repositories.pins import PinStore
-            from app.services.pin_refusals import PinSpent
-
-            spent = await PinStore(self._writes._session, user_id=composed.user_id).spend(
-                composed.profile_id
+        if request_key is not None:
+            prior = await self._writes.find_publication(
+                user_id=composed.user_id, profile_id=composed.profile_id, request_key=request_key
             )
-            if not spent:
-                raise PinSpent(attempt=str(composed.pin.get("at") or ""))
-        return await write_edition(
+            if prior is not None:
+                return prior
+        edition_id = await write_edition(
             self._writes,
             composed,
             page_plans=EditionPagePlanRepo(self._session, user_id=composed.user_id),
         )
+        if request_key is not None:
+            await self._writes.record_publication(
+                user_id=composed.user_id,
+                profile_id=composed.profile_id,
+                request_key=request_key,
+                edition_id=edition_id,
+            )
+        return edition_id

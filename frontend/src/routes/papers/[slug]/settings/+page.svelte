@@ -16,6 +16,7 @@ import SourceManager from '../../../../lib/paper/SourceManager.svelte';
 import SourceSetupCard from '../../../../lib/settings/SourceSetupCard.svelte';
 import SourceSettingsCard from '../../../../lib/settings/SourceSettingsCard.svelte';
 import SettingsPopup from '../../../../lib/settings/SettingsPopup.svelte';
+import { lastSuccessOf } from '../../../../lib/paper/sources';
 import { page } from '$app/state';
 import { changedDesks, draftsFrom, move, payload, type DeskDraft, type Room } from '../../../../lib/settingsV5/deskChoices';
 import { LOOKS } from '../../../../lib/settingsV5/looks';
@@ -197,6 +198,7 @@ function undoForget() {
 			<a href="?view=paper#arrival">Arrival <small>{arrivalLine(days, time)}</small></a>
 			<a href="?view=paper#look">Look <small>Paper</small></a>
 			<a href="?view=library" aria-current={data.view === 'library' ? 'page' : undefined}>Sources <small>{inPaper.length}</small></a>
+			<a href={`/papers/${data.slug}/atlas`} data-testid="atlas-door">Atlas <small>How it grew</small></a>
 		</nav>
 		<a class="back" href={data.latest ? `${readerBase(data.slug)}/${data.latest}` : `${readerBase(data.slug)}`}>&larr; Open today’s paper</a>
 	</aside>
@@ -251,7 +253,7 @@ function undoForget() {
 							<li class:removing={changes[source.id]?.remove === true}>
 								<div class="source-name">
 									<strong>{source.name}</strong>
-									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}</span>
+									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}{#if source.in_paper} · <a href={`/papers/${data.slug}/atlas?source=${encodeURIComponent(source.id)}`}>See it in the Atlas</a>{/if}</span>
 								</div>
 								<label>
 									<span>Section</span>
@@ -348,7 +350,7 @@ function undoForget() {
 		{#if data.sourceWorkspace.openSetup}
 			<SourceSetupCard plugin={data.sourceWorkspace.openSetup} link={data.sourceWorkspace.setupLink ?? ''} section={page.url.searchParams.get('section') ?? ''} result={form as never} action="?/setupSource" closeHref="?view=library" />
 		{:else if data.sourceWorkspace.openSettings}
-			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
+			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} lastSuccessAt={lastSuccessOf(data.sourceWorkspace.sources, data.sourceWorkspace.openSettings.id)} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
 		{/if}
 	</SettingsPopup>
 {/if}

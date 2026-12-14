@@ -36,17 +36,12 @@ names embedded in the modified files against the SIL OFL before publication.
 
 ## Screenshots and illustrative images
 
-The repository includes rendered screenshots in `docs/mockups/`,
-`docs/studies/shots/` and `docs/images/`. Some render real anime artwork,
+The repository includes rendered screenshots in `docs/mockups/`
+and `docs/images/`. Some render real anime artwork,
 publisher content and video thumbnails. Ownership of a layout does not grant
 redistribution rights for its source material. Review each screenshot and its
 contents; replace or remove material without an appropriate permission or other
 basis for publication.
-
-`scripts/editorial_experiment/assets/street.jpg` is credited in
-`scripts/editorial_experiment/complete/plan.mjs` to Fons Heijnsbroek as CC0 via
-Wikimedia Commons. Locate the exact original and verify its license and credit
-before treating the file as cleared.
 
 ## Publication checklist
 

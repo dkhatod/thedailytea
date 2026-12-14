@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.errors import EditionPageLimitError
-from tests.preview_fixtures import LAYOUT, NOW, auth_cookie, paper
+from tests.preview_fixtures import LAYOUT, NOW, auth_cookie, curated_paper, paper
 from tests.preview_fixtures import client as client
 from tests.support import make_user
 
@@ -38,6 +38,9 @@ async def _counts(session: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
         "edition_items": "SELECT count(*) FROM edition_items WHERE user_id = :u",
         "edition_cuts": "SELECT count(*) FROM edition_cuts WHERE user_id = :u",
         "profile_item_seen": "SELECT count(*) FROM profile_item_seen WHERE user_id = :u",
+        # A curated compose writes one plan row per frame (ADR-0089 §3), so a curated
+        # preview that ran a compose would be counted here.
+        "edition_page_plans": "SELECT count(*) FROM edition_page_plans WHERE user_id = :u",
     }
     return {
         table: int(await session.scalar(text(statement), {"u": user_id}) or 0)
@@ -91,3 +94,19 @@ async def test_a_preview_writes_nothing(client: httpx.AsyncClient, session: Asyn
         text("SELECT number FROM editions WHERE id = :id"), {"id": edition_id}
     )
     assert number == 1
+
+
+async def test_a_curated_preview_writes_nothing(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The curated engine's run is reads-only, and the counts say so rather than the claim."""
+    user = await make_user(session)
+    profile = await curated_paper(session, user)
+    await auth_cookie(client, session, user)
+    before = await _counts(session, user)
+
+    response = await client.post(f"/v1/profiles/{profile}/editions/preview", json={})
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["number"] == 0
+    assert await _counts(session, user) == before

@@ -117,7 +117,7 @@ and may move the end only as §2 allows. Flow never re-decides the editorial cap
 
 A cut may continue across printed pages up to its edited end. The page kit already states
 the rule (`docs/curated-edition-page-kit.md:137-143`: no jump line; "every block of the body
-prints once, in order"), and `flow/pour.py:298-305` already runs the text onto the next page.
+prints once, in order"), and `flow/pour_page.py` already runs the text onto the next page.
 A continuation prints no display title again and no new label until the cut's final block.
 The label primitive is `group_id="tail"`, which amendment 12 already excludes from the atom
 counter (`contracts/minutes.py:94-101`). The end panel and Reader seam are unchanged.
@@ -147,7 +147,7 @@ reasons do not change.
 Legality gains one absolute rule. A break after a paragraph is legal only when a **later
 `paragraph` block with words** remains. A positive sum over `PROSE_KINDS` is not enough: a
 tail of `paragraph → subhead → image` currently passes because the subhead carries words
-(`facts/breaks.py:110-118`, `facts/words.py:30`). `_next_printed` stays solely for scoring
+(`contracts/breaks.py::_next_printed`, `facts/words.py:30`). `_next_printed` stays solely for scoring
 the next word-bearing block; it no longer decides legality. A `paragraph → subhead → image`
 tail is therefore not a legal end. The `paragraph → image`, image-only, quote/list boundary,
 colon, dash and 60-word controls stay in the same matrix.
@@ -181,7 +181,7 @@ A 15-minute medium has 3,570 words and spends 15 of a 60-minute sitting and of t
 (`editor/constants.py:18`, `editor/desk_plan.py:92`); it is not bounded by six minutes. A
 medium that cannot be seated stays a row with `room.medium_no_sitting`, and the edition
 features fewer items. It is never cut. The 4–6 window prices long cuts only. With integral
-minutes there is no hole between 3 and 4 (`facts/words.py:50-54`). CI pairs a derived
+minutes there is no hole between 3 and 4 (`facts/words.py::stated_minutes`). CI pairs a derived
 15-minute case with a real 16-minute item, both recorded with provenance (§Verification map).
 
 ### 4. One style key, and no second-class form

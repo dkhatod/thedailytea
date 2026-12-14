@@ -50,6 +50,7 @@ from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
 from app.fetch import build_client
+from app.http_telemetry import enable_if_configured
 from app.log_redaction import redact
 from app.logging_utils import safe_exception
 from app.migrations import alembic_config
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_toucher = SessionToucher()
     app.state.background_tasks = set()
     install_error_handlers(app)
+    enable_if_configured(app, engine, settings)
     app.include_router(auth_router)
     app.include_router(account_router)
     app.include_router(appearance_prefs_router)

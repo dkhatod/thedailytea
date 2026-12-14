@@ -235,16 +235,25 @@ def test_quiet_section_does_not_spend_an_opening_page() -> None:
 # --- B/C. the ceiling -------------------------------------------------------
 
 
-def _full_paper(count: int = EDITION_PAGES_MAX + 16) -> list[Section]:
-    """A paper whose one block holds more stories than the ceiling allows."""
+def _full_paper(count: int = 40) -> list[Section]:
+    """A paper whose one block holds more stories than the ceiling allows.
+
+    Short stories in explicit, knob-independent numbers: callers pin the
+    ceiling to 2 via the `page_ceiling` fixture and pass a count that
+    overflows it, without page-long stories that would be cut at the
+    front page before ever reaching it. (The old `EDITION_PAGES_MAX * 4
+    + 16` default — 416 items at the current default — is gone: it sized
+    material to a Settings default that has already moved once, 24 -> 100.)
+    """
     items = tuple(_distinct() for _ in range(count))
     return [Section(key="wire", pages=None, blocks=(Block(key="all", items=items),))]
 
 
-def test_page_ceiling_fails_instead_of_returning_a_partial_paper() -> None:
+def test_page_ceiling_fails_instead_of_returning_a_partial_paper(page_ceiling) -> None:
+    page_ceiling(2)
     with pytest.raises(AppError) as error:
         place(
-            sections=_full_paper(),
+            sections=_full_paper(40),
             geometry=GEOM,
             type_spec=SPEC,
             spans=[[GEOM.columns]],
@@ -253,10 +262,11 @@ def test_page_ceiling_fails_instead_of_returning_a_partial_paper() -> None:
     assert error.value.code == "edition_page_limit"
 
 
-def test_the_ceiling_cuts_instead_of_stacking_placements() -> None:
+def test_the_ceiling_cuts_instead_of_stacking_placements(page_ceiling) -> None:
     """At the ceiling the next item is cut, never drawn over the last page."""
+    page_ceiling(2)
     plan = _place_once(
-        sections=_full_paper(),
+        sections=_full_paper(40),
         geometry=GEOM,
         type_spec=SPEC,
         spans=[[GEOM.columns]],
@@ -266,16 +276,17 @@ def test_the_ceiling_cuts_instead_of_stacking_placements() -> None:
         inside_rows=0,
     )
 
-    assert plan.page_count <= EDITION_PAGES_MAX
-    assert len(_pages(plan)) <= EDITION_PAGES_MAX
+    assert plan.page_count <= 2
+    assert len(_pages(plan)) <= 2
     stacked = {cell: n for cell, n in _cells(plan).items() if n > 1}
     assert not stacked, f"two placements share a cell: {stacked}"
 
 
-def test_an_overflowing_item_is_cut_moved_for_space() -> None:
+def test_an_overflowing_item_is_cut_moved_for_space(page_ceiling) -> None:
     """`cut_moved_for_space` is the overflow code, and it names the block."""
+    page_ceiling(2)
     plan = _place_once(
-        sections=_full_paper(),
+        sections=_full_paper(40),
         geometry=GEOM,
         type_spec=SPEC,
         spans=[[GEOM.columns]],

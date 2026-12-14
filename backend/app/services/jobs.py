@@ -30,6 +30,7 @@ from typing import TypedDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.job_keys import dedupe_key
 from app.services.job_lifecycle import JobState, active_state_literals, transition
 
 # A compose that holds the profile lock this long is stuck, not slow.
@@ -71,7 +72,7 @@ async def enqueue(
             "payload": json.dumps({"profile_id": str(profile_id), **(payload or {})}),
             "run_at": run_at,
             "u": user_id,
-            "key": f"{kind}:{profile_id}:{slot}",
+            "key": dedupe_key(kind, user_id, profile_id, slot),
         },
     )
     return int(row.scalar_one())

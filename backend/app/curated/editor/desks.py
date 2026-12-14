@@ -7,7 +7,7 @@ kind ladder and no document read at import: a second section is a style row.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Reason
@@ -15,6 +15,7 @@ from app.curated.contracts.desk_records import DeskRecord
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import FormPredicate, passes_predicate, resolve_fact
 from app.curated.contracts.style import Style
+from app.curated.editor.types import EditError
 
 #: The rung a claim predicate states, by the fact it reads (ADR-0100 §2). One table, so a row that
 #: adds a claim adds no code: the reason names the rule that fired, never the row that holds it.
@@ -205,3 +206,31 @@ def desk_for(
         params["stated"] = stated
     # The fallback states its own rung: it claims everything no other rule asked for.
     return fallback.id, Reason(kind="desk", code="desk.fallback", params=params)
+
+
+def desk_items(
+    pool: Iterable[ItemFacts],
+    *,
+    desk: str,
+    source_desks: Mapping[str, str | None],
+    cut_rule: CutRule | None,
+    style: Style | None,
+    rooms: Mapping[str, str],
+    hidden: Collection[str],
+    order: Mapping[str, int],
+) -> frozenset[str]:
+    """The pool items one desk owns, so the desk's fullest view can drop their history.
+
+    The desk of an item is `editor.desks.desk_for`'s answer — the one rule that claims an item
+    — so the preview and the paper never disagree about whose story it is. Without the style's
+    section records there is no claim to read, and an engine fault is the honest answer: a
+    fullest view that quietly printed today's paper would be worse than a refusal.
+    """
+    if style is None or cut_rule is None:
+        raise EditError("a desk's fullest view needs the style's section records")
+    return frozenset(
+        item.item_id
+        for item in pool
+        if desk_for(item, source_desks, cut_rule, style, rooms=rooms, hidden=hidden, order=order)[0]
+        == desk
+    )

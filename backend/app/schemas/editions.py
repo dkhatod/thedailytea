@@ -63,6 +63,9 @@ class EditionItemEntry(BaseModel):
     open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
+    # The frozen snapshot's stable source id (slice D/G2): identity for the
+    # Atlas comes from here, never from matching display names.
+    source_id: str | None = None
     summary: str | None = None
     body: list[dict[str, object]] | None = None
     author: str | None = None
@@ -194,6 +197,11 @@ class EditionDetailResponse(BaseModel):
     # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
     # states none, and then the reader counts them itself (`TASK-DK0351`).
     plan_index_rows: int | None = None
+    # The reader's clearing generations when this detail was read (slice D):
+    # act writes present them back, and a forget since then fences them out.
+    # `paper_generation` is scoped to this edition's paper.
+    read_generation: int = 0
+    paper_generation: int = 0
 
 
 class EditionPreviewResponse(EditionDetailResponse):
@@ -215,6 +223,10 @@ class EditionPreviewResponse(EditionDetailResponse):
     # how many stories the last page could not take.
     page_ceiling: int
     ceiling_cuts: int = 0
+    # A curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
+    # the plan *is* the page, so the preview draws it with no edition to ask. `None` for a
+    # legacy preview; the whole set of frames is refused as too big to carry inline.
+    page_plans: dict[str, object] | None = None
 
 
 class EditionCutEntry(BaseModel):

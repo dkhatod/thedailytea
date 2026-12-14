@@ -55,27 +55,27 @@ Three consequences hold everywhere below:
 
 | # | Stage | Entry point | It decides |
 |---|---|---|---|
-| 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py:1`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
-| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py:29`, `editor/plan.py:82`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py:595`) | The incumbent plan and every admissible form and lead of the day, as variants. |
-| 4 | Scale walk | `flow.book.compose` (`flow/book.py:71`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
-| 5 | Sections | `flow.sections.build` (`flow/sections.py:68`) | A section's heads, its stream of items, its notices and notes. |
-| 6 | Pour | `flow.pour.pour` (`flow/pour.py:636`) | Which column and page every part lands on; the page's slack. |
-| 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py:49`) | Which desks this day prints, in the reader's order, each printed once. |
-| 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py:113`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py:111`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
-| 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py:22`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
-| 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py:66`), `furniture.contents.contents_pages` (`flow/furniture/contents.py:89`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
-| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py:160`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
-| 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py:363`) | The "continued on page N" rows and the reads that carry over. |
-| 13 | Page end | `flow.page_end.mark_cut_stories` (`flow/page_end.py:57`), `flow.page_end.fill_last_page` (`flow/page_end.py:241`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
-| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py:105`), `furniture.more.more_pages` (`flow/furniture/more.py:76`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
-| 15 | Colophon | `flow.book._with_colophon` (`flow/book.py:264`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py:77`), `flow.page_names.align_folios` (`flow/page_names.py:100`), `flow.plan.page_plan` (`flow/plan.py:55`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
-| 17 | Critic | `critic.critique` (`critic/report.py:76`) | The structured findings and one badness number per page and per edition. |
+| 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
+| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
+| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py::make_plan_set`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
+| 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
+| 6 | Pour | `flow.pour.pour` (`flow/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
+| 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py::build_desks`) | Which desks this day prints, in the reader's order, each printed once. |
+| 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py::desk_forms`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py::chosen_compositions`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
+| 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py::stage_exhibits`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
+| 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py::cover_page`), `furniture.contents.contents_pages` (`flow/furniture/contents.py::contents_pages`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
+| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
+| 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
+| 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py::mark_cut_stories`), `flow.page_end.fill_last_page` (`flow/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
+| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
+| 15 | Colophon | `flow.book._with_colophon` (`flow/book.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
+| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
 One call site runs the whole chain for a paper: `CuratedComposeService.run`
-(`backend/app/services/curated_compose.py:417`) → `compose_plans` (`:283`) → `flow.book.compose`.
+(`backend/app/services/curated_compose.py::run`) → `compose_plans` (`curated_compose.py::compose_plans`) → `flow.book.compose`.
 
 ## 1. Facts
 
@@ -220,13 +220,22 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 
 `mark_cut_stories` runs after the pour, on the composed pages, so no later pass can lose a cut story's
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
-(`flow/page_end.py:57`).
+(`flow/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole below the mark, in the owner's order (`flow/page_end.py:241`):
-balance the read's last spread; close it (the mark, then the coda); the article's own picture when the
-page still keeps too much air; the "From More" band within the edition's ration; designed air, stated
-as the choice it is. Every offer or refusal leaves a `page_end.*` reason naming the fact that decided
-it.
+`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/page_end.py:216`):
+**a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/page_end_hole.py`
+owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
+a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
+flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
+its run), and it keeps at least the shape's `band_min_share` of its foot; its ink is measured including
+the closing rule it leaves. `run_ended` is that answer's complement of `continues`, one backward pass
+returning the nearest later page that carries each run on, so the predicate and the page number a
+reader is given cannot come from two walks of the paper (`make page-end` prints it per page).
+The order: balance the read's last spread; close it (the mark, then the
+coda); the article's own picture when the page still keeps too much air; the "From More" band within
+the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
+(`mark: none` on a page whose run ended without one). Every offer or refusal leaves a `page_end.*`
+reason naming the fact that decided it.
 
 ## 11. More and the close
 
@@ -238,7 +247,7 @@ source, grouped by desk in edition order. Nothing disappears without a reason: a
 `more_pages` draws that set. When the back page exists, the ending (the mark and the goodbye) travels
 to its last page (`furniture.more.move_close`, `:641`); otherwise `furniture.closing.close` closes the
 last body page. The colophon is appended once, after the arrangement search has chosen its paper
-(`flow/book.py:264`).
+(`flow/book.py::_with_colophon`).
 
 One row is one list line, so its title takes at most `more.row.title_max_lines` (4) lines. A title
 that needs more prints the most words that keep the cap, then an ellipsis, which the critic reports

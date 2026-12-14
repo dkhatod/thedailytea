@@ -1295,6 +1295,117 @@
         }
       }
     },
+    "/v1/profiles": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Post Paper",
+        "description": "Create another paper for this reader (slice D3; frontend wiring later).",
+        "operationId": "post_paper_v1_profiles_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "List User Papers",
+        "operationId": "list_user_papers_v1_profiles_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaperOut"
+                  },
+                  "title": "Response List User Papers V1 Profiles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/default": {
       "get": {
         "tags": [
@@ -2977,7 +3088,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EditionListResponse"
+                }
               }
             }
           },
@@ -7941,6 +8054,16 @@
               }
             ],
             "title": "Plan Index Rows"
+          },
+          "read_generation": {
+            "type": "integer",
+            "title": "Read Generation",
+            "default": 0
+          },
+          "paper_generation": {
+            "type": "integer",
+            "title": "Paper Generation",
+            "default": 0
           }
         },
         "type": "object",
@@ -8054,6 +8177,17 @@
               }
             ],
             "title": "Source"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
           },
           "summary": {
             "anyOf": [
@@ -8302,6 +8436,33 @@
         ],
         "title": "EditionItemEntry"
       },
+      "EditionListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "EditionListResponse"
+      },
       "EditionNote": {
         "properties": {
           "section_key": {
@@ -8483,6 +8644,16 @@
             ],
             "title": "Plan Index Rows"
           },
+          "read_generation": {
+            "type": "integer",
+            "title": "Read Generation",
+            "default": 0
+          },
+          "paper_generation": {
+            "type": "integer",
+            "title": "Paper Generation",
+            "default": 0
+          },
           "ms": {
             "type": "integer",
             "title": "Ms"
@@ -8507,6 +8678,18 @@
             "type": "integer",
             "title": "Ceiling Cuts",
             "default": 0
+          },
+          "page_plans": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Plans"
           }
         },
         "type": "object",
@@ -8615,6 +8798,55 @@
         ],
         "title": "EditionScore",
         "description": "The one ledger a composed frame carries: choice, prediction, measurement, reasons."
+      },
+      "EditionSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "cut_window_count": {
+            "type": "integer",
+            "title": "Cut Window Count"
+          },
+          "cut_seen_count": {
+            "type": "integer",
+            "title": "Cut Seen Count"
+          },
+          "cut_count": {
+            "type": "integer",
+            "title": "Cut Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "composed_at",
+          "status",
+          "item_count",
+          "cut_window_count",
+          "cut_seen_count",
+          "cut_count"
+        ],
+        "title": "EditionSummary"
       },
       "EffectCode": {
         "type": "string"
@@ -9490,6 +9722,18 @@
               }
             ],
             "title": "Note"
+          },
+          "edition_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Id"
           }
         },
         "type": "object",
@@ -10004,6 +10248,17 @@
               }
             ],
             "title": "Item Url"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
           }
         },
         "type": "object",
@@ -11376,6 +11631,34 @@
         ],
         "title": "PaletteCluster",
         "description": "One quantised colour of the whole frame, in OKLCH and as the printer's hex."
+      },
+      "PaperCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PaperCreate",
+        "description": "Create a paper: a name, and optionally an authored layout.\n\nWithout a layout the paper starts from the same preset as the default\npaper; its schedule always starts from the reader's default cadence\n(changeable afterwards in Paper Settings)."
       },
       "PaperOut": {
         "properties": {
@@ -13666,6 +13949,30 @@
             "type": "boolean",
             "title": "Dismissed",
             "default": false
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "paper_generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Generation"
           }
         },
         "type": "object",
@@ -13678,6 +13985,30 @@
             "type": "string",
             "format": "uuid",
             "title": "Item Id"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "paper_generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Generation"
           }
         },
         "type": "object",
@@ -13778,7 +14109,8 @@
               "faces",
               "mood",
               "body",
-              "accent"
+              "accent",
+              "material"
             ],
             "title": "Kind"
           },

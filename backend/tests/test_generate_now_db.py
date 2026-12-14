@@ -7,8 +7,9 @@ Postgres: the API (`POST /v1/sources/substack`, `POST .../editions`,
 and the fetch-layer guard. Only the network is faked (`FakeWeb`).
 
 `work_tick` had no test before this file, which is how a `json.loads()` on the
-already-decoded `jsonb` payload failed every job with `bad_payload`.
-
+already-decoded `jsonb` payload failed every job with `bad_payload`. A new paper
+composes on the curated engine (docs/decisions.md "one engine"), so a press keeps
+its promises: a refusal fails the job and writes no edition (ADR-0089 §2).
 Marked `slow`: needs `TEST_DATABASE_URL`.
 """
 
@@ -47,8 +48,7 @@ async def _generate(
     job_id = r.json()["job_id"]
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-    status = (await api.get(f"/v1/jobs/{job_id}")).json()
-    return status
+    return (await api.get(f"/v1/jobs/{job_id}")).json()
 
 
 async def _latest(api: httpx.AsyncClient, paper: str) -> tuple[dict, list[str]]:
@@ -73,43 +73,32 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
-    # The item count is items, not placements: a teaser and the full story it
-    # points at are one item printed twice.
     assert summary["item_count"] == 2
     assert sorted(set(titles)) == ["First post", "Second post"]
 
-    # A front-page teaser names the page where its story prints in full
-    # (docs/page-contract.md §3, ADR-0020).
+    # The press printed on the curated engine and the edition says which drew it
+    # (`composer_version`, ADR-0089 §4). Where a post stands is the page plan's now,
+    # covered by `test_curated_compose_db.py` and `test_curated_open_from_the_page.py`.
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
-    first = [item for item in edition["items"] if item["title"] == "First post"]
-    # The assertions below read the legacy composer's placement `display`:
-    # `unit`, `page` and `continues_on_page` (docs/page-contract.md §3, ADR-0020).
-    # A curated paper's rows carry no page and an empty display (ADR-0089 §5), so
-    # name that cause here instead of failing in an empty `next()` or a key read.
-    units = [(item.get("display") or {}).get("unit") for item in first]
-    assert "story" in units and {"brief", "rail"} & set(units), (
-        f"'First post' printed as {units}, with no front-page teaser: this test"
-        f" reads the legacy composer's placements, and this edition's"
-        f" composer_version is {edition.get('composer_version')!r}"
-    )
-    teaser = next(item for item in first if item["display"].get("unit") in ("brief", "rail"))
-    story = next(item for item in first if item["display"].get("unit") == "story")
-    assert story is not teaser
-    if story["page"] != teaser["page"]:
-        assert teaser["continues_on_page"] == story["page"]
+    assert edition["composer_version"].startswith("curated/"), edition["composer_version"]
 
     # The source is no longer "not fetched yet" on /home.
     sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert (sources[0]["health"], sources[0]["last_run_status"]) == ("ok", "ok")
 
 
-async def test_a_second_generate_shows_only_new_posts(
+async def test_a_second_generate_fetches_again_and_prints_the_new_post(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
+    """Every press fetches first, then prints the day (ADR-0009).
+
+    The legacy engine dropped every post the reader had seen (`cut_seen_count`); a
+    curated paper claims no seen item (ADR-0089 §5), so the press prints the pool.
+    """
     paper = await _setup(api, users)
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
     await _generate(api, database, web, paper, plugins=plugins)
@@ -122,27 +111,35 @@ async def test_a_second_generate_shows_only_new_posts(
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2
-    assert set(titles) == {"Third post"}
-    assert summary["cut_seen_count"] == 2
+    assert "Third post" in titles, f"the second press fetched nothing new: {titles}"
 
 
-async def test_a_failing_substack_still_yields_an_edition(
+async def test_a_failing_substack_fails_the_job_and_writes_no_edition(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    """Fail small: the fetch fails, the compose still runs and finishes."""
+    """Fail small: the fetch fails, the source states it, and the job says why.
+
+    The legacy engine printed an empty edition; a curated paper that cannot print
+    fails the job and writes nothing (ADR-0089 §2). The exact stage is the engine's
+    to say: `test_curated_compose_db.py` (test_an_empty_pool_fails...) pins it.
+    """
     paper = await _setup(api, users)
     web.bodies["demo.substack.com"] = None  # 500
 
     status = await _generate(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status["status"] == "failed"
+    assert status["error"] == "curated-failed"
+    reason = status["reason"]
+    assert (reason["kind"], reason["code"]) == ("composer", "curated-failed"), reason
+    assert set(reason["params"]) == {"stage", "error"}, "a reason is structured, never prose"
 
-    summary, titles = await _latest(api, paper)
-    assert summary["number"] == 1
-    assert titles == []
+    # The refusal is atomic: the paper is unchanged, not half printed.
+    assert (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"] == []
+    # The failure that started it is stated on the source, not lost with the job.
     sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert (sources[0]["last_run_status"], sources[0]["last_run_error"]) == (
         "failed",
@@ -154,20 +151,23 @@ async def test_without_plugins_the_worker_composes_from_the_pool(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    """`plugins=None` keeps the pre-refresh behaviour: compose only, no fetch.
+    """`plugins=None` composes only, no fetch (the pre-refresh behaviour).
 
-    Also the regression test for the payload bug: the job must succeed, not
-    fail `bad_payload`.
+    Also the regression test for the payload bug: the job must succeed, not fail
+    `bad_payload`.
     """
     paper = await _setup(api, users)
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    assert (await _generate(api, database, web, paper, plugins=plugins))["status"] == "succeeded"
 
+    # Only a fetch could put this post in the pool: the next press must not run one.
+    web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
     status = await _generate(api, database, web, paper, plugins=None)
     assert status == {"status": "succeeded", "error": None, "reason": None}
 
-    summary, _ = await _latest(api, paper)
-    assert summary["item_count"] == 0  # nothing was fetched
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
-    assert sources[0]["last_run_status"] is None
+    summary, titles = await _latest(api, paper)
+    assert summary["number"] == 2
+    assert titles == ["First post"], titles

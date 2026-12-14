@@ -24,6 +24,11 @@ class ItemSearchRequest(BaseModel):
         normalized = " ".join(value.split())
         if len(normalized.split()) > 12:
             raise ValueError("too many search terms")
+        # A NUL survives the squeeze and Postgres text parameters cannot
+        # carry one (the search would answer 500); no stored text can
+        # contain it either, so refusing it loses no match.
+        if "\x00" in normalized:
+            raise ValueError("query cannot contain a NUL byte")
         return normalized
 
 

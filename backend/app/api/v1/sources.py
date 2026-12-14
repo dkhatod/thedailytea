@@ -38,6 +38,7 @@ from app.api.v1.source_shapes import (
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
+    PaperCreate,
     PaperOut,
     SecretStatus,
     SectionCoverageOut,
@@ -61,7 +62,13 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import get_or_create_default, get_paper, list_paper_sources
+from app.services.papers import (
+    create_paper,
+    get_or_create_default,
+    get_paper,
+    list_paper_sources,
+    list_papers,
+)
 from app.services.recipes import install_recipe
 from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
@@ -134,9 +141,9 @@ async def _followed(
 ) -> AddSourceResponse:
     """Commit a follow, check it with a first fetch when asked, and answer.
 
-    A source that is already followed is left alone. One that was just added
-    must read once: if the first fetch fails it is removed and the request is
-    refused, so a link nothing can read is never kept (`verify_new_source`).
+    Only a new or restored account source needs a first fetch. Linking an
+    active source to another paper must not repeat this check: failure can
+    archive the source for every paper (`verify_new_source`).
 
     `allow_empty` is for a configured plugin source: its first fetch may
     legitimately hold nothing (an events listing on a quiet day), so "no items"
@@ -147,13 +154,14 @@ async def _followed(
     """
     await session.commit()
     checked = False
-    if verify and not result.already_following:
+    if verify and result.needs_first_fetch:
         checked = await verify_new_source(
             session,
             user_id=user.id,
             source_id=result.source_id,
             allow_empty=allow_empty,
             keep_when_down=keep_when_down,
+            expected_updated_at=result.source_updated_at,
         )
     return AddSourceResponse(
         source_id=result.source_id,
@@ -344,6 +352,34 @@ async def post_fetch_now(
 ) -> FetchNowResponse:
     result = await fetch_source_now(session, user_id=user.id, source_id=source_id)
     return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
+
+
+@router.post("/profiles", response_model=PaperOut, status_code=201)
+async def post_paper(
+    body: PaperCreate,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> PaperOut:
+    """Create another paper for this reader (slice D3; frontend wiring later)."""
+    profile = await create_paper(
+        session,
+        user_id=user.id,
+        name=body.name,
+        layout=body.layout,
+        max_papers=settings.max_profiles_per_user,
+    )
+    await session.commit()
+    return PaperOut(id=profile.id, name=profile.name)
+
+
+@router.get("/profiles", response_model=list[PaperOut])
+async def list_user_papers(
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PaperOut]:
+    papers = await list_papers(session, user_id=user.id)
+    return [PaperOut(id=p.id, name=p.name) for p in papers]
 
 
 @router.get("/profiles/default", response_model=PaperOut)

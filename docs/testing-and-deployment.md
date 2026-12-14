@@ -1,21 +1,40 @@
+---
+governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
+verified: 2026-12-14
+---
+
 # Testing, deployment, observability
 
 > Source of truth for: CI gates, test strategy, deployment, observability.
 
 ## 1. Testing
 
+- Test evidence without rerunning suites: [testing-visibility.md](testing-visibility.md) — query the lake (`observe report|digest|brief|affected|sql`) before paying for another run.
+
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
   a service container. Locally, use the compose Postgres with a separate test
   database, or testcontainers.
+- **A test body has to be able to fail.** `backend/tests/assertions.py` names
+  the forms that count — an `assert` statement, `pytest.raises`, `pytest.warns`,
+  `pytest.fail`, a call to an `assert_*` helper — and holds the frozen census of
+  the bodies that name none (49 of 4 947 on 13 Dec, every one a validator call
+  whose raise is the assertion). A new body that names no form fails its own
+  run; a `conftest.py` below `backend/tests/conftest.py` that redefines one of
+  its fixtures and an explicit `xfail(strict=False)` fail the gate, in
+  `backend/tests/test_the_suite_can_fail.py`.
 - **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
   Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
   **Docker build-and-boot check**. The build check builds the images, starts the
   stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
-  (change boundary checks) and `harness scrub` (personal-identifier scan) in
-  `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
+  (change boundary checks), `harness scrub` (personal-identifier scan) and
+  `scripts/check_doc_citations.py` (a doc's code pointer names code that is
+  there) in `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
-  full history, complementing `scrub`).
+  full history, complementing `scrub`). Nightly only, never on a push: `deptry`
+  (declared dependencies vs the imports `backend/app` and `plugins/` make) and
+  the two instrument alarms, `make sabotage` (every guard still fails when its
+  own subject breaks) and bare `make flake-test` (the flake hunt still measures).
 - **The static five, with the exact commands.** Each line below is copy-pasteable: they are
   the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
   `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes
@@ -36,6 +55,17 @@
   per-test alarm took (`conftest.py`'s 300 s limit on a machine another lane was rendering on) is
   reported in its own `timeout.under_load` column, never as a failed test: no commit fixes a busy
   machine, so it is unmeasured and the run exits nonzero until the named file is re-run alone.
+- **One worktree per writer lane, made with `git coworktree add`.** It takes the same options as
+  `git worktree add`, shares APFS blocks, and places the ignored files `.worktreeinclude` lists
+  (`.env`, `frontend/node_modules/`, `harness-local/`). Measured on 13 Dec: spawn 1.5 s, `uv sync`
+  0.8 s, first focused test 3.8 s — about six seconds for a tree no other lane can corrupt with a
+  half-restored edit, a `ruff --fix`, or an applied mutation. A read-only analysis lane may stay in
+  the shared checkout; a lane that edits files on purpose may not. `git coworktree --help` prints
+  "No manual entry for git-coworktree" because version 0.1.0 ships no man page: the subcommand
+  works, so do not fall back to `git worktree add` and lose the sharing. Run `uv sync` in the
+  worktree before the first test: `uv run` there builds its own `.venv`, while the main
+  checkout's editable install points at the main tree — a worktree that borrows it silently
+  derives 0 routes from `load_app()` and fails four route tests that are not broken.
 - **Where the full Playwright suite runs.** Run `make verify-full` on the final
   combined revision before integration. On CI, pushes and PRs run
   only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
