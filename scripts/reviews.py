@@ -117,7 +117,8 @@ class Ledger:
     counts: dict[str, int] = field(default_factory=dict)
 
     def counted(self) -> list[dict[str, Any]]:
-        """The rows a coverage total may use: a backfilled or author row is a record, not a claim."""
+        """The rows a coverage total may use: a backfilled or author row is a record, not a
+        claim."""
         return [row for row in self.rows if not _quarantined(row)]
 
     def line(self) -> str:
@@ -137,8 +138,8 @@ class Ledger:
         for row in self.rows:
             mark = " (backfilled)" if row.get("backfilled") else ""
             lines.append(
-                f"  {str(row.get('id')):<34}{str(row.get('verdict')):<34}"
-                f"{str(row.get('expires')):<12}"
+                f"  {row.get('id')!s:<34}{row.get('verdict')!s:<34}"
+                f"{row.get('expires')!s:<12}"
                 f"{len(_findings(row)):<10}"
                 f"{row.get('subject')} @ {str(row.get('subject_sha'))[:9]}{mark}"
             )
@@ -193,10 +194,10 @@ def _date(value: object) -> dt.date | None:
 
 
 def _git(root: Path, *args: str) -> tuple[int, str]:
-    """`git` in `root`, with its exit code and its first stderr/stdout line — never a traceback."""
+    """`git` in `root`: its exit code and its first stderr/stdout line, never a traceback."""
     try:
-        done = subprocess.run(  # noqa: S603 - a fixed argv, no shell, paths we own
-            ("git", *args),
+        done = subprocess.run(  # noqa: S603 - a fixed argv, no shell
+            ("git", *args),  # noqa: S607 - git on PATH
             cwd=root,
             capture_output=True,
             text=True,
@@ -210,7 +211,7 @@ def _git(root: Path, *args: str) -> tuple[int, str]:
 
 
 def exists(root: Path, sha: str) -> bool:
-    """Whether `sha` is a commit in this repository: the one fact that makes a review reproducible."""
+    """Whether `sha` is a commit here: the one fact that makes a review reproducible."""
     code, _ = _git(root, "cat-file", "-e", f"{sha}^{{commit}}")
     return code == 0
 
@@ -317,7 +318,7 @@ def check(
 
 
 def due(rows: Sequence[dict[str, Any]], *, root: Path, today: dt.date) -> list[str]:
-    """Rows past their expiry, close to it, or of a subject that has moved. Exit 1 only on expired."""
+    """Rows past their expiry, close to it, or of a moved subject. Exit 1 only on expired."""
     out: list[str] = []
     for row in rows:
         rid = str(row.get("id") or row.get("_line"))
@@ -349,7 +350,9 @@ def crit_row(page: Path, *, root: Path, today: dt.date, reviewer: str) -> dict[s
     """
     code, head = _git(root, "rev-parse", "--short=9", "HEAD")
     sha = head if code == 0 and head else ""
-    rel = page.resolve().relative_to(root.resolve()).as_posix() if _inside(page, root) else str(page)
+    rel = (
+        page.resolve().relative_to(root.resolve()).as_posix() if _inside(page, root) else str(page)
+    )
     return {
         "id": f"{today.isoformat()}-crit-{_slug(page)}",
         "subject": rel,
@@ -360,7 +363,7 @@ def crit_row(page: Path, *, root: Path, today: dt.date, reviewer: str) -> dict[s
         "findings": [],
         "verdict": "not yet worth reading",
         "tested": [rel],
-        "answers": {question: None for question in CRIT_QUESTIONS},
+        "answers": dict.fromkeys(CRIT_QUESTIONS),
         "at": f"{dt.datetime.now(dt.UTC).strftime('%Y-%m-%dT%H:%M')}Z",
         "expires": (today + dt.timedelta(days=EXPIRING_SOON)).isoformat(),
         "backfilled": False,
@@ -408,11 +411,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("page", nargs="?", type=Path, default=None, help="the page `crit` reads")
     parser.add_argument("--due", action="store_true", help="stale or expiring rows; 1 if expired")
-    parser.add_argument("--check", action="store_true", help="1 on a broken row, a missing sha or "
-                        "an untracked finding")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="1 on a broken row, a missing sha or an untracked finding",
+    )
     parser.add_argument("--json", action="store_true", help="the same facts as data")
     parser.add_argument("--ledger", type=Path, default=None, help=f"the record (default {LEDGER})")
-    parser.add_argument("--reds", type=Path, default=None, help=f"the discharged work (default {REDS})")
+    parser.add_argument(
+        "--reds", type=Path, default=None, help=f"the discharged work (default {REDS})"
+    )
     parser.add_argument("--root", type=Path, default=None, help="the repository to ask about shas")
     parser.add_argument("--reviewer", default="", help="who signs a `crit` row")
     parser.add_argument(
@@ -441,16 +449,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check:
         ledger = check(rows, root=root, tracked=_tracked(reds), today=today)
         if args.json:
-            print(json.dumps(
-                {
-                    "rows": ledger.counts["rows"],
-                    "findings": ledger.counts["findings"],
-                    "problems": [str(one) for one in ledger.problems],
-                    "expired": ledger.expired,
-                    "code": 1 if (ledger.problems or ledger.expired) else 0,
-                },
-                indent=2,
-            ))
+            print(
+                json.dumps(
+                    {
+                        "rows": ledger.counts["rows"],
+                        "findings": ledger.counts["findings"],
+                        "problems": [str(one) for one in ledger.problems],
+                        "expired": ledger.expired,
+                        "code": 1 if (ledger.problems or ledger.expired) else 0,
+                    },
+                    indent=2,
+                )
+            )
         else:
             print(ledger.line())
             print(ledger.text())
@@ -460,10 +470,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         ledger = check(rows, root=root, tracked=_tracked(reds), today=today)
         ledger.due = due(rows, root=root, today=today)
         if args.json:
-            print(json.dumps(
-                {"due": ledger.due, "expired": ledger.expired, "code": 1 if ledger.expired else 0},
-                indent=2,
-            ))
+            print(
+                json.dumps(
+                    {
+                        "due": ledger.due,
+                        "expired": ledger.expired,
+                        "code": 1 if ledger.expired else 0,
+                    },
+                    indent=2,
+                )
+            )
         else:
             print(ledger.line())
             print(ledger.text())
@@ -472,21 +488,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     ledger = Ledger(rows=rows)
     ledger.counts = {"rows": len(rows)}
     if args.json:
-        print(json.dumps(
-            [
-                {
-                    "id": row.get("id"),
-                    "subject": row.get("subject"),
-                    "subject_sha": row.get("subject_sha"),
-                    "verdict": row.get("verdict"),
-                    "expires": row.get("expires"),
-                    "findings": len(_findings(row)),
-                    "backfilled": bool(row.get("backfilled")),
-                }
-                for row in rows
-            ],
-            indent=2,
-        ))
+        print(
+            json.dumps(
+                [
+                    {
+                        "id": row.get("id"),
+                        "subject": row.get("subject"),
+                        "subject_sha": row.get("subject_sha"),
+                        "verdict": row.get("verdict"),
+                        "expires": row.get("expires"),
+                        "findings": len(_findings(row)),
+                        "backfilled": bool(row.get("backfilled")),
+                    }
+                    for row in rows
+                ],
+                indent=2,
+            )
+        )
         return 0
     print(ledger.line())
     print(ledger.text())
@@ -499,7 +517,7 @@ def _crit(
     """`make crit PAGE=<path>`: print the five questions, and record that somebody looked."""
     if args.page is None:
         print(
-            f"usage: make crit PAGE=<path> — one of {list(PAGE_SUFFIXES)}, a page a reader can see",
+            f"usage: make crit PAGE=<path> — a rendered page, one of {list(PAGE_SUFFIXES)}",
             file=sys.stderr,
         )
         return 2
@@ -529,8 +547,10 @@ def _crit(
         with ledger_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"reviews: recorded {row['id']} in {ledger_path.name} ({row['subject']})")
-    print(f"\nCritique — {row['subject']} @ {str(row['subject_sha'])[:9]}, at 100%, beside a "
-          "world-class reference. Look, then answer in the row's `answers`:")
+    print(
+        f"\nCritique — {row['subject']} @ {str(row['subject_sha'])[:9]}, at 100%, beside a "
+        "world-class reference. Look, then answer in the row's `answers`:"
+    )
     for number, question in enumerate(CRIT_QUESTIONS, start=1):
         print(f"  {number}. {question}")
     print(

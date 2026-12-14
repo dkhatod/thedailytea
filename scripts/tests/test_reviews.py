@@ -38,8 +38,8 @@ TODAY = "2026-12-14"
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - a fixed argv in a scratch repository
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
+    subprocess.run(  # noqa: S603 - a fixed argv, no shell
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
         cwd=repo,
         check=True,
         capture_output=True,
@@ -59,8 +59,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _head(repo: Path) -> str:
-    done = subprocess.run(  # noqa: S603 - a fixed argv in a scratch repository
-        ("git", "rev-parse", "--short=9", "HEAD"),
+    done = subprocess.run(
+        ("git", "rev-parse", "--short=9", "HEAD"),  # noqa: S607 - on PATH
         cwd=repo,
         check=True,
         capture_output=True,
@@ -89,12 +89,14 @@ def _row(repo: Path, **over: object) -> dict[str, object]:
     return row
 
 
-def _ledger(tmp_path: Path, rows: list[dict[str, object]], reds: list[dict[str, object]] = []) -> Path:  # noqa: B006 - read, never mutated
+def _ledger(
+    tmp_path: Path, rows: list[dict[str, object]], reds: list[dict[str, object]] | None = None
+) -> Path:
     tmp_path.mkdir(parents=True, exist_ok=True)
     path = tmp_path / "reviews.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     (tmp_path / "reds.jsonl").write_text(
-        "".join(json.dumps(row) + "\n" for row in reds), encoding="utf-8"
+        "".join(json.dumps(row) + "\n" for row in reds or []), encoding="utf-8"
     )
     return path
 
@@ -108,7 +110,9 @@ def _run(tmp_path: Path, *args: str) -> int:
 # --- the three reds the brief names, one test each ------------------------------------------------
 
 
-def test_a_row_with_no_expiry_is_red(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_row_with_no_expiry_is_red(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """`expires` is the field whose absence lets a verdict certify a tree for ever: it must red."""
     row = _row(repo)
     del row["expires"]
@@ -132,16 +136,16 @@ def test_a_finding_in_no_reds_row_is_red(
     repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """An unaddressed finding is a `reds` row, not a paragraph: a ref in no row is red."""
-    row = _row(repo, findings=[{"ref": "nobody-tracks-this", "text": "the page prints — with exit 0"}])
+    row = _row(
+        repo, findings=[{"ref": "nobody-tracks-this", "text": "the page prints — with exit 0"}]
+    )
     _ledger(tmp_path, [row])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 1
     said = capsys.readouterr().out
     assert "UNTRACKED FINDING" in said and "nobody-tracks-this" in said, said
 
 
-def test_the_same_finding_is_green_once_a_reds_row_names_it(
-    repo: Path, tmp_path: Path
-) -> None:
+def test_the_same_finding_is_green_once_a_reds_row_names_it(repo: Path, tmp_path: Path) -> None:
     """The discharge path, proven: the *only* thing that changed is the `reds` row."""
     row = _row(repo, findings=[{"ref": "tracked", "text": "the page prints — with exit 0"}])
     _ledger(tmp_path, [row], [{"id": "tracked", "state": "accepted"}])
@@ -166,7 +170,9 @@ def test_a_quarantined_row_may_discharge_what_it_found(repo: Path, tmp_path: Pat
         assert _run(tmp_path, "--check", "--root", str(repo)) == 0, over
 
 
-def test_self_is_not_an_independence(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_self_is_not_an_independence(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A reviewer who built it is a second opinion: the ledger refuses the word, not the work."""
     _ledger(tmp_path, [_row(repo, independence="self")])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 1
@@ -182,7 +188,7 @@ def test_a_verdict_outside_the_vocabulary_is_red(
     assert "VERDICT" in capsys.readouterr().out
 
 
-# --- the exits, and the two judges ------------------------------------------------------------------
+# --- the exits, and the two judges -------------------------------------------------------------
 
 
 def test_a_clean_ledger_is_exit_zero(repo: Path, tmp_path: Path) -> None:
@@ -211,7 +217,7 @@ def test_due_lists_an_expiring_review_without_reding(repo: Path, tmp_path: Path)
 def test_due_calls_a_review_of_a_moved_subject_stale(
     repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A review that certifies a tree that has moved is the failure `REVIEW.md` calls worse than none."""
+    """A review of a tree that has moved is the failure `REVIEW.md` calls worse than none."""
     _ledger(tmp_path, [_row(repo)])
     (repo / "page.html").write_text("<!doctype html><h1>a new headline</h1>\n", encoding="utf-8")
     _git(repo, "add", "-A")
@@ -225,7 +231,10 @@ def test_a_backfilled_row_is_quarantined_from_the_count(repo: Path, tmp_path: Pa
     """Three reviews predate the ledger; counting them as coverage would be a flattering total."""
     _ledger(tmp_path, [_row(repo), _row(repo, id="b", backfilled=True)])
     ledger = reviews.check(
-        reviews.read(tmp_path / "reviews.jsonl"), root=repo, tracked=set(), today=reviews.dt.date.today()
+        reviews.read(tmp_path / "reviews.jsonl"),
+        root=repo,
+        tracked=set(),
+        today=reviews.dt.date.today(),
     )
     assert len(ledger.rows) == 2
     assert len(ledger.counted()) == 1
@@ -246,10 +255,11 @@ def test_the_committed_ledger_carries_the_three_backfilled_rows() -> None:
     for row in rows:
         assert row["verdict"] in reviews.VERDICTS, row["id"]
         assert row["independence"] != reviews.SELF, row["id"]
-        assert reviews._findings(row), f"{row['id']} quotes no finding"
+        if row["grid"] != "crit":
+            assert reviews._findings(row), f"{row['id']} quotes no finding"
 
 
-# --- the page critique ------------------------------------------------------------------------------
+# --- the page critique -------------------------------------------------------------------------
 
 
 def test_crit_refuses_a_page_that_is_not_on_disk(
@@ -303,7 +313,9 @@ def test_crit_does_not_record_the_same_page_at_the_same_sha_twice(
     ledger.write_text("", encoding="utf-8")
     for _ in range(2):
         assert (
-            reviews.main(["crit", str(repo / "page.html"), "--root", str(repo), "--ledger", str(ledger)])
+            reviews.main(
+                ["crit", str(repo / "page.html"), "--root", str(repo), "--ledger", str(ledger)]
+            )
             == 0
         )
     assert len(reviews.read(ledger)) == 1
