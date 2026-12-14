@@ -11,6 +11,7 @@ collide with either.
 import os
 import signal
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -68,3 +69,38 @@ def _deterministic_git_identity(tmp_path_factory: pytest.TempPathFactory):
     patcher.setenv("GIT_CONFIG_SYSTEM", str(system))
     yield
     patcher.undo()
+
+
+# --- a test body has to be able to fail --------------------------------------
+
+#: The suite whose bodies a census in `backend/tests/assertions.py` accounts for.
+BACKEND_TESTS = (Path(__file__).parent / "backend" / "tests").resolve()
+
+
+def pytest_runtest_call(item: pytest.Item) -> None:
+    """Fail a test whose body names no assertion form, before it runs.
+
+    A body that cannot fail passes whatever the product does. The rule, the
+    forms that count and the honest exceptions are in `backend/tests/assertions`,
+    as is the frozen census that excuses today's bodies: this fails a *new* one,
+    and `backend/tests/test_the_suite_can_fail.py` keeps the census honest.
+    Imported in the hook, not at the top, because the `tests` package joins
+    `sys.path` only when `backend/tests/conftest.py` is collected — and imported
+    *after* the path check, because under `harness/tests` the name `tests` is a
+    different package.
+    """
+    if not isinstance(item, pytest.Function):
+        return
+    path = Path(str(item.path)).resolve()
+    if not path.is_relative_to(BACKEND_TESTS):
+        return
+    # Only past this line: under `harness/tests` the name `tests` is *that* package,
+    # which has no `assertions` module, so importing first failed every harness test.
+    from tests.assertions import KNOWN_UNASSERTED, unasserted_reason_in
+
+    name = item.function.__name__
+    if f"{path.relative_to(BACKEND_TESTS)}::{name}" in KNOWN_UNASSERTED:
+        return
+    reason = unasserted_reason_in(path, name)
+    if reason is not None:
+        pytest.fail(reason, pytrace=False)

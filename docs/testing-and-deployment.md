@@ -10,6 +10,14 @@
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
   a service container. Locally, use the compose Postgres with a separate test
   database, or testcontainers.
+- **A test body has to be able to fail.** `backend/tests/assertions.py` names
+  the forms that count — an `assert` statement, `pytest.raises`, `pytest.warns`,
+  `pytest.fail`, a call to an `assert_*` helper — and holds the frozen census of
+  the bodies that name none (49 of 4 947 on 13 Dec, every one a validator call
+  whose raise is the assertion). A new body that names no form fails its own
+  run; a `conftest.py` below `backend/tests/conftest.py` that redefines one of
+  its fixtures and an explicit `xfail(strict=False)` fail the gate, in
+  `backend/tests/test_the_suite_can_fail.py`.
 - **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
   Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
   **Docker build-and-boot check**. The build check builds the images, starts the

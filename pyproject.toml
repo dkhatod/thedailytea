@@ -109,6 +109,10 @@ markers = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# A non-strict `xfail` that starts passing is invisible: remove the marker, or
+# nothing says so. An explicit `strict=False` beats this default, so
+# `test_the_suite_can_fail.py` also rejects that marker in source.
+xfail_strict = true
 # importlib import mode: `backend/tests` and `harness/tests` are both `tests`
 # packages, so the default prepend mode collides on the package name.
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"

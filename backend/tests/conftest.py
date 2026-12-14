@@ -13,8 +13,8 @@ on it), `tests.fixtures_app` (the app under test and its doubles) and
 `tests.fixtures_isolation` (a test's own environment, including `page_ceiling`)
 — and pytest discovers them from *this* module's namespace, so a new fixture
 belongs in one of those modules and its name in the import list below.
-`tests/test_test_architecture.py` fails on a copy of one of these fixtures in a
-test module, or on a second hand-rolled app mount.
+`tests/test_test_architecture.py` and `test_the_suite_can_fail.py` fail on a copy
+of one of these in a test module or a nested `conftest.py`.
 """
 
 from __future__ import annotations
