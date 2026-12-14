@@ -525,6 +525,21 @@ REPORT_LEGEND ?= 0 every fact measured; 1 --check found drift; 2 a fact this pag
 report:
 	uv run python scripts/report.py $(ARGS); rc=$$?; echo "report: exit $$rc — $(REPORT_LEGEND)" >&2; exit $$rc
 
+# --- The reds ledger: fixed, or accepted with a reason and an expiry (scripts/reds.py) ---
+# `12 · REDS` on the page is the count; this is the table a reader checks it against. A red the
+# base carries is green-base debt: `fixed`, or `accepted` with a reason, an owner and an expiry in
+# `evidence/reds.jsonl`. "Pre-existing" is not a status -- three lanes in one night each spent a
+# turn proving a red was not theirs, and each was right and each still stood on a broken floor.
+# The run is the two suites that report reds (about 140 s), then the ledger; `--from <junit.xml>`
+# reuses a report instead of running, which is what a lane with no CPU to spare should use.
+#   make reds                       # run the suites, then read the ledger
+#   make reds ARGS=--json           # counts per ISO week, for a trend line
+#   make reds ARGS="--from /tmp/junit.xml"
+REDS_LEGEND ?= 0 nothing open and every acceptance valid; 1 an untracked, open, expired or regressed red; 2 it could not vouch for itself (dirty tree, no report)
+.PHONY: reds
+reds:
+	uv run python scripts/reds.py $(ARGS); rc=$$?; echo "reds: exit $$rc — $(REDS_LEGEND)" >&2; exit $$rc
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or

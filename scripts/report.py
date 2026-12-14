@@ -161,7 +161,7 @@ class Page:
         return (
             "Reproduce: `make report` (fast facts live) · `make report ARGS=--capture` "
             "(re-take the slow artefacts) · `make report ARGS=--check` (fail if this page has "
-            f"drifted). {said}"
+            f"drifted). {said} Reds are `make reds`: fixed, or accepted with a reason and an expiry."
         )
 
 

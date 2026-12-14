@@ -275,6 +275,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="reds",
+        does=(
+            "runs the two suites that can report reds, then reads `evidence/reds.jsonl`: one row "
+            "per red, `fixed` or `accepted` with a reason, an owner and an expiry"
+        ),
+        because=(
+            "it guards a record, not the tree: exit 1 says a red is untracked, open, expired or "
+            "marked fixed while still failing, and exit 2 says it could not vouch for itself (a "
+            "dirty tree, or a run that wrote no report). A landing is refused on a non-zero exit, "
+            "which is the manager's rule (MANAGER.md), not this target's"
+        ),
+    ),
+    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
