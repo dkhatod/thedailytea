@@ -526,7 +526,8 @@ masthead and the lead block, everything under it glued at the style's spacing, t
 furniture on the foot. It prints a standfirst: the lead's stated deck, else its own whole
 paragraphs and then whole sentences of the one that would not fit, as many as the room holds —
 ADR-0121's negotiation, not a character budget. It states
-`layout.cover.type_led {family, step, bands, deck}` so the colophon names the design it printed.
+`layout.cover.type_led {family, step, bands, band_px, deck}` so the colophon names the design it
+printed.
 *Check:* `backend/tests/test_curated_cover_hierarchy.py` — the pictured and the text-led front set
 the same lead at the same step, a text front leaves exactly one band, and page one prints something
 under the headline. Amendment: [ADR-0115 amendment 01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md).

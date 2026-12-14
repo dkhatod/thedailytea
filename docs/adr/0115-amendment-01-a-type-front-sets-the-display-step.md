@@ -8,7 +8,8 @@
   cover prints that hierarchy, not an inventory".
 - **Related:** ADR-0121 (the page negotiates with its material), ADR-0107 (one token sheet),
   `contracts/type_spec.py` (`sizes`, `lines`), `flow/furniture/cover.py`,
-  `flow/furniture/cover_air.py`, `flow/furniture/cover_opening.py`,
+  `flow/furniture/cover_step.py`, `flow/furniture/cover_air.py`,
+  `flow/furniture/cover_opening.py`,
   `styles/magazine/covers.json`, `styles/magazine/tokens.json`.
 
 ## The problem
@@ -54,15 +55,16 @@ single hard-coded step (`cover-title` 40 px, `cover-quiet-phone` 30 px). Two thi
    story and lets the air be squeezed (`one_band` reduces the step and the band as the spare allows).
    Measured on `fullstory-2026-11-16`: the strict reservation wanted 1059 px in a 1010 px room and
    refused the lead its own first paragraph; with the air yielding, the opening prints.
-5. **The front states its design.** `layout.cover.type_led {family, step, bands, deck}` on the plan's
-   findings, with `step` and `bands` **measured on what the page printed** rather than asserted.
+5. **The front states its design.** `layout.cover.type_led
+   {family, step, bands, band_px, deck}` on the plan's findings, with `step` and `band_px`
+   **measured on what the page printed** rather than asserted.
 
 ## Consequences
 
 - **Positive.** The same words are set at the same size whether or not a photograph arrived, so the
   paper's hierarchy stops being a function of the picture cache. `2026-12-01` page one becomes: a
-  64 px lead (the pictured front's own step), one 93 px band under the masthead, the lead's `TL;DR:`
-  and two further paragraphs as a 14-line standfirst, and the same three "Also today" rows. Zero
+  64 px lead (the pictured front's own step), one 53 px band under the masthead, the lead's `TL;DR:`
+  and two further paragraphs as a 6-line standfirst, and the same three "Also today" rows. Zero
   slack, `finding` unchanged.
 - **Positive.** The step now steps *down* instead of the block demoting: a seven-line
   `fullstory-2026-11-16` title keeps the largest size that fits three lines (46 or 40) instead of
@@ -70,7 +72,8 @@ single hard-coded step (`cover-title` 40 px, `cover-quiet-phone` 30 px). Two thi
   is proposed for deletion here (§"What this amendment does not do").
 - **Negative.** A page with more room than story now has one *deep* band rather than many shallow
   ones, and a band deeper than the style's own deepest step (48 px) is not stated as anything yet.
-  Measured on `2026-12-01` the band is 93 px on a4 and 147 px on the phone; both pages are full.
+  Measured on `2026-12-01` the band is 53 px on a4 and 3 px on the phone, where the story is asked
+  for first and the air yields; both pages are full.
 - **Neutral.** No contract's shape changes: `CoverFamily`, `CoverStyle` and `TypeSpec` are untouched,
   so the plan's `schema_version` does not rise and a stored plan validates and draws as it did. The
   pictured cover is byte-identical (plan for plan, part for part —
