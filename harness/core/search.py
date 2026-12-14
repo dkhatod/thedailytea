@@ -11,7 +11,8 @@ One resolver, three branches, in the order that costs least and lies least:
 
 1. **rg** — only if `shutil.which("rg")` resolves *here*, in this process's PATH, not in the shell
    that typed the command. Exit 1 is a real zero. **Exit 2 is not**: rg could not read what it was
-   given, so the chain falls through rather than reporting `0` (this is why `--no-messages` is gone).
+   given, so the chain falls through rather than reporting `0` (the old call checked
+   `returncode == 0` and so read that failure as "no hits": a false zero).
 2. **git grep** — tracked content plus `--untracked`, so a file this lane wrote five minutes ago is
    searched too, and only inside a work tree it can actually see; anything else falls through.
 3. **python** — a bounded walk (`MAX_FILES`, `MAX_BYTES`) that reads bytes, for a sandbox, a tarball
@@ -80,7 +81,7 @@ def preferred(which: Callable[[str], str | None] | None = None) -> str:
     """The branch that will run first, named the way a page prints it (`banner`).
 
     `which` is read at call time, not bound at import: a caller (or a test) that changes what this
-    process can find must change the answer, and a default argument would freeze the import-time PATH.
+    process can find must change the answer; a default argument would freeze the import-time PATH.
     """
     find = which or shutil.which
     if find("rg"):
@@ -155,7 +156,7 @@ def _python(needle: str, paths: Sequence[Path], root: Path) -> Answer | None:
             seen += 1
             if seen > MAX_FILES:
                 raise Unreadable(
-                    f"the walk hit its bound of {MAX_FILES} files before finishing {candidate}, "
+                    f"the walk hit its bound of {MAX_FILES} file(s) before finishing {candidate}, "
                     "so a zero would cover only part of it",
                 )
             try:
@@ -234,7 +235,7 @@ def locate(
     if not usable:
         # An empty search set is a *complete* search of nothing: every place an invoker could live
         # is absent, so "nobody invokes this" is measured rather than refused. The refusal below is
-        # for a tree that exists and could not be read, which is the case that produces a false zero.
+        # for a tree that exists and could not be read: the case that produces a false zero.
         return Answer(None, tool or preferred())
     order = CHAIN
     if tool == "python":

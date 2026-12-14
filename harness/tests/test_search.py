@@ -26,7 +26,7 @@ import pytest
 
 from harness.core import search  # pyrefly: ignore[missing-import]
 
-TOKEN = "THE_TOKEN_UNDER_TEST"
+NEEDLE = "THE_NEEDLE_UNDER_TEST"
 
 
 def _no_binaries(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -99,8 +99,8 @@ def test_the_banner_for_a_real_tool_names_it_plainly() -> None:
 
 @pytest.mark.skipif(not search.shutil.which("rg"), reason="no ripgrep on this machine")
 def test_rg_finds_the_token_and_a_zero_from_it_is_measured(tmp_path: Path) -> None:
-    (tmp_path / "Makefile").write_text(f"{TOKEN}:\n", encoding="utf-8")
-    found = search.locate(TOKEN, [tmp_path / "Makefile"], root=tmp_path, tool="rg")
+    (tmp_path / "Makefile").write_text(f"{NEEDLE}:\n", encoding="utf-8")
+    found = search.locate(NEEDLE, [tmp_path / "Makefile"], root=tmp_path, tool="rg")
     assert found.tool == "rg" and found.path == tmp_path / "Makefile" and found.measured
     zero = search.locate("NOWHERE", [tmp_path / "Makefile"], root=tmp_path, tool="rg")
     assert zero.path is None and zero.measured
@@ -110,15 +110,15 @@ def test_rg_finds_the_token_and_a_zero_from_it_is_measured(tmp_path: Path) -> No
 
 
 def test_git_grep_finds_a_tracked_file(tmp_path: Path) -> None:
-    root = _repo(tmp_path / "wt", tracked=f"{TOKEN}:\n")
-    answer = search._git_grep(TOKEN, [root / "Makefile"], root)
+    root = _repo(tmp_path / "wt", tracked=f"{NEEDLE}:\n")
+    answer = search._git_grep(NEEDLE, [root / "Makefile"], root)
     assert answer is not None and answer.path == root / "Makefile" and answer.measured
 
 
 def test_git_grep_searches_a_file_this_lane_just_wrote(tmp_path: Path) -> None:
     """A lane's new file is untracked for a while: `--untracked` is why its own token is found."""
-    root = _repo(tmp_path / "wt", tracked="other:\n", untracked=f"[gate]\ntoken = '{TOKEN}'\n")
-    answer = search._git_grep(TOKEN, [root / "harness" / "harness.toml"], root)
+    root = _repo(tmp_path / "wt", tracked="other:\n", untracked=f"[gate]\ntoken = '{NEEDLE}'\n")
+    answer = search._git_grep(NEEDLE, [root / "harness" / "harness.toml"], root)
     assert answer is not None and answer.path == root / "harness" / "harness.toml", answer
 
 
@@ -126,8 +126,8 @@ def test_git_grep_declines_a_path_git_cannot_see(tmp_path: Path) -> None:
     root = _repo(tmp_path / "wt", tracked="x:\n")
     outside = tmp_path / "elsewhere"
     outside.mkdir()
-    (outside / "Makefile").write_text(f"{TOKEN}:\n", encoding="utf-8")
-    assert search._git_grep(TOKEN, [outside / "Makefile"], root) is None
+    (outside / "Makefile").write_text(f"{NEEDLE}:\n", encoding="utf-8")
+    assert search._git_grep(NEEDLE, [outside / "Makefile"], root) is None
 
 
 def test_git_grep_declines_outside_a_work_tree(tmp_path: Path) -> None:
@@ -139,17 +139,19 @@ def test_git_grep_declines_outside_a_work_tree(tmp_path: Path) -> None:
     )
     if probe.returncode == 0 and probe.stdout.strip() == "true":
         pytest.skip("this tmp_path is inside a work tree")
-    (tmp_path / "Makefile").write_text(f"{TOKEN}:\n", encoding="utf-8")
-    assert search._git_grep(TOKEN, [tmp_path / "Makefile"], tmp_path) is None
+    (tmp_path / "Makefile").write_text(f"{NEEDLE}:\n", encoding="utf-8")
+    assert search._git_grep(NEEDLE, [tmp_path / "Makefile"], tmp_path) is None
 
 
 # --- branch 3: the bounded walk ----------------------------------------------------------------
 
 
-def test_the_walk_finds_what_no_binary_could(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_walk_finds_what_no_binary_could(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _no_binaries(monkeypatch)
-    (tmp_path / "Makefile").write_text(f"{TOKEN}:\n", encoding="utf-8")
-    answer = search.locate(TOKEN, [tmp_path / "Makefile"], root=tmp_path)
+    (tmp_path / "Makefile").write_text(f"{NEEDLE}:\n", encoding="utf-8")
+    answer = search.locate(NEEDLE, [tmp_path / "Makefile"], root=tmp_path)
     assert answer.tool == "python" and answer.path == tmp_path / "Makefile" and answer.measured
 
 
@@ -158,7 +160,7 @@ def test_a_walk_that_found_nothing_is_a_measured_zero(
 ) -> None:
     _no_binaries(monkeypatch)
     (tmp_path / "Makefile").write_text("other:\n", encoding="utf-8")
-    answer = search.locate(TOKEN, [tmp_path / "Makefile"], root=tmp_path)
+    answer = search.locate(NEEDLE, [tmp_path / "Makefile"], root=tmp_path)
     assert answer.path is None and answer.measured and answer.tool == "python"
 
 
@@ -169,11 +171,11 @@ def test_a_file_the_walk_cannot_read_makes_the_zero_unmeasured(
     """The false zero: a tree half-read is not a tree with no hits."""
     _no_binaries(monkeypatch)
     secret = tmp_path / "secret.txt"
-    secret.write_text(f"{TOKEN}\n", encoding="utf-8")
+    secret.write_text(f"{NEEDLE}\n", encoding="utf-8")
     secret.chmod(0o000)
     try:
         with pytest.raises(search.Unreadable) as excinfo:
-            search.locate(TOKEN, [tmp_path], root=tmp_path)
+            search.locate(NEEDLE, [tmp_path], root=tmp_path)
         assert "secret.txt" in excinfo.value.detail
     finally:
         secret.chmod(0o600)
@@ -187,14 +189,14 @@ def test_a_walk_that_hits_its_bound_refuses_instead_of_reporting_zero(
     for name in ("a.txt", "b.txt", "c.txt"):
         (tmp_path / name).write_text("other\n", encoding="utf-8")
     with pytest.raises(search.Unreadable) as excinfo:
-        search.locate(TOKEN, [tmp_path], root=tmp_path)
+        search.locate(NEEDLE, [tmp_path], root=tmp_path)
     assert str(excinfo.value) == search.NO_TOOL
     assert "bound" in excinfo.value.detail
 
 
 def test_absent_search_paths_are_a_measured_zero(tmp_path: Path) -> None:
     """Nothing to look in is a complete look: an empty search set is not an unreadable one."""
-    answer = search.locate(TOKEN, [tmp_path / "missing"], root=tmp_path)
+    answer = search.locate(NEEDLE, [tmp_path / "missing"], root=tmp_path)
     assert answer.path is None and answer.measured
 
 

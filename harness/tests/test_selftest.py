@@ -12,7 +12,7 @@ live for hours because **no gate ever ran the instruments**:
 | required | a missing manifest field defaulting to something, instead of being a config error |
 | empty-reason | `exit 1` with no line saying what is missing — indistinguishable from a crash |
 | dirty | a gate vouching for a tree it did not measure (exit 2, like `report --check`) |
-| unmeasured | a hard-coded `rg`: the gate died with `FileNotFoundError`, and a crashed gate cannot vouch (exit 2, `NOT MEASURED`, never `0`) |
+| unmeasured | a hard-coded `rg` killed the gate; a gate that died cannot vouch (exit 2, `NOT MEASURED`) |
 | budget | a 90 s gate that quietly becomes ten minutes |
 | capacity | the one instrument here: it must answer a priced row **and** refuse an empty lake |
 
@@ -295,7 +295,7 @@ def test_an_invoker_in_the_search_paths_is_found(tmp_path: Path) -> None:
 
 
 def test_the_page_names_the_tool_that_answered_the_search(tmp_path: Path) -> None:
-    """Which search answered is printed once, so a green is attributable and a red is not a guess."""
+    """Which search answered is printed once: a green is attributable, a red is not a guess."""
     root = _sandbox(tmp_path, "probe.sh:")
     page = render(audit(load_manifest(_manifest(root, _body(root))), root=root, allow_dirty=True))
     assert page.splitlines()[1].startswith("search: "), page
