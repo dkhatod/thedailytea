@@ -158,6 +158,52 @@ list and are the ones this pass works through.
   17.72 s**. The arm, measured: `--claim STATE.md` → one `next` line (`make find`),
   `--claim scripts/claim_kit.py` → `make explain ARGS=<gate>`.
 
+## Where this pass ends: 4 landings, 2 refusals, and why each
+
+| # | branch | sha | commits | gates |
+|---|---|---|---|---|
+| 1 | reconcile `land/queue6` | `91890c39c` | 8 q6-only | explain 0 unclassified · sizes 1 (inherited `pieces.py`) · static 1 (same) · own 45 passed |
+| 2 | `lane/claim-kit-verbs` | `8a637129f` | 4 | same shape · own 83 passed |
+| 3 | `lane/facts` | `f8ec4715a` | 11 | explain 69/0 · own 9 passed · `facts --check` **4 broken then 42 hold** |
+| 4 | `lane/reviews` | `d1a748d42` | 6 | explain 71/0 · own 33 passed |
+| 5 | `lane/template-leak` | `f552cc018` | 6 | explain 71/0 · own 34 passed |
+| 6 | `lane/life-split` | `7a11d2be8` | 7 | explain 72/0 · own 28 passed |
+
+**`lane/worktree-truth` — BLOCKED (rebase, not a merge).** Seven conflicts
+(`Makefile` 2, `STATE.md`, `scripts/evidence.py` add/add, `scripts/lanes.py`, `scripts/memguard.sh`,
+`scripts/verify_shard.py` 2, `scripts/who.py` modify/delete), and two of them are decisive:
+its `harness/core/home.py` reads **`TDT_VISIBILITY_HOME`** (lines 34, 175, 176, 181) while this
+tree's `harness/bin/tdt_test_visibility/home.py:29` says the name is **deliberately not
+`TDT_`-prefixed** because `app.config.Settings` rejects unknown `TDT_*` names and killed
+`make test-visible`'s collection — landing it as-is resurrects that defect; and both sides created
+`scripts/evidence.py` as **two implementations of one command** (104 vs 81 lines, different exit
+contracts), which is a design choice, not a resolution. `git merge --abort`. One-line brief for the
+creator: re-cut on `land/final` reading `VISIBILITY_HOME` via `home.py`, keeping `make evidence`'s
+existing contract, and move the 6-line `lanes.py` change (print the shared checkout to stderr) into
+wherever `ledger_path` now lives.
+
+**`lane/cap-derive` — 0 commits ahead, and not for a good reason.** `git rev-list --count
+land/final..lane/cap-derive` → **0** because its landing `696eee6dc` **and** its revert `1b3fc8fbb`
+are both in this history (they came in with the queue6 merge). Re-merging duplicates history (the
+`no-reexport` trap); the effect is absent, not landed. Its cost is unchanged: the two test files it
+grows are at **421 and 411 lines against 421/411 ceilings**, so landing it needs either a split or
+two `chore(sizes): accept` rows — a creator's call, never a lander's (changelog 30).
+
+**`lane/exhibit` — skipped by the brief's own rule**: 17 commits, 6 conflicted files
+(`Makefile`, `STATE.md`, `harness/report/report.html`, `harness/report/report.md`,
+`scripts/explain_targets.py`, `scripts/report.py`) — it does not merge clean, so its `--check` was
+never reached.
+
+**`lane/impact-gate` — skipped as instructed**: 12 commits, merge-base `27c2b20dc`, rebase first.
+`lane/recovery-2` (11, base `56e751e71`), `lane/facts-preempt` (9, base `39f532723`) and
+`lane/lifecycle-wire` (7, base `82d4e51dd`) are the same class and were not attempted after the
+`worktree-truth` evidence: on this tree a pre-split base means a rebase, not a resolution.
+
+
 ## Next command
 
-`git merge --no-ff lane/facts` — the premise index first, then the order in the report.
+The battery on `land/final` (see the report): `make explain` · `check_sizes --changed 1084f1eaa` ·
+`static_delta --base 1084f1eaa` · `make selftest` · `make reds` · `make life --no-append` ·
+`make test-value` · `make reviews --due` · `make upkeep` · `make facts ARGS=--check`.
+Then the two rebase candidates in order: `lane/worktree-truth` (after the `VISIBILITY_HOME` fix),
+`lane/impact-gate` (after its rebase).
