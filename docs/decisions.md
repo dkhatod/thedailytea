@@ -53,6 +53,54 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 
 **Provisional — PostgreSQL redesign.** [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) keeps reader ownership and starts with private computation. Consider cross-account public results only after isolation review and measured benefit. [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) proposes keeping evidence where decisions are made, not reconstructing history from current state. [Compare dated qualification with replay](postgres-design.md#paper-decisions-and-time): current links cannot recover unfollowed history. Prefer replay only if it preserves the same evidence through expiry at lower cost.
 
+**Confirmed — time-to-cause is the harness's headline measure (14 December 2026).** Every other
+instrument answers *is this safe* or *what does it cost*; none answered *did this make anyone faster*,
+which is the claim the harness actually makes. `make mttc` reads the lake it already has: per test file,
+the first red and its attribution, reported as **wall clock and runs needed**, with reds nobody resolved
+counted separately rather than folded into a median. It is a **report, never a gate**: with eight runs it
+prints `UNKNOWN — insufficient history`, because a thin number that reads as instant causation is the
+lie the rest of the harness exists to prevent.
+
+**Confirmed — a published number is reproduced by someone who did not produce it (14 December 2026).**
+Sabotage proves the guards bite and `defect-replay` proves the set finds bugs; neither proves the
+*numbers* reproduce. Five headlines were each measured by the lane that built the instrument, so the
+same branch now carries an independent audit whose failure mode is a correction to the PR body, not a
+repair of the instrument. A number that cannot be reproduced is worse than a missing one: it has already
+been read.
+
+**Confirmed — a gate names the decision it changes, or it is not a gate (14 December 2026).** The
+repository has 46 `make` targets and one merge decision, so `make explain` now carries a `decision:`
+field per gate. A target that cannot name the decision it changes is a tool somebody likes, and the
+answer to it is deletion rather than documentation.
+
+**Confirmed — a flaky test is quarantined with an expiry, never tolerated quietly (14 December 2026).**
+Detection without quarantine is a rumour: `flake-test` names the flake and files a brief, and the flake
+keeps failing meanwhile. The ledger has the shape `make lanes` proved — a reason, an owner and a
+deadline, expiring on its own — and `verdict` prints the count. An exemption that never expires is
+territory; one that does is a reminder.
+
+**Provisional — diff-based test selection may be deleted (14 December 2026).** `reach` partitions every
+Python test file and, for a config-only change, selects **57 of 5 517**; on four changes it missed **7 of
+7** real dependants. That is the ceiling of predicting impact from a diff, not a tuning problem, so the
+selector is being measured against a free replacement — ordering batches by `file_churn`, which the lake
+already holds — and the owner's rule applies: **delete it unless it earns its keep.** What would change
+this: an ordering that surfaces a red earlier than churn order does, at no maintenance cost.
+
+**Confirmed — memoise compositions; do not pin the settle step (14 December 2026).** Measured over five
+days: pruning steps that cannot win saves **8 of 572 compositions (1.4 %)** because a day's cheapest
+composition is 10⁴–10⁵ px against a 1 700 px floor; a descend-the-ladder policy saves **17 %** and yet
+cannot express what it learned, because the ladder is edition-wide and the descent's answer is per
+candidate — it saved nothing on the day with the largest bill. **Pinning the step to the previous day's
+choice is 5× but changes the paper: 43 pages (+1) and 30 of 42 differ** on `live-2026-11-16`. Memoising is
+the exact composition key is the only free win, and it is exact: **107 of 107 hits, plan identical**, with
+a first run at 0 hits. A key that leaves out an input does not error — it prints a different paper.
+
+**Accepted — a budget is an input, never a percentage of work performed (14 December 2026).** The
+editor's axis trials are funded at **10 % of the compositions performed** (`arrange.walked`), so making
+composition cheaper silently shrinks an unrelated search. [ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)
+says choices are data and procedures are code; a budget derived from work done is the same mistake in
+the other direction. Budgets are configured, measured and reported — never inferred from what happened.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
