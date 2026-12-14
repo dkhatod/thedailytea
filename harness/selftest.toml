@@ -96,6 +96,14 @@ first line, not a row. Registering it here is what keeps the scan honest about i
 # not judged, and named here rather than left to hide as `UNREGISTERED (new)`.
 
 [[registered]]
+entry = "harness/bin/claims.py"
+why = """`make claims` landed from lane/claims-gate (changelog 19), after this branch was cut, and the
+claim register is the lane's own instrument: its valid probe is a lane with judged rows
+(`--score --lane <name>`, which must print `lane/<name>: N rows, H held, O open`) and its invalid
+probe is an unknown lane (exit 2 naming the real ones) or `--lane` with neither `--check` nor
+`--score` (also exit 2). Both refusal shapes are the claims lane's to write, not the lander's."""
+
+[[registered]]
 entry = "harness/scorecard/__init__.py"
 why = """`make scorecard` (`python -m harness.scorecard`) landed from lane/scorecard in pass two, after
 this branch was cut. It wants a row: its valid probe is a priced table from a non-empty lake and its
