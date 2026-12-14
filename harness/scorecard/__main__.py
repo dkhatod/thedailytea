@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from harness.scorecard import main
+from harness.scorecard import main  # pyrefly: ignore[missing-import]
 
 raise SystemExit(main())

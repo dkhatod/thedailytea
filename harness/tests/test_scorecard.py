@@ -21,12 +21,13 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 import harness.scorecard as scorecard  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.scorecard import facts  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.scorecard import facts, worktree  # noqa: E402  # pyrefly: ignore[missing-import]
 
 LANES = Path("harness-local/agent-workflow/evidence/worklogs/lanes")
 
@@ -67,8 +68,8 @@ class Tree:
         return self.root / "runs" / facts.RECEIPTS_NAME
 
 
-def _receipt(**over: object) -> dict:
-    row = {
+def _receipt(**over: Any) -> dict:
+    row: dict[str, Any] = {
         "ts": "2026-12-14T10:00:00Z",
         "seconds": 10,
         "peak_mb": 100,
@@ -182,9 +183,7 @@ def test_a_kill_is_either_the_guards_exit_or_the_run_past_its_own_timeout() -> N
 
 # --- lane attribution: the sentence, not a fake split --------------------------------------
 def test_lane_attribution_prints_the_sentence_when_no_row_carries_a_lane() -> None:
-    rows = [_receipt(branch="feat/shared") for _ in range(83)] + [
-        _receipt(branch="lane/other")
-    ]
+    rows = [_receipt(branch="feat/shared") for _ in range(83)] + [_receipt(branch="lane/other")]
     cell = facts.lane_attribution(rows)
     assert not cell.measured
     assert cell.why == (
@@ -205,7 +204,7 @@ def test_landing_latency_says_zero_of_n_when_no_lane_stamps_its_end(tmp_path: Pa
     handoffs.mkdir(parents=True)
     (handoffs / "a.md").write_text("# a handoff\nno stamp here\n")
     (handoffs / "b.md").write_text("# another\nstill nothing\n")
-    cell = facts.landing_latency(tmp_path, run=None)
+    cell = worktree.landing_latency(tmp_path, run=None)
     assert not cell.measured
     assert cell.why == "0 of 2 lane logs stamp their end", cell.why
 
@@ -221,7 +220,7 @@ def test_landing_latency_joins_an_end_stamp_to_the_landing_commits_committer_tim
         assert tuple(argv[:2]) == ("git", "log"), argv
         return _ran(out="abc1234 1797244200 feat: x\n")
 
-    cell = facts.landing_latency(tmp_path, run=run)
+    cell = worktree.landing_latency(tmp_path, run=run)
     assert cell.measured, cell.why
     assert "1 of 1 lane logs joined" in cell.text and "1 800 s" in cell.text, cell.text
 
@@ -245,7 +244,7 @@ def test_unlanded_patches_counts_ahead_branches_detached_trees_and_dirt(tmp_path
             return _ran(out="" if argv[2] == str(tmp_path / "clean") else " M x\n")
         raise AssertionError(argv)
 
-    cell = facts.unlanded(tmp_path, run=run)
+    cell = worktree.unlanded(tmp_path, run=run)
     assert "3 worktrees" in cell.text, cell.text
     assert "1 branch ahead of origin/main (lane/scorecard +12)" in cell.text, cell.text
     assert "1 detached" in cell.text and "2 dirty trees" in cell.text, cell.text
@@ -365,16 +364,20 @@ def test_json_is_the_page_as_data(tmp_path: Path) -> None:
 
 # --- the guard: only tree-derived rows, and a dirty tree is exit 2 -------------------------
 def _page_tree(tmp_path: Path) -> Tree:
-    return Tree(tmp_path).receipts([_receipt()]).study(
-        [
-            {
-                "id": "S1 sensitivity",
-                "status": "Observed",
-                "today": "14 / 19 = 74 %",
-                "kill": "below 60 %",
-                "path": "STUDIES.md S1",
-            }
-        ]
+    return (
+        Tree(tmp_path)
+        .receipts([_receipt()])
+        .study(
+            [
+                {
+                    "id": "S1 sensitivity",
+                    "status": "Observed",
+                    "today": "14 / 19 = 74 %",
+                    "kill": "below 60 %",
+                    "path": "STUDIES.md S1",
+                }
+            ]
+        )
     )
 
 
@@ -434,7 +437,7 @@ def test_a_page_that_was_never_written_says_so_instead_of_passing(tmp_path: Path
 # --- the census: the target decides nothing, and says why ----------------------------------
 def test_the_make_target_is_classified_in_the_census() -> None:
     sys.path.insert(0, str(REPO / "scripts"))
-    import explain_targets  # noqa: PLC0415
+    import explain_targets  # pyrefly: ignore[missing-import]
 
     row = explain_targets.non_gate("scorecard")
     assert row is not None, "a make target with no classification fails the census"

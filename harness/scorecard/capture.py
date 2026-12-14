@@ -24,7 +24,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-from harness.scorecard.facts import STUDIES, WORKFLOW, Ran, Runner  # noqa: E402
+from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    STUDIES,
+    WORKFLOW,
+    Ran,
+    Runner,
+)
 
 _STUDY_STATUS = re.compile(r"\[\[(Observed|Partial|Unstarted)\]\]")
 _STUDY_ROW = re.compile(r"^\*\*S\d+")

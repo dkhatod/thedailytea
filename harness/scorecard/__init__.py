@@ -56,10 +56,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from scripts import report  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-from scripts.report_facts import Cell, Row  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+    Row,
+)
 
-from harness.scorecard import facts  # noqa: E402 - after ROOT
-from harness.scorecard.capture import capture  # noqa: E402 - after ROOT
+from harness.scorecard import facts  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.scorecard.capture import capture  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.scorecard.worktree import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    landing_latency,
+    unlanded,
+)
 
 Ran = report.Ran
 
@@ -79,7 +85,7 @@ INTRO = (
 
 
 class Page(report.Page):
-    """The same page as `make report`, with this page's words and footer — and no second renderer."""
+    """The same page as `make report`, with this page's words and footer: no second renderer."""
 
     title = TITLE
     intro = INTRO
@@ -105,7 +111,7 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
     path = receipts or facts.receipts_path()
     rows, _ = facts.load_receipts(path)
     return Page(
-        stamp=report._stamp(report._git_state(root)),  # noqa: SLF001 - one rule, the tree's
+        stamp=report._stamp(report._git_state(root)),
         rows=(
             Row(
                 "guarded runs",
@@ -134,13 +140,13 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
             ),
             Row(
                 "landing latency",
-                "harness/scorecard/facts.py § landing_latency",
-                (facts.landing_latency(root, run),),
+                "harness/scorecard/worktree.py § landing_latency",
+                (landing_latency(root, run),),
             ),
             Row(
                 "unlanded patches",
                 "scripts/lanes.py owns claims; this row owns what did not land",
-                (facts.unlanded(root, run),),
+                (unlanded(root, run),),
             ),
             Row(
                 "adoption",
@@ -163,7 +169,7 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
 
 
 def write(page: Page, root: Path = ROOT) -> tuple[Path, Path]:
-    """Write both renderings. One row list, two renderers: `--md` cannot say what the page does not."""
+    """Write both renderings. One row list, two renderers: `--md` says what the page says."""
     directory = root / facts.PAGE_DIR
     directory.mkdir(parents=True, exist_ok=True)
     md, html = directory / MD_NAME, directory / HTML_NAME
@@ -260,11 +266,7 @@ def check(
     page rendered from a tree with changes pins a lane's arithmetic as the branch's.
     """
     fresh = page(root, run=run, receipts=receipts)
-    dirty = (
-        uncommitted
-        if uncommitted is not None
-        else report._dirty(root)  # noqa: SLF001 - one cleanliness rule in the tree
-    )
+    dirty = uncommitted if uncommitted is not None else report._dirty(root)
     code, said = _moved(fresh, root / facts.PAGE_DIR)
     compared, skipped = compared_labels(fresh), skipped_labels(fresh)
     counted = (
@@ -312,7 +314,7 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
     missing = rendered.missing
     if missing:
         said = "; ".join(f"{cell.source}: {cell.why}" for cell in missing)
-        print(
+        print(  # noqa: T201 - the page's own summary, on the stream a caller reads it from
             f"scorecard: exit 2 — {len(missing)} fact(s) NOT MEASURED ({LEGEND})\n  {said}",
             file=sys.stderr,
         )
