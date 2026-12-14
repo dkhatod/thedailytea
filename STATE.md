@@ -1,41 +1,38 @@
-# STATE — `land/queue4`, the fourth landing pass — 2 of 4 landed, 2 BLOCKED on one line budget
+# STATE — `land/queue5`, the fifth landing pass (in progress)
 
-Worktree `/tmp/wt-land4` (`git coworktree add`, branch `land/queue4`) from `origin/land/queue3`
-@ `2939cb42c` (verified before anything else). The shared checkout was never written to; no OptMem.
-`timeout` is not on this host (`perl -e 'alarm N; exec @ARGV'`); `rg` at `/Users/dkat/.pi/agent/bin/rg`.
+Worktree `/tmp/wt-land5` (`git coworktree add`, branch `land/queue5`) from `origin/land/queue4`
+@ `d86d33e31` (verified). `/tmp/wt-proof` is another lane's — never touched. Shared checkout
+untouched. `timeout` absent (`perl -e 'alarm N; exec @ARGV' N …`); `rg` at `/Users/dkat/.pi/agent/bin/rg`.
+Skip OptMem (subagent).
 
-## Result
+## Census at base (measured, `uv run make explain`)
+
+`66 make targets · 23 with an entry · 1 alias · 42 declared non-gate · 0 unclassified`
+(no `DELETION QUEUE` / `NOT YET AUDITED` lines yet — those arrive with the audit restore).
+
+## Result so far
 
 | # | branch | commits | outcome | sha |
 |---|---|---|---|---|
-| 1 | `lane/no-reexport` | 2 | **landed** | `c151ea314` |
-| 2 | `lane/lifecycle` | 4 | **landed** + 1 repair commit | `58fa60c02` → `167c016d9` |
-| 3 | `lane/upkeep` | 4 | **BLOCKED** (check_sizes: `explain_targets.py` 538 > 537) | — |
-| 4 | `lane/claims` | 3 | **BLOCKED** (census guard: 1 unclassified, 3 tests red) | — |
-
-Census `65 make targets · 23 entry · 1 alias · 41 non-gate · 0 unclassified` →
-`66 · 23 · 1 · 42 · 0`.
+| 1 | `lane/census-split` | 1 | **landed** (1 conflict, additive: `life` row follows the table) | see `git log -1` |
+| 2 | audit restore (`revert 8818a802f` + handover) | — | pending | — |
+| 3 | `lane/upkeep` | 4 | pending | — |
+| 4 | `lane/claims` | 3 | pending | — |
 
 ## The next command
 
-`git rev-list --count HEAD..lane/upkeep` on this tip. **Both blocked branches need one
-`scripts/explain_targets.py` split, not two rows**: the file is at 525 of a 537 budget, a
-classification row is 13 lines, and every remaining branch in the pile adds one target. Split the
-table (`lane/census-split`; it held 0 commits when this pass measured) and both land unedited.
+`git -c rerere.enabled=false revert 8818a802f` in this tree, then
+`git apply harness-local/agent-workflow/evidence/census-split/handover.patch`; expected
+`make explain` → `64 targets · 24 entries · 1 alias · 39 non-gate · 0 unclassified`,
+`DELETION QUEUE (23)`, `NOT YET AUDITED (0)`; `pytest scripts/tests/test_explain_provenance.py` 6 passed.
 
-## Open question (owner's, not a lander's)
+## Open question
 
-`harness/core/selftest.py:378` hands each row `TDT_VISIBILITY_HOME`; `home.py:29` reads
-`VISIBILITY_HOME` (renamed by `lane/knob-rename`, landed `965ad0f4d`). **The rows' private lakes are
-empty and the rows write the shared lake** — measured: 6 `/tmp/selftest-*/lake` dirs empty, and
-`<shared>/.cache/tdt-visibility/runs/20261214T204413-5ef373c343` created by this pass's
-`make selftest` (exit 0, "all green"). Sweep is 3 files: `harness/core/selftest.py`,
-`harness/selftest.toml`, `harness/tests/test_selftest.py`. Falsifier for the fix: after it, those
-private `lake/` dirs hold a run and the shared `runs/` count does not move.
+`evidence/audit/TARGETS.md` (restored by the same revert) claims `58 targets` / `queue 18`;
+the tree says 64 / 23. Owner's call: update the two tables in the revert commit, or cut its
+"census, before and after" section and let `make explain` own the count.
 
-## The last thing that worked
+## Last thing that worked
 
-`make explain` `66 · 23 · 1 · 42 · 0` · `check_sizes --changed 1084f1eaa` 102 files, 0 over budget,
-7 over ceiling · `static_delta --base 1084f1eaa` PASS · `pytest harness/tests/test_life.py` 23
-passed · `pytest scripts/tests/test_explain_targets.py` 13 passed · `make life` 51 events, cut
-`sha256 f4a5177d…` · `make selftest` exit 0.
+`make explain` 0 unclassified and `pytest scripts/tests/test_explain_targets.py scripts/tests/test_explain.py`
+→ 40 passed, on merge 1's resolved tree.

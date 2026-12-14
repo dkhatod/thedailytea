@@ -18,9 +18,9 @@ live in `scripts/explain_gates.py`. This module only reads them, so there is no
 second copy of the catalogue to drift.
 
 The 28 targets that had no entry are a decision, not an omission, and they live in
-`scripts/explain_targets.py`: an *alias* composes gates, and a *declared non-gate* is
-a recipe - a server, a setup step, a render, or an oracle whose exit code is not the
-answer. The census below counts all three, so the gap between "gate" and "recipe" is
+`scripts/explain_targets.py` and `scripts/explain_non_gates.py`: an *alias* composes gates, and
+a *declared non-gate* is a recipe - a server, a setup step, a render, or an oracle whose exit
+code is not the answer. The census below counts all three, so the gap between "gate" and "recipe" is
 a number a reader can see rather than a silence nobody noticed.
 
 The log reader strips ANSI and OSC-8 escapes first: colour in a saved ruff log
@@ -230,7 +230,7 @@ def render_non_gate(row: explain_targets.NonGate) -> str:
     lines += _wrapped("why it is not a gate: ", row.because)
     lines += _wrapped(
         "where the decision lives: ",
-        "scripts/explain_targets.py - one line per declared non-gate, so the census in "
+        "scripts/explain_non_gates.py - one line per declared non-gate, so the census in "
         "`make explain` counts it as classified rather than forgotten",
     )
     return "\n".join(lines)
