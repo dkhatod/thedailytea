@@ -354,9 +354,7 @@ def s2_specificity(root: Path) -> Cell:
 
 def s4_discovery(root: Path) -> Cell:
     """No owner: S4's status is prose in STUDIES.md and nothing writes it as data. A finding."""
-    return _captured(
-        root, "s4-discovery.txt", "docs/harness/STUDIES.md", lambda line: line
-    )
+    return _captured(root, "s4-discovery.txt", "docs/harness/STUDIES.md", lambda line: line)
 
 
 # --- captured artefacts --------------------------------------------------------------------
