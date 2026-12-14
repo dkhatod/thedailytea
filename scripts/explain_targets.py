@@ -111,6 +111,19 @@ ALIASES: tuple[Alias, ...] = (
 # arrive from the census or from a red somebody blamed on the wrong thing.
 NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="upkeep",
+        does=(
+            "ranks every module by risk = churn/10 x lines/ceiling x (1 + fan-in/10) x contact, "
+            "with a weeks-to-ceiling forecast and an orphan list; `ARGS=--json` is the same page"
+        ),
+        because=(
+            "an oracle: the answer is in the sorted table and the exit code only reports that the "
+            "tool could measure (0 ranked, 2 no git history to rank from) - no number in it is a "
+            "pass or a fail, and two of its six inputs (contact, fan-in) can read NOT MEASURED "
+            "without the page going red"
+        ),
+    ),
+    NonGate(
         target="briefs-lint",
         does="the six markers on every active brief, and the size of every read-first doc",
         because=(

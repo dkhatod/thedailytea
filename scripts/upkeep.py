@@ -87,11 +87,18 @@ class NoHistory(SystemExit):
 
 def _run(root: Path, *args: str) -> str:
     try:
-        done = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, timeout=120, check=False
+        done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", *args],  # noqa: S607 - git is on PATH
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:  # no git binary, or a hung repository
-        raise NoHistory(f"upkeep: git unavailable ({exc}): churn and owners are unmeasurable") from exc
+        raise NoHistory(
+            f"upkeep: git unavailable ({exc}): churn and owners are unmeasurable"
+        ) from exc
     if done.returncode != 0:
         raise NoHistory(f"upkeep: git {args[0]} failed: {done.stderr.strip()}")
     return done.stdout
@@ -152,7 +159,8 @@ def parse_numstat(text: str) -> dict[str, dict[str, Any]]:
                 row["added"] += int(fields[0])
                 row["deleted"] += int(fields[1])
     window = (max(times) - min(times)) / 86400.0 if len(times) > 1 else 0.0
-    return {"paths": rows, "commits": commits, "window_days": window}
+    result: dict[str, Any] = {"paths": rows, "commits": commits, "window_days": window}
+    return result
 
 
 def churn(root: Path, since: str) -> dict[str, Any]:
@@ -164,14 +172,14 @@ def fan_in(root: Path) -> tuple[dict[str, int] | None, str]:
     """Importers per path from the existing concept index, or `None` and the reason why."""
     try:
         sys.path.insert(0, str(HERE))
-        import concepts  # noqa: PLC0415  # pyrefly: ignore[missing-import]
+        import concepts  # pyrefly: ignore[missing-import]
 
         surveyed = concepts.survey()
     except Exception as exc:  # a missing graph is a finding, not a crash
         return None, f"NOT MEASURED (concept index unavailable: {type(exc).__name__})"
     counts = {path: len(who) for path, who in surveyed.imported_by.items()}
     try:
-        universe = {path: 0 for path in concepts.tracked_files()}
+        universe = dict.fromkeys(concepts.tracked_files(), 0)
     except Exception as exc:  # a graph with no file list cannot tell "0 importers" from "not read"
         return None, f"NOT MEASURED (concept index has no file list: {type(exc).__name__})"
     universe.update(counts)
@@ -192,16 +200,16 @@ def current_blobs(root: Path) -> dict[str, str]:
 
 
 def lake_contact(root: Path, paths: list[str]) -> tuple[dict[str, tuple[str, int]], dict[str, Any]]:
-    """(status, tests) per path from the lake's `test_coverage` x `run_blobs`, plus its provenance."""
+    """(status, tests) per path from the lake's `test_coverage` x `run_blobs`, and its source."""
     info: dict[str, Any] = {"lake": None, "blob_rows": 0, "coverage_runs": 0, "status": "unknown"}
     try:
         sys.path.insert(0, str(HERE.parent / "harness" / "bin"))
-        from tdt_test_visibility import lake  # noqa: PLC0415  # pyrefly: ignore[missing-import]
+        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception as exc:  # no duckdb, no lake: unknown, with the reason on the page
         info["status"] = f"unknown (lake unavailable: {type(exc).__name__})"
-        return {path: ("unknown", 0) for path in paths}, info
+        return dict.fromkeys(paths, ("unknown", 0)), info
     blob_rows = conn.execute("SELECT count(*) FROM run_blobs").fetchone()[0]
     info["blob_rows"] = int(blob_rows)
     info["coverage_runs"] = int(
@@ -213,7 +221,7 @@ def lake_contact(root: Path, paths: list[str]) -> tuple[dict[str, tuple[str, int
         info["lake"] = None
     if not blob_rows:
         info["status"] = CONTACT_UNKNOWN
-        return {path: ("unknown", 0) for path in paths}, info
+        return dict.fromkeys(paths, ("unknown", 0)), info
     recorded = {
         (run, path): blob
         for run, path, blob in conn.execute("SELECT run_id, path, blob FROM run_blobs").fetchall()
@@ -255,18 +263,31 @@ def forecast(
     if row["fill"] >= SPLIT_NOW_FILL:
         return {"kind": "split now", "weeks": None, "commits": commits}
     if commits < MIN_TREND_COMMITS:
-        return {"kind": "no trend", "weeks": None, "commits": commits,
-                "why": f"{commits} commit(s) in the window, need {MIN_TREND_COMMITS}"}
+        return {
+            "kind": "no trend",
+            "weeks": None,
+            "commits": commits,
+            "why": f"{commits} commit(s) in the window, need {MIN_TREND_COMMITS}",
+        }
     net = (churn_row.get("added", 0) - churn_row.get("deleted", 0)) / commits
     if net <= 0:
-        return {"kind": "no trend", "weeks": None, "commits": commits,
-                "why": f"net {net:.0f} lines/commit: shrinking, not filling"}
+        return {
+            "kind": "no trend",
+            "weeks": None,
+            "commits": commits,
+            "why": f"net {net:.0f} lines/commit: shrinking, not filling",
+        }
     if window_days <= 0:
         return {"kind": "no trend", "weeks": None, "commits": commits, "why": "window too short"}
     per_week = net * (commits / (window_days / 7.0))
     weeks = (ceiling - lines) / per_week if per_week > 0 else None
-    return {"kind": "budget", "weeks": weeks, "commits": commits,
-            "net_per_commit": round(net, 2), "lines_per_week": round(per_week, 2)}
+    return {
+        "kind": "budget",
+        "weeks": weeks,
+        "commits": commits,
+        "net_per_commit": round(net, 2),
+        "lines_per_week": round(per_week, 2),
+    }
 
 
 def score(churn_row: dict[str, Any] | None, fill: float, fan: int | None, contact: str) -> float:
@@ -309,19 +330,28 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
             ratchet = None
         churn_row = churned["paths"].get(rel)
         owners = sorted(
-            ((name, n) for name, n in (churn_row or {}).get("authors", {}).items()
-             if n >= OWNER_TOUCHES),
+            (
+                (name, n)
+                for name, n in (churn_row or {}).get("authors", {}).items()
+                if n >= OWNER_TOUCHES
+            ),
             key=lambda pair: (-pair[1], pair[0]),
         )
         status, tests = contact.get(rel, ("none", 0))
         fan = imports.get(rel) if imports is not None else None
         row = {
-            "path": rel, "lines": size, "ceiling": ceiling, "ratchet": ratchet,
+            "path": rel,
+            "lines": size,
+            "ceiling": ceiling,
+            "ratchet": ratchet,
             "fill": round(size / ceiling, 4),
             "churn": 0 if churn_row is None else churn_row["commits"],
-            "churn_row": churn_row, "window_days": churned["window_days"],
+            "churn_row": churn_row,
+            "window_days": churned["window_days"],
             "owners": [{"name": name, "touches": n} for name, n in owners],
-            "fan_in": fan, "contact": status, "tests": tests,
+            "fan_in": fan,
+            "contact": status,
+            "tests": tests,
         }
         row["forecast"] = forecast(row)
         row["raw"] = round(score(churn_row, row["fill"], fan, status), 4)
@@ -337,9 +367,15 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
             continue
         touched = _run(root, "log", "-1", "--format=%ad|%an", "--date=short", "--", row["path"])
         when, _, who = touched.strip().partition("|")
-        found = {"path": row["path"], "last_touch": when or "never",
-                 "author": who or "unknown", "lines": row["lines"],
-                 "churn": row["churn"], "contact": row["contact"], "fill": row["fill"]}
+        found = {
+            "path": row["path"],
+            "last_touch": when or "never",
+            "author": who or "unknown",
+            "lines": row["lines"],
+            "churn": row["churn"],
+            "contact": row["contact"],
+            "fill": row["fill"],
+        }
         if row["contact"] == "none":
             orphans.append(found)
         elif len(orphans) < ORPHAN_DETAIL or len(candidates) < ORPHAN_DETAIL:
@@ -347,14 +383,18 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
     orphans, candidates = orphans[:ORPHAN_DETAIL], candidates[:ORPHAN_DETAIL]
     breached = [row for row in rows if (row["forecast"].get("weeks") or 1e9) <= QUARTER_WEEKS]
     at_risk = [
-        row for row in rows
+        row
+        for row in rows
         if (row["fill"] >= AT_RISK_FILL and row["churn"] >= AT_RISK_CHURN) or row in breached
     ]
     return {
-        "tool": "upkeep", "version": 1,
+        "tool": "upkeep",
+        "version": 1,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "since": since, "window_days": round(churned["window_days"], 2),
-        "commits_in_window": churned["commits"], "commits_in_history": total_commits,
+        "since": since,
+        "window_days": round(churned["window_days"], 2),
+        "commits_in_window": churned["commits"],
+        "commits_in_history": total_commits,
         "formula": FORMULA,
         "fan_in": {"measured": imports is not None, "source": graph_why},
         "contact": contact_info,
@@ -362,11 +402,15 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
             "at_risk": f"fill >= {AT_RISK_FILL} and churn >= {AT_RISK_CHURN}, or a forecast "
             f"<= {QUARTER_WEEKS:.0f} weeks",
             "orphan": "no owner (>= 3 touches/90 d) AND contact none AND fan-in 0 (all measured)",
-            "owner_touches": OWNER_TOUCHES, "min_trend_commits": MIN_TREND_COMMITS,
+            "owner_touches": OWNER_TOUCHES,
+            "min_trend_commits": MIN_TREND_COMMITS,
         },
         "counts": {
-            "measured": len(rows), "at_risk": len(at_risk), "orphans": len(orphans),
-            "audit_candidates": len(candidates), "forecasts_breached": len(breached),
+            "measured": len(rows),
+            "at_risk": len(at_risk),
+            "orphans": len(orphans),
+            "audit_candidates": len(candidates),
+            "forecasts_breached": len(breached),
             "contact_unknown": sum(1 for row in rows if row["contact"] == "unknown"),
             "no_owner": sum(1 for row in rows if not row["owners"]),
         },
@@ -379,7 +423,11 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
 def _forecast_text(one: dict[str, Any]) -> str:
     kind, weeks = one.get("kind"), one.get("weeks")
     if kind == "budget" and weeks is not None:
-        return f"budget in ~{weeks / 4.3:.0f} months" if weeks >= 8 else f"budget in ~{weeks:.0f} weeks"
+        return (
+            f"budget in ~{weeks / 4.3:.0f} months"
+            if weeks >= 8
+            else f"budget in ~{weeks:.0f} weeks"
+        )
     return str(kind)
 
 
@@ -466,7 +514,6 @@ def _orphan_lines(found: list[dict[str, Any]]) -> list[str]:
         f"last touch {one['last_touch']} ({one['author']})"
         for one in found
     ]
-
 
 
 def main(argv: list[str] | None = None) -> int:

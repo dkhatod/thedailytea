@@ -3,7 +3,10 @@
 **Last command that worked:** `uv run python scripts/upkeep.py --top 6` (~2.0 s; page with formula,
 decomposition, orphans/audit candidates). `--json` dumps the same page.
 
-**Next command:** `make explain` after wiring the Makefile target, then `scripts/tests/test_upkeep.py`.
+**Last command that worked:** `scripts/tests/test_upkeep.py` 15 passed; `make explain` 0 unclassified;
+`static_delta --base 1084f1eaa` PASS; `check_sizes --changed 1084f1eaa` 0 over.
+
+**Next command:** the proof set (timing, `--json` via `python3 -c`, `--since 1 day`, red proof), then the work log and report.
 
 **Open questions**
 - Contact is `unknown` for every module on this clone's lake: `run_blobs` has 0 rows and both ok

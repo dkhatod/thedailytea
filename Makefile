@@ -65,6 +65,14 @@ check-sizes-changed:
 check-sizes-delta:
 	uv run python scripts/check_sizes_delta.py --base $(BASE)
 
+# The maintainability ranking: headroom, churn, fan-in, owners, test contact, and a forecast that
+# prints `no trend` rather than a slope a second commit cannot prove - plus the orphan proposals.
+# A reader, not a gate (its answer is the table, not its exit code: `make explain ARGS=upkeep`).
+# `ARGS=--json` is the same page as data, for a lane's maintainability line. About 2 s.
+.PHONY: upkeep
+upkeep:
+	uv run python scripts/upkeep.py $(ARGS)
+
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
 # Attribution base. Defaults to the integration ref, because HEAD only
 # answers "is this red mine compared with my last commit?" and silently
