@@ -150,6 +150,11 @@ class Step:
     timeout: int = 120
     hard: bool = False
     writes: str = ""
+    # The exit code each target's own legend uses for "I could not vouch for this" (a dirty tree,
+    # a missing ledger, a fact it could not measure). Mapped to NOT MEASURED rather than red,
+    # because a red row means "this instrument says something is wrong" and a 2 means "this
+    # instrument could not look" -- the difference the whole page exists to keep.
+    unmeasured_codes: tuple[int, ...] = (2,)
 
     def shown(self) -> str:
         return " ".join(shlex.quote(a) for a in self.argv) if self.argv else "(in-process)"
@@ -177,6 +182,8 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
         return RED, f"timeout {step.timeout} s"
     if ran.code == 0:
         return OK, ran.tail(1)
+    if ran.code in step.unmeasured_codes:
+        return UNMEASURED, f"exit {ran.code} — {ran.tail(2)}"
     return RED, f"exit {ran.code} — {ran.tail(2)}"
 
 
@@ -192,9 +199,13 @@ def plan(today: str, json_mode: bool) -> list[Step]:
         Step(
             key="selftest",
             title="every instrument answers, refuses and is invoked",
-            argv=["make", "selftest"],
-            legend="0 all answered and refused · 1 an instrument answered what it cannot measure "
-            "· 2 the filter selected nothing",
+            argv=["make", "selftest", "ARGS=--allow-dirty"],
+            legend="0 all answered and refused · 1 an instrument failed to answer or to refuse "
+            "(hard stop) · 2 the run could not vouch: dirty tree or an empty filter",
+            # `--allow-dirty` on purpose: this loop is not a landing gate and its own outputs
+            # (`evidence/ops/`, the pages, `evidence/reds.jsonl`) dirty the tree it stands in. The
+            # tree it measures is the tree as it is; the branch gates in step 2 are the ones that
+            # need a clean tree, and they run on committed state in each branch's worktree.
             timeout=150,
             hard=True,
         ),
@@ -278,7 +289,10 @@ def queue_tip() -> tuple[str, str, list[str]]:
     if code != 0:
         return "", "", []
     refs = sorted(
-        (int(m.group(1)), r) for r in out.split() if (m := QUEUE_RE.match(r))
+        (int(m.group(1)), r.removeprefix("refs/remotes/"))
+        for raw in out.split()
+        if (m := QUEUE_RE.match(raw.removeprefix("refs/remotes/")))
+        for r in [raw]
     )
     if not refs:
         return "", "", []
@@ -516,45 +530,54 @@ def render(
     queue: Measure,
     seconds: float,
     head: str,
+    budget_note: str = "",
 ) -> str:
-    """Twenty lines: what ran, what is green, three numbers, the queue, the owner's list."""
+    """A page a person reads with coffee: 5 sections, one line per step, hard caps on the rows.
+
+    The caps are the point. Every row exists (`--json` carries all of them), but the page keeps
+    the three queue rows a lander can act on and the three owner rows a person must answer: a
+    page that lists ten branches is a page nobody finishes, and this is read at 06:00 by someone
+    deciding whether to open the laptop at all.
+    """
     by_key = {m.key: m for m in measures}
     rows = [m for m in measures if m.key != "page"]
-    worst = "red" if any(m.status == RED for m in rows) else (
-        "NOT MEASURED" if any(m.status == UNMEASURED for m in rows) else "ok"
+    worst = (
+        RED
+        if any(m.status == RED for m in rows)
+        else UNMEASURED
+        if any(m.status == UNMEASURED for m in rows)
+        else OK
     )
     slowest = max(rows, key=lambda m: m.seconds) if rows else None
+    page = by_key.get("page")
+    written = f" · page {page.detail}" if page and page.facts.get("path") else ""
     lines = [
-        f"# ops — {today}",
-        "",
-        f"`make ops` on `{head}` · loop verdict **{worst}** · {seconds:.0f} s of {BUDGET_S} s"
+        f"# ops — {today} · verdict **{worst}** · {seconds:.0f} s of {BUDGET_S} s"
         + (f" · slowest `{slowest.key}` {slowest.seconds:.0f} s" if slowest else ""),
+        f"`make ops` on `{head}` · queue {queue.detail} · merges nothing{written}",
+        *([budget_note] if budget_note else []),
         "",
         "## What ran",
-        "",
-        "| step | verdict | seconds | detail |",
-        "| --- | --- | --- | --- |",
-        *[r.row() for r in rows],
+        *[f"- `{m.key}` {m.status} {m.seconds:.1f} s — {m.detail}" for m in rows],
         "",
         "## The three numbers that moved",
+        "- " + " · ".join(three_numbers(by_key)),
         "",
-        *[f"- {n}" for n in three_numbers(by_key)],
-        "",
-        "## The landing queue (measured, not merged)",
-        "",
-        f"`{queue.detail}`",
+        "## The landing queue (measured, never merged)",
     ]
-    for row in queue.facts.get("rows", [])[:5]:
-        if isinstance(row, dict):
-            lines.append(
-                f"- `{row['branch']}` — {row['verdict']}: {row['ahead']} ahead, "
-                f"{row['merge']}, gates {row['gates']} ({row['gates_detail']})"
-            )
-    lines += ["", "## What needs the owner", ""]
-    lines += [f"{i}. {row}" for i, row in enumerate(escalations(by_key, queue, today), 1)]
-    if len(rows) != len(measures) - 1:  # pragma: no cover - a shape guard, not a rule
-        lines.append("")
-        lines.append("`render: a step produced no row — this is a defect in ops.py`")
+    queue_rows = [r for r in queue.facts.get("rows", []) if isinstance(r, dict)]
+    for row in queue_rows[:3]:
+        lines.append(
+            f"- `{row['branch']}` — **{row['verdict']}**: {row['ahead']} ahead, "
+            f"{row['merge']}, gates {row['gates']} ({row['gates_detail']})"
+        )
+    if len(queue_rows) > 3:
+        lines.append(f"- +{len(queue_rows) - 3} more in `make ops ARGS=--json`")
+    lines += ["", "## What needs the owner"]
+    escalations_ = escalations(by_key, queue, today)
+    lines += [f"{i}. {row}" for i, row in enumerate(escalations_[:3], 1)]
+    if len(escalations_) > 3:
+        lines.append(f"4. +{len(escalations_) - 3} more in `--json`")
     return "\n".join(lines) + "\n"
 
 
@@ -568,7 +591,13 @@ class Outcome:
     code: int
 
 
-def loop(*, dry_run: bool, page_dir: Path | None = None, today: str | None = None) -> Outcome:
+def loop(
+    *,
+    dry_run: bool,
+    page_dir: Path | None = None,
+    today: str | None = None,
+    keep_going: bool = False,
+) -> Outcome:
     """Run the plan in order. The only two hard stops are named in `plan()` and the docstring."""
     today = today or datetime.now(UTC).date().isoformat()
     page_dir = page_dir or (ROOT / PAGE_DIR)
@@ -583,6 +612,7 @@ def loop(*, dry_run: bool, page_dir: Path | None = None, today: str | None = Non
     measures: list[Measure] = []
     queue = Measure("land", UNMEASURED, 0.0, "not reached")
     hard_stop: str = ""
+    warnings: list[str] = []
     for step in steps:
         if step.key == "page":
             continue
@@ -604,11 +634,24 @@ def loop(*, dry_run: bool, page_dir: Path | None = None, today: str | None = Non
             measure = with_check(step, measure)
         measures.append(measure)
         if step.hard and status == RED:
-            hard_stop = f"`{step.key}` is red — {detail}"
-            break
+            if not keep_going:
+                hard_stop = f"`{step.key}` is red — {detail}"
+                break
+            # The person's override: the four pages below are worth having even with a red ruler,
+            # as long as the first line of the page says the ruler is red. Never the default --
+            # an unattended loop that runs past a broken instrument reports numbers nobody can use.
+            continued = f"RULER RED, continued on request — `{step.key}` {detail}"
+            measures.append(Measure("continued", RED, 0.0, continued, {}))
+            warnings.append(continued)
 
-    seconds = time.monotonic() - started
-    page_measure, code = write_page(today, measures, queue, seconds, head, page_dir, hard_stop)
+    # The budget is the sum of what the steps reported, floored by the wall clock: a step knows its
+    # own duration best (and a killed grandchild still spent its time), while the wall clock is the
+    # floor that no accounting can undercut. Taking the larger of the two can only over-report,
+    # which is the direction that keeps the 300 s promise honest.
+    seconds = max(time.monotonic() - started, sum(m.seconds for m in measures))
+    page_measure, code = write_page(
+        today, measures, queue, seconds, head, page_dir, hard_stop, warnings
+    )
     measures.append(page_measure)
     if hard_stop:
         code = EXIT_HARD
@@ -643,6 +686,7 @@ def write_page(
     head: str,
     page_dir: Path,
     hard_stop: str,
+    warnings: list[str] | None = None,
 ) -> tuple[Measure, int]:
     """Write the page. Failing to write it is the second and last hard stop."""
     started = time.monotonic()
@@ -653,7 +697,20 @@ def write_page(
             *measures,
             Measure("stopped", RED, 0.0, hard_stop, {}),
         ]
-    text = render(today, measures, queue, seconds, head)
+    rows = [m for m in measures if m.key != "page"]
+    over = seconds > BUDGET_S
+    budget_note = ""
+    if over:
+        slowest = max(rows, key=lambda m: m.seconds)
+        budget_note = (
+            f"**OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest `{slowest.key}` "
+            f"{slowest.seconds:.0f} s.** The promise is a loop that can run twice; the fix is in "
+            f"that instrument, not in the budget."
+        )
+    text = render(today, measures, queue, seconds, head, budget_note)
+    if warnings:
+        note = "\n".join(f"**{w}**" for w in warnings)
+        text = text.replace("\n\n## What ran", "\n" + note + "\n\n## What ran", 1)
     try:
         page_dir.mkdir(parents=True, exist_ok=True)
         path = page_dir / f"{today}.md"
@@ -662,9 +719,7 @@ def write_page(
         return Measure("page", RED, time.monotonic() - started, f"cannot write: {exc}", {}), (
             EXIT_HARD
         )
-    rows = [m for m in measures if m.key != "page"]
-    if seconds > BUDGET_S:
-        slowest = max(rows, key=lambda m: m.seconds)
+    if over:
         return (
             Measure(
                 "page",
@@ -701,6 +756,13 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="fail when the page cannot be produced; a missing source stays NOT MEASURED",
     )
+    p.add_argument(
+        "--continue",
+        dest="keep_going",
+        action="store_true",
+        help="run past a red step 1 and stamp the page RULER RED (a person's override, never the "
+        "default)",
+    )
     p.add_argument("--today", help="the page's date (YYYY-MM-DD); for tests")
     p.add_argument("--page-dir", type=Path, help="where to write the page; for tests")
     return p
@@ -725,7 +787,9 @@ def main(argv: list[str] | None = None) -> int:
         print("never: merge, revert, delete — the loop measures, regenerates and reports")
         return EXIT_CLEAN
 
-    outcome = loop(dry_run=False, page_dir=args.page_dir, today=today)
+    outcome = loop(
+        dry_run=False, page_dir=args.page_dir, today=today, keep_going=args.keep_going
+    )
     page = outcome.measures[-1]
     if args.json:
         print(
