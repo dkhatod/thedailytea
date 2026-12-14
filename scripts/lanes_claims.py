@@ -116,19 +116,19 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
 
     claims, _ = ledger.read_claims(sorted(directory.glob("*.json")) if directory.is_dir() else [])
     for other in claims:
-        if other["lane"] == lane or stale.stale_reason(other, ttl):
+        if other["lane"] == lane or ledger.stale_reason(other, ttl):
             continue
         for path in other["paths"]:
             if path in paths:
                 moved = content_tail(other, path)
-                held_for = stale.age(stale.minutes_since(other["started"]))
+                held_for = ledger.age(ledger.minutes_since(other["started"]))
                 print(
                     f"note: {other['lane']} claims {path} since {stale.clock(other['started'])} "
                     f"({held_for})" + (f", {moved}" if moved else "")
                 )
 
     started = dt.datetime.now().isoformat(timespec="seconds")
-    held = next((c for c in claims if c["lane"] == lane and not stale.stale_reason(c, ttl)), None)
+    held = next((c for c in claims if c["lane"] == lane and not ledger.stale_reason(c, ttl)), None)
     if held is not None:
         # A second claim in the same lane widens it; it does not replace it. Replacing
         # silently dropped the first file, so a manager editing three files held only the
@@ -199,7 +199,7 @@ def free_said(path: str, suffix: str = "") -> int:
     here = ledger.ROOT.resolve()
     for checkout, _name, minutes in found:
         where = "this checkout" if checkout.resolve() == here else str(checkout)
-        waited = stale.age(minutes) if minutes is not None else "an unknown age"
+        waited = ledger.age(minutes) if minutes is not None else "an unknown age"
         print(f"  modified in {where} (unclaimed, {waited})")
     return 0
 
@@ -216,8 +216,8 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
         if path not in claim_["paths"]:
             continue
         since = stale.clock(claim_["started"])
-        held = stale.age(stale.minutes_since(claim_["started"]))
-        reason = stale.stale_reason(claim_, ttl)
+        held = ledger.age(ledger.minutes_since(claim_["started"]))
+        reason = ledger.stale_reason(claim_, ttl)
         if reason:
             return free_said(
                 path,
@@ -258,10 +258,10 @@ def listing(ttl: float) -> int:
     stale_count = 0
     me = ledger.owner()
     for claim_ in claims:
-        reason = stale.stale_reason(claim_, ttl)
+        reason = ledger.stale_reason(claim_, ttl)
         stale_count += 1 if reason else 0
         paths = claim_["paths"]
-        since_age = stale.age(stale.minutes_since(claim_["started"]))
+        since_age = ledger.age(ledger.minutes_since(claim_["started"]))
         print(
             f"{claim_['lane']}  {'stale' if reason else 'live'}  since "
             f"{stale.clock(claim_['started'])} ({since_age})  "
@@ -282,7 +282,7 @@ def listing(ttl: float) -> int:
     footer = f"{live} live claim(s)" + (f", {stale_count} stale" if stale_count else "")
     print(footer + (" - prune with: make lanes ARGS=--prune" if stale_count else ""))
     held = [
-        one for one in claims if not stale.stale_reason(one, ttl) and ledger.mine(one, None, me)
+        one for one in claims if not ledger.stale_reason(one, ttl) and ledger.mine(one, None, me)
     ]
     for claim_ in held:
         print(

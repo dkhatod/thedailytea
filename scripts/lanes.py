@@ -58,6 +58,7 @@ import argparse
 import sys
 
 import lanes_claims as claims
+import lanes_ledger as ledger
 import lanes_stale as stale
 
 
@@ -86,7 +87,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--ttl",
         type=float,
-        default=stale.DEFAULT_TTL_MIN,
+        default=ledger.DEFAULT_TTL_MIN,
         metavar="MINUTES",
         help="staleness in minutes",
     )
@@ -98,7 +99,7 @@ def main(argv: list[str]) -> int:
         args = parser().parse_args(argv)
     except SystemExit as exit_:  # argparse: --help is 0, a usage error is 2
         return int(exit_.code or 0)
-    ttl = args.ttl if args.ttl >= 0 else stale.DEFAULT_TTL_MIN
+    ttl = args.ttl if args.ttl >= 0 else ledger.DEFAULT_TTL_MIN
     if args.claim is not None:
         raws = [chunk for entry in args.claim for chunk in entry.split()]
         return claims.claim(args.lane, raws, ttl)

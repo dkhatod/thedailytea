@@ -36,6 +36,7 @@ sys.path.insert(0, str(REPO))
 
 import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Five real files, so the one-pass test measures the shape the brief budgets for.
@@ -233,7 +234,7 @@ def test_the_concept_index_is_served_from_the_cache(monkeypatch: pytest.MonkeyPa
 
 
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A real git checkout wired in as `lanes.ROOT`, so a claim writes a real ledger there."""
+    """A real git checkout wired in as `lanes_ledger.ROOT`, so a claim writes a real ledger."""
     root = tmp_path / "repo"
     for path in (*CODE, "docs/one.md", "docs/two.md"):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -244,7 +245,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             cwd=root,
         )
         assert done.code == 0, done.stderr
-    monkeypatch.setattr(lanes, "ROOT", root)
+    monkeypatch.setattr(ledger, "ROOT", root)
     monkeypatch.delenv("TDT_LANES_DIR", raising=False)
     return root
 

@@ -13,55 +13,13 @@ claim mid-change because the row named only the start of the interval.
 from __future__ import annotations
 
 import datetime as dt
-import os
 
 import lanes_ledger as ledger
-
-DEFAULT_TTL_MIN = 90.0
-#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
 
 EXPIRY_WARN_MIN = 10.0
 
 
 #: Characters of a blob id a line shows: enough to tell two apart, short enough to read twice.
-def alive(pid: int) -> bool:
-    """A process that exists, whether or not this user may signal it."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except (OSError, OverflowError):
-        return False
-    return True
-
-
-# --- what may be claimed -----------------------------------------------------
-
-
-def minutes_since(started: str) -> float:
-    """How long ago a claim started; a clock that cannot be read counts as infinitely old."""
-    try:
-        start = dt.datetime.fromisoformat(started)
-    except ValueError:
-        return float("inf")
-    return (dt.datetime.now() - start).total_seconds() / 60
-
-
-def age(minutes: float) -> str:
-    """The age a lane reads: how long they have held it, not only that they hold it."""
-    if minutes < 1:
-        return "just now"
-    if minutes < 60:
-        return f"{int(minutes)}m ago"
-    if minutes < 60 * 24:
-        hours, rest = divmod(int(minutes), 60)
-        return f"{hours}h {rest}m ago" if rest else f"{hours}h ago"
-    days, rest = divmod(int(minutes), 60 * 24)
-    return f"{days}d {rest}h ago" if rest else f"{days}d ago"
-
-
 def clock(started: str) -> str:
     """When it started, as a wall clock: the time today, the date and time otherwise."""
     try:
@@ -95,7 +53,7 @@ def expiring(claim: ledger.Claim, ttl: float) -> str:
     nothing said the clock was about to run out. Advisory like the rest of the ledger: the path
     is still held, and the holder is the one who can restart the clock.
     """
-    left = ttl - minutes_since(claim["started"])
+    left = ttl - ledger.minutes_since(claim["started"])
     if left > EXPIRY_WARN_MIN:
         return ""
     return (
@@ -105,27 +63,13 @@ def expiring(claim: ledger.Claim, ttl: float) -> str:
     )
 
 
-def stale_reason(claim: ledger.Claim, ttl: float) -> str | None:
-    """Why a claim no longer holds a path, or None while it does.
-
-    The pid is only judged when the claim was made on this machine: another host's process
-    table says nothing about this one, so its claim lives until the clock expires it.
-    """
-    minutes = minutes_since(claim["started"])
-    if minutes > ttl:
-        return f"age {age(minutes)}"
-    if claim.get("host") == ledger.HOST and not alive(claim["pid"]):
-        return f"pid {claim['pid']} gone"
-    return None
-
-
 # --- forgetting --------------------------------------------------------------
 
 
 def prune(ttl: float) -> int:
     directory, files = ledger.ledger_files()
     claims, _ = ledger.read_claims(files)
-    stale = [claim_ for claim_ in claims if stale_reason(claim_, ttl)]
+    stale = [claim_ for claim_ in claims if ledger.stale_reason(claim_, ttl)]
     if not stale or directory is None:
         print("no stale claims")
         return 0
@@ -136,9 +80,8 @@ def prune(ttl: float) -> int:
         except OSError as error:
             return ledger.fail(f"cannot prune {claim_['source']}: {error}")
         removed += 1
-        print(
-            f"pruned {claim_['lane']}: {len(claim_['paths'])} path(s) ({stale_reason(claim_, ttl)})"
-        )
+        why = ledger.stale_reason(claim_, ttl)
+        print(f"pruned {claim_['lane']}: {len(claim_['paths'])} path(s) ({why})")
     print(f"pruned {removed} stale claim(s)")
     return 0
 

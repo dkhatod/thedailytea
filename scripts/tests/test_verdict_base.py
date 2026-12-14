@@ -31,6 +31,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
 
 import lanes  # noqa: E402  # pyrefly: ignore[missing-import]
+import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -75,7 +76,7 @@ class Tree:
         git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
         # The two knobs the tools take for "this checkout" and "this ledger", pointed at a
         # scratch tree so a test can never touch the clone's own ledger (test_lanes.py owns it).
-        monkeypatch.setattr(lanes, "ROOT", self.root)
+        monkeypatch.setattr(ledger, "ROOT", self.root)
         monkeypatch.setenv("TDT_LANES_DIR", str(tmp_path / "ledger"))
         self.ledger = tmp_path / "ledger"
 
@@ -103,11 +104,11 @@ class Tree:
             "lane": lane,
             "paths": [APP],
             "started": dt.datetime.now().isoformat(timespec="seconds"),
-            "host": lanes.HOST,
-            "pid": lanes.owner(),
+            "host": ledger.HOST,
+            "pid": ledger.owner(),
             "branch": "lane/example",
             "sha": sha,
-            "cwd": str(lanes.ROOT),
+            "cwd": str(ledger.ROOT),
         }
         row.update(over)
         self.ledger.mkdir(parents=True, exist_ok=True)

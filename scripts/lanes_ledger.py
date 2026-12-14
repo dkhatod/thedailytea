@@ -13,6 +13,7 @@ let `--check` say `free` over an unparsed claim.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import socket
@@ -26,6 +27,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HOST = socket.gethostname()
+
+DEFAULT_TTL_MIN = 90.0
+#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
 
 LEDGER_NAME = "tea-lanes"
 #: A claim is a promise about files. These make it a promise about a tree instead.
@@ -198,3 +202,58 @@ def mine(claim: Claim, lane: str | None, me: int) -> bool:
 
 
 # --- the content behind the names -------------------------------------------
+
+
+# --- how old a row is, and whether it still holds ----------------------------
+
+
+def alive(pid: int) -> bool:
+    """A process that exists, whether or not this user may signal it."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (OSError, OverflowError):
+        return False
+    return True
+
+
+# --- what may be claimed -----------------------------------------------------
+
+
+def minutes_since(started: str) -> float:
+    """How long ago a claim started; a clock that cannot be read counts as infinitely old."""
+    try:
+        start = dt.datetime.fromisoformat(started)
+    except ValueError:
+        return float("inf")
+    return (dt.datetime.now() - start).total_seconds() / 60
+
+
+def age(minutes: float) -> str:
+    """The age a lane reads: how long they have held it, not only that they hold it."""
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{int(minutes)}m ago"
+    if minutes < 60 * 24:
+        hours, rest = divmod(int(minutes), 60)
+        return f"{hours}h {rest}m ago" if rest else f"{hours}h ago"
+    days, rest = divmod(int(minutes), 60 * 24)
+    return f"{days}d {rest}h ago" if rest else f"{days}d ago"
+
+
+def stale_reason(claim: Claim, ttl: float) -> str | None:
+    """Why a claim no longer holds a path, or None while it does.
+
+    The pid is only judged when the claim was made on this machine: another host's process
+    table says nothing about this one, so its claim lives until the clock expires it.
+    """
+    minutes = minutes_since(claim["started"])
+    if minutes > ttl:
+        return f"age {age(minutes)}"
+    if claim.get("host") == HOST and not alive(claim["pid"]):
+        return f"pid {claim['pid']} gone"
+    return None

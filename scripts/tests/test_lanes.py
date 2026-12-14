@@ -248,7 +248,7 @@ def test_a_widened_claim_says_when_it_is_about_to_lapse(
     paths, while the clock still counts from the first claim. The widen must say the interval is
     nearly over, because re-claiming is the lane's chance to see it."""
     root = repo(tmp_path, monkeypatch)
-    write_claim(root, "lane-a", (X,), minutes_ago=stale.DEFAULT_TTL_MIN - 3, pid=ledger.owner())
+    write_claim(root, "lane-a", (X,), minutes_ago=ledger.DEFAULT_TTL_MIN - 3, pid=ledger.owner())
 
     code, out, _ = run(capsys, "--claim", Y, "--lane", "lane-a")
 
@@ -391,7 +391,7 @@ def test_a_check_says_when_the_claim_it_names_is_about_to_lapse(
     held the path, because `--check` printed `since 03:12 (78m ago)` and never the other end of
     the interval. Within ten minutes of the TTL the live answer must name the end."""
     root = repo(tmp_path, monkeypatch)
-    write_claim(root, "lane-b", (X,), minutes_ago=stale.DEFAULT_TTL_MIN - 4, pid=FOREIGN)
+    write_claim(root, "lane-b", (X,), minutes_ago=ledger.DEFAULT_TTL_MIN - 4, pid=FOREIGN)
 
     code, out, _ = run(capsys, "--check", X)
 
@@ -459,7 +459,7 @@ def test_an_expired_claim_frees_the_path_and_prune_removes_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = repo(tmp_path, monkeypatch)
-    write_claim(root, "lane-b", (X,), minutes_ago=stale.DEFAULT_TTL_MIN + 10)
+    write_claim(root, "lane-b", (X,), minutes_ago=ledger.DEFAULT_TTL_MIN + 10)
 
     code, out, _ = run(capsys, "--check", X)
     pruned, prune_out, _ = run(capsys, "--prune")
@@ -494,7 +494,7 @@ def test_a_claim_just_under_the_ttl_still_holds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = repo(tmp_path, monkeypatch)
-    write_claim(root, "lane-b", (X,), minutes_ago=stale.DEFAULT_TTL_MIN - 5, pid=FOREIGN)
+    write_claim(root, "lane-b", (X,), minutes_ago=ledger.DEFAULT_TTL_MIN - 5, pid=FOREIGN)
     write_claim(root, "lane-c", (Y,), pid=FOREIGN)
 
     code, out, _ = run(capsys, "--check", X)
@@ -631,7 +631,9 @@ def test_release_refuses_to_guess_between_two_foreign_claims(
 
     assert code == 2
     assert "lane-a" in err and "lane-b" in err
-    assert (ledger_dir(root) / "lane-a.json").exists() and (ledger_dir(root) / "lane-b.json").exists()
+    assert (ledger_dir(root) / "lane-a.json").exists() and (
+        ledger_dir(root) / "lane-b.json"
+    ).exists()
 
 
 def test_nothing_to_release_is_not_an_error(
@@ -739,10 +741,12 @@ def test_a_check_says_the_content_moved_under_a_live_claim(
         f"when the content moved, and it is not when the claim started: {out!r}"
     )
     after = unclaimed.blob_oid(root / X)
-    assert f"blob {after[:4]} ≠ {held[:4]}" in out, f"both ids, so a lane can tell them apart: {out!r}"
-    assert stale.clock(
-        json.loads((ledger_dir(root) / "lane-b.json").read_text())["started"]
-    ) in out, "the claim's own time is still named, or the two times cannot be compared"
+    assert f"blob {after[:4]} ≠ {held[:4]}" in out, (
+        f"both ids, so a lane can tell them apart: {out!r}"
+    )
+    assert (
+        stale.clock(json.loads((ledger_dir(root) / "lane-b.json").read_text())["started"]) in out
+    ), "the claim's own time is still named, or the two times cannot be compared"
 
 
 def test_the_listing_says_the_content_moved_too(
@@ -752,7 +756,9 @@ def test_the_listing_says_the_content_moved_too(
     a lane that types `make lanes` must not have to run `--check` to find it."""
     root = repo(tmp_path, monkeypatch)
     held = unclaimed.blob_oid(root / X)
-    write_claim(root, "lane-b", (X, Y), pid=FOREIGN, blobs={X: held, Y: unclaimed.blob_oid(root / Y)})
+    write_claim(
+        root, "lane-b", (X, Y), pid=FOREIGN, blobs={X: held, Y: unclaimed.blob_oid(root / Y)}
+    )
     when = rewrite(root / X, "# rewritten\n")
 
     code, out, _ = run(capsys)
@@ -787,7 +793,9 @@ def test_an_untouched_claimed_path_says_nothing_about_content(
 ) -> None:
     """The line earns its place by being rare: a claim whose bytes are still the claimed bytes
     prints nothing extra, on either surface."""
-    root = repo(tmp_path, monkeypatch)
+    # Bare call: `repo` builds the scratch clone as its side effect and points `lanes_ledger` at
+    # it, so the handle is not an unused variable — throwing it away is the fixture's contract.
+    repo(tmp_path, monkeypatch)
 
     assert run(capsys, "--claim", X, "--lane", "lane-a")[0] == 0
     checked, check_out, _ = run(capsys, "--check", X)
