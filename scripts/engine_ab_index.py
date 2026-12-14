@@ -209,12 +209,19 @@ def classify_page(
     if len(sizes_left) == len(sizes_right) and sizes_left != sizes_right:
         index, one, two = _first_difference(sizes_left, sizes_right)
         changed = sum(1 for a, b in zip(sizes_left, sizes_right, strict=True) if a != b)
+        if one[0] != two[0]:
+            # A different run in that position is a *form* change: a heading replaced a paragraph.
+            # "body 18 → 24 px" would read as one run rescaling, which is not what happened.
+            detail = (
+                f"run {index + 1} is now {two[0]} {_px(two[1])} px (was {one[0]} {_px(one[1])} px)"
+            )
+        else:
+            detail = f"{one[0]} {_px(one[1])} → {_px(two[1])} px (run {index + 1})"
         return PageChange(
             number,
             "type_rescaled",
-            f"{changed} of {len(sizes_left)} text runs set at another size: "
-            f"{one[0]} {_px(one[1])}->{_px(two[1])} px, "
-            f"leading {_px(one[2])} → {_px(two[2])} px (run {index + 1})",
+            f"{changed} of {len(sizes_left)} text runs set differently: {detail}, "
+            f"leading {_px(one[2])} → {_px(two[2])} px",
         )
 
     boxes_left, boxes_right = _boxes(_text(left)), _boxes(_text(right))

@@ -158,6 +158,14 @@ def test_classify_reports_every_kind() -> None:
             _text(40, 600, 700, 120, item="i-2"),
         ],
     )
+    reformed = _page(
+        1,
+        [
+            _picture(40, 60, 200, 300),
+            _text(40, 400, 700, 120, size=24, role="heading", item="i-1"),
+            _text(40, 600, 700, 120, item="i-2"),
+        ],
+    )
     moved = _page(
         1,
         [
@@ -208,6 +216,11 @@ def test_classify_reports_every_kind() -> None:
         assert row.kind == kind, f"{kind} landed in {row.kind}"
         assert len(row.text) > 20, f"the {kind} row prints no sentence a reader can act on"
     assert "22" in landed["figures_repriced"].text
+    # a heading replacing a paragraph is a form change, and the row must say so
+    sentence = artefact.classify_page(base, reformed, n=1).text
+    assert artefact.classify_page(base, reformed, n=1).kind == "type_rescaled"
+    assert "heading 24 px" in sentence and "was body 17 px" in sentence, sentence
+    assert "->" not in sentence, "an ASCII arrow is not the paper's vocabulary"
 
 
 def test_a_changed_row_carries_the_numbers_it_changed() -> None:
