@@ -28,8 +28,35 @@ phantom gold offenders and could not see the real condition.
 ruff check + format clean; `test_curated_style_fixture.py` + `test_curated_compose_page.py`
 49 passed; `test_curated_cover_promise.py` 16 passed 1 skipped.
 
-**Next command.** Nothing blocked. Open datum: `test_curated_variety.py`'s 6 composition tests
-hit the repo's per-test SIGALRM cap (`conftest.py:142`, 300 s) in this worktree while two other
-lanes' suites ran (load 10.3 on 18 cores). pytest's `--timeout` does **not** lift it — the cap is
-`TDT_TEST_TIMEOUT_SECONDS`, documented at `conftest.py:29` as an internal probe override, not a
-reader setting. Probe running: same test with the cap at 1200 s (`j338`).
+**Next command.** Nothing blocked on this lane's fix. Second, separate defect found and **not**
+fixed (see below): `test_curated_variety.py`'s fixture pins are stale at base.
+
+## 2. The variety red is a real pre-existing red, hidden by the file's own fixture
+
+With the cap raised (`TDT_TEST_TIMEOUT_SECONDS=1200`) the test does not time out — it **fails**:
+`test_curated_variety.py:528`, `_measured(FIXTURES, readings) == pinned[:4]`:
+
+```
+material-weekend   measured 10 pages            pinned 12
+days-reading       measured 13 pages            pinned 11
+days-nopix         measured  9, ('cover-lead-type', 'cover:opening', 'cover:cast')
+                                               pinned 10, ('cover-lead-type-opening-big', ...)
+days-quiet-rundown measured  3, lead 'title'    pinned (other)
+```
+
+The fixture half is fully determined by **tracked** files (`dev/fixture_inputs.py:15` →
+`backend/tests/curated_fixture`, all in git), and the fixture path has no memo (`flow/compose.py`:
+none), so it is reproducible and cheap: **all 8 fixture editions compose in 1.1 s** in-process.
+In-lane A/B, full recompute, with the role row and with it stashed: **identical for all 8** — the
+row does not move composition, and the pins are stale at base 1084f1eaa without it.
+
+Why nobody saw it: the session fixture composes the private real days as well (430-520 s,
+`backend/tests/compose_cache.py:4-6`), so `conftest.py`'s 300 s SIGALRM errors all six tests before
+any assertion runs. pytest's `--timeout` cannot lift that cap; `TDT_TEST_TIMEOUT_SECONDS` can, and
+`conftest.py:29` calls it "an internal probe override, not a reader setting".
+
+**Not fixed here, deliberately.** Re-pinning is moving a baseline to hide a failure (AGENTS,
+"Prove and maintain"), and the drift (12→10, 11→13 pages and a different cover descent) is a
+composition behaviour change whose owner is not this lane. Handoff: last re-measure was
+`0180e4030` ("gate 21: the variety baseline re-measured"), so bisect `0180e4030..1084f1eaa`, using
+the 1.1 s fixture-only probe (`/tmp/probe_variety_one.py`) rather than the 300 s file.
