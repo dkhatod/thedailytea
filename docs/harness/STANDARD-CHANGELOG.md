@@ -52,3 +52,26 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     *briefs* did not. So: launch from `briefs/<lane>.md`, and a relaunch after a freeze is a file read, not a memory. Same rule as
     "commit inside ten minutes", one layer up: **the manager's state must be on disk too.**
 37. **`land/final` exists** (330aa53fd) — the converged head is a real branch, not a plan. A resume starts there, not from `queue7`.
+
+38. **A "target absent" claim is about a base, so prove it with `git show <base>:Makefile`.** `scripts/claim_kit.py` carried an
+    UNLANDED row for `fact` and `scripts/tests/test_lanes_claim_verbs.py` red at `330aa53fd`: *declared unlanded but the Makefile
+    has it: ['fact']* — the target had landed days earlier. A row that says "this verb has no target" states a fact about a
+    **commit**, so it is proved against that tree (`git show <base>:Makefile | grep '^fact:'`), never against memory or against a
+    working tree that may be newer than the claim. The fix already existed on `land/battery` (`7c78fd488`); it was not taken as
+    base because it was **neither pushed nor verified** — and a base red another lane has already fixed belongs in the report
+    with its sha, not in your branch.
+39. **A superseded branch is deleted in the commit that supersedes it, and `-d` alone refuses.** The test is patch identity —
+    `git cherry <head> <branch>` with no `+` — and `git branch -d` refused **12/12** ("not fully merged") because a landing
+    rewrites history: ancestry is not patch identity. So match each tip's patch-id to the landing that superseded it (`git show
+    <sha> | git patch-id --stable`), name both in the commit message, then `git branch -d -f`. Two cases are not a lander's call:
+    a branch whose content landed under a *different* patch (`cherry` still prints `+` — flag it, never force it), and a branch a
+    live worktree holds (`/private/tmp/wt-sync` held `lane/standard-sync` here) — report it and leave the checkout alone.
+40. **Re-derive the queue per merge; it was wrong in four ways at once.** (a) `lane/prove-sync` and `lane/standard-sync` are the
+    **same sha** (`1bdb09f03`), so landing the second is an empty merge. (b) Three of the 13 "one-file conflicts" (`beta`,
+    `tables-shape-b`, `capacity-profiles`) differ from the new head by `STATE.md` **alone** — content already landed under other
+    patches, so landing them adds a page and nothing a reader can use. (c) Two (`dead-slack-owner`, `lake-verdict`) write the size
+    their own change grew into `size_budgets.json`: changelog 30, refused. (d) One proven-green branch (`wire-or-retire`)
+    introduced **3** static failures — a 400-character `declared=` string, E501 plus format — and only `static_delta` saw it.
+    And the instruments disagree: `make explain` printed **0 unclassified** on the tree where `test_explain_provenance` was red on
+    five targets (`crit`, `fact`, `facts`, `land-gate`, `reviews`). A number without the sha it was measured at is a rumour:
+    entry 35 says `explain_targets.py` is 535/537; at `a9bdefdb4` it is **316/537**.
