@@ -235,10 +235,12 @@ def plan(today: str, json_mode: bool) -> list[Step]:
         Step(
             key="life",
             title="regenerate the lane-life page, then check it",
-            argv=["make", "life"],
+            argv=["make", "life", "ARGS=--no-append"],
             legend="0 measured · 2 no log to measure at all",
             timeout=60,
-            writes="evidence/session/life.jsonl",
+            # `--no-append` on purpose: appending tonight's row is the recording step's decision, not
+            # the loop's. A loop that writes its own history cannot be re-run to check itself, and
+            # the whole value of step 3 is that the same tree renders the same page twice.
         ),
         Step(
             key="reds",
