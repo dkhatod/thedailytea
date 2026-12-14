@@ -1,27 +1,21 @@
 # STATE — lane/claim-prune
 
-**Last thing that worked:** `scripts/tests/test_lanes.py` — 45 passed, 0 failed.
-`--prune` (three witnesses + `--dry-run`/`--window`), and dir/glob expansion both green.
+**DONE — all three fixes green. Tip 31cbbb11f.**
 
-## Fix 1 — root cause and rule
-`owner()` records the nearest non-wrapper ancestor, so every subagent of one session records the
-**same** harness pid (`89513`: 6 claims, `41754`: 4 — both alive hours after those lanes died).
-`alive(pid)` was therefore never a death witness. Now:
-- clock past TTL -> prune, line `pruned <lane>: <N> min, age over the <ttl> min TTL`;
-- pid gone (`no process`) -> prune once `no commit` in the window, line
-  `pruned recovery: 62 min, no process, no commit` (the brief's measured case, reproduced);
-- pid shared (`no process of its own`) -> ALSO needs age >= `--window` (default 90), so a lane
-  reading 80 branches for 45 min keeps its claim;
-- a commit touching the claimed paths inside the window keeps the claim.
-Every keep prints its reason. `--dry-run` prints `would prune`; nothing is silent.
+1. `--prune` takes three witnesses (`owner_note` + `recent_commit` + age), `--dry-run`, `--window`
+   (90 default), and prints every prune with its age and every keep with its reason.
+   `scripts/tests/test_lanes.py`: 45 passed. Real ledger dry run: 4 kept (commit witness), 9 would prune.
+2. A directory and a glob expand to the files they name, cap 5, printing `expanded …`, the exact
+   `claim: make lanes CLAIM="…"` line, and the `N over / keep these 5 / over the limit` shape.
+3. `docs/adr/README.md`: six sections routed by question + generated list of all 230 ADRs
+   (231 files = 230 + TEMPLATE.md). `scripts/adr_index.py --check` → 230/230.
 
-## Fix 2 — expansion
-`expand()` turns a directory or a glob into files, cap 5, prints `expanded <dir> -> N file(s)`
-and `claim: make lanes CLAIM="…" LANE=<lane>`. Over the cap prints `N over` / `keep these 5:` /
-`over the limit:` (the `friction-fixes` shape).
+**Docs shipped in the same change:** `docs/lanes.md` (witness table, expansion), `briefs/HEAD.md`
+claim line, worklog at `harness-local/agent-workflow/evidence/worklogs/lanes/claim-prune.md`.
 
-## Fix 3 — docs/adr/README.md: NOT STARTED
-231 files, 69 routed (30%), no README. Need six sections routed by question + generated file list.
-
-## Next command
-`make lanes ARGS='--prune --dry-run'` then build `docs/adr/README.md`.
+## Open, for the lander
+- Two of the brief's numbers were wrong on this tree (documented in the worklog §1): `--prune`
+  already existed (the bug was inside `stale_reason`), and the ADR status counts are 207/24/41/166/0,
+  not "14 prose / 0 field".
+- `evidence/recovery/` does not exist in a fresh worktree, so the brief's own example claim now
+  answers "holds no file" — correct, but surprising.
