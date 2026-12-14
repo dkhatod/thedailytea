@@ -67,6 +67,8 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         dotenv_filtering="only_existing",
         # Invalid values raise here, at construction, rather than at use.
         validate_default=True,
+        # A model round-trips its own dump; an env alias (`TDT_...`) is not a field name.
+        validate_by_name=True,
     )
 
     # Environment variables starting with these prefixes belong to us. Anything
@@ -159,11 +161,9 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         description="Private directory for API and worker telemetry; empty disables it.",
     )
 
-    # Curated-corpus locations for the dev station (app.curated.dev constants
-    # read these env vars directly at import). Declared here so the names are
-    # legitimate configuration, not unknown TDT_* typos — and so a lane can
-    # point them at a nonexistent directory to simulate the absent-corpus
-    # world that CI runs in.
+    # Curated-corpus locations for the dev station (app.curated.dev reads these env vars at
+    # import): declared so the TDT_ names are configuration, and a lane can point them at an
+    # absent directory (the CI world).
     corpus_dir: Path | None = Field(
         default=None,
         validation_alias=AliasChoices("TDT_CORPUS_DIR"),

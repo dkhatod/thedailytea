@@ -314,9 +314,7 @@ def test_unknown_environment_raises(environment: str) -> None:
         make_settings(environment=environment)
 
 
-def test_corpus_knobs_are_known_env_vars(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_corpus_knobs_are_known_env_vars(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """TDT_CORPUS_DIR et al. are declared fields, not unknown-env typos.
 
     The curated dev constants read these names directly; without fields the
