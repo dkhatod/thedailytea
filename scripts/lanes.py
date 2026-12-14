@@ -20,9 +20,18 @@ lane that died is the bureaucracy this brief exists to avoid, and it needs an AD
 the lane process that made it is gone; `make lanes` prints `stale` beside such a row and
 `--prune` removes it. An advisory ledger that never forgets is bureaucracy.
 
-**Narrow, deliberately.** A claim covers 1 to 5 files: a directory or a glob is refused
+**Narrow, deliberately.** A claim covers 1 to 5 **code** paths: a directory or a glob is refused
 (exit 2), because a claim is a promise about files, not a tree — and a promise about a tree
-is what makes a registry territorial.
+is what makes a registry territorial. A `.md` is documentation: recorded with the rest but
+charged no slot, because a doc cannot collide destructively (two lanes editing one page is a
+merge, not a lost file) and the change that must ship it is the same change. Two lanes lost
+attempts to that collision on 14 Dec; one needed 13 paths and paid three claims for one change.
+
+**Discovery is the claim's other half.** The claim prints four answers per path — who imports
+it, which tests reach it, the seam check that owns it, the nearest existing thing by concept —
+because two of two reinstated lanes never ran `make find` or `make who` before designing. The
+answers come from `scripts/claim_kit.py`; a claim whose answers cannot be measured still
+succeeds and says `NOT MEASURED`.
 
 **Where the ledger lives.** `$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes`
 of the clone this checkout belongs to: the same shared store `harness/bin/friction.py` uses
@@ -31,8 +40,9 @@ no claim is ever a file in a worktree or in a commit (`harness-local/` is gitign
 per-worktree alternative would have hidden every claim made in a worktree).
 
 Exit contract: **0** free or done · **1** `--check` found a live claim held by someone else ·
-**2** usage: no lane name, a directory, a glob, more than 5 files, a path outside the
-checkout, an unreadable ledger, or a `--release` that would have to guess between two lanes.
+**2** usage: no lane name, a directory, a glob, more than 5 code paths (a `.md` is free), a path
+outside the checkout, an unreadable ledger, or a `--release` that would have to guess between two
+lanes.
 """
 
 from __future__ import annotations
@@ -49,11 +59,16 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HOST = socket.gethostname()
 DEFAULT_TTL_MIN = 90.0
+#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
 MAX_PATHS = 5
+#: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
+#: lost file — and the change that must ship its doc is the same change.
+DOC_SUFFIX = ".md"
 LEDGER_NAME = "tea-lanes"
 #: A claim is a promise about files. These make it a promise about a tree instead.
 PATTERN_CHARS = "*?["
@@ -203,6 +218,26 @@ def claimable(raw: str) -> str:
     return relative.as_posix()
 
 
+def code_paths(paths: list[str]) -> list[str]:
+    """The paths that consume one of the five slots — everything a documentation page is not."""
+    return [one for one in paths if not one.endswith(DOC_SUFFIX)]
+
+
+def discovery(paths: list[str], *, root: Path = ROOT) -> int:
+    """Print the four answers a lane would otherwise grep for; never fail a written claim.
+
+    A claim is a promise already kept once the ledger row is written, so a missing index must
+    cost a `NOT MEASURED` line and nothing else.
+    """
+    try:
+        import claim_kit  # pyrefly: ignore[missing-import] - same directory, added to sys.path
+
+        print("\n".join(claim_kit.block(paths, root=root)))
+    except Exception as error:
+        print(f"discover  NOT MEASURED (claim_kit could not run: {type(error).__name__}: {error})")
+    return 0
+
+
 # --- reading and ageing the ledger ------------------------------------------
 
 
@@ -274,6 +309,20 @@ def clock(started: str) -> str:
     return start.strftime("%Y-%m-%d %H:%M")
 
 
+def expiry(started: str, ttl: float) -> str:
+    """When a claim stops holding, in the same clock it started in.
+
+    The row printed `since 03:33` and never the other end, so a lane could not see that a 90
+    minute claim would lapse before the work did; two claims expired mid-change in one night
+    and protected nothing. Which end of the interval a lane needs is the one it is not at.
+    """
+    try:
+        start = dt.datetime.fromisoformat(started)
+    except ValueError:
+        return "an unreadable time"
+    return clock((start + dt.timedelta(minutes=ttl)).isoformat())
+
+
 def stale_reason(claim: Claim, ttl: float) -> str | None:
     """Why a claim no longer holds a path, or None while it does.
 
@@ -308,15 +357,17 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     lane = lane.strip()
     if not LANE_NAME.match(lane):
         return fail(f"lane name {lane!r} must be letters, digits, dot, dash or underscore")
-    if len(raws) > MAX_PATHS:
-        return fail(
-            f"a claim covers at most {MAX_PATHS} paths, and {len(raws)} were given: "
-            "name the files you will change, and split a wide job into lanes"
-        )
     try:
         paths = [claimable(raw) for raw in raws]
     except Refusal as refusal:
         return fail(str(refusal))
+    if len(code_paths(paths)) > MAX_PATHS:
+        return fail(
+            f"a claim covers at most {MAX_PATHS} paths of code, and {len(code_paths(paths))} "
+            "code paths were given: name the files you will change, and split a wide job into "
+            "lanes — a `.md` is documentation, recorded with the rest without consuming a slot"
+        )
+    requested = list(paths)
     directory, branch = ledger_and_branch()
     if directory is None:
         return fail("no ledger: this is not a git checkout, or git cannot answer")
@@ -339,10 +390,12 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         # silently dropped the first file, so a manager editing three files held only the
         # last one -- the exact loss this ledger exists to prevent.
         merged = list(mine["paths"]) + [path for path in paths if path not in mine["paths"]]
-        if len(merged) > MAX_PATHS:
+        added = [path for path in paths if path not in mine["paths"]]
+        if len(code_paths(merged)) > MAX_PATHS:
             return fail(
-                f"{lane} already claims {len(mine['paths'])} path(s); adding {len(paths)} "
-                f"would pass the {MAX_PATHS}-path limit: release first, or split the job"
+                f"{lane} already claims {len(code_paths(mine['paths']))} code path(s); adding "
+                f"{len(code_paths(added))} would pass the {MAX_PATHS} paths of code one claim "
+                "may hold: release first, or split the job (a `.md` is recorded without a slot)"
             )
         paths = merged
         started = mine["started"]
@@ -362,10 +415,11 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
 
     print(
         f"{'widened to' if mine is not None else 'claimed'} {len(paths)} path(s) as {lane} "
-        f"since {clock(started)}: {' '.join(paths)}"
+        f"since {clock(started)}, expires {expiry(started, ttl)} ({ttl:g} min TTL): "
+        f"{' '.join(paths)}"
     )
     print("release with: make lanes ARGS='--release --lane <this lane>'")
-    return 0
+    return discovery(requested, root=ROOT)
 
 
 def check(raw: str, lane: str | None, ttl: float) -> int:
@@ -480,7 +534,7 @@ def release(lane: str | None) -> int:
             return fail(f"cannot release {source}: {error}")
         print(
             f"released {claim_['lane']} ({len(claim_['paths'])} path(s), "
-            f"started {clock(claim_['started'])})"
+            f"started {clock(claim_['started'])}): {' '.join(claim_['paths'])}"
         )
     return 0
 
@@ -515,7 +569,12 @@ def parser() -> argparse.ArgumentParser:
         description="Who is editing what, right now: advisory, expiring claims on files.",
     )
     action = p.add_mutually_exclusive_group()
-    action.add_argument("--claim", nargs="+", metavar="PATH", help="claim 1-5 files as your lane")
+    action.add_argument(
+        "--claim",
+        nargs="+",
+        metavar="PATH",
+        help="claim up to 5 code paths (a .md takes no slot) as your lane",
+    )
     action.add_argument("--check", metavar="PATH", help="who holds this file, and since when")
     action.add_argument(
         "--release",

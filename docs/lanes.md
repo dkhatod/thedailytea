@@ -23,11 +23,17 @@ make lanes ARGS='--prune'                                  # drop the stale ones
 
 ## Claim
 
-`CLAIM` takes 1 to 5 files (whitespace-separated) and `LANE` names the claiming lane. One JSON file
+`CLAIM` takes 1 to 5 **code** paths (whitespace-separated) and `LANE` names the claiming lane. One JSON file
 per lane records `{lane, paths, started, host, pid, branch}` — who, which files, since when, from
 where, as which lane process, on which branch. Claiming a path someone else already holds still writes
 the claim and prints `note: <lane> claims <path> since <time> (<age>)`: the ledger reports, it does
 not arbitrate.
+
+A `.md` is documentation: recorded with the rest of the claim but charged **no slot**, because a
+doc cannot collide destructively (two lanes editing one page is a merge, not a lost file) and the
+change that must ship its doc is the same change. So a claim holds up to five code paths plus any
+number of docs; two lanes lost attempts to that collision on 14 Dec, one needing 13 paths and
+paying three claims for one change.
 
 `pid` names the **lane**, not the command: the nearest ancestor of the command that is not a
 per-command wrapper (`make`, `uv`, a fresh `bash`, a `python`), which is the agent or the terminal
@@ -63,6 +69,12 @@ it. `make lanes` marks the row `stale`, and `--prune` deletes it. `--release` de
 claim, or the one you name (`ARGS='--release fit'`); with neither it refuses to guess between two
 other lanes' claims and exits 2 — guessing whose file to forget is how a lane lost its work.
 
+Both ends of that interval are printed. A claim row reads
+`since 03:33, expires 05:03 (90 min TTL)`, and `--release` names the paths it dropped. Two claims
+expired mid-change in one night and protected nothing: `since 03:33` beside a job that ran two hours
+reads as safe until the lane does the arithmetic, and nobody does arithmetic under deadline. A
+long change is a second claim, not a hope.
+
 ## Where the ledger lives
 
 `$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes` — the same shared store
@@ -79,7 +91,7 @@ empty. Outside a git checkout the tool cannot place a ledger, so `--claim` fails
 | --- | --- |
 | 0 | free, or the command did what you asked (including `no claims` and `no stale claims`) |
 | 1 | `--check` found a live claim held by someone else |
-| 2 | usage: no lane name, a directory, a pattern, more than 5 files, a path outside the checkout, an unreadable ledger, or a `--release` that would have to guess |
+| 2 | usage: no lane name, a directory, a pattern, more than 5 code paths (a `.md` is free), a path outside the checkout, an unreadable ledger, or a `--release` that would have to guess |
 
 Measuring nothing is a legitimate green here: a clone with no ledger prints `no claims` and exits 0,
 because absence is the normal state and the tool must not pretend otherwise.
@@ -89,11 +101,51 @@ target `1` and `2` are both non-zero. That is enough for `|| echo held`, and whe
 *held* from *usage* it calls the tool directly:
 `uv run python scripts/lanes.py --check <path>`.
 
+## What a claim prints
+
+`CLAIM` writes the ledger row and then the four answers a lane would otherwise spend minutes
+grepping for. Two of two reinstated lanes never ran `make find` or `make who` before designing,
+and one found the merge gate by `grep -rln` after twelve minutes of reading: a tool that must be
+remembered is a habit, and habits are the first thing lost under deadline. So the answers arrive
+with the command every lane types anyway.
+
+```
+$ make lanes CLAIM="scripts/verdict_answer.py" LANE=fit
+claimed 1 path(s) as fit since 03:33, expires 05:03 (90 min TTL): scripts/verdict_answer.py
+release with: make lanes ARGS='--release --lane <this lane>'
+discover  scripts/verdict_answer.py
+  who     3 importer(s) of 2189 text(s) surveyed (python imports only) — scripts/tests/test_verdict.py, …
+  tests   2 test file(s) of 672 test file(s) scanned (that name it; `make verdict` measures which ran) — …
+  gate    0 check(s) in harness/harness.toml [seam_checks] (no domain/no tier doc trigger; no prefix in that table matches this path)
+  near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make find TERM=<word>` lists them) — Verdict · scripts/verdict_answer.py (this file), …
+```
+
+| answer | the source that owns it | what it cannot see |
+| --- | --- | --- |
+| who imports it | `concepts.survey().imported_by`, the graph `make who` reads | a `.ts` import, a render or runtime edge, a `.sql`/`.json` path |
+| which tests reach it | `verify_tally.owners_of()`, the census the evidence gate reads | execution — `make verdict` measures that; a test that merely names the file counts |
+| the gate that owns it | `seams.touched_seams()`, the typed `harness/harness.toml [seam_checks]` API | the suite: ruff and pytest run on every Python file whatever the seams say |
+| nearest by concept | `concepts.cached_index()` + `rank()`, the ledger `make find` reads | a concept with no purpose line, and a name the index never saw imported |
+
+**An absent answer never reads as "nothing there".** A measured zero prints the population it was
+measured over (`0 importer(s) of 2189 text(s) surveyed`); an answer that could not be measured
+prints `NOT MEASURED (<reason>)` — a missing index, an unreadable source, or a claim about a tree
+the indexes were not built for. The block prints no blank answer and never says `none`; it is the
+four questions a lane asks *before editing*, and each row above names what it leaves out.
+
+`uv run python scripts/claim_kit.py <path>…` prints the same block without claiming anything. A
+claim whose answers cannot be measured still succeeds: the ledger row is the promise, and the
+block says `NOT MEASURED` rather than failing it.
+
+The block is also excluded from its own test census: `scripts/tests/test_claim_kit.py` names real
+files to measure them, so counting it would report every path it names as reached.
+
 ## What a claim cannot be
 
-A directory (`backend/tests/`), a pattern (`backend/**`) and a sixth path are refused with exit 2
-and nothing written. A claim is a promise about files, not a tree; a promise about a tree is what
-makes a registry territorial, and the point of this one is that it makes an edit surgical.
+A directory (`backend/tests/`), a pattern (`backend/**`) and a **sixth code path** are refused
+with exit 2 and nothing written — a `.md` may come along free, but code is what can be lost. A
+claim is a promise about files, not a tree; a promise about a tree is what makes a registry
+territorial, and the point of this one is that it makes an edit surgical.
 
 ## What it costs
 
@@ -107,6 +159,18 @@ average 6.3 (30 runs, `make lanes`):
 | `make lanes ARGS='--check <held path>'` | 98–114 ms | 1 `ps`, 1–6 JSON reads; 38 ms of tool work |
 | `make lanes` (list, 6 claims) | 97 ms | 1 `ps`, 6 JSON reads; 31 ms of tool work |
 | `make lanes CLAIM="…" LANE=…` | 119 ms | 1 `git rev-parse`, 1 `ps`, one write |
+| `make lanes CLAIM="<5 code paths>" LANE=…` | 401 ms | 1 `git rev-parse`, 1 `ps`, one write, plus the block: one `survey`, one `cached_index`, one `owners_of` |
+
+The block is the part worth counting. Best of 3 on five real paths (14 Dec): **0.40 s** for the
+whole claim at load average ~7, **0.71 s** at load average 32 — 89–150 ms the claim machinery the
+table above already priced, the rest the four answers. The clock nearly doubled while the
+composition did not move: one `survey` (2189 texts), one `cached_index` (2430 rows), one
+`owners_of` (671 test files) per claim, whichever the load. The first claim after any tracked file
+changes pays the concept index rebuild once (**0.91–1.21 s** measured), because that cache is keyed
+on the tree's fingerprints; `make find` pays it identically. It is also why
+`concepts.sql_concepts` now names the files behind every count: a row whose consumer count could
+not be expanded invalidated the whole cache, so every read paid a rebuild instead of a cache hit
+(0.75 s → 0.05 s for the index).
 
 The wall clock moved ±20 % between runs at load averages 4.8–6.3 while the composition and the
 in-process numbers held, so read the composition: the rest of each clock is interpreter start (~30 ms)

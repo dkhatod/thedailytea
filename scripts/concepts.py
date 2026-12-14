@@ -197,11 +197,6 @@ def consumer_names(surveyed: Survey, path: str, name: str) -> set[str]:
     return found
 
 
-def consumers_of(surveyed: Survey, path: str, name: str) -> int:
-    """Distinct files that import the name, or use it through an import alias."""
-    return len(consumer_names(surveyed, path, name))
-
-
 # --- concepts from the tree ---------------------------------------------------
 
 
@@ -342,6 +337,7 @@ def sql_concepts(surveyed: Survey) -> list[Concept]:
             if not purpose:
                 continue
             for name in names:
+                who = consumer_names(surveyed, path, name)
                 found.append(
                     Concept(
                         name=name,
@@ -349,7 +345,8 @@ def sql_concepts(surveyed: Survey) -> list[Concept]:
                         symbol=name,
                         kind="sql",
                         purpose=purpose,
-                        consumers=consumers_of(surveyed, path, name),
+                        consumers=len(who),
+                        consumer_files=tuple(sorted(who)),
                         lines=_span(node),
                         area=area_of(path),
                     )

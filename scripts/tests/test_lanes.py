@@ -155,6 +155,28 @@ def test_a_claim_records_the_lane_the_paths_and_the_session(
     dt.datetime.fromisoformat(record["started"])  # a stranger can read when it started
 
 
+def test_a_claim_says_when_it_expires(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A claim that expired mid-work protected nothing, twice in one night, because the lane read
+    `since 03:33` and never the other end of the interval. The row must say when it stops
+    holding, in the clock a lane reads, and name the TTL it is counting from."""
+    root = repo(tmp_path, monkeypatch)
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-a", "--ttl", "30")
+
+    assert code == 0
+    assert "30 min TTL" in out, f"the TTL is a choice a lane makes, and must be echoed: {out!r}"
+    assert "expires " in out, f"the claim must say when it stops holding: {out!r}"
+    started = json.loads((ledger(root) / "lane-a.json").read_text())["started"]
+    expiry = dt.datetime.fromisoformat(started) + dt.timedelta(minutes=30)
+    assert lanes.clock(expiry.isoformat()) in out, "the expiry is the start plus the TTL"
+    default = run(capsys, "--claim", Y, "--lane", "lane-b")
+    assert "90 min TTL" in default[1], (
+        "with no --ttl the printed number is the default, not a guess"
+    )
+
+
 def test_a_second_claim_in_the_same_lane_widens_it_instead_of_replacing_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -434,6 +456,20 @@ def test_release_removes_this_sessions_claim(
 
     assert code == 0 and "released lane-a" in out
     assert not (ledger(root) / "lane-a.json").exists()
+
+
+def test_release_names_the_paths_it_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lane released by name from another session is the case that needs this: `released lane-a
+    (5 path(s))` does not say which five, and the paths are the only thing the row protected."""
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X, Y), pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--release", "lane-a")
+
+    assert code == 0
+    assert X in out and Y in out, f"the dropped paths must be named: {out!r}"
 
 
 def test_release_by_name_works_from_another_session(
