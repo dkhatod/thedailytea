@@ -150,7 +150,7 @@ import time
 
 def main() -> int:
     if "--bad" in sys.argv:
-        lake = os.environ.get("TDT_VISIBILITY_HOME", "?")
+        lake = os.environ.get("VISIBILITY_HOME", "?")
         print(f"probe: measured nothing - no input row in {lake}/receipts.jsonl", file=sys.stderr)
         return 2
     if "--dash" in sys.argv:
@@ -303,7 +303,7 @@ def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: 
     root = _sandbox(tmp_path, "probe.sh:")
     body = _body(root).replace(
         'valid = { args = [], expect = "row" }',
-        "valid = { args = [], setup = 'echo 2 > \"$TDT_VISIBILITY_HOME/receipts.jsonl\"', "
+        "valid = { args = [], setup = 'echo 2 > \"$VISIBILITY_HOME/receipts.jsonl\"', "
         'expect = "row" }',
     )
     manifest = load_manifest(_manifest(root, body))

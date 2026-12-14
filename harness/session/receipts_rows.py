@@ -105,7 +105,7 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
 def load(explicit: str | Path | None = None) -> Receipts | None:
     """Every parseable receipt as a row, plus the file's pin. None when the lake does not exist.
 
-    The lake is per checkout (`<runs>/receipts.jsonl`, `TDT_VISIBILITY_HOME` overrides), so a
+    The lake is per checkout (`<runs>/receipts.jsonl`, `VISIBILITY_HOME` overrides), so a
     fresh worktree has none: that returns None and the report says NOT MEASURED, naming the path it
     looked at. Silence is not zero.
     """

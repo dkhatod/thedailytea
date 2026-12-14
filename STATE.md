@@ -23,15 +23,17 @@ Census `65 make targets · 23 entry · 1 alias · 41 non-gate · 0 unclassified`
 classification row is 13 lines, and every remaining branch in the pile adds one target. Split the
 table (`lane/census-split`; it held 0 commits when this pass measured) and both land unedited.
 
-## Open question (owner's, not a lander's)
+## Open question → `lane/selftest-env` (a lane's, not the pass's any more)
 
-`harness/core/selftest.py:378` hands each row `TDT_VISIBILITY_HOME`; `home.py:29` reads
-`VISIBILITY_HOME` (renamed by `lane/knob-rename`, landed `965ad0f4d`). **The rows' private lakes are
-empty and the rows write the shared lake** — measured: 6 `/tmp/selftest-*/lake` dirs empty, and
-`<shared>/.cache/tdt-visibility/runs/20261214T204413-5ef373c343` created by this pass's
-`make selftest` (exit 0, "all green"). Sweep is 3 files: `harness/core/selftest.py`,
-`harness/selftest.toml`, `harness/tests/test_selftest.py`. Falsifier for the fix: after it, those
-private `lake/` dirs hold a run and the shared `runs/` count does not move.
+`harness/core/selftest.py:378` handed each row the retired `TDT_`-prefixed spelling of the knob
+(the one `home.py:29` stopped reading at `965ad0f4d`). **Every row's private lake was empty and every
+row wrote the shared lake** — measured by the fourth pass: 6 `/tmp/selftest-*/lake` dirs empty, and
+`<shared>/.cache/tdt-visibility/runs/20261214T204413-5ef373c343` created by a `make selftest` that
+exited 0 and printed "all green". `lane/selftest-env` carries the rename (5 files: `selftest.py`
+imports the name from the owner, `harness/selftest.toml`, `harness/tests/test_selftest.py`,
+`harness/session/receipts_rows.py`, the regenerated `docs/concepts.md`) and the test that would have
+caught it: a row in a clean `TMPDIR` must put its lake there and leave the shared `runs/` count
+unmoved. Landed or not, the next pass reads the test, not the page.
 
 ## The last thing that worked
 
