@@ -314,16 +314,21 @@ def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_committed_page_is_current() -> None:
-    """The drift guard: regenerate and fail when the committed page differs.
+    """The drift guard: regenerate and compare, and never call a dirty tree current.
 
-    Live rows are re-measured on every run and are allowed to move with the tree (that is what
-    `live` means on the page); every fixed row and the page's whole skeleton are pinned by
-    `report.fingerprint`, so a template edit or a refreshed artefact without a regenerated page
-    is red here rather than discovered by the owner a week later.
+    A live value is compared against the committed page when this tree *is* the commit, so a
+    template edit, a refreshed artefact, or a number the tool no longer prints is red here rather
+    than discovered by the owner a week later. A tree with uncommitted changes is exit 2, never 0:
+    its numbers are a lane's, not the branch's facts — a lane re-rendered this page from its own
+    checkout once and `sizes` came to read `1764 … 2 over budget`, which matches no sha. CI runs
+    this in a clean checkout, where it is the strict 0.
     """
     code, said = report.check(REPO)
 
-    assert code == 0, said
+    if report._dirty(REPO):  # pyrefly: ignore[private-usage]
+        assert code in (0, 2), said
+    else:
+        assert code == 0, said
 
 
 def test_check_survives_a_live_fact_becoming_measurable(tmp_path: Path) -> None:
@@ -392,3 +397,81 @@ def test_a_map_at_the_module_path_reaches_the_page_and_a_stem_keyed_one_does_not
     assert len(floor.cells) == 1, "one module is one row, whichever names its map has"
     assert "10 of 20" in floor.cells[0].text, floor.cells[0].text
     assert floor.cells[0].source.endswith("kill-map/backend/app/core/matte.json (`--keep-kills`)")
+
+
+def test_a_moved_live_value_fails_and_names_both_numbers(tmp_path: Path) -> None:
+    """The defect this guard could not see: a live number moved and the page said it was current.
+
+    The tool now prints 240 files where the committed page says 100. `--check` must not pass: it
+    names the row, the committed value and the live value, so a reader can tell which side moved.
+    """
+    root = full_tree(tmp_path).root
+    report.write(report.build(root, run=fake_run(every_fact())), root)
+
+    answers = every_fact()
+    answers["check_sizes.py"] = _ran(
+        0, "size: 240 files, 90 budgets, 0 over budget, 2 over ceiling\n"
+    )
+    code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: False)
+
+    assert code == 1, said
+    assert "sizes" in said, said
+    assert "100 files" in said and "240 files" in said, said
+
+
+def test_a_moved_live_value_in_a_dirty_tree_is_not_a_pass(tmp_path: Path) -> None:
+    """Exit 2, never 0: a lane's uncommitted number is not that commit's fact.
+
+    The page once read `1764 … 2 over budget` because a lane re-rendered it from its own checkout.
+    A tree with uncommitted changes must therefore refuse to call a moved value current — and say
+    both numbers and the reason, so the lane can re-render from a clean worktree at a named sha.
+    """
+    root = full_tree(tmp_path).root
+    report.write(report.build(root, run=fake_run(every_fact())), root)
+
+    answers = every_fact()
+    answers["check_sizes.py"] = _ran(
+        0, "size: 240 files, 90 budgets, 0 over budget, 2 over ceiling\n"
+    )
+    code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: True)
+
+    assert code == 2, said
+    assert "uncommitted" in said, said
+    assert "100 files" in said and "240 files" in said, said
+
+
+def test_a_lake_derived_value_is_never_compared(tmp_path: Path) -> None:
+    """`mttc` reads the lake, which moves with use: no commit can pin it, so it is not drift.
+
+    The row that taught the rule: the owner's checkout has 63 observed runs, a fresh worktree has
+    none, and neither number is a fact about a commit.
+    """
+    root = full_tree(tmp_path).root
+    report.write(report.build(root, run=fake_run(every_fact())), root)
+
+    later = every_fact()
+    later["mttc"] = _ran(3, "observer error: MTTC UNKNOWN — insufficient history: 70 runs\n")
+    code, said = report.check(root, run=fake_run(later), uncommitted=lambda _: False)
+
+    assert code == 0, said
+    assert "3 runs" in (root / "harness/report/report.md").read_text()
+
+
+def test_a_live_value_carries_the_tree_that_measured_it(tmp_path: Path) -> None:
+    """Provenance beside every live value: a number without its tree cannot be checked later.
+
+    The page once read `sizes 1764 files` while the tool printed 1781 at the sha it claimed to
+    describe, and nothing on the page could say which tree 1764 belonged to. The stamp is
+    provenance, not a fact: it names the sha and whether that tree was the commit, and `--check`
+    never compares it (a page that pinned its own sha could never be committed).
+    """
+    page = report.build(full_tree(tmp_path).root, run=fake_run(every_fact()))
+    md, html = page.render_md(), page.render_html()
+
+    stamp = page.stamp
+    assert "git does not know" in stamp, stamp
+    for row in page.rows:
+        for cell in row.cells:
+            if cell.live and cell.measured:
+                assert f"{cell.text} ({stamp})" in md, cell.text
+                assert f"{cell.text} ({stamp})" in html, cell.text

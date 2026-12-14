@@ -51,7 +51,9 @@ class Cell:
     """One measured value, or the reason it is not measured.
 
     `live` means the fact is re-measured on every run, so a committed page may hold an older value
-    and `--check` must not compare it. `source` is always the producer: a command to type, or a
+    and `--check` must not compare it blindly. `lake_derived` means the value is read from the
+    visibility lake rather than from this tree: it moves with use, so no commit can pin it and
+    `--check` never compares it at all. `source` is always the producer: a command to type, or a
     path to read. `why` is only set when `measured` is false.
     """
 
@@ -60,6 +62,7 @@ class Cell:
     measured: bool = True
     why: str = ""
     live: bool = True
+    lake_derived: bool = False
 
 
 @dataclass(frozen=True)
@@ -307,7 +310,12 @@ _MTTC_MEASURED = frozenset({0, 3})
 
 
 def mttc(run: Runner, root: Path) -> Cell:
-    """The harness's own number, by its own four codes — never by whether the exit was zero."""
+    """The harness's own number, by its own four codes — never by whether the exit was zero.
+
+    The one `lake_derived` fact: it reads the visibility lake, which grows with use, so two trees
+    at one commit disagree and no commit can pin the value. `--check` therefore never compares it;
+    the row that taught the rule.
+    """
     result = run(_argv(MTTC))
     said = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
     last = _relative(said[-1], root) if said else "no output"
@@ -317,7 +325,11 @@ def mttc(run: Runner, root: Path) -> Cell:
     line = next((one for one in reversed(said) if "MTTC" in one), "")
     if not line:
         return _refused(result, MTTC)
-    return Cell(text=_relative(line.replace("observer error: ", "").strip(), root), source=MTTC)
+    return Cell(
+        text=_relative(line.replace("observer error: ", "").strip(), root),
+        source=MTTC,
+        lake_derived=True,
+    )
 
 
 def _relative(line: str, root: Path) -> str:
