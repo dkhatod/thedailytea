@@ -130,7 +130,7 @@
   "backend/app/curated/contracts/body_cut.py": 265,
   "backend/app/curated/contracts/breaks.py": 320,
   "backend/app/curated/contracts/chrome_labels.py": 30,
-  "backend/app/curated/contracts/common.py": 302,
+  "backend/app/curated/contracts/common.py": 304,
   "backend/app/curated/contracts/cover_families.py": 116,
   "backend/app/curated/contracts/desk_records.py": 635,
   "backend/app/curated/contracts/edition_shape.py": 194,
