@@ -526,6 +526,24 @@ REPORT_LEGEND ?= 0 every fact measured; 1 --check found drift; 2 a fact this pag
 report:
 	uv run python scripts/report.py $(ARGS); rc=$$?; echo "report: exit $$rc — $(REPORT_LEGEND)" >&2; exit $$rc
 
+# --- What the harness itself costs, and whether anyone uses it (harness/scorecard/) ---
+# `make report` answers "what does the product do?". This page answers the other question, from the
+# owners that already exist: the guarded runs' receipts (count, seconds, CPU, peaks, kills, tool
+# mix, adoption), git (worktrees ahead, dirty trees, landing latency), the study table and the
+# lanes' own logs. Same renderer as `make report`, so there is one page vocabulary.
+# A row it cannot measure prints NOT MEASURED with the reason and the page exits 2 — never a zero.
+# Receipt rows are volatile: `--check` compares only what a commit owns (the captured study row),
+# and 2 there means this tree has uncommitted changes. A reader, not a gate: no target runs it.
+#   make scorecard                 # write harness/scorecard/scorecard.{html,md}, print the markdown
+#   make scorecard ARGS=--md       # print the markdown only, write nothing
+#   make scorecard ARGS=--json     # the same page as data, for another tool
+#   make scorecard ARGS=--capture  # re-take the study table from harness-local/.../STUDIES.md
+#   make scorecard ARGS=--check    # 0 matches · 1 drift on a clean tree · 2 dirty tree
+SCORECARD_LEGEND ?= 0 every fact measured; 2 a fact this page could not measure; under --check: 1 drift, 2 uncommitted tree
+.PHONY: scorecard
+scorecard:
+	uv run python -m harness.scorecard $(ARGS); rc=$$?; echo "scorecard: exit $$rc — $(SCORECARD_LEGEND)" >&2; exit $$rc
+
 # --- Explaining a red gate (scripts/explain.py; facts in scripts/explain_gates.py) ---
 # The question a newcomer asks in the first hour: this gate is red, what is it for? No id: one
 # line per gate with what it proves, roughly its cost and when it runs. ARGS carries a gate or

@@ -55,7 +55,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -88,6 +88,10 @@ INTRO = (
 
 @dataclass(frozen=True)
 class Page:
+    #: The page's own words, as class variables so a *second* page reuses this renderer with its
+    #: own title and intro (`harness/scorecard`) instead of copying the table and drifting from it.
+    title: ClassVar[str] = TITLE
+    intro: ClassVar[str] = INTRO
     rows: tuple[Row, ...]
     #: Who measured the live values: the sha of this tree, and whether it was the commit. Data,
     #: not a fact — `--check` compares values and never this sentence, which moves with the tree.
@@ -110,9 +114,9 @@ class Page:
     def render_md(self) -> str:
         """The page as markdown: the same row list, so `--md` cannot be a summary of it."""
         lines = [
-            f"# {TITLE}",
+            f"# {self.title}",
             "",
-            INTRO,
+            self.intro,
             "",
             "| fact | measured | source | rules live in |",
             "|---|---|---|---|",
@@ -145,8 +149,8 @@ class Page:
                     f'<td class="owner"><code>{html_escape.escape(row.owner)}</code></td></tr>'
                 )
         return _HTML.format(
-            title=html_escape.escape(TITLE),
-            intro=html_escape.escape(INTRO),
+            title=html_escape.escape(self.title),
+            intro=html_escape.escape(self.intro),
             rows="\n".join(body),
             footer=html_escape.escape(self._footer()),
         )
@@ -161,7 +165,8 @@ class Page:
         return (
             "Reproduce: `make report` (fast facts live) · `make report ARGS=--capture` "
             "(re-take the slow artefacts) · `make report ARGS=--check` (fail if this page has "
-            f"drifted). {said}"
+            f"drifted). {said} What all of this cost the harness — runs, seconds, peaks, kills, "
+            "adoption — is `make scorecard`."
         )
 
 
