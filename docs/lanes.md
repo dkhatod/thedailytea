@@ -24,8 +24,9 @@ make lanes ARGS='--prune'                                  # drop the stale ones
 ## Claim
 
 `CLAIM` takes 1 to 5 **code** paths (whitespace-separated) and `LANE` names the claiming lane. One JSON file
-per lane records `{lane, paths, started, host, pid, branch, sha, cwd}` — who, which files, since
-when, from where, as which lane process, on which branch, at which commit: `sha` is the commit HEAD
+per lane records `{lane, paths, started, host, pid, branch, sha, cwd, blobs}` — who, which files, since
+when, from where, as which lane process, on which branch, at which commit, and with what content: `sha` is
+the commit HEAD
 pointed at when the claim was made, and `cwd` is the checkout that made it. Claiming a path someone
 else already holds still writes the claim and prints `note: <lane> claims <path> since <time>
 (<age>)`: the ledger reports, it does not arbitrate.
@@ -53,6 +54,45 @@ window the lane runs in — see `scripts/lanes.py::owner`. That is what lets a c
 `make lanes` still be recognised, and released, by the next: recording the process or the session
 that ran the command made every claim read `stale` one command later (measured: `os.getsid(0)` was
 15884 in one command and 16010 in the next, while the agent above them was the same pid).
+
+### The content, not only the name
+
+`blobs` holds each claimed path's content, by the id git names those bytes (`git hash-object` without
+`-w`, computed by `unclaimed.blob_oid`). It is the **working tree's** bytes, not `HEAD:<path>`: an
+uncommitted edit is the thing a neighbour's revert destroys, so recording the committed version would
+record the loss instead of noticing it. A row written before this existed has no `blobs` and reads
+`content unrecorded` — still a claim, and honest about what it cannot see. Nothing new is stored
+outside the ledger file, and the claim is as advisory as it was: recording content refuses no write.
+
+Recording it is the only way the ledger can answer the question a name cannot: **did the file move
+under the holder?** A lane held a `lanes` claim on `Makefile` while another lane reverted and rewrote
+it, and the ledger said `free` the whole time — twice, at ~25 minutes each. Now `--check` and the
+listing compare today's bytes with the recorded id and say so beside the claim, naming both times
+because which came first is the question a lane actually has:
+
+```
+Makefile: claimed by docs-prose since 11:43 (19m ago, pid 41754 on devbox, branch main), content changed 12:02 (blob 6b1d ≠ b902)
+```
+
+The listing prints one indented line under the claim row, only for the paths that moved:
+
+```
+fit  live  since 11:43 (19m ago)  2 path(s): Makefile docs/lanes.md
+  Makefile: content changed 12:02 (blob 6b1d ≠ b902)
+```
+
+The change time is the file's **mtime**, which is all a moved file carries. A path whose bytes are
+gone reads `content gone (recorded blob b902)`, and a path that had no bytes when it was claimed and
+has some now reads `content changed`: `blobs` present with the path absent is a fact, not a gap.
+
+What it cannot see, and never claims:
+
+- **the holder's own writes.** The baseline is the content at claim time; a baseline that followed
+every edit would report nothing exactly when a neighbour strikes. `--release` and claim again to move
+it.
+- **who moved it.** mtime says when the bytes were last written, not by whom, and a change that puts
+the same bytes back reads as silence — which is right: nothing was lost.
+- **a lane that never wrote yet.** Two claim-time baselines are equal until one of them writes.
 
 ## Check
 
@@ -196,9 +236,9 @@ average 6.3 (30 runs, `make lanes`):
 | Command | Wall clock | Composition (what did not move) |
 | --- | --- | --- |
 | `make lanes ARGS='--check <free path>'` | 79 ms → **105–180 ms** with the worktree join | 1–6 JSON reads, no `ps`; **0.2 ms of tool work**; then 1 `git worktree list`, 1 `git cat-file --batch-check`, one read per copy |
-| `make lanes ARGS='--check <held path>'` | 98–114 ms | 1 `ps`, 1–6 JSON reads; 38 ms of tool work |
-| `make lanes` (list, 6 claims) | 97 ms | 1 `ps`, 6 JSON reads; 31 ms of tool work |
-| `make lanes CLAIM="…" LANE=…` | 119 ms | 1 `git rev-parse`, 1 `ps`, one write |
+| `make lanes ARGS='--check <held path>'` | 98–114 ms | 1 `ps`, 1–6 JSON reads; 38 ms of tool work, plus **one read** of the held path to compare its content |
+| `make lanes` (list, 6 claims) | 97 ms | 1 `ps`, 6 JSON reads; 31 ms of tool work, plus one read and (only for a moved path) one `stat` per claimed path |
+| `make lanes CLAIM="…" LANE=…` | 119 ms | 1 `git rev-parse`, 1 `ps`, one write, **one read per claimed path** for its content record |
 | `make lanes CLAIM="<5 code paths>" LANE=…` | 401 ms | 1 `git rev-parse`, 1 `ps`, one write, plus the block: one `survey`, one `cached_index`, one `owners_of` |
 
 The block is the part worth counting. Best of 3 on five real paths (14 Dec): **0.40 s** for the
@@ -211,6 +251,13 @@ on the tree's fingerprints; `make find` pays it identically. It is also why
 `concepts.sql_concepts` now names the files behind every count: a row whose consumer count could
 not be expanded invalidated the whole cache, so every read paid a rebuild instead of a cache hit
 (0.75 s → 0.05 s for the index).
+
+The content record is the one added cost, and it does not move the clock: a claim reads each of its
+paths once (`unclaimed.blob_oid` hashes the bytes in-process, no child), and a check or a listing reads
+one claimed path and stats it only when its id differs. Measured on this clone's 9 live claims, same
+interpreter, 6 runs, wall clock min / median: `make lanes` 102/105 ms before the record and 104/105 ms
+with it; `--check <held path>` 103/105 → 104/107 ms. It is inside the run-to-run spread, which is why
+the composition column, not the clock, is the thing to read.
 
 The worktree join is the one added cost, measured on the form it has to hold: 5 paths against
 this clone's 96 worktrees cost **54–103 ms** (3 runs) for the whole join — one `git worktree list`,

@@ -29,6 +29,11 @@ charged no slot, because a doc cannot collide destructively (two lanes editing o
 merge, not a lost file) and the change that must ship it is the same change. Two lanes lost
 attempts to that collision on 14 Dec; one needed 13 paths and paid three claims for one change.
 
+**Content, not only names.** The claim stores each path's blob — the bytes on disk, as git names
+them — so a later reader can tell that the file moved. Names alone said `free` while a neighbour
+reverted and rewrote a held file, twice, at ~25 minutes each. A claim file written before this
+read `content unrecorded`, which is a fact and not an error.
+
 **Discovery is the claim's other half.** The claim prints four answers per path — who imports
 it, which tests reach it, the seam check that owns it, the nearest existing thing by concept —
 because two of two reinstated lanes never ran `make find` or `make who` before designing. The
@@ -74,6 +79,8 @@ MAX_PATHS = 5
 DOC_SUFFIX = ".md"
 #: A live claim this close to its TTL is still holding, and about to hold nothing.
 EXPIRY_WARN_MIN = 10.0
+#: Characters of a blob id a line shows: enough to tell two apart, short enough to read twice.
+BLOB_SHORT = 4
 
 LEDGER_NAME = "tea-lanes"
 #: A claim is a promise about files. These make it a promise about a tree instead.
@@ -367,6 +374,78 @@ def mine(claim: Claim, lane: str | None, me: int) -> bool:
     return by_name or (claim.get("host") == HOST and claim["pid"] == me)
 
 
+# --- the content behind the names -------------------------------------------
+
+
+def blob_of(path: str) -> str | None:
+    """The id git names this path's working-tree bytes with, or None when there are no bytes.
+
+    The working tree, not `HEAD:<path>`: an uncommitted edit is the thing a neighbour's revert
+    destroys, so the committed version would record the loss instead of noticing it.
+    `unclaimed.blob_oid` hashes the bytes on disk the way git does and starts no child, so five
+    paths cost five small reads. Only sameness is read back, and both ends are computed here, so
+    a SHA-256 object format still compares like with like.
+    """
+    return unclaimed.blob_oid(ROOT / path)
+
+
+def short(blob: str | None) -> str:
+    """A blob id as a line shows it; a path with no bytes says so in words."""
+    return blob[:BLOB_SHORT] if blob else "none"
+
+
+def content_tail(claim: Claim, path: str) -> str | None:
+    """What to say beside a claim whose path's bytes are not the bytes it recorded, or None.
+
+    This is the whole point of recording them: a claim holds *names*, so it could warn about a
+    collision and never about a rewrite. When they differ, the line names both times — since when
+    the claim held it, and when the bytes on disk last moved — because which of the two came first
+    is the question a lane actually has. Advisory like the rest of the ledger: nothing is refused.
+    """
+    blobs = claim.get("blobs")
+    if not isinstance(blobs, dict):
+        return "content unrecorded"
+    recorded = blobs.get(path)
+    current = blob_of(path)
+    if recorded == current:  # both absent is a path that still has no bytes: no news
+        return None
+    if current is None:
+        return f"content gone (recorded blob {short(recorded)})"
+    return f"content changed {moment(ROOT / path)} (blob {short(current)} ≠ {short(recorded)})"
+
+
+def moment(path: Path) -> str:
+    """When these bytes landed, in the clock the claim's start is printed in.
+
+    The mtime is the only time a moved file carries: a revert and a rewrite both set it, and
+    nothing else records when a path changed under a claim.
+    """
+    try:
+        landed = path.stat().st_mtime
+    except OSError:  # pragma: no cover - the bytes were there a moment ago, in blob_of
+        return "at an unknown time"
+    return clock(dt.datetime.fromtimestamp(landed).isoformat(timespec="seconds"))
+
+
+def content_record(paths: list[str], previous: Any) -> dict[str, str]:
+    """The blobs a claim records: today's bytes for each path, and the first record for a held one.
+
+    A widen keeps the baseline of a path the claim already holds. Resampling it would hide the
+    lane's own writes since the first claim, and those writes are exactly when a neighbour's
+    revert is expensive to find.
+    """
+    kept = previous if isinstance(previous, dict) else {}
+    recorded: dict[str, str] = {}
+    for path in paths:
+        if path in kept:
+            recorded[path] = kept[path]
+            continue
+        found = blob_of(path)
+        if found is not None:  # no bytes yet: absent from the record, and arriving is a change
+            recorded[path] = found
+    return recorded
+
+
 # --- the commands -----------------------------------------------------------
 
 
@@ -402,9 +481,10 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
             continue
         for path in other["paths"]:
             if path in paths:
+                moved = content_tail(other, path)
                 print(
                     f"note: {other['lane']} claims {path} since {clock(other['started'])} "
-                    f"({age(minutes_since(other['started']))})"
+                    f"({age(minutes_since(other['started']))})" + (f", {moved}" if moved else "")
                 )
 
     started = dt.datetime.now().isoformat(timespec="seconds")
@@ -440,6 +520,11 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         # widened claim keeps them rather than moving a verdict's ground under it.
         "sha": sha,
         "cwd": here,
+        # The content each path held when the claim was made, by the id git names those bytes.
+        # Names alone could not notice a revert and a rewrite, which is the loss that cost two
+        # lanes ~25 minutes each while the ledger said `free`. Additive: a claim file without
+        # this key still reads, as `content unrecorded`.
+        "blobs": content_record(paths, (mine or {}).get("blobs")),
     }
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{lane}.json"
@@ -500,16 +585,19 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
                 "prune with: make lanes ARGS=--prune)",
             )
         if mine(claim_, lane, owner()):  # only a held path needs to know whose it is
+            moved = content_tail(claim_, path)
             print(
-                f"{path}: claimed by you ({claim_['lane']}) since {since} ({held}) - "
-                "release with: make lanes ARGS='--release --lane <this lane>'"
+                f"{path}: claimed by you ({claim_['lane']}) since {since} ({held})"
+                + (f", {moved}" if moved else "")
+                + " - release with: make lanes ARGS='--release --lane <this lane>'"
             )
             answer = 0
         else:
+            moved = content_tail(claim_, path)
             print(
                 f"{path}: claimed by {claim_['lane']} since {since} ({held}, pid {claim_['pid']} "
                 f"on {claim_.get('host', 'an unknown host')}, "
-                f"branch {claim_.get('branch') or 'unknown'})"
+                f"branch {claim_.get('branch') or 'unknown'})" + (f", {moved}" if moved else "")
             )
             answer = 1
         warning = expiring(claim_, ttl)
@@ -538,6 +626,17 @@ def listing(ttl: float) -> int:
             f"{clock(claim_['started'])} ({age(minutes_since(claim_['started']))})  "
             f"{len(paths)} path(s): {' '.join(paths)}"
         )
+        # A path whose content moved under a claim is the most useful line this ledger can
+        # print, and `make lanes` is where a lane looks: it must not have to run `--check` too.
+        # An old row says it once, not once per path: measured on this clone's 9 live claims, a
+        # row predating the record turned the listing from 19 lines into 47 of `unrecorded`.
+        if isinstance(claim_.get("blobs"), dict):
+            for path in paths:
+                moved = content_tail(claim_, path)
+                if moved:
+                    print(f"  {path}: {moved}")
+        else:
+            print("  content unrecorded (this claim was made before claims recorded content)")
     live = len(claims) - stale_count
     footer = f"{live} live claim(s)" + (f", {stale_count} stale" if stale_count else "")
     print(footer + (" - prune with: make lanes ARGS=--prune" if stale_count else ""))
