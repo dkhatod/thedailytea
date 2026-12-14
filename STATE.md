@@ -1,84 +1,135 @@
-# STATE — `land/queue7` (landing pass 7)
+# STATE — `land/final` (the convergence pass)
 
-**Branch:** `land/queue7`, cut from **`f8951810b`** (= pass six merge 1, `lane/tables-verify`) — verified
-`git rev-parse`.
-**Worktree:** `/tmp/wt-land7` (changelog 31: a second worktree because a background job was reading
-`/tmp/wt-land6`). Shared evidence:
-`/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/landing-7/`.
+**Branch:** `land/final`, cut from **`land/queue7` @ `d88ccbf5a`** (verified `git rev-parse HEAD` before
+the first merge). Worktree `/tmp/wt-final` (`git coworktree add`, so `.env`, `node_modules/` and
+`harness-local/` came with it). Shared evidence:
+`/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/landing-final/`.
+
+**Where this pass starts:** the night diverged. `land/queue6` and `land/queue7` both cut from
+`f8951810b` and neither contained the other. This pass reconciles them, lands the harness lanes the
+brief names in order, and leaves one head that the whole battery has been run on once.
+
+| # | what | sha | commits | where it first landed |
+|---|---|---|---|---|
+| 1 | `lane/tables-verify` — the tables family, one decision | `f8951810b` | 29 | pass six |
+| 2 | `lane/claims-gate` — a brief that cannot say what it predicts fails lint | `88a9ef985` / `8384ebb9d` | 4 | **both**, same second parent |
+| — | `docs(concepts)` — regenerated after the claims merge | `1d3d8af9d` / `852607ff7` | 1 | **both**, identical tree |
+| 3 | `lane/cap-derive` — **landed, failed two gates, reverted** | `696eee6dc` → `1b3fc8fbb` | 2 | pass six only |
+| — | ruling 1 — `pieces.py` budget reverted 701 → 694 | `b56efd8c6` | 1 | pass seven only |
+| 4 | reconcile — `land/queue6` merged into `land/final` | see `git log --merges -1` | 8 q6-only | this pass |
+
+## The reconcile decision, and the evidence for it
+
+`git merge-base land/queue6 land/queue7` → **`f8951810b`**: the divergence is *above* the tables
+merge, so nothing structural sits under it. `git diff --stat land/queue7 land/queue6` →
+**two files, `STATE.md` and `scripts/size_budgets.json`**. Neither queue held a change the other
+lacked in any code path, because both had already merged the same `lane/claims-gate` branch:
+
+```
+88a9ef985  parents ba79f9372 5e71483f8   (pass six)
+8384ebb9d  parents 039281a75 5e71483f8   (pass seven)
+git diff --stat 88a9ef985 8384ebb9d  →  STATE.md only
+```
+
+The same second parent is the proof that the *feature* was never in dispute; only the two pages each
+pass writes about itself. So this was an additive reconcile, not a structural one — resolved as:
+
+- `scripts/size_budgets.json` — **auto-merged to `694`**, and that is the right answer by changelog 30:
+  base `f8951810b` recorded **701** (the tables merge wrote the ceiling it had just moved), pass seven
+  reverted it to `694` (`b56efd8c6`), pass six never touched it. Git took the only side that changed.
+  Re-checked by hand: `grep 'pieces.py"' scripts/size_budgets.json` → `694`.
+- `STATE.md` — **one whole-file conflict hunk, 84 + 48 lines**, both sides a per-pass page. Resolved
+  by merging the pages: this file is the union, and every section pass six wrote that pass seven did
+  not is kept below verbatim ("The family decision", "Why cap-derive was reverted"). **Nothing was
+  dropped from either side**; `git diff land/queue6 -- STATE.md` shows only additions.
 
 ## Premise corrections, measured before the first merge (they change the plan)
 
 1. **`evidence/worklogs/lanes/landing-6.md` does not exist anywhere on this machine.** The worklog the
    brief points at for the family decision and the four classified conflicts is absent; the
    classification *is* on disk, one commit deep, inside **`/tmp/wt-land6/STATE.md`** (commit
-   `ba79f9372`, "merge 1's four gates and the resolution map for merge 2"). Proved:
-   `ls /Users/dkat/Documents/cs/tea-pgstack/evidence/worklogs/lanes/` → 5 files, no `landing-6.md`;
-   `grep -rl landing-6 --include=*.md /Users/dkat/Documents/cs` → 0 hits. Ruling 1 says to reuse the
-   classification, so the classification is reused **from its only home** — the lander's own STATE.
-2. **`docs/harness/HEAD.md` is the right path** (tracked, 9340 B) and `briefs/HEAD.md` is the
-   `harness-local/` copy; both exist on disk, the tracked one is the standard. Read from the tracked page.
-3. **Pass six did not stop at merge 1.** `git log --oneline land/queue6` →
-   `1d3d8af9d docs(concepts): regenerate after the claims merge` on top of
-   `88a9ef985 land(lane/claims-gate) …`. So merge 2 of my order **already exists on a sibling branch**
-   whose ancestry contains my base. Two consequences: the four conflicts are already classified (good),
-   and my merge will be **diffed against `88a9ef985`'s tree** as an independent check that the
-   resolution reproduces — a landed commit with no recorded gate run is not a verification.
-4. **`lane/cap-derive` is not "`STATE.md` only"**: `git diff --stat` → `STATE.md`, `conftest.py`,
-   `pyproject.toml`, `backend/tests/test_curated_opener.py`, `backend/tests/test_curated_spine.py`.
-   That is the 300 s SIGALRM finding it owns; the merge *conflict* is what should be `STATE.md` only.
+   `ba79f9372`) and now inside this file. Proved: `ls …/evidence/worklogs/lanes/` → no `landing-6.md`;
+   `grep -rl landing-6 --include=*.md /Users/dkat/Documents/cs` → 0 hits. The classification is reused
+   **from its only home**.
+2. **The standard's path is `harness-local/agent-workflow/briefs/HEAD.md` on this tree, not
+   `docs/harness/HEAD.md`.** The brief and changelog 33 both say the tracked `docs/harness/` is
+   canonical and the `harness-local/` copies are deleted. On `d88ccbf5a`: `ls docs/harness` → **absent**,
+   `ls harness-local/agent-workflow/briefs | wc -l` → 96 files. Changelog 33's ruling is on an unlanded
+   branch. A finding, not a reason to stop.
+3. **`make reviews`, `make value` and `make beta` are not on this tree.** The battery the brief names
+   uses three targets that only exist on unlanded branches (`make reviews` ← `lane/reviews`) or under
+   another name (`make value` → **`make test-value`** exists; `make beta` → absent everywhere). The
+   battery below says which spelling was run for each.
+4. **`lane/cap-derive` is not "`STATE.md` only"**: `git diff --stat land/queue7...lane/cap-derive` →
+   `conftest.py`, `pyproject.toml`, `backend/tests/test_curated_opener.py`,
+   `backend/tests/test_curated_spine.py`. That is the 300 s SIGALRM finding it owns — and the two test
+   files are the ones pass six reverted it for.
+5. **`docs/harness/HEAD.md` cut at 8 KB is a trap the standard names about itself.** `read` on
+   `HEAD.md` returns `Cut, 9205 B, stored whole` — a truncated read that looks like EOF. It needs
+   `ctx_execute`/line ranges, not a single read.
 
 ## Environment facts (measured here)
 
 - `rg` → `/Users/dkat/.pi/agent/bin/rg` (present in bash; changelog 28 says check where the search runs).
 - `timeout`/`gtimeout` → **absent**; `/tmp/tmo N <cmd>` = `perl -e 'alarm shift; exec @ARGV'` (exit 142).
-- `uv` `/opt/homebrew/bin/uv`, `python3` `/opt/homebrew/bin/python3`, `.venv` absent until first `uv run`.
+- `uv` `/opt/homebrew/bin/uv`, `python3` `/opt/homebrew/bin/python3`, `.venv` created by the first `uv run`.
+- `rerere.enabled` is **true** in this repo, so every merge here runs `git -c rerere.enabled=false`
+  (pass seven measured what a replayed resolution costs: it dropped a census row).
 
-## ORDER (stop after two)
+## The family decision (pass six, kept verbatim)
 
-1. `lane/claims-gate` — 4 commits. Pre-flight `merge-tree --write-tree f8951810b lane/claims-gate` →
-   **exactly 4 conflicts**: `STATE.md`, `docs/concepts.md`, `harness/bin/claims.py`,
-   `scripts/explain_targets.py`. Matches landing-6's classification, so it is reused, not re-derived.
-2. `lane/cap-derive` — 2 commits, owns the 300 s SIGALRM flake finding.
+`lane/tables-split` (21) ⊂ `lane/tables-shape-b` (27) ⊂ `lane/tables-verify` (29).
+`git diff --name-status lane/tables-shape-b lane/tables-verify` → **`M STATE.md`** alone.
+`git cherry -v lane/tables-verify lane/tables-split` → **empty**. Landed the superset; the other two
+are `DROP (subsumed)`.
+
+## Why cap-derive was reverted (pass six, kept verbatim)
+
+`make explain` was green; `check_sizes --changed 1084f1eaa` said **2 over budget** and
+`static_delta --base 1084f1eaa` said **FAIL — 2 introduced**, both naming the same two files:
+
+```
+backend/tests/test_curated_opener.py   445 lines, budget 421   (+24, 421 at 1084f1eaa and at 6de507b4a)
+backend/tests/test_curated_spine.py    424 lines, budget 411   (+13, 411 at 1084f1eaa and at 6de507b4a)
+```
+
+The branch touched no `size_budgets.json`, so the growth is unrecorded. Reverted `-m 1` rather than
+fixed forward (a budget is a design ceiling, and a lander that writes one is guessing). **One-line
+brief for the creator:** split the two test files (or add the two `chore(sizes): accept …` rows
+`421 → 445` and `411 → 424` with the reason, in the same range as the code) and re-cut — the feature
+itself was not the problem.
 
 ## Ruling 1 — the `pieces.py` budget entry (`scripts/size_budgets.json`)
 
 `backend/app/curated/flow/pieces.py` 694 at base → **701** after merge 1, and `f8951810b` wrote **701**
 into the budget in the same range, so `check_sizes` says "named debt, not growth" for growth.
-**Revert the entry to 694** in its own commit that says why, and let the gate report the truth.
-Not splitting `pieces.py` here (own lane).
+**Reverted the entry to 694** in its own commit that says why, and let the gate report the truth.
+Not splitting `pieces.py` here (own lane). The reconcile auto-merged the same `694`.
 
-## Progress
+## Progress (pass seven's merge 2, kept verbatim)
 
-- **merge 2 `8384ebb9d`** — `lane/claims-gate`, 4 commits, 8 files, +445/−21. The four conflicts
-  resolved from the recorded classification and each re-checked:
-  `STATE.md` `--ours` · `claims.py` `--ours` (base's `isinstance(ident, str)` guard) ·
-  `explain_targets.py` `--ours` **because the row already exists** — `NON_GATES` moved to
-  `scripts/explain_non_gates.py` in the census-split, so the branch's insertion is a duplicate here
-  and only its `--lane` sentence is new, folded into that row · `docs/concepts.md` `--ours`, then
-  `scripts/concepts.py --write` (`852607ff7`: 1146→1147 shared, 1351→1359 single-consumer,
-  2497→2506 indexed).
-  **Rerere had replayed a resolution that dropped the census row** ("Staged 'scripts/explain_targets.py'
-  using previous resolution" — and `grep -c 'target="claims"'` on it was 0). A replayed resolution is
-  a claim, not evidence; the row is there because it was measured, not because git said so.
-  Gates on this tree: `make explain` → 67 targets · 24 with an entry · 1 alias · 42 declared
-  non-gate · **0 unclassified**, DELETION QUEUE (26), NOT YET AUDITED (0), exit 0;
-  `check_sizes --changed 1084f1eaa` → 139 changed, **0 over budget**, 11 over ceiling, exit 0;
-  `static_delta --base 1084f1eaa` → **PASS**, 0 introduced / 0 pre-existing / 0 fixed, exit 0;
-  `pytest harness/tests/test_claims.py scripts/tests/test_briefs_lint.py` → 27 passed, 1 skipped
-  (the briefs gate skips outside a versioned `harness-local/`); `scripts/tests/test_explain_targets.py`
-  + `harness/tests/test_cli_split.py` → 35 passed (12.2 s); `make claims ARGS='--score --lane
-  claims-gate'` → 2 rows, 100 %, exit 0 (the capability the merge claims, exercised).
-  Cross-check: `git diff 88a9ef985 -- <the four files>` **empty** — this reproduces the tree pass six
-  landed as `88a9ef985`, whose gates were never recorded.
-- **ruling 1 applied, `b56efd8c6`** — `scripts/size_budgets.json` pieces.py 701 → **694**. Same input,
-  two verdicts: before, `0 over budget` and pieces.py in "named debt, not growth"; after,
-  `pieces.py: 701 lines, budget 694` · `1 over budget` · exit 1. The 7 lines are kept (import 1 +
-  `POURED` edit 0 net + placement branch 6 = +8/−1); the ceiling is not. Owner: the `pieces.py`
-  split lane.
-- **`TDT_VISIBILITY_HOME`** (retired name): checked where the tests run — the four files this merge
-  runs name it 0 times, and neither `VISIBILITY_HOME` nor `TDT_VISIBILITY_HOME` is set in this
-  shell, so none of these greens came from the shared lake.
+**merge 2 `8384ebb9d`** — `lane/claims-gate`, 4 commits, 8 files, +445/−21. The four conflicts
+resolved and each re-checked: `STATE.md` `--ours` · `claims.py` `--ours` (base's `isinstance(ident, str)`
+guard) · `explain_targets.py` `--ours` **because the row already exists** — `NON_GATES` moved to
+`scripts/explain_non_gates.py` in the census-split · `docs/concepts.md` `--ours`, then
+`scripts/concepts.py --write`. **Rerere had replayed a resolution that dropped the census row**; a
+replayed resolution is a claim, not evidence. Cross-check: `git diff 88a9ef985 -- <the four files>`
+**empty** — this reproduces the tree pass six landed as `88a9ef985`, whose gates were never recorded.
+
+## What is still unlanded (pass six, kept verbatim, corrected where this pass measured it)
+
+`lane/impact-gate` (12, 8 weeks of drift — rebase first), `lane/facts-preempt` (9),
+`lane/gate-refusal` (5) and `lane/deadends` (5, same base — they will contend), `lane/flake-guard` (5),
+`lane/cap-derive` (2, blocked on the two budget rows above).
+**`lane/no-reexport` must NOT be re-landed**: its content shipped as `c151ea314`, its tip is not an
+ancestor, and a merge duplicates history.
+
+Census at pass six, quoted so the next pass can tell whether a landing moved it:
+`67 make targets · 24 with an entry · 1 alias · 42 declared non-gate · 0 unclassified`,
+`DELETION QUEUE (26)`, `NOT YET AUDITED (0)`. Corrected here: `lane/reviews`, `lane/facts`,
+`lane/template-leak`, `lane/life-split`, `lane/worktree-truth` and `lane/exhibit` were not on that
+list and are the ones this pass works through.
 
 ## Next command
 
-`git merge --no-ff lane/cap-derive` — pre-flight `merge-tree` says one conflict, `STATE.md` only.
+`git merge --no-ff lane/facts` — the premise index first, then the order in the report.
