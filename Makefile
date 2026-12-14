@@ -343,3 +343,18 @@ OBS ?=
 .PHONY: friction
 friction:
 	@uv run harness/bin/harness.py friction "$(OBS)"
+
+# --- The concept index (ADR-0190 stage 0) ---
+# The first question a lane asks: does a thing for this already exist? `make find` reads the whole
+# index (shared and single-consumer) from .cache in well under a second; `make concepts` regenerates
+# docs/concepts.md from the tree, and the staleness test in scripts/tests fails until it is
+# regenerated. Neither target moves, renames or unifies anything: the detector reports.
+# `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
+TERM ?=
+.PHONY: concepts find
+concepts:
+	uv run python scripts/concepts.py $(ARGS)
+
+find:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
+	uv run python scripts/concepts.py --find "$(TERM)"
