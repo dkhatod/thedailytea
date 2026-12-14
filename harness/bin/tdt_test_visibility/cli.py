@@ -10,7 +10,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from .common import digest_bytes, read_json, run_root
+from .common import digest_bytes, read_json
+from .home import run_root
 from .provenance import dirty_tree_warning, lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only

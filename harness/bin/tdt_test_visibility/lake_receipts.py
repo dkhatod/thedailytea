@@ -28,7 +28,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .common import canonical, run_root
+from .common import canonical
+from .home import run_root
 
 #: The one file the guard writes and this module reads. A sibling of the run dirs, not inside one:
 #: a guarded run has no run dir, which is exactly why it needed this.

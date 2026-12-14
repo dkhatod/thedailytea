@@ -102,7 +102,7 @@ _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # --- the receipts ---------------------------------------------------------------------------
 def receipts_path() -> Path:
     """`<runs>/receipts.jsonl`, from the seam that already owns that path — never a literal."""
-    from tdt_test_visibility.common import run_root
+    from tdt_test_visibility.home import run_root
 
     return run_root() / RECEIPTS_NAME
 

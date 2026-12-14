@@ -40,9 +40,10 @@ def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-# Where the shared lake and evidence dir are is `home`'s fact; re-exported so every caller of
-# `run_root` keeps one name and one place to read it.
-from .home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
+# No intra-package import at any level: this module is loaded standalone by path
+# (`test_observer.py::_common_module`) as well as as a package member, and a relative import
+# here makes the standalone mode an ImportError. `run_root`'s owner is `home`; the one caller
+# that needs a fresh run dir passes the root in (`new_run_dir(root)`).
 
 
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
@@ -85,8 +86,7 @@ def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> li
     return removed
 
 
-def new_run_dir() -> tuple[str, Path]:
-    root = run_root()
+def new_run_dir(root: Path) -> tuple[str, Path]:
     root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     for _ in range(100):

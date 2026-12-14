@@ -36,11 +36,11 @@ from .common import (
     digest_bytes,
     new_run_dir,
     prune_runs,
-    run_root,
     utc_now,
     write_json,
 )
 from .evidence_scrub import scrub_run_evidence
+from .home import run_root
 from .killer import for_child
 from .manifest import build as build_manifest
 from .options import RunOptions, parse_run_options
@@ -225,7 +225,7 @@ def run_command(args: list[str]) -> int:
     cwd = Path.cwd()
     stage = args[0] if args else "unknown"
     root = run_root()
-    run_id, run_path = new_run_dir()
+    run_id, run_path = new_run_dir(run_root())
     started_utc = utc_now()
     native_path = run_path / "native" / "pytest.xml"
     # Publish first: a setup error or a later kill must not leave the prior

@@ -24,9 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from . import route_map
-from .common import TOOL_DIR, run_root, write_json
+from .common import TOOL_DIR, write_json
 from .coverage_collect import discover_data_files, ingest_coverage_data
 from .federation import merge_lake_file
+from .home import run_root
 from .lake_churn import ingest_churn
 from .lake_ingest import (
     INGESTORS,

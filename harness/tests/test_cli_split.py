@@ -218,7 +218,7 @@ sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import common, home
 expected = home.shared_checkout() / ".cache" / "tdt-visibility" / "runs"
 before = expected.exists()
-root = common.run_root()
+root = home.run_root()
 after = root.exists()
 print("PROBE_JSON=" + json.dumps({"root": str(root), "before": before, "after": after}))
 """
