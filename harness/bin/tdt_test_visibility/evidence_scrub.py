@@ -59,6 +59,7 @@ def _scrub_paths(text: str) -> str:
 
 
 def _redact_secrets(text: str) -> str:
+    """Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value)."""
     text = _JWT_RE.sub("<redacted>", text)
     text = _GH_TOKEN_RE.sub("<redacted>", text)
     text = _SK_RE.sub("<redacted>", text)

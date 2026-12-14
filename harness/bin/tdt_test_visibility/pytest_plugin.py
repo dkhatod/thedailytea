@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from .common import EventWriter
 from .coverage_collect import COVERAGE_ENV, CoverageCollector
+from .evidence_scrub import _redact_secrets, _scrub_paths
 
 
 class Writer(Protocol):
@@ -31,9 +32,6 @@ class Writer(Protocol):
     ) -> Any: ...
 
 
-_ABS_PATH_RE = re.compile(r"(?<![\w.:/])/(?:[^\s/'\"()\[\]]+/)+([^\s/'\"()\[\]]+)")
-_WIN_PATH_RE = re.compile(r"(?<![\w.:/])[A-Za-z]:\\(?:[^\s\\/'\"()\[\]]+\\)+([^\s\\/'\"()\[\]]+)")
-_FILE_URL_RE = re.compile(r"file://+(?:[^\s/'\"()\[\]]+/)+([^\s/'\"()\[\]]+)")
 _EXC_LINE_RE = re.compile(
     r"^[A-Za-z_][\w.]*?(?:Error|Exception|Interrupt|Exit|Failure|Failed|Timeout)(?::\s|$)"
 )
@@ -42,19 +40,13 @@ _BARE_MESSAGE_RE = re.compile(r"^[\w.]+$")
 
 
 def _scrub_excerpt_text(text: str) -> str:
-    """Shared path/secret scrub (lake_ingest owns the canonical patterns).
+    """A captured excerpt through the one owned scrub (`evidence_scrub`).
 
-    Imported lazily inside the excerpt try so a capture failure can never
-    break the run; falls back to the local path patterns if unavailable.
+    This used to keep a local copy of the path patterns as a fallback, and that copy
+    scrubbed paths but not secrets: any failure of the import would have carried a token
+    into the event file. One owner, imported at module load, has no such branch.
     """
-    try:
-        from .lake_ingest import _redact_secrets, _scrub_paths
-
-        return _redact_secrets(_scrub_paths(text))
-    except Exception:
-        text = _FILE_URL_RE.sub(lambda match: match.group(1), text)
-        text = _WIN_PATH_RE.sub(lambda match: match.group(1), text)
-        return _ABS_PATH_RE.sub(lambda match: match.group(1), text)
+    return _redact_secrets(_scrub_paths(text))
 
 
 class VisibilityPlugin:

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import lake_ingest as _ingest
+from .evidence_scrub import _redact_secrets, _scrub_paths
 from .lake_vitest_coverage import ingest_vitest_coverage_data
 from .summary import build_summary, load_events, safe_location
 from .vitest import name_fingerprint
@@ -103,7 +104,7 @@ def _vitest_excerpt(message: str, unit_file: str, unit_line: int | None) -> str:
     """
     lines = message.splitlines()
     body_source = lines[0] if lines else ""
-    body = re.sub(r"\s+", " ", _ingest._redact_secrets(_ingest._scrub_paths(body_source))).strip()[
+    body = re.sub(r"\s+", " ", _redact_secrets(_scrub_paths(body_source))).strip()[
         : _ingest._BODY_CAP
     ]
     frames = [

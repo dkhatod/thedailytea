@@ -57,8 +57,9 @@ SELECTOR_TESTS = "harness/tests/test_visibility_selector.py"
 #: The desk rule's condition line, so the two branches read as one row each.
 VISIBILITY_PREFIX = '    if path.startswith("harness/bin/tdt_test_visibility/"):'
 SECRECY_TESTS = "harness/tests/test_visibility_secrecy.py"
-#: Split so the row reads as one line per line of the scrubber.
-REDACT = "def _redact_secrets(text: str) -> str:"
+#: Split so the row reads as one line per line of the scrubber, and anchored on the rule's
+#: first line rather than on `def` — an owner may add a docstring above it (it did, in
+#: 3fbfa3092) and a `def`+body anchor then silently stops applying.
 JWT_LINE = '    text = _JWT_RE.sub("<redacted>", text)'
 
 #: The pointer `docs/README.md` makes (and the paragraph that teaches the rule).
@@ -241,9 +242,8 @@ ENTRIES: tuple[Entry, ...] = (
         name="visibility-secrecy-token",
         guard=f"{SECRECY_TESTS}::test_token_absent_from_every_uploaded_file",
         target="harness/bin/tdt_test_visibility/evidence_scrub.py",
-        find='def _redact_secrets(text: str) -> str:\n    text = _JWT_RE.sub("<redacted>", text)',
-        replace="def _redact_secrets(text: str) -> str:\n    return text  # sabotaged\n"
-        '    text = _JWT_RE.sub("<redacted>", text)',
+        find=JWT_LINE,
+        replace=f"    return text  # sabotaged\n{JWT_LINE}",
         gate="uv run pytest harness/tests/test_visibility_secrecy.py"
         "::test_token_absent_from_every_uploaded_file -q",
         expect="token survived into uploaded",

@@ -18,13 +18,12 @@ from pathlib import Path
 from typing import Any, cast
 
 from .common import canonical
+from .evidence_scrub import _redact_secrets, _scrub_paths
 from .lake_vitest_ingest import ingest_vitest_run
 from .schema import delete_sql
 from .summary import build_summary, load_events, safe_location
 
 _UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
-_WIN_PATH_RE = re.compile(r"(?<![\w.:/])[A-Za-z]:\\(?:[^\s\\/'\"()\[\]]+\\)+([^\s\\/'\"()\[\]]+)")
-_ABS_PATH_RE = re.compile(r"(?<![\w.:/])/(?:[^\s/'\"()\[\]]+/)+([^\s/'\"()\[\]]+)")
 _TIME_RE = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:ms|msec|milliseconds?|seconds?|secs?|s)\b", re.IGNORECASE
 )
@@ -33,17 +32,6 @@ _LONG_HEX_RE = re.compile(r"\b[0-9a-fA-F]{8,}\b")
 _GROUPED_NUM_RE = re.compile(r"\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b")
 _DECIMAL_RE = re.compile(r"\b\d+\.\d+\b")
 _LONG_NUM_RE = re.compile(r"\b\d{4,}\b")
-_FILE_URL_RE = re.compile(r"file://+(?:[^\s/'\"()\[\]]+/)+([^\s/'\"()\[\]]+)")
-_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{2,}(?:\.[A-Za-z0-9_-]{2,}){1,2}\b")
-_GH_TOKEN_RE = re.compile(
-    r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{8,}\b|\bgithub_pat_[A-Za-z0-9_]{8,}\b"
-)
-_SK_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b")
-_BEARER_RE = re.compile(r"(?i)\bBearer\s+\S+")
-_SECRET_KV_RE = re.compile(
-    r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|"
-    r"auth[_-]?token|credentials?|private[_-]?key)\s*[:=]\s*\S+"
-)
 
 # Message bodies are bounded so only a short scrubbed prefix of any long
 # prose (modeled item-body text) can survive into lake columns.
@@ -73,21 +61,6 @@ def normalize_failure(text: str) -> tuple[str, str]:
     normalized = _LONG_NUM_RE.sub("<num>", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()[:_BODY_CAP]
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16], normalized
-
-
-def _scrub_paths(text: str) -> str:
-    text = _FILE_URL_RE.sub(lambda match: match.group(1), text)
-    text = _WIN_PATH_RE.sub(lambda match: match.group(1), text)
-    return _ABS_PATH_RE.sub(lambda match: match.group(1), text)
-
-
-def _redact_secrets(text: str) -> str:
-    """Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value)."""
-    text = _JWT_RE.sub("<redacted>", text)
-    text = _GH_TOKEN_RE.sub("<redacted>", text)
-    text = _SK_RE.sub("<redacted>", text)
-    text = _BEARER_RE.sub("Bearer <redacted>", text)
-    return _SECRET_KV_RE.sub(r"\1=<redacted>", text)
 
 
 def _scrub_sample(text: str) -> str:

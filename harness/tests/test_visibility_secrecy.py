@@ -490,27 +490,6 @@ def test_post_publish_byte_change_breaks_digest(trace: _Trace, tmp_path: Path) -
     assert "raw_digest_mismatch" in built["issues"]
 
 
-def test_evidence_scrub_patterns_match_lake_ingest_canonical() -> None:
-    """evidence_scrub carries pattern copies (importing lake_ingest would
-    load the vitest ingest chain into a pytest run; test_cli_split pins
-    that isolation). This cross-check fails if the copies drift from
-    lake_ingest's canonical helpers."""
-    from tdt_test_visibility.evidence_scrub import _scrub_text
-    from tdt_test_visibility.lake_ingest import _redact_secrets, _scrub_paths
-
-    jwt = "eyJ" + "hbGciOiJIUzI1NiJ9" + "." + "eyJzdWIiOiIxIn0" + "." + "c2lnbmF0dXJl"
-    samples = [
-        f"boom token={TOKEN} at {ABS_HOME_PATH}:42",
-        f"file://{ABS_HOME_PATH} end",
-        "Authorization: Bearer abcdef123456",
-        "key = sk-" + "Ab3dEf7Gh1" + " credentials: hunter2",
-        f"jwt {jwt} password=hunter2",
-        "win C:\\\\Users\\\\unitprobe\\\\secret.py:9 ghp_" + "Ab3dEf7Gh1Jk2",
-    ]
-    for sample in samples:
-        assert _scrub_text(sample) == _redact_secrets(_scrub_paths(sample)), sample
-
-
 def test_scrub_preserves_junit_counts_and_is_idempotent(tmp_path: Path) -> None:
     from tdt_test_visibility.evidence_scrub import scrub_run_evidence
     from tdt_test_visibility.native import parse_junit
