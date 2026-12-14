@@ -33,9 +33,10 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:  # pragma: no cover - annotations only, avoids an import cycle
     from .vitest import JsonCase, JunitCase
 
+from .text import ANSI
+
 __all__ = ["claim_rendered_rows", "rows_from_list_text", "template_pattern"]
 
-_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # vitest 5 prefixes every `list` line with `[<project name>] ` whenever the
 # config declares `test.projects` (the frontend's does: one project, "server").
 _PROJECT_PREFIX = re.compile(r"\[(?P<project>[^\]]+)\] (?P<rest>.*)", re.DOTALL)
@@ -89,7 +90,7 @@ def rows_from_list_text(text: str, cwd: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str, int, int]] = set()
     cache: dict[Path, list[str] | None] = {}
-    for raw_line in _ANSI.sub("", text).splitlines():
+    for raw_line in ANSI.sub("", text).splitlines():
         line = _unescape(raw_line.strip())
         split = _split_row(line, cwd)
         if split is None:
@@ -185,9 +186,7 @@ def claim_rendered_rows(
     ]
     claimed: list[tuple[str, JsonCase | None, JunitCase | None]] = []
     for json_case in matched_json:
-        junit_case = next(
-            (c for c in matched_junit if c.name == json_case.canonical_name), None
-        )
+        junit_case = next((c for c in matched_junit if c.name == json_case.canonical_name), None)
         if junit_case is not None:
             matched_junit.remove(junit_case)
             junit_cases.remove(junit_case)

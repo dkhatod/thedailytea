@@ -37,16 +37,22 @@ from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+_TOOL_DIR = ROOT / "harness" / "bin"
+if str(_TOOL_DIR) not in sys.path:
+    # The ANSI/OSC-8 stripper has one owner in the visibility library, and this script imports it
+    # rather than keeping a second pattern (a copy here and one in `vitest_list` already drifted).
+    # Appended, never inserted at 0: `harness/bin/harness.py` would shadow the `harness` package for
+    # anything importing `harness.core` in this process (13 Dec).
+    sys.path.append(str(_TOOL_DIR))
+
+from tdt_test_visibility.text import ANSI  # noqa: E402 - after the path line above
+
 PYREFLY_EXCLUDES = (
     "--project-excludes",
     "harness-local/**",
     "--project-excludes",
     "frontend/scripts/**",
 )
-# Tool output can carry ANSI colour and OSC-8 hyperlinks whose own colons defeat
-# naive parsing. Strip them first: a coloured terminal once made a red tree look
-# clean and produced a false PASS.
-ANSI = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]*[A-Za-z]")
 RUFF_LINE = re.compile(r"^(?P<path>[^\s:][^:]*):\d+:\d+: (?P<code>[A-Z]+[0-9]+)")
 RUFF_FORMAT_LINE = re.compile(r"^Would reformat: (?P<path>.+)$")
 PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]$")
