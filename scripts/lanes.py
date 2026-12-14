@@ -24,10 +24,13 @@ a claim mid-change because the row named only the start of the interval.
 
 **Narrow, deliberately.** A claim covers 1 to 5 **code** paths: a directory or a glob is refused
 (exit 2), because a claim is a promise about files, not a tree — and a promise about a tree
-is what makes a registry territorial. A `.md` is documentation: recorded with the rest but
-charged no slot, because a doc cannot collide destructively (two lanes editing one page is a
-merge, not a lost file) and the change that must ship it is the same change. Two lanes lost
-attempts to that collision on 14 Dec; one needed 13 paths and paid three claims for one change.
+is what makes a registry territorial. The refusal names the files, though: `CLAIM=.github/workflows`
+prints the exact `CLAIM="..."` line that would work, because a message that only says no is a
+second query (two of four lanes hit this and one pasted nothing). A `.md` is documentation: recorded
+with the rest but charged no slot, because a doc cannot collide destructively (two lanes editing
+one page is a merge, not a lost file) and the change that must ship it is the same change. Two lanes
+lost attempts to that collision on 14 Dec; one needed 13 paths and paid three claims for one change,
+so the over-limit message names the paths that do not fit and what to do with them.
 
 **Discovery is the claim's other half.** The claim prints four answers per path — who imports
 it, which tests reach it, the seam check that owns it, the nearest existing thing by concept —
@@ -63,12 +66,19 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
+
+# The cap, the refusal and the words it uses live in `claim_message`: one decision, one file.
+from claim_message import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    MAX_PATHS,
+    Refusal,
+    code_paths,
+    expansion,
+    refuse_over_limit,
+)
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HOST = socket.gethostname()
 DEFAULT_TTL_MIN = 90.0
-#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
-MAX_PATHS = 5
 #: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
 #: lost file — and the change that must ship its doc is the same change.
 DOC_SUFFIX = ".md"
@@ -87,10 +97,6 @@ WRAPPERS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish", "make", "uv", 
 WRAPPER_PREFIXES = ("python",)
 
 Claim = dict[str, Any]
-
-
-class Refusal(Exception):
-    """A path or lane that cannot be claimed, in the words a lane needs to fix it."""
 
 
 # --- where the ledger is -----------------------------------------------------
@@ -212,7 +218,9 @@ def claimable(raw: str) -> str:
     if any(character in text for character in PATTERN_CHARS):
         raise Refusal(f"{text}: a claim covers files, not a pattern; name each file")
     if text.endswith("/"):
-        raise Refusal(f"{text} is a directory; a claim covers files, name the file")
+        raise expansion(
+            f"{text} is a directory; a claim covers files, name the file", ROOT / text, ROOT
+        )
     path = Path(text)
     full = (path if path.is_absolute() else ROOT / path).resolve()
     try:
@@ -220,13 +228,8 @@ def claimable(raw: str) -> str:
     except ValueError:
         raise Refusal(f"{text}: outside this checkout; a claim is about this tree") from None
     if full.is_dir():
-        raise Refusal(f"{text} is a directory; a claim covers files, name the file")
+        raise expansion(f"{text} is a directory; a claim covers files, name the file", full, ROOT)
     return relative.as_posix()
-
-
-def code_paths(paths: list[str]) -> list[str]:
-    """The paths that consume one of the five slots — everything a documentation page is not."""
-    return [one for one in paths if not one.endswith(DOC_SUFFIX)]
 
 
 def discovery(paths: list[str], *, root: Path = ROOT) -> int:
@@ -386,11 +389,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     except Refusal as refusal:
         return fail(str(refusal))
     if len(code_paths(paths)) > MAX_PATHS:
-        return fail(
-            f"a claim covers at most {MAX_PATHS} paths of code, and {len(code_paths(paths))} "
-            "code paths were given: name the files you will change, and split a wide job into "
-            "lanes — a `.md` is documentation, recorded with the rest without consuming a slot"
-        )
+        return fail(refuse_over_limit(paths))
     requested = list(paths)
     directory, branch = ledger_and_branch()
     if directory is None:
@@ -416,11 +415,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         merged = list(mine["paths"]) + [path for path in paths if path not in mine["paths"]]
         added = [path for path in paths if path not in mine["paths"]]
         if len(code_paths(merged)) > MAX_PATHS:
-            return fail(
-                f"{lane} already claims {len(code_paths(mine['paths']))} code path(s); adding "
-                f"{len(code_paths(added))} would pass the {MAX_PATHS} paths of code one claim "
-                "may hold: release first, or split the job (a `.md` is recorded without a slot)"
-            )
+            return fail(refuse_over_limit(added, tuple(mine["paths"])))
         paths = merged
         started = mine["started"]
     # A first claim records the commit HEAD is at and the checkout it was made in; a widen keeps
@@ -519,11 +514,37 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
     return free_said(path, suffix)
 
 
+def shared_dirs() -> list[str]:
+    """The evidence dir and the runs dir every lane shares, and whose checkout they came from.
+
+    Both frictions this answers were silent: a worktree's runs landed in an empty lake and its
+    `RESULT.md` in a copy of `harness-local/`, and nothing printed either path. The resolution
+    itself is one owner (`scripts/evidence.py` -> `tdt_test_visibility.home.shared_checkout`);
+    this is the line that makes the choice visible before it costs anybody ten minutes.
+    """
+    try:
+        import evidence  # pyrefly: ignore[missing-import] - a sibling script
+
+        checkout = evidence.shared_checkout(ROOT)
+    except Exception as error:  # a wrong line must never hide the ledger
+        return [f"shared  NOT MEASURED (evidence root: {type(error).__name__}: {error})"]
+    lines: list[str] = []
+    if checkout != ROOT.resolve():
+        lines.append(f"shared  this worktree reads and writes {checkout}")
+    evidence_dir = checkout / "harness-local" / "agent-workflow" / "evidence"
+    runs_dir = checkout / ".cache" / "tdt-visibility" / "runs"
+    lines.append(f"shared  evidence: {evidence_dir} (make evidence REL=…)")
+    lines.append(f"shared  runs:     {runs_dir}")
+    return lines
+
+
 def listing(ttl: float) -> int:
     _, files = ledger_files()
     claims, broken = read_claims(files)
     for name in broken:
         print(f"unreadable claim {name}: not a claim this tool can read (delete it if it is dead)")
+    for line in shared_dirs():
+        print(line)
     if not claims:
         print("no claims")
         return 0

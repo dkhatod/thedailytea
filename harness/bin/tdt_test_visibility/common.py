@@ -40,17 +40,11 @@ def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def run_root() -> Path:
-    override = os.environ.get("TDT_VISIBILITY_HOME")
-    return (
-        Path(override).resolve()
-        if override
-        else TOOL_DIR.parents[1] / ".cache" / "tdt-visibility" / "runs"
-    )
+# Where the shared lake and evidence dir are is `home`'s fact; re-exported so every caller of
+# `run_root` keeps one name and one place to read it.
+from .home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
-# 20 keeps enough local history for current and last-stage comparison without
-# unbounded growth; older runs are removed oldest-first by directory name.
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
     """Remove the oldest observer runs; keep pointer targets and protected paths."""
     if not root.is_dir():
