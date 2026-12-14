@@ -120,7 +120,9 @@ def test_a_fresh_clone_says_no_claims_and_exits_zero(
 
     code, out, _ = run(capsys)
 
-    assert (code, out.strip()) == (0, "no claims")
+    # The shared-dir block prints first; the answer to "who is editing what" is still one line.
+    assert code == 0
+    assert out.strip().splitlines()[-1] == "no claims"
 
 
 def test_an_empty_ledger_is_the_same_answer(
@@ -131,7 +133,9 @@ def test_an_empty_ledger_is_the_same_answer(
 
     code, out, _ = run(capsys)
 
-    assert (code, out.strip()) == (0, "no claims")
+    # The shared-dir block prints first; the answer to "who is editing what" is still one line.
+    assert code == 0
+    assert out.strip().splitlines()[-1] == "no claims"
 
 
 # --- 2. a claim says what it means ------------------------------------------
@@ -451,7 +455,7 @@ def test_an_expired_claim_frees_the_path_and_prune_removes_it(
     assert pruned == 0 and "pruned lane-b: 1 path(s) (age 1h 40m ago)" in prune_out
     assert "pruned 1 stale claim(s)" in prune_out
     assert not (ledger(root) / "lane-b.json").exists()
-    assert (listed, list_out.strip()) == (0, "no claims")
+    assert listed == 0 and list_out.strip().endswith("no claims")
 
 
 def test_a_claim_whose_session_is_gone_reads_stale(
@@ -716,3 +720,42 @@ def test_checking_without_a_path_is_a_usage_error(
     code, _, err = run(capsys, "--check")
 
     assert code == 2 and "--check" in err
+
+
+# --- 6. the two shared directories a lane must not re-derive -------------------
+
+
+def test_the_listing_names_the_evidence_and_runs_dirs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both frictions were silent: a worktree's runs and its RESULT.md went where nobody reads.
+
+    The line is printed before any claim, so a lane sees the paths before it spends ten minutes
+    writing to the wrong copy of `harness-local/`.
+    """
+    root = repo(tmp_path, monkeypatch)
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert f"shared  evidence: {root}/harness-local/agent-workflow/evidence" in out
+    assert f"shared  runs:     {root}/.cache/tdt-visibility/runs" in out
+    assert "this worktree reads and writes" not in out, "a main checkout is not a worktree"
+
+
+def test_a_worktree_says_which_checkout_it_is_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    clone = tmp_path / "clone"
+    (clone / ".git" / "worktrees" / "lane").mkdir(parents=True)
+    linked = tmp_path / "wt-linked"
+    linked.mkdir()
+    (linked / ".git").write_text(f"gitdir: {clone / '.git' / 'worktrees' / 'lane'}\n")
+    monkeypatch.setattr(lanes, "ROOT", linked)
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert f"shared  this worktree reads and writes {clone}" in out
+    assert f"shared  evidence: {clone}/harness-local/agent-workflow/evidence" in out

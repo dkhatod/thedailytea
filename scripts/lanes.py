@@ -593,11 +593,37 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
     return free_said(path, suffix)
 
 
+def shared_dirs() -> list[str]:
+    """The evidence dir and the runs dir every lane shares, and whose checkout they came from.
+
+    Both frictions this answers were silent: a worktree's runs landed in an empty lake and its
+    `RESULT.md` in a copy of `harness-local/`, and nothing printed either path. The resolution
+    itself is one owner (`scripts/evidence.py` -> `tdt_test_visibility.common.shared_checkout`);
+    this is the line that makes the choice visible before it costs anybody ten minutes.
+    """
+    try:
+        import evidence  # a sibling script: scripts/ is on this path for the ledger
+
+        checkout = evidence.shared_checkout(ROOT)
+    except Exception as error:  # a wrong line must never hide the ledger
+        return [f"shared  NOT MEASURED (evidence root: {type(error).__name__}: {error})"]
+    lines: list[str] = []
+    if checkout != ROOT.resolve():
+        lines.append(f"shared  this worktree reads and writes {checkout}")
+    evidence_dir = checkout / "harness-local" / "agent-workflow" / "evidence"
+    runs_dir = checkout / ".cache" / "tdt-visibility" / "runs"
+    lines.append(f"shared  evidence: {evidence_dir} (make evidence REL=…)")
+    lines.append(f"shared  runs:     {runs_dir}")
+    return lines
+
+
 def listing(ttl: float) -> int:
     _, files = ledger_files()
     claims, broken = read_claims(files)
     for name in broken:
         print(f"unreadable claim {name}: not a claim this tool can read (delete it if it is dead)")
+    for line in shared_dirs():
+        print(line)
     if not claims:
         print("no claims")
         return 0
