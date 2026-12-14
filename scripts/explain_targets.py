@@ -330,14 +330,15 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="harness-docs",
         does=(
-            "the standard's one-copy proof: every old path under harness-local/agent-workflow/ is a "
-            "pointer of five lines or fewer, no promoted page cites its own old path, no shipping "
-            "file links to a redirect, and a page over the 8 KB read cut opens with a five-line TL;DR"
+            "the standard's one-copy proof: every old path under "
+            "harness-local/agent-workflow/ is a pointer of five lines or fewer, no promoted page "
+            "cites its own old path, no shipping file links to a redirect, and a page over the "
+            "8 KB read cut opens with a five-line TL;DR"
         ),
         because=(
-            "half its subject is not versioned - the pointers live in gitignored harness-local/, so a "
-            "clone measures the pages and names the missing redirects instead of failing - and it "
-            "runs inside `make verify-docs`, which carries its exit code"
+            "half its subject is not versioned - the pointers live in gitignored "
+            "harness-local/, so a clone measures the pages and names the missing redirects "
+            "instead of failing - and it runs inside `make verify-docs`, which carries its code"
         ),
     ),
     NonGate(
