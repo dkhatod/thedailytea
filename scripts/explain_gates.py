@@ -92,6 +92,48 @@ OBSERVED_EXITS: tuple[tuple[str, str], ...] = (
 
 GATES: tuple[Gate, ...] = (
     Gate(
+        id="selftest",
+        kind="make",
+        decision=(
+            "paste this page in a pull request body and call the instrument set integrated — or, "
+            "when one row is red, fix that instrument before landing anything else"
+        ),
+        proves=(
+            "every registered instrument answers a valid input, refuses an invalid one, and is "
+            "named by an invoker; and every `harness/` entry point appears in the manifest, so an "
+            "instrument cannot land unregistered"
+        ),
+        cost=(
+            "2 s warm for the four rows on this base; the budget is 90 s and a row over its own "
+            "timeout is a finding, never a skip"
+        ),
+        when="before opening a PR: the body pastes this page (SELFHOSTING.md rule 4)",
+        sha="3d4791e55",
+        prevents=(
+            "`capacity-report` printed `—` with exit 0 for hours, `make reds` did not run and "
+            "`scorecard` crashed on a JSON null: six of six instruments were invoked by nothing, "
+            "and a blind review rather than a gate found it"
+        ),
+        causes=(
+            "a dirty tree: exit 2 is the gate refusing to vouch for what it did not measure, not "
+            "a red — commit or `git stash`, then re-run",
+            "an invoker that only the manifest names: a row needs a real hit in `Makefile`, "
+            "`harness/harness.toml` or `.github/workflows/`, or `invoker = \"manual: <who>\"`",
+            "a new `harness/*/` command file with no row: `UNREGISTERED (new)` is the registration "
+            "red, and the fix is a manifest row or a `[[registered]]` line carrying its `why`",
+        ),
+        fix=(
+            "the red's own line names the input: `make selftest ARGS=--only <name>` runs that row "
+            "alone in under a second"
+        ),
+        reproduce="make selftest",
+        exits=(
+            ("0", "every row answered, refused and was invoked"),
+            ("1", "an answer, a refusal, an invoker or a registration failed; the red line says which"),
+            ("2", "dirty tree: nothing was measured"),
+        ),
+    ),
+    Gate(
         id="verify-fast",
         kind="make",
         decision="open a pull request, or find the one red of five checks in the same minutes",

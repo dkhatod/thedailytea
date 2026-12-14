@@ -620,6 +620,25 @@ VERDICT_LEGEND ?= 0 = SAFE; 1 = NOT SAFE; 2 = UNKNOWN, unmeasurable; 3 = usage
 verdict:
 	@uv run python scripts/verdict.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",); rc=$$?; echo "verdict: exit $$rc — $(VERDICT_LEGEND)" >&2; exit $$rc
 
+# --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
+# `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input
+# (it must answer with a line carrying a value), an invalid one (it must refuse: `NOT MEASURED`,
+# exit 2, or a line naming the absence), a timeout and an invoker — then scans `harness/` for an
+# entry point in no row (`UNREGISTERED (new)` is a red). The three defects this exists for stayed
+# live for hours because nothing ran the instruments: `capacity-report` printed `—` with exit 0,
+# bare `make reds` did not run (`no report to read at None`), and `scorecard` crashed where
+# `studies: []` was refused. A 90 s script would have caught all three; a 75 min blind review did.
+# 90 s for the whole page, and it runs **instruments only** — no tests, no composes, no renders,
+# because a suite inside the gate would recreate the slowness it avoids. Exit 0 all green, 1 any
+# answer/refusal/invoker/registration failure, 2 dirty tree (it cannot vouch for itself) — the same
+# three codes as `report --check` and `reds`. Registering a new instrument is part of building it:
+# a row in harness/selftest.toml with its `entry` and its `invoker`, or a `[[registered]]` line
+# saying why it is a helper rather than a gate. ARGS=--only <name> prints one row alone, which is
+# the fastest way to answer "is my instrument registered, and does it still refuse?".
+.PHONY: selftest
+selftest:
+	uv run python -m harness.core.selftest $(ARGS)
+
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
 # the suite missed, and the test it added proves the fix was real. This replays each one backwards
