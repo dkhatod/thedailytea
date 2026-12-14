@@ -39,6 +39,14 @@
   per-test alarm took (`conftest.py`'s 300 s limit on a machine another lane was rendering on) is
   reported in its own `timeout.under_load` column, never as a failed test: no commit fixes a busy
   machine, so it is unmeasured and the run exits nonzero until the named file is re-run alone.
+- **One worktree per writer lane, made with `git coworktree add`.** It takes the same options as
+  `git worktree add`, shares APFS blocks, and places the ignored files `.worktreeinclude` lists
+  (`.env`, `frontend/node_modules/`, `harness-local/`). Measured on 13 Dec: spawn 1.5 s, `uv sync`
+  0.8 s, first focused test 3.8 s — about six seconds for a tree no other lane can corrupt with a
+  half-restored edit, a `ruff --fix`, or an applied mutation. A read-only analysis lane may stay in
+  the shared checkout; a lane that edits files on purpose may not. `git coworktree --help` prints
+  "No manual entry for git-coworktree" because version 0.1.0 ships no man page: the subcommand
+  works, so do not fall back to `git worktree add` and lose the sharing.
 - **Where the full Playwright suite runs.** Run `make verify-full` on the final
   combined revision before integration. On CI, pushes and PRs run
   only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
