@@ -420,6 +420,9 @@ def test_make_friction_files_one_well_formed_record(tmp_path: Path) -> None:
     summary = "no brief names the inbox → complaints stay in chat → alias it as one command"
     result = _make(repo, "friction", f"OBS={summary}")
     assert result.returncode == 0, result.stderr
+    # The command answers "did that land?" without echoing the summary: a lane that sees
+    # no output cannot tell an append from a no-op and files the same thing twice.
+    assert "inbox:" in result.stdout and "1 record(s)" in result.stdout, result.stdout
     assert summary not in result.stdout + result.stderr  # silent, like the command it wraps
     (record,) = _records(repo)
     data = _load(record)

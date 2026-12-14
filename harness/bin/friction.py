@@ -16,9 +16,12 @@ A record carries three things: a timestamp, the clone's branch and the redacted
 summary — never the environment.
 
 This module is deliberately write-only: there is no read, list or recall surface
-here, and a successful report prints nothing. The summary is never echoed to
-stdout or stderr, including on error. Outside a git checkout (or if git cannot
-answer) reporting fails closed: nothing is stored anywhere else.
+here, and the module itself echoes nothing (`test_one_private_file_per_report_and_no_echo`).
+The **command** still has to answer "did that land?": `make friction` prints the
+inbox and its record count afterwards, so a lane can see an append instead of
+re-filing the same observation. The summary is never echoed to stdout or stderr,
+including on error. Outside a git checkout (or if git cannot answer) reporting
+fails closed: nothing is stored anywhere else.
 """
 
 from __future__ import annotations
@@ -77,7 +80,8 @@ def cmd_friction(a) -> int:
             f.write(payload)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, directory / f"{uuid.uuid4()}.json")
+        target = directory / f"{uuid.uuid4()}.json"
+        os.replace(tmp, target)
         tmp = None
         _fsync_dir(directory)
     except (OSError, UnicodeEncodeError):
