@@ -188,6 +188,7 @@ default above.
 | `make verify-fast` | Code review gate: linters, type checks, fast tests |
 | `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
 | `make flake-test FILES="a b" RUNS=10 [DBT=template] [SERVER=url]` | Repeat-run those test files in fresh processes with shuffled node order (a private database each with `DBT`) and name the nodes whose outcome varies, with the runs that diverged; bare `make flake-test` proves the instrument itself in seconds |
+| `make sabotage` | Prove every guard can fail: mutate one file per guard, assert the gate goes red for that guard's own reason, restore it byte-identical and assert green. ~38 s; run it in your own worktree (`--only NAME` runs one entry, `--list` the catalogue), and nightly in a detached worktree of the night's revision |
 | `make docs` | Regenerates the OpenAPI schema and TypeScript client |
 | `uv run harness/bin/harness.py --help` | Inspect change checks and private feedback commands |
 

@@ -401,7 +401,7 @@ GATES: tuple[Gate, ...] = (
         kind="ci",
         proves="no known CVE in the locked, hashed python export",
         cost="seconds after the export",
-        when="CI's backend job, every push",
+        when="CI's backend job, every push; and the nightly `deps` job, against tonight's lock",
         sha="6fe6323a",
         prevents=(
             "a vulnerable locked dependency shipped because nothing audited the "
@@ -455,6 +455,95 @@ GATES: tuple[Gate, ...] = (
         ),
         fix="delete the dead code and regenerate the baseline; the @100 whitelist is for @100",
         reproduce="uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 60",
+    ),
+    Gate(
+        id="ci-deptry",
+        kind="ci",
+        proves=(
+            "no module in backend/app or plugins/ imports a package the dependency "
+            "sets do not declare, and no declared dependency goes unimported"
+        ),
+        cost="seconds: ~700 files, static",
+        when="nightly job `deps`",
+        sha="2bafebec",
+        prevents=(
+            "backend/app has imported `starlette` directly since this commit: it "
+            "arrives only because FastAPI happens to depend on it, so a FastAPI "
+            "upgrade could take away a module the product imports - the same class "
+            "covers `dotenv` (through pydantic-settings) and `numpy` (through "
+            "onnxruntime), neither declared"
+        ),
+        causes=(
+            "a NEW module in a DEP003 line is an undeclared direct import: "
+            "declare it, or import it through its parent",
+            "the [tool.deptry] ignore list is per module, so a second finding on a "
+            "module already listed is invisible until its entry is removed",
+            "scripts/ and harness/bin/ are out of scope on purpose: they import "
+            "siblings by bare name, which DEP001 reads as 'missing'",
+        ),
+        fix=(
+            "declare the package in [project].dependencies and delete its "
+            "per_rule_ignores entry; never add a module to that list to make a night green"
+        ),
+        reproduce="uv run deptry backend/app plugins",
+    ),
+    Gate(
+        id="sabotage",
+        kind="make",
+        proves=(
+            "every guard in the catalogue still fails when its own subject is broken, "
+            "for its own reason string, and goes green again byte-identical"
+        ),
+        cost="~38 s warm here, 15/15 guards, one gate command each",
+        when="nightly job `guards`, in a detached worktree of the night's revision",
+        sha="f2f7018c",
+        prevents=(
+            "a guard that cannot fail: an assertion weakened to whatever the code does "
+            "stays green in its own gate forever, and only a mutation tells that apart "
+            "from a guard that proves something"
+        ),
+        causes=(
+            "a mutation is a real edit: run it in your own worktree, "
+            "never in a checkout another step shares",
+            "an UNPROVABLE row is presented, not failed: a guard needing a new "
+            "directory (the layer list, the empty features/) cannot be mutated in place",
+            "a red naming a reason string means the guard's message moved, "
+            "not that the product broke",
+        ),
+        fix=(
+            "restore the assertion the mutation removed, so the guard fails for its own "
+            "reason string; `--only NAME` runs one entry"
+        ),
+        reproduce="make sabotage",
+    ),
+    Gate(
+        id="flake-test",
+        kind="make",
+        proves=(
+            "the flake hunt still measures: its classifier is patched to 'never unstable' "
+            "and 'always unstable' and both go red, then a 50/50 coin is flagged beside a "
+            "deterministic file that must not be"
+        ),
+        cost="~4 s bare (`--selftest`); a sweep is RUNS x files and belongs under memguard",
+        when="nightly job `guards`; and before any sweep you intend to quote",
+        sha="76eb9b5d",
+        prevents=(
+            "a hunt that returned 0 always: 'no node varied' and 'the detector never "
+            "looked' printed the same green, and two wrongness classes (a junit with "
+            "zero cases, importlib classnames) were only found by running it"
+        ),
+        causes=(
+            "exit 2 is 'measured nothing', never a pass - read it before believing a green sweep",
+            "a DBT sweep needs a database server; bare `make flake-test` "
+            "is the selftest and needs none",
+            "1 means a node varied, 3 means the selftest failed: an overloaded rc "
+            "read backwards sends you hunting a flake that is not there",
+        ),
+        fix=(
+            "fix the classifier the selftest patches, never the coin: a selftest red means "
+            "the detector cannot tell stable from unstable"
+        ),
+        reproduce="make flake-test",
     ),
     Gate(
         id="ci-e2e",
@@ -671,6 +760,11 @@ STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"scripts/run_drills\.py", "drills", "the drill script, run from CI"),
     StepRule(r"\bmake docs-drift\b", "docs-drift", "the drift target, run from CI"),
     StepRule(r"\bmake test-env-stripped\b", "test-env-stripped", "the env-stripped target"),
+    # Before the generic `uv sync` rule: the sabotage step syncs inside the
+    # detached worktree it mutates, and its gate is the mutation, not the install.
+    StepRule(r"\bmake sabotage\b", "sabotage", "the sabotage target, run from CI in a worktree"),
+    StepRule(r"\bmake flake-test\b", "flake-test", "the flake hunt's --selftest, run from CI"),
+    StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
     StepRule(

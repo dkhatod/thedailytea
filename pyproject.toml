@@ -79,6 +79,10 @@ dev = [
   "vulture>=2,<3",
   "pyinstrument>=5,<6",
   "syrupy>=5,<6",
+  "pytest-timeout>=2.4.0",
+  "pytest-socket>=0.8.1",
+  "deptry>=0.25.1",
+  "pip-audit>=2.10.1",
 ]
 
 [build-system]
@@ -110,6 +114,19 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
 # A stuck test dumps every thread's stack after 60 s; the root conftest hook fails it.
 faulthandler_timeout = 60
+# pytest-timeout is the coarser, second guard: a timer THREAD stops the whole test
+# after 120 s, which is the only thing that reaches a test blocked in a C call or on
+# a worker thread - the root conftest's SIGALRM alarm raises inside the test and
+# names it, but only on the main thread, in Python code. It is a HANG GUARD, not a
+# performance budget: nothing about it makes a slow test faster, and dropping the
+# number to "speed the suite up" fails honest work.
+# `timeout_func_only` keeps the deadline on the test body, where a hang actually
+# happens. Fixtures are work, not hangs - `backend/tests/test_curated_variety.py`
+# spent 300 s in setup composing the corpus - and a stuck setup keeps its owner:
+# the SIGALRM alarm above, which names the node id it stopped.
+timeout = 120
+timeout_method = "thread"
+timeout_func_only = true
 # Keep tool output out of the repository root. Everything lands under .cache/,
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
@@ -190,6 +207,35 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
+
+
+[tool.deptry]
+# Does the declared dependency set still match the imports? Run over what this
+# repo SHIPS (`deptry backend/app plugins`): scripts/ and harness/bin/ import
+# siblings by bare name by design, which DEP001 would read as "missing" a
+# thousand times. Tests are deptry's own default exclusion.
+#
+# `per_rule_ignores` here is a ratchet, not a hiding place: each entry names a
+# module, so any NEW module hitting a rule still turns the night red.
+#
+# DEP001 `compose_days` - `backend/app/curated/dev/real_cache.py` appends
+# scripts/edition_reel to sys.path and imports it lazily; it is this repo's own
+# file, not a distribution.
+# DEP002 `psycopg` - the SQLAlchemy driver is chosen by URL scheme
+# (`postgresql+psycopg://`), never imported. `trafilatura` - loaded lazily by
+# name via `importlib.import_module` in app/plugins/feedparse.py. `brotli` -
+# used by fontTools when it writes woff2 at compose time. None is dead.
+# DEP003 `starlette`, `dotenv`, `numpy` - REAL findings, recorded rather than
+# fixed because declaring a dependency is the owner's call: backend/app imports
+# each directly while it arrives only through FastAPI, pydantic-settings and
+# onnxruntime, so a parent upgrade may take it away. The fix is one line per
+# package in [project].dependencies; deleting its entry below is the proof.
+known_first_party = ["app"]
+
+[tool.deptry.per_rule_ignores]
+DEP001 = ["compose_days"]
+DEP002 = ["psycopg", "trafilatura", "brotli"]
+DEP003 = ["starlette", "dotenv", "numpy"]
 
 
 [tool.pyright]

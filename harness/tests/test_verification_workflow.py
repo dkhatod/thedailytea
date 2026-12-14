@@ -813,7 +813,7 @@ def test_frontend_gate_verdict_is_separate_and_reads_only_the_observed_rc() -> N
     executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
     assert "CI_FRONTEND_RC" in executable
     assert 'exit "$gate_rc"' in executable
-    assert "= \"2\"" in executable
+    assert '= "2"' in executable
     for foreign in ("CI_BACKEND", "npm ", "observe run", "ingest", "svelte-check"):
         assert foreign not in executable
     ingest = _step_block(section, "Ingest visibility lake")
@@ -874,3 +874,71 @@ def test_nightly_coverage_gate_reads_both_observed_rcs() -> None:
     assert 'exit "$rc"' in executable
     for foreign in ("NIGHTLY_LAKE", "escapes", "error-budget", "vulture"):
         assert foreign not in executable
+
+
+def test_nightly_guards_job_runs_the_instrument_alarms_that_prove_the_guards() -> None:
+    # Two alarms that check the guards themselves, nightly because both are
+    # slow-ish and neither belongs on a push: `make sabotage` proves every guard
+    # still fails when its own subject breaks (~35 s), `make flake-test` bare
+    # runs the flake hunt's --selftest (~4 s). A guard whose assertion was
+    # weakened still passes its own gate; only these two notice.
+    section = _nightly_job("guards")
+    assert "timeout-minutes: 20" in section
+    # Same pinned setup as the coverage job (file-wide pinning is
+    # test_nightly_actions_are_pinned_to_full_shas's job; these pin the copy).
+    assert "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" in section
+    assert "astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a" in section
+    assert "uv sync --locked" in section
+    # The flake selftest is the bare target: a sweep here would measure the
+    # suite, not the instrument, and `--selftest` is what bare means.
+    flake = _step_block(section, "Flake instrument selftest (make flake-test)")
+    assert "make flake-test" in flake
+    assert "--files" not in flake
+    # A mutation is a real edit for the length of one gate command, so sabotage
+    # runs in a detached worktree of tonight's revision (the Makefile comment's
+    # instruction), never in the checkout the job's other steps share.
+    sabotage = _step_block(section, "Sabotage tonight's revision in a detached worktree")
+    assert "git worktree add --detach" in sabotage
+    assert "make sabotage" in sabotage
+    assert sabotage.index("git worktree add --detach") < sabotage.index("make sabotage")
+    assert 'cd "$worktree"' in sabotage
+    # No verdict swallowing: an alarm that goes quiet is the red this job exists
+    # for, and it owns its own exit code rather than any observer's.
+    executable = "\n".join(
+        line for line in section.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "continue-on-error" not in executable
+    assert "GITHUB_ENV" not in executable
+    assert "NIGHTLY_COVERAGE_RC" not in executable
+
+
+def test_nightly_deps_job_asks_both_dependency_questions() -> None:
+    # `deptry` (do the declared sets still match the imports?) and `pip-audit`
+    # (does tonight's lock carry a known CVE?) are separate questions with
+    # separate verdicts, one job, off the per-push path.
+    section = _nightly_job("deps")
+    assert "timeout-minutes: 15" in section
+    assert "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" in section
+    assert "astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a" in section
+    assert "uv sync --locked" in section
+    # Scope is what ships: backend/app is the product package, plugins/ each
+    # their own package. scripts/ and harness/bin/ import siblings by bare name
+    # by design and would flood DEP001 with false positives.
+    assert "uv run deptry backend/app plugins" in section
+    # The audit reads the locked, hashed export (verify.yml's shape), from the
+    # dev dependency rather than a floating uvx pin: the version the lock names.
+    audit = _step_block(section, "Audit tonight's lock (pip-audit, PyPI CVEs)")
+    assert "uv export --frozen --no-emit-project" in audit
+    assert "uv run pip-audit --disable-pip" in audit
+    assert "-r /tmp/tdt-reqs.txt" in audit
+    # The one dated exception verify.yml carries (orjson has no fixed release)
+    # travels verbatim: a night must be red for a NEW advisory, never for the
+    # known-unfixable one that already has an owner and an expiry date.
+    for vuln in ("PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"):
+        assert f"--ignore-vuln {vuln}" in audit
+    assert "2027-01-31" in section
+    executable = "\n".join(
+        line for line in section.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "continue-on-error" not in executable
+    assert "NIGHTLY_COVERAGE_RC" not in executable

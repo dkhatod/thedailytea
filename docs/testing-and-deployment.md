@@ -18,7 +18,10 @@
   `scripts/check_doc_citations.py` (a doc's code pointer names code that is
   there) in `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
-  full history, complementing `scrub`).
+  full history, complementing `scrub`). Nightly only, never on a push: `deptry`
+  (declared dependencies vs the imports `backend/app` and `plugins/` make) and
+  the two instrument alarms, `make sabotage` (every guard still fails when its
+  own subject breaks) and bare `make flake-test` (the flake hunt still measures).
 - **The static five, with the exact commands.** Each line below is copy-pasteable: they are
   the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
   `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes

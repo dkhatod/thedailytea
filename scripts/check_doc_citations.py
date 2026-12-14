@@ -69,7 +69,20 @@ CITATION = re.compile(
 
 #: Citations of code that was deliberately deleted, or never written. Keyed by the doc and the
 #: citation as written, so moving a line does not silently renew the licence.
+#:
+#: `harness-local/` is gitignored (a lane's work notes are never committed), so a citation into
+#: it names a probe no clone holds. Licensed by name rather than skipped by prefix: a new one is
+#: still a finding, and the sweep stays green in a checkout that has no private tree - which is
+#: what lets `make sabotage` run in the nightly's detached worktree at all.
 HISTORICAL: dict[tuple[str, str], str] = {
+    (
+        "docs/adr/0088-amendment-12-what-the-paper-printed.md",
+        "harness-local/agent-workflow/evidence/merge/probe_truth_minutes.py:48",
+    ): "a lane's private counting probe in the gitignored evidence tree",
+    (
+        "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
+        "harness-local/agent-workflow/evidence/anilist-art/render-round7.py:66-99",
+    ): "a lane's private render probe in the gitignored evidence tree",
     (
         "docs/composition-engine-gaps.md",
         "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",

@@ -651,6 +651,108 @@ jobs:
           print(f"vulture @60 ratchet: {len(current)} current finding(s), 0 new, {len(removed)} removed vs baseline ({len(baseline)} entries).")
           PYEOF
 
+  # Instrument health: the two alarms that check the guards themselves, not the
+  # product. A guard whose assertion was quietly weakened still passes its own
+  # gate; only these two notice, which is why they answer "did the police stop
+  # policing".
+  guards:
+    # `make sabotage` mutates one file per guard, asserts the gate goes red for
+    # that guard's own reason string, restores the file byte for byte and asserts
+    # green again (~38 s on this tree, 15/15 guards). Its discovery fails the run
+    # when a new guard has no mutation, so a guard cannot arrive unproven either.
+    # It runs in a DETACHED WORKTREE of tonight's revision, as the Makefile
+    # comment instructs: a mutation is a real edit for the length of one gate
+    # command, so it must never touch the checkout its neighbouring steps share.
+    # `make flake-test` bare is `--selftest` (~4 s): the flake hunt's classifier
+    # is patched to 'never unstable' and 'always unstable' and both must go red,
+    # then a 50/50 coin must be flagged beside a deterministic file that must
+    # not. A hunt whose detector rotted reports "measured nothing" as a green
+    # sweep, and bare `make flake-test` is the one command that catches that.
+    # Its own job, parallel like drills/schemathesis/vulture-triage: two
+    # instrument verdicts and a worktree must not extend the coverage lane's
+    # critical path, and a red here reads as its own signal. No continue-on-error:
+    # an alarm that goes quiet is exactly the red this job exists to raise.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Flake instrument selftest (make flake-test)
+        run: make flake-test
+      # A worktree of the same revision, so the mutation lands somewhere
+      # disposable: `--detach` means no branch is ever left pointing at a
+      # mutated tree. The sync is explicit so a lock drift fails on its own line
+      # instead of surfacing as a strange red inside a guard.
+      - name: Sabotage tonight's revision in a detached worktree
+        run: |
+          worktree="$RUNNER_TEMP/sabotage-tree"
+          git worktree add --detach "$worktree" HEAD
+          cd "$worktree"
+          uv sync --locked
+          make sabotage
+
+  # Dependency hygiene, nightly and off the per-push path: two questions the
+  # per-push gates cannot ask.
+  deps:
+    # `deptry` asks whether the declared dependency sets still match the imports.
+    # An import of a package that only arrives transitively (starlette, dotenv and
+    # numpy in backend/app today) works until the parent upgrades or drops it, and
+    # then it is a crash in a diff that touched nothing. Scope is what this repo
+    # ships: backend/app is the product package and each plugins/ directory is its
+    # own package; scripts/ and harness/bin/ import siblings by bare name by
+    # design, which DEP001 would read as "missing from the dependencies" thousands
+    # of times. The known findings are named, one module at a time, in
+    # [tool.deptry] with the fix each needs -- any NEW module hitting a rule still
+    # turns the night red, which is the ratchet.
+    #
+    # `pip-audit` already runs per push in verify.yml, against the PR's lock. Here
+    # it runs against tonight's lock, which is the only way an advisory published
+    # against an unchanged pin -- a quiet week, no commits, no PR -- is ever
+    # caught. Same dated orjson exception verify.yml carries (owner-approved until
+    # 2027-01-31; no fixed 3.x release exists and scrapling[fetchers] needs it for
+    # the render path), kept verbatim so a night is red for a NEW advisory only,
+    # never for the known-unfixable one that already has an owner and an expiry
+    # date. PYSEC-2026-4403..4406.
+    #
+    # Its own job beside guards, e2e, coverage, drills and schemathesis: dependency
+    # news is not test news, and neither step may write the coverage lane's rc.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Dependency declarations vs imports (deptry)
+        run: uv run deptry backend/app plugins
+      # The locked, hashed export, as verify.yml audits it: `--no-emit-project`
+      # drops the `-e .` line pip-audit cannot install, `--disable-pip` skips the
+      # venv re-install. `uv run pip-audit` is the dev dependency the lock pins,
+      # not a floating `uvx pip-audit@x.y.z` the night cannot reproduce.
+      - name: Audit tonight's lock (pip-audit, PyPI CVEs)
+        run: |
+          uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
+          uv run pip-audit --disable-pip \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            -r /tmp/tdt-reqs.txt
+
   # Weekly retention GC for the accumulated-lake chain: scheduled runs
   # only, and only on Mondays (ISO weekday 1, UTC -- the step checks,
   # so widening the cron alone never widens this). Deletes every
