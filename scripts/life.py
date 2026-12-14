@@ -44,12 +44,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
 import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -58,25 +56,33 @@ SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(ROOT))
 
-from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+# Re-exported, not used here: the dedupe key and its ordering are part of the row contract a
+# reader of this file needs, and a test writes a row the way the log holds it.
+from life_sources import (  # noqa: E402,F401  # pyrefly: ignore[missing-import] - a sibling
+    TYPES,
+    LifeError,
+    append,
+    as_utc,
+    cut,
+    events_path,
+    identity,
+    iso,
+    landings,
+    ordered,
+    read_claims,
+    read_events,
+    read_flips,
+    read_merges,
+    read_runs,
+    wip,
+)
 
 #: Bumped only by a breaking change; every reader also tolerates a row without it.
 SCHEMA = 1
-EVENT_NAME = "events.jsonl"
-TYPES = ("lane.claimed", "lane.green", "landing.merged", "test.regressed")
-
-#: The stages whose green means "this lane's own scoped gates passed". A receipt is not a gate,
-#: and a coverage/scale job measures something else; both would otherwise mint a `lane.green`.
-GATE_STAGES = frozenset(
-    {"verify-fast", "verify-shard", "verify-static", "test-visible", "lake-verdict-landing",
-     "fe-smoke", "fe-coverage", "fe-coverage2", "ci-backend", "tares"}
-)
 
 WINDOW_DAYS = 30
 #: p95 is not extrapolated from a handful of rows (the capacity page's rule, same arithmetic).
 P95_MIN_N = 5
-#: One `git` call per question, and none may outlive the lane.
-GIT_TIMEOUT = 30.0
 TOP_REGRESSIONS = 3
 TOP_WIP = 5
 
@@ -86,49 +92,13 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "lane.claimed": ("lane", "ts", "sha"),
     "lane.green": ("lane", "ts", "sha"),
     "landing.merged": ("lane", "ts", "merge_sha", "branch"),
-    "test.regressed": ("ts", "node", "sha"),
+    "test.regressed": ("ts", "node", "sha", "introduced_by"),
 }
 
 CONVENTION = re.compile(r"^land\(lane/(?P<lane>[^)]+)\)")
 BRANCH_MERGE = re.compile(r"^Merge branch 'lane/(?P<lane>[^']+)'")
 PR_MERGE = re.compile(r"^Merge pull request #\d+ from [^/\s]+/lane/(?P<lane>[^\s]+)")
 COMMIT_COUNT = re.compile(r"(\d+)\s+commits?\b")
-
-
-class LifeError(Exception):
-    """A fact this tool could not read; the caller prints it and exits 2."""
-
-
-# --- time, one spelling ------------------------------------------------------
-
-
-def as_utc(value: Any, *, naive: str = "utc") -> datetime | None:
-    """A timestamp as UTC, from an ISO string, an epoch number or a datetime.
-
-    `naive` says how to read a value with no zone: the lake writes UTC (`datetime.now(UTC)`) and
-    the claim ledger writes local time (`datetime.now()`). Reading one as the other would move
-    every lead time by the machine's offset -- five hours here, which is most of a lane.
-    """
-    if value is None or value == "":
-        return None
-    if isinstance(value, datetime):
-        moment = value
-    elif isinstance(value, (int, float)):
-        return datetime.fromtimestamp(float(value), tz=UTC)
-    else:
-        text = str(value).strip().replace("Z", "+00:00")
-        try:
-            moment = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC) if naive == "utc" else moment.astimezone()
-    return moment.astimezone(UTC)
-
-
-def iso(moment: datetime | None) -> str | None:
-    """UTC, seconds, `Z` -- one spelling in the file, so a diff means a new event."""
-    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if moment else None
 
 
 # --- rows --------------------------------------------------------------------
@@ -145,23 +115,6 @@ def row(kind: str, ts: datetime | None, **fields: Any) -> dict[str, Any]:
     made["backfilled"] = bool(made.get("backfilled", made["evidence"] != "primary"))
     made["missing"] = sorted(k for k in REQUIRED[kind] if made.get(k) in (None, "", []))
     return made
-
-
-def identity(item: dict[str, Any]) -> str:
-    """What makes two rows the same event. Append-only means this is also the dedupe key."""
-    kind = item.get("type")
-    if kind == "lane.claimed":
-        return f"claimed:{item.get('lane')}"
-    if kind == "lane.green":
-        return f"green:{item.get('lane')}"
-    if kind == "landing.merged":
-        return f"merged:{item.get('merge_sha')}"
-    return f"regressed:{item.get('node')}:{item.get('sha')}"
-
-
-def ordered(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Stable order (ts, then identity) so the same sources always produce the same bytes."""
-    return sorted(items, key=lambda i: (i.get("ts") or "", identity(i)))
 
 
 # --- the four derivations (pure: sources in, rows out) ------------------------
@@ -216,8 +169,11 @@ def merge_rows(merges: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _lane_of(subject: str) -> tuple[str | None, str]:
     """(lane, evidence) from a merge subject: the convention is primary, a branch is inferred."""
-    for pattern, evidence in ((CONVENTION, "primary"), (BRANCH_MERGE, "inferred"),
-                              (PR_MERGE, "inferred")):
+    for pattern, evidence in (
+        (CONVENTION, "primary"),
+        (BRANCH_MERGE, "inferred"),
+        (PR_MERGE, "inferred"),
+    ):
         found = pattern.search(subject)
         if found:
             return found.group("lane").strip(), evidence
@@ -269,7 +225,8 @@ def regress_rows(
     for flip in flips:
         at = as_utc(flip.get("ts"))
         between = [
-            merge for merge in merges
+            merge
+            for merge in merges
             if (merge.get("ts") or 0) <= (at.timestamp() if at else 0)
             and (merge.get("ts") or 0) > float(flip.get("prev_ts") or 0)
         ]
@@ -278,7 +235,7 @@ def regress_rows(
             row(
                 "test.regressed",
                 at,
-                lane=branch[len("lane/"):] if branch.startswith("lane/") else None,
+                lane=branch[len("lane/") :] if branch.startswith("lane/") else None,
                 node=flip.get("node"),
                 sha=flip.get("sha"),
                 introduced_by=between[-1]["merge_sha"] if len(between) == 1 else None,
@@ -290,222 +247,30 @@ def regress_rows(
     return made
 
 
-# --- sources -----------------------------------------------------------------
-
-
-def git(*args: str, root: Path = ROOT) -> str:
-    """git's answer, or `''` when git cannot answer: an absence is the caller's to report."""
-    result = proc_run(["git", "-C", str(root), *args], timeout=GIT_TIMEOUT)
-    return result.stdout if result.code == 0 else ""
-
-
-def read_claims(root: Path = ROOT) -> list[dict[str, Any]]:
-    """Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path)."""
-    directory = os.environ.get("TDT_LANES_DIR", "").strip()
-    if directory:
-        holder = Path(directory).expanduser()
-    else:
-        common = git("rev-parse", "--path-format=absolute", "--git-common-dir", root=root).strip()
-        holder = Path(common) / "tea-lanes" if common else Path()
-    claims = []
-    for path in sorted(holder.glob("*.json")) if holder.is_dir() else []:
-        try:
-            claims.append(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, json.JSONDecodeError):
-            continue
-    return claims
-
-
-def read_merges(root: Path = ROOT, days: int = WINDOW_DAYS) -> list[dict[str, Any]]:
-    """`git log --merges` over the window: sha, commit time, subject."""
-    text = git("log", "--merges", f"--since={days} days ago",
-               "--format=%H%x1f%ct%x1f%s", root=root)
-    merges = []
-    for line in text.splitlines():
-        parts = line.split("\x1f")
-        if len(parts) != 3:
-            continue
-        merges.append(
-            {"merge_sha": parts[0], "ts": float(parts[1]) if parts[1].isdigit() else None,
-             "subject": parts[2]}
-        )
-    return merges
-
-
-def read_runs(root: Path = ROOT) -> list[dict[str, Any]]:
-    """Gate runs from the lake, with their branch and sha. No lake is an empty list, said so."""
-    sys.path.append(str(root / "harness" / "bin"))
-    try:
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
-        conn = lake.connect(read_only=True)
-        wanted = ",".join(f"'{stage}'" for stage in sorted(GATE_STAGES))
-        rows = conn.execute(
-            "SELECT r.run_id, r.started_at, r.stage, r.exit_code, r.failed, g.sha, g.branch"
-            " FROM runs r LEFT JOIN git_snapshots g USING (run_id)"
-            f" WHERE r.stage IN ({wanted}) ORDER BY r.started_at"
-        ).fetchall()
-    except Exception:  # no lake, no duckdb, a lake from a newer tool: all "not measured"
-        return []
-    runs = []
-    for run_id, started, stage, code, failed, sha, branch in rows:
-        runs.append(
-            {"run_id": run_id, "started_at": started, "stage": stage, "sha": sha,
-             "branch": branch, "green": code == 0 and not failed}
-        )
-    return runs
-
-
-def read_flips(root: Path = ROOT) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The lake's green->red flips, and the first reds that are not flips (counted, not used)."""
-    sys.path.append(str(root / "harness" / "bin"))
-    try:
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
-        conn = lake.connect(read_only=True)
-        rows = conn.execute(
-            "WITH seen AS ("
-            " SELECT t.nodeid, r.run_id, r.started_at, t.outcome, g.sha, g.branch,"
-            "  lag(t.outcome) OVER (PARTITION BY t.nodeid ORDER BY r.started_at) AS prev,"
-            "  lag(r.run_id) OVER (PARTITION BY t.nodeid ORDER BY r.started_at) AS prev_run,"
-            "  lag(r.started_at) OVER (PARTITION BY t.nodeid ORDER BY r.started_at) AS prev_at"
-            " FROM test_results t JOIN runs r USING (run_id)"
-            " LEFT JOIN git_snapshots g USING (run_id)"
-            " WHERE r.stage <> 'receipt')"
-            " SELECT nodeid, run_id, started_at, sha, branch, prev, prev_run, prev_at"
-            " FROM seen WHERE outcome = 'failed' ORDER BY started_at"
-        ).fetchall()
-    except Exception:
-        return [], []
-    flips, firsts = [], []
-    for node, run_id, started, sha, branch, prev, prev_run, prev_at in rows:
-        entry = {"node": node, "run": run_id, "ts": started, "sha": sha, "branch": branch,
-                 "prev_run": prev_run, "prev_ts": prev_at.timestamp() if prev_at else 0.0}
-        (flips if prev == "passed" else firsts).append(entry)
-    return flips, firsts
-
-
-def landings(merges: Sequence[dict[str, Any]], root: Path = ROOT) -> list[dict[str, Any]]:
-    """Which landings a later gate run actually covered: `merge_sha` an ancestor of its sha."""
-    shas = [run for run in read_runs(root) if run.get("sha")]
-    covered = []
-    for merge in merges:
-        sha = str(merge.get("merge_sha") or "")
-        hit = False
-        for run in shas:
-            when = as_utc(run.get("started_at"))
-            if when is None or when.timestamp() < float(merge.get("ts") or 0):
-                continue
-            if contains(root, sha, str(run["sha"])):
-                hit = True
-                break
-        covered.append({**merge, "covered": hit})
-    return covered
-
-
-def contains(root: Path, ancestor: str, descendant: str) -> bool:
-    """Whether `ancestor` is in `descendant`'s history: one git call, exit code the answer."""
-    return proc_run(["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor,
-                     descendant], timeout=GIT_TIMEOUT).code == 0
-
-
-def wip(root: Path = ROOT, tip: str = "origin/land/queue") -> list[dict[str, Any]]:
-    """Local lane branches whose tip is not in the integration tip, newest work first.
-
-    `git branch --merged` is one call and answers for all of them; a branch that exists only on
-    the remote is not wip here (nobody is holding it open in this clone).
-    """
-    merged = set(git("branch", "--format=%(refname:short)", "--merged", tip, root=root).split())
-    text = git("for-each-ref", "--format=%(refname:short)%1f%(committerdate:unix)",
-               "refs/heads/lane/", "refs/heads/feat/", root=root)
-    now = datetime.now(UTC).timestamp()
-    open_branches = []
-    for line in text.splitlines():
-        name, _, stamp = line.partition("\x1f")
-        if not name or name in merged or not stamp.isdigit():
-            continue
-        open_branches.append({"branch": name, "age_days": round((now - int(stamp)) / 86400, 2),
-                              "ahead": None, "missing": []})
-    # One `rev-list` per branch is the expensive half, and only the printed rows need it: the
-    # count of open branches is the honest total either way.
-    open_branches.sort(key=lambda b: -b["age_days"])
-    for branch in open_branches[: TOP_WIP * 4]:
-        ahead = git("rev-list", "--count", f"{tip}..{branch['branch']}", root=root).strip()
-        branch["ahead"] = int(ahead) if ahead.isdigit() else None
-        if branch["ahead"] is None:
-            branch["missing"] = ["ahead"]
-    return open_branches
-
-
-# --- the file ----------------------------------------------------------------
-
-
-def events_path(root: Path = ROOT) -> Path:
-    """The log, beside the lake (`<visibility dir>/events.jsonl`), never in the pruned run dirs.
-
-    `TDT_LIFE_EVENTS` overrides it for a test or a scratch sweep. One file per clone: the same
-    resolution `make evidence` and a run's `run_root()` use, so a linked worktree's numbers are
-    the clone's numbers (a worktree-local log would report a different lead time per worktree).
-    """
-    override = os.environ.get("TDT_LIFE_EVENTS", "").strip()
-    if override:
-        return Path(override).expanduser().resolve()
-    from evidence import shared_checkout  # pyrefly: ignore[missing-import] - a sibling script
-
-    return shared_checkout(root) / ".cache" / "tdt-visibility" / EVENT_NAME
-
-
-def read_events(path: Path) -> list[dict[str, Any]]:
-    """Every row the file holds. A malformed line is skipped and counted by the page, not raised."""
-    if not path.is_file():
-        return []
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            parsed = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(parsed, dict) and parsed.get("type") in TYPES:
-            rows.append(parsed)
-    return rows
-
-
-def append(path: Path, rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Append only what is new, one JSON object per line, and never rewrite an old row."""
-    known = {identity(item) for item in read_events(path)}
-    fresh = [item for item in ordered(rows) if identity(item) not in known]
-    if fresh:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            for item in fresh:
-                handle.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
-    return fresh
-
-
-def cut(path: Path) -> dict[str, Any]:
-    """The cut a number was taken at: sha256 and byte size of exactly what this page read."""
-    if not path.is_file():
-        return {"path": str(path), "sha256": None, "bytes": 0, "missing": ["events"]}
-    blob = path.read_bytes()
-    return {"path": str(path), "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob),
-            "missing": []}
-
-
 def derive(root: Path = ROOT) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """All four event types from the four existing sources, plus the counts the page needs."""
     claims = read_claims(root)
     merges = read_merges(root)
     runs = read_runs(root)
     flips, firsts = read_flips(root)
-    rows = [*claim_rows(claims), *merge_rows(merges), *green_rows(claims, runs),
-            *regress_rows(flips, merges)]
+    rows = [
+        *claim_rows(claims),
+        *merge_rows(merges),
+        *green_rows(claims, runs),
+        *regress_rows(flips, merges),
+    ]
     context = {
-        "claims": len(claims), "merges": len(merges), "runs": len(runs),
-        "flips": len(flips), "first_reds": len(firsts),
-        "unattributed_merges": sum(1 for m in merges
-                                   if _lane_of(str(m.get("subject") or ""))[0] is None),
-        "covered": landings([m for m in merges
-                            if _lane_of(str(m.get("subject") or ""))[0] is not None], root),
+        "claims": len(claims),
+        "merges": len(merges),
+        "runs": len(runs),
+        "flips": len(flips),
+        "first_reds": len(firsts),
+        "unattributed_merges": sum(
+            1 for m in merges if _lane_of(str(m.get("subject") or ""))[0] is None
+        ),
+        "covered": landings(
+            [m for m in merges if _lane_of(str(m.get("subject") or ""))[0] is not None], root
+        ),
         "wip": wip(root),
         "classes": {str(c.get("lane")): lane_class(c.get("paths") or []) for c in claims},
     }
@@ -520,7 +285,7 @@ def percentile(values: Sequence[float], fraction: float) -> float | None:
     if not values:
         return None
     ordered_values = sorted(values)
-    rank = max(1, min(len(ordered_values), int(round(fraction * len(ordered_values) + 0.5))))
+    rank = max(1, min(len(ordered_values), round(fraction * len(ordered_values) + 0.5)))
     return ordered_values[rank - 1]
 
 
@@ -539,8 +304,9 @@ def _lanes(events: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             continue
         slot = lanes.setdefault(name, {"claimed": None, "green": None, "merged": None})
         kind = item["type"]
-        key = {"lane.claimed": "claimed", "lane.green": "green",
-               "landing.merged": "merged"}.get(kind)
+        key = {"lane.claimed": "claimed", "lane.green": "green", "landing.merged": "merged"}.get(
+            kind
+        )
         if key and slot[key] is None:
             slot[key] = item
     return lanes
@@ -559,16 +325,22 @@ def lane_class(paths: Sequence[str]) -> str:
     if all(path.endswith(".md") for path in files):
         return "docs"
     if all(
-        "/tests/" in path or "/test_" in path or path.startswith("test_")
-        or ".spec." in path or ".test." in path or path.endswith(".svelte.ts")
-        for path in files if not path.endswith(".md")
+        "/tests/" in path
+        or "/test_" in path
+        or path.startswith("test_")
+        or ".spec." in path
+        or ".test." in path
+        or path.endswith(".svelte.ts")
+        for path in files
+        if not path.endswith(".md")
     ):
         return "test"
     return "code"
 
 
 def lead_time(
-    events: Sequence[dict[str, Any]], window: tuple[datetime, datetime],
+    events: Sequence[dict[str, Any]],
+    window: tuple[datetime, datetime],
     classes: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """`merged - claimed` per lane and per lane class, with the exclusions that make it readable."""
@@ -602,8 +374,13 @@ def lead_time(
         measured = (at - start).total_seconds() / 3600
         hours.append(measured)
         per_class.setdefault((classes or {}).get(name, "unknown"), []).append(measured)
-    return {"n": len(hours), "p50": percentile(hours, 0.50), "p95": percentile(hours, 0.95),
-            "excluded": reasons, "classes": per_class}
+    return {
+        "n": len(hours),
+        "p50": percentile(hours, 0.50),
+        "p95": percentile(hours, 0.95),
+        "excluded": reasons,
+        "classes": per_class,
+    }
 
 
 def change_failure(
@@ -617,12 +394,17 @@ def change_failure(
     number this page may never invent.
     """
     since, until = window
-    graded = {str(m.get("merge_sha")): bool(m.get("covered"))
-              for m in context.get("covered") or []}
-    attributed = [e for e in events if e["type"] == "landing.merged"
-                  and not e.get("backfilled") and _inside(e, since, until)]
-    regressions = [e for e in events if e["type"] == "test.regressed"
-                   and not e.get("backfilled") and _inside(e, since, until)]
+    graded = {str(m.get("merge_sha")): bool(m.get("covered")) for m in context.get("covered") or []}
+    attributed = [
+        e
+        for e in events
+        if e["type"] == "landing.merged" and not e.get("backfilled") and _inside(e, since, until)
+    ]
+    regressions = [
+        e
+        for e in events
+        if e["type"] == "test.regressed" and not e.get("backfilled") and _inside(e, since, until)
+    ]
     return {
         "landings": len(attributed),
         "landings_covered": sum(1 for e in attributed if graded.get(str(e.get("merge_sha")))),
@@ -630,8 +412,9 @@ def change_failure(
         "top": regressions[:TOP_REGRESSIONS],
         "first_reds": context.get("first_reds", 0),
         "unattributed": context.get("unattributed_merges", 0),
-        "quarantined_merges": sum(1 for e in events if e["type"] == "landing.merged"
-                                  and e.get("backfilled")),
+        "quarantined_merges": sum(
+            1 for e in events if e["type"] == "landing.merged" and e.get("backfilled")
+        ),
     }
 
 
@@ -640,8 +423,9 @@ def _inside(item: dict[str, Any], since: datetime, until: datetime) -> bool:
     return at is not None and since <= at <= until
 
 
-def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) -> tuple[list[str],
-                                                                                         dict]:
+def page(
+    events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path
+) -> tuple[list[str], dict]:
     """The one page, and the same facts as data (`--json`)."""
     now = datetime.now(UTC)
     window = (now - timedelta(days=WINDOW_DAYS), now)
@@ -651,8 +435,11 @@ def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) 
     lead = lead_time(events, window, context.get("classes"))
     fail = change_failure(events, context, window)
     lanes = _lanes(events)
-    partial = [name for name, slot in lanes.items()
-               if None in (slot["claimed"], slot["green"], slot["merged"])]
+    partial = [
+        name
+        for name, slot in lanes.items()
+        if None in (slot["claimed"], slot["green"], slot["merged"])
+    ]
     missing = {
         "lane.green": sum(1 for s in lanes.values() if s["green"] is None),
         "landing.merged": sum(1 for s in lanes.values() if s["merged"] is None),
@@ -662,7 +449,8 @@ def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) 
     lines = [
         f"life: {len(events)} events · {path}",
         f"cut sha256 {here['sha256'] or 'none'} · {here['bytes']} B · schema {SCHEMA}",
-        "types " + " · ".join(f"{kind} {counts[kind]}" for kind in TYPES)
+        "types "
+        + " · ".join(f"{kind} {counts[kind]}" for kind in TYPES)
         + f" · quarantined (backfilled) {quarantined}",
         f"observed {stamps[0] if stamps else 'nothing'} → {stamps[-1] if stamps else 'nothing'}"
         f" (this page: {WINDOW_DAYS} days)",
@@ -671,19 +459,22 @@ def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) 
     # Lead time -----------------------------------------------------------------
     if lead["n"] == 0:
         why = " · ".join(f"{k} {v}" for k, v in lead["excluded"].items() if v) or "no landings"
-        lines.append(f"Lead time (landing.merged − lane.claimed): NOT MEASURED (n 0 · {why})")
+        lines.append(f"Lead time (landing.merged - lane.claimed): NOT MEASURED (n 0 · {why})")
     else:
-        p95 = (_hours(lead["p95"]) if lead["n"] >= P95_MIN_N
-               else "n<5, not reported")
+        p95 = _hours(lead["p95"]) if lead["n"] >= P95_MIN_N else "n<5, not reported"
         why = " · ".join(f"{k} {v}" for k, v in lead["excluded"].items() if v) or "none"
         lines.append(
             f"Lead time  n {lead['n']}  p50 {_hours(lead['p50'])}  p95 {p95}"
             f"  excluded: {sum(lead['excluded'].values())} ({why})"
         )
         for name, values in sorted(lead["classes"].items()):
+            tail = (
+                _hours(percentile(values, 0.95))
+                if len(values) >= P95_MIN_N
+                else "n<5, not reported"
+            )
             lines.append(
-                f"  {name:<8} n {len(values)}  p50 {_hours(percentile(values, 0.50))}"
-                f"  p95 {_hours(percentile(values, 0.95)) if len(values) >= P95_MIN_N else 'n<5, not reported'}"
+                f"  {name:<8} n {len(values)}  p50 {_hours(percentile(values, 0.50))}  p95 {tail}"
             )
     lines.append("")
     # Change-failure -------------------------------------------------------------
@@ -732,12 +523,23 @@ def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) 
     )
     for name in partial[:TOP_WIP]:
         slot = lanes[name]
-        got = " ".join(f"{k} {'yes' if v else 'NOT MEASURED'}"
-                       for k, v in (("claimed", slot["claimed"]), ("green", slot["green"]),
-                                    ("merged", slot["merged"])))
-        gap = ",".join(k for k, v in (("lane.claimed", slot["claimed"]),
-                                      ("lane.green", slot["green"]),
-                                      ("landing.merged", slot["merged"])) if v is None)
+        got = " ".join(
+            f"{k} {'yes' if v else 'NOT MEASURED'}"
+            for k, v in (
+                ("claimed", slot["claimed"]),
+                ("green", slot["green"]),
+                ("merged", slot["merged"]),
+            )
+        )
+        gap = ",".join(
+            k
+            for k, v in (
+                ("lane.claimed", slot["claimed"]),
+                ("lane.green", slot["green"]),
+                ("landing.merged", slot["merged"]),
+            )
+            if v is None
+        )
         lines.append(f"  {name[:28]:28} {got}  missing: {gap}")
     lines.append("")
     lines.append(
@@ -750,12 +552,17 @@ def page(events: Sequence[dict[str, Any]], context: dict[str, Any], path: Path) 
         " pruned is gone, and a merge without a lane name is never assigned by path overlap"
     )
     facts = {
-        "cut": here, "counts": counts, "quarantined": quarantined,
+        "cut": here,
+        "counts": counts,
+        "quarantined": quarantined,
         "lead_time": {k: v for k, v in lead.items() if k != "values"},
         "change_failure": {k: v for k, v in fail.items() if k != "top"},
         "top_regressions": [item.get("node") for item in fail["top"]],
-        "wip": {"count": len(open_branches), "oldest_days": oldest,
-                "branches": open_branches[:TOP_WIP]},
+        "wip": {
+            "count": len(open_branches),
+            "oldest_days": oldest,
+            "branches": open_branches[:TOP_WIP],
+        },
         "partial": {"lanes": len(lanes), "missing": missing, "names": partial},
     }
     return lines, facts
@@ -769,7 +576,9 @@ def parser() -> argparse.ArgumentParser:
         prog="life", description="Derive the four lifecycle events, then print the one page."
     )
     found.add_argument("--json", action="store_true", help="the same facts as one object")
-    found.add_argument("--no-append", action="store_true", help="render what is on disk, write nothing")
+    found.add_argument(
+        "--no-append", action="store_true", help="render what is on disk, write nothing"
+    )
     found.add_argument("--events", default=None, help="read this events.jsonl instead")
     found.add_argument("--root", default=None, help="the checkout to derive from")
     return found
@@ -779,9 +588,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
     path = Path(args.events).resolve() if args.events else events_path(root)
-    context: dict[str, Any] = {"claims": 0, "merges": 0, "runs": 0, "flips": 0,
-                               "first_reds": 0, "unattributed_merges": 0, "covered": [],
-                               "wip": [], "classes": {}}
+    context: dict[str, Any] = {
+        "claims": 0,
+        "merges": 0,
+        "runs": 0,
+        "flips": 0,
+        "first_reds": 0,
+        "unattributed_merges": 0,
+        "covered": [],
+        "wip": [],
+        "classes": {},
+    }
     if not args.no_append:
         rows, context = derive(root)
         fresh = append(path, rows)
@@ -799,12 +616,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # A render with no derivation still needs the context facts the page prints.
         claims = read_claims(root)
         context["covered"] = landings(
-            [m for m in read_merges(root)
-             if _lane_of(str(m.get("subject") or ""))[0] is not None], root)
+            [m for m in read_merges(root) if _lane_of(str(m.get("subject") or ""))[0] is not None],
+            root,
+        )
         context["wip"] = wip(root)
         context["claims"] = len(claims)
-        context["classes"] = {str(c.get("lane")): lane_class(c.get("paths") or [])
-                              for c in claims}
+        context["classes"] = {str(c.get("lane")): lane_class(c.get("paths") or []) for c in claims}
     lines, facts = page(events, context, path)
     if args.json:
         print(json.dumps(facts, indent=1, sort_keys=True, default=str))

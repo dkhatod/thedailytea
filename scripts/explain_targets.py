@@ -359,6 +359,18 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="life",
+        does=(
+            "derives the four lifecycle events from the claim ledger, the lake and"
+            " `git log --merges`, then prints lead time, change-failure, wip age and the gap"
+        ),
+        because=(
+            "an oracle, not a verdict: it exits 2 only when it could measure nothing, and the "
+            "answer is in the page (`NOT MEASURED (n 0 · no claim 16)` is a reading, not a "
+            "failure). Making a missing end red would teach a lane to hide the lane it lost"
+        ),
+    ),
+    NonGate(
         target="mem-map",
         does="measures per-file peak MB, or prints the lake's ranking with `ARGS=--report`",
         because=(
