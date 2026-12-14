@@ -423,9 +423,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--root", type=Path, default=None, help="the repository to ask about shas")
     parser.add_argument("--reviewer", default="", help="who signs a `crit` row")
-    parser.add_argument(
-        "--dry-run", action="store_true", help="print the row `crit` would record, write nothing"
-    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     root = (args.root or ROOT).resolve()
@@ -540,9 +537,6 @@ def _crit(
             f"row ({same[0].get('id')}, {same[0].get('_line', 'in the ledger')}) — answer it "
             "there, or re-run at a new sha. Nothing appended."
         )
-    elif args.dry_run:
-        print(json.dumps(row, indent=2, ensure_ascii=False))
-        print(f"\nreviews: --dry-run — nothing written; {row['id']} is what a run would record")
     else:
         with ledger_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
