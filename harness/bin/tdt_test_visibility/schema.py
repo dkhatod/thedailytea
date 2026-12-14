@@ -173,6 +173,17 @@ TABLES: tuple[Table, ...] = (
         " commits BIGINT, last_sha VARCHAR, last_at TIMESTAMP)",
         pk=("source_file",),
     ),
+    # Triage, as a fact rather than a memory: "this red is pre-existing" is written down once
+    # per (run, file), INSERT-only, so `test_results` stays append-only. The operator's answer,
+    # not the machine's -- which is why it is excluded from lake federation (`_MERGE_TABLES`):
+    # whether a red is ours says nothing about another clone's. Read by `mttc`.
+    Table(
+        "red_attributions",
+        "CREATE TABLE IF NOT EXISTS red_attributions (run_id VARCHAR, file VARCHAR,"
+        " code VARCHAR, noted_at TIMESTAMP, PRIMARY KEY (run_id, file))",
+        pk=("run_id", "file"),
+        travels=False,  # operator-local triage; another clone's answer says nothing about ours
+    ),
     # Shadow-mode selection log (phase 4 step 2): one row per recorded
     # `observe affected --record`. reasons[i] is the ';'-joined reason list
     # for selected_nodeids[i] (parallel arrays keep the row flat).

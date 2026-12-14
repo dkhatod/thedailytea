@@ -62,6 +62,7 @@ USAGE = (
     '       observe sql "<SELECT/WITH query>"\n'
     "       observe ingest [--from <path>]\n"
     "       observe affected --base <ref> [--head <ref>] [--json] [--record --pr <n>]\n"
+    "       observe mttc | attribute <run-id> <file>\n"
     "       observe digest|brief [file ...]|quarantine|run-health|friction|pr-comment [flags]"
 )
 

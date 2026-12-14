@@ -283,6 +283,14 @@ visibility-ingest:
 visibility-report:
 	uv run python harness/bin/observe report $(REPORT)
 
+# MTTC: the harness's own number — a test file's first red to the run that attributed it
+# (docs/testing-visibility.md §1). The tool has four states and four codes; make returns 2 for
+# ANY failing recipe, so the tool's own code is printed on the last line this target prints.
+MTTC_LEGEND ?= 0 = measured report; 3 = UNKNOWN, insufficient history; 2 = measured nothing; 1 = broken lake
+.PHONY: mttc
+mttc:
+	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
+
 # Fault-injection drills: prove stated fallbacks under injected faults
 # (absent corpus, absent models, shrunk ceiling knob, drifted DB) — env-level
 # only, fully restored. Nightly-worthy (~15s); D4 needs a reachable Postgres.

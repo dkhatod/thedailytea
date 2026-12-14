@@ -490,6 +490,22 @@ def _sql_command(args: list[str]) -> int:
 # Command registry: a new subcommand is one entry here (handler takes argv
 # tail, returns exit code). Lazy imports stay inside handlers so `observe run`
 # startup never pays for the lake/reports import graph.
+def _mttc_command(args: list[str]) -> int:
+    # The verb owns the four states; `observe report mttc` renders the same page
+    # without a verdict (mttc.py's docstring owns the codes).
+    from .mttc import main as mttc_main
+
+    code = mttc_main(args)
+    _record_usage("report", "mttc")
+    return code
+
+
+def _attribute_command(args: list[str]) -> int:
+    from .mttc import attribute
+
+    return attribute(args)
+
+
 COMMANDS = {
     "run": run_command,
     "show": show_command,
@@ -498,6 +514,8 @@ COMMANDS = {
     "sql": _sql_command,
     "ingest": _ingest_command,
     "affected": _affected_command,
+    "mttc": _mttc_command,
+    "attribute": _attribute_command,
 }
 
 

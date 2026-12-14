@@ -210,9 +210,17 @@ def _error_budget_takeaway(headers: list[str] | tuple[str, ...], rows: list[tupl
     return "**Takeaway:** within budget (or insufficient history)."
 
 
+def _mttc_takeaway(headers: list[str] | tuple[str, ...], rows: list[tuple]) -> str:
+    """MTTC's verdict, owned by ``mttc.py``: a deferred import (it renders through this
+    module) keeps one owner of the sentence instead of a copy that drifts."""
+    from .mttc import verdict_line
+
+    return verdict_line(list(headers), rows)
+
+
 # Per-report takeaway overrides: severity belongs in the one line skimmers
 # read, not buried in a verdict column. Keyed by report name.
-_TAKEAWAY_OVERRIDES = {"error-budget": _error_budget_takeaway}
+_TAKEAWAY_OVERRIDES = {"error-budget": _error_budget_takeaway, "mttc": _mttc_takeaway}
 
 
 def _render(
@@ -225,6 +233,7 @@ def _render(
     truncated: bool = False,
     report_name: str | None = None,
     source: str | None = None,
+    footer_note: str | None = None,
 ) -> str:
     lines = [f"# {title}", ""]
     if description:
@@ -257,6 +266,8 @@ def _render(
         footer += " Result truncated at 200 rows."
     footer += "_"
     lines.append("")
+    if footer_note:  # a caveat the numbers need (a wall clock, a pace, a missing table)
+        lines.append(f"_{_fmt_cell(footer_note)}_")
     lines.append(footer)
     return "\n".join(lines) + "\n"
 

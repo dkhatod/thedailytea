@@ -17,6 +17,18 @@ make visibility-report REPORT=slow         # = $OBS report slow
 4. **No `--help` anywhere:** empty argv, `--help`, `-h`, bogus subcommands, bad flags all print USAGE to stderr, exit 2. This page is the help.
 5. **A `run`'s exit code is its verdict:** red iff a test failed, and `2` when the tests passed but observation is untrustworthy (§10b) — read `2` as no evidence, never as a pass. A *usage* error also exits 2, but it prints USAGE and records no run. `make explain ARGS=observe` prints these three codes beside the other two meanings of `2` in this repo.
 
+5b. **What every other surface may return** — a `COMMANDS` entry's allowed codes used to be knowable only by reading `harness/tests/test_visibility_honesty.py`, which drives every command bare against a missing *and* an empty lake:
+
+| surface | 0 | 2 | 3 | 1 |
+| --- | --- | --- | --- | --- |
+| `report` | rows, or a named empty page | usage error, or measured nothing | — | only with `--strict` (a BREACH) |
+| `sql` | rows | rejected query, query error, or usage | — | — |
+| agent routes (`digest`, `brief`, `quarantine`, `run-health`, `pr-comment`, `friction`) | measured | no lake, nothing filed, or usage | — | — |
+| `mttc` | a measured report | measured nothing (no lake, or a lake with 0 runs) | `UNKNOWN — insufficient history` | the lake exists and could not answer |
+| `attribute` | recorded | nothing matched, no lake, or usage | — | — |
+
+`run`, `resume` and `scripts/verify_shard.py` keep their own contracts (§1b, `make explain ARGS=observe`). The rule the table encodes: **an empty measurement is never `0`** — which is why a verdict (`3`) sits above nothing-measured (`2`) instead of replacing it, and why `make` cannot carry `3`: make returns `2` for any failing recipe, so a `make` target prints the tool's own code on its last line.
+
 ## First evidence on a fresh checkout (verified)
 
 ```sh
@@ -67,7 +79,9 @@ $OBS digest                       # last 20 runs clustered by signature (root ca
 $OBS report signatures            # signatures by seen_count, with their tests
 $OBS report first-seen            # signature → git sha/subject of its first run
 $OBS report dup-coverage          # same signature, many nodeids ⇒ shared cause (see --list)
-$OBS report mttr                  # first-seen → first later run without it: a resolved *proxy*, not a verified fix
+$OBS report mttr                  # signature-level: first-seen → first later run without it; a resolved *proxy*, not a verified fix
+$OBS report mttc                  # file-level: first red → the run that closed it (below). The speed claim reads this one
+make mttc                         # the same page with a verdict: 0 measured, 3 UNKNOWN, 2 measured nothing, 1 broken lake
 $OBS brief backend/app/services/layouts.py   # scoped brief: active signatures, in-scope flakes, last verdict/stage, ≥5000ms tests
 ```
 
@@ -225,6 +239,8 @@ Coverage is measured, not assumed: a run counts as suite evidence only if it exe
 with the suite-wide fraction printed beside it, so a green that is about 2 of 611 files says so.
 Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN. `make` itself exits 2 for any failed recipe, so a caller that
 reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py` directly.
+
+**`mttc` supersedes `mttr` for the speed claim.** `mttr` times a *signature* until some later run no longer carries it, so a run that never executed that test counts as resolution — a proxy for "someone fixed it". `mttc` times a *test file* from its first red to the run that **closed** it: green there with the file observed at least as widely as when it failed, or a failure recorded as pre-existing (`$OBS attribute <run-id> <file>`, INSERT-only; `test_results` is never mutated). A red nobody closed is counted in `never_attributed` and never folded into a median; until the lake holds enough runs **and** enough closed episodes — the page names both floors, which are constants in `reports_sql/attribution.py`, not knobs — the answer is `UNKNOWN — insufficient history`, never `0`. The page states both rules, and prints the run count beside every duration: wall clock moves with the machine, counts do not.
 
 ## 3. Budget state
 
@@ -406,7 +422,7 @@ $OBS ingest --from ../other/.cache/tdt-visibility/visibility.duckdb
 $OBS ingest --from ../other/.cache/tdt-visibility     # dir with visibility.duckdb, else <dir>/runs/*/events.jsonl copied+ingested (--from=VALUE ok)
 ```
 
-Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK collisions (`runs`, `test_results`) with differing payload; reported, never silently overwritten. Travels: `runs`, `test_results`, `signatures`, `env_snapshots`, `git_snapshots`, `spans`, `test_coverage`, `coverage_runs`. Excluded by design: `friction_filed`, `selection_runs` (operator-local). Missing path → exit 2, `observer error: ingest --from path not found: …`.
+Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK collisions (`runs`, `test_results`) with differing payload; reported, never silently overwritten. Travels: `runs`, `test_results`, `signatures`, `env_snapshots`, `git_snapshots`, `spans`, `test_coverage`, `coverage_runs`. Excluded by design: `friction_filed`, `selection_runs`, `red_attributions` (operator-local: whether a red is ours is this clone's triage, and another machine's answer says nothing about this one). Missing path → exit 2, `observer error: ingest --from path not found: …`.
 
 ## 10. Coverage nightly + shadow status
 

@@ -67,6 +67,8 @@ EMPTY_NOTES: dict[str, str] = {
     "set — not measured, not fast.",
     "surface-usage": "No surface to rank: the registry is empty and nothing has been recorded "
     "yet, so this says nothing about what is used.",
+    "mttc": "No red episode yet: nothing in the lake has failed, or no file was executed in two "
+    "runs — 0 rows is nothing measured, not a zero time to cause.",
 }
 
 #: The completeness floor, as the three CTEs that implement it: ``run_sizes``
