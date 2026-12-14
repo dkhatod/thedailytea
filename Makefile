@@ -55,6 +55,15 @@ check-sizes:
 check-sizes-changed:
 	uv run python scripts/check_sizes.py --changed $(BASE)
 
+# A lane's number as a table, without the gate: for the changed files only, `now N  budget B
+# ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
+# opinion, and never in `verify-static`. Exit 0 at or under budget - including a file already
+# over budget at BASE and not grown, which prints `debt, unchanged` and is the reason it exists -
+# 1 grown past budget or outside every scope, 2 nothing to compare. `make explain
+# ARGS=check-sizes-delta` says the same to a stranger.
+check-sizes-delta:
+	uv run python scripts/check_sizes_delta.py --base $(BASE)
+
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
 # Attribution base. Defaults to the integration ref, because HEAD only
 # answers "is this red mine compared with my last commit?" and silently

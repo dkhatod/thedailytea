@@ -208,6 +208,16 @@ ALIASES: tuple[Alias, ...] = (
 # arrive from the census or from a red somebody blamed on the wrong thing.
 NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="check-sizes-delta",
+        does=(
+            "prints one `now / budget / ceiling` row per changed file, with its growth since BASE"
+        ),
+        because=(
+            "a reader over `check_sizes.py`'s rules, not a verdict of its own: exit 0 also covers "
+            "a file still over budget, which its row names `debt, unchanged`, and no gate runs it"
+        ),
+    ),
+    NonGate(
         target="concepts",
         does="regenerates docs/concepts.md from the tree; `ARGS=--check` is the judging form",
         because=(
