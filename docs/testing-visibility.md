@@ -43,6 +43,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Product code no test covers | `$OBS report blind-spots` — handler modules with no covering test, most routes owned first (§3b) |
 | Where to add tests next (churn × thin coverage × failures) | `$OBS report risk-heatmap` — `$OBS ingest` refreshes the churn it multiplies (§10) |
 | Flaky / order-dependent | `$OBS report flakes`, `$OBS report order-dependent`, `$OBS quarantine` |
+| Which refusals a reader can be shown, and which no test asserts? | `uv run python backend/tests/test_reason_coverage.py` — the census, exit 2 if it measured nothing (§10c) |
 | Budget state | `$OBS report error-budget` |
 | Debt by desk | `$OBS report desk-debt` |
 | Unused / never-invoked surfaces (the prune queue) | `$OBS report surface-usage` — 90-day window, never-recorded first |
@@ -444,6 +445,44 @@ other trees are filtered) with `source_file` resolved against the **repo
 root**, so a run started in `frontend/` lands the same keys as one started at
 the top. The selector still consumes only pytest coverage runs (§10).
 
+## 10c. Refusal codes: every reason a reader can be shown, and the test that asserts it
+
+Line coverage says a function ran; it cannot say a **refusal** was exercised, because a refusal is
+the branch a happy-path test never takes. The repo already makes them enumerable (`AGENTS.md`: a
+reason is `{kind, code, params}`, never prose), so this census counts them per code — the same
+shape as `harness/tests/test_knob_guards.py` (`EDITION_PAGES_MAX`) and
+`backend/tests/test_test_architecture.py`.
+
+```sh
+uv run python backend/tests/test_reason_coverage.py   # the table by area; exit 0 clean, 1 a new uncovered code, 2 measured nothing
+uv run pytest backend/tests/test_reason_coverage.py   # the same measure as the ratchet
+```
+
+- **Universe**: every code stated under `backend/app` — the value of `code` in a `{kind, code,
+  params}` dict, in a `code=` keyword (a `Reason`, a `Cut`, a `BreakReason`, a `Violation`, an
+  `InvalidConfigError` detail), the first argument of a `reason(...)` factory, or the why of a
+  `return None, "<why>"` (both branches, when conditional) — plus every member of a declared
+  `Literal` vocabulary (`CutoutAbsent`, `PictureRefusal`, `UnmeasuredReason`, `Why`, `ArtMoveCode`).
+  Each uncovered code is marked `declared` or `bare`: 90 of today's 98 are bare strings, which is
+  the finding, not the excuse.
+- **Covered** = a test asserts it: the literal sits inside an `assert`/comparison, in a
+  `pytest.raises(match=...)`, or in data bound to a name an assert compares. A comment or a
+  docstring is not a witness — the three matte refusals the mutation probe found had shipped with
+  none, and `test_curated_furniture.py` still documents `fit.cover_row` in prose without asserting
+  it.
+- **Red** means a code nothing asserts and the allowlist does not name. Fix it by writing the test
+  (assert the code **and** the params that make it true), or by adding one allowlist line with the
+  reason it has none yet. `test_the_allowlist_is_live` fails when an allowlisted code gains a test,
+  so the list can only shrink.
+- **A code the product cannot reach** is a finding, not a pass: `native.absent` is allowlisted as
+  UNREACHABLE, and a canary in the same file reds if that branch becomes reachable.
+- **Its blind spot, named**: a test that asserts a code's *absence* also counts as coverage, because
+  the measure reads literals and not intent. `backend/tests/test_refusals_stated_to_the_reader.py`
+  is where the sentences themselves are pinned; the census only proves somebody read them.
+
+Measured on 13 Dec 2026: **339 codes in 129 modules, 241 asserted, 98 uncovered** (8 declared, 90
+bare), each of the 98 named in the allowlist with the test that would remove it. One use costs ~5 s:
+a static scan of `backend/app` and `backend/tests`, no database, no browser.
 ## 11. Where data lives + retention
 
 | Thing | Path |
