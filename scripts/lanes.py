@@ -64,26 +64,32 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from lane_paths import (  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
+    DOC_SUFFIX,
+    MAX_PATHS,
+    Refusal,
+    claimable,
+    code_paths,
+    expand,
+    free_said as _free_said,
+    over_cap,
+)
+from lane_time import (  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
+    age,
+    clock,
+    expiring,
+    expiry,
+    minutes_since,
+)
 
 HOST = socket.gethostname()
 DEFAULT_TTL_MIN = 90.0
-#: Code paths one claim may hold. Documentation is recorded without consuming a slot.
-MAX_PATHS = 5
-#: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
-#: lost file — and the change that must ship its doc is the same change.
-DOC_SUFFIX = ".md"
-#: A live claim this close to its TTL is still holding, and about to hold nothing.
-EXPIRY_WARN_MIN = 10.0
 #: How long a claim may be quiet before silence counts as death. It is the *safe* direction of the
 #: error: a lane reading 80 branches for 45 minutes commits nothing (measured 14 Dec), so silence
 #: alone never prunes, and a lane that dies at 62 minutes keeps its claim until the budget ends.
 DEFAULT_WINDOW_MIN = 90.0
 
 LEDGER_NAME = "tea-lanes"
-#: Directories no claim ever covers: a claim is a promise about files a lane will edit.
-NOT_SOURCE = frozenset({".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".cache"})
-#: A claim is a promise about files. These make it a promise about a tree instead.
-PATTERN_CHARS = "*?["
 LANE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 #: Stripped so a claim cannot be redirected into another repository (`friction_record.py`).
 GIT_ENV = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
@@ -93,10 +99,6 @@ WRAPPERS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish", "make", "uv", 
 WRAPPER_PREFIXES = ("python",)
 
 Claim = dict[str, Any]
-
-
-class Refusal(Exception):
-    """A path or lane that cannot be claimed, in the words a lane needs to fix it."""
 
 
 # --- where the ledger is -----------------------------------------------------
@@ -210,97 +212,6 @@ def alive(pid: int) -> bool:
 # --- what may be claimed -----------------------------------------------------
 
 
-def claimable(raw: str) -> str:
-    """A claimed path as the ledger stores it — repo-relative — or a Refusal saying why not."""
-    text = raw.strip()
-    if not text:
-        raise Refusal("an empty path is not a file")
-    if any(character in text for character in PATTERN_CHARS):
-        raise Refusal(f"{text}: a claim covers files, not a pattern; name each file")
-    if text.endswith("/"):
-        raise Refusal(f"{text} is a directory; a claim covers files, name the file")
-    path = Path(text)
-    full = (path if path.is_absolute() else ROOT / path).resolve()
-    try:
-        relative = full.relative_to(ROOT)
-    except ValueError:
-        raise Refusal(f"{text}: outside this checkout; a claim is about this tree") from None
-    if full.is_dir():
-        raise Refusal(f"{text} is a directory; a claim covers files, name the file")
-    return relative.as_posix()
-
-
-def source_files(found: list[Path]) -> list[Path]:
-    """The files under `found` a claim may hold: real files, in no build or VCS directory."""
-    root = ROOT.resolve()
-    kept: list[Path] = []
-    for one in sorted(found):
-        if not one.is_file():
-            continue
-        try:
-            parts = one.resolve().relative_to(root).parts
-        except ValueError:  # pragma: no cover - outside the checkout, refused later
-            continue
-        if not NOT_SOURCE.intersection(parts):
-            kept.append(one)
-    return kept
-
-
-def expand(raw: str) -> tuple[str, list[str]]:
-    """A directory or a glob as the files it names, and the text that produced them.
-
-    Three briefs said `CLAIM=evidence/recovery/` and `CLAIM="…/*.py"` and the tool refused every
-    one, so the briefs were unfollowable as written. A claim is still a promise about *files* —
-    the expansion happens here, once, is printed with the exact `CLAIM=` line it used, and the
-    ledger stores the files, never the tree. Widening the *rule* instead would have made a claim
-    territorial; expanding the *spelling* keeps the promise exactly as narrow.
-    """
-    text = raw.strip()
-    if not text:
-        raise Refusal("an empty path is not a file")
-    trail = ROOT / text if not Path(text).is_absolute() else Path(text)
-    tree = text.endswith("/") or any(character in text for character in PATTERN_CHARS)
-    if not tree and not trail.is_dir():
-        return "", [claimable(text)]
-    if any(character in text for character in PATTERN_CHARS):
-        matched = [Path(one) for one in ROOT.glob(text)]
-        found = source_files(matched)
-        if not found:
-            raise Refusal(f"{text} matches no file in this checkout; check the pattern")
-    else:
-        base = Path(text)
-        base = base if base.is_absolute() else ROOT / base
-        if not base.is_dir():
-            raise Refusal(f"{text} is a directory; it holds no file, so there is nothing to claim")
-        found = source_files(list(base.rglob("*")))
-        if not found:
-            raise Refusal(f"{text} holds no file a claim could cover")
-    return text, [one.resolve().relative_to(ROOT.resolve()).as_posix() for one in found]
-
-
-def over_cap(kept: int, given: list[str]) -> str:
-    """The one message that fixes a too-wide claim: what to keep, what is over, and the line.
-
-    The same shape `friction-fixes` prints, because a lane that has hit one ceiling should not
-    have to learn a second vocabulary for the second one.
-    """
-    over = given[MAX_PATHS:]
-    return (
-        f"a claim covers at most {MAX_PATHS} paths of code, and {len(given)} were given "
-        f"({len(over)} over)\n"
-        f"        keep these {MAX_PATHS}: {' '.join(given[:MAX_PATHS])}\n"
-        f"        over the limit: {' '.join(over)}\n"
-        "        drop the extras, or split the job: claim the ones above in this lane and give "
-        "the rest a lane of their own — two claims, two owners, no shared file\n"
-        f"        (a `{DOC_SUFFIX}` is documentation: recorded with the rest without consuming a slot)"
-    )
-
-
-def code_paths(paths: list[str]) -> list[str]:
-    """The paths that consume one of the five slots — everything a documentation page is not."""
-    return [one for one in paths if not one.endswith(DOC_SUFFIX)]
-
-
 def discovery(paths: list[str], *, root: Path = ROOT) -> int:
     """Print the four answers a lane would otherwise grep for; never fail a written claim.
 
@@ -354,71 +265,6 @@ def read_claims(files: list[Path]) -> tuple[list[Claim], list[str]]:
     return claims, broken
 
 
-def minutes_since(started: str) -> float:
-    """How long ago a claim started; a clock that cannot be read counts as infinitely old."""
-    try:
-        start = dt.datetime.fromisoformat(started)
-    except ValueError:
-        return float("inf")
-    return (dt.datetime.now() - start).total_seconds() / 60
-
-
-def age(minutes: float) -> str:
-    """The age a lane reads: how long they have held it, not only that they hold it."""
-    if minutes < 1:
-        return "just now"
-    if minutes < 60:
-        return f"{int(minutes)}m ago"
-    if minutes < 60 * 24:
-        hours, rest = divmod(int(minutes), 60)
-        return f"{hours}h {rest}m ago" if rest else f"{hours}h ago"
-    days, rest = divmod(int(minutes), 60 * 24)
-    return f"{days}d {rest}h ago" if rest else f"{days}d ago"
-
-
-def clock(started: str) -> str:
-    """When it started, as a wall clock: the time today, the date and time otherwise."""
-    try:
-        start = dt.datetime.fromisoformat(started)
-    except ValueError:
-        return "an unreadable time"
-    if start.date() == dt.date.today():
-        return start.strftime("%H:%M")
-    return start.strftime("%Y-%m-%d %H:%M")
-
-
-def expiry(started: str, ttl: float) -> str:
-    """When a claim stops holding, in the same clock it started in.
-
-    The row printed `since 03:33` and never the other end, so a lane could not see that a 90
-    minute claim would lapse before the work did; two claims expired mid-change in one night
-    and protected nothing. Which end of the interval a lane needs is the one it is not at.
-    """
-    try:
-        start = dt.datetime.fromisoformat(started)
-    except ValueError:
-        return "an unreadable time"
-    return clock((start + dt.timedelta(minutes=ttl)).isoformat())
-
-
-def expiring(claim: Claim, ttl: float) -> str:
-    """The warning line for a live claim that lapses within `EXPIRY_WARN_MIN`, or nothing.
-
-    Two lanes lost the protection of a claim mid-change in one night, one after five minutes of
-    work: `--check` printed `since 03:12 (78m ago)` and never the other end of the interval, so
-    nothing said the clock was about to run out. Advisory like the rest of the ledger: the path
-    is still held, and the holder is the one who can restart the clock.
-    """
-    left = ttl - minutes_since(claim["started"])
-    if left > EXPIRY_WARN_MIN:
-        return ""
-    return (
-        f"expiring: {claim['lane']}'s claim lapses in {max(round(left), 0)} min "
-        f"(expires {expiry(claim['started'], ttl)}) - "
-        "release and re-claim to restart the clock"
-    )
-
-
 def stale_reason(claim: Claim, ttl: float) -> str | None:
     """Why a claim no longer holds a path, or None while it does.
 
@@ -457,7 +303,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         paths: list[str] = []
         widened: list[str] = []
         for raw in raws:
-            note, found = expand(raw)
+            note, found = expand(raw, ROOT)
             if note:
                 print(f"expanded {note} -> {len(found)} file(s)")
                 widened.append(note)
@@ -467,7 +313,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     except Refusal as refusal:
         return fail(str(refusal))
     if len(code_paths(paths)) > MAX_PATHS:
-        return fail(over_cap(len(paths), paths))
+        return fail(over_cap(paths))
     requested = list(paths)
     directory, branch = ledger_and_branch()
     if directory is None:
@@ -539,29 +385,9 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     return discovery(requested, root=ROOT)
 
 
-def free_said(path: str, suffix: str = "") -> int:
-    """`free:`, then every unclaimed worktree change the ledger could not see.
-
-    A green `free` used to certify only that the ledger held no claim, which is not the question
-    `--check` is asked. The worktree join is printed beneath it, and a clone git cannot list says
-    so rather than passing as clean.
-    """
-    print(f"free: {path}{suffix}")
-    found = unclaimed.changes(ROOT, [path])
-    if found is None:
-        print("  worktrees NOT MEASURED: git could not list worktrees for this checkout")
-        return 0
-    here = ROOT.resolve()
-    for checkout, _name, minutes in found:
-        where = "this checkout" if checkout.resolve() == here else str(checkout)
-        waited = age(minutes) if minutes is not None else "an unknown age"
-        print(f"  modified in {where} (unclaimed, {waited})")
-    return 0
-
-
 def check(raw: str, lane: str | None, ttl: float) -> int:
     try:
-        path = claimable(raw)
+        path = claimable(raw, ROOT)
     except Refusal as refusal:
         return fail(str(refusal))
     _, files = ledger_files()
@@ -574,8 +400,10 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
         held = age(minutes_since(claim_["started"]))
         reason = stale_reason(claim_, ttl)
         if reason:
-            return free_said(
+            return _free_said(
                 path,
+                ROOT,
+                age,
                 f" (stale claim by {claim_['lane']} since {since}, {reason}; "
                 "prune with: make lanes ARGS=--prune)",
             )
@@ -596,7 +424,7 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
         if warning:
             print(warning)
         return answer
-    return free_said(path, suffix)
+    return _free_said(path, ROOT, age, suffix)
 
 
 def listing(ttl: float) -> int:
