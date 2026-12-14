@@ -437,7 +437,7 @@
   "backend/app/curated/flow/picture_part.py": 265,
   "backend/app/curated/flow/picture_width.py": 466,
   "backend/app/curated/flow/pictures.py": 65,
-  "backend/app/curated/flow/pieces.py": 701,
+  "backend/app/curated/flow/pieces.py": 694,
   "backend/app/curated/flow/plan.py": 281,
   "backend/app/curated/flow/plate.py": 91,
   "backend/app/curated/flow/plate_page.py": 206,
