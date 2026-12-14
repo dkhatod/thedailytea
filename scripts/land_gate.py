@@ -104,8 +104,7 @@ def gate(tree: Path, base: str) -> tuple[int, dict[str, int]]:
     codes = SCRATCH / f"{tree.name}.rc"
     codes.unlink(missing_ok=True)
     steps = [
-        f'uv run python {script} {" ".join(flags).format(base=base)}'
-        f'; echo "{name}=$?" >> {codes}'
+        f'uv run python {script} {" ".join(flags).format(base=base)}; echo "{name}=$?" >> {codes}'
         for name, script, flags in GATES
     ]
     observed = proc_run(

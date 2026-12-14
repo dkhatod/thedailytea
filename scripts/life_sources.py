@@ -260,6 +260,7 @@ def cover(
         by: str | None = None
         green = False
         vanished = False
+        found = ""
         for run in after:
             run_sha = str(run["sha"])
             if run_sha != sha and not contains(root, sha, run_sha):
@@ -269,12 +270,16 @@ def cover(
                 continue
             by = "gate" if run_sha == sha else "lake"
             green = bool(run.get("green"))
+            found = run_sha
             break
         covered.append(
             {
                 **merge,
                 "covered": by is not None,
                 "covered_by": by,
+                # The one object the claim rests on, so a reader (or a proof) can re-check it
+                # with `git cat-file -e` instead of reconstructing the search that found it.
+                "covered_sha": found or None,
                 # Coverage is an observation, not a pass: a covering run can have been red, and a
                 # denominator full of red runs reads like a healthy tree to anyone who skips the
                 # numerator. The page counts those landings apart instead of letting them pass.

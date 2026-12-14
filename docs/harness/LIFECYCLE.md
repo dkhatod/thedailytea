@@ -46,15 +46,43 @@ cut sha256 11a9a37a5f5caf328b229fe741f26889b308f03fdb20df38b3bd7ccd1e07a9ca · 1
 3. **p95 only at n ≥ 5.** Three lanes have no distribution; the page prints `n<5, not reported`
    rather than a number dressed as a quantile.
 
-## Change-failure counts *covered* landings
+## Change-failure counts *covered* landings, and says how they were covered
 
 The denominator is landings with a primary row **and** a later gate run whose sha contains the
-merge (`git merge-base --is-ancestor`). A landing nobody ran afterwards is `unknown`, not green, so
-`0 regressions / 0 covered landings` prints `NOT MEASURED`; with coverage it prints
-`1 regressions / 1 covered landings = 100%` and names the top three nodes with their sha and the
-one landing between the green run and the red one. Two candidate merges are not an attribution:
-`introduced_by` is `null` and `missing[]` says so. A red whose node was never observed green is a
-**first red**, counted and excluded — it is not a regression.
+merge (`git merge-base --is-ancestor`) **and whose sha a ref actually reaches**. Anything else is
+`unknown`, not green, so `0 regressions / 0 covered landings` prints `NOT MEASURED`; with coverage
+it prints `1 regressions / 1 covered landings = 100%` and names the top three nodes with their sha
+and the one landing between the green run and the red one. Two candidate merges are not an
+attribution: `introduced_by` is `null` and `missing[]` says so. A red whose node was never observed
+green is a **first red**, counted and excluded — it is not a regression.
+
+Reachability is part of coverage because ancestry is not: `merge-base --is-ancestor` answers for a
+commit that no ref reaches, so an unreachable object "covers" every landing below it — and then
+`git gc` deletes the object and the coverage with it, leaving a quoted rate behind. One git call
+decides it per sha, `git rev-list -n 1 <sha> --not --all` (prints the sha when no ref reaches it,
+prints nothing when one does, exits 128 when the object is gone), and a sha that fails it covers
+nothing whatever its ancestry.
+
+The line carries four numbers, because a rate needs its floor:
+
+```
+Change-failure  0 regressions / 15 covered landings = 0%  (covered_by_gate 6 · covered_by_lake 9
+                · unknown 0 · observed red 1 · 15 landings in 30 d, first reds excluded 6)
+```
+
+- `covered_by_gate` — a gate run recorded **at** the merge sha: somebody measured exactly the tree
+  that landed.
+- `covered_by_lake` — a later run whose history contains the merge: a superset, and the weaker fact.
+- `unknown` — no reachable run of either kind. `vanished` landings (coverage that existed and named
+  a sha no ref reaches) get their own line: `N landing(s) had coverage only from a sha no ref
+  reaches, so git gc deletes it: unknown, not green`.
+- `observed red` — covered landings where **no** run containing the landing ever passed. Coverage is
+  an observation, not a pass; without this count `0 regressions / N covered` over red runs reads
+  like a healthy tree.
+
+Where a landing has both a run at its sha and a later one above it, the stronger evidence wins
+regardless of wall-clock order: a passed run outranks a failed one, and a direct run outranks an
+ancestor.
 
 ## What it cannot see
 
@@ -63,6 +91,14 @@ one landing between the green run and the red one. Two candidate merges are not 
   reports (`32 of 32 lane(s) have a missing end`), not a reason to invent a start time.
 - **The lake is gate runs, not landings.** Its 15 gate runs over 2 days cannot cover 5 landings
   that nobody ran afterwards; the page says `0 of 5 attributed landings` rather than `0%`.
+- **An unreachable run covers nothing, so it cannot be cited.** A run whose sha no ref reaches is
+  refused: the coverage would not survive `git gc`. The price is real — a run recorded on a
+  throwaway branch disappears from the denominator — and it is the price of a number that keeps its
+  meaning tomorrow. To give a landing durable coverage, run the gate at the merge sha itself
+  (`scripts/land_gate.py`), which is a commit on a ref by construction.
+- **A landing covered by ancestry was covered by a superset.** `covered_by_lake` means a later run
+  contained the merge; the run also contained everything landed after it, so it says less about
+  that one landing than `covered_by_gate` does. The split is on the line for that reason.
 - **Unattributed merges are never assigned.** 55 of tonight's 79 merges in 30 days carry no lane
   name; a merge is not matched to a lane by path overlap.
 - **`wip` reads this clone's branches only**, and "landed" means "an ancestor of the integration
@@ -74,10 +110,29 @@ one landing between the green run and the red one. Two candidate merges are not 
 make life                      # derive, append what is new, print the page and its cut
 make life ARGS=--json          # the same facts as one object, for a trend line
 make life ARGS=--no-append     # render what the file already holds, write nothing
-uv run pytest harness/tests/test_life.py -q    # 22 tests: the rules, and the four row types
+uv run pytest harness/tests/test_life.py -q    # 28 tests: the rules, and the four row types
 ```
 
 Exit 0 means the page was produced; **2 means it measured nothing** (no log, or no lake and no git
 answer) and says which. It is a declared non-gate in `make explain`: the answer is in the page, and
 a missing end is a reading, not a failure — making it red would teach a lane to hide the lane it
 lost.
+
+## Giving a landing coverage that lasts
+
+```
+uv run python scripts/land_gate.py --sha 965ad0f4d     # base defaults to the landing's parent
+uv run python scripts/land_gate.py --sha 965ad0f4d --base 1084f1eaa --json
+```
+
+It opens a detached worktree at the merge commit and runs that tree's own integration gate there --
+`explain` (the catalogue's census), `check_sizes --changed`, `static_delta --base` -- under
+`observe run land-gate`, which records the run row. The sha is the merge commit, so the coverage is
+`covered_by_gate` and survives any prune. It **refuses** a sha no ref reaches rather than gate the
+wrong tree: refusing is a red row, and a red row is honest. A landing whose tree will not open, or
+whose gate is red, is reported that way and stays red -- a size budget is never re-recorded to turn
+the row green.
+
+`scripts/land_gate.py` exits 0 when every gate is green, 1 when one is red (and names which), 2
+when the sha cannot be gated at all. A run that measured nothing — a mistyped script name, an
+empty worktree — lands as red, which is the point: the only unacceptable answer is green.
