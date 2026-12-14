@@ -1,0 +1,624 @@
+{
+  "measured": {
+    "at": "2026-12-13",
+    "since": "12 months ago",
+    "commits_mined": 172,
+    "candidates": 78,
+    "excluded_non_python": 34
+  },
+  "sample": {
+    "replays": 24,
+    "caught": 14,
+    "missed": 5,
+    "error": 5,
+    "errors_by_class": {
+      "collection": 2,
+      "control-red": 1,
+      "skipped": 2
+    },
+    "replay_seconds": 142.02,
+    "spawn_seconds": 68.59
+  },
+  "defects": [
+    {
+      "sha": "e1258f9bdf0f71ced80062fb60258b1d265ff420",
+      "date": "2026-10-21 13:07:27 -0400",
+      "defect": "make capture and promotion reliable",
+      "verdict": "caught",
+      "tests": [
+        "harness/tests/test_lifecycle.py",
+        "harness/tests/test_promote.py",
+        "harness/tests/test_reliability.py::test_collision_selectors_and_independent_use_resolution",
+        "harness/tests/test_reliability.py::test_editorial_dry_run_amend_and_idempotency",
+        "harness/tests/test_reliability.py::test_legacy_marker_uses_rule_evidence",
+        "harness/tests/test_reliability.py::test_group_evidence_and_aggregate_usage",
+        "harness/tests/test_reliability.py::test_invalid_editorial_input_no_writes",
+        "harness/tests/test_reliability.py::test_corrupt_marker_is_not_overwritten",
+        "harness/tests/test_reliability.py::test_ambiguous_historical_events_are_excluded",
+        "harness/tests/test_reliability.py::test_views_share_window_and_success_pool",
+        "harness/tests/test_reliability.py::test_new_capture_has_persisted_uuid",
+        "harness/tests/test_reliability.py::test_marker_write_failure_rolls_back_rule",
+        "harness/tests/test_reliability.py::test_notes_do_not_inflate_lifetime_evidence",
+        "harness/tests/test_reliability.py::test_newest_first_and_independent_tasks_before_occurrences",
+        "harness/tests/test_reliability.py::test_unresolvable_legacy_marker_warns_without_suppression",
+        "harness/tests/test_reliability.py::test_recall_exposes_identity_resolution_and_lifetime_stats",
+        "harness/tests/test_reliability.py::test_selected_collision_keeps_exact_metadata",
+        "harness/tests/test_reliability.py::test_newest_sort_uses_instant_not_timezone_spelling",
+        "harness/tests/test_reliability.py::test_ambiguous_alias_warns_once_per_command",
+        "harness/tests/test_reliability.py::test_command_reads_inbox_and_statistics_once",
+        "harness/tests/test_reliability.py::test_partly_promoted_group_blocks_duplicate_rule_without_writes",
+        "harness/tests/test_reliability.py::test_promotion_retains_resolved_group_evidence",
+        "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes",
+        "harness/tests/test_reliability.py::test_legacy_blank_summaries_do_not_break_healthy_candidates",
+        "harness/tests/test_reliability.py::test_issue_tag_and_literal_summary_have_separate_namespaces",
+        "harness/tests/test_reliability.py::test_accept_and_amend_subproject_override_preserves_evidence",
+        "harness/tests/test_usage.py"
+      ],
+      "fixed": [
+        "AGENTS.md",
+        "Makefile",
+        "harness/README.md",
+        "harness/bin/harness.py",
+        "harness/digests/2026-W43.md",
+        "harness/memory/promoted.json",
+        "harness/memory/rules/RULE-005-test-feature-behavior-at-surface.json",
+        "harness/memory/rules/RULE-006-compose-render-font-contract.json",
+        "harness/memory/rules/RULE-007-for-must-never-happen-assertions.json",
+        "harness/memory/rules/RULE-008-reread-files-after-compaction.json",
+        "harness/tasks/active/TASK-DK0051-make-capture-and-promotion.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "harness/tests/test_lifecycle.py::test_resolve_excludes_from_recall",
+          "harness/tests/test_lifecycle.py::test_resolve_rejects_unknown_key",
+          "harness/tests/test_reliability.py::test_collision_selectors_and_independent_use_resolution",
+          "harness/tests/test_reliability.py::test_editorial_dry_run_amend_and_idempotency",
+          "harness/tests/test_reliability.py::test_legacy_marker_uses_rule_evidence[RULE-005-SSR]",
+          "harness/tests/test_reliability.py::test_legacy_marker_uses_rule_evidence[RULE-006-dead-module]",
+          "harness/tests/test_reliability.py::test_group_evidence_and_aggregate_usage",
+          "harness/tests/test_reliability.py::test_invalid_editorial_input_no_writes[extra1]",
+          "harness/tests/test_reliability.py::test_invalid_editorial_input_no_writes[extra2]",
+          "harness/tests/test_reliability.py::test_corrupt_marker_is_not_overwritten",
+          "harness/tests/test_reliability.py::test_ambiguous_historical_events_are_excluded",
+          "harness/tests/test_reliability.py::test_views_share_window_and_success_pool",
+          "harness/tests/test_reliability.py::test_new_capture_has_persisted_uuid",
+          "harness/tests/test_reliability.py::test_marker_write_failure_rolls_back_rule",
+          "harness/tests/test_reliability.py::test_notes_do_not_inflate_lifetime_evidence",
+          "harness/tests/test_reliability.py::test_newest_first_and_independent_tasks_before_occurrences",
+          "harness/tests/test_reliability.py::test_unresolvable_legacy_marker_warns_without_suppression",
+          "harness/tests/test_reliability.py::test_recall_exposes_identity_resolution_and_lifetime_stats",
+          "harness/tests/test_reliability.py::test_selected_collision_keeps_exact_metadata",
+          "harness/tests/test_reliability.py::test_ambiguous_alias_warns_once_per_command[command0]",
+          "harness/tests/test_reliability.py::test_ambiguous_alias_warns_once_per_command[command1]",
+          "harness/tests/test_reliability.py::test_ambiguous_alias_warns_once_per_command[command2]",
+          "harness/tests/test_reliability.py::test_command_reads_inbox_and_statistics_once[command0]",
+          "harness/tests/test_reliability.py::test_command_reads_inbox_and_statistics_once[command1]",
+          "harness/tests/test_reliability.py::test_command_reads_inbox_and_statistics_once[command2]",
+          "harness/tests/test_reliability.py::test_partly_promoted_group_blocks_duplicate_rule_without_writes[False]",
+          "harness/tests/test_reliability.py::test_partly_promoted_group_blocks_duplicate_rule_without_writes[True]",
+          "harness/tests/test_reliability.py::test_promotion_retains_resolved_group_evidence",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[False-]",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[False-",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[False-\\t\\n",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[True-]",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[True-",
+          "harness/tests/test_reliability.py::test_capture_rejects_blank_summary_without_writes[True-\\t\\n",
+          "harness/tests/test_reliability.py::test_legacy_blank_summaries_do_not_break_healthy_candidates[command0]",
+          "harness/tests/test_reliability.py::test_legacy_blank_summaries_do_not_break_healthy_candidates[command1]",
+          "harness/tests/test_reliability.py::test_legacy_blank_summaries_do_not_break_healthy_candidates[command2]",
+          "harness/tests/test_reliability.py::test_issue_tag_and_literal_summary_have_separate_namespaces[0]",
+          "harness/tests/test_reliability.py::test_issue_tag_and_literal_summary_have_separate_namespaces[1]",
+          "harness/tests/test_reliability.py::test_accept_and_amend_subproject_override_preserves_evidence"
+        ],
+        "control": "green",
+        "seconds": 7.27,
+        "spawn_seconds": 9.55,
+        "receipt": "MEMGUARD: child failed: peak 55 MB of cap 3072 MB, 7s, exit 1; command: uv run pytest -q -rA -p no:randomly harness/tests/test_lifecycle.py harness/tests/test_promote.py harness/tests/test_reliability.py::test_collision_selectors_an"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha e1258f9bdf0f71ced80062fb60258b1d265ff420 --control"
+    },
+    {
+      "sha": "3993cef2903a47b0b84556ae5aaa28b934880519",
+      "date": "2026-10-31 20:01:44 -0400",
+      "defect": "seed the plugin catalog in the plugin-add DB tests",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_plugin_all_events.py::test_all_listing_date_format_with_explicit_year",
+        "backend/tests/test_source_plugin_add_db.py"
+      ],
+      "fixed": [
+        "harness/tasks/active/TASK-DK0089-task.md",
+        "plugins/all_events/all_events/__init__.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_plugin_all_events.py::test_all_listing_date_format_with_explicit_year"
+        ],
+        "control": "green",
+        "seconds": 4.28,
+        "spawn_seconds": 3.24,
+        "receipt": "MEMGUARD: child failed: peak 183 MB of cap 3072 MB, 5s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_plugin_all_events.py::test_all_listing_date_format_with_explicit_year backend/tests/test_source_plugin_ad"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 3993cef2903a47b0b84556ae5aaa28b934880519 --control"
+    },
+    {
+      "sha": "13a697f5ae61ebbf4f2b27dc40749865035aafdb",
+      "date": "2026-11-07 15:57:40 -0500",
+      "defect": "one revision id per version, and a graph test",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_migration_edition_status.py::test_repairs_ambiguous_0015_and_status_upgrade_downgrade",
+        "backend/tests/test_migration_edition_status.py::test_history_repair_does_not_convert_sources",
+        "backend/tests/test_migration_edition_status.py::test_status_migration_fails_closed_on_lock_contention",
+        "backend/tests/test_migration_edition_status.py::test_upgrade_refuses_partial_editions_without_modifying_them",
+        "backend/tests/test_migration_graph.py::test_each_migration_revision_is_unique",
+        "backend/tests/test_migration_graph.py::test_migration_graph_has_one_connected_head",
+        "backend/tests/test_migration_substack.py"
+      ],
+      "fixed": [
+        "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
+        "backend/migrations/versions/20261107_1000_0016_repair_edition_notes.py",
+        "backend/migrations/versions/20261107_1100_0017_edition_ready_status.py",
+        "docs/adr/0043-substack-plugin-and-paid-posts.md",
+        "docs/adr/0055-reconcile-edition-migration-history.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_migration_graph.py::test_each_migration_revision_is_unique",
+          "backend/tests/test_migration_graph.py::test_migration_graph_has_one_connected_head"
+        ],
+        "control": "green",
+        "seconds": 3.5,
+        "spawn_seconds": 3.1,
+        "receipt": "MEMGUARD: child failed: peak 180 MB of cap 3072 MB, 4s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_migration_edition_status.py::test_repairs_ambiguous_0015_and_status_upgrade_downgrade backend/tests/test_"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 13a697f5ae61ebbf4f2b27dc40749865035aafdb --control"
+    },
+    {
+      "sha": "1135c19bf2b50d460413f9a9545ae2390a1cbabc",
+      "date": "2026-11-07 16:59:31 -0500",
+      "defect": "preserve changes to rendered item fields",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash",
+        "backend/tests/test_ingest_content_fields.py::test_schema_version_change_changes_ingest_hash",
+        "backend/tests/test_ingest_content_fields.py::test_payload_published_at_is_distinct_from_envelope_published_at",
+        "backend/tests/test_pool_batch.py::test_changed_event_time_appends_once"
+      ],
+      "fixed": [
+        "backend/app/composition/versions.py",
+        "backend/app/services/ingest.py",
+        "docs/adr/0058-hash-rendered-item-content.md",
+        "harness/tasks/active/TASK-DK0174-preserve-changed-item-content.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[starts_at]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[location]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[image]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[thumbnail]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[byline]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[author]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[tags]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[channel]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[show]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[length_hint]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[repository]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[version]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[service]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[status]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[subtitle]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[place]",
+          "backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash[badge]",
+          "backend/tests/test_ingest_content_fields.py::test_schema_version_change_changes_ingest_hash",
+          "backend/tests/test_ingest_content_fields.py::test_payload_published_at_is_distinct_from_envelope_published_at"
+        ],
+        "control": "green",
+        "seconds": 3.46,
+        "spawn_seconds": 3.06,
+        "receipt": "MEMGUARD: child failed: peak 182 MB of cap 3072 MB, 4s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_ingest_content_fields.py::test_rendered_payload_change_changes_ingest_hash backend/tests/test_ingest_cont"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 1135c19bf2b50d460413f9a9545ae2390a1cbabc --control"
+    },
+    {
+      "sha": "59ca34f2b159d659aa16df3ec489a84457f93866",
+      "date": "2026-11-07 19:09:20 -0500",
+      "defect": "ask Substack's archive the way it answers now",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_plugin_substack.py::test_the_archive_reads_the_envelope_the_host_sends_now",
+        "backend/tests/test_plugin_substack.py::test_the_owner_s_publications_ask_the_archive_the_way_it_wants"
+      ],
+      "fixed": [
+        "plugins/substack/substack/__init__.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_plugin_substack.py::test_the_archive_reads_the_envelope_the_host_sends_now",
+          "backend/tests/test_plugin_substack.py::test_the_owner_s_publications_ask_the_archive_the_way_it_wants"
+        ],
+        "control": "green",
+        "seconds": 3.48,
+        "spawn_seconds": 3.16,
+        "receipt": "MEMGUARD: child failed: peak 182 MB of cap 3072 MB, 4s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_plugin_substack.py::test_the_archive_reads_the_envelope_the_host_sends_now backend/tests/test_plugin_subs"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 59ca34f2b159d659aa16df3ec489a84457f93866 --control"
+    },
+    {
+      "sha": "7efbef81e4bececb3a4766aa7a77d70309a96b86",
+      "date": "2026-11-10 23:32:44 -0500",
+      "defect": "the drawer reads the edition's verdict, not a page copy",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_composition_plan_pages.py::test_the_edition_states_every_verdict_in_the_shape_the_drawer_reads",
+        "backend/tests/test_composition_plan_pages.py::test_no_page_carries_a_second_copy_of_the_verdict",
+        "backend/tests/test_composition_plan_pages.py::test_a_page_still_states_what_the_surface_draws_from_it"
+      ],
+      "fixed": [
+        "backend/app/composition/intent/plan.py",
+        "scripts/slice/surface/slice.js"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_composition_plan_pages.py::test_no_page_carries_a_second_copy_of_the_verdict"
+        ],
+        "control": "green",
+        "seconds": 4.25,
+        "spawn_seconds": 3.28,
+        "receipt": "MEMGUARD: child failed: peak 189 MB of cap 3072 MB, 4s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_composition_plan_pages.py::test_the_edition_states_every_verdict_in_the_shape_the_drawer_reads backend/te"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 7efbef81e4bececb3a4766aa7a77d70309a96b86 --control"
+    },
+    {
+      "sha": "3b02f7c6ffd727b0624caf0b51ecad75c1fdfca3",
+      "date": "2026-11-29 22:41:51 -0500",
+      "defect": "fix focused consumers for schema 11 and the Score reason (TASK-DK0508)",
+      "verdict": "missed",
+      "tests": [
+        "backend/tests/test_curated_emitters.py"
+      ],
+      "fixed": [
+        "frontend/src/lib/curated/fixtures/lead.json"
+      ],
+      "evidence": {
+        "exit": 0,
+        "failed": [],
+        "control": "",
+        "seconds": 4.1,
+        "spawn_seconds": 0.8,
+        "receipt": "MEMGUARD: ok: peak 198 MB of cap 3072 MB, 4s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_emitters.py"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 3b02f7c6ffd727b0624caf0b51ecad75c1fdfca3"
+    },
+    {
+      "sha": "00912313cb188036cd85b6c1ae2220859c393c9b",
+      "date": "2026-12-01 22:29:47 -0500",
+      "defect": "keep home paths detected without flagging web routes",
+      "verdict": "caught",
+      "tests": [
+        "harness/tests/test_scrub.py::test_substack_post_link_is_not_a_home_path",
+        "harness/tests/test_scrub.py::test_linux_home_path_fails",
+        "harness/tests/test_scrub.py::test_postman_home_path_fails",
+        "harness/tests/test_scrub.py::test_bare_post_route_passes"
+      ],
+      "fixed": [
+        "harness/bin/scrub.py",
+        "harness/tasks/active/TASK-DK0232-unblock-the-gates-for.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "harness/tests/test_scrub.py::test_substack_post_link_is_not_a_home_path",
+          "harness/tests/test_scrub.py::test_bare_post_route_passes"
+        ],
+        "control": "green",
+        "seconds": 1.16,
+        "spawn_seconds": 2.1,
+        "receipt": "MEMGUARD: child failed: peak 52 MB of cap 3072 MB, 2s, exit 1; command: uv run pytest -q -rA -p no:randomly harness/tests/test_scrub.py::test_substack_post_link_is_not_a_home_path harness/tests/test_scrub.py::test_linux_home_path_fa"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 00912313cb188036cd85b6c1ae2220859c393c9b --control"
+    },
+    {
+      "sha": "8f072c7836bc7bbd6e10f66d23308e01888b6348",
+      "date": "2026-12-05 13:07:37 -0500",
+      "defect": "an oversized head is cut between its items, never through one",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_curated_head_split.py::test_a_row_the_page_cannot_finish_moves_whole_to_the_next_page",
+        "backend/tests/test_curated_head_split.py::test_an_item_taller_than_a_page_is_still_cut"
+      ],
+      "fixed": [
+        "backend/app/curated/flow/head_split.py",
+        "docs/composition-engine-gaps.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_curated_head_split.py::test_a_row_the_page_cannot_finish_moves_whole_to_the_next_page"
+        ],
+        "control": "green",
+        "seconds": 5.32,
+        "spawn_seconds": 4.58,
+        "receipt": "MEMGUARD: child failed: peak 230 MB of cap 3072 MB, 5s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_head_split.py::test_a_row_the_page_cannot_finish_moves_whole_to_the_next_page backend/tests/test_"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 8f072c7836bc7bbd6e10f66d23308e01888b6348 --control"
+    },
+    {
+      "sha": "1e55c5670b5f945a81f38a88cb7101950fffbb83",
+      "date": "2026-12-06 00:41:26 -0500",
+      "defect": "a More row stated as a cut story's continuation is not a second print (ADR-0117; GAP-63 part)",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_curated_critic_membership.py::test_a_more_row_stated_as_a_cut_continuation_is_not_a_second_print"
+      ],
+      "fixed": [
+        "backend/app/curated/critic/reading.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_curated_critic_membership.py::test_a_more_row_stated_as_a_cut_continuation_is_not_a_second_print"
+        ],
+        "control": "green",
+        "seconds": 6.67,
+        "spawn_seconds": 4.6,
+        "receipt": "MEMGUARD: child failed: peak 244 MB of cap 3072 MB, 7s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_critic_membership.py::test_a_more_row_stated_as_a_cut_continuation_is_not_a_second_print"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 1e55c5670b5f945a81f38a88cb7101950fffbb83 --control"
+    },
+    {
+      "sha": "a464a8f97ba6fa08aa7525f6e160a0e23005604e",
+      "date": "2026-12-06 10:25:55 -0500",
+      "defect": "a section opens no rule on a page spent to its foot (GAP-75); second-consumer band fixtures leave a hole; task blockers current",
+      "verdict": "missed",
+      "tests": [
+        "backend/tests/test_curated_edition_shape.py"
+      ],
+      "fixed": [
+        "backend/app/curated/flow/pour_section.py",
+        "docs/composition-engine-gaps.md",
+        "harness/tasks/active/TASK-DK0554-the-room-is-lit.md"
+      ],
+      "evidence": {
+        "exit": 0,
+        "failed": [],
+        "control": "",
+        "seconds": 30.56,
+        "spawn_seconds": 1.18,
+        "receipt": "MEMGUARD: ok: peak 253 MB of cap 3072 MB, 30s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_edition_shape.py"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha a464a8f97ba6fa08aa7525f6e160a0e23005604e"
+    },
+    {
+      "sha": "ddd78295f46561439b968a6db88e448bfd424f55",
+      "date": "2026-12-07 12:51:11 -0500",
+      "defect": "the rest composes about its middle, and three cases judge the paper it prints",
+      "verdict": "missed",
+      "tests": [
+        "backend/tests/test_curated_crown.py",
+        "backend/tests/test_curated_emitters.py",
+        "backend/tests/test_curated_grammar.py",
+        "backend/tests/test_curated_plate_row_knob.py",
+        "backend/tests/test_curated_rest_sheet.py::test_the_plate_bleeds_to_the_trim_on_the_night_it_prints",
+        "backend/tests/test_curated_rest_sheet.py::test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle",
+        "backend/tests/test_curated_rest_sheet.py::test_the_sheet_is_a_style_row"
+      ],
+      "fixed": [
+        "backend/app/curated/flow/furniture/breather.py",
+        "docs/adr/0088-amendment-11-art-direction.md",
+        "harness/tasks/active/TASK-DK0564-open-a-story-from.md"
+      ],
+      "evidence": {
+        "exit": 0,
+        "failed": [],
+        "control": "",
+        "seconds": 6.75,
+        "spawn_seconds": 1.23,
+        "receipt": "MEMGUARD: ok: peak 260 MB of cap 3072 MB, 7s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_crown.py backend/tests/test_curated_emitters.py backend/tests/test_curated_grammar.py backend/tes"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha ddd78295f46561439b968a6db88e448bfd424f55"
+    },
+    {
+      "sha": "cfff6e8f6cc4535fd728a42ae944f4f58624f0de",
+      "date": "2026-12-07 22:14:43 -0500",
+      "defect": "a back-list row takes four title lines, so no row pours past the foot",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_curated_more.py::test_a_row_prints_the_tallest_title_a_captured_day_holds_whole",
+        "backend/tests/test_curated_more.py::test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given",
+        "backend/tests/test_curated_more.py::test_the_cap_is_style_data_so_moving_the_row_moves_the_paper",
+        "backend/tests/test_curated_more_marriage.py"
+      ],
+      "fixed": [
+        "backend/app/curated/flow/furniture/more.py",
+        "backend/app/curated/styles/magazine/words.json",
+        "docs/composition-engine-gaps.md",
+        "docs/composition-engine.md",
+        "harness/tasks/active/TASK-DK0569-a-three-picture-plate-states.md"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_curated_more.py::test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given",
+          "backend/tests/test_curated_more.py::test_the_cap_is_style_data_so_moving_the_row_moves_the_paper",
+          "backend/tests/test_curated_more_marriage.py::test_every_non_last_more_page_is_eighty_five_percent_filled"
+        ],
+        "control": "green",
+        "seconds": 5.86,
+        "spawn_seconds": 4.9,
+        "receipt": "MEMGUARD: child failed: peak 247 MB of cap 3072 MB, 6s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_more.py::test_a_row_prints_the_tallest_title_a_captured_day_holds_whole backend/tests/test_curate"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha cfff6e8f6cc4535fd728a42ae944f4f58624f0de --control"
+    },
+    {
+      "sha": "3d9222c1859d052b6a2156684b57c30b60d0b82c",
+      "date": "2026-12-13 02:07:45 -0500",
+      "defect": "facts records are version-gated, newer-wins, and reused for sizes",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_picture_owed.py::test_older_measurement_never_overwrites_newer",
+        "backend/tests/test_picture_owed.py::test_stale_facts_shape_is_not_filled_in",
+        "backend/tests/test_picture_sizes.py::test_stored_size_skips_header_and_form_probes"
+      ],
+      "fixed": [
+        "backend/app/services/picture_facts_resolve.py",
+        "backend/app/services/picture_facts_store.py",
+        "backend/app/services/picture_owed.py",
+        "backend/app/services/picture_sizes.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_picture_owed.py::test_older_measurement_never_overwrites_newer",
+          "backend/tests/test_picture_owed.py::test_stale_facts_shape_is_not_filled_in",
+          "backend/tests/test_picture_sizes.py::test_stored_size_skips_header_and_form_probes"
+        ],
+        "control": "green",
+        "seconds": 6.51,
+        "spawn_seconds": 4.32,
+        "receipt": "MEMGUARD: child failed: peak 237 MB of cap 3072 MB, 6s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_picture_owed.py::test_older_measurement_never_overwrites_newer backend/tests/test_picture_owed.py::test_s"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 3d9222c1859d052b6a2156684b57c30b60d0b82c --control"
+    },
+    {
+      "sha": "5000899707cbb02c7312c7641024df0e8f4373b6",
+      "date": "2026-12-13 11:13:14 -0500",
+      "defect": "cover-alone test skips without the private corpus",
+      "verdict": "missed",
+      "tests": [
+        "backend/tests/test_curated_edition_blocks.py"
+      ],
+      "fixed": [
+        "docs/composition-engine-gaps.md"
+      ],
+      "evidence": {
+        "exit": 0,
+        "failed": [],
+        "control": "",
+        "seconds": 6.21,
+        "spawn_seconds": 0.99,
+        "receipt": "MEMGUARD: ok: peak 241 MB of cap 3072 MB, 7s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_edition_blocks.py"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 5000899707cbb02c7312c7641024df0e8f4373b6"
+    },
+    {
+      "sha": "6d1c9f09332236ff79c79b5187553ae2246e1592",
+      "date": "2026-12-13 12:23:05 -0500",
+      "defect": "settle full-mode features' body words; ledger fixture states one-desk world",
+      "verdict": "missed",
+      "tests": [
+        "backend/tests/test_curated_ledger_cost.py"
+      ],
+      "fixed": [
+        "backend/app/curated/flow/reading_front.py",
+        "docs/composition-engine-gaps.md"
+      ],
+      "evidence": {
+        "exit": 0,
+        "failed": [],
+        "control": "",
+        "seconds": 7.16,
+        "spawn_seconds": 0.89,
+        "receipt": "MEMGUARD: ok: peak 242 MB of cap 3072 MB, 8s, exit 0; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_ledger_cost.py"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 6d1c9f09332236ff79c79b5187553ae2246e1592"
+    },
+    {
+      "sha": "383adf0e0e908150acedc14fc2b912b9ca5de0fb",
+      "date": "2026-12-13 14:53:00 -0500",
+      "defect": "decided denominators, complete-run windows, desk split, digest window",
+      "verdict": "caught",
+      "tests": [
+        "harness/tests/test_visibility_agentloop.py::test_digest_names_truncated_clusters",
+        "harness/tests/test_visibility_reports.py::test_error_budget_failure_rate_uses_decided_denominator",
+        "harness/tests/test_visibility_reports.py::test_desk_debt_splits_curated_topics"
+      ],
+      "fixed": [
+        "harness/bin/tdt_test_visibility/agentloop.py",
+        "harness/bin/tdt_test_visibility/agentloop_sections.py",
+        "harness/bin/tdt_test_visibility/reports.py",
+        "harness/bin/tdt_test_visibility/reports_sql/budget.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "harness/tests/test_visibility_agentloop.py::test_digest_names_truncated_clusters",
+          "harness/tests/test_visibility_reports.py::test_error_budget_failure_rate_uses_decided_denominator",
+          "harness/tests/test_visibility_reports.py::test_desk_debt_splits_curated_topics"
+        ],
+        "control": "green",
+        "seconds": 1.86,
+        "spawn_seconds": 2.53,
+        "receipt": "MEMGUARD: child failed: peak 65 MB of cap 3072 MB, 2s, exit 1; command: uv run pytest -q -rA -p no:randomly harness/tests/test_visibility_agentloop.py::test_digest_names_truncated_clusters harness/tests/test_visibility_reports.py::t"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 383adf0e0e908150acedc14fc2b912b9ca5de0fb --control"
+    },
+    {
+      "sha": "e85ffab30484dd83edead65385030efda49670be",
+      "date": "2026-12-13 15:31:18 -0500",
+      "defect": "corpus env knobs are declared Settings fields",
+      "verdict": "caught",
+      "tests": [
+        "backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars"
+      ],
+      "fixed": [
+        "backend/app/config.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars"
+        ],
+        "control": "green",
+        "seconds": 8.51,
+        "spawn_seconds": 5.45,
+        "receipt": "MEMGUARD: child failed: peak 245 MB of cap 3072 MB, 9s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha e85ffab30484dd83edead65385030efda49670be --control"
+    },
+    {
+      "sha": "88f1ca16a0ab77e8c4f3e823fcaad6435bd098e8",
+      "date": "2026-12-13 20:30:55 -0500",
+      "defect": "explain names every code a log contains, and what rc=2 means where it means it",
+      "verdict": "caught",
+      "tests": [
+        "scripts/tests/test_explain.py::test_a_log_with_several_codes_of_one_rule_prints_every_code_and_its_count",
+        "scripts/tests/test_explain.py::test_a_noisy_rule_states_the_count_it_did_not_print",
+        "scripts/tests/test_explain.py::test_the_listing_names_the_log_rules_too_so_a_tool_can_key_on_them",
+        "scripts/tests/test_explain.py::test_the_observer_lane_has_a_row_and_states_what_its_exit_codes_mean",
+        "scripts/tests/test_explain.py::test_the_map_names_what_rc_two_means_in_each_place_it_means_it",
+        "scripts/tests/test_explain.py::test_two_words_reach_the_helpful_id_message_instead_of_argparse_dying",
+        "scripts/tests/test_explain.py::test_two_words_that_contain_a_known_id_explain_that_id"
+      ],
+      "fixed": [
+        "docs/development-setup.md",
+        "docs/testing-visibility.md",
+        "scripts/explain.py",
+        "scripts/explain_gates.py"
+      ],
+      "evidence": {
+        "exit": 1,
+        "failed": [
+          "scripts/tests/test_explain.py::test_a_log_with_several_codes_of_one_rule_prints_every_code_and_its_count",
+          "scripts/tests/test_explain.py::test_a_noisy_rule_states_the_count_it_did_not_print",
+          "scripts/tests/test_explain.py::test_the_listing_names_the_log_rules_too_so_a_tool_can_key_on_them",
+          "scripts/tests/test_explain.py::test_the_observer_lane_has_a_row_and_states_what_its_exit_codes_mean",
+          "scripts/tests/test_explain.py::test_the_map_names_what_rc_two_means_in_each_place_it_means_it",
+          "scripts/tests/test_explain.py::test_two_words_reach_the_helpful_id_message_instead_of_argparse_dying",
+          "scripts/tests/test_explain.py::test_two_words_that_contain_a_known_id_explain_that_id"
+        ],
+        "control": "green",
+        "seconds": 2.33,
+        "spawn_seconds": 3.77,
+        "receipt": "MEMGUARD: child failed: peak 75 MB of cap 3072 MB, 3s, exit 1; command: uv run pytest -q -rA -p no:randomly scripts/tests/test_explain.py::test_a_log_with_several_codes_of_one_rule_prints_every_code_and_its_count scripts/tests/test_"
+      },
+      "command": "uv run python scripts/defect_replay.py --sha 88f1ca16a0ab77e8c4f3e823fcaad6435bd098e8 --control"
+    }
+  ]
+}

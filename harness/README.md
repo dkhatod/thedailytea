@@ -62,6 +62,53 @@ One line each. Every one produced a wrong answer, not only a delay.
 different tools: `harness.py friction` (below) is the write-only human inbox;
 `observe friction` files per-signature entries from the lake.
 
+## What will this selection cost? (cost)
+
+`make cost CMD='pytest backend/tests/test_x.py'` joins the two records that already exist — per
+file peak MB and sequential seconds from `.cache/tdt-visibility/memory.jsonl` (`make mem-map`
+writes it), and per-file durations from the lake — and says how much of the answer it does not
+have. Every file it cannot price is named `UNKNOWN` beside a `?`, never 0 MB or 0 s, because a
+lane that reads 0 for an unmeasured file starts a 10 GB run. `mem s` and `lake s` are two
+different clocks (sequential guard-timed, contended parallel) and are never averaged.
+
+| exit | means |
+| ---- | ----- |
+| 0 | every file in the selection is known |
+| 1 | an estimate was produced; some files are unknown or duration-only, each one named |
+| 2 | **measured nothing** — no record for any file, or the command is not a pytest selection (a gate's cost is `make explain ARGS=<gate>`) |
+
+Read the last line it prints (`exit 0:` / `exit 1:` / `exit 2:`) as well as the code: `make`
+flattens any failing recipe to its own exit 2, so `uv run python scripts/cost.py -- …` is the
+form that hands you 1 (some files unknown) as a code.
+
+`-k`/`-m` keep the file set and label the answer an upper bound: resolving them means collecting,
+which pays the memory this tool prices. `ARGS=--record` measures each file under
+`scripts/memguard.sh` through `scripts/mem_profile.py`, then answers again.
+
+## How many shipped defects would this suite have caught? (defect replay)
+
+`scripts/defect_replay.py` treats git history as a labelled dataset: a `fix:` commit that also added
+a python test is a defect the suite did **not** catch, and the test it added is proof the fix was
+real. It applies only the *test side* of that fix to a throwaway worktree at the fix's parent, runs
+exactly the tests the fix added under `scripts/memguard.sh`, and reports **CAUGHT (red)**, **MISSED
+(green)** or a named error class, then writes `scripts/defect_corpus.json` — the defects that can be
+re-run forever by `uv run python scripts/defect_replay.py --sha <sha> --control`. Coverage counts
+lines and mutation counts mutants; this counts the bugs readers actually met. Read green as *the
+test ran on the parent tree and passed*, so the suite would not have noticed — a skip, a collection
+error, a missing node id or a kill is never green. `--control` re-runs the same test on the fix
+commit and must be green, or the red is a broken test and is reported as an error instead.
+
+Exit contract (the tool's own number, never a child's):
+
+| exit | means |
+| ---- | ----- |
+| 0 | at least one defect was replayed red or green: there is a number |
+| 2 | **measured nothing** — no candidate in the window, `--sample 0`, or every replay an error — printed with the reason and the error classes |
+| 2 | bad usage (argparse). Give `--sample N` with `N` larger than the candidates and it is exit 0, not an error: it replayed them all |
+
+A replay that needs a database needs `TEST_DATABASE_URL` exported (see `backend/AGENTS.md`); without
+it those tests skip and are reported `error: skipped`, never caught or green.
+
 ## Check the change
 
 Use the actual integration ref, not necessarily `origin/main`. The gate

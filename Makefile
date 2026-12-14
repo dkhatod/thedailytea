@@ -391,3 +391,31 @@ mem-map:
 .PHONY: verdict
 verdict:
 	uv run python scripts/verdict.py $(ARGS)
+
+# --- Defect replay: how many shipped defects would this suite have caught? -------------------
+# Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
+# the suite missed, and the test it added proves the fix was real. This replays each one backwards
+# — the parent tree plus only the test side — and reports CAUGHT / MISSED / an error class. One
+# replay is ~10 s (0.3 s worktree, 0.9 s `uv sync`, ~4 s pytest under memguard, 1.3 s teardown) on
+# this tree; the counts, which do not move with load, sit beside every clock. `--sample 0` prints
+# the dataset alone. Refresh the checked-in corpus with:
+#   make defect-replay ARGS='--sample 20 --control --corpus scripts/defect_corpus.json'
+# `scripts/tests/test_defect_corpus.py` fails if an entry's sha stops resolving or a `caught`
+# entry loses its recorded red run.
+.PHONY: defect-replay
+defect-replay:
+	uv run python scripts/defect_replay.py $(ARGS)
+
+# --- Cost: what a selection costs, before you pay it (scripts/cost.py) ---
+# CMD is the command a lane is about to type. make expands it into the recipe and sh word-splits
+# it, so quote the whole value: `make cost CMD='pytest backend/tests -m "not slow"'`. ARGS passes
+# the tool's own flags: ARGS=--record measures each file under scripts/memguard.sh first, then
+# answers. It prices a pytest selection, not a gate (`make explain ARGS=<gate>` owns that), names
+# every file it cannot price instead of printing 0, and exits 2 when it measured nothing. make
+# turns any failing recipe into its own exit 2, so the tool's own code (1 = some files unknown)
+# is the last line it prints; `uv run python scripts/cost.py -- <cmd>` returns it as a code.
+CMD ?=
+.PHONY: cost
+cost:
+	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS=--record]'; exit 2; }
+	uv run python scripts/cost.py $(ARGS) -- $(CMD)
