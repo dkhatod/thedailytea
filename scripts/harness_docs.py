@@ -64,6 +64,7 @@ PROMOTED: dict[str, str] = {
     "LANDING": "briefs",
     "TEMPLATE": "briefs",
     "WRITING": "briefs",
+    "STANDARD-CHANGELOG": "briefs",
     "MANAGER": "",
     "LANE-RITUAL": "",
     "EXEMPLARS": "",
@@ -73,6 +74,15 @@ PROMOTED: dict[str, str] = {
     "DEVX-PLAN": "",
     "CONTEXT-PLAN": "",
     "STUDIES": "",
+    "PLACEMENT": "",
+    "ADOPTION": "",
+    "VALUE": "",
+    "REVIEW": "",
+    "BETA": "",
+    "INCREMENTAL": "",
+    "FLAKES": "",
+    "SELFHOSTING": "",
+    "GAMEPLAN": "",
 }
 
 CANONICAL = Path("docs/harness")

@@ -384,3 +384,16 @@ We are in an ambitious build phase, not a maintenance window. **Break it, fix it
 **Applied immediately:** `harness-docs`' three-line pointers in `harness-local/agent-workflow/briefs/` are to be **replaced by a
 sweep** that rewrites the ~14 intra-standard references to `docs/harness/…`; receipt/session `schema` legacy parsing goes; retired
 targets lose their aliases.
+
+## Slots: 9 — six build, two light, and one study (owner ruling, 14 Dec)
+
+| slot | kind | examples |
+|---|---|---|
+**6** | building lanes | code, gates, splits, landings |
+**2** | CPU-light | readers, git, docs, parsing records |
+**1** | **study** | mining logs, interviewing lanes, blind reviews — *the data-gathering slot* |
+
+The study slot exists because our weakest channel is **qualitative data**, and the work that produces it (log mining, interviews,
+blind review) competes badly for a building slot: it never feels urgent, and it is exactly what makes the next ten decisions
+better. **A study lane is read-only over other lanes' records, states its method, and never ships code** — if it starts writing
+code, it has become a building lane and must move to a build slot.

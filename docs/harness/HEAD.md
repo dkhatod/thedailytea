@@ -52,6 +52,12 @@ wide gate is required, say why in the report and let the owner rule on it. Measu
 mentions, `make verdict` 20, `static_delta` 15 — and `verify-fast` 7, almost all of them *skipped*. The lanes already vote with
 their commands.
 
+**Bound the work, and write one paragraph of approach before you code.** Measured over 30 studied lanes: the fast lanes
+(≤35 min) bounded every command **4 of 8** while the slow ones (≥60 min) did it **0 of 9**; and **68 of 95** priced dead ends were
+`wrong_model` at ~159 s each — the expensive mistake is picking the wrong approach, not the tooling. So, before the first edit:
+**one paragraph** naming the approach, the second user, and the command that would refute it (that is also the `## CLAIMS` row).
+Two sentences of thinking is cheaper than 159 seconds of the wrong build.
+
 **If a brief names a target that is not on your tree, say so and use the path.** Two measured cases tonight: `make evidence REL=…`
 exists only on an **unlanded** branch (write to `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/<lane>/`
 directly and note it), and `timeout` is not on every machine (`command -v timeout || use perl alarm`). A missing target is a
