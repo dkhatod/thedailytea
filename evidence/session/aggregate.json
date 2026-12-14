@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "scope": "me",
+  "sources": {
+    "receipts": {
+      "errored": 40,
+      "failed": 40,
+      "kills": 0,
+      "lanes_resolved": 2,
+      "lanes_unresolved": 84,
+      "pin": {
+        "bytes": 24890,
+        "sha256": "f63f1514483dbf5f"
+      },
+      "runs": 87,
+      "seconds_measured": 87,
+      "seconds_p50": 2,
+      "status": "measured",
+      "tool_mix": {
+        "guarded-run": 87
+      },
+      "torn_lines": 0
+    },
+    "telemetry": {
+      "env": "TDT_TELEMETRY",
+      "path": "/Users/dkat/.local/state/tdt/telemetry.jsonl",
+      "reason": "no telemetry source installed",
+      "rows": null,
+      "sessions": null,
+      "status": "not_measured"
+    },
+    "worklogs": {
+      "dir": "/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/worklogs/lanes",
+      "lanes": 16,
+      "pin": {
+        "bytes": 158424,
+        "digest": "d94fa84279011c5a",
+        "files": 16
+      },
+      "status": "measured"
+    }
+  },
+  "study": {
+    "dominant_skip": "not_needed",
+    "excluded": [
+      "session-adapters"
+    ],
+    "first_move": {
+      "re-derived": 12,
+      "routed": 4,
+      "unknown": 0
+    },
+    "lanes_with_sec10": 9,
+    "sentences": [
+      "Reached for first in 4 of 16 lanes whose first move is readable (25%), and 7 of 16 work logs never considered it at all.",
+      "Skipped inside lanes that did use it: 45 skip rows across 9 lanes, and every `not_known` names the page that failed to say so.",
+      "`not_needed` dominates at 23 of 45 rows, and that class is the fix: a correct choice -- the fix is to stop counting it as a miss."
+    ],
+    "silent_lanes": 7,
+    "silent_lanes_of_known": 294,
+    "skip_classes": {
+      "blocked": 4,
+      "not_known": 10,
+      "not_needed": 23,
+      "wrong_shape": 8
+    },
+    "skip_rows": 45,
+    "verbs": {
+      "cost": 20,
+      "evidence": 7,
+      "find": 17,
+      "lanes": 31,
+      "verdict": 19
+    },
+    "worklogs": 16
+  }
+}

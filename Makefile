@@ -703,6 +703,16 @@ cost:
 .PHONY: capacity-report
 capacity-report:
 	uv run python -m harness.core.capacity report $(ARGS)
+# --- Session telemetry: what this repo can say about turns without owning a harness ---
+# The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
+# plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two
+# sources that are ours -- the guarded runs the guard already wrote (the only trace a human who runs
+# commands without an agent leaves) and the lane work logs the utilization study comes from. Exit 0
+# either way: an absent source is a state of the world, not a failure. ARGS=--json prints the
+# aggregate, --check reprocesses the committed cuts and reports drift in evidence/session/aggregate.json.
+.PHONY: session-report
+session-report:
+	uv run python -m harness.session.report $(ARGS)
 # --- The lane registry: who is editing what, right now (docs/lanes.md) ---
 # Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
 # file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,

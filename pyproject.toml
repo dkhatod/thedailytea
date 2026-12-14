@@ -220,6 +220,11 @@ ignore = [
 "harness/core/capacity.py" = ["T20"]
 "harness/core/capacity_guard.py" = ["T20"]
 "harness/core/capacity_report.py" = ["T20"]
+# The session report is the same shape: `make session-report` runs
+# `python -m harness.session.report`, whose page and `--json` aggregate are stdout by
+# definition. It is the only module in `harness/session/` that prints -- the contract,
+# the reader and the receipts adapter return values and are tested without stdout.
+"harness/session/report.py" = ["T20"]
 "scripts/**" = ["T20"]
 # The edition reel is a CLI with embedded HTML/CSS templates and fixed local argv
 # lists (`git`, `node`, `capture.py`). Long template lines and literal commands are

@@ -206,6 +206,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="session-report",
+        does=(
+            "prints what this repository can say about agent turns, with no harness of its own: "
+            "the row contract's sources, the guarded runs' receipts and the lanes' own work "
+            "logs; `ARGS=--json` prints the same aggregate, `ARGS=--check` its committed pin"
+        ),
+        because=(
+            "a reader over sources it does not produce, not a verdict of its own: exit 0 either "
+            "way, because a source nobody installed is a state of the world and the page prints "
+            "NOT MEASURED rather than a zero that reads like a measurement; no gate runs it"
+        ),
+    ),
+    NonGate(
         target="reds",
         does=(
             "runs the two suites that can report reds, then reads `evidence/reds.jsonl`: one row "
