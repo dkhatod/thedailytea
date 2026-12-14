@@ -52,9 +52,6 @@ _STUCK: dict[str, Any] = {"nodeid": "", "phase": "", "started": 0.0, "dumps": 0,
 _WATCHDOG: dict[str, Any] = {"stop": None, "thread": None}
 #: Nodes that ran with no per-test SIGALRM alarm, and why: nodeid -> reason.
 _EXEMPT: dict[str, str] = {}
-#: The pytest-timeout body deadline an exempt node declares with `@pytest.mark.timeout(N)`:
-#: a measured cost, not the pyproject default. Absent means the default applies.
-_BUDGET: dict[str, float] = {}
 
 
 def _mark(item: pytest.Item, phase: str) -> None:
@@ -147,11 +144,6 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
     if reason is not None:
         # Recorded, not silent: "no timeout fired" must never read as "no timeout existed".
         _EXEMPT[item.nodeid] = reason
-        declared = item.get_closest_marker("timeout")
-        if declared is not None and declared.args:
-            # pytest-timeout reads this marker itself; the line at the end says so instead of
-            # claiming the default for a node that declared its own measured cost.
-            _BUDGET[item.nodeid] = float(declared.args[0])
     previous: Any = None
     old_timer: tuple[float, float] = (0.0, 0.0)
     if reason is None:
@@ -194,21 +186,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     reasons = ", ".join(sorted(set(_EXEMPT.values())))
     shown = ", ".join(nodes[:3]) + (f" +{len(nodes) - 3} more" if len(nodes) > 3 else "")
     plural = "node" if len(nodes) == 1 else "nodes"
-    default = [nodeid for nodeid in nodes if nodeid not in _BUDGET]
     lines = [
         f"timeout guard: {len(nodes)} {plural} ran with no per-test alarm ({reasons}): {shown}",
-    ]
-    if default:
-        fallback = session.config.getini("timeout")
-        lines.append(
-            f"timeout guard: pytest-timeout's {fallback} s body deadline still applies to "
-            f"{len(default)} of them; the 60 s stack dump still names the node."
-        )
-    lines += [
-        f"timeout guard: {nodeid} declares a {_BUDGET[nodeid]:g} s body deadline "
-        "(its measured cost, not the default)."
-        for nodeid in nodes
-        if nodeid in _BUDGET
+        "timeout guard: pytest-timeout's 300 s body deadline still applies; the 60 s stack "
+        "dump still names the node.",
     ]
     if session.config.option.verbose > 0:
         lines += [f"timeout guard:   {nodeid} - {_EXEMPT[nodeid]}" for nodeid in nodes]
