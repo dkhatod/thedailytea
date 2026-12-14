@@ -29,5 +29,7 @@ ruff check + format clean; `test_curated_style_fixture.py` + `test_curated_compo
 49 passed; `test_curated_cover_promise.py` 16 passed 1 skipped.
 
 **Next command.** Nothing blocked. Open datum: `test_curated_variety.py`'s 6 composition tests
-hit the repo's 300 s per-test timeout in this worktree under a concurrent full suite
-(`j323`); re-run with `--timeout=900` to show it is load, not this change.
+hit the repo's per-test SIGALRM cap (`conftest.py:142`, 300 s) in this worktree while two other
+lanes' suites ran (load 10.3 on 18 cores). pytest's `--timeout` does **not** lift it — the cap is
+`TDT_TEST_TIMEOUT_SECONDS`, documented at `conftest.py:29` as an internal probe override, not a
+reader setting. Probe running: same test with the cap at 1200 s (`j338`).
