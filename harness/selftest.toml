@@ -23,8 +23,7 @@
 #   invalid  { args, expect }  — `refuses` means exit != 0 with a line naming the absence, or
 #            `NOT MEASURED`. `exit 0` with `—` is the sin; a traceback is a crash, not a refusal.
 #            Two optional fields: `setup` (a shell line that provisions the input — the row gets
-#            its own `$VISIBILITY_HOME`, the name `home.HOME_ENV` reads, so this never writes the
-#            tree) and `note` (a refusal
+#            its own `$TDT_VISIBILITY_HOME`, so this never writes the tree) and `note` (a refusal
 #            nobody can trigger cheaply: printed as `accepted`, never silent).
 #
 # What this file cannot see: whether the invoker *matters* (a target nothing calls counts as
@@ -38,8 +37,8 @@ command = "make capacity-report"
 timeout = 20
 invoker = "the owner's read of `[capacity]` in harness/harness.toml: the CPU rung is set from this table"
 valid = { args = [], setup = '''
-mkdir -p "$VISIBILITY_HOME"
-cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'
+mkdir -p "$TDT_VISIBILITY_HOME"
+cat > "$TDT_VISIBILITY_HOME/receipts.jsonl" <<'JSON'
 {"command": "pytest harness/tests/test_capacity.py -q", "seconds": 3.2, "peak_mb": 120.0, "cpu_s": 2.9, "exit": 0, "kill_rule": null}
 {"command": "pytest harness/tests/test_capacity.py -q", "seconds": 2.8, "peak_mb": 118.0, "cpu_s": 2.6, "exit": 0, "kill_rule": null}
 JSON
