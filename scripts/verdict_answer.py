@@ -1,0 +1,321 @@
+"""The answer: the facts a verdict rests on, and the one rule set that reads them.
+
+`decide` is a pure function of the facts its gatherers hand it, and that is the whole
+design. A verdict that could consult the clock, the tree or the suite would be untestable
+exactly where it matters -- in the rules that decide whether *absence* of evidence counts
+as a pass -- so every fact arrives with its provenance beside it and nothing is read here.
+
+The three states exist because two would lie:
+
+    SAFE      every required gate produced evidence, and this change introduced nothing
+    NOT SAFE  this change introduced a failure; the first one is named
+    UNKNOWN   something that could have answered was not measured, so nothing may claim
+              the change is safe
+
+A gate that did not run, a gate that ran vacuously ("nothing changed, so nothing was
+checked"), a suite run that covered part of the tree, a changed file outside every scope,
+a red with no base run to attribute it, and a gate whose output could not be read all say
+UNKNOWN. An introduced failure outranks every one of them: a red is a red.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+
+import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+
+#: The gates this verdict must hear from before it can say SAFE. Everything else in the
+#: catalogue is disclosed as not run (`not_run`) and is never silently assumed green.
+REQUIRED: tuple[str, ...] = ("verify-static", "check-sizes", "verify-fast")
+
+
+@dataclass(frozen=True)
+class Ran:
+    """One gate that produced evidence: the command, its exit, and what it said.
+
+    `vacuous` is a green that measured nothing ("nothing changed, so nothing was
+    checked"); `explained` is false when the gate exited non-zero for a reason the
+    gatherer could not name; `covered`/`expected` are a suite run's test-file coverage.
+    """
+
+    gate: str
+    command: str
+    code: int
+    detail: str
+    vacuous: bool = False
+    explained: bool = True
+    covered: int | None = None
+    expected: int | None = None
+
+
+@dataclass(frozen=True)
+class Missing:
+    """A required gate with no usable evidence, and the command that would produce it."""
+
+    gate: str
+    command: str
+    why: str
+
+
+@dataclass(frozen=True)
+class Red:
+    """A failure: what kind, where, the premise it relied on, and who said so."""
+
+    name: str
+    gate: str
+    detail: str = ""
+    fix: str = ""
+    command: str = ""
+
+
+@dataclass(frozen=True)
+class Found:
+    """One thing a gate named, and the command whose output named it."""
+
+    one: str
+    command: str
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Basis:
+    """Everything the verdict is allowed to know: facts, each with its provenance."""
+
+    base: str
+    base_sha: str
+    head_sha: str
+    ran: tuple[Ran, ...]
+    missing: tuple[Missing, ...]
+    introduced: tuple[Red, ...]
+    at_base: tuple[Red, ...]
+    fixed: tuple[Found, ...]
+    unattributed: tuple[Red, ...]
+    outside_scope: tuple[Found, ...]
+    debt: tuple[Found, ...]
+    branch: str = ""
+    changed: tuple[str, ...] = ()
+    memory: tuple[Found, ...] = ()
+    unmeasured: tuple[Found, ...] = ()
+    optional: tuple[Ran, ...] = ()
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """The answer and the one line that carries it."""
+
+    state: str  # "SAFE" | "NOT SAFE" | "UNKNOWN"
+    reason: str = ""
+
+    def line(self) -> str:
+        if self.state == "SAFE":
+            return "VERDICT: SAFE TO MERGE"
+        return f"VERDICT: {self.state}: {self.reason}"
+
+
+def decide(basis: Basis) -> Verdict:
+    """The answer, from the facts alone: a red first, then every way of not knowing.
+
+    The order is the contract. An introduced failure is the answer even when other gates
+    are silent -- a red is a red -- and every path below it is UNKNOWN, never SAFE: a gate
+    that produced no evidence, or evidence that measures nothing, cannot be counted as a
+    pass just because nothing in it failed.
+
+    A blind scope outranks partial coverage: no run, however complete, could have measured
+    a file that sits outside every scope root, so that gap is the one worth naming first.
+    """
+    head = basis.head_sha[:8]
+    if basis.introduced:
+        first = sorted(basis.introduced, key=lambda red: (red.name, red.gate))[0]
+        return Verdict("NOT SAFE", f"{first.gate} in {first.name}")
+    if basis.unattributed:
+        first = sorted(basis.unattributed, key=lambda red: (red.name, red.gate))[0]
+        return Verdict(
+            "UNKNOWN",
+            f"{len(basis.unattributed)} red(s) at {head} and no run at {basis.base} to say"
+            f" whose they are: {first.name}",
+        )
+    for one in basis.ran:
+        if one.vacuous:
+            return Verdict(
+                "UNKNOWN", f"{one.gate} ran vacuous ({one.detail}), so nothing was measured"
+            )
+    if basis.outside_scope:
+        first = sorted(basis.outside_scope, key=lambda found: found.one)[0]
+        return Verdict(
+            "UNKNOWN",
+            f"{len(basis.outside_scope)} changed file(s) outside every scope, so unmeasured:"
+            f" {first.one}",
+        )
+    for one in basis.ran:
+        if one.covered is not None and one.expected and one.covered < one.expected:
+            return Verdict(
+                "UNKNOWN",
+                f"{one.gate} covered {one.covered}/{one.expected} test file(s) at {head},"
+                " so the rest of the suite was not measured",
+            )
+    for one in basis.ran:
+        if one.code and not one.explained:
+            return Verdict(
+                "UNKNOWN",
+                f"{one.gate} exited {one.code} and this verdict could not say why: {one.detail}",
+            )
+    if basis.missing:
+        first = sorted(basis.missing, key=lambda miss: miss.gate)[0]
+        return Verdict("UNKNOWN", f"{first.gate}: {first.why}")
+    return Verdict("SAFE")
+
+
+def measured(basis: Basis) -> set[str]:
+    """The catalogue gates this basis actually heard from, by id."""
+    return {one.gate for one in (*basis.ran, *basis.optional)}
+
+
+def not_run(basis: Basis) -> tuple[explain_gates.Gate, ...]:
+    """Every gate that could be red and was not measured here, from the one catalogue.
+
+    Nothing is omitted and nothing is assumed: a gate missing from this list is a gate
+    with evidence above. `tool` entries are not gates, and a gate listed under EVIDENCE
+    MISSING is disclosed there instead of twice.
+    """
+    heard = measured(basis) | {miss.gate for miss in basis.missing}
+    return tuple(
+        gate for gate in explain_gates.GATES if gate.kind != "tool" and gate.id not in heard
+    )
+
+
+#: Items printed per section before "… and N more". The count is always stated, and the
+#: command that lists them all is in the section header: a cap, never an omission.
+MAX_SHOWN = 12
+
+#: How much of a gate's own sentence is quoted before it stops earning its line.
+DETAIL_CHARS = 150
+
+
+def _header(title: str, commands: set[str]) -> str:
+    """The section's provenance: one command when they agree, none when each says its own."""
+    if len(commands) == 1:
+        return f"{title}  — from {commands.pop()}"
+    return title
+
+
+def _tail(total: int) -> list[str]:
+    if total <= MAX_SHOWN:
+        return []
+    return [f"  … and {total - MAX_SHOWN} more (the command above lists them all)"]
+
+
+def _found(items: tuple[Found, ...]) -> list[str]:
+    """One line per named thing, with the command in the header when they share one."""
+    commands = {item.command for item in items if item.command}
+    lines: list[str] = []
+    for item in items[:MAX_SHOWN]:
+        lines.append(f"  {item.one}" + (f"  [{item.note}]" if item.note else ""))
+        if len(commands) > 1 and item.command:
+            lines.append(f"      from  {item.command}")
+    return lines + _tail(len(items))
+
+
+def _reds(items: tuple[Red, ...]) -> list[str]:
+    commands = {red.command for red in items if red.command}
+    lines: list[str] = []
+    for red in items[:MAX_SHOWN]:
+        lines.append(f"  {red.gate}  {red.name}")
+        if red.detail:
+            lines.append(f"      premise  {red.detail[:DETAIL_CHARS]}")
+        if red.fix:
+            lines.append(f"      fix      {red.fix}")
+        if len(commands) > 1 and red.command:
+            lines.append(f"      from  {red.command}")
+    return lines + _tail(len(items))
+
+
+def render(said: Verdict, basis: Basis) -> str:
+    """The block: the answer on the first line, then every fact the answer rests on."""
+    where = f"BASE  {basis.base} ({basis.base_sha[:8]}) -> HEAD {basis.head_sha[:8]}"
+    if basis.branch:
+        where += f"  {basis.branch}"
+    out = [said.line(), "", where + f"  {len(basis.changed)} file(s) changed", "", "WHAT RAN"]
+    if not basis.ran:
+        out.append("  nothing: no gate produced evidence here")
+    for one in basis.ran:
+        mark = "  VACUOUS" if one.vacuous else ("" if one.explained else "  UNEXPLAINED")
+        out.append(f"  {one.gate:<14} exit {one.code}  {one.detail}{mark}")
+        out.append(f"      from  {one.command}")
+    for one in basis.optional:
+        out.append(f"  {one.gate:<14} exit {one.code}  {one.detail}")
+        out.append(f"      from  {one.command}  (optional: not part of the merge bar)")
+
+    if basis.missing:
+        out += ["", "EVIDENCE MISSING (this is why the verdict is not SAFE)"]
+        for miss in basis.missing:
+            out.append(f"  {miss.gate:<16} {miss.why}")
+            out.append(f"      would come from  {miss.command}")
+
+    unmeasured = not_run(basis)
+    out += [
+        "",
+        f"NOT RUN (named, never omitted): {len(unmeasured)} gate(s). This verdict is silent"
+        " about every one of them.",
+    ]
+    out += [f"  {gate.id:<22} {gate.reproduce}" for gate in unmeasured]
+
+    sections = (
+        (
+            "INTRODUCED BY THIS CHANGE (blocking)",
+            _reds(basis.introduced),
+            {red.command for red in basis.introduced if red.command},
+        ),
+        (
+            "RED AT THIS SHA, WITH NO BASE RUN TO ATTRIBUTE IT",
+            _reds(basis.unattributed),
+            {red.command for red in basis.unattributed if red.command},
+        ),
+        (
+            "ALREADY RED AT BASE (this change did not do this; not blocking)",
+            _reds(basis.at_base),
+            {red.command for red in basis.at_base if red.command},
+        ),
+        (
+            "FIXED BY THIS CHANGE",
+            _found(basis.fixed),
+            {item.command for item in basis.fixed if item.command},
+        ),
+        (
+            "OUTSIDE EVERY SCOPE (unmeasured, so not safe)",
+            _found(basis.outside_scope),
+            {item.command for item in basis.outside_scope if item.command},
+        ),
+        (
+            "NAMED DEBT (written down, not absorbed)",
+            _found(basis.debt),
+            {item.command for item in basis.debt if item.command},
+        ),
+        (
+            "MEMORY AT THIS SHA (largest single process, not the tree)",
+            _found(basis.memory),
+            {item.command for item in basis.memory if item.command},
+        ),
+        (
+            "UNMEASURED (the per-test alarm took it: the machine, not the code)",
+            _found(basis.unmeasured),
+            {item.command for item in basis.unmeasured if item.command},
+        ),
+    )
+    for title, body_lines, commands in sections:
+        if body_lines:
+            out += ["", _header(title, set(commands)), *body_lines]
+    return "\n".join(out) + "\n"
+
+
+def as_json(said: Verdict, basis: Basis) -> str:
+    """The same facts for a machine reader: every item keeps its own command."""
+    payload = {
+        "verdict": {"state": said.state, "reason": said.reason, "line": said.line()},
+        "basis": {
+            **asdict(basis),
+            "not_run": [gate.id for gate in not_run(basis)],
+            "required": list(REQUIRED),
+        },
+    }
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"

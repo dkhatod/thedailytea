@@ -1,0 +1,340 @@
+"""What each gate said, read from its own words -- one reader per gate.
+
+A parser that misreads a gate is how a red tree reads as clean (commit 9e4ea688), so
+every reader here is fed the tool's real output and answers two things: what it named,
+and whether it could read it at all. That second answer is the point. Each gate has a
+zero that means "clean" and a zero that means "nothing was checked" -- "green (vacuous:
+nothing changed)", "no run", an exit 2 that never reached the check -- and a reader that
+cannot tell them apart turns an absence into a pass.
+
+Nothing here runs a command. `verdict_gather` runs them; these read what came back.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+from verdict_answer import (  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+    Found,
+    Red,
+)
+
+#: The command each reader below consumed, so every fact it produced can name its source.
+STATIC_COMMAND = "uv run python scripts/static_delta.py --base {base}"
+SIZES_COMMAND = "uv run python scripts/check_sizes.py --changed {base} --base {base}"
+LAKE_COMMAND = 'uv run python harness/bin/observe sql "SELECT ... FROM runs JOIN git_snapshots"'
+
+#: `render()` in static_delta prints one header per check: the counts, not the names.
+STATIC_CHECK = re.compile(
+    r"^(?P<check>ruff|format|pyrefly|sizes): (?P<introduced>\d+) introduced, "
+    r"(?P<preexisting>\d+) pre-existing, (?P<fixed>\d+) fixed$"
+)
+#: A signature inside an INTRODUCED block: `path|CODE` for ruff and pyrefly, `path` alone
+#: for the two that name a file rather than a rule.
+STATIC_ITEM = re.compile(r"^    (?P<item>\S+)$")
+#: A base-tree signature whose path was relativised out of its own worktree (`../../../..`):
+#: it can never match this tree's signature, so it is a phantom, not a fix.
+STATIC_ESCAPED = re.compile(r"^\.\./")
+#: What kind of failure a check reports when its signature carries no rule code.
+STATIC_LABEL = {"format": "would reformat", "sizes": "over size budget"}
+SIZE_BREACH = re.compile(r"^size: (?P<path>\S+): (?P<size>\d+) lines, (?P<reasons>.+)$")
+SIZE_DEBT = re.compile(r"^size: (?P<rest>\S+: \d+ lines, over ceiling \d+ \(recorded debt\))$")
+SIZE_OUTSIDE = re.compile(
+    r"^size: \d+ changed file\(s\) are outside every scope, so they were not measured: "
+    r"(?P<paths>.+)$"
+)
+SIZE_VACUOUS = "vacuous: nothing changed"
+
+
+@dataclass(frozen=True)
+class TestRow:
+    """One test's newest outcome at one sha, as the lake recorded it."""
+
+    nodeid: str
+    file: str
+    outcome: str
+    signature: str = ""
+
+
+@dataclass(frozen=True)
+class StaticRead:
+    """What one `static_delta` run said, with the failures it introduced named."""
+
+    introduced: tuple[Red, ...] = ()
+    preexisting: int = 0
+    fixed: int = 0
+    leaked: int = 0
+    explained: bool = True
+
+
+@dataclass(frozen=True)
+class SizesRead:
+    """What one `check_sizes --changed` run said: breaches, blind spots, and named debt."""
+
+    introduced: tuple[Red, ...] = ()
+    outside: tuple[Found, ...] = ()
+    debt: tuple[Found, ...] = ()
+    vacuous: bool = False
+    explained: bool = True
+
+
+@dataclass(frozen=True)
+class TallyRead:
+    """The suite at test-name level: added, kept, fixed, unattributed, or unmeasured."""
+
+    introduced: tuple[Red, ...] = ()
+    at_base: tuple[Red, ...] = ()
+    fixed: tuple[Found, ...] = ()
+    unattributed: tuple[Red, ...] = ()
+    unmeasured: tuple[Found, ...] = ()
+
+
+def read_static(text: str, code: int, *, command: str = "") -> StaticRead:
+    """`static_delta`'s own output, read for what it introduced and what it inherited.
+
+    The counts are read as well as the names: a tree with nineteen pre-existing failures
+    and one introduced one is a different tree from a clean one, and only the counts say
+    so. Exit 2 is "cannot check out the base"; exit 1 with no header parsed is a body
+    nobody has seen. Neither may be read as a clean tree.
+    """
+    listing = ""
+    check = ""
+    introduced: list[Red] = []
+    preexisting = fixed = leaked = 0
+    seen = False
+    for line in text.splitlines():
+        header = STATIC_CHECK.match(line.strip())
+        if header:
+            seen = True
+            check = header["check"]
+            preexisting += int(header["preexisting"])
+            fixed += int(header["fixed"])
+            listing = ""
+            continue
+        if line.strip() in ("INTRODUCED:", "fixed:"):
+            listing = line.strip()
+            continue
+        item = STATIC_ITEM.match(line)
+        if item and listing == "INTRODUCED:":
+            introduced.append(_static_red(check, item["item"], command))
+            continue
+        if item and listing == "fixed:" and STATIC_ESCAPED.match(item["item"]):
+            leaked += 1
+            continue
+        if line.strip() and not line.startswith("    "):
+            listing = ""
+    return StaticRead(
+        introduced=tuple(sorted(introduced, key=lambda red: red.name)),
+        preexisting=preexisting,
+        fixed=fixed,
+        leaked=leaked,
+        explained=code == 0 or (code == 1 and seen),
+    )
+
+
+def _static_red(check: str, item: str, command: str) -> Red:
+    """One signature as a red: the file, and the rule in the words the tool prints."""
+    path, _, rule = item.partition("|")
+    if check in STATIC_LABEL:
+        return Red(path, STATIC_LABEL[check], command=command)
+    return Red(path, f"{check} {rule}", command=command)
+
+
+def read_sizes(text: str, code: int, *, command: str = "") -> SizesRead:
+    """`check_sizes --changed`'s output: over budget, outside every scope, and named debt.
+
+    The vacuous line is why this reader exists: it is a green the gate itself labels as
+    having checked nothing, so it can never be evidence for a merge.
+    """
+    introduced: list[Red] = []
+    debt: list[Found] = []
+    outside: list[Found] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        paid = SIZE_DEBT.match(stripped)
+        if paid:
+            debt.append(Found(paid["rest"], command))
+            continue
+        blind = SIZE_OUTSIDE.match(stripped)
+        if blind:
+            outside.extend(Found(path.strip(), command) for path in blind["paths"].split(","))
+            continue
+        breach = SIZE_BREACH.match(stripped)
+        if breach:
+            introduced.append(
+                Red(
+                    breach["path"],
+                    "over size budget",
+                    detail=f"{breach['size']} lines, {breach['reasons']}",
+                    command=command,
+                )
+            )
+    vacuous = SIZE_VACUOUS in text
+    named = bool(introduced or debt or outside or vacuous)
+    return SizesRead(
+        introduced=tuple(sorted(introduced, key=lambda red: red.name)),
+        outside=tuple(outside),
+        debt=tuple(debt),
+        vacuous=vacuous,
+        explained=code in (0, 1) and (code == 0 or named),
+    )
+
+
+def read_tally(
+    here: Sequence[TestRow], there: Sequence[TestRow] | None, *, command: str = ""
+) -> TallyRead:
+    """New red / still red / fixed by test NAME, against a base sha's own run.
+
+    `there` is None when the base has no run at all: a red is then *unattributed*, not
+    introduced, because nothing here can say whether this change caused it. A test the
+    per-test alarm killed is `unmeasured`: the machine failed it, not the code.
+    """
+    mine, timed = _split(here, command)
+    if there is None:
+        return TallyRead(unattributed=tuple(mine[key] for key in sorted(mine)), unmeasured=timed)
+    before, _ = _split(there, command)
+    return TallyRead(
+        introduced=tuple(mine[key] for key in sorted(set(mine) - set(before))),
+        at_base=tuple(mine[key] for key in sorted(set(mine) & set(before))),
+        fixed=tuple(Found(key, command) for key in sorted(set(before) - set(mine))),
+        unmeasured=timed,
+    )
+
+
+#: Outcomes that are not a failure. Everything else -- `failed`, `error` for a file that
+#: cannot import, or an outcome a runner grows later -- is read as red, because an unknown
+#: word in the lake must never read as a pass.
+NOT_RED = frozenset({"passed", "skipped", "xfail"})
+
+
+def _premise(row: TestRow) -> str:
+    """The premise the test stated: verify_tally's own reading of its docstring first line.
+
+    A signature is a fingerprint -- good for grouping, useless to a reader -- so a red that
+    reaches a report carries the sentence the test wrote about what it assumes.
+    """
+    return verify_tally.premise(row.file, row.nodeid.split("::", 1)[-1])
+
+
+def _split(rows: Iterable[TestRow], command: str) -> tuple[dict[str, Red], tuple[Found, ...]]:
+    """The reds in one sha's rows by name, and the ones the alarm took, kept apart.
+
+    `under_load` is verify_tally's own reading of the per-test alarm, reused rather than
+    re-derived: the rule that decides what blocks a landing decides what blocks this.
+    """
+    reds: dict[str, Red] = {}
+    timed: list[Found] = []
+    for row in rows:
+        if row.outcome in NOT_RED:
+            continue
+        if verify_tally.under_load(row.signature):
+            timed.append(Found(row.nodeid, command))
+            continue
+        reds[row.nodeid] = Red(row.nodeid, "new test red", detail=_premise(row), command=command)
+    return reds, tuple(timed)
+
+
+# --- the lake, read as SQL over the observer's own schema ------------------------------
+
+#: Runs whose observer verdict is one of these measured something we may read. `unknown`
+#: is the observer's own "the observation cannot be trusted", so it is not.
+TRUSTED_VERDICTS = ("green", "red")
+
+RUN_QUERY = (
+    "SELECT r.run_id, r.stage, r.verdict, g.sha, g.dirty"
+    " FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
+    " WHERE g.sha IN (?, ?)"
+)
+COVER_QUERY = "SELECT DISTINCT run_id, file FROM test_results WHERE run_id IN ({rows})"
+#: Newest outcome per test, so a red a later run fixed is not red -- the "newest row wins"
+#: rule the memory lake states for a re-profiled file.
+OUTCOME_QUERY = (
+    "SELECT t.nodeid, t.file, arg_max(t.outcome, r.started_at) AS outcome,"
+    " arg_max(t.signature, r.started_at) AS signature"
+    " FROM test_results t JOIN runs r ON r.run_id = t.run_id"
+    " WHERE t.run_id IN ({rows}) GROUP BY t.nodeid, t.file"
+)
+
+
+@dataclass(frozen=True)
+class LakeRead:
+    """What the runs the lake recorded at two shas say, and which of them count.
+
+    A run is *suite evidence* only when it covered a test file the fast gate names. That
+    intersection is what keeps a two-file smoke run from standing in for the suite, and
+    it needs no list of stage names: the file paths already say what was measured.
+    """
+
+    here: tuple[TestRow, ...] = ()
+    there: tuple[TestRow, ...] = ()
+    has_base: bool = False
+    suite_runs: tuple[str, ...] = ()
+    other: tuple[str, ...] = ()
+    covered: int = 0
+    covered_files: tuple[str, ...] = ()
+    dirty: tuple[str, ...] = ()
+
+
+def _rows(conn: object, sql: str, params: Sequence[object]) -> list[dict[str, object]]:
+    """One query as dicts keyed by column, so no index can silently mean the wrong field."""
+    cursor = conn.execute(sql, list(params))  # type: ignore[attr-defined]
+    columns = [column[0] for column in cursor.description]
+    return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+
+def _ids(conn: object, run_ids: Sequence[str], sql: str) -> list[dict[str, object]]:
+    if not run_ids:
+        return []
+    return _rows(conn, sql.format(rows=",".join("?" * len(run_ids))), run_ids)
+
+
+def read_lake(conn: object, head_sha: str, base_sha: str, *, files: Sequence[str]) -> LakeRead:
+    """The lake's runs at this sha and the base, read by `files` -- the fast gate's list."""
+    manifest = frozenset(files)
+    runs = _rows(conn, RUN_QUERY, [head_sha, base_sha])
+    trusted = [run for run in runs if run["verdict"] in TRUSTED_VERDICTS]
+    head_ids = [str(run["run_id"]) for run in trusted if run["sha"] == head_sha]
+    base_ids = [str(run["run_id"]) for run in trusted if run["sha"] == base_sha]
+    here_suite = _suite_ids(conn, head_ids, manifest)
+    there_suite = _suite_ids(conn, base_ids, manifest)
+    executed = _covered(conn, here_suite, manifest)
+    return LakeRead(
+        here=tuple(_test_row(row) for row in _ids(conn, sorted(here_suite), OUTCOME_QUERY)),
+        there=tuple(_test_row(row) for row in _ids(conn, sorted(there_suite), OUTCOME_QUERY)),
+        has_base=bool(there_suite),
+        suite_runs=tuple(str(run["run_id"]) for run in trusted if str(run["run_id"]) in here_suite),
+        other=tuple(
+            f"{run['stage']}/{run['verdict']}"
+            for run in runs
+            if str(run["run_id"]) not in here_suite | there_suite
+        ),
+        covered=len(executed),
+        covered_files=tuple(sorted(executed)),
+        dirty=tuple(
+            str(run["run_id"]) for run in trusted if run["sha"] == head_sha and run["dirty"]
+        ),
+    )
+
+
+def _covered(conn: object, run_ids: Iterable[str], manifest: frozenset[str]) -> set[str]:
+    """The fast gate's test files that some run in `run_ids` actually executed."""
+    rows = _ids(conn, sorted(run_ids), COVER_QUERY)
+    return {str(row["file"]) for row in rows if str(row["file"]) in manifest}
+
+
+def _suite_ids(conn: object, run_ids: Sequence[str], manifest: frozenset[str]) -> set[str]:
+    """The runs that covered at least one file the fast gate names -- and nothing else."""
+    rows = _ids(conn, run_ids, COVER_QUERY)
+    return {str(row["run_id"]) for row in rows if str(row["file"]) in manifest}
+
+
+def _test_row(row: dict[str, object]) -> TestRow:
+    return TestRow(
+        str(row["nodeid"]),
+        str(row["file"]),
+        str(row["outcome"]),
+        str(row.get("signature") or ""),
+    )

@@ -31,7 +31,10 @@ def test_a_two_letter_page_comes_after_every_one_letter_page() -> None:
 
 def test_two_pages_that_differ_only_in_letter_count_keep_their_order() -> None:
     """`literal@64#1`: `A2` is behind `AA2`; a remap of `ord(...) - 64` ties them."""
-    assert _page_order("AA2") > _page_order("A2")
+    # Both are Optional in the signature, so the test says what it assumes instead of letting the
+    # type checker read `None > None` (pyrefly caught exactly that, 13 Dec).
+    later, earlier = _page_order("AA2"), _page_order("A2")
+    assert later is not None and earlier is not None and later > earlier
     assert _pointers(_contents("A2"), _story("AA2")) == ["AA2"]
     assert _pointers(_contents("AA2"), _story("A2")) == []
 

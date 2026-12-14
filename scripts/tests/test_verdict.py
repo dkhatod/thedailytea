@@ -1,0 +1,417 @@
+"""The verdict's rules, one at a time: what may contribute to SAFE, and what may not.
+
+`scripts/verdict.py` answers one question -- *should I merge this change?* -- and the
+only thing worth testing is its honesty. So the decision is a pure function of the facts
+its gatherers hand it: every rule below is shown to fail on input before it passes, with
+no suite, no lake, no clock and no git. The gatherers get their own tests over recorded
+output further down, because a parser that misreads a gate's words is how a red tree
+reads as clean (commit 9e4ea688).
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import verdict  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_answer as answer  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    Basis,
+    Found,
+    Missing,
+    Ran,
+    Red,
+)
+
+STATIC = "uv run python scripts/static_delta.py --base origin/main"
+SIZES = "uv run python scripts/check_sizes.py --changed origin/main --base origin/main"
+TESTS = 'uv run python harness/bin/observe sql "SELECT ... FROM runs"'
+SUITE = 213  # the test files verify_tally says the fast gate runs
+
+
+def a_basis(**over: object) -> Basis:
+    """Every required gate evidenced green and nothing red: the floor a SAFE verdict needs.
+
+    A test that wants another state changes one field, so a failure can only be the rule
+    under test: if the floor itself were wrong, every test here would fail together.
+    """
+    facts: dict[str, object] = {
+        "base": "origin/main",
+        "base_sha": "db5085eb1234",
+        "head_sha": "9152c466abcd",
+        "ran": (
+            Ran("verify-static", STATIC, 0, "0 introduced, 12 pre-existing"),
+            Ran("check-sizes", SIZES, 0, "2 changed file(s) checked, 0 over budget"),
+            Ran("verify-fast", TESTS, 0, f"1 run at 9152c466, covered {SUITE}/{SUITE} file(s)"),
+        ),
+        "missing": (),
+        "introduced": (),
+        "at_base": (),
+        "fixed": (),
+        "unattributed": (),
+        "outside_scope": (),
+        "debt": (),
+    }
+    facts.update(over)
+    return Basis(**facts)  # type: ignore[arg-type]
+
+
+# --- what may never contribute to SAFE -------------------------------------------------
+
+
+def test_a_basis_with_every_required_gate_evidenced_is_safe() -> None:
+    """The floor itself: green static, green sizes, a full suite run, nothing red."""
+    said = answer.decide(a_basis())
+
+    assert said.state == "SAFE", said.reason
+
+
+def test_a_gate_that_did_not_run_is_unknown_not_safe() -> None:
+    """Rule 1: a gate with no evidence cannot contribute to SAFE -- the lake proves it.
+
+    A tree with no run at its sha has measured no test at all. Reporting SAFE there is
+    the failure this whole script exists to prevent.
+    """
+    said = answer.decide(
+        a_basis(missing=(Missing("verify-fast", "make verify-fast", "no run at 9152c466"),))
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "verify-fast" in said.reason
+    assert "no run at 9152c466" in said.reason
+
+
+def test_a_gate_that_ran_vacuous_is_unknown_not_safe() -> None:
+    """Rule 2: "green (vacuous: nothing changed)" is a green that measured nothing."""
+    said = answer.decide(
+        a_basis(
+            ran=(
+                Ran("verify-static", STATIC, 0, "0 introduced"),
+                Ran(
+                    "check-sizes",
+                    SIZES,
+                    0,
+                    "green (vacuous: nothing changed, so nothing was checked)",
+                    vacuous=True,
+                ),
+                Ran("verify-fast", TESTS, 0, f"covered {SUITE}/{SUITE}"),
+            )
+        )
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "vacuous" in said.reason
+    assert "check-sizes" in said.reason
+
+
+def test_a_partial_suite_run_is_unknown_not_safe() -> None:
+    """A run that covered 12 of 213 test files measured 6% of the suite, not the suite."""
+    said = answer.decide(
+        a_basis(
+            ran=(
+                Ran("verify-static", STATIC, 0, "0 introduced"),
+                Ran("check-sizes", SIZES, 0, "1 changed file checked"),
+                Ran(
+                    "verify-fast",
+                    TESTS,
+                    0,
+                    "a --changed selection, not the suite",
+                    covered=12,
+                    expected=SUITE,
+                ),
+            )
+        )
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "12/213" in said.reason or "partial" in said.reason
+
+
+def test_a_changed_file_outside_every_scope_is_unknown_not_safe() -> None:
+    """Rule 5: a file no gate can measure is not a file that passed."""
+    said = answer.decide(a_basis(outside_scope=(Found("harness/core/proc.py", SIZES),)))
+
+    assert said.state == "UNKNOWN"
+    assert "harness/core/proc.py" in said.reason
+
+
+def test_an_unattributable_red_is_unknown_not_safe() -> None:
+    """A red at this sha with no run at base: nothing says whether it is ours."""
+    said = answer.decide(
+        a_basis(unattributed=(Red("test_feed::test_compose", "verify-fast", "a red by name"),))
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "test_feed::test_compose" in said.reason
+
+
+def test_a_gate_that_exited_non_zero_without_a_named_reason_is_unknown() -> None:
+    """An input this verdict could not read is not an input that said "fine"."""
+    said = answer.decide(
+        a_basis(
+            ran=(
+                Ran("verify-static", STATIC, 1, "unparseable output", explained=False),
+                Ran("check-sizes", SIZES, 0, "1 changed file checked"),
+                Ran("verify-fast", TESTS, 0, f"covered {SUITE}/{SUITE}"),
+            )
+        )
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "verify-static" in said.reason
+
+
+# --- what makes it NOT SAFE -----------------------------------------------------------
+
+
+def test_an_introduced_failure_is_not_safe_and_names_the_file() -> None:
+    """Rule 3: a failure this change introduced is the answer, and it carries the file."""
+    said = answer.decide(a_basis(introduced=(Red("scripts/probe.py", "ruff F401"),)))
+
+    assert said.state == "NOT SAFE"
+    assert said.reason == "ruff F401 in scripts/probe.py"
+
+
+def test_an_introduced_failure_outranks_missing_evidence() -> None:
+    """A red is a red: unknown elsewhere does not soften the one thing already known."""
+    said = answer.decide(
+        a_basis(
+            introduced=(Red("scripts/probe.py", "ruff F401"),),
+            missing=(Missing("verify-fast", "make verify-fast", "no run at 9152c466"),),
+        )
+    )
+
+    assert said.state == "NOT SAFE"
+
+
+def test_the_reason_names_the_first_introduced_failure_in_a_stable_order() -> None:
+    """Two reds, one line: sorted, so two runs over one tree say the same sentence."""
+    said = answer.decide(
+        a_basis(
+            introduced=(
+                Red("scripts/zebra.py", "ruff F401"),
+                Red("scripts/alpha.py", "ruff E501"),
+            )
+        )
+    )
+
+    assert said.reason == "ruff E501 in scripts/alpha.py"
+
+
+# --- what is named and does not block -------------------------------------------------
+
+
+def test_a_red_unchanged_from_base_is_named_and_still_safe() -> None:
+    """Rule 4: the inherited red set is named in the basis, never absorbed and never fatal."""
+    inherited = Red(
+        "test_feed::test_compose",
+        "verify-fast",
+        "expected 3 entries, got 2",
+        fix="make verify-fast",
+    )
+    basis = a_basis(at_base=(inherited,))
+
+    said = answer.decide(basis)
+    drawn = answer.render(said, basis)
+
+    assert said.state == "SAFE"
+    assert "test_feed::test_compose" in drawn
+    assert "expected 3 entries, got 2" in drawn
+
+
+def test_a_fixed_red_is_reported_as_good_news_not_as_evidence() -> None:
+    """FIXED is named, and on its own it moves nothing: the floor still decides."""
+    basis = a_basis(fixed=(Found("test_feed::test_old", TESTS),))
+
+    said = answer.decide(basis)
+
+    assert said.state == "SAFE"
+    assert "test_feed::test_old" in answer.render(said, basis)
+
+
+def test_named_debt_is_reported_without_blocking() -> None:
+    """A file over its recorded ceiling at that budget is debt the repo wrote down."""
+    basis = a_basis(debt=(Found("scripts/explain_gates.py: 715 lines, over ceiling 700", SIZES),))
+
+    said = answer.decide(basis)
+    drawn = answer.render(said, basis)
+
+    assert said.state == "SAFE"
+    assert "scripts/explain_gates.py" in drawn
+
+
+# --- the three states must never be confusable ----------------------------------------
+
+
+def test_unknown_never_reads_as_safe() -> None:
+    """The one property a reader skims for: an unknown first line cannot look like a pass."""
+    basis = a_basis(outside_scope=(Found("harness/core/proc.py", SIZES),))
+
+    first = answer.render(answer.decide(basis), basis).splitlines()[0]
+
+    assert first.startswith("VERDICT: UNKNOWN:"), first
+    assert "SAFE TO MERGE" not in first
+
+
+def test_every_state_puts_its_verdict_on_the_first_line() -> None:
+    """One block, one answer: the first line is the verdict in all three states."""
+    for basis, prefix in (
+        (a_basis(), "VERDICT: SAFE TO MERGE"),
+        (a_basis(introduced=(Red("scripts/probe.py", "ruff F401"),)), "VERDICT: NOT SAFE: "),
+        (
+            a_basis(missing=(Missing("verify-fast", "make verify-fast", "no run at 9152c466"),)),
+            "VERDICT: UNKNOWN: ",
+        ),
+    ):
+        drawn = answer.render(answer.decide(basis), basis)
+        assert drawn.splitlines()[0].startswith(prefix), drawn.splitlines()[0]
+
+
+def test_the_basis_names_every_gate_that_did_not_run() -> None:
+    """Nothing is omitted: every catalogue gate without evidence is printed with its command."""
+    basis = a_basis(missing=(Missing("verify-fast", "make verify-fast", "no run at 9152c466"),))
+    drawn = answer.render(answer.decide(basis), basis)
+
+    for gate in answer.not_run(basis):
+        assert gate.id in drawn, gate.id
+        assert gate.reproduce in drawn, gate.id
+
+
+def test_the_render_states_what_did_not_run_and_what_is_outside_scope() -> None:
+    """The sections a reader needs before trusting a green: silent gates, and blind spots."""
+    basis = a_basis(outside_scope=(Found("harness/core/proc.py", SIZES),))
+    drawn = answer.render(answer.decide(basis), basis)
+
+    assert "NOT RUN" in drawn
+    assert "OUTSIDE EVERY SCOPE" in drawn
+    assert "harness/core/proc.py" in drawn
+
+
+def test_json_carries_the_state_and_every_item_with_its_command() -> None:
+    """A machine reader gets the same facts, and each item keeps its provenance."""
+    basis = a_basis(
+        introduced=(Red("scripts/probe.py", "ruff F401", command=STATIC),),
+        outside_scope=(Found("harness/core/proc.py", SIZES),),
+        missing=(Missing("verify-fast", "make verify-fast", "no run at 9152c466"),),
+    )
+    payload = json.loads(answer.as_json(answer.decide(basis), basis))
+
+    assert payload["verdict"]["state"] == "NOT SAFE"
+    assert payload["basis"]["introduced"][0]["name"] == "scripts/probe.py"
+    assert payload["basis"]["introduced"][0]["command"] == STATIC
+    assert payload["basis"]["outside_scope"][0]["one"] == "harness/core/proc.py"
+    assert payload["basis"]["outside_scope"][0]["command"] == SIZES
+    assert payload["basis"]["missing"][0]["command"].startswith("make verify")
+
+
+# --- the two rules whose order decides which reason a reader sees ---------------------
+
+
+def test_a_blind_scope_outranks_a_partial_suite_run() -> None:
+    """A file no gate can see stays unmeasured however much of the suite a run covered."""
+    said = answer.decide(
+        a_basis(
+            ran=(
+                Ran("verify-static", STATIC, 0, "0 introduced"),
+                Ran("check-sizes", SIZES, 0, "1 changed file checked"),
+                Ran(
+                    "verify-fast",
+                    TESTS,
+                    0,
+                    "a selection, not the suite",
+                    covered=12,
+                    expected=SUITE,
+                ),
+            ),
+            outside_scope=(Found("harness/core/proc.py", SIZES),),
+        )
+    )
+
+    assert said.state == "UNKNOWN"
+    assert "outside every scope" in said.reason
+
+
+def test_gate_commands_run_in_a_resolved_temp_dir() -> None:
+    """A caller-side repair, with its reason kept next to it.
+
+    `static_delta` checks its base ref out under `tempfile.mkdtemp()`, and on this host
+    that name is `/var/.../T/x` while ruff reports `/private/var/.../T/x`: every base
+    signature is then relativised into `../../../..`, matches nothing, and a tree with no
+    change at all reports five introduced failures. Handing the child a resolved TMPDIR
+    makes both spellings agree. The defect is `scripts/static_delta.py`'s; this is the one
+    line a caller can own instead of editing that file.
+    """
+    import tempfile
+
+    assert verdict.GATE_ENV["TMPDIR"] == str(Path(tempfile.gettempdir()).resolve())
+    assert "private" in verdict.GATE_ENV["TMPDIR"] or not verdict.GATE_ENV["TMPDIR"].startswith(
+        "/var"
+    )
+
+
+def test_a_changed_test_file_is_itself_required_coverage() -> None:
+    """A test the change edits must be one of the tests the run executed."""
+    files = ("backend/tests/test_feed.py",)
+
+    assert verdict.tests_that_reach(("backend/tests/test_feed.py",), files) == (
+        "backend/tests/test_feed.py",
+    )
+
+
+def test_a_test_file_outside_verify_tallys_manifest_is_disclosed() -> None:
+    """`verify_tally.TREES` omits `scripts/tests`, which `make verify-fast` runs.
+
+    Measured: `tests_that_reach(("scripts/concepts.py",))` returns nothing even though
+    `scripts/tests/test_concepts.py` names that module, because the manifest this verdict
+    measures coverage against was built from three trees and the gate runs four. The manifest
+    belongs to `verify_tally`; the verdict's job is to refuse to treat the gap as measured.
+    """
+    gap = verdict.manifest_gap(
+        ("scripts/concepts.py", "scripts/tests/test_concepts.py"), ("backend/tests/test_feed.py",)
+    )
+
+    assert gap == ("scripts/tests/test_concepts.py",)
+
+
+def test_a_working_tree_that_differs_from_head_is_disclosed() -> None:
+    """The lake's runs describe the commit; uncommitted edits are a different tree.
+
+    The verdict cannot know whether the newest run happened before or after the last edit,
+    so it says which it is looking at, per sha, and leaves the judgement to the reader who
+    knows the order of their own commands.
+    """
+    note = verdict.tree_drift(("scripts/verdict.py", "scripts/tests/test_verdict.py"))
+
+    assert note is not None
+    assert "2 file(s)" in note.one
+    assert "HEAD" in note.one
+    assert verdict.tree_drift(()) is None
+
+
+def test_the_sabotage_line_is_the_tools_own_summary_not_a_table_row() -> None:
+    """`--slow` quotes sabotage's summary line, which is counts, not a passing table row.
+
+    Measured on this tree: sabotage exits 2 with `15/15 guards bit (15 BITE, 1 UNCOVERED)`,
+    because one discovered guard has no mutation. A witness chosen by "the first line with a
+    bang in it" printed `BITE verify-static-ruff-check red 0.06s green 0.08s`, which reads
+    like a failure and is in fact a guard that bit.
+    """
+    text = (
+        "BITE  arch-importlinter-config  red  2.13s  green  2.33s  files 1  red: ...\n"
+        "sabotage: 15/15 guards bit (15 BITE, 1 UNCOVERED); 15 file(s) touched and restored;"
+        " tree unchanged (7 -> 7 paths); 36.8s; exit 2\n"
+        "UNCOVERED  backend/tests/test_architecture.py::test_x  (a guard with no mutation)\n"
+    )
+
+    assert verdict.sabotage_summary(text).startswith("sabotage: 15/15 guards bit")
+
+
+def test_the_last_sabotage_line_is_used_when_there_is_no_summary() -> None:
+    """A tool killed mid-run has no summary: the last word it printed is still the evidence."""
+    assert verdict.sabotage_summary("starting\nkilled at the 300 s budget\n") == (
+        "killed at the 300 s budget"
+    )

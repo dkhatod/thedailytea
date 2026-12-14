@@ -375,3 +375,19 @@ MEM_ARGS = $(if $(strip $(FILES)),$(foreach f,$(FILES),--globs "$(f)") --cap-mb 
 .PHONY: mem-map
 mem-map:
 	sh scripts/memguard.sh $(MEM_CAP_MB) 330 uv run python scripts/mem_profile.py $(MEM_ARGS)
+
+# --- The merge verdict: one block that answers "should I merge this change?" --------------
+# `make explain` answers "what is this red for?"; this answers the question a lane actually
+# asks, in one block whose first line is the answer and whose body is the basis for it.
+# Three states, because two would lie: SAFE TO MERGE / NOT SAFE: <one reason> / UNKNOWN:
+# <what is missing>. A gate that did not run, a gate that ran vacuous ("nothing changed"),
+# a suite run that covered part of the tree, a changed file outside every scope and a red
+# with no base run to attribute it all say UNKNOWN -- so an absence can never read as a
+# pass. It runs none of the work again: static delta and the size gate run (~5 s), the
+# suite comes from the runs the lake already recorded at this sha, coverage measured
+# against verify_tally's own file list. Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN (the observer's
+# "no evidence" code). ARGS carries --base <ref>, --json, or --slow, which adds the
+# mutation (sabotage) guard set. See docs/testing-visibility.md.
+.PHONY: verdict
+verdict:
+	uv run python scripts/verdict.py $(ARGS)

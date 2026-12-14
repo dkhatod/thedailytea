@@ -34,7 +34,6 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Need | Run |
 |---|---|
 | Last observed run | `$OBS show current` (`--json` for the claim as data) |
-| A killed run: what finished, what to run next | `$OBS resume [<run-id>|current]` — files per bucket, then a command for the rest; `scripts/verify_shard.py --cap 900 FILES…` runs a shard so this exists |
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
@@ -47,6 +46,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Debt by desk | `$OBS report desk-debt` |
 | Unused / never-invoked surfaces (the prune queue) | `$OBS report surface-usage` — 90-day window, never-recorded first |
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
+| Should I merge this change? | `make verdict` — one block, first line the answer, body the basis (§2b) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
@@ -75,34 +75,6 @@ $OBS sql "SELECT signature, count(*) AS n FROM test_results WHERE signature IS N
 $OBS sql "SELECT run_id, stage, verdict, passed, failed, skipped FROM runs ORDER BY started_at DESC LIMIT 20"
 ```
 
-## 1b. A killed run: resume, don't rerun
-
-A run that dies leaves no `summary.json` (that is written only on the finalize path), so
-`show` cannot answer for it. The events survive: `EventWriter.emit` is one unbuffered
-`os.write` per event, appended as each test starts and ends. `resume` reads those events
-alone and measures by **file**, because a file is what a shard re-runs.
-
-```sh
-$OBS resume                  # the newest run: done-pass / done-fail / done-partial / not-started,
-                             # the observed files/s, and the command for everything not done-pass
-$OBS resume <run-id> --write /tmp/rest.txt   # the file list, one per line
-$OBS resume <run-id> --print-command         # only the command (nothing when all files passed)
-uv run python scripts/verify_shard.py --cap 900 harness/tests/test_a.py …   # a shard that always prints this
-```
-
-Exit: `0` nothing to resume (every file done-pass), `1` files still owed, `2` the run was
-unknown or measured no files — an empty measurement is never a pass. `done-partial` is the
-bucket a plain "started / not started" reading loses: the process died inside that file, so
-it belongs in the resume command. Failed files are named and included too. The printed
-`files/s` is measured over the observed window, so a cap is computed from it.
-
-`scripts/verify_shard.py` runs one shard through `observe run`, kills it at `--cap`
-(default 900s), kills the pytest session with it, and prints the `resume` block on every
-path: exit `0` green, `1` red, `3` did not finish (cap or Ctrl-C), `2` measured nothing.
-There is deliberately no `make verify-shard` alias: `make` exits `2` for *any* failed
-recipe, which would collapse `3` (did not finish) into `2` (measured nothing) — the two
-answers a shard reader must never confuse.
-
 ## 2. Slow, flaky, order-dependent
 
 ```sh
@@ -117,6 +89,36 @@ $OBS report run-health                         # untrustworthy runs only; 0 rows
 ```
 
 `order-dependent` limits: needs alone runs in the lake to answer at all (its empty note says so); polluters are co-failing tests in the same runs — the schema has no per-run sequence, and ambient env-diff attribution is folded in, not invented. Treat both reports as leads to reproduce.
+
+## 2b. One block that answers "should I merge this change?" (`make verdict`)
+
+`$OBS report …` answers a question about the lake; `make verdict` answers the question a lane
+actually asks, and prints the basis for its answer under it. It runs no suite: it runs the two
+cheap gates (`static_delta` and `check_sizes --changed`, about five seconds), reads what the lake
+already recorded at this sha, and decides. `make verdict ARGS="--base origin/main"` (the default),
+`ARGS=--json` for a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
+sabotage's own closing line (`15/15 guards bit (15 BITE, 1 UNCOVERED)`), because a total
+with an uncovered guard is not a fully proved set.
+
+The first line is one of three, and the third exists so the other two cannot lie:
+
+    VERDICT: SAFE TO MERGE
+    VERDICT: NOT SAFE: ruff F401 in scripts/probe.py
+    VERDICT: UNKNOWN: no verify-fast run in the lake at 9152c466
+
+UNKNOWN is reachable by design and is never a variant of SAFE: a required gate with no evidence,
+a gate that ran vacuous ("nothing changed, so nothing was checked"), a suite run that covered none
+of the test files reaching this change, a changed file outside every scope, a red with no run at
+the base to attribute it, and a gate whose output the readers could not parse all say UNKNOWN. An
+introduced failure outranks all of them. Under the verdict: what ran with its command and exit,
+what did not run (every catalogue gate, named with its command), what was already red at base
+(attributed, not blocking), what sits outside every scope, and the named debt.
+
+Coverage is measured, not assumed: a run counts as suite evidence only if it executed a test file
+`verify_tally` names for the fast gate, and the bar is the test files that reach this change —
+with the suite-wide fraction printed beside it, so a green that is about 2 of 611 files says so.
+Exit 0 SAFE, 1 NOT SAFE, 2 UNKNOWN. `make` itself exits 2 for any failed recipe, so a caller that
+reads `$?` gets 1 and 2 conflated: read the first line, or run `scripts/verdict.py` directly.
 
 ## 3. Budget state
 
