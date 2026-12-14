@@ -30,6 +30,19 @@ the **landing pack** is the deliverable.
     883 px at BOTH a4(646) and phone(330) · 17 ruled parts {1,2} px · 16 rows
     NOTE: stacked:false at 330 px — the phone measure does NOT reflow (pack TRAP T1)
 
+## The author's stopped `verify-fast` — recovered (pack TRAP T10)
+
+Its log survived at `/tmp/pi-bg/j319-1797273911748.log`:
+
+    stage suite: exit 2
+    counts={"failed":1,...,"passed":1723,"not_run":5229}  at 167 752 ms (cut, not finished)
+    failure: backend/tests/test_curated_style_fixture.py:368  {code: assertion}
+    stage frontend: exit 0 (svelte-check 0 errors, 3 warnings)
+    verify-stages: 1 of 4 gated stage(s) red: suite (exit 2)
+
+NOT this branch's: the same test fails identically on base 1084f1eaa
+(1 failed, 33 deselected; same 4 offenders incl. `{item.deck}` in a cover lead).
+
 ## Three things the author got wrong (pack §"What this lane found wrong")
 
 1. 25 commits, not 24.
