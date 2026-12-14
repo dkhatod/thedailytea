@@ -61,6 +61,9 @@ DEFAULT_SINCE = "90 days ago"
 OWNER_TOUCHES = 3
 #: Below three commits a slope has two free parameters and one datapoint; print `no trend`.
 MIN_TREND_COMMITS = 3
+#: And below a week the "rate" is a burst: 23 commits in one day says the lanes were busy, not that
+#: the file grows 23 commits a day for a quarter. A truncated window prints `no trend`.
+MIN_WINDOW_DAYS = 7.0
 #: A quarter. A budget landing inside the next one is the actionable forecast.
 QUARTER_WEEKS = 13.0
 #: Within 30 % of budget *and* changing is the point where the next feature is expensive.
@@ -189,6 +192,31 @@ def fan_in(root: Path) -> tuple[dict[str, int] | None, str]:
     )
 
 
+def _last_touches(root: Path, paths: list[str]) -> dict[str, tuple[str, str]]:
+    """(date, author) of the newest commit touching each path, in **one** git call.
+
+    `git log -1 -- <path>` per candidate is correct and was 0.02 s a call on an idle box, but a
+    lane shares its CPU with a dozen others: 25 children at load 15 cost more than the whole
+    ranking. Newest-first means the first time a path appears here is its last touch.
+    """
+    if not paths:
+        return {}
+    out = _run(
+        root, "log", "--name-only", "--pretty=format:%x00%ad|%an", "--date=short", "--", *paths
+    )
+    want = set(paths)
+    found: dict[str, tuple[str, str]] = {}
+    for block in out.split("\x00"):
+        lines = [line for line in block.splitlines() if line.strip()]
+        if not lines:
+            continue
+        when, _, who = lines[0].partition("|")
+        for path in lines[1:]:
+            if path in want and path not in found:
+                found[path] = (when, who or "unknown")
+    return found
+
+
 def current_blobs(root: Path) -> dict[str, str]:
     out = _run(root, "ls-tree", "-r", "HEAD", "--format=%(objectname) %(path)")
     found: dict[str, str] = {}
@@ -268,6 +296,16 @@ def forecast(
             "weeks": None,
             "commits": commits,
             "why": f"{commits} commit(s) in the window, need {MIN_TREND_COMMITS}",
+        }
+    if window_days < MIN_WINDOW_DAYS:
+        return {
+            "kind": "no trend",
+            "weeks": None,
+            "commits": commits,
+            "why": (
+                f"window {window_days:.1f} d < {MIN_WINDOW_DAYS:.0f} d: a burst is not a rate "
+                f"({commits} commits would extrapolate to a quarter)"
+            ),
         }
     net = (churn_row.get("added", 0) - churn_row.get("deleted", 0)) / commits
     if net <= 0:
@@ -358,19 +396,20 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
         row["risk"] = clip(row["raw"])
         rows.append(row)
     rows.sort(key=lambda row: (-row["raw"], -row["churn"], row["path"]))
-    orphans, candidates = [], []
+    orphans, candidates, pending = [], [], []
     for row in rows:
         # "No reader" (fan-in 0) has to be measured, so a .svelte module with no importer edge is
         # never a candidate; "no owner" is measured by the window. Contact splits a proven orphan
         # from a proposal the lake cannot yet judge, and the page says which is which.
-        if row["owners"] or row["fan_in"] != 0:
-            continue
-        touched = _run(root, "log", "-1", "--format=%ad|%an", "--date=short", "--", row["path"])
-        when, _, who = touched.strip().partition("|")
+        if not row["owners"] and row["fan_in"] == 0:
+            pending.append(row)
+    touched = _last_touches(root, [row["path"] for row in pending])
+    for row in pending:
+        when, who = touched.get(row["path"], ("never", "unknown"))
         found = {
             "path": row["path"],
-            "last_touch": when or "never",
-            "author": who or "unknown",
+            "last_touch": when,
+            "author": who,
             "lines": row["lines"],
             "churn": row["churn"],
             "contact": row["contact"],
@@ -378,7 +417,7 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
         }
         if row["contact"] == "none":
             orphans.append(found)
-        elif len(orphans) < ORPHAN_DETAIL or len(candidates) < ORPHAN_DETAIL:
+        else:
             candidates.append(found)
     orphans, candidates = orphans[:ORPHAN_DETAIL], candidates[:ORPHAN_DETAIL]
     breached = [row for row in rows if (row["forecast"].get("weeks") or 1e9) <= QUARTER_WEEKS]
@@ -404,6 +443,7 @@ def build(root: Path = ROOT, since: str = DEFAULT_SINCE) -> dict[str, Any]:
             "orphan": "no owner (>= 3 touches/90 d) AND contact none AND fan-in 0 (all measured)",
             "owner_touches": OWNER_TOUCHES,
             "min_trend_commits": MIN_TREND_COMMITS,
+            "min_window_days": MIN_WINDOW_DAYS,
         },
         "counts": {
             "measured": len(rows),

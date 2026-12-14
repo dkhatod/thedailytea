@@ -202,6 +202,32 @@ def test_a_shrinking_file_has_no_trend(tmp_path, monkeypatch):
     assert "shrinking" in row["forecast"]["why"]
 
 
+def test_an_afternoon_of_commits_is_a_burst_not_a_rate(tmp_path, monkeypatch):
+    """Four commits in one day would extrapolate to a quarter; the page says `no trend` instead."""
+    root = tmp_path / "burst"
+    root.mkdir()
+    _git(root, "init", "-q")
+    (root / "scripts").mkdir()
+    path = root / "scripts" / "burst.py"
+    now = int(time.time())
+    path.write_text(module(60))
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "seed", when=now - 3600 * 4)
+    for step in range(3):
+        path.write_text(path.read_text() + f"BURST_{step} = {step}\n")
+        _git(root, "commit", "-q", "-am", f"burst {step}", when=now - 3600 * (3 - step))
+    no_graph(monkeypatch)
+    no_lake(monkeypatch)
+    row = next(
+        one
+        for one in upkeep.build(root, "90 days ago")["rows"]
+        if one["path"] == "scripts/burst.py"
+    )
+    assert row["churn"] == 4
+    assert row["forecast"]["kind"] == "no trend"
+    assert "burst is not a rate" in row["forecast"]["why"]
+
+
 def test_a_one_day_window_cannot_inherit_a_90_day_rate(tmp_path, monkeypatch):
     """`--since 1 day` sees almost nothing, so the page must say so instead of a stale pace."""
     root = repo(tmp_path, {"scripts/fat.py": module(60)}, commits=4)
