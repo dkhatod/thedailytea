@@ -513,7 +513,7 @@
   "backend/app/plugins/__init__.py": 0,
   "backend/app/plugins/blocks.py": 389,
   "backend/app/plugins/errors.py": 26,
-  "backend/app/plugins/feedparse.py": 736,
+  "backend/app/plugins/feedparse.py": 738,
   "backend/app/plugins/feedpicture.py": 72,
   "backend/app/plugins/fullstory.py": 552,
   "backend/app/plugins/host.py": 121,
