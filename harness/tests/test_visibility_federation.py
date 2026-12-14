@@ -198,9 +198,10 @@ def test_merge_file_counts_verdict_and_signature_refresh(
         assert merged["conflicts"] == {"runs": 0, "test_results": 0}
         # Verdict preserved verbatim (the run-dir path is known to lose it).
         assert _one(conn, "SELECT verdict FROM runs WHERE run_id='srcrun01'") == "red"
-        assert _one(
-            conn, "SELECT outcome FROM test_results WHERE nodeid LIKE '%test_fail'"
-        ) == "failed"
+        assert (
+            _one(conn, "SELECT outcome FROM test_results WHERE nodeid LIKE '%test_fail'")
+            == "failed"
+        )
         # Stale source seen_count=99 corrected by the post-merge refresh.
         row = conn.execute(
             "SELECT seen_count, first_run, last_run FROM signatures WHERE signature=?",
@@ -217,8 +218,9 @@ def test_merge_conflict_first_writer_wins_never_raises(
     source = _build_source(tmp_path, monkeypatch, run_id="dup00001")
     conn = _target_conn(tmp_path, monkeypatch)
     try:
-        _seed_run_rows(conn, "dup00001", verdict="green", outcome="passed",
-                       total_ms=10, signature=None)
+        _seed_run_rows(
+            conn, "dup00001", verdict="green", outcome="passed", total_ms=10, signature=None
+        )
         merged = lake.merge_lake_file(source, conn=conn)
         assert merged["runs"] == 0
         assert merged["test_results"] == 0
@@ -226,11 +228,14 @@ def test_merge_conflict_first_writer_wins_never_raises(
         assert merged["conflicts"]["test_results"] == 1
         # First writer (target) kept every contested byte.
         assert _one(conn, "SELECT verdict FROM runs WHERE run_id='dup00001'") == "green"
-        assert _one(
-            conn,
-            "SELECT outcome || '/' || total_ms FROM test_results"
-            " WHERE nodeid LIKE '%test_fail'",
-        ) == "passed/10"
+        assert (
+            _one(
+                conn,
+                "SELECT outcome || '/' || total_ms FROM test_results"
+                " WHERE nodeid LIKE '%test_fail'",
+            )
+            == "passed/10"
+        )
         # The source-only signature row was reconciled away by refresh:
         # its only test_results row never landed, so it is an orphan.
         assert _one(conn, "SELECT COUNT(*) FROM signatures WHERE signature=?", [SIG]) == 0
@@ -247,8 +252,16 @@ def test_merge_second_time_is_idempotent_zero_additions_zero_conflicts(
         first = lake.merge_lake_file(source, conn=conn)
         assert first["runs"] == 1 and first["test_results"] == 2
         second = lake.merge_lake_file(source, conn=conn)
-        for table in ("runs", "test_results", "signatures", "env_snapshots",
-                      "git_snapshots", "spans", "test_coverage", "coverage_runs"):
+        for table in (
+            "runs",
+            "test_results",
+            "signatures",
+            "env_snapshots",
+            "git_snapshots",
+            "spans",
+            "test_coverage",
+            "coverage_runs",
+        ):
             assert second[table] == 0, table
         # Identical payloads collide without differing: not conflicts.
         assert second["conflicts"] == {"runs": 0, "test_results": 0}
@@ -317,8 +330,7 @@ def test_merge_schema_skew_source_missing_columns_and_tables(
             " 'assertion', 'sig-old', 1, 9, 1, 11, 1)"
         )
         raw.execute(
-            "INSERT INTO signatures VALUES ('sig-old', 'n', 's', 'oldrun01',"
-            " 'oldrun01', 1)"
+            "INSERT INTO signatures VALUES ('sig-old', 'n', 's', 'oldrun01', 'oldrun01', 1)"
         )
     finally:
         raw.close()
@@ -331,8 +343,7 @@ def test_merge_schema_skew_source_missing_columns_and_tables(
         assert merged["spans"] == 0
         assert merged["test_coverage"] == 0
         row = conn.execute(
-            "SELECT skip_reason, name_fingerprint FROM test_results"
-            " WHERE run_id='oldrun01'"
+            "SELECT skip_reason, name_fingerprint FROM test_results WHERE run_id='oldrun01'"
         ).fetchone()
         assert row == (None, None)
         assert _one(conn, "SELECT verdict FROM runs WHERE run_id='oldrun01'") == "red"

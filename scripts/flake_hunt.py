@@ -56,6 +56,7 @@ selftest failed, so do not trust the instrument.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import random
 import signal
@@ -143,13 +144,25 @@ def report_path(work: Path, iteration: int, index: int) -> Path:
 def db_server() -> Any:
     """The repo's one owner of scratch databases (`backend/tests/db_server.py`).
 
-    Imported late and by path, as `scripts/run_drills.py` does: `backend/` reaches `sys.path`
-    first, and nothing that never needs a database pays for the import.
+    Imported late and by **path**, because the name is ambiguous: `backend/tests` and
+    `harness/tests` both import as `tests` (the root `conftest.py` exists for that reason), so
+    `from tests import db_server` reads whichever tree was imported first and raises
+    `ImportError` in a session that holds both — which is exactly what `make verify-fast` runs.
+    `db_server.py` imports nothing from its own package, so one file by path is the whole module.
     """
     if str(BACKEND) not in sys.path:
         sys.path.insert(0, str(BACKEND))
-    from tests import db_server as module
-
+    name = "tdt_backend_db_server"
+    loaded = sys.modules.get(name)
+    if loaded is not None:
+        return loaded
+    path = BACKEND / "tests" / "db_server.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:  # pragma: no cover - a missing file is a setup error
+        raise ImportError(f"no module at {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
     return module
 
 

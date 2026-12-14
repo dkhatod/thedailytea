@@ -545,9 +545,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
 
     # A bare crash message (rewritten assert) gains the longrepr tail detail.
     detail_writer = _FakeWriter()
-    detail_plugin = VisibilityPlugin(
-        config=None, writer=cast(EventWriter, detail_writer)
-    )
+    detail_plugin = VisibilityPlugin(config=None, writer=cast(EventWriter, detail_writer))
     detail_plugin.open_phases[("tests/test_a.py::test_fail", "call")] = "phase-detail"
     bare_crash = _report(
         reprcrash=SimpleNamespace(
@@ -577,9 +575,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
     assert bare_end["payload"]["failure"] == "test_a.py:20: AssertionError: boom 987654"
 
     empty_writer = _FakeWriter()
-    empty_plugin = VisibilityPlugin(
-        config=None, writer=cast(EventWriter, empty_writer)
-    )
+    empty_plugin = VisibilityPlugin(config=None, writer=cast(EventWriter, empty_writer))
     empty_plugin.open_phases[("tests/test_a.py::test_fail", "call")] = "phase-3"
     empty_plugin.pytest_runtest_logreport(_report())  # no reprcrash, no longreprtext
     empty_end = next(e for e in empty_writer.events if e["kind"] == "phase.end")

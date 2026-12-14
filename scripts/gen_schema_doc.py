@@ -91,8 +91,15 @@ what that item said.""",
         """An edition preserves the published result. Curated pages live in
 `edition_page_plans`; `edition_items` records membership. Legacy editions
 store placement on the membership rows. Cuts are subject to retention.""",
-        ["editions", "edition_items", "edition_cuts", "edition_page_plans",
-            "publication_requests", "qualifications", "qualification_matches"],
+        [
+            "editions",
+            "edition_items",
+            "edition_cuts",
+            "edition_page_plans",
+            "publication_requests",
+            "qualifications",
+            "qualification_matches",
+        ],
     ),
     (
         "3.5 Instance-level",

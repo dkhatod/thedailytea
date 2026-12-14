@@ -544,9 +544,7 @@ def test_scrub_preserves_junit_counts_and_is_idempotent(tmp_path: Path) -> None:
         before.skipped,
         before.valid,
     )
-    assert [(c.key, c.outcome) for c in after.cases] == [
-        (c.key, c.outcome) for c in before.cases
-    ]
+    assert [(c.key, c.outcome) for c in after.cases] == [(c.key, c.outcome) for c in before.cases]
     assert TOKEN not in scrubbed
     assert ABS_HOME_PATH not in scrubbed
     assert "/Users/" not in scrubbed

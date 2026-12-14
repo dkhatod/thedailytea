@@ -57,9 +57,7 @@ def _table_columns(conn: Any, qualified: str) -> list[str] | None:
     return [found[0] for found in cursor.description or []]
 
 
-def _conflict_count(
-    conn: Any, table: str, pk: tuple[str, ...], columns: list[str]
-) -> int:
+def _conflict_count(conn: Any, table: str, pk: tuple[str, ...], columns: list[str]) -> int:
     """PK collisions whose intersected payload differs (full-row compare)."""
     if not set(pk) <= set(columns):
         return 0
@@ -68,8 +66,7 @@ def _conflict_count(
         return 0
     join = " AND ".join(f"tgt.{_quoted(key)} = src.{_quoted(key)}" for key in pk)
     differs = " OR ".join(
-        f"tgt.{_quoted(column)} IS DISTINCT FROM src.{_quoted(column)}"
-        for column in compare
+        f"tgt.{_quoted(column)} IS DISTINCT FROM src.{_quoted(column)}" for column in compare
     )
     row = conn.execute(
         f"SELECT COUNT(*) FROM main.{_quoted(table)} AS tgt"  # noqa: S608 - quoted identifiers from _MERGE_TABLES, no values
@@ -125,9 +122,7 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
             target_columns = _table_columns(conn, f"main.{_quoted(table)}") or []
             source_columns = _table_columns(conn, f"{_MERGE_ALIAS}.{_quoted(table)}")
             columns = (
-                []
-                if source_columns is None
-                else [c for c in target_columns if c in source_columns]
+                [] if source_columns is None else [c for c in target_columns if c in source_columns]
             )
             plan.append((table, pk, columns))
             if table in _CONFLICT_TABLES and columns:

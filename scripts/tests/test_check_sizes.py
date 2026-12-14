@@ -8,6 +8,7 @@ reading or writing the working tree.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -136,3 +137,72 @@ def test_changed_with_an_unknown_base_fails_instead_of_passing(
 
     assert exit_info.value.code != 0
     assert "git diff" in str(exit_info.value)
+
+
+def test_recorded_over_ceiling_file_is_named_debt_not_a_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The hard ceiling is a design prompt; the recorded budget is the ratchet.
+
+    `docs/decisions.md` rule (4), debt is named never hidden: a file over 700 that sits at its
+    recorded budget is the known-red baseline written down by `--write`. Failing it here makes a
+    re-recorded tree red forever, and `--write` is the documented way to write the baseline down.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/debt.py", CEILING + 40)
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/debt.py": CEILING + 40}), encoding="utf-8"
+    )
+
+    assert check_sizes.main([]) == 0
+    out = capsys.readouterr().out
+    assert f"backend/tests/debt.py: {CEILING + 40} lines, over ceiling {CEILING}" in out
+    assert "0 over budget, 1 over ceiling" in out  # at its budget: debt, not growth
+    assert "named debt" in out
+
+    # One line over the recorded budget is still the growth the ratchet exists to stop.
+    write(repo, "backend/tests/debt.py", CEILING + 41)
+    assert check_sizes.main([]) == 1
+    assert f"budget {CEILING + 40}" in capsys.readouterr().out
+
+
+def test_base_treats_debt_that_predates_the_change_as_standing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file already over budget at BASE and untouched since is not this change's failure."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/big.py", CEILING + 50)
+    commit(repo, "base: already over its budget")
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/big.py": CEILING}), encoding="utf-8"
+    )
+    out, _err = capsys.readouterr()
+    assert check_sizes.main(["--base", "HEAD"]) == 0
+    out, _err = capsys.readouterr()
+    assert "standing debt" in out
+    assert "over budget" in out
+
+
+def test_base_fails_when_a_file_grows_past_its_size_at_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Growth since BASE is the failure the gate exists for, even from an already-over file."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/big.py", CEILING + 50)
+    commit(repo, "base: already over its budget")
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/big.py": CEILING}), encoding="utf-8"
+    )
+    write(repo, "backend/tests/big.py", CEILING + 51)
+    assert check_sizes.main(["--base", "HEAD"]) == 1
+    out, _err = capsys.readouterr()
+    assert f"was {CEILING + 50} at HEAD" in out
+
+
+def test_base_with_an_unknown_ref_fails_instead_of_passing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A typo in the base ref must not read as 'nothing grew'."""
+    make_repo(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit):
+        check_sizes.main(["--base", "no-such-ref"])
