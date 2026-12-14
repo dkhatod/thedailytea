@@ -73,6 +73,9 @@ SOURCES = PAGE_DIR / "sources"
 STUDIES = SOURCES / "studies.json"
 RECEIPTS_NAME = "receipts.jsonl"
 WORKFLOW = Path("harness-local/agent-workflow")
+#: The standard is tracked, so it is not under `WORKFLOW` any more (owner ruling 14 Dec):
+#: `harness-local/agent-workflow/` holds evidence and lane artefacts, never the standard's pages.
+STANDARD = Path("docs/harness")
 INTERVIEWS = WORKFLOW / "evidence/worklogs/interviews.jsonl"
 LANE_LOGS = WORKFLOW / "evidence/worklogs/lanes"
 
@@ -430,7 +433,7 @@ def trust(root: Path) -> tuple[Row, ...]:
     `make report` prints its 14/19 as a fact — the contradiction this page exists to prevent —
     so the owner's own marker decides, and this paragraph is where that choice is stated.
     """
-    owner = str(WORKFLOW / "STUDIES.md")
+    owner = str(STANDARD / "STUDIES.md")
     document = _read(root / STUDIES)
     if isinstance(document, str) or not document.get("sha"):
         why = (

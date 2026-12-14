@@ -76,7 +76,7 @@ suite budget | 300 s → 240 s | earlier kill, more `UNKNOWN` strata |
 ## 4b. The qualitative half: the work log, and the loop it feeds
 
 Receipts answer *what was guarded*. They cannot answer *why a lane grepped instead of calling `make find`*, and that "why"
-is where the next instrument comes from. So every lane writes `evidence/worklogs/lanes/<lane>.md` (`briefs/WORKLOG.md`
+is where the next instrument comes from. So every lane writes `evidence/worklogs/lanes/<lane>.md` (`docs/harness/WORKLOG.md`
 gives the shape): where it started, the recon that paid and the recon that did not, each dead end with its price, **what it
 could not find**, where it waited, one deletion it believes in, three lines for the next lane, and estimates tagged
 `evidenced` / `unevidenced`.

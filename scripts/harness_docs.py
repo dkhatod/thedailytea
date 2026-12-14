@@ -1,33 +1,36 @@
-"""The standard lives in `docs/harness/` once; this proves it stays one copy.
+"""The standard lives in `docs/harness/` once; this proves there is no second home.
 
-Owner ruling 14 Dec 2026: the harness standard (`HEAD.md`, the `HOWTO-*`, `WORKLOG.md`,
-`WRITING.md` and the rest) is canonical in tracked `docs/harness/`, and every old path under
-`harness-local/agent-workflow/` is a **pointer**. The defect is the quiet one: a pointer grows
-back into a copy, or a tracked page starts citing the old path, and two homes drift apart with
-nothing red. Four mechanical checks, each a path with a line number or nothing:
-
-1. **pointers resolve** - every promoted name still has a pointer at the path it was moved from,
-   that pointer is at most five lines, and the tracked page it names exists. The path is recorded
-   per name rather than discovered: `briefs/CAPACITY.md` is a lane's commission that shares a name
-   with the promoted capacity page, and two redirects to one rule is the ambiguity this refuses.
-2. **no forks** - the pointer holds no substantive prose, and no tracked page cites the
-   `harness-local/` path of *itself*. That citation is how a copied page announces it was copied
-   rather than moved. The five-line rule is the anti-fork rule, not a brevity rule.
-3. **live references repointed** - a tracked file under `docs/`, `AGENTS.md`, `harness/`,
-   `scripts/` or the root `conftest.py` that still names
-   `harness-local/agent-workflow/<promoted name>` is a finding with its line number (`STANDARD.md`
-   sec 5b: a fix, not an exemption). Rendered evidence under `harness/report/` is the one carve-out,
-   because its `sources/` lines name the path as it was at the captured `# sha:`.
-4. **the read cut** - the standard's only mechanical length (owner ruling 14 Dec: no byte cap). A
+Owner ruling 14 Dec 2026 (MANAGER.md sec "Break-first"): the harness standard (`HEAD.md`, the
+`HOWTO-*`, `WORKLOG.md`, `WRITING.md` and the rest) is canonical in tracked `docs/harness/`, and the
+paths it was moved from under `harness-local/agent-workflow/` are **gone**, not pointers. A pointer
+is a shim - an empty file that exists only so a stale reference keeps resolving - and the same sweep
+that deleted it repointed every reference to `docs/harness/`. So a file standing at an old path is a
+**copy that came back**, and the shape refused is two homes for one rule. Three mechanical checks,
+each a path with a line number or nothing:
+1. **no second home** - none of the promoted names exists at the path it was moved from, and the
+   tracked page each one moved to exists. The path is recorded per name rather than discovered:
+   `briefs/CAPACITY.md` is a lane's commission that shares a name with the promoted capacity page,
+   and two homes for one rule is the ambiguity this refuses.
+2. **live references repointed** - a tracked file under `docs/`, `AGENTS.md`, `harness/`, `scripts/`
+   or the root `conftest.py` that still names an old path is a finding with its line number. Both
+   forms count: the long one (`harness-local/agent-workflow/` + the name) and the short one
+   (`briefs/<name>.md`), which is what the standard, the briefs and the `Makefile` actually wrote
+   and which resolved to the private copy until the sweep. Short form is checked only for the
+   brief family: a bare `HEAD.md` is a filename a page may quote, and `briefs/CAPACITY.md` is a
+   lane's commission, not a second home. The fix is a repoint, not an exemption
+   (`STANDARD.md` sec 5b). Rendered evidence under `harness/report/` is the one carve-out, because
+   its `sources/` lines name the path as it was at the captured `# sha:`.
+3. **the read cut** - the standard's only mechanical length (owner ruling 14 Dec: no byte cap). A
    page read whole stays under 8 KB; a longer one opens with a five-line `**TL;DR:**` before its
    first section, so a reader who stops there knows where to jump. No page fails for being long,
    and no page is asked to be short.
 
 Exit: 0 every check ran and found nothing; 1 findings; 2 not a checkout, so nothing was measured.
 
-A fresh clone and CI have no `harness-local/` (`.gitignore:12`): the pointer half has nothing to
-read. That is named on the summary line - `0 pointers, no harness-local/` - not passed silently,
-because a green that measured nothing is the failure this repository keeps paying for.
+A fresh clone and CI have no `harness-local/` (`.gitignore:12`): check 1 has nothing to read.
+That is named on the summary line - `0 old paths readable, no harness-local/` - not passed
+silently, because a green that measured nothing is the failure this repository keeps paying for.
+a green that measured nothing is the failure this repository keeps paying for.
 """
 
 from __future__ import annotations
@@ -47,10 +50,10 @@ from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 #: than this has a lock, not a slow disk, and HEAD.md forbids an unbounded command.
 GIT_BUDGET_S = 30
 
-#: The promoted set: name -> the `harness-local/agent-workflow/` subdirectory its pointer sits in.
-#: Two roots because the brief family (`HEAD.md`, the HOWTOs, `TEMPLATE.md`) was already under
-#: `briefs/` before the move, and every brief that says `> **Standard:** briefs/HEAD.md` must keep
-#: resolving to the same file it resolved to yesterday.
+#: The promoted set: name -> the `harness-local/agent-workflow/` subdirectory it was moved FROM.
+#: The map records where a copy must NOT be, so it cannot keep a redirect alive: two roots because
+#: the brief family (`HEAD.md`, the HOWTOs, `TEMPLATE.md`) sat under `briefs/` before the move, so
+#: `briefs/<name>.md` is the short form a page writes and the sweep had to repoint.
 PROMOTED: dict[str, str] = {
     "HEAD": "briefs",
     "HOWTO-report": "briefs",
@@ -74,8 +77,8 @@ PROMOTED: dict[str, str] = {
 
 CANONICAL = Path("docs/harness")
 PRIVATE = Path("harness-local/agent-workflow")
-#: A pointer past five lines is a fork, not a pointer: it is the whole anti-duplication rule.
-POINTER_MAX_LINES = 5
+#: Five lines is the signpost cut: a TL;DR longer than this is a summary, not a signpost.
+SIGNPOST_MAX_LINES = 5
 #: The read cut: under it a page is read whole; over it a five-line TL;DR comes first.
 READ_CUT = 8 * 1024
 TLDR_MARKER = "tl;dr"
@@ -109,10 +112,19 @@ def _lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()
 
 
-def _speaks(line: str) -> bool:
-    """A line that says something: not blank, not an HTML comment."""
-    stripped = line.strip()
-    return bool(stripped) and not stripped.startswith("<!--")
+def old_forms(name: str) -> set[str]:
+    """Every way a page writes this name's pre-move path: the long form, and the short one.
+
+    The long form is the path that must not exist. The short form (`briefs/<name>.md`) is what the
+    standard, the briefs and the `Makefile` actually write, and it resolved to that path until the
+    sweep; matching it is the point. It is added only for the brief family: `MANAGER.md` has no
+    pre-move short form under `briefs/`, and a bare `HEAD.md` is a filename, not a path.
+    """
+    sub = PROMOTED[name]
+    forms = {old_path(sub, name)}
+    if sub == "briefs":
+        forms.add(f"briefs/{name}.md")
+    return forms
 
 
 def _tracked(root: Path) -> list[str]:
@@ -126,91 +138,68 @@ def _tracked(root: Path) -> list[str]:
     return [line for line in str(told.stdout).splitlines() if line.strip()]
 
 
-def _pointer(root: Path, name: str) -> tuple[Path | None, list[Finding]]:
-    """The one pointer for `name`, or the reason there is not exactly one."""
-    # The exact pre-move path, not "whichever exists": `briefs/CAPACITY.md` is a lane's commission
-    # and shares a name with the promoted capacity page, and two redirects for one rule is the
-    # ambiguity this check exists to refuse.
-    pointer = root / PRIVATE / PROMOTED[name] / f"{name}.md"
-    if pointer.is_file():
-        return pointer, []
-    return None, [Finding(str(pointer.relative_to(root)), 1, f"no pointer for {name}")]
-
-
-def check_pointers(root: Path) -> list[Finding]:
-    """Checks 1 and 2: the pointer resolves, is short, and the page it names is the real one."""
+def check_absence(root: Path) -> list[Finding]:
+    """Check 1: every page moved to `docs/harness/`, and nothing stands where it used to be."""
     findings: list[Finding] = []
     if not (root / PRIVATE).is_dir():
-        # A clone or CI: there are no pointers to read. The summary line says so; inventing 18
-        # findings here would make the guard red on every tree that never had the private copy.
+        # A clone or CI: there is no private tree, so no old path can be read. The summary line
+        # says so; inventing findings here would make the guard red on every tree that never had it.
         return findings
-    for name in PROMOTED:
+    for name, sub in PROMOTED.items():
         page = root / CANONICAL / f"{name}.md"
         if not page.is_file():
             findings.append(
                 Finding(str(page.relative_to(root)), 1, f"canonical page for {name} is missing")
             )
-            continue
-        pointer, trouble = _pointer(root, name)
-        findings += trouble
-        if pointer is None:
-            continue
-        rel = str(pointer.relative_to(root))
-        lines = _lines(pointer)
-        spoke = [(number, text) for number, text in enumerate(lines, 1) if _speaks(text)]
-        if len(spoke) > POINTER_MAX_LINES:
-            over = spoke[POINTER_MAX_LINES][0]
+        # The exact pre-move path, not "whichever exists": `briefs/CAPACITY.md` is a lane's
+        # commission and shares a name with the promoted capacity page, and a finding there would
+        # tell a lane to delete its own brief.
+        old = root / old_path(sub, name)
+        if old.is_file():
             findings.append(
                 Finding(
-                    rel,
-                    over,
-                    f"pointer is {len(spoke)} lines of prose, not a redirect "
-                    f"(max {POINTER_MAX_LINES}): a fork",
+                    str(old.relative_to(root)),
+                    1,
+                    f"a copy of {name} is back at the path it moved from: the standard lives once, "
+                    f"in docs/harness/{name}.md - delete this file and repoint references to it",
                 )
             )
-        if not any(f"docs/harness/{name}.md" in text for text in lines):
-            findings.append(Finding(rel, 1, f"pointer never names docs/harness/{name}.md"))
-        for sub in {PROMOTED[name], "briefs"}:
-            old = old_path(sub, name)
-            for number, text in enumerate(_lines(page), 1):
-                if old in text:
-                    findings.append(
-                        Finding(
-                            str(page.relative_to(root)),
-                            number,
-                            f"{name}.md cites its old path {old}: copied, not moved",
-                        )
-                    )
     return findings
 
 
 def check_live_references(root: Path, tracked: list[str] | None = None) -> list[Finding]:
     """Check 3: nothing that ships still points at an old standard path."""
     findings: list[Finding] = []
-    pointers = {
-        str((root / PRIVATE / sub / f"{name}.md").relative_to(root))
-        for name, sub in PROMOTED.items()
-    }
+    forms = {name: old_forms(name) for name in PROMOTED}
     for rel in tracked if tracked is not None else _tracked(root):
-        if rel in pointers or rel.startswith(GENERATED):
+        if rel.startswith(GENERATED):
             continue
         path = root / rel
         if not path.is_file():
             continue
         for number, text in enumerate(_lines(path), 1):
-            for name, sub in PROMOTED.items():
-                for sub_text in {sub, "briefs"}:
-                    old = old_path(sub_text, name)
-                    if old in text:
-                        findings.append(
-                            Finding(
-                                rel,
-                                number,
-                                f"live reference to the moved page: {old} -> "
-                                f"docs/harness/{name}.md",
-                            )
+            for name, olds in forms.items():
+                hit = next((old for old in sorted(olds) if old in text), None)
+                if hit is not None:
+                    findings.append(
+                        Finding(
+                            rel,
+                            number,
+                            f"live reference to the moved page: {hit} -> docs/harness/{name}.md",
                         )
+                    )
     return findings
+
+
+def _opens_with_tldr(text: str) -> bool:
+    """The signpost itself, not prose that mentions one.
+
+    A page describing this rule ("a page that needs more opens with a five-line `**TL;DR:**`") would
+    otherwise *pass* the mark check by naming it, and a page describing the read cut would *fail* it
+    on the sentence that explains the rule. Both were measured on `docs/harness/HEAD.md`, which
+    reports its own rule. The marker has to open the line, after any emphasis characters.
+    """
+    return text.strip().lstrip("*_ ").lower().startswith(TLDR_MARKER)
 
 
 def _tldr_block(lines: list[str]) -> tuple[int, int] | None:
@@ -227,7 +216,7 @@ def _tldr_block(lines: list[str]) -> tuple[int, int] | None:
         (
             number
             for number, text in enumerate(lines, 1)
-            if TLDR_MARKER in text.lower() and number < first_section
+            if _opens_with_tldr(text) and number < first_section
         ),
         None,
     )
@@ -262,7 +251,7 @@ def check_read_cut(root: Path) -> tuple[list[Finding], int, int]:
                     "opens the page",
                 )
             )
-        elif block[1] > POINTER_MAX_LINES:
+        elif block[1] > SIGNPOST_MAX_LINES:
             findings.append(
                 Finding(
                     rel,
@@ -276,18 +265,18 @@ def check_read_cut(root: Path) -> tuple[list[Finding], int, int]:
 
 def check(root: Path = ROOT, tracked: list[str] | None = None) -> tuple[list[Finding], str]:
     """Every check, and the one line that says what was measured. Never a green on nothing."""
-    findings = check_pointers(root)
+    findings = check_absence(root)
     findings += check_live_references(root, tracked)
     cut_findings, short, long_pages = check_read_cut(root)
     findings += cut_findings
     private_there = (root / PRIVATE).is_dir()
-    pointers = (
-        f"{len(PROMOTED)} pointers resolve (<= {POINTER_MAX_LINES} lines)"
+    absent = (
+        f"{len(PROMOTED)} old paths stay deleted"
         if private_there
-        else f"0 pointers: no {PRIVATE}/ here, so the redirect half was not measured"
+        else f"0 old paths readable: no {PRIVATE}/ here, so the deletion half was not measured"
     )
     summary = (
-        f"harness-docs: {pointers} · {short} pages under the {READ_CUT} B read cut · "
+        f"harness-docs: {absent} · {short} pages under the {READ_CUT} B read cut · "
         f"{long_pages} over it with a TL;DR"
     )
     return findings, summary

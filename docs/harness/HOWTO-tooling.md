@@ -37,7 +37,7 @@ legitimate answers to the same problem. Be considerate of the next reader, not l
 **Why the rule exists** (measured 14 Dec, so you can recognise the accident): a `grep -ril` across six lane worktrees hung
 a lane for minutes — each worktree carries `harness-local/` (32 GB of evidence), `.venv` (806 MB) and `node_modules`
 (478 MB). Meanwhile `harness-local/` is gitignored, so a *root-level* `rg` returned **nothing in 0.2 s** for a phrase that
-lives in `briefs/HEAD.md`: a silent miss, which is worse than a slow hit. The repo now ships a `.ignore` that re-includes
+lives in `docs/harness/HEAD.md`: a silent miss, which is worse than a slow hit. The repo now ships a `.ignore` that re-includes
 `briefs/`, `recon/` and the workflow's own `*.md` while excluding `evidence/`, `scratch/`, `runs/`, `*.jsonl`,
 `node_modules`, `.venv`, `.svelte-kit` and binaries; measured after: **0.42 s, law found, evidence untouched.**
 

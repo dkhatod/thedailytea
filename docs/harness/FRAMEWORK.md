@@ -143,3 +143,55 @@ each seam produces the data that finds the next class**, with the loop measured.
 
 **The rule that keeps the recursion honest:** a seam is only real when a *future accident of the same class* costs nothing.
 If the next lane of this type still loses its bytes, the seam was a comment.
+
+## 9. Maintainability — a sixth property, with a forecast instead of a feeling
+
+Size budgets answered "is this file too big *now*". They never answered **"when will it be, and who pays"**. Maintainability is
+the property that decides whether tonight's work is still cheap in six weeks, so it becomes measurable:
+
+| signal | source | the decision it changes |
+|---|---|---|
+**budget headroom** | `check_sizes` (already warns at 90 %) | a file at 99 % may not take another feature — split or stop |
+**churn** | `git log --since=90.days -- <path>` count | a file that changes 12×/quarter and is at 99 % is a **forecast**: *hits budget in ~N weeks* |
+**fan-in** | import graph (the impact gate builds it) | high fan-in + high churn = the file everyone breaks; it earns tests before features |
+**owners** | who last touched it ≥3 times in 90 days | a module with no owner is an orphan: rename, adopt, or delete at the next audit |
+**test contact** | which test files executed its blobs (lake) | a high-churn file with no coverage is where tomorrow's red is born |
+**duplication** | shingle overlap (planned `make docs-dupes`) | two copies of a rule drift; one owner per fact |
+
+**`make upkeep`** prints the ranking: `risk = churn × (lines / budget) × (1 + fan-in) × (1 if untested)`, the top ten with a
+forecast line (`scripts/lanes.py: 773/700, 9 commits/90d, fan-in 14, no owner → split now`), and an **orphan list** (no owner, no
+test, no reader). It runs in `selftest`'s manifest because it *is* an instrument, and its cost is a git log pass (< 2 s).
+
+**The report gains a sixth property**: *maintainability* — one line for the files you touched: headroom before/after, churn, and
+whether you left an owner. "Not measured" is legal only with the reason.
+
+## 10. Autonomy — front-loaded alignment, not silence
+
+**Corrected by the owner (14 Dec): asking is not a cost, an avoidable stall is.** Work should be **front heavy**: early questions
+are how a lane and the owner come to share a vision, and a lane that guesses at intent to look autonomous is worse than one that
+asks three good questions before its first commit. Autonomy is *what happens afterwards*, when the context is already shared.
+
+| metric | source | target |
+|---|---|---|
+**front-load ratio** | owner interactions in the first 15 % of a lane's wall clock ÷ all of them | **high is good** — ≥ 60 % |
+**alignment questions before the first commit** | the lane's log | encouraged; **no upper bound** |
+**mid-flight unblocks** | steers after the first commit that are not intent changes | ≤ 1 per lane |
+**late intent changes** | a ruling that invalidates work already done | **0** — a late change is a *briefing* defect |
+**stalls while the owner is inactive** | minutes where the lane waited with no owner present | **0** |
+**deferred decisions** | `ANSWERING.md` shape 4 rows with expiries | all expired ones re-read |
+
+**When the owner is inactive, the lane does not stop.** In order: (1) **read the record** — `recon/`, `EXEMPLARS.md`, the ADRs,
+`STANDARD-CHANGELOG`; (2) apply **the exemplar test**: *what would the six moves in `EXEMPLARS.md` do here?* Aim at the decision,
+name the second user, measure the cost of asking, read the owner's records, refuse over answer, put the number in the commit and the
+page; (3) take **the most reversible in-scope option** and **say that you took it** (`AGENTS.md`'s provisional path); (4) write a
+`DEFERRED (<question>, <falsifier>, <expiry>)` row so the choice is reviewable, not invisible. Never idle, never invent intent.
+
+**And asking well is a skill with a shape:** one question, the fork, your recommendation, the evidence you already have, and what
+you would do if unanswered. That is `ANSWERING.md`'s mirror: the lane asks the way it wants to be answered.
+
+## 10b. Memory — durable decisions go to OptMem, not to a work log
+
+A work log explains a lane; **OptMem holds the durable decisions** so the next session starts aligned: one line per decision, ≤ 280
+bytes, no secrets, no logs. Recorded tonight: the CPU-first capacity rung, the reds ledger with expiry semantics, no-copy worktrees,
+the exit-code trap, the test-smart default, the landing cadence, and the front-heavy alignment rule. A decision that lives only in a
+work log is re-litigated by the next session; a decision in OptMem is inherited.

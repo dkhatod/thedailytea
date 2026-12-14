@@ -110,6 +110,16 @@ the brief written as a file before the prompt.
 4. **Did my own files break someone?** Scratch in the shared tree, a claim left standing, a ledger not
    regenerated. Check `git status` of the shared checkout *before* launching anything.
 
+## A red is green-base debt: fixed, or accepted with an expiry (14 Dec, owner's ruling)
+
+**A landing is refused while `make reds` exits non-zero.** The record is `evidence/reds.jsonl`, one row per red:
+`fixed`, or `accepted` with a **reason, an owner and an expiry**. "Pre-existing" is not a status and never was —
+three lanes in one night each spent a turn proving a red was not theirs, and each was right, and each was still
+standing on a broken floor; the tax lands on every measurement after it, and the exception becomes permanent by
+being named. `1` is an untracked, open, expired or regressed red (a row marked fixed whose test is red in this run);
+`2` is a tree that cannot vouch for itself — uncommitted work, or a run that wrote no report — never `0 reds`.
+Fixing beats accepting, and an acceptance is a date, never a place to put a red.
+
 ## My failure log — each with the fix that makes it impossible to repeat
 
 | failure | cost | fix now in the system |
@@ -122,7 +132,7 @@ reading a file that came back **cut** four times in one lane | tokens and minute
 
 ## Landing: the creator writes a pack, someone else lands
 
-Written into `briefs/LANDING.md` with tonight's evidence: the lander who found the 1 148-plan contradiction was
+Written into `docs/harness/LANDING.md` with tonight's evidence: the lander who found the 1 148-plan contradiction was
 **not** the lane that reported it, and the pr-stack lander found the draft's replay bug because its input was the
 proof, not the report. **Independence is the product; a creator's context is portable only as an artefact** — so
 the creator hands over a pack (patch, commits, numbers with commands, proof, traps, leftovers) and does not land,
@@ -133,7 +143,7 @@ unless the landing needs a judgement only it can make.
 - **Not implement.** Not a reformat, not a budget row, not a test fix — those are slots, and every one I take is a slot burned and context spent on a diff instead of a decision. The manager's work is the brief, the ruling, the review and the board; if a fix is smaller than the brief that would describe it, that is a landing lane's job, not mine.
 
 - **Not launch while a patch is unlanded.** The temptation is a full board; the cost is a merge.
-- **Not answer a lane's design question with a mechanism** — `briefs/ANSWERING.md`.
+- **Not answer a lane's design question with a mechanism** — `docs/harness/ANSWERING.md`.
 - **Not narrate a lane's report back.** The reply carries decisions, numbers I checked, and the board;
   the lane's own report is in its evidence folder for whoever wants it.
 - **Not measure myself by how many lanes are running.** The manager's numbers are **landing latency**
@@ -170,7 +180,7 @@ An agent that ends its turn without a report is reported by the harness as **com
 written a 25 KB red test and no module: the status said done, the worktree said otherwise. That is the same class as every
 number we deleted — *a status that reads green while the work is unmeasured*.
 
-**A lane is closed only when all three exist**: (1) a report in the `briefs/HOWTO-report.md` shape, (2) a work log at
+**A lane is closed only when all three exist**: (1) a report in the `docs/harness/HOWTO-report.md` shape, (2) a work log at
 `evidence/worklogs/lanes/<lane>.md`, (3) **at least one commit** on its branch. Anything else is `INCOMPLETE`, and the
 manager treats it as CONTINUE: same worktree, same tip, brief reissued with the dead lane's claims marked unverified.
 
@@ -237,3 +247,108 @@ without a commit, and its worktree was indistinguishable from garbage.
 The claim ledger is the one witness a sweep cannot infer from git, so a sweep consults `make lanes` before it removes
 anything, and an unclaimed-but-recently-touched worktree (dir mtime < 2 h) is printed as `ACTIVE? (no claim, recent mtime)`
 instead of removed.
+
+## A claim cannot tell "writing" from "died writing" (14 Dec, found inside a recovery lane)
+
+The ledger held `claimed by recovery since 12:13` **an hour after that lane was killed by a watchdog** — the first evidence
+anywhere that the dead lane had reached its deliverable's file. A live claim and a dead lane's claim look identical, and the
+cost is a lane that must ask permission from a ghost.
+
+**The rule:** `make lanes ARGS='--prune'` releases claims whose owner is gone — no process, no recent commit, and older than the
+brief's budget (default 90 min). Print every prune with its age; never prune silently. Until that lands, a lane that finds a
+stale claim names it in its report rather than waiting on it.
+
+**And a platform fact, now fixed by the owner (14 Dec):** `timeout` has been installed on this machine, so `timeout 30 git …`
+works. It did not exist earlier tonight, which is how a lane's "bounded" loop ran 45 minutes and was killed; the `perl -e 'alarm N; exec @ARGV'`
+workaround stays documented for machines without it. A "bounded" loop written as `timeout 30 git …` runs
+**unbounded** — which is exactly how the predecessor lane died at 45 minutes. Use `perl -e 'alarm 30; exec @ARGV' 30 git …`
+(exit 142 = alarm) or cap with a counter.
+
+## Only the lander writes to the shared checkout (14 Dec — a lane watched its edits revert)
+
+A capacity lane editing `scripts/memguard.sh` **in the shared checkout** saw its change revert between two edits at 12:33, and
+another lane's hunks vanished in the same window. Seven lanes were live; any of them can run `git checkout -- <path>`, and one
+did. The red test survived only because it had been committed first.
+
+**The rule:** a lane's edits happen in its worktree, never in the shared checkout. Writing to the integration branch is the
+**lander's** job, one landing at a time, with a claim on the paths. If a lane must read the shared checkout (the lake, receipts,
+the runs dir), it reads; it does not write. A lane that finds uncommitted changes it did not make names them and leaves them.
+
+## Two capacity rulings (14 Dec)
+
+1. **`load_ceiling` ships OFF, as an opt-in rung.** The design default was `0.35 × nproc ≈ 6.3`; the measured `load1` here was
+   **31.13 at 18 cores** while the fleet ran, so the default would have refused *every* guarded run after `wait_s` — the failure
+   the design itself predicts. The mechanism is implemented and tested; turning it on is uncommenting one line **and** recording
+   the baseline `load1` that justified the number. A queue that prints `load_ceiling: off (measured 31.1 at 18 cores)` is honest;
+   one that silently refuses is broken.
+2. **`reserve_mb` is deleted.** Nothing enforces it, and a promise that reads like a fence is worse than no key: `ram_mb` is the
+   per-run guard that actually kills a run, and it is measured.
+
+## Green-base rulings (14 Dec) — two, both about "unmeasured is never green"
+
+1. **A collection error is a hard red, always.** `--continue-on-collection-errors` stays (it lets the other suites report),
+   but a suite that collects nothing **exits 1** and its row is `BROKEN(collection)`, which **cannot be accepted**. Reason: an
+   acceptance is for a known, bounded defect with an expiry; a tree where collection fails has *every test unmeasured*, and an
+   expiry would keep the worst state green for days. The one-line change is worth it.
+2. **An accepted row is re-checked at the tip before landing.** `capacity-module-missing` was true at `56e751e71`; if the module
+   exists at the integration tip, the row flips to `fixed` — a ledger that keeps a stale acceptance is the same lie as a stale
+   pin.
+
+## The bottleneck is landing, not building (14 Dec, from the instrument review)
+
+The blind reviewer found that **most of tonight's instruments are not on the integration branch** — `harness/scorecard/`,
+`harness/reds/`, `evidence/context/`, `evidence/lean/` live on unmerged lane branches, so it had to review each at its own tip
+SHA. Two lanes then reported "`make scorecard` does not exist" and used a substitute. **That is the current state of the
+harness: built faster than landed.** From here, a lane that builds an instrument ends with a landing pack, and the lander's
+queue is the only work that raises the floor.
+
+## The bar every harness part must clear (14 Dec, owner ruling: "mediocre bloat is not worth maintaining")
+
+A target, script or instrument exists only if it does at least one of these, **and names the evidence for it**:
+
+1. **computes a fact** bash cannot (a join, a percentile over a log, a blob comparison);
+2. **makes a refusal** bash would not (a budget, an expiry, a `NOT MEASURED`, a non-ancestor base);
+3. **writes a record** that outlives the run (receipt, ledger row, evidence file).
+
+Plus two obligations, both checkable: **a second reader** (a script, gate or lane that consumes it) and **an invoker** (something
+that runs it — a target, a gate, a workflow). Tonight's reviewer found **six instruments invoked by nothing**, a
+`capacity-report` printing `—` with **exit 0**, a `reds` that does not run bare, and a `scorecard` crashing on a JSON `null`.
+That is what "maintained" means here: *invoked, consumed, and proven able to refuse.*
+
+**Consequences, applied from now on:**
+- The census is a **ceiling that only shrinks**: adding a target requires `--supersedes` or a verb subcommand; a target with no
+  reader and no invoker for two audits is **retired with a deprecation notice**, not kept "just in case".
+- `make explain` gains three fields per target: `record` (what it writes, or `none`), `readers` (n), `invoker` (target/gate/CI or
+  `manual`). `manual` + `readers: 0` is the deletion queue, printed.
+- `make instruments` runs every declared instrument once and fails when one cannot refuse a malformed input — a non-human reader,
+  because tonight's reviewer cost 75 minutes to find what a script would have found in 90 seconds.
+
+## Blind lanes are the goal, briefed lanes are the crutch (owner's intent, 14 Dec)
+
+Right now every brief names the tools. **That is a temporary scaffold, not the design.** The target state is a lane that receives
+a *problem* and a *verification contract* — what would prove it — and must discover the verbs itself, with `tdt ask`/`make find`
+as the only index and the work log recording what it could not find. The measured justification: `not_known` is the largest skip
+class (10 rows), so discovery is already the failure mode; making lanes blind without fixing that would just multiply it.
+
+**Order of operations:** (1) the routed index must answer the twenty real questions in ≤ 2 KB (the étude says 53 KB today);
+(2) `make selftest` must exist so a blind lane can verify its own work without being told the commands; (3) only then drop the
+five-command list from briefs to a single line (`start with: make find TERM=<your problem>`). **A blind lane in a low-visibility
+repo is a lost lane; a blind lane in a high-visibility repo is the self-improvement we are actually building.**
+
+## Break-first: no compatibility shims in a high-speed phase (owner ruling, 14 Dec)
+
+We are in an ambitious build phase, not a maintenance window. **Break it, fix it, delete the shim.** The default is now:
+
+- **No pointer files** where a sweep can rewrite the references in one pass; no aliases for retired targets (delete them and fix
+  the callers); **no legacy parsers** for old row shapes (migrate once with a throwaway script, then delete the script); no
+  deprecation windows unless a *tracked* doc or a **gate** names the old form.
+- **The one test for a shim:** would removing it cost more than ten minutes of sweeping *and* leave a caller broken at runtime with
+  no error message? If not, remove it. A pointer that "keeps old paths working" is a shim; a **gate that reads the old path** is a
+  caller that must be fixed, not preserved.
+- **Migrations are one-offs**: run, verify, delete. Keeping the migration code is the shim wearing a hat.
+- **Exceptions must be written with an expiry** in the same place the shim lives (`DEPRECATED (until <date>, because <one line>)`)
+  and the audit retires them.
+
+**Applied immediately:** `harness-docs`' three-line pointers in `harness-local/agent-workflow/briefs/` are to be **replaced by a
+sweep** that rewrites the ~14 intra-standard references to `docs/harness/…`; receipt/session `schema` legacy parsing goes; retired
+targets lose their aliases.
