@@ -1,7 +1,7 @@
 """The verbs a claim names next (`scripts/claim_kit.py`, wired through `scripts/lanes.py`).
 
 The property: **naming at the moment of need.** The record in
-`harness-local/agent-workflow/ADOPTION.md` is that the claim kit is run by **4 of 4** lanes and
+`docs/harness/ADOPTION.md` is that the claim kit is run by **4 of 4** lanes and
 named none of the verbs the lane then needed: `make find` 4 `not_known`, `make explain` 3,
 `make cost` 4. Presence was never the problem — a landed tool gets used. So the one command every
 lane types before its first edit now ends with **up to three verbs chosen by what the lane

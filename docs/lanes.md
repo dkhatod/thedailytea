@@ -280,7 +280,7 @@ files to measure them, so counting it would report every path it names as reache
 ### The verbs: up to three, chosen by what was claimed
 
 The four answers say what a claim *touches*; a lane still has to know which command answers it.
-The record is blunt about that gap (`harness-local/agent-workflow/ADOPTION.md`): the claim kit is
+The record is blunt about that gap (`docs/harness/ADOPTION.md`): the claim kit is
 run by **4 of 4** lanes, and `make find`, `make explain` and `make cost` were reported `not_known`
 **4, 3 and 4** times in 107 rows of 22 work logs (that audit is untracked, under
 `harness-local/agent-workflow/`) — presence was never the problem, **naming at the moment of need**
