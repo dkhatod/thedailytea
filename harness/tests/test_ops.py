@@ -344,8 +344,8 @@ def test_the_page_carries_all_five_sections_and_the_owner_default(
         assert section in text, f"missing section: {section}"
     assert "if unanswered by" in text.lower(), "silence is not approval: every row is dated"
     assert "option A" in text, "a row without a default is a question that waits forever"
-    assert len(text.splitlines()) <= 30, "a page that grows an essay has no reader"
-    assert outcome.measures[-1].facts["lines"] <= 30
+    assert len(text.splitlines()) <= 20, "the brief's promise: a page read with coffee, not an essay"
+    assert outcome.measures[-1].facts["lines"] <= 20
 
 
 def test_escalation_rows_carry_a_date_two_days_out() -> None:

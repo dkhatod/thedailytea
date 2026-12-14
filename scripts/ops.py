@@ -639,8 +639,7 @@ def render(
         "## What ran",
         *what_ran(rows),
         "",
-        "## The three numbers that moved",
-        "- " + " · ".join(three_numbers(by_key)),
+        "## The three numbers that moved — " + " · ".join(three_numbers(by_key)),
         "",
     ]
     queue_rows = [r for r in queue.facts.get("rows", []) if isinstance(r, dict)]
