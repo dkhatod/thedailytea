@@ -93,6 +93,11 @@ class Outcome:
 class Report:
     module: Path
     outcomes: list[Outcome] = field(default_factory=list)
+    #: Non-empty when the chosen tests were already red before any mutation. A red baseline makes
+    #: every mutant look "killed", so a score taken over one is a fabrication: the tests were not
+    #: noticing the break, they were failing for their own reason (found 13 Dec: 40/40 "killed",
+    #: every kill attributed to a file that fails at import).
+    baseline_failing: str = ""
 
     def count(self, verdict: str) -> int:
         return sum(1 for one in self.outcomes if one.verdict == verdict)
@@ -432,6 +437,19 @@ def _describe(one: Outcome) -> str:
     return f"{one.verdict.upper():<9} {one.mutation.ident:<16} {where} {ran}{detail}"
 
 
+def baseline(module: Path, chosen: list[Mutation], select: Any, run: Any) -> str:
+    """Run the tests the mutants will use, unmutated. Non-empty means the score cannot be trusted."""
+    files = sorted({one for mutation in chosen for one in select(mutation)})
+    if not files:
+        return ""
+    code, output = run(files)
+    failing = sorted(set(re.findall(r"(?m)^FAILED (\S+)", output)))
+    if code == 0 and not failing:
+        return ""
+    named = ", ".join(failing[:5]) or f"pytest exit {code} with no FAILED line"
+    return f"{len(failing) or 'unknown'} test(s) already failing before mutation: {named}"
+
+
 def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
     catalogue = mutations(module.read_bytes().decode("utf-8"))
     chosen = subsample(catalogue, args.max)
@@ -445,6 +463,14 @@ def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
             "#   TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- "
             "uv run pytest <its test files>"
         )
+    why = baseline(
+        module,
+        chosen,
+        lambda one: select_files(conn, root, module, one),
+        lambda f: run_pytest(f, cwd=root, timeout_s=args.timeout),
+    )
+    if why:
+        return Report(module=module, baseline_failing=why)
     report = probe(
         module,
         chosen,
@@ -459,6 +485,13 @@ def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
 
 
 def _summary(report: Report, module: Path) -> int:
+    if report.baseline_failing:
+        print(
+            f"\n{module}: BASELINE RED -- no score. {report.baseline_failing}\n"
+            "        a mutant cannot be 'killed' by a test that was already failing: fix the red\n"
+            "        (or narrow the selection) and run again. Exit 2, because this measured nothing."
+        )
+        return 2
     judged = report.judged
     print(
         f"\n{module}: score {report.score:.0%} "

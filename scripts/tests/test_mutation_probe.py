@@ -438,3 +438,29 @@ def test_a_line_no_test_executes_is_a_survivor_and_says_so(tmp_path: Path) -> No
     ]
     assert report.score == 0.0
     assert module.read_text(encoding="utf-8") == SRC
+
+
+def test_a_red_baseline_refuses_to_print_a_score() -> None:
+    """A failing test "kills" every mutant, so a score taken over a red baseline is fabricated.
+
+    Found on 13 Dec: 40 of 40 mutants "killed", every kill attributed to a file that fails at
+    import. The probe now runs the chosen tests unmutated first and refuses to score.
+    """
+    mutation = probe.mutations("x = 1\n")[0]
+    green = probe.baseline(
+        Path("m.py"), [mutation], lambda one: ["tests/test_a.py"], lambda files: (0, "1 passed")
+    )
+    assert green == ""
+
+    red = probe.baseline(
+        Path("m.py"),
+        [mutation],
+        lambda one: ["tests/test_a.py"],
+        lambda files: (1, "FAILED tests/test_a.py::test_x - boom"),
+    )
+    assert "already failing before mutation" in red
+    assert "tests/test_a.py::test_x" in red
+
+    report = probe.Report(module=Path("m.py"), baseline_failing=red)
+    assert probe._summary(report, Path("m.py")) == 2
+    assert report.judged == 0, "no mutant may be counted as killed by a red baseline"
