@@ -605,14 +605,22 @@ def main(argv: list[str] | None = None) -> int:
         "--check", action="store_true", help="exit 1 when docs/concepts.md is stale"
     )
     parser.add_argument("--families", action="store_true", help="components sharing a last word")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="regenerate docs/concepts.md (the only mode that writes a tracked file)",
+    )
     options = parser.parse_args(argv)
-    if options.check:
-        return check()
     if options.find:
         return find(options.find, options.limit)
     if options.families:
         return families()
-    return write()
+    if options.write:
+        return write()
+    # Default: CHECK, never write. A no-arg form that rewrites a tracked file destroys another
+    # lane's uncommitted regeneration -- it happened twice on 14 Dec, once to the integrator while
+    # it was checking a red. Writing requires the flag that says so.
+    return check()
 
 
 if __name__ == "__main__":

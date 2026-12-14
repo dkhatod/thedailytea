@@ -307,7 +307,10 @@ def test_the_committed_ledger_is_not_stale():
 
 def test_check_reports_stale_when_a_concept_is_added(tmp_path, monkeypatch):
     scratch(tmp_path, monkeypatch, LEDGER)
-    assert concepts.main([]) == 0, "the first write creates the ledger"
+    # The contract changed on 14 Dec: the bare command CHECKS and never writes, because the old
+    # default regenerated a tracked file and destroyed another lane's uncommitted ledger -- twice.
+    assert concepts.main([]) == 1, "a missing ledger is stale, and the bare form must not write one"
+    assert concepts.main(["--write"]) == 0, "the explicit write creates the ledger"
 
     stranger = "frontend/src/lib/ui/Stray.svelte"
     (tmp_path / stranger).parent.mkdir(parents=True, exist_ok=True)
