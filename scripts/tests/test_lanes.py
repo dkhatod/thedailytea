@@ -24,6 +24,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,10 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (root / X).write_text("")
     (root / Y).write_text("")
     git(root, "init", "-q")
-    git(root, "commit", "--allow-empty", "-qm", "init")
+    # Tracked, not merely present: `--check` now asks each worktree's git what it has changed,
+    # and an untracked fixture file would read as an unclaimed change in every worktree.
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "init")
     monkeypatch.setattr(lanes, "ROOT", root)
     monkeypatch.delenv("TDT_LANES_DIR", raising=False)
     return root
@@ -175,6 +179,22 @@ def test_a_claim_says_when_it_expires(
     assert "90 min TTL" in default[1], (
         "with no --ttl the printed number is the default, not a guess"
     )
+
+
+def test_a_widened_claim_says_when_it_is_about_to_lapse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The five-minute case: a lane that widens a claim is alive and believes it holds the first
+    paths, while the clock still counts from the first claim. The widen must say the interval is
+    nearly over, because re-claiming is the lane's chance to see it."""
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-a", (X,), minutes_ago=lanes.DEFAULT_TTL_MIN - 3, pid=lanes.owner())
+
+    code, out, _ = run(capsys, "--claim", Y, "--lane", "lane-a")
+
+    assert code == 0, "advisory: a claim about to lapse is still written"
+    assert "widened to 2 path(s)" in out
+    assert "lapses in 3 min" in out, f"the widened claim must say the clock is nearly out: {out!r}"
 
 
 def test_a_second_claim_in_the_same_lane_widens_it_instead_of_replacing_it(
@@ -304,6 +324,28 @@ def test_your_own_claim_is_you_and_exits_zero(
     assert "claimed by you (lane-a)" in out_session, "the claiming session is you too"
 
 
+def test_a_check_says_when_the_claim_it_names_is_about_to_lapse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect this test exists for: a claim lapsed mid-change while the holder believed it
+    held the path, because `--check` printed `since 03:12 (78m ago)` and never the other end of
+    the interval. Within ten minutes of the TTL the live answer must name the end."""
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "lane-b", (X,), minutes_ago=lanes.DEFAULT_TTL_MIN - 4, pid=FOREIGN)
+
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 1, "a claim about to lapse still holds the path: the warning is not a veto"
+    assert "lapses in 4 min (expires " in out, f"the other end must be named: {out!r}"
+    assert "re-claim" in out, "a warning with no action leaves the lane to guess"
+
+    write_claim(root, "lane-c", (Y,), minutes_ago=40, pid=FOREIGN)
+    quiet, quiet_out, _ = run(capsys, "--check", Y)
+
+    assert quiet == 1
+    assert "lapses in" not in quiet_out, f"an ordinary claim must stay quiet: {quiet_out!r}"
+
+
 def test_a_path_nobody_claimed_is_free(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -313,6 +355,41 @@ def test_a_path_nobody_claimed_is_free(
     code, out, _ = run(capsys, "--check", Y)
 
     assert (code, out.strip()) == (0, f"free: {Y}")
+
+
+def test_a_free_check_names_the_worktree_that_has_the_file_modified(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect this test exists for: `--check` said `free:` while a six-hour-idle worktree held
+    a rewrite of the file, twice. The ledger sees claims, and a worktree's uncommitted change is a
+    claim nobody wrote -- so `free` has to say which checkout has it changed."""
+    root = repo(tmp_path, monkeypatch)
+    idle = tmp_path / "idle"
+    git(root, "worktree", "add", "-q", str(idle), "-b", "lane/idle")
+    (idle / X).write_text("# a rewrite nobody claimed\n")
+    six_hours = time.time() - 6 * 3600  # a worktree nobody has touched since
+    os.utime(idle / X, (six_hours, six_hours))
+
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 0, "no claim in the ledger: the exit code is unchanged"
+    assert f"free: {X}" in out
+    assert f"modified in {idle} (unclaimed, 6h ago)" in out, (
+        f"the worktree that holds it, and how long it has sat there, must be named: {out!r}"
+    )
+
+
+def test_a_free_check_names_this_checkout_when_the_change_is_here(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A change in the lane's own checkout is not another lane's, and the line must say so."""
+    root = repo(tmp_path, monkeypatch)
+    (root / X).write_text("# mine\n")
+
+    code, out, _ = run(capsys, "--check", X)
+
+    assert code == 0
+    assert "modified in this checkout (unclaimed, just now)" in out, out
 
 
 # --- 4. it forgets ----------------------------------------------------------

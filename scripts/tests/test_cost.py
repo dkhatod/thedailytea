@@ -246,6 +246,59 @@ def test_seconds_without_the_lake_still_answer(tmp_path, capsys):
     assert code == 0
 
 
+# --- 3b. the clock says what load it was read under ----------------------------------
+
+
+@pytest.fixture(autouse=True)
+def steady_load(monkeypatch):
+    """A fixed machine load for every test here.
+
+    The real load is printed on the clock line, so a test that pinned no load would read the
+    machine's mood into its assertions -- and `test_two_clocks_are_printed_and_never_averaged`
+    forbids the strings `2.5`, `5.0` and `1.5`, which a real load average prints. Pinned, the
+    load is a parameter of the test, not of the machine.
+    """
+    monkeypatch.setattr(cost, "machine_load", lambda: cost.Load(2.0, 1.0, 0.5, 8))
+
+
+def test_the_clock_line_carries_the_machine_load(tmp_path, capsys):
+    """0.40 s at load 7 and 11 s at load 33 for the same command: a wall clock with no load is a
+    number the reader cannot compare with anything, including their own earlier run."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    code = run("--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP)
+    text = capsys.readouterr().out
+    clock = next(line for line in text.splitlines() if line.startswith("time:"))
+    assert code == 0
+    assert "load 2.0 1.0 0.5 on 8 cores" in clock, f"the clock must carry its load: {clock!r}"
+
+
+def test_load_above_the_core_count_says_the_clock_is_not_quotable(tmp_path, capsys, monkeypatch):
+    """Load 33 on 18 cores is more runnable work than the machine has cores: the same command
+    read 0.40 s at load 7. The number is contention, and the tool has to say so."""
+    monkeypatch.setattr(cost, "machine_load", lambda: cost.Load(33.0, 30.0, 20.0, 18))
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    run("--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP)
+    text = capsys.readouterr().out
+    assert "not quotable" in text, f"a contended clock must be named as one: {text!r}"
+    assert "33.0 on 18 cores" in text
+
+
+def test_a_quiet_machine_prints_no_unquotable_warning(tmp_path, capsys):
+    """The warning is a fact about this reading, not decoration: below the core count, absent."""
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    run("--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP)
+    assert "not quotable" not in capsys.readouterr().out
+
+
+def test_a_platform_without_a_load_average_says_so(tmp_path, capsys, monkeypatch):
+    """Nothing measured is never green and never silent: no getloadavg is a fact to print."""
+    monkeypatch.setattr(cost, "machine_load", lambda: None)
+    mem = memory_lake(tmp_path, row(CHEAP, 239, 2.3))
+    run("--memory", str(mem), "--lake", str(tmp_path / "none.duckdb"), "--", "pytest", CHEAP)
+    text = capsys.readouterr().out
+    assert "load NOT MEASURED" in text
+
+
 # --- 4. the tool's own cost, and its recording argv ----------------------------------
 
 

@@ -51,8 +51,11 @@ answer -- and saying so is the answer.
   cannot be subtracted.
 - **Join the two clocks.** `mem s` is sequential and guard-timed; `lake s` is contended
   parallel wall clock. Both are printed; there is no single number, and none is invented.
-- **Remember machine load.** The guard's receipt carries none, so the seconds are wall
-  clock under whatever ran beside them. The age and the commit are printed instead.
+- **Remember the row's machine load.** The guard's receipt carries none, so a row is wall
+  clock under whatever ran beside it, and that load cannot be recovered afterwards. `time:`
+  prints the load of **this** reading beside the seconds -- 0.40 s at load average 7 and 11 s
+  at load average 33 for the same command -- and says `not quotable` when the load is above
+  the core count. The row's age and commit are what a reader has instead.
 
 `--record` hands the resolved files to `scripts/mem_profile.py` -- one implementation of
 "measure one file under the guard and append a row", called, not forked. Its rows are
@@ -63,6 +66,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tomllib
@@ -116,6 +120,30 @@ class Price:
         if self.mem is not None:
             return "known"
         return "partial" if self.lake is not None else "unknown"
+
+
+@dataclass(frozen=True)
+class Load:
+    """The machine's load average, and the cores it has to be read against."""
+
+    one: float
+    five: float
+    fifteen: float
+    cores: int
+
+
+def machine_load() -> Load | None:
+    """The 1/5/15 minute load and the core count, or None where the platform has no answer.
+
+    A wall clock is a measurement of the machine as much as of the file: one lane measured
+    0.40 s at load average 7 and 11 s at load average 33 for the same command. Printing the
+    load beside the seconds is what makes the number comparable with anybody else's.
+    """
+    try:
+        one, five, fifteen = os.getloadavg()
+    except (AttributeError, OSError):  # pragma: no cover - not POSIX
+        return None
+    return Load(one, five, fifteen, os.cpu_count() or 0)
 
 
 @dataclass(frozen=True)
@@ -412,6 +440,13 @@ def _row(cell: Price, now: datetime) -> str:
     )
 
 
+def load_said(load: Load | None) -> str:
+    """The load clause the clock line carries: nothing measured is said, never left blank."""
+    if load is None:
+        return " (load NOT MEASURED: this platform reports no load average)"
+    return f" (load {load.one:.1f} {load.five:.1f} {load.fifteen:.1f} on {load.cores} cores now)"
+
+
 def render(
     command: list[str],
     selection: Selection,
@@ -421,6 +456,7 @@ def render(
     lake_note: str,
     cap: int | None = None,
     now: datetime | None = None,
+    load: Load | None = None,
 ) -> tuple[str, int]:
     """The estimate, and the exit code its evidence supports."""
     now = now or datetime.now(UTC)
@@ -459,7 +495,14 @@ def render(
                 if left_out
                 else ""
             )
+            + load_said(load)
         )
+        if load is not None and load.cores and load.one > load.cores:
+            out.append(
+                f"load: {load.one:.1f} on {load.cores} cores now is more runnable work than "
+                "cores, so a clock read under it is contention, not the work: not quotable "
+                "until the load is below the core count"
+            )
         commits = sorted({mem.commit for _, mem in known})
         stamps = [mem.ts for _, mem in known]
         out.append(
@@ -481,7 +524,8 @@ def render(
     )
     out.append(
         "confidence: the guard's receipt records no machine load, so a row is wall clock under "
-        "whatever ran beside it; age and commit above are what a reader has instead"
+        "whatever ran beside it -- the load above is this reading's, not that run's; the row's "
+        "age and commit are what a reader has instead"
     )
     if unknown or partial:
         named = [cell.file for cell in prices if cell.state != "known"]
@@ -537,7 +581,15 @@ def estimate(
     durations, lake_note = lake_history(lake)
     prices = price(selection.files, history, durations)
     prices += [Price(name, None, None, absent=True) for name in selection.missing]
-    text, code = render(command, selection, prices, memory=memory, lake_note=lake_note, cap=cap)
+    text, code = render(
+        command,
+        selection,
+        prices,
+        memory=memory,
+        lake_note=lake_note,
+        cap=cap,
+        load=machine_load(),
+    )
     if not memory.is_file():
         text = (
             f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "

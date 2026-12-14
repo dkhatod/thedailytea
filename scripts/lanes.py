@@ -18,7 +18,9 @@ lane that died is the bureaucracy this brief exists to avoid, and it needs an AD
 
 **Expiring, deliberately.** A claim is stale after `--ttl` minutes (90 by default) or when
 the lane process that made it is gone; `make lanes` prints `stale` beside such a row and
-`--prune` removes it. An advisory ledger that never forgets is bureaucracy.
+`--prune` removes it. An advisory ledger that never forgets is bureaucracy. A claim within ten
+minutes of its end is still live and says so on the next `--check` or `--claim`: two lanes lost
+a claim mid-change because the row named only the start of the interval.
 
 **Narrow, deliberately.** A claim covers 1 to 5 **code** paths: a directory or a glob is refused
 (exit 2), because a claim is a promise about files, not a tree — and a promise about a tree
@@ -60,6 +62,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HOST = socket.gethostname()
@@ -69,6 +72,9 @@ MAX_PATHS = 5
 #: A documentation page cannot collide destructively: two lanes editing one is a merge, not a
 #: lost file — and the change that must ship its doc is the same change.
 DOC_SUFFIX = ".md"
+#: A live claim this close to its TTL is still holding, and about to hold nothing.
+EXPIRY_WARN_MIN = 10.0
+
 LEDGER_NAME = "tea-lanes"
 #: A claim is a promise about files. These make it a promise about a tree instead.
 PATTERN_CHARS = "*?["
@@ -323,6 +329,24 @@ def expiry(started: str, ttl: float) -> str:
     return clock((start + dt.timedelta(minutes=ttl)).isoformat())
 
 
+def expiring(claim: Claim, ttl: float) -> str:
+    """The warning line for a live claim that lapses within `EXPIRY_WARN_MIN`, or nothing.
+
+    Two lanes lost the protection of a claim mid-change in one night, one after five minutes of
+    work: `--check` printed `since 03:12 (78m ago)` and never the other end of the interval, so
+    nothing said the clock was about to run out. Advisory like the rest of the ledger: the path
+    is still held, and the holder is the one who can restart the clock.
+    """
+    left = ttl - minutes_since(claim["started"])
+    if left > EXPIRY_WARN_MIN:
+        return ""
+    return (
+        f"expiring: {claim['lane']}'s claim lapses in {max(round(left), 0)} min "
+        f"(expires {expiry(claim['started'], ttl)}) - "
+        "release and re-claim to restart the clock"
+    )
+
+
 def stale_reason(claim: Claim, ttl: float) -> str | None:
     """Why a claim no longer holds a path, or None while it does.
 
@@ -419,7 +443,30 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         f"{' '.join(paths)}"
     )
     print("release with: make lanes ARGS='--release --lane <this lane>'")
+    warning = expiring(record, ttl)
+    if warning:
+        print(warning)
     return discovery(requested, root=ROOT)
+
+
+def free_said(path: str, suffix: str = "") -> int:
+    """`free:`, then every unclaimed worktree change the ledger could not see.
+
+    A green `free` used to certify only that the ledger held no claim, which is not the question
+    `--check` is asked. The worktree join is printed beneath it, and a clone git cannot list says
+    so rather than passing as clean.
+    """
+    print(f"free: {path}{suffix}")
+    found = unclaimed.changes(ROOT, [path])
+    if found is None:
+        print("  worktrees NOT MEASURED: git could not list worktrees for this checkout")
+        return 0
+    here = ROOT.resolve()
+    for checkout, _name, minutes in found:
+        where = "this checkout" if checkout.resolve() == here else str(checkout)
+        waited = age(minutes) if minutes is not None else "an unknown age"
+        print(f"  modified in {where} (unclaimed, {waited})")
+    return 0
 
 
 def check(raw: str, lane: str | None, ttl: float) -> int:
@@ -437,25 +484,29 @@ def check(raw: str, lane: str | None, ttl: float) -> int:
         held = age(minutes_since(claim_["started"]))
         reason = stale_reason(claim_, ttl)
         if reason:
-            print(
-                f"free: {path} (stale claim by {claim_['lane']} since {since}, {reason}; "
-                "prune with: make lanes ARGS=--prune)"
+            return free_said(
+                path,
+                f" (stale claim by {claim_['lane']} since {since}, {reason}; "
+                "prune with: make lanes ARGS=--prune)",
             )
-            return 0
         if mine(claim_, lane, owner()):  # only a held path needs to know whose it is
             print(
                 f"{path}: claimed by you ({claim_['lane']}) since {since} ({held}) - "
                 "release with: make lanes ARGS='--release --lane <this lane>'"
             )
-            return 0
-        print(
-            f"{path}: claimed by {claim_['lane']} since {since} ({held}, pid {claim_['pid']} "
-            f"on {claim_.get('host', 'an unknown host')}, "
-            f"branch {claim_.get('branch') or 'unknown'})"
-        )
-        return 1
-    print(f"free: {path}{suffix}")
-    return 0
+            answer = 0
+        else:
+            print(
+                f"{path}: claimed by {claim_['lane']} since {since} ({held}, pid {claim_['pid']} "
+                f"on {claim_.get('host', 'an unknown host')}, "
+                f"branch {claim_.get('branch') or 'unknown'})"
+            )
+            answer = 1
+        warning = expiring(claim_, ttl)
+        if warning:
+            print(warning)
+        return answer
+    return free_said(path, suffix)
 
 
 def listing(ttl: float) -> int:

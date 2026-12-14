@@ -44,7 +44,7 @@ that ran the command made every claim read `stale` one command later (measured: 
 
 ## Check
 
-`make lanes ARGS='--check <path>'` answers one question with one line:
+`make lanes ARGS='--check <path>'` answers one question:
 
 ```
 free: backend/app/curated/compose.py
@@ -54,6 +54,22 @@ backend/app/curated/compose.py: claimed by fit since 00:41 (just now, pid 41754 
 
 Run it **before** writing a file you did not create, and before copying one file over another. It
 never blocks the write: exit 1 is a fact to read, not a veto.
+
+**`free` means the ledger has no claim, and nothing more.** A worktree's uncommitted change is a
+claim nobody wrote, and a six-hour-idle worktree held a rewrite of a file the ledger showed free —
+twice in one night. So a free answer joins `git worktree list --porcelain` to each worktree's own
+`HEAD` and names the copies that differ:
+
+```
+free: scripts/mem_profile.py
+  modified in /private/tmp/wt-cost-mem (unclaimed, 8h 16m ago)
+  modified in /private/tmp/wt-mem (unclaimed, 12h 7m ago)
+```
+
+A change in the checkout you are standing in reads `modified in this checkout`. The join cannot
+see a file **deleted** in a worktree, an ignored file, or a clean/smudge filter (it compares the
+bytes on disk to the blob id `HEAD` names). A held path never pays for the join: the ledger already
+answered.
 
 ## Release and expiry
 
@@ -74,6 +90,18 @@ Both ends of that interval are printed. A claim row reads
 expired mid-change in one night and protected nothing: `since 03:33` beside a job that ran two hours
 reads as safe until the lane does the arithmetic, and nobody does arithmetic under deadline. A
 long change is a second claim, not a hope.
+
+**Within ten minutes of the TTL, a live claim says so** (`scripts/lanes.py::expiring`,
+`EXPIRY_WARN_MIN`), on the next `--check` that names it and the next `--claim` that widens
+it (a widening is a live lane, and the clock still counts from the first claim):
+
+```
+expiring: lane-b's claim lapses in 4 min (expires 09:31) - release and re-claim to restart the clock
+```
+
+It is still a live claim — exit 1 when it belongs to someone else — because the warning is not a
+veto. It is the moment to `--release --lane <yours>` and claim again, which is the only thing that
+restarts the clock. Outside that window the answer stays one line.
 
 ## Where the ledger lives
 
@@ -155,7 +183,7 @@ average 6.3 (30 runs, `make lanes`):
 
 | Command | Wall clock | Composition (what did not move) |
 | --- | --- | --- |
-| `make lanes ARGS='--check <free path>'` | 79 ms | 1–6 JSON reads, no `ps`; **0.2 ms of tool work** |
+| `make lanes ARGS='--check <free path>'` | 79 ms → **105–180 ms** with the worktree join | 1–6 JSON reads, no `ps`; **0.2 ms of tool work**; then 1 `git worktree list`, 1 `git cat-file --batch-check`, one read per copy |
 | `make lanes ARGS='--check <held path>'` | 98–114 ms | 1 `ps`, 1–6 JSON reads; 38 ms of tool work |
 | `make lanes` (list, 6 claims) | 97 ms | 1 `ps`, 6 JSON reads; 31 ms of tool work |
 | `make lanes CLAIM="…" LANE=…` | 119 ms | 1 `git rev-parse`, 1 `ps`, one write |
@@ -171,6 +199,13 @@ on the tree's fingerprints; `make find` pays it identically. It is also why
 `concepts.sql_concepts` now names the files behind every count: a row whose consumer count could
 not be expanded invalidated the whole cache, so every read paid a rebuild instead of a cache hit
 (0.75 s → 0.05 s for the index).
+
+The worktree join is the one added cost, measured on the form it has to hold: 5 paths against
+this clone's 96 worktrees cost **54–103 ms** (3 runs) for the whole join — one `git worktree list`,
+one `cat-file --batch-check` with 480 specs, one read of each copy — where one `git status` per
+worktree took 26 ms each (2.5 s serial, 0.26 s through a pool of 16). The join is about a tenth of
+that because it starts one child, not ninety-six, and it agreed with `git status` on all 96 × 5
+pairs checked, bar one transient worktree another lane created and removed mid-run.
 
 The wall clock moved ±20 % between runs at load averages 4.8–6.3 while the composition and the
 in-process numbers held, so read the composition: the rest of each clock is interpreter start (~30 ms)
