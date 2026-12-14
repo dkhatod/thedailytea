@@ -178,7 +178,7 @@
   "backend/app/curated/contracts/shapes.py": 219,
   "backend/app/curated/contracts/shot_names.py": 22,
   "backend/app/curated/contracts/shots.py": 520,
-  "backend/app/curated/contracts/style.py": 422,
+  "backend/app/curated/contracts/style.py": 426,
   "backend/app/curated/contracts/style_rows.py": 145,
   "backend/app/curated/contracts/titles.py": 59,
   "backend/app/curated/contracts/tokens.py": 505,
