@@ -38,6 +38,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 X = "scripts/x.py"
 Y = "scripts/y.py"
+#: The fixture clone's only commit, older than any window a test asks about.
+BASELINE_DATE = "2026-12-14T09:00:00"
 SIX = ("a.py", "b.py", "c.py", "d.py", "e.py", "f.py")
 #: A process that exists and is not this session: init/launchd, i.e. anyone else's lane.
 FOREIGN = 1
@@ -58,7 +60,15 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # Tracked, not merely present: `--check` now asks each worktree's git what it has changed,
     # and an untracked fixture file would read as an unclaimed change in every worktree.
     git(root, "add", "-A")
-    git(root, "commit", "-qm", "init")
+    # Dated three hours back so `--prune`'s commit window has a baseline that is genuinely outside
+    # it: a clone made a second ago would otherwise answer "a commit 0 min ago" to every claim.
+    old = {"GIT_AUTHOR_DATE": BASELINE_DATE, "GIT_COMMITTER_DATE": BASELINE_DATE}
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"),
+        cwd=root,
+        env=dict(os.environ, **old),
+    )
+    assert done.code == 0, done.stderr
     monkeypatch.setattr(lanes, "ROOT", root)
     monkeypatch.delenv("TDT_LANES_DIR", raising=False)
     return root
@@ -448,7 +458,7 @@ def test_an_expired_claim_frees_the_path_and_prune_removes_it(
     assert code == 0, "an expired claim does not hold the path"
     assert "free:" in out and "stale claim by lane-b" in out
     assert "make lanes ARGS=--prune" in out, "the free answer says how to tidy it"
-    assert pruned == 0 and "pruned lane-b: 1 path(s) (age 1h 40m ago)" in prune_out
+    assert pruned == 0 and "pruned lane-b: 100 min, age over the 90 min TTL" in prune_out
     assert "pruned 1 stale claim(s)" in prune_out
     assert not (ledger(root) / "lane-b.json").exists()
     assert (listed, list_out.strip()) == (0, "no claims")
@@ -496,20 +506,26 @@ def test_the_ttl_is_a_choice_not_a_constant(
 # --- 5. it stays narrow -----------------------------------------------------
 
 
-def test_a_directory_claim_is_refused_and_writes_nothing(
+def test_a_directory_claim_expands_however_the_directory_is_spelled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Reversed 14 Dec: three briefs said `CLAIM=<dir>` and the tool refused all three.
+
+    A claim covers files *on disk*, not a promise about a tree, so the expansion is printed with
+    the exact `CLAIM=` line it used and the ledger stores the files -- never the directory.
+    """
     root = repo(tmp_path, monkeypatch)
+    (root / "backend" / "tests" / "test_bare.py").write_text("")
 
-    trailing, _, err_trailing = run(capsys, "--claim", "backend/tests/", "--lane", "lane-a")
-    existing, _, err_existing = run(capsys, "--claim", "backend", "--lane", "lane-a")
-    glob, _, err_glob = run(capsys, "--claim", "backend/**", "--lane", "lane-a")
+    trailing, out_trailing, _ = run(capsys, "--claim", "backend/tests/", "--lane", "lane-a")
+    bare, out_bare, _ = run(capsys, "--claim", "backend/tests", "--lane", "lane-a")
 
-    assert (trailing, existing, glob) == (2, 2, 2)
-    assert "is a directory" in err_trailing
-    assert "is a directory" in err_existing, "a directory is a directory with or without the slash"
-    assert "not a pattern" in err_glob
-    assert not ledger(root).exists()
+    assert (trailing, bare) == (0, 0), "a directory is a directory with or without the slash"
+    assert 'CLAIM="backend/tests/test_bare.py"' in out_trailing
+    assert 'CLAIM="backend/tests/test_bare.py"' in out_bare
+    assert json.loads((ledger(root) / "lane-a.json").read_text())["paths"] == [
+        "backend/tests/test_bare.py"
+    ]
 
 
 def test_a_directory_that_does_not_exist_yet_is_still_a_tree(
@@ -520,7 +536,7 @@ def test_a_directory_that_does_not_exist_yet_is_still_a_tree(
     code, _, err = run(capsys, "--claim", "backend/not-yet/", "--lane", "lane-a")
 
     assert code == 2, "the trailing slash is the only evidence a path is a tree before it exists"
-    assert "is a directory" in err
+    assert "holds no file" in err, err
     assert not ledger(root).exists()
 
 
@@ -532,7 +548,10 @@ def test_more_than_five_paths_is_refused(
     code, _, err = run(capsys, "--claim", " ".join(SIX), "--lane", "lane-a")
 
     assert code == 2
-    assert "at most 5 paths" in err
+    assert "a claim covers at most 5 paths of code" in err
+    assert "1 over" in err, "how far over the cap, so the fix is one deletion and not a guess"
+    assert "keep these 5: a.py b.py c.py d.py e.py" in err
+    assert "over the limit: f.py" in err
     assert not ledger(root).exists()
 
 
@@ -660,3 +679,170 @@ def test_checking_without_a_path_is_a_usage_error(
     code, _, err = run(capsys, "--check")
 
     assert code == 2 and "--check" in err
+
+
+# --- 8. pruning a lane that died (measured 14 Dec: 1 h 2 min after the watchdog) -----------
+#
+# `make lanes --check evidence/recovery/MAP.md` printed "claimed by recovery since 12:13" for a
+# lane the watchdog had killed, because `owner()` records the nearest non-wrapper ancestor and
+# every subagent of one session records the *same* harness pid. The pid was alive; the lane was
+# not. So a claim now needs witnesses before it is pruned, and every prune prints its age.
+
+
+def dead_lane(root: Path, lane: str = "recovery", minutes_ago: float = 62, pid: int = 9_999_999) -> Path:
+    return write_claim(root, lane, (X,), minutes_ago=minutes_ago, pid=pid)
+
+
+def test_prune_prints_the_briefs_62_minute_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The measured case, reproduced: a dead lane, 62 minutes, both witnesses named."""
+    root = repo(tmp_path, monkeypatch)
+    dead_lane(root)
+
+    code, out, _ = run(capsys, "--prune")
+
+    assert code == 0
+    assert "pruned recovery: 62 min, no process, no commit" in out, out
+    assert "pruned 1 stale claim(s)" in out
+    assert not (ledger(root) / "recovery.json").exists()
+
+
+def test_a_dry_run_prints_would_prune_and_removes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    dead_lane(root)
+
+    code, out, _ = run(capsys, "--prune", "--dry-run")
+
+    assert code == 0
+    assert "would prune recovery: 62 min, no process, no commit" in out, out
+    assert "pruned " not in out.replace("would prune ", "")
+    assert "dry run: nothing removed" in out
+    assert (ledger(root) / "recovery.json").exists(), "a dry run is a promise, not a deletion"
+
+
+def test_a_shared_pid_alone_is_not_a_death_and_the_budget_decides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every subagent of one session records the same harness pid, so it proves nothing.
+
+    Sixteen claims shared pid 89513 on 14 Dec, and `alive(89513)` was true hours after those lanes
+    died. A lane in its first hour therefore keeps its claim: silence must last the whole budget.
+    """
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "recovery", (X,), minutes_ago=62, pid=os.getpid())
+    write_claim(root, "capacity", (Y,), minutes_ago=62, pid=os.getpid())
+
+    default_code, default_out, _ = run(capsys, "--prune", "--dry-run")
+    lower_code, lower_out, _ = run(capsys, "--prune", "--window", "60", "--dry-run")
+
+    assert default_code == 0 and "would prune" not in default_out, (
+        "a lane quiet for 62 of its 90 minutes is still inside the budget"
+    )
+    assert "younger than the 90 min budget" in default_out, default_out
+    assert lower_code == 0
+    assert "would prune recovery: 62 min, no process of its own, no commit" in lower_out, lower_out
+
+
+def test_an_expired_clock_is_enough_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    dead_lane(root, minutes_ago=lanes.DEFAULT_TTL_MIN + 10)
+
+    code, out, _ = run(capsys, "--prune")
+
+    assert code == 0 and "pruned recovery: 100 min, age over the 90 min TTL" in out, out
+
+
+def test_prune_keeps_a_lane_that_committed_inside_the_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    dead_lane(root)
+    (root / X).write_text("work\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "the lane was writing, not dead")
+
+    code, out, _ = run(capsys, "--prune")
+
+    assert code == 0 and "would prune" not in out and "pruned recovery" not in out
+    assert "commit" in out, "the lane stayed because a commit proves it was working"
+    assert (ledger(root) / "recovery.json").exists()
+
+
+def test_prune_never_removes_the_lane_that_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    dead_lane(root, lane="mine")
+    dead_lane(root, lane="theirs")
+
+    code, out, _ = run(capsys, "--prune", "--lane", "mine")
+
+    assert code == 0
+    assert "pruned theirs" in out and "pruned mine" not in out
+    assert (ledger(root) / "mine.json").exists()
+    assert not (ledger(root) / "theirs.json").exists()
+
+
+# --- 9. a directory and a glob claim what they name (three briefs were unfollowable) --------
+
+
+def test_a_directory_claim_expands_to_its_files_and_prints_the_claim_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    (root / "backend" / "tests" / "test_one.py").write_text("")
+    (root / "backend" / "tests" / "test_two.py").write_text("")
+
+    code, out, err = run(capsys, "--claim", "backend/tests", "--lane", "lane-a")
+
+    assert code == 0, err
+    assert 'CLAIM="backend/tests/test_one.py backend/tests/test_two.py"' in out, out
+    recorded = json.loads((ledger(root) / "lane-a.json").read_text())
+    assert recorded["paths"] == ["backend/tests/test_one.py", "backend/tests/test_two.py"]
+
+
+def test_a_glob_claim_expands_and_prints_what_matched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    (root / "backend" / "tests" / "test_three.py").write_text("")
+
+    code, out, err = run(capsys, "--claim", "backend/tests/*.py", "--lane", "lane-a")
+
+    assert code == 0, err
+    assert 'CLAIM="backend/tests/test_three.py"' in out, out
+    assert json.loads((ledger(root) / "lane-a.json").read_text())["paths"] == [
+        "backend/tests/test_three.py"
+    ]
+
+
+def test_a_glob_that_matches_nothing_is_refused_with_the_pattern(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+
+    code, _, err = run(capsys, "--claim", "backend/*.nope", "--lane", "lane-a")
+
+    assert code == 2 and "matches no file" in err
+    assert not ledger(root).exists()
+
+
+def test_a_directory_over_the_cap_names_the_five_to_keep_and_the_overflow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    for index in range(7):
+        (root / "backend" / "tests" / f"test_{index}.py").write_text("")
+
+    code, _, err = run(capsys, "--claim", "backend/tests", "--lane", "lane-a")
+
+    assert code == 2
+    assert "2 over" in err, err
+    assert "keep these 5:" in err
+    assert "over the limit: backend/tests/test_5.py backend/tests/test_6.py" in err
+    assert not ledger(root).exists(), "a refused claim writes nothing"

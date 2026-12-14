@@ -74,8 +74,14 @@ MAX_PATHS = 5
 DOC_SUFFIX = ".md"
 #: A live claim this close to its TTL is still holding, and about to hold nothing.
 EXPIRY_WARN_MIN = 10.0
+#: How long a claim may be quiet before silence counts as death. It is the *safe* direction of the
+#: error: a lane reading 80 branches for 45 minutes commits nothing (measured 14 Dec), so silence
+#: alone never prunes, and a lane that dies at 62 minutes keeps its claim until the budget ends.
+DEFAULT_WINDOW_MIN = 90.0
 
 LEDGER_NAME = "tea-lanes"
+#: Directories no claim ever covers: a claim is a promise about files a lane will edit.
+NOT_SOURCE = frozenset({".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".cache"})
 #: A claim is a promise about files. These make it a promise about a tree instead.
 PATTERN_CHARS = "*?["
 LANE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -222,6 +228,72 @@ def claimable(raw: str) -> str:
     if full.is_dir():
         raise Refusal(f"{text} is a directory; a claim covers files, name the file")
     return relative.as_posix()
+
+
+def source_files(found: list[Path]) -> list[Path]:
+    """The files under `found` a claim may hold: real files, in no build or VCS directory."""
+    root = ROOT.resolve()
+    kept: list[Path] = []
+    for one in sorted(found):
+        if not one.is_file():
+            continue
+        try:
+            parts = one.resolve().relative_to(root).parts
+        except ValueError:  # pragma: no cover - outside the checkout, refused later
+            continue
+        if not NOT_SOURCE.intersection(parts):
+            kept.append(one)
+    return kept
+
+
+def expand(raw: str) -> tuple[str, list[str]]:
+    """A directory or a glob as the files it names, and the text that produced them.
+
+    Three briefs said `CLAIM=evidence/recovery/` and `CLAIM="…/*.py"` and the tool refused every
+    one, so the briefs were unfollowable as written. A claim is still a promise about *files* —
+    the expansion happens here, once, is printed with the exact `CLAIM=` line it used, and the
+    ledger stores the files, never the tree. Widening the *rule* instead would have made a claim
+    territorial; expanding the *spelling* keeps the promise exactly as narrow.
+    """
+    text = raw.strip()
+    if not text:
+        raise Refusal("an empty path is not a file")
+    trail = ROOT / text if not Path(text).is_absolute() else Path(text)
+    tree = text.endswith("/") or any(character in text for character in PATTERN_CHARS)
+    if not tree and not trail.is_dir():
+        return "", [claimable(text)]
+    if any(character in text for character in PATTERN_CHARS):
+        matched = [Path(one) for one in ROOT.glob(text)]
+        found = source_files(matched)
+        if not found:
+            raise Refusal(f"{text} matches no file in this checkout; check the pattern")
+    else:
+        base = Path(text)
+        base = base if base.is_absolute() else ROOT / base
+        if not base.is_dir():
+            raise Refusal(f"{text} is a directory; it holds no file, so there is nothing to claim")
+        found = source_files(list(base.rglob("*")))
+        if not found:
+            raise Refusal(f"{text} holds no file a claim could cover")
+    return text, [one.resolve().relative_to(ROOT.resolve()).as_posix() for one in found]
+
+
+def over_cap(kept: int, given: list[str]) -> str:
+    """The one message that fixes a too-wide claim: what to keep, what is over, and the line.
+
+    The same shape `friction-fixes` prints, because a lane that has hit one ceiling should not
+    have to learn a second vocabulary for the second one.
+    """
+    over = given[MAX_PATHS:]
+    return (
+        f"a claim covers at most {MAX_PATHS} paths of code, and {len(given)} were given "
+        f"({len(over)} over)\n"
+        f"        keep these {MAX_PATHS}: {' '.join(given[:MAX_PATHS])}\n"
+        f"        over the limit: {' '.join(over)}\n"
+        "        drop the extras, or split the job: claim the ones above in this lane and give "
+        "the rest a lane of their own — two claims, two owners, no shared file\n"
+        f"        (a `{DOC_SUFFIX}` is documentation: recorded with the rest without consuming a slot)"
+    )
 
 
 def code_paths(paths: list[str]) -> list[str]:
@@ -382,15 +454,20 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     if not LANE_NAME.match(lane):
         return fail(f"lane name {lane!r} must be letters, digits, dot, dash or underscore")
     try:
-        paths = [claimable(raw) for raw in raws]
+        paths: list[str] = []
+        widened: list[str] = []
+        for raw in raws:
+            note, found = expand(raw)
+            if note:
+                print(f"expanded {note} -> {len(found)} file(s)")
+                widened.append(note)
+            for one in found:
+                if one not in paths:
+                    paths.append(one)
     except Refusal as refusal:
         return fail(str(refusal))
     if len(code_paths(paths)) > MAX_PATHS:
-        return fail(
-            f"a claim covers at most {MAX_PATHS} paths of code, and {len(code_paths(paths))} "
-            "code paths were given: name the files you will change, and split a wide job into "
-            "lanes — a `.md` is documentation, recorded with the rest without consuming a slot"
-        )
+        return fail(over_cap(len(paths), paths))
     requested = list(paths)
     directory, branch = ledger_and_branch()
     if directory is None:
@@ -452,6 +529,9 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         f"since {clock(started)} at {sha[:8] or 'an unknown commit'}, "
         f"expires {expiry(started, ttl)} ({ttl:g} min TTL): {' '.join(paths)}"
     )
+    if widened:
+        # The exact line this claim became, so a lane can re-make it from the transcript alone.
+        print(f"claim: make lanes CLAIM=\"{' '.join(paths)}\" LANE={lane}")
     print("release with: make lanes ARGS='--release --lane <this lane>'")
     warning = expiring(record, ttl)
     if warning:
@@ -600,24 +680,117 @@ def release(lane: str | None) -> int:
     return 0
 
 
-def prune(ttl: float) -> int:
+def owner_note(claim_: Claim, claims: list[Claim]) -> str | None:
+    """Why no process is holding this claim — or None when a live, distinct process might be.
+
+    `owner()` records the nearest non-wrapper ancestor, so every subagent of one session records
+    the *same* harness pid (measured 14 Dec: six claims on pid 89513, four on 41754, both alive
+    hours after their lanes died). A pid shared by more than one claim therefore proves nothing
+    about any single lane, and the only process evidence this tool trusts is a pid one claim owns.
+    """
+    if claim_.get("host") != HOST:
+        return "another host, unjudgeable from this one"
+    pid = claim_["pid"]
+    if not alive(pid):
+        return "no process"
+    sharing = sum(1 for other in claims if other.get("host") == HOST and other["pid"] == pid)
+    return "no process of its own" if sharing > 1 else None
+
+
+def recent_commit(claim_: Claim, window: float) -> str | None:
+    """The commit that says a lane was working, or `no commit`; None when it cannot be measured.
+
+    A lane's own work is the commit that touches the paths it claimed, so that is the question
+    asked. `--all` keeps *another* lane's commit to the same file as a reason to keep the claim:
+    one false keep costs a question, one false prune costs the file a lane was writing.
+    """
+    since = (dt.datetime.now() - dt.timedelta(minutes=window)).isoformat(timespec="seconds")
+    paths = list(claim_["paths"])
+    claimed_in = Path(str(claim_.get("cwd") or ROOT))
+    for checkout in (claimed_in, ROOT):
+        if not checkout.is_dir():
+            continue
+        done = proc.run(
+            (
+                "git",
+                "-C",
+                str(checkout),
+                "log",
+                "--all",
+                "--since",
+                since,
+                "--format=%ct",
+                "-1",
+                "--",
+                *paths,
+            )
+        )
+        if done.code != 0:
+            continue
+        newest = done.stdout.strip().splitlines()
+        if not newest:
+            return "no commit"
+        minutes = (dt.datetime.now().timestamp() - int(newest[0])) / 60
+        return f"commit {max(round(minutes), 0)} min ago"
+    return None
+
+
+def prune(ttl: float, window: float, dry_run: bool, lane: str | None) -> int:
+    """Drop claims whose owner is gone — never on silence alone, and never without its age.
+
+    The ledger held `claimed by recovery since 12:13` an hour after a watchdog killed that lane,
+    and `--prune` could not have helped: it asked `alive(pid)`, and the pid was the harness every
+    subagent shares. So a prune now wants witnesses, prints the age of every one it takes, and
+    prints its reasoning for every one it keeps.
+    """
     directory, files = ledger_files()
+    if directory is None:
+        return fail("no ledger: this is not a git checkout, or git cannot answer")
     claims, _ = read_claims(files)
-    stale = [claim_ for claim_ in claims if stale_reason(claim_, ttl)]
-    if not stale or directory is None:
+    doomed: list[tuple[Claim, str]] = []
+    for claim_ in claims:
+        waited = round(minutes_since(claim_["started"]))
+        if lane and claim_["lane"] == lane:
+            print(f"kept {claim_['lane']}: this lane's own claim")
+            continue
+        if waited > ttl:
+            # The clock expired it. No witness can argue with an expiry, and the age is printed.
+            doomed.append((claim_, f"{waited} min, age over the {ttl:g} min TTL"))
+            continue
+        note = owner_note(claim_, claims)
+        if note is None:
+            print(f"kept {claim_['lane']}: a live process (pid {claim_['pid']}) holds it")
+            continue
+        if not note.startswith("no process"):
+            print(f"kept {claim_['lane']}: {note}")
+            continue
+        commit = recent_commit(claim_, window)
+        if commit is None:
+            print(f"kept {claim_['lane']}: a commit could not be measured ({waited} min)")
+            continue
+        if commit != "no commit":
+            print(f"kept {claim_['lane']}: {commit}, so the lane was writing ({waited} min)")
+            continue
+        if note != "no process" and waited < window:
+            # The pid is the shared harness, so it proves nothing about *this* lane: silence has to
+            # last the whole budget before it counts. A lane reading 80 branches for 45 minutes
+            # commits nothing and looks exactly like a dead one.
+            print(f"kept {claim_['lane']}: younger than the {window:g} min budget ({waited} min)")
+            continue
+        doomed.append((claim_, f"{waited} min, {note}, {commit}"))
+    if not doomed:
         print("no stale claims")
         return 0
-    removed = 0
-    for claim_ in stale:
-        try:
-            (directory / claim_["source"]).unlink()
-        except OSError as error:
-            return fail(f"cannot prune {claim_['source']}: {error}")
-        removed += 1
-        print(
-            f"pruned {claim_['lane']}: {len(claim_['paths'])} path(s) ({stale_reason(claim_, ttl)})"
-        )
-    print(f"pruned {removed} stale claim(s)")
+    verb = "would prune" if dry_run else "pruned"
+    for claim_, why in doomed:
+        if not dry_run:
+            source = directory / claim_["source"]
+            try:
+                source.unlink()
+            except OSError as error:
+                return fail(f"cannot prune {claim_['source']}: {error}")
+        print(f"{verb} {claim_['lane']}: {why}")
+    print(f"{verb} {len(doomed)} stale claim(s)" + (" (dry run: nothing removed)" if dry_run else ""))
     return 0
 
 
@@ -647,7 +820,19 @@ def parser() -> argparse.ArgumentParser:
     action.add_argument("--prune", action="store_true", help="remove every stale claim")
     p.add_argument("--lane", help="your lane's name, as in LANE=<name>")
     p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="with --prune: print what would go, and remove nothing",
+    )
+    p.add_argument(
         "--ttl", type=float, default=DEFAULT_TTL_MIN, metavar="MINUTES", help="staleness in minutes"
+    )
+    p.add_argument(
+        "--window",
+        type=float,
+        default=DEFAULT_WINDOW_MIN,
+        metavar="MINUTES",
+        help="how long a claim may be quiet before --prune may call its owner gone",
     )
     return p
 
@@ -666,7 +851,8 @@ def main(argv: list[str]) -> int:
     if args.release is not None:
         return release(args.release or args.lane)
     if args.prune:
-        return prune(ttl)
+        window = args.window if args.window >= 0 else DEFAULT_WINDOW_MIN
+        return prune(ttl, window, args.dry_run, args.lane)
     return listing(ttl)
 
 
