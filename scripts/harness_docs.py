@@ -12,12 +12,14 @@ each a path with a line number or nothing:
    `briefs/CAPACITY.md` is a lane's commission that shares a name with the promoted capacity page,
    and two homes for one rule is the ambiguity this refuses.
 2. **live references repointed** - a tracked file under `docs/`, `AGENTS.md`, `harness/`, `scripts/`
-   or the root `conftest.py` that still names an old path, **long form**
-   (`harness-local/agent-workflow/<name>.md`) or **short form** (`briefs/<name>.md`), is a finding with
-   its line number (`STANDARD.md` sec 5b: a fix, not an exemption). Short form is checked only for
-   the brief family, because a bare `HEAD.md` is a filename a page may quote; `briefs/<name>.md` is a
-   path, and after this sweep it resolves to nothing. Rendered evidence under `harness/report/` is
-   the one carve-out, because its `sources/` lines name the path as it was at the captured `# sha:`.
+   or the root `conftest.py` that still names an old path is a finding with its line number. Both
+   forms count: the long one (`harness-local/agent-workflow/` + the name) and the short one
+   (`briefs/<name>.md`), which is what the standard, the briefs and the `Makefile` actually wrote
+   and which resolved to the private copy until the sweep. Short form is checked only for the
+   brief family: a bare `HEAD.md` is a filename a page may quote, and `briefs/CAPACITY.md` is a
+   lane's commission, not a second home. The fix is a repoint, not an exemption
+   (`STANDARD.md` sec 5b). Rendered evidence under `harness/report/` is the one carve-out, because
+   its `sources/` lines name the path as it was at the captured `# sha:`.
 3. **the read cut** - the standard's only mechanical length (owner ruling 14 Dec: no byte cap). A
    page read whole stays under 8 KB; a longer one opens with a five-line `**TL;DR:**` before its
    first section, so a reader who stops there knows where to jump. No page fails for being long,
@@ -25,8 +27,9 @@ each a path with a line number or nothing:
 
 Exit: 0 every check ran and found nothing; 1 findings; 2 not a checkout, so nothing was measured.
 
-A fresh clone and CI have no `harness-local/` (`.gitignore:12`): check 1 has nothing to read. That is
-named on the summary line - `0 old paths readable, no harness-local/` - not passed silently, because
+A fresh clone and CI have no `harness-local/` (`.gitignore:12`): check 1 has nothing to read.
+That is named on the summary line - `0 old paths readable, no harness-local/` - not passed
+silently, because a green that measured nothing is the failure this repository keeps paying for.
 a green that measured nothing is the failure this repository keeps paying for.
 """
 

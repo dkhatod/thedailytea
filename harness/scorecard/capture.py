@@ -26,8 +26,8 @@ sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    STUDIES,
     STANDARD,
+    STUDIES,
     WORKFLOW,
     Ran,
     Runner,
