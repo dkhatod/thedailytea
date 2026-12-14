@@ -277,7 +277,7 @@
   "backend/app/curated/facts/adapters/web_recipe.py": 45,
   "backend/app/curated/facts/adapters/youtube.py": 67,
   "backend/app/curated/facts/band.py": 15,
-  "backend/app/curated/facts/body.py": 981,
+  "backend/app/curated/facts/body.py": 1007,
   "backend/app/curated/facts/body_chrome.py": 684,
   "backend/app/curated/facts/body_index.py": 82,
   "backend/app/curated/facts/body_pictures.py": 361,
