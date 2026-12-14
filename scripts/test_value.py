@@ -71,6 +71,7 @@ from value_signals import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ROOT,
     SCRIPTS,
     TESTS,
+    CodeOwners,
     Missing,
     census_owners,
     collect,
@@ -137,7 +138,10 @@ class Report:
         free = [row for row in self.rows if row.points == 0 and row.klass != "unmeasured"]
         ranked = sorted(
             (row for row in free if row.seconds is not None),
-            key=lambda row: (-row.seconds, row.nodeid),
+            key=lambda row: (
+                -row.seconds,  # pyrefly: ignore[unsupported-operation] - the filter above drops None
+                row.nodeid,
+            ),
         )
         unranked = sorted((row for row in free if row.seconds is None), key=lambda row: row.nodeid)
         return Candidates(ranked=ranked, unranked=unranked)
@@ -180,7 +184,7 @@ def kill_sets(
     return shared, {nodeid: sorted(keys) for nodeid, keys in owned.items()}, judged
 
 
-def _owner_codes(owners: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
+def _owner_codes(owners: CodeOwners) -> dict[str, list[str]]:
     by_owner: dict[str, list[str]] = {}
     for code, (owner_list, _kind) in owners.items():
         for owner in owner_list:
@@ -189,7 +193,7 @@ def _owner_codes(owners: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
 
 
 def _codes_for(
-    nodeid: str, by_owner: dict[str, list[str]], owners: dict[str, tuple[tuple[str, ...], str]]
+    nodeid: str, by_owner: dict[str, list[str]], owners: CodeOwners
 ) -> tuple[tuple[str, ...], str]:
     """The codes this *test* asserts, and which granularity found them.
 
@@ -229,7 +233,7 @@ def build_rows(
     documents: Sequence[dict[str, Any]],
     measured: set[str],
     corpus_catches: dict[str, tuple[str, ...]],
-    owners: dict[str, tuple[str, str]],
+    owners: CodeOwners,
     declared: dict[str, str],
     seconds: dict[str, float],
     flake: dict[str, str],

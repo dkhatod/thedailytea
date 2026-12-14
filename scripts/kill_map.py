@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:  # the probe imports this module; this module must not import the probe
     import argparse
 
-    from mutation_probe import Report
+    from mutation_probe import Report  # pyrefly: ignore[missing-import] - a sibling script
 
 TOOL = "mutation_probe"
 SUFFIX = ".json"

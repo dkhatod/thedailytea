@@ -150,12 +150,12 @@ def test_nightly_drills_job_runs_full_drills_against_postgres() -> None:
     assert "image: postgres:17" in section
     assert "pg_isready -U dailytea" in section
     assert "TEST_DATABASE_URL" in section
-    # run_drills.py derives REPO from __file__; a machine-bound checkout
-    # path in the job (or the script) means the drills only run on one
-    # laptop. Pinned absent on both sides.
-    assert "/Users/dkat/Documents/cs/tea-pgstack" not in section
+    # A machine-bound checkout path means the drills only run on one laptop; pinned absent on
+    # both sides, and generically: no `/Users/...` or `/home/...` path, so no spelling slips by.
+    home_path = re.compile(r"/(?:Users|home)/[A-Za-z0-9_.-]+/")
+    assert not home_path.search(section), home_path.search(section)
     drills_script = (ROOT / "scripts" / "run_drills.py").read_text()
-    assert "/Users/dkat/Documents/cs/tea-pgstack" not in drills_script
+    assert not home_path.search(drills_script), home_path.search(drills_script)
 
 
 def test_nightly_actions_are_pinned_to_full_shas() -> None:

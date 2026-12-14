@@ -47,6 +47,11 @@ DECLARED = re.compile(
 )
 LITERAL = "[\"']{code}[\"']"
 
+#: Refusal code -> the test nodeids (or the one file) that assert it, and which granularity found
+#: them: `("nodeid" | "file")`. One name because three annotations spelled this `tuple[str, str]`
+#: while the code has always passed a tuple of owners -- the declaration, not the behaviour.
+type CodeOwners = dict[str, tuple[tuple[str, ...], str]]
+
 
 class Missing(Exception):
     """A signal that is absent. Never a zero: the report refuses rather than flatters."""
@@ -157,8 +162,8 @@ def _tree_key(root: Path, tests: Sequence[Path]) -> str:
     return f"{len(parts)}:{hash(tuple(parts)) & 0xFFFFFFFF:08x}"
 
 
-def census_owners(app: Path, tests: Sequence[Path], cache: Path) -> dict[str, tuple[str, str]]:
-    """code -> (owner, "nodeid" | "file"): what a reader is shown, and what asserts it.
+def census_owners(app: Path, tests: Sequence[Path], cache: Path) -> CodeOwners:
+    """code -> (owners, "nodeid" | "file"): what a reader is shown, and what asserts it.
 
     The rule for *what counts as asserted* is `backend/tests/test_reason_coverage.py`'s, reused
     by import: this module never grows a second opinion on which literals are witnesses. What is
@@ -185,7 +190,7 @@ def census_owners(app: Path, tests: Sequence[Path], cache: Path) -> dict[str, tu
     sys.modules["tdt_reason_census"] = census
     spec.loader.exec_module(census)
     product = set(census.universe(app))
-    owners: dict[str, tuple[tuple[str, ...], str]] = {}
+    owners: CodeOwners = {}
     for base in tests:
         for path in sorted(base.rglob("test_*.py")):
             if path.resolve() == CENSUS.resolve():

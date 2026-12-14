@@ -99,7 +99,7 @@ def lake(tmp: Path, rows) -> Path:
 
 def measured(
     tmp: Path, documents, *, collected, caught=None, rows=(), memory=(), tests=None
-) -> object:
+) -> tv.Report:
     """`measure()` over fixtures only: no repo file is read unless a test asks for it."""
     maps = [write(tmp, f"map{index}.json", doc) for index, doc in enumerate(documents)]
     return tv.measure(

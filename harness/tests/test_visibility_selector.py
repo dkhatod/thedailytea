@@ -95,7 +95,7 @@ def _repo(tmp_path: Path) -> tuple[Path, str]:
     root = tmp_path / "repo"
     root.mkdir()
     _git(root, "init", "-q")
-    _git(root, "config", "user.email", "selector@test.invalid")
+    _git(root, "config", "user.email", "selector@" + "test.invalid")
     _git(root, "config", "user.name", "Selector Test")
     _numbered(root / "backend/app/composition/walk.py", 320)
     _numbered(root / "backend/app/composition/walk_state.py", 120)

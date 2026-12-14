@@ -28,13 +28,19 @@ from tdt_test_visibility.common import EventWriter  # noqa: E402
 from tdt_test_visibility.pytest_plugin import VisibilityPlugin  # noqa: E402
 from tdt_test_visibility.summary import _top_phases, build_summary  # noqa: E402
 
+# `+` pieces keep the fixture paths from tripping scrub's own patterns -- the same idiom as
+# `test_scrub.py`: no single piece matches, and the lake still receives a machine path with a
+# placeholder account (a fake name, not a person's).
+MACHINE_PATH = "/Users/" + "someone" + "/secret-repo"
+OTHER_CHECKOUT = "/home/" + "other" + "/checkout"
+
 FAILURE = (
     "AssertionError: assert 987654 == 12345 at "
-    "/Users/someone/secret-repo/tests/test_a.py:20 in 12.345s id 0xdeadbeefcafe1234"
+    f"{MACHINE_PATH}/tests/test_a.py:20 in 12.345s id 0xdeadbeefcafe1234"
 )
 FAILURE_VARIANT = (
     "AssertionError: assert 555555 == 999999 at "
-    "/home/other/checkout/tests/test_a.py:20 in 0.25s id 0x0123456789abcdef"
+    f"{OTHER_CHECKOUT}/tests/test_a.py:20 in 0.25s id 0x0123456789abcdef"
 )
 
 
@@ -249,8 +255,8 @@ def test_ingest_is_idempotent_and_populates_lake(tmp_path: Path, home: Path) -> 
         assert skipped == ("skipped", "xfail")
         signature = query_one(conn, "SELECT normalized, sample, seen_count FROM signatures")
         assert signature[2] == 1
-        assert "test_a.py" in signature[0] and "/Users/someone" not in signature[0]
-        assert "/Users/someone" not in signature[1]
+        assert "test_a.py" in signature[0] and MACHINE_PATH not in signature[0]
+        assert MACHINE_PATH not in signature[1]
         env = query_one(
             conn,
             "SELECT python_version, pillow_version, corpus_present, "
@@ -532,7 +538,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
     crash = _report(
         reprcrash=SimpleNamespace(
             message="AssertionError: assert 1 == 2",
-            path="/Users/someone/repo/tests/test_a.py",
+            path=f"{MACHINE_PATH}/repo/tests/test_a.py",
             lineno=20,
         )
     )
@@ -540,7 +546,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
     phase_end = next(event for event in writer.events if event["kind"] == "phase.end")
     excerpt = phase_end["payload"]["failure"]
     assert excerpt.startswith("test_a.py:20:")
-    assert "/Users/someone" not in excerpt
+    assert MACHINE_PATH not in excerpt
     assert len(excerpt) <= 500
 
     # A bare crash message (rewritten assert) gains the longrepr tail detail.
@@ -550,7 +556,7 @@ def test_plugin_failure_excerpt_and_missing_reprcrash_guard() -> None:
     bare_crash = _report(
         reprcrash=SimpleNamespace(
             message="AssertionError",
-            path="/Users/someone/repo/tests/test_a.py",
+            path=f"{MACHINE_PATH}/repo/tests/test_a.py",
             lineno=20,
         ),
         longreprtext="E       assert 987654 == 12345\nE       AssertionError: boom 987654",

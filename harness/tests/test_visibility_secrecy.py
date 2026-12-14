@@ -54,6 +54,7 @@ BOUND = 120
 # `+` concatenation keeps the fixture strings from tripping harness scrub's
 # own patterns (same idiom as test_scrub.py).
 ABS_HOME_PATH = "/Users/" + "unitprobe" + "/Documents/cs/tea/backend/tests/test_secret_body.py"
+OTHER_HOME_PATH = "/home/" + "other" + "/checkout/tests/test_secret_body.py"
 HOME_USER = "unit" + "probe"
 TOKEN = "ghp_" + "Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk0Lz9Xq"
 
@@ -378,7 +379,7 @@ def test_normalize_deterministic_for_volatile_variants() -> None:
     )
     variant_b = (
         "AssertionError:   assert 555555 == 999999 at "
-        "/home/other/checkout/tests/test_secret_body.py:20 in 0.25s "
+        f"{OTHER_HOME_PATH}:20 in 0.25s "
         "id 0x0123456789abcdef uuid 123e4567-e89b-12d3-a456-426614174999"
     )
     sig_a, norm_a = normalize_failure(variant_a)

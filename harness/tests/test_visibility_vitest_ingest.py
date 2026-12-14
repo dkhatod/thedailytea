@@ -26,16 +26,18 @@ from tdt_test_visibility.vitest import name_fingerprint, unit_key, vitest_versio
 FILE = "frontend/src/example.test.ts"
 RUN_ID = "20260101T110000-bbbb0002"
 STARTED = "2026-01-01T11:00:00.000000Z"
-# Fake GitHub-token-shaped value: must never reach the lake.
-LEAKED_VALUE = "ghp_ABCDEFGHIJKLMNOP1234"
+# `+` pieces keep the fixture path and the token out of scrub's own patterns (the
+# `test_scrub.py` idiom): no single piece matches, while the ingestor still receives a token-shaped
+# value and a machine path. Both must never reach the lake.
+SECRET_REPO = "/Users/" + "someone" + "/secret-repo"
+LEAKED_VALUE = "ghp_" + "ABCDEFGHIJKLMNOP" + "1234"
 FAILURE_FIRST_LINE = (
-    f"AssertionError: token {LEAKED_VALUE} leaked at "
-    f"/Users/someone/secret-repo/{FILE}:42 value=" + "y" * 200
+    f"AssertionError: token {LEAKED_VALUE} leaked at {SECRET_REPO}/{FILE}:42 value=" + "y" * 200
 )
 FAILURE_MESSAGE = (
     FAILURE_FIRST_LINE
-    + f"\n    at Object.<anonymous> (/Users/someone/secret-repo/{FILE}:42:11)"
-    + "\n    at runCase (/Users/someone/secret-repo/node_modules/vitest/dist/run.js:10:5)"
+    + f"\n    at Object.<anonymous> ({SECRET_REPO}/{FILE}:42:11)"
+    + f"\n    at runCase ({SECRET_REPO}/node_modules/vitest/dist/run.js:10:5)"
 )
 # (title, line, column, summary status, json status, duration_ms)
 CASES = (
@@ -247,7 +249,7 @@ def test_vitest_ingest_populates_lake_and_is_idempotent(
             assert len(text) <= 120
             assert LEAKED_VALUE not in text
             assert "<redacted>" in text
-            assert "/Users/someone" not in text
+            assert SECRET_REPO not in text
             assert "y" * 150 not in text
         assert sample.startswith("example.test.ts:42: AssertionError: token <redacted>")
         assert len(sample) == 120  # long body truncated at the lake bound
@@ -364,9 +366,7 @@ def test_fingerprint_covers_native_vitest_json_and_late_arrival_reopens(
 # attempt arrays join summary units by (file, name fingerprint). Absence or
 # malformation must never change the rows ingest writes without it.
 # ---------------------------------------------------------------------------
-SKIP_NOTE = (
-    f"needs seeded DB at /Users/someone/secret-repo/{FILE} token {LEAKED_VALUE} " + "x" * 200
-)
+SKIP_NOTE = f"needs seeded DB at {SECRET_REPO}/{FILE} token {LEAKED_VALUE} " + "x" * 200
 
 
 def _write_observer(run_dir: Path, entries: Any) -> None:
@@ -438,7 +438,7 @@ def test_vitest_observer_join_sets_skip_reason_and_attempt_counts(
         assert note is not None and len(note) <= 120
         assert note == lake_ingest._scrub_sample(SKIP_NOTE)
         assert LEAKED_VALUE not in note
-        assert "/Users/someone" not in note
+        assert SECRET_REPO not in note
         assert "x" * 150 not in note
     finally:
         conn.close()

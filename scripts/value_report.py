@@ -13,7 +13,7 @@ import json
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # the judging module imports *this* one, never the reverse
-    from test_value import Report
+    from test_value import Report  # pyrefly: ignore[missing-import] - a sibling script
 
 #: Value in tenths, so a ranking never argues about float dust. A shipped defect is worth two
 #: unique kills (it happened); a refusal code six tenths (a sentence, not a behaviour); a
