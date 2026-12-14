@@ -138,6 +138,24 @@ def git(*args: str, cwd: Path = ROOT) -> tuple[int, str]:
     return (got.code if got.code is not None else 1), got.text
 
 
+def target_absent(target: str) -> str:
+    """Nothing, or why not: the proof that `make <target>` has no recipe on this tree (LAW-QUEUE 38).
+
+    Read from `git show HEAD:Makefile`, not from the working file: the working Makefile is the same
+    in this checkout, but the claim being made is about a *commit*, and a lane that measured inside
+    a worktree once reported a target absent that had been in the base for hours.
+    """
+    code, text = git("show", "HEAD:Makefile")
+    if code != 0:
+        return ""  # could not read the Makefile at all; let the command itself be the witness
+    if re.search(rf"^{re.escape(target)}:", text, re.M):
+        return ""
+    return (
+        f"no `{target}:` recipe in Makefile at HEAD - "
+        f"proved: `git show HEAD:Makefile | grep -c '^{target}:'` → 0"
+    )
+
+
 # --- one step ---------------------------------------------------------------------------------
 @dataclass
 class Step:
@@ -155,6 +173,10 @@ class Step:
     # because a red row means "this instrument says something is wrong" and a 2 means "this
     # instrument could not look" -- the difference the whole page exists to keep.
     unmeasured_codes: tuple[int, ...] = (2,)
+    # The recipe this step invokes, when it is one: checked for presence before the command runs so
+    # an absent target reads `NOT MEASURED (proved absent)` instead of a make traceback. LAW-QUEUE
+    # 38: "not present" is a claim like any other, and the proof is `git show <ref>:Makefile`.
+    target: str = ""
 
     def shown(self) -> str:
         return " ".join(shlex.quote(a) for a in self.argv) if self.argv else "(in-process)"
@@ -211,6 +233,7 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             # Not a hard stop: a tree-shape defect is a finding to carry, and `selftest` is the ruler
             # whose red is the one that stops the night.
             timeout=60,
+            target="quick",
         ),
         Step(
             key="selftest",
@@ -281,6 +304,7 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             argv=["make", "flakes"],
             legend="0 measured · 1 a flake is open",
             timeout=60,
+            target="flakes",
         ),
         Step(
             key="page",
@@ -639,6 +663,11 @@ def loop(
             queue = landing_queue(budget=45)
             measures.append(queue)
             continue
+        if step.target:
+            absent = target_absent(step.target)
+            if absent:
+                measures.append(Measure(step.key, UNMEASURED, 0.0, absent, {}))
+                continue
         ran = run(step.argv or [], timeout=step.timeout)
         status, detail = status_of(step, ran)
         facts: dict[str, object] = {}

@@ -259,18 +259,28 @@ def test_a_source_that_cannot_be_measured_is_not_a_failure(
 def test_a_missing_target_is_measured_not_guessed(
     monkeypatch: pytest.MonkeyPatch, page_dir: Path
 ) -> None:
-    """`make flakes` does not exist on this tree: a row with a reason, not a silent zero and not a red.
+    """`make flakes` does not exist on this tree: a row with a proven reason, never a guess.
 
-    Exit 2 is every one of these targets' own legend for "I could not vouch for myself". Mapping it
-    to red would teach the loop to stop for a fact about the tool; mapping it to ok would be the
-    lie (`NOT MEASURED (no lake)` printed as green). It is its own verdict.
+    The absence is proved from `git show HEAD:Makefile` before the command runs (LAW-QUEUE 38:
+    "not present" is a claim like any other). That replaces a make traceback with a claim the
+    reader can re-run, and it keeps the row NOT MEASURED: absence is a fact about the tool, not a
+    red that should teach the loop to stop.
     """
-    fake = full(("make flakes", ops.Ran(code=2, seconds=0.0, err="No rule to make target 'flakes'.")))
+    fake = full(("make flakes", ops.Ran(code=2, seconds=0.0)))
     monkeypatch.setattr(ops, "run", fake)
+    monkeypatch.setattr(
+        ops, "git", lambda *a, **_k: (0, "flakes:\n" if "flakes" not in a[-1] else "")
+    )
+    monkeypatch.setattr(
+        ops,
+        "target_absent",
+        lambda t: f"no `{t}:` recipe in Makefile at HEAD - proved: 0",
+    )
     ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
     text = (page_dir / "2026-12-14.md").read_text()
     assert "`flakes` NOT MEASURED" in text, "no target = could not look, never a red"
-    assert "No rule to make target" in text
+    assert "no `flakes:` recipe" in text, "the absence is proved, not a make traceback"
+    assert not fake.ran("make flakes"), "an absent recipe is not invoked to find out"
 
 
 def test_check_exits_one_only_when_the_page_cannot_be_produced(
@@ -356,3 +366,16 @@ def test_json_is_the_same_run_with_all_the_rows(
     assert data["head"] == "6de507b4a"
     assert [s["key"] for s in data["steps"]][:3] == ["quick", "selftest", "land"]
     assert data["budget"] == ops.BUDGET_S
+
+
+def test_target_absence_is_proved_against_head_not_the_working_tree() -> None:
+    """LAW-QUEUE 38: `git show HEAD:Makefile`, because the claim is about a commit.
+
+    `selftest` has a recipe here and `flakes` does not; the proof must separate them without
+    running either, and a lane that measured inside a worktree once called a target absent that
+    had been in the base for hours.
+    """
+    assert ops.target_absent("selftest") == "", "a recipe that exists is not called absent"
+    reason = ops.target_absent("flakes")
+    assert "no `flakes:` recipe" in reason
+    assert "git show HEAD:Makefile" in reason, "the claim carries the command that made it"
