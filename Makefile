@@ -325,7 +325,7 @@ docs-drift: docs-openapi
 # verdicts and belongs in the same job.
 .PHONY: sabotage
 sabotage:
-	uv run python scripts/sabotage.py
+	uv run python scripts/sabotage.py $(ARGS)
 
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded
