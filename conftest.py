@@ -20,6 +20,9 @@ from typing import Any
 
 import pytest
 
+#: This checkout, from this file: `scripts/` is a package, and importing it needs the root.
+ROOT = Path(__file__).resolve().parent
+
 IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 #: Per-test guard: an xdist worker pays one ~60 s corpus read plus a heavy compose;
 #: faulthandler dumps its stack at 60 s. `slow` is the explicit allowance.
@@ -258,3 +261,65 @@ def pytest_runtest_call(item: pytest.Item) -> None:
     reason = unasserted_reason_in(path, name)
     if reason is not None:
         pytest.fail(reason, pytrace=False)
+
+
+# --- a flaky test gets a deadline, not an exemption ---------------------------
+
+#: Entries this run skipped, and entries this run let through because their date had passed.
+#: Kept only to print the one line at the end: a skip is visible in `-rs`, but an expiry that
+#: silently enforced itself would read as "the test got fixed".
+_HELD: list[Any] = []
+_EXPIRED: list[Any] = []
+
+
+def _quarantine() -> Any:
+    """`scripts/quarantine.py`, the ledger's one reader: the policy is there, not in this hook."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts import quarantine  # after ROOT is on sys.path
+
+    return quarantine
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Skip a quarantined test while its entry holds, and never one day after it.
+
+    `harness/quarantine.toml` (`TDT_QUARANTINE` names another) is the ledger: nodeid, a reason and
+    the date the exemption stops. A held entry becomes a *skip with that reason*, never a silent
+    deselection, so `-rs` says what happened and where the entry lives. An entry past its date is
+    not an exemption: the test runs here, and the session line says it did.
+
+    A ledger that cannot be read refuses the run instead of being ignored. Ignoring it would
+    un-quarantine everything quietly, which is the one failure direction that hides a flake.
+    """
+    quarantine = _quarantine()
+    try:
+        ledger = quarantine.read()
+    except quarantine.Refusal as refusal:
+        raise pytest.exit(f"quarantine: {refusal}", returncode=2) from None
+    if not ledger.entries:
+        return
+    today = quarantine.dt.date.today()
+    for item in items:
+        entry = ledger.for_node(item.nodeid)
+        if entry is None:
+            continue
+        if entry.held(today):
+            _HELD.append(entry)
+            item.add_marker(pytest.mark.skip(reason=ledger.reason(entry)))
+        else:
+            _EXPIRED.append(entry)
+
+
+def pytest_terminal_summary(terminalreporter: Any) -> None:
+    """One line: what the ledger did here. A quarantine nobody sees is an exemption."""
+    if not (_HELD or _EXPIRED):
+        return
+    if _EXPIRED:
+        shown = ", ".join(f"{one.nodeid} (expired {one.expires})" for one in _EXPIRED[:3])
+        expired = f"{len(_EXPIRED)} expired and ran for real: {shown}"
+    else:
+        expired = "none expired"
+    terminalreporter.write_line(
+        f"quarantine: {len(_HELD)} held and skipped by its ledger date, {expired}"
+    )

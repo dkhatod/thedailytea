@@ -227,6 +227,27 @@ FLAKE_ARGS = $(if $(strip $(DBT)),--db-template $(DBT)) $(if $(strip $(SERVER)),
 flake-test:
 	uv run python scripts/flake_hunt.py --runs $(RUNS) $(FLAKE_ARGS)
 
+# --- Quarantine: a flaky test gets a deadline, not an exemption -------------------------------
+# `flake-test` names the flake and files a fix brief; nothing stopped it failing runs meanwhile,
+# and an inbox of fix briefs is where things go to die. So the flake is written down in
+# harness/quarantine.toml -- nodeid, one sentence of why, the date it expires, the run that first
+# showed it -- and the suite skips it until then. The day after that date the entry is not an
+# exemption: the test runs and a failure is a real failure, with no daemon to enforce it.
+# `make verdict` prints the count. The writer refuses no reason, no nodeid, a nodeid no test
+# matches, and DAYS past its maximum (scripts/quarantine.py states it): an entry that says nothing
+# or never lapses is territory, not a reminder.
+NODEID ?=
+WHY ?=
+DAYS ?=
+# The run that first showed it (a `make flake-test` work dir, a CI run id). Optional: the entry
+# records today and HEAD when it is absent, so a lane never has to invent one.
+RUN ?=
+# One physical line, for the reason FLAKE_ARGS is one: a newline inside a recipe variable ends it.
+QUARANTINE_ARGS = $(if $(strip $(NODEID)),--nodeid "$(strip $(NODEID))",) $(if $(strip $(WHY)),--why "$(strip $(WHY))",) $(if $(strip $(DAYS)),--days "$(strip $(DAYS))",) $(if $(strip $(RUN)),--run "$(strip $(RUN))",) $(ARGS)
+.PHONY: flake-quarantine
+flake-quarantine:
+	uv run python scripts/quarantine.py $(QUARANTINE_ARGS)
+
 # --- Env-stripped lane ---
 # The matte class: code that reads the developer's environment (MATTE_MODEL_DIR,
 # MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) passes on one machine and

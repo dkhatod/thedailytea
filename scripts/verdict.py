@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime as dt
 import json
 import os
 import sys
@@ -33,6 +34,7 @@ from pathlib import Path
 
 import check_sizes  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
+import quarantine  # pyrefly: ignore[missing-import] - a sibling script
 import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
 from harness.core import proc  # pyrefly: ignore[missing-import] - the one proc primitive
 from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling script
@@ -130,6 +132,31 @@ def memory_rows(sha: str) -> tuple[Found, ...]:
     )
 
 
+def quarantine_row(today: dt.date | None = None) -> Found | None:
+    """The tests this tree holds in quarantine, as one line: an exemption nobody sees is territory.
+
+    The count is the ledger's size and how much of it has expired, and the expired ones are
+    named because they are the ones now failing runs for real -- each name is a fix brief that
+    wrote itself. `scripts/quarantine.py` owns what an entry means; this only has to say it.
+    """
+    try:
+        ledger = quarantine.read()
+    except quarantine.Refusal as refusal:
+        return Found(
+            "quarantine ledger cannot be read, so no exemption is accounted for",
+            "make flake-quarantine ARGS=--list",
+            str(refusal),
+        )
+    if not ledger.entries:
+        return None
+    when = today or dt.date.today()
+    expired = ledger.expired(when)
+    named = ", ".join(f"{one.nodeid} (expired {one.expires})" for one in expired[:3])
+    if len(expired) > 3:
+        named += f", +{len(expired) - 3} more"
+    return Found(ledger.count(when), "make flake-quarantine ARGS=--list", named)
+
+
 def open_lake() -> object:
     """The visibility lake, read-only: the same path and schema the observer writes."""
     sys.path.append(str(repo_root() / "harness" / "bin"))
@@ -188,6 +215,10 @@ def gather(base: str, *, slow: bool, timeout: float) -> Basis:
         sizes=sizes_command,
     )
     debt = list(sized.debt)
+    if (quarantined := quarantine_row()) is not None:
+        # First, not last: `render` caps a section at 12 and appends "and N more", so an exemption
+        # written at the end of a long debt list is an exemption nobody sees.
+        debt.insert(0, quarantined)
     drift = tree_drift(check_sizes.changed_files("HEAD"))
     if drift:
         debt.append(drift)

@@ -208,6 +208,8 @@ $OBS report file-budget                        # total_ms by file, latest run
 $OBS report run-health                         # untrustworthy runs only; 0 rows = healthy. $OBS run-health adds last-verdict-per-stage
 ```
 
+A query never skips a test. Holding one is a committed decision with a deadline: `make flake-quarantine NODEID="<path>::<name>" WHY="one sentence" DAYS=14` writes `harness/quarantine.toml`, the suite skips it until that date with the ledger and the date in the reason, and `make verdict` prints the count (`docs/development-setup.md`, command table).
+
 `order-dependent` limits: needs alone runs in the lake to answer at all (its empty note says so); polluters are co-failing tests in the same runs — the schema has no per-run sequence, and ambient env-diff attribution is folded in, not invented. Treat both reports as leads to reproduce.
 
 ## 2b. One block that answers "should I merge this change?" (`make verdict`)
