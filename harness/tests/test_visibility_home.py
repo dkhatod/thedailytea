@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
-from tdt_test_visibility import home  # noqa: E402
+from tdt_test_visibility import home
 
 
 def linked_worktree(tmp_path: Path) -> tuple[Path, Path]:

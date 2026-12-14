@@ -16,6 +16,7 @@ versioned state, `rm` to undo. Pure filesystem: no subprocess, no git binary.
 
 from __future__ import annotations
 
+import contextlib
 import os
 from pathlib import Path
 
@@ -85,10 +86,9 @@ def _remember(checkout: Path) -> None:
     shared = shared_git_dir(checkout)
     if shared is None or (shared / POINTER).exists():
         return
-    try:
+    # A read-only .git is not an error: the fallbacks still resolve.
+    with contextlib.suppress(OSError):
         (shared / POINTER).write_text(str(checkout) + "\n", encoding="utf-8")
-    except OSError:  # a read-only .git is not an error: the fallbacks still resolve
-        pass
 
 
 def shared_checkout(root: Path | None = None) -> Path:

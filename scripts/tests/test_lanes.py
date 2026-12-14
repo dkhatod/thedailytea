@@ -500,9 +500,6 @@ def test_the_ttl_is_a_choice_not_a_constant(
 # --- 6. release never guesses -----------------------------------------------
 
 
-
-
-
 def test_a_second_claim_warns_with_the_holder_and_its_age(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -640,7 +637,7 @@ def test_a_worktree_says_which_checkout_it_is_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`git coworktree add` leaves a copy of `harness-local/`, so which one is not obvious."""
-    root = repo(tmp_path, monkeypatch)
+    repo(tmp_path, monkeypatch)
     clone = tmp_path / "clone"
     (clone / ".git" / "worktrees" / "lane").mkdir(parents=True)
     linked = tmp_path / "wt-linked"

@@ -66,6 +66,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import unclaimed  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
+
 # The cap, the refusal and the words it uses live in `claim_message`: one decision, one file.
 from claim_message import (  # noqa: E402  # pyrefly: ignore[missing-import]
     MAX_PATHS,
@@ -227,9 +228,7 @@ def claimable(raw: str) -> str:
     except ValueError:
         raise Refusal(f"{text}: outside this checkout; a claim is about this tree") from None
     if full.is_dir():
-        raise expansion(
-            f"{text} is a directory; a claim covers files, name the file", full, ROOT
-        )
+        raise expansion(f"{text} is a directory; a claim covers files, name the file", full, ROOT)
     return relative.as_posix()
 
 
@@ -416,7 +415,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         merged = list(mine["paths"]) + [path for path in paths if path not in mine["paths"]]
         added = [path for path in paths if path not in mine["paths"]]
         if len(code_paths(merged)) > MAX_PATHS:
-            return fail(refuse_over_limit(added, mine["paths"]))
+            return fail(refuse_over_limit(added, tuple(mine["paths"])))
         paths = merged
         started = mine["started"]
     # A first claim records the commit HEAD is at and the checkout it was made in; a widen keeps
@@ -524,7 +523,7 @@ def shared_dirs() -> list[str]:
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:
-        import evidence  # a sibling script: scripts/ is on this path for the ledger
+        import evidence  # pyrefly: ignore[missing-import] - a sibling script
 
         checkout = evidence.shared_checkout(ROOT)
     except Exception as error:  # a wrong line must never hide the ledger

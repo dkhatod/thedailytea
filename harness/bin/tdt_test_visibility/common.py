@@ -39,9 +39,10 @@ def digest_file(path: Path) -> str:
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
+
 # Where the shared lake and evidence dir are is `home`'s fact; re-exported so every caller of
 # `run_root` keeps one name and one place to read it.
-from .home import run_root  # noqa: E402,F401  # pyrefly: ignore[missing-import]
+from .home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:

@@ -17,7 +17,6 @@ Two refusals cost two of four lanes a second query tonight, so each one now carr
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 #: Code paths one claim may hold. Documentation is recorded without consuming a slot.
@@ -71,7 +70,8 @@ def expansion(message: str, directory: Path, root: Path) -> Refusal:
     quoted = " ".join(head)
     if len(found) <= MAX_PATHS:
         return Refusal(
-            f'{message}\n        it holds {len(found)} file(s); this is the claim it would accept:\n'
+            f"{message}\n        it holds {len(found)} file(s); this is the claim it "
+            "would accept:\n"
             f'          make lanes CLAIM="{quoted}" LANE=<your lane>'
         )
     return Refusal(
@@ -82,7 +82,7 @@ def expansion(message: str, directory: Path, root: Path) -> Refusal:
     )
 
 
-def refuse_over_limit(given: list[str], held: list[str] = ()) -> str:
+def refuse_over_limit(given: list[str], held: tuple[str, ...] = ()) -> str:
     """The over-limit message: how many, which to drop, and how to split the job.
 
     `7 code paths were given` made a lane recount its own command line and guess. The paths
@@ -94,7 +94,8 @@ def refuse_over_limit(given: list[str], held: list[str] = ()) -> str:
     if held:
         head = (
             f"this lane already claims {len(code_paths(list(held)))} code path(s); adding "
-            f"{len(code)} would pass the {MAX_PATHS} one claim may hold ({len(drops)} over)"
+            f"{len(code)} would pass the {MAX_PATHS} paths of code one claim may hold "
+            f"({len(drops)} over)"
         )
     else:
         head = (
