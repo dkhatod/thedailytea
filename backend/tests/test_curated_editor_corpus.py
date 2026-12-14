@@ -11,7 +11,9 @@ The scorer reads the owner's answer key when it is exported
 
 from __future__ import annotations
 
+import functools
 import json
+import time
 from collections import Counter
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -241,8 +243,25 @@ def day_of(document: Mapping[str, object], name: str) -> date:
     return date.fromisoformat(str(name).split("-", 1)[1][:10]) if "-" in str(name) else date.today()
 
 
-def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
-    """Each captured real day, as facts the editor reads."""
+@functools.cache
+def corpus_days() -> tuple[tuple[str, date, list[ItemFacts]], ...]:
+    """Each captured real day, as facts the editor reads. Built once per process.
+
+    Building the 14 captured days (4,908 items of real article body) is **50 s**
+    and **~1.0 GB** of peak RSS, measured 13 Dec 2026. This file has eight call
+    sites and `test_curated_desk_corpus.py` a ninth, of which seven pay today
+    (the other two are behind the answer-key skip) — seven payments for one
+    answer that cannot change under a test: `CORPUS` is resolved at import, the
+    files are read-only, and every reader iterates. Caching therefore removes
+    six sevenths of the cost without changing a single assertion; a test that
+    could change the corpus mid-process would have to patch `CORPUS` and clear
+    this cache, and none does.
+
+    The return is a tuple so a caller cannot append to a list every other test
+    in the process is reading (a defect the shared object would otherwise make
+    possible). The day's own item list is shared; nothing here mutates it —
+    `cut` and `edit` read a pool and return a plan.
+    """
     days: list[tuple[str, date, list[ItemFacts]]] = []
     for path in sorted(CORPUS.glob("*.json")):
         document = json.loads(path.read_text())
@@ -268,7 +287,7 @@ def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
                 )
             )
         days.append((document["name"], day_of(document, document["name"]), facts))
-    return days
+    return tuple(days)
 
 
 def cut_or_refuse(name: str, when: date, pool: list[ItemFacts]) -> tuple[EditorialPlan | None, str]:
@@ -489,3 +508,28 @@ def test_the_selector_agrees_with_the_owners_answer_key(
         rows.append(score_day(plan, lead=entry.get("lead"), features=entry.get("features", [])))
     print("\n" + "\n".join(row.line() for row in rows) + "\n")
     assert rows
+
+
+# --- The cost of reading the corpus (economics, 13 Dec 2026) ------------------
+
+
+@requires_corpus
+def test_the_private_corpus_is_read_once_per_process() -> None:
+    """A second read is the first answer, not another 50 s of body cleaning.
+
+    Measured 2026-12-13: building the 14 captured days (4,908 items) is **50 s**
+    and **~1.0 GB** of peak RSS, and eight call sites in this file plus one in
+    `test_curated_desk_corpus.py` read it — seven of them pay today, for one
+    answer that cannot change under a test. The fix is the cache on
+    `corpus_days`; this is what fails if someone deletes it or adds an uncached
+    reader beside it. One second is the bound: a reused read is a dict lookup,
+    and a rebuild is fifty times longer, so machine noise cannot fall between.
+    """
+    corpus_days()  # pay the build once, whichever test has not already
+    started = time.perf_counter()
+    corpus_days()
+    elapsed = time.perf_counter() - started
+    assert elapsed < 1.0, (
+        f"a second corpus_days() took {elapsed:.1f}s: the captured days were rebuilt,"
+        " not reused (one build is ~50 s and ~1.0 GB)"
+    )
