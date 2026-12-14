@@ -1555,7 +1555,7 @@
   "scripts/edition_reel/tests/test_marquee_days.py": 68,
   "scripts/edition_reel/tests/test_page_png.py": 143,
   "scripts/edition_reel/tests/test_page_shots.py": 199,
-  "scripts/edition_reel/tests/test_pages.py": 164,
+  "scripts/edition_reel/tests/test_pages.py": 165,
   "scripts/edition_reel/tests/test_plan_diff.py": 134,
   "scripts/edition_reel/tests/test_release_checks.py": 168,
   "scripts/edition_reel/tests/test_routes_fired.py": 138,

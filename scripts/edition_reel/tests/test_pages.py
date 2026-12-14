@@ -148,7 +148,8 @@ def test_the_slack_totals_are_the_sheet_s_own_numbers() -> None:
 # --- the real material, when this worktree has it -----------------------------------------
 
 
-REEL = Path("/Users/dkat/Documents/cs/tea-pgstack/harness-local/evidence/edition-reel/latest")
+ROOT = EDITION_REEL.parents[1]  # repo root, never a home path: `make verify-docs` runs scrub
+REEL = ROOT / "harness-local" / "evidence" / "edition-reel" / "latest"
 
 
 @pytest.mark.skipif(not (REEL / "day-2026-12-01-a4.json").exists(), reason="the reel is not here")
