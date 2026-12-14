@@ -7,9 +7,10 @@
 
 ## Next command
 
-Build a per-subject map (branch + SHA + path) via `git log --all --oneline -1 -- <path>`,
-then time each instrument with `/usr/bin/time -p` and cross-check its numbers with an
-independent command (raw file, not the instrument's output).
+The review is written and measured: `evidence/reviews/INSTRUMENTS.md` (8 verdicts, 3
+NOT PRESENT, one lie pasted end to end, seconds per command, top-3 fixes ranked by blast
+radius). Next: `make lanes ARGS='--release --lane instrument-review'`, and hand the report
+to the director. **No instrument was fixed** — that is the lane's rule.
 
 ## The finding that reshaped the task (premise correction)
 
@@ -28,5 +29,14 @@ carries it**, and every verdict names that SHA. `reds` was not landed as a branc
 
 ## Last thing that worked
 
-`git coworktree add /tmp/wt-review -b lane/instrument-review` at `27c2b20dc`, exit 0.
-`git check-ignore evidence/...` → not ignored, so the review file commits normally.
+`uv run python -m harness.scorecard --md` reproduced the `null` crash (`AttributeError`,
+exit 1) and the empty-list refusal (exit 2, "lists no study") from a **copy** in this
+worktree, `/tmp/studies.bak` restoring the fixture; no other lane's tree was touched.
+`uv run python scripts/harness_docs.py` reproduced the finding-then-green-summary defect,
+19.1 s, exit 1.
+
+## What a successor inherits
+
+- Every verdict is pinned to a branch SHA; re-run after a rebase by re-reading the SHA.
+- The three absent subjects are absent on all 20+ branches, so they are not "missing from
+  my checkout" — a successor can skip re-searching them.
