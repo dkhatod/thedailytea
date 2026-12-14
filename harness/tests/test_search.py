@@ -192,9 +192,10 @@ def test_a_walk_that_hits_its_bound_refuses_instead_of_reporting_zero(
     assert "bound" in excinfo.value.detail
 
 
-def test_no_tool_and_no_paths_refuses(tmp_path: Path) -> None:
-    with pytest.raises(search.Unreadable):
-        search.locate(TOKEN, [tmp_path / "missing"], root=tmp_path)
+def test_absent_search_paths_are_a_measured_zero(tmp_path: Path) -> None:
+    """Nothing to look in is a complete look: an empty search set is not an unreadable one."""
+    answer = search.locate(TOKEN, [tmp_path / "missing"], root=tmp_path)
+    assert answer.path is None and answer.measured
 
 
 def test_the_chain_is_tried_in_the_order_that_lies_least() -> None:

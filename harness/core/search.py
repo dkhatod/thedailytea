@@ -232,7 +232,10 @@ def locate(
     """
     usable = [path for path in paths if path.exists()]
     if not usable:
-        raise Unreadable(f"none of {len(paths)} path(s) exist, so there is nothing to search")
+        # An empty search set is a *complete* search of nothing: every place an invoker could live
+        # is absent, so "nobody invokes this" is measured rather than refused. The refusal below is
+        # for a tree that exists and could not be read, which is the case that produces a false zero.
+        return Answer(None, tool or preferred())
     order = CHAIN
     if tool == "python":
         order = (_python,)
