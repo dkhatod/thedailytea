@@ -215,11 +215,13 @@ ENTRIES: tuple[Entry, ...] = (
         target="docs/extension-seams.md",
         find="## 2. Reserved now (all cheap)\n",
         replace="",
-        gate="uv run python scripts/check_doc_headings.py",
+        gate="make verify-static-changed",
         expect="heading removed with no replacement",
         note="tonight's incident, in one line: a stale whole-file copy took two sections "
         "out of harness/README.md (46 lines) and no check noticed. Deleting one heading "
-        "line from a doc that survives must be red. The target is a 103-line doc no lane "
+        "line from a doc that survives must be red. The gate is the whole target, because the "
+        "only change here is a doc: that is the branch where the python linters exit early, and "
+        "`exit 0` there once masked this red (14 Dec). The target is a 103-line doc no lane "
         "edits, unchanged against origin/main, so the mutation touches nobody's tree.",
     ),
     # --- visibility selectors (harness/bin/tdt_test_visibility/selector.py) ---

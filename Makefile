@@ -151,7 +151,8 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: no python changed — the linters are skipped, not passed"; \
-		uv run python scripts/check_doc_headings.py && echo "verify-static-changed: green"; \
+		uv run python scripts/check_doc_headings.py || exit $$?; \
+		echo "verify-static-changed: green"; \
 		exit 0; \
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
