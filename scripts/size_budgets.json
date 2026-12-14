@@ -1604,7 +1604,7 @@
   "scripts/tests/test_check_sizes.py": 376,
   "scripts/tests/test_compose_overlay.py": 70,
   "scripts/tests/test_concepts.py": 512,
-  "scripts/tests/test_explain.py": 549,
+  "scripts/tests/test_explain.py": 560,
   "scripts/tests/test_explain_targets.py": 217,
   "scripts/tests/test_flake_hunt.py": 259,
   "scripts/tests/test_measure_printed.py": 253,
