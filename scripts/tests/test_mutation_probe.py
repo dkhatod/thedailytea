@@ -481,3 +481,22 @@ def test_a_score_of_zero_is_not_a_pass() -> None:
 
     report.outcomes.append(probe.Outcome(mutation=mutation, verdict="killed", detail="t"))
     assert probe._summary(report, Path("m.py")) == 0
+
+
+def test_the_baseline_accepts_the_real_selector_shape() -> None:
+    """`select` answers (files, source), and taking the tuple raised TypeError mid-run.
+
+    The first version passed a lambda of plain filenames, so the test shape was kinder than the
+    real call. This one uses the real one.
+    """
+    mutation = probe.mutations("x = 1\n")[0]
+    seen: list[list[str]] = []
+
+    def run(files: list[str]) -> tuple[int, str]:
+        seen.append(list(files))
+        return 0, "1 passed"
+
+    assert probe.baseline(
+        Path("m.py"), [mutation], lambda one: (("tests/test_a.py",), "lake"), run
+    ) == ""
+    assert seen == [["tests/test_a.py"]]

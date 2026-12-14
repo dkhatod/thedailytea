@@ -439,7 +439,10 @@ def _describe(one: Outcome) -> str:
 
 def baseline(module: Path, chosen: list[Mutation], select: Any, run: Any) -> str:
     """Run the tests the mutants will use, unmutated. Non-empty means the score cannot be trusted."""
-    files = sorted({one for mutation in chosen for one in select(mutation)})
+    # `select` is `select_files`, which answers (files, where-the-answer-came-from); taking the
+    # whole tuple put a str beside tuples in the set and raised TypeError mid-run (found by the
+    # core lane, and by my own smoke test, 13 Dec).
+    files = sorted({name for mutation in chosen for name in select(mutation)[0]})
     if not files:
         return ""
     code, output = run(files)
