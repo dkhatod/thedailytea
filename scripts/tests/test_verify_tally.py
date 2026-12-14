@@ -14,7 +14,6 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(SCRIPTS.parent))
 
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -326,8 +325,7 @@ def _repo(tmp_path: Path) -> Path:
         ("add", "."),
         ("commit", "-qm", "first"),
     ):
-        done = proc_run((git, *command), cwd=repo)
-        assert done.code == 0, done.output
+        assert proc_run((git, *command), cwd=repo).code == 0
     return repo
 
 

@@ -132,7 +132,7 @@ def test_a_parametrised_red_is_matched_by_its_function_name(tmp_path: Path) -> N
                 ' name="test_the_page_has_rows[arm-1]"\n'
                 '              file="scripts/tests/test_report.py" time="0.10">\n'
                 '      <failure message="arm 1 is red">x</failure>\n'
-                '    </testcase>',
+                "    </testcase>",
             ),
         )
     )
@@ -290,8 +290,9 @@ def test_a_report_it_cannot_read_is_exit_2_not_a_green_tree(tmp_path: Path) -> N
     """A run whose report says nothing is a measurement that did not happen: never `0 reds`."""
     ledger = a_ledger(tmp_path, a_row())
 
-    verdict = reds.main([], reds.Job(ledger=ledger, report=Path("/nonexistent/junit.xml"),
-                                     today=TODAY, dirty=False))
+    verdict = reds.main(
+        [], reds.Job(ledger=ledger, report=Path("/nonexistent/junit.xml"), today=TODAY, dirty=False)
+    )
 
     assert verdict == 2
 

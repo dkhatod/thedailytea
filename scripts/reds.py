@@ -262,8 +262,7 @@ def _history(
         live = [
             row
             for row, opened in dated
-            if opened <= end
-            and (not row.get("closed") or (_date(row["closed"]) or end) > end)
+            if opened <= end and (not row.get("closed") or (_date(row["closed"]) or end) > end)
         ]
         open_ids = {str(row.get("id")) for row in (*verdict.open, *verdict.expired)}
         accepted_ids = {str(row.get("id")) for row in verdict.accepted}

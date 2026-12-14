@@ -31,15 +31,22 @@ exited 0, and `defect-replay` exits 0 while it prints a GREEN row - a defect the
 have caught. Those two are the reason the rule is written down instead of assumed: a target that
 looks like a gate and never fails on a bad number is the most expensive kind of invisible.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
 
 import explain_census  # pyrefly: ignore[missing-import]
-from explain_census import (  # pyrefly: ignore[missing-import]
+
+# Re-exported on purpose: `explain.py` renders `explain_targets.ALIAS`, `NON_GATE` and
+# `makefile_targets`, and every consumer's call site stays where it was when this file split.
+from explain_census import (  # noqa: F401  # pyrefly: ignore[missing-import]
+    ALIAS,
+    NON_GATE,
     Alias,
     Census,
     NonGate,
+    makefile_targets,
 )
 
 

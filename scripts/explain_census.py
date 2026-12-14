@@ -157,5 +157,3 @@ def tree_census(
         aliases=aliases,
         non_gates=non_gates,
     )
-
-
