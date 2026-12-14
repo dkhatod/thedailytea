@@ -3,7 +3,7 @@
 Five things here could each look right and be useless:
 1. **A row with no confidence** — it would score as 0 or be skipped, and an unscored prediction is a
    sentence. `test_a_claim_with_no_confidence_is_a_defect`.
-2. **An edited outcome** — if `--judge` rewrote the prediction line, a reader could not tell what was
+   an edited outcome — if `--judge` rewrote the prediction line, a reader could not tell what was
    predicted before the result was known. Byte-compared here, not trusted.
 3. **A retro-fitted claim** — written after its implementing commit is a story. Both directions are
    proven: red without `backfilled`, green with it, and the backfilled row is *quarantined* from the
@@ -63,7 +63,9 @@ def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
 # --- 1. confidence is required ----------------------------------------------------------------
 
 
-def test_a_claim_with_no_confidence_is_a_defect(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_claim_with_no_confidence_is_a_defect(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A prediction without a number cannot be scored; a default of 0.5 would invent one."""
     path = write(tmp_path / "c.jsonl", row("no-conf", predicted={"effect": "it happens"}))
     code, out = run(capsys, "--file", str(path), "--check")
@@ -73,7 +75,9 @@ def test_a_claim_with_no_confidence_is_a_defect(tmp_path: Path, capsys: pytest.C
     assert run(capsys, "--file", str(path), "--check")[0] == claims.EXIT_OK
 
 
-def test_a_confidence_outside_0_to_1_is_a_defect(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_confidence_outside_0_to_1_is_a_defect(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = write(tmp_path / "c.jsonl", row("wild", predicted={"effect": "x", "confidence": 1.4}))
     assert run(capsys, "--file", str(path), "--check")[0] == claims.EXIT_RED
 
@@ -81,11 +85,15 @@ def test_a_confidence_outside_0_to_1_is_a_defect(tmp_path: Path, capsys: pytest.
 # --- 2. the outcome is appended, never edited -------------------------------------------------
 
 
-def test_judge_appends_and_leaves_the_prediction_byte_identical(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_judge_appends_and_leaves_the_prediction_byte_identical(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The whole point: what was predicted is still readable after the result is known."""
     path = write(tmp_path / "c.jsonl", row("c1"))
     before = path.read_text(encoding="utf-8").splitlines()
-    code, out = run(capsys, "--file", str(path), "--judge", "c1=held", "--evidence", "evidence/x.json")
+    code, out = run(
+        capsys, "--file", str(path), "--judge", "c1=held", "--evidence", "evidence/x.json"
+    )
     after = path.read_text(encoding="utf-8").splitlines()
     assert code == claims.EXIT_OK and "appended outcome held" in out
     assert after[: len(before)] == before, "the prediction row was rewritten"
@@ -95,17 +103,27 @@ def test_judge_appends_and_leaves_the_prediction_byte_identical(tmp_path: Path, 
     assert outcome["evidence"] == "evidence/x.json" and outcome["judged"].endswith("Z")
 
 
-def test_judge_refuses_an_outcome_with_no_evidence_pointer(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_judge_refuses_an_outcome_with_no_evidence_pointer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """An outcome with no evidence pointer is the story the register exists to prevent."""
     path = write(tmp_path / "c.jsonl", row("c1"))
     assert run(capsys, "--file", str(path), "--judge", "c1=held")[0] == claims.EXIT_USAGE
     assert len(path.read_text(encoding="utf-8").splitlines()) == 1
 
 
-def test_judge_refuses_an_unknown_id_and_a_bad_verdict(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_judge_refuses_an_unknown_id_and_a_bad_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = write(tmp_path / "c.jsonl", row("c1"))
-    assert run(capsys, "--file", str(path), "--judge", "nope=held", "--evidence", "e")[0] == claims.EXIT_USAGE
-    assert run(capsys, "--file", str(path), "--judge", "c1=maybe", "--evidence", "e")[0] == claims.EXIT_USAGE
+    assert (
+        run(capsys, "--file", str(path), "--judge", "nope=held", "--evidence", "e")[0]
+        == claims.EXIT_USAGE
+    )
+    assert (
+        run(capsys, "--file", str(path), "--judge", "c1=maybe", "--evidence", "e")[0]
+        == claims.EXIT_USAGE
+    )
 
 
 # --- 3. the retro-fit guard -------------------------------------------------------------------
@@ -124,9 +142,15 @@ def commit(path: Path, text: str, when: str) -> None:
         "GIT_COMMITTER_DATE": when,
         "PATH": "/usr/bin:/bin:/usr/local/bin",
     }
-    root = path.parents[len(path.parents) - 1 - next(i for i, p in enumerate(reversed(path.parents)) if (p / ".git").exists())]
+    root = path.parents[
+        len(path.parents)
+        - 1
+        - next(i for i, p in enumerate(reversed(path.parents)) if (p / ".git").exists())
+    ]
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, env=env, capture_output=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-qm", "impl"], check=True, env=env, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "-qm", "impl"], check=True, env=env, capture_output=True
+    )
 
 
 def test_check_is_red_when_a_claim_was_written_after_the_commit_that_implemented_it(
@@ -143,24 +167,51 @@ def test_check_is_red_when_a_claim_was_written_after_the_commit_that_implemented
     assert code == claims.EXIT_RED
     assert "retro-fit" in out and "thing.py@" in out
     # Declaring it quarantines the row instead of hiding the defect: green, but named.
-    write(path, row("retro", implements=["thing.py"], written="2026-12-14T11:00Z", backfilled=True,
-                    backfilled_because="landed before the register existed"))
+    write(
+        path,
+        row(
+            "retro",
+            implements=["thing.py"],
+            written="2026-12-14T11:00Z",
+            backfilled=True,
+            backfilled_because="landed before the register existed",
+        ),
+    )
     code, out = run(capsys, "--file", str(path), "--check")
     assert code == claims.EXIT_OK and "backfilled" in out
 
 
-def test_a_claim_written_before_its_commit_is_green(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_claim_written_before_its_commit_is_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The guard must not fire on the honest order: written first, implemented second."""
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
     commit(tmp_path / "thing.py", "x = 1\n", "2026-12-14T12:00:00+00:00")
-    path = write(tmp_path / "c.jsonl", row("early", implements=["thing.py"], written="2026-12-14T10:00Z"))
+    path = write(
+        tmp_path / "c.jsonl", row("early", implements=["thing.py"], written="2026-12-14T10:00Z")
+    )
     assert run(capsys, "--file", str(path), "--check")[0] == claims.EXIT_OK
 
 
-def test_an_absent_target_is_guard_inactive_and_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_register_outside_a_checkout_says_the_guard_measured_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Found by planting a register in /tmp: it read /tmp as the repo, then called every row
+    forward."""
+    path = write(tmp_path / "c.jsonl", row("x", implements=["thing.py"]))
+    code, out = run(capsys, "--file", str(path), "--check")
+    assert code == claims.EXIT_OK
+    assert "NOT MEASURED" in out and "no commit could be compared" in out
+
+
+def test_an_absent_target_is_guard_inactive_and_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Absence is not a pass: the row prints as forward, and the guard is named inactive."""
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
-    path = write(tmp_path / "c.jsonl", row("future", implements=["not_yet.py"], written="2026-12-14T10:00Z"))
+    path = write(
+        tmp_path / "c.jsonl", row("future", implements=["not_yet.py"], written="2026-12-14T10:00Z")
+    )
     code, out = run(capsys, "--file", str(path), "--check")
     assert code == claims.EXIT_OK
     assert "forward claim" in out and "guard is inactive" in out
@@ -169,7 +220,9 @@ def test_an_absent_target_is_guard_inactive_and_says_so(tmp_path: Path, capsys: 
 # --- 4. falsifier, expiry, and the broken line ------------------------------------------------
 
 
-def test_check_is_red_on_a_missing_falsifier_then_green(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_is_red_on_a_missing_falsifier_then_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = write(tmp_path / "c.jsonl", row("no-falsifier", falsifier="   "))
     code, out = run(capsys, "--file", str(path), "--check")
     assert code == claims.EXIT_RED and "no-falsifier" in out
@@ -177,18 +230,24 @@ def test_check_is_red_on_a_missing_falsifier_then_green(tmp_path: Path, capsys: 
     assert run(capsys, "--file", str(path), "--check")[0] == claims.EXIT_OK
 
 
-def test_check_is_red_on_a_missing_expiry(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_is_red_on_a_missing_expiry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = write(tmp_path / "c.jsonl", row("no-expiry", expires=None))
     code, out = run(capsys, "--file", str(path), "--check")
     assert code == claims.EXIT_RED and "no-expiry" in out
 
 
-def test_a_line_that_is_not_json_is_reported_not_skipped(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A silently skipped row is the failure mode: the register would lie by counting fewer claims."""
+def test_a_line_that_is_not_json_is_reported_not_skipped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A silently skipped row is the failure mode: the register would count fewer claims."""
     path = tmp_path / "c.jsonl"
-    path.write_text('{"id":"ok","lane":"a","falsifier":"f","expires":"2026-12-21",'
-                    '"written":"2026-12-14T10:00Z","predicted":{"confidence":0.5}}\nnot json\n',
-                    encoding="utf-8")
+    path.write_text(
+        '{"id":"ok","lane":"a","falsifier":"f","expires":"2026-12-21",'
+        '"written":"2026-12-14T10:00Z","predicted":{"confidence":0.5}}\nnot json\n',
+        encoding="utf-8",
+    )
     code, out = run(capsys, "--file", str(path), "--check")
     assert code == claims.EXIT_RED and "not JSON" in out
 
@@ -196,7 +255,9 @@ def test_a_line_that_is_not_json_is_reported_not_skipped(tmp_path: Path, capsys:
 # --- 5. expiry and silence --------------------------------------------------------------------
 
 
-def test_expired_exits_1_on_a_planted_past_expiry(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_expired_exits_1_on_a_planted_past_expiry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = write(tmp_path / "c.jsonl", row("late", expires="2026-12-01"))
     code, out = run(capsys, "--file", str(path), "--expired", "--today", TODAY)
     assert code == claims.EXIT_RED
@@ -205,9 +266,14 @@ def test_expired_exits_1_on_a_planted_past_expiry(tmp_path: Path, capsys: pytest
     assert run(capsys, "--file", str(path), "--expired", "--today", TODAY)[0] == claims.EXIT_OK
 
 
-def test_an_expired_claim_with_no_outcome_scores_as_failed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Silence is not a pass: confidence 0.9 with no judgement must land near Brier 0.81, not vanish."""
-    path = write(tmp_path / "c.jsonl", row("silent", expires="2026-12-01", predicted={"effect": "x", "confidence": 0.9}))
+def test_an_expired_claim_with_no_outcome_scores_as_failed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Silence is not a pass: confidence 0.9 with no judgement must land near Brier 0.81."""
+    path = write(
+        tmp_path / "c.jsonl",
+        row("silent", expires="2026-12-01", predicted={"effect": "x", "confidence": 0.9}),
+    )
     code, out = run(capsys, "--file", str(path), "--score", "--today", TODAY)
     assert code == claims.EXIT_OK
     assert "0.8100" in out and "scored failed" in out
@@ -216,7 +282,9 @@ def test_an_expired_claim_with_no_outcome_scores_as_failed(tmp_path: Path, capsy
 # --- 6. the score -----------------------------------------------------------------------------
 
 
-def test_score_prints_hit_rate_and_brier_per_lane_and_overall(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_score_prints_hit_rate_and_brier_per_lane_and_overall(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Hand-computed: lane-a 0.8 held -> 0.04, 0.6 failed -> 0.36; mean 0.20, hit 50 %."""
     path = write(
         tmp_path / "c.jsonl",
@@ -229,9 +297,9 @@ def test_score_prints_hit_rate_and_brier_per_lane_and_overall(tmp_path: Path, ca
     )
     code, out = run(capsys, "--file", str(path), "--score", "--today", TODAY)
     assert code == claims.EXIT_OK
-    lane_a = [line for line in out.splitlines() if line.strip().startswith("lane-a")][0]
+    lane_a = next(line for line in out.splitlines() if line.strip().startswith("lane-a"))
     assert "50%" in lane_a and "0.2000" in lane_a
-    overall = [line for line in out.splitlines() if "OVERALL" in line][0]
+    overall = next(line for line in out.splitlines() if "OVERALL" in line)
     assert "67%" in overall and "0.1333" in overall  # (0.04+0.36+0.00)/3
     assert "calibration:" in out
 
@@ -248,7 +316,7 @@ def test_a_backfilled_row_is_quarantined_from_the_calibration_sentence(
     code, out = run(capsys, "--file", str(path), "--score", "--today", TODAY)
     assert code == claims.EXIT_OK
     assert "QUARANTINED" in out
-    sentence = [line for line in out.splitlines() if line.startswith("calibration:")][0]
+    sentence = next(line for line in out.splitlines() if line.startswith("calibration:"))
     assert "no calibration evidence" in sentence and "0.95" not in sentence
 
 
@@ -257,13 +325,20 @@ def test_the_last_judgement_wins(tmp_path: Path, capsys: pytest.CaptureFixture[s
     path = write(
         tmp_path / "c.jsonl",
         row("c1"),
-        {"outcome_of": "c1", "verdict": "failed", "evidence": "wrong", "judged": "2026-12-14T12:00Z"},
+        {
+            "outcome_of": "c1",
+            "verdict": "failed",
+            "evidence": "wrong",
+            "judged": "2026-12-14T12:00Z",
+        },
         {"outcome_of": "c1", "verdict": "held", "evidence": "right", "judged": "2026-12-14T13:00Z"},
     )
     code, out = run(capsys, "--file", str(path), "--score", "--today", TODAY)
     assert code == claims.EXIT_OK and "100%" in out
 
 
-def test_a_missing_register_is_a_usage_error_not_a_green(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_missing_register_is_a_usage_error_not_a_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A gate that passes because its input is absent is the vacuum this repository refuses."""
     assert run(capsys, "--file", str(tmp_path / "absent.jsonl"))[0] == claims.EXIT_USAGE

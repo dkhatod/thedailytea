@@ -1,39 +1,41 @@
 #!/usr/bin/env python
 """The register that makes a claim falsifiable, and the score that keeps it honest.
 
-A prediction written after the fact is a story, and a story cannot be wrong. This module owns the one
-place a lane must write its prediction **before** the work lands, so that a later reader can tell a
-lucky lane from a good one. Three mechanisms do that work, and each is only worth its lines because a
-cheaper version of it lies:
+A prediction written after the fact is a story, and a story cannot be wrong. This module owns the
+one place a lane must write its prediction **before** the work lands, so that a later reader can
+tell a lucky lane from a good one. Three mechanisms do that work, and each is worth its lines only
+because a cheaper version of it lies:
 
-1. **`confidence` is required, 0-1.** A prediction without a number cannot be scored, and an unscored
-   prediction is a sentence. A missing or out-of-range confidence is therefore a defect, not a default.
+1. **`confidence` is required, 0-1.** A prediction without a number cannot be scored, and an
+   unscored prediction is a sentence. A missing or out-of-range confidence is therefore a defect,
+   not a default.
 2. **An outcome is a new row.** `--judge` never edits the prediction it judges: it appends
    ``{"outcome_of": id, "verdict": ..., "evidence": ...}``. The file is append-only, so the original
-   line is byte-identical afterwards and a later reader can see what was predicted *before* the result
-   was known. An edited row cannot carry that evidence; an appended one can.
-3. **The retro-fit guard.** ``written`` must not be later than the commit that last touched any of the
-   row's ``implements`` paths. A claim about code that already merged was written after the merge, so
-   its confidence is a story. A row may escape the guard only by declaring ``backfilled: true`` with a
-   reason, and a backfilled row is **quarantined in the score**: counted, printed, and never mixed into
-   the calibration sentence. You cannot retro-fit silently, and you cannot quote the number you gained
-   by doing it.
+   line is byte-identical afterwards and a later reader can see what was predicted *before* the
+   result was known. An edited row cannot carry that evidence; an appended one can.
+3. **The retro-fit guard.** ``written`` must not be later than the commit that last touched any of
+   the row's ``implements`` paths. A claim about code that already merged was written after the
+   merge, so its confidence is a story. A row may escape the guard only by declaring
+   ``backfilled: true`` with a reason, and a backfilled row is **quarantined in the score**:
+   counted, printed, and never mixed into the calibration sentence. You cannot retro-fit silently,
+   and you cannot quote the number you gained by doing it.
 
-What the guard cannot see, said plainly: it compares against the *last* commit that touched the path,
-so a later unrelated commit to the same file makes an older honest claim look retro-fitted. It reports
-the sha and date it compared, so the reader can audit that rather than trust it. It also cannot see a
-claim whose target is absent — that row is *guard-inactive*, and `--check` prints it as ``forward``
-instead of calling an absent target a pass.
+What the guard cannot see, said plainly: it compares against the *last* commit that touched the
+path, so a later unrelated commit to the same file makes an older honest claim look retro-fitted. It
+reports the sha and date it compared, so the reader can audit that rather than trust it. It also
+cannot see a claim whose target is absent -- that row is *guard-inactive*, and `--check` prints it
+as ``forward`` instead of calling an absent target a pass. A register outside a git checkout makes
+the guard measure nothing at all, and it says ``NOT MEASURED`` rather than passing every row.
 
 An expired claim with no judgement scores as **failed**: silence is not a pass, the same rule the
-evidence gate applies to absence. `--expired` exits 1 for the same reason — an expired claim is an
+evidence gate applies to absence. `--expired` exits 1 for the same reason -- an expired claim is an
 unmeasured prediction, and unmeasured is not held.
 
-Exit codes: 0 = green (or a list printed); 1 = red (a defect, an expired claim, or a failed check);
-2 = usage or an unreadable register. The real code is repeated on the last stderr line as
-``claims: exit <n> — <why>``, because a failed `make` recipe reports 2 whatever the command returned.
+Exit codes: 0 = green (or a list printed); 1 = red (a defect or an expired claim); 2 = usage or an
+unreadable register. The real code is repeated on the last stderr line as ``claims: exit <n> --
+<why>``, because a failed `make` recipe reports 2 whatever the command returned.
 
-Standalone: ``uv run python harness/bin/claims.py`` — no Makefile needed.
+Standalone: ``uv run python harness/bin/claims.py`` -- no Makefile needed.
 """
 
 from __future__ import annotations
@@ -118,7 +120,9 @@ def load(path: Path) -> tuple[list[dict], list[dict], list[str]]:
         elif "id" in row:
             predictions.append(row)
         else:
-            broken.append(f"line {number}: neither a prediction (no id) nor an outcome (no outcome_of)")
+            broken.append(
+                f"line {number}: neither a prediction (no id) nor an outcome (no outcome_of)"
+            )
     return predictions, judgements, broken
 
 
@@ -145,6 +149,27 @@ def _verdicts(judgements: list[dict]) -> dict[str, dict]:
 
 
 # --- git: the retro-fit guard --------------------------------------------------------------------
+
+
+def _git_root(near: Path) -> Path | None:
+    """The checkout that owns the register, or None.
+
+    Resolved rather than assumed: a register read with ``--file`` from elsewhere must not
+    silently guard itself against an unrelated repository that happens to hold the same name.
+    When this returns None the guard has measured **nothing**, and `--check` says so instead
+    of calling each row forward.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(near), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = done.stdout.strip()
+    return Path(top) if done.returncode == 0 and top else None
 
 
 def _last_commit(root: Path, relative: str) -> tuple[str, datetime.datetime] | None:
@@ -186,7 +211,9 @@ def _retro_fit(row: dict, root: Path) -> tuple[str, datetime.datetime, datetime.
 # --- the four questions -------------------------------------------------------------------------
 
 
-def _open_rows(predictions: list[dict], judged: dict[str, dict], today: datetime.date) -> list[dict]:
+def _open_rows(
+    predictions: list[dict], judged: dict[str, dict], today: datetime.date
+) -> list[dict]:
     rows = []
     for row in predictions:
         expiry = _parse_day(row.get("expires"))
@@ -209,21 +236,35 @@ def cmd_list(predictions, judged, today) -> int:
         state = "EXPIRED" if expiry is not None and expiry < today else "open"
         conf = _confidence(row)
         shown = "  —" if conf is None else f"{conf:.2f}"
-        print(f"  {str(expiry or '—'):<10} {shown:>5}  {state:<8} {str(row.get('lane', '—')):<16} {row.get('id')}")
+        lane = str(row.get("lane", "—"))
+        print(f"  {expiry or '—'!s:<10} {shown:>5}  {state:<8} {lane:<16} {row.get('id')}")
     return EXIT_OK
 
 
 def cmd_expired(predictions, judged, today) -> int:
-    rows = [item for item in _open_rows(predictions, judged, today) if item["expiry"] and item["expiry"] < today]
+    rows = [
+        item
+        for item in _open_rows(predictions, judged, today)
+        if item["expiry"] and item["expiry"] < today
+    ]
     if not rows:
         print("claims: 0 expired — every open claim is still inside its expiry")
         sys.stderr.write("claims: exit 0 — nothing overdue\n")
         return EXIT_OK
-    print(f"EXPIRED claims ({len(rows)}) — an expired claim is an unmeasured prediction, so this is red")
+    print(
+        f"EXPIRED claims ({len(rows)}) — an expired claim is an unmeasured prediction,"
+        f" so this is red"
+    )
     for item in rows:
         row = item["row"]
-        print(f"  {item['expiry']}  {str(row.get('lane', '—')):<16} {row.get('id')}  — {row.get('falsifier', '')}")
-    print("  record held/failed with: make claims ARGS='--judge <id>=held --evidence <pointer>'", file=sys.stderr)
+        print(
+            f"  {item['expiry']}  {row.get('lane', '—')!s:<16} {row.get('id')}"
+            f"  — {row.get('falsifier', '')}"
+        )
+    print(
+        "  record held/failed with: make claims ARGS='--judge <id>=held --evidence <pointer>'",
+        file=sys.stderr,
+    )
     sys.stderr.write(f"claims: exit 1 — {len(rows)} claim(s) expired without an outcome\n")
     return EXIT_RED
 
@@ -293,16 +334,16 @@ def _calibration(items: list[dict]) -> str:
     gap = (mean_conf - hit) * 100.0
     if abs(gap) <= 10.0:
         return (
-            f"calibration: lanes that predict at {mean_conf:.2f} are right {hit * 100:.0f} % of the time "
-            f"over {n} resolved claim(s) — within 10 points, so their confidences are usable as "
-            f"estimates."
+            f"calibration: lanes that predict at {mean_conf:.2f} are right {hit * 100:.0f} % "
+            f"of the time over {n} resolved claim(s) — within 10 points, so their confidences are "
+            f"usable as estimates."
         )
     direction = "over-confident" if gap > 0 else "under-confident"
     return (
-        f"calibration: lanes that predict at {mean_conf:.2f} are right {hit * 100:.0f} % of the time over "
-        f"{n} resolved claim(s) — {abs(gap):.0f} points {direction}, so a lane at {mean_conf:.1f} "
-        f"confidence with a {hit * 100:.0f} % record is miscalibrated and its estimates should not be "
-        f"trusted in a brief."
+        f"calibration: lanes that predict at {mean_conf:.2f} are right {hit * 100:.0f} % of the "
+        f"time over {n} resolved claim(s) — {abs(gap):.0f} points {direction}, so a lane at "
+        f"{mean_conf:.1f} confidence with a {hit * 100:.0f} % record is miscalibrated and its "
+        f"estimates should not be trusted in a brief."
     )
 
 
@@ -322,11 +363,16 @@ def cmd_score(predictions, judged, today) -> int:
     print(f"  {'lane':<18} {'n':>3} {'hit':>6} {'brier':>7}")
     if not resolved:
         print("  (nothing resolved)")
-    for lane, items in sorted(lanes.items(), key=lambda pair: (-_brier(pair[1])[2], pair[0]))[:MAX_GROUPS]:
+    for lane, items in sorted(lanes.items(), key=lambda pair: (-_brier(pair[1])[2], pair[0]))[
+        :MAX_GROUPS
+    ]:
         n, hit, brier = _brier(items)
         print(f"  {lane:<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}")
     n, hit, brier = _brier(resolved)
-    print(f"  {'OVERALL':<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}  (Brier: 0 = perfect, 0.25 = a coin)")
+    print(
+        f"  {'OVERALL':<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}  "
+        f"(Brier: 0 = perfect, 0.25 = a coin)"
+    )
     n_h, hit_h, brier_h = _brier(honest)
     if backfilled:
         n_b, hit_b, brier_b = _brier(backfilled)
@@ -337,9 +383,9 @@ def cmd_score(predictions, judged, today) -> int:
     print(f"  {'forward-only':<18} {n_h:>3} {hit_h * 100:>5.0f}% {brier_h:>7.4f}")
     if not honest and backfilled:
         print(
-            "calibration: no forward claim has resolved, and the "
-            f"{len(backfilled)} resolved claim(s) were backfilled — so the register has no calibration "
-            "evidence at all. A quarantined number is not a quote."
+            f"calibration: no forward claim has resolved, and the {len(backfilled)} resolved "
+            f"claim(s) were backfilled — so the register has no calibration evidence at all. "
+            f"A quarantined number is not a quote."
         )
     else:
         print(_calibration(honest))
@@ -351,7 +397,7 @@ def cmd_score(predictions, judged, today) -> int:
     return EXIT_OK
 
 
-def _defects(predictions: list[dict], root: Path) -> list[tuple[str, str]]:
+def _defects(predictions: list[dict], root: Path | None) -> list[tuple[str, str]]:
     """Every defect a reader would have to find by hand, as (id, code) with a fixed vocabulary."""
     found: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -370,10 +416,12 @@ def _defects(predictions: list[dict], root: Path) -> list[tuple[str, str]]:
             found.append((ident, "no-expiry (an open claim with no date never has to be measured)"))
         written = _parse_instant(row.get("written"))
         if written is None:
-            found.append((ident, "no-written (cannot tell whether this was written before the work)"))
+            found.append(
+                (ident, "no-written (cannot tell whether this was written before the work)")
+            )
         elif written > _utc_now():
             found.append((ident, "written-in-future"))
-        elif row.get("backfilled") is not True:
+        elif row.get("backfilled") is not True and root is not None:
             retro = _retro_fit(row, root)
             if retro is not None:
                 target, when, committed = retro
@@ -388,24 +436,42 @@ def _defects(predictions: list[dict], root: Path) -> list[tuple[str, str]]:
     return found
 
 
-def cmd_check(predictions, judgements, broken, root: Path) -> int:
+def cmd_check(predictions, judgements, broken, root: Path | None) -> int:
     defects = _defects(predictions, root)
-    forward = [
+    guardable = [
         row
         for row in predictions
         if isinstance(row.get("implements"), list)
         and row["implements"]
-        and all(_last_commit(root, str(target)) is None for target in row["implements"] if isinstance(target, str))
+        and row.get("backfilled") is not True
     ]
+    forward = (
+        [
+            row
+            for row in guardable
+            if all(
+                _last_commit(root, str(t)) is None for t in row["implements"] if isinstance(t, str)
+            )
+        ]
+        if root is not None
+        else []
+    )
     backfilled = [row for row in predictions if row.get("backfilled") is True]
     print(f"claims: check — {len(predictions)} prediction(s), {len(judgements)} outcome row(s)")
+    if root is None and guardable:
+        print(
+            f"  NOT MEASURED: the retro-fit guard is inactive — {len(guardable)} claim(s) "
+            f"name a target, "
+            f"and the register is not inside a git checkout, so no commit could be compared"
+        )
     for line in broken:
         print(f"  ✗ {line}")
     for ident, code in defects:
         print(f"  ✗ {ident}\n      {code}")
     if forward:
         print(
-            f"  · {len(forward)} forward claim(s): target absent, so the retro-fit guard is inactive "
+            f"  · {len(forward)} forward claim(s): target absent, so the retro-fit guard is "
+            f"inactive "
             f"(not a pass) — {', '.join(str(row.get('id')) for row in forward)}"
         )
     if backfilled:
@@ -414,23 +480,36 @@ def cmd_check(predictions, judgements, broken, root: Path) -> int:
             f"{', '.join(str(row.get('id')) for row in backfilled)}"
         )
     if not defects and not broken:
-        print(f"  ✓ every claim carries a confidence, a falsifier and an expiry; none was retro-fitted")
+        print(
+            "  ✓ every claim carries a confidence, a falsifier and an expiry; none was retro-fitted"
+        )
         sys.stderr.write("claims: exit 0 — register sound\n")
         return EXIT_OK
     sys.stderr.write(
-        f"claims: exit 1 — {len(defects) + len(broken)} defect(s) in {len(predictions)} prediction(s)\n"
+        f"claims: exit 1 — {len(defects) + len(broken)} defect(s) in "
+        f"{len(predictions)} prediction(s)\n"
     )
     return EXIT_RED
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="claims", description=__doc__.splitlines()[0])
-    parser.add_argument("--file", type=Path, default=REGISTER, help=f"the register (default {REGISTER.name})")
-    parser.add_argument("--expired", action="store_true", help="the overdue claims; exit 1 when any exists")
+    parser.add_argument(
+        "--file", type=Path, default=REGISTER, help=f"the register (default {REGISTER.name})"
+    )
+    parser.add_argument(
+        "--expired", action="store_true", help="the overdue claims; exit 1 when any exists"
+    )
     parser.add_argument("--judge", metavar="ID=held|failed", help="append an outcome as a new row")
-    parser.add_argument("--evidence", default="", help="the evidence pointer that decided a --judge")
-    parser.add_argument("--score", action="store_true", help="hit rate and Brier score per lane and overall")
-    parser.add_argument("--check", action="store_true", help="fail on a claim that cannot be falsified")
+    parser.add_argument(
+        "--evidence", default="", help="the evidence pointer that decided a --judge"
+    )
+    parser.add_argument(
+        "--score", action="store_true", help="hit rate and Brier score per lane and overall"
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="fail on a claim that cannot be falsified"
+    )
     parser.add_argument("--today", help="score as if today were this day (YYYY-MM-DD); for tests")
     args = parser.parse_args(argv)
 
@@ -448,7 +527,7 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_USAGE
         return cmd_judge(predictions, path, args.judge, args.evidence)
     if args.check:
-        return cmd_check(predictions, judgements, broken, path.parent)
+        return cmd_check(predictions, judgements, broken, _git_root(path.parent))
     if args.score:
         return cmd_score(predictions, judged, today)
     if args.expired:
