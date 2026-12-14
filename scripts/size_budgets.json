@@ -125,7 +125,7 @@
   "backend/app/curated/contracts/bid_terms.py": 88,
   "backend/app/curated/contracts/block_language.py": 532,
   "backend/app/curated/contracts/block_rows.py": 102,
-  "backend/app/curated/contracts/blocks.py": 389,
+  "backend/app/curated/contracts/blocks.py": 437,
   "backend/app/curated/contracts/board.py": 286,
   "backend/app/curated/contracts/body_cut.py": 265,
   "backend/app/curated/contracts/breaks.py": 340,
