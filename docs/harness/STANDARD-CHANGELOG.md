@@ -1,8 +1,9 @@
 # Standard changelog — read the entry dated after you launched
 
-**TL;DR:** 27 entries, newest first. If your brief predates the newest date here, this is the delta and it
-overrides the brief. The rules that changed most recently: write one paragraph of approach before
-code, a second home is a red, and test smart rather than wide.
+**TL;DR:** oldest-first numbering, newest first. If your brief predates the newest entry here, this is the
+delta and it overrides the brief. Newest rules: write one paragraph of approach before code, a second home
+is a red, test smart not wide, and a budget you moved is never rewritten.
+
 
 **Why this file exists:** the standard changed eight times in one night while lanes were running. A lane that follows its
 original brief is following a stale hypothesis; this is the delta, newest first. Read it before your first command if your brief
@@ -106,3 +107,19 @@ predates the date.
 27. **`make facts` is now the cheapest way to check a premise**: 42 rows, `--check` reds by name when a row stops holding, and
     `make fact ID=<id>` is the routed answer the étude priced at 199×. A `count` row that changes when you add a test is the index
     working, not a bug.
+
+28. **`rg` can return a false zero inside a tool sandbox while bash finds four hits.** Check `command -v rg` **where the search
+    runs**, not where you typed it — a lane lost time to exactly this tonight, and `grep -c "unclassified"` counting the line that
+    *says* `0 unclassified` is the same class of false positive.
+29. **A claim's verbs are now printed, and only if the target exists.** `make lanes CLAIM=…` ends with at most three `next` lines
+    chosen by the class of the paths you claimed (`docs/*.md` → `make fact`/`make find`; `scripts/`→`make explain`/`make fact`;
+    `backend/`→`make verdict`/`make cost`). **Silence is legal** (a `README` claim prints none), and a verb on the declared
+    `UNLANDED` list is dropped until it lands — editing `claim_kit.VERBS` is one row, and inventing a target reds by name.
+
+30. **A merge that moves a file over its budget must not write the new number into `size_budgets.json`.** `landing-6` caught it:
+    `pieces.py` was 694 at base, 701 after the tables family, and the branch wrote **701** into the budget *in the same range*, so the
+    gate reported "named debt, not growth" for growth. `plugins/blocks.py` (389 → 361, budget untouched) is the model.
+    **Rule:** `--write` is for a file whose recorded budget is *wrong*, never for a file your change made bigger; a red with a reason
+    beats a green with a fabricated ceiling.
+31. **A background job reading your worktree blocks the next merge.** Do not merge under it — branch a second worktree
+    (`/tmp/wt-<lane>b` off the same head) and continue there; when the job reports, its green is still a green for the tree it read.
