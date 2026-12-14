@@ -345,7 +345,10 @@ GATES: tuple[Gate, ...] = (
         decision="no call of its own: it fills the cache the corpus gates are timed against",
         proves="the shared compose cache holds the real-day bundles, so corpus tests skip it",
         cost="3-6 s once warm; 388 s cold",
-        when="as the first prerequisite of `make verify-fast` and `make verify-tally`",
+        when=(
+            "as an advisory stage of `make verify-fast` (reported, never the reason it is red) "
+            "and as the first prerequisite of `make verify-tally`"
+        ),
         sha="9c5f9203",
         prevents=(
             "a cold real-day reader costs 388 s against the 300 s per-test guard, so "
