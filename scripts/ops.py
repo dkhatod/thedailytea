@@ -163,6 +163,21 @@ def plan(today: str, json_mode: bool) -> list[Step]:
     del check  # --json is a rendering of the same run, never a different run
     return [
         Step(
+            key="reap",
+            title="end the test trees whose lane is gone, before anything measures",
+            argv=["make", "reap", "ARGS=--execute"],
+            legend="0 nothing to reap, or the orphans named were ended · 1 a candidate the "
+            "reaper could not end (survived SIGKILL) · 2 usage",
+            # FIRST, and before the ruler, for the mechanism it exists for: a killed agent
+            # reparents its pytest tree to launchd and the tree keeps running (LAW-QUEUE 60), so
+            # every step below would be measured on a machine already carrying work from lanes that
+            # stopped. `--execute` because this loop is the supervisor; the reaper's own guard is
+            # that a process under a LIVE claim is never touched, and a rule-2 row (a quiet
+            # worktree, the weaker witness) is spared for a person to name.
+            timeout=120,
+            target="reap",
+        ),
+        Step(
             key="quick",
             title="the tree's shape in ten seconds, before the expensive ruler",
             argv=["make", "quick"],

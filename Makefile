@@ -868,6 +868,22 @@ evidence:
 	@test -n "$(strip $(REL))" || { echo 'usage: make evidence REL=<path under evidence/> [ARGS=--touch]'; exit 2; }
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py "$(REL)" $(ARGS)
 
+# --- The orphans a dead lane leaves behind (scripts/reap.py; LAW-QUEUE 60, mechanism 2) ---
+# A killed agent reparents its `pytest` tree to `launchd` and the tree keeps running: two background
+# jobs were measured still running after the lane that started them had ended, and repeated freezes
+# x relaunches ACCUMULATE them. So the machine dies while CPU and RAM look fine at a glance.
+#
+# `make reap` lists them with RSS and age -- a parent that is gone (`ppid` 1), or a worktree with no
+# live claim and no commit in 30 minutes -- and kills NOTHING without `--execute`, which ends its
+# receipt line `reaped N process(es), M MB`. A process whose lane holds a live claim is never
+# touched, and a rule-2 row (a quiet worktree, the weaker witness) also needs --quiet-worktrees.
+# ARGS=--json is the same facts as data. Exit 0 nothing to reap · 1 candidates listed, none killed
+# · 2 usage. `make ops` runs it first: the supervisor is the one command that already knows what
+# the night should leave behind, and it reports the receipt line on its page.
+.PHONY: reap
+reap:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/reap.py $(ARGS); rc=$$?; echo "reap: exit $$rc — 0 nothing to reap · 1 candidates listed, nothing killed · 2 usage" >&2; exit $$rc
+
 # --- The unattended night (scripts/ops.py): one command, in order, stopping on a hard failure ---
 # The first command of a loop with no owner awake. It runs, in this order: `selftest` (a red there
 # stops the run, because every number after it is decoration), the ordered landing queue (**measured,

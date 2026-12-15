@@ -103,7 +103,89 @@ def _stderr_fd(config: pytest.Config) -> int:
     return 2
 
 
+def _capacity_profile():
+    """`harness.core.capacity_profile`, imported the way the rest of this file imports `scripts`.
+
+    `ROOT` goes on `sys.path` first: pytest's importlib mode does not put the rootdir there, and a
+    module that is not importable turns one lane's capacity defect into every test erroring at
+    collection. So the import is lazy and swallowed -- a clamp that cannot be read is a clamp that
+    does not apply, which `make capacity-report` prices and `make reap` bounds.
+    """
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from harness.core.capacity_profile import load_profile
+
+    return load_profile()
+
+
+def _profile():
+    """The rung this run is under, or None when the module cannot be read at all."""
+    with suppress(Exception):
+        return _capacity_profile()
+    return None
+
+
+def nproc_capacity() -> int:
+    """Cores this machine has -- what `-n auto` asked for before the profile clamped it."""
+    with suppress(Exception):
+        from harness.core.capacity_profile import nproc
+
+        return nproc()
+    return os.cpu_count() or 1
+
+
+def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
+    """`-n auto` / `-n logical` resolve to the profile's width, not to one worker per core.
+
+    This hook is xdist's own extension point and fires before `config.option.tx` is built, so it is
+    the only place `-n auto` can be corrected without rewriting an argv another process already
+    read. `None` leaves xdist's answer alone: a rung that names no width (`ci`) does not clamp, and
+    a profile that cannot be read is not a reason to refuse work.
+    """
+    profile = _profile()
+    if profile is None:
+        return None
+    limit = profile.width
+    if limit is None:
+        return None
+    cores = nproc_capacity()
+    if cores > limit:
+        with suppress(Exception):
+            from harness.core.capacity_profile import workers_line
+
+            print(workers_line(profile, cores, limit), file=sys.stderr)  # noqa: T201 - the proof
+    return limit
+
+
+def _clamp_xdist(config: pytest.Config) -> None:
+    """Clamp an explicit `-n 18` at the profile's width and say so once.
+
+    `-n auto` is caught by `pytest_xdist_auto_num_workers` above; an explicit count survives it, so
+    a lane that typed `-n 18` on a two-worker rung is still eighteen processes unless this runs.
+    A worker never prints: it inherits its master's width, so a line here would appear N times and
+    read as N clamps.
+    """
+    if getattr(config, "workerinput", None) is not None:
+        return
+    profile = _profile()
+    if profile is None:
+        return
+    with suppress(Exception):
+        from harness.core.capacity_profile import clamp_workers, workers_line
+
+        wanted = getattr(config.option, "numprocesses", None)
+        total, capped = clamp_workers(wanted if isinstance(wanted, int) else 0, profile)
+        if not capped:
+            return
+        config.option.numprocesses = total
+        config.option.maxprocesses = total
+        config.option.tx = ["popen"] * total  # xdist rebuilt it from the count it was given
+        print(workers_line(profile, abs(int(wanted)), total), file=sys.stderr)  # noqa: T201 - ditto
+
+
+@pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
+    _clamp_xdist(config)
     period = float(os.environ.get("TDT_FAULTHANDLER_SECONDS", FAULTHANDLER_SECONDS))
     if period <= 0:
         return

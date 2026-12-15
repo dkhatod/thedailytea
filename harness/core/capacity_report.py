@@ -160,6 +160,12 @@ class Group:
     peak: Stats = field(default_factory=Stats)
     cpu: Stats = field(default_factory=Stats)
     seconds: Stats = field(default_factory=Stats)
+    #: Descendants the guard's census counted under a run (`children_peak`): the width the machine
+    #: actually held, as against the width an argv asked for. Rows recorded before the field landed
+    #: have none, and `children_measured` says how many do -- an unpriced column is a debt,
+    #: not a zero.
+    children: Stats = field(default_factory=Stats)
+    children_measured: int = 0
     kills: dict[str, int] = field(default_factory=dict)
     cores: float | None = None
     weight: int = 1
@@ -183,6 +189,8 @@ class Group:
             "peak": self.peak.as_dict(),
             "cpu": self.cpu.as_dict(),
             "seconds": self.seconds.as_dict(),
+            "children": self.children.as_dict(),
+            "children_measured": self.children_measured,
             "kills": dict(self.kills),
             "cores": self.cores,
             "weight": self.weight,
@@ -270,7 +278,7 @@ class Report:
             f"capacity report — {self.rows} rows from {where}",
             "",
             f"{'class':<14}{'n':>4}{'peak p50':>11}{'peak p95':>11}{'cpu_s p50':>11}"
-            f"{'cpu_s p95':>11}{'sec p50':>9}{'sec p95':>9}{'kills':>7}",
+            f"{'cpu_s p95':>11}{'sec p50':>9}{'sec p95':>9}{'kills':>7}{'kids p95':>10}",
         ]
         for group in self.groups:
             lines.append(
@@ -279,6 +287,7 @@ class Report:
                 f"{_num(group.cpu.p50):>11}{_num(group.cpu.p95):>11}"
                 f"{_sec(group.seconds.p50):>9}{_sec(group.seconds.p95):>9}"
                 f"{group.killed or '':>7}"
+                f"{_num(group.children.p95):>10}"
             )
         lines += ["", f"{'tier':<8}{'weight':>6}  {'class':<16}source", ""]
         for group in sorted(self.groups, key=lambda got: (got.weight, got.name)):
@@ -315,6 +324,17 @@ class Report:
                 f"{_rows_phrase(total)} no peak_mb: excluded from every column and counted here "
                 f"({', '.join(f'{group.name} {group.no_peak}' for group in blind)}); a null peak "
                 "read as 0 MB prices a 10 GB suite as free"
+            )
+        unwidthed = [group for group in self.groups if group.rows > group.children_measured]
+        if unwidthed:
+            missing = ", ".join(
+                f"{group.name} {group.rows - group.children_measured}" for group in unwidthed
+            )
+            total = sum(group.rows - group.children_measured for group in unwidthed)
+            notes.append(
+                f"{_rows_phrase(total)} no children_peak: `kids p95` counts only the rows that "
+                f"have it ({missing}); a row recorded before the census landed measured no width, "
+                "and 0 would read as a run that held nothing"
             )
         killed = [
             (kind, sum(group.kills.get(kind, 0) for group in self.groups))
@@ -406,6 +426,7 @@ def report(
         peaks = _column(bucket, "peak_mb")
         cpu = _column(bucket, "cpu_s")
         seconds = _column(bucket, "seconds")
+        children = _column(bucket, "children_peak")
         kills: dict[str, int] = {}
         for row in bucket:
             kind = kill_rule(row)
@@ -419,6 +440,8 @@ def report(
             peak=_stats(peaks),
             cpu=_stats(cpu),
             seconds=_stats(seconds),
+            children=_stats(children),
+            children_measured=len(children),
             kills=kills,
         )
         _price(group, override=overrides.get(name))

@@ -21,7 +21,7 @@ that governs admission is CPU:
 `cpu_weight` per class | measured `cpu_s` (utime+stime) p95 | admission is `sum(cpu_weight) <= cpu_budget`; a `-n 4` suite is weight 4, a single-file pytest is 1 |
 `cpu_budget` | **4** of 18 cores | how many cores the agent fleet may hold at once; 2 when the owner is working interactively |
 `load_ceiling` | **0.35 × nproc ≈ 6.0** | a reservation whose start would push load1 above this **queues even if a slot is free** |
-`max_njobs` | **2** | `pytest -n` is capped by policy (env `PYTEST_XDIST_AUTO_NUM_WORKERS`); `-n 4` becomes `-n 2` with a printed note |
+`max_njobs` | **2** | `pytest -n` is capped in two places: `memguard.sh`'s argv rewrite for guarded runs, and the root `conftest.py` for a lane that typed `uv run pytest -n auto` directly (below) |
 `nice` | **+10** (`nice -n 10`) | a suite never outranks the owner's editor/build; ionice on Linux |
 `ram_mb` / `reserve_mb` | 6 000 / 2 000 | unchanged, still a hard cap on a single run |
 
@@ -71,6 +71,91 @@ memguard.sh  ──▶  capacity.reserve(weight, label)  ──▶  slot files u
    (`verdict`, `static_delta`, `verify-docs-prose`) as `priority = "gate"`, and they take a reserved weight slot. A gate
    that cannot start says so and exits `unknown`, never `pass`.
 
+## The clamp at the source: profiles, and the child that outlives its lane
+
+**Two mechanisms killed the machine while CPU and RAM looked fine at a glance** (LAW-QUEUE §60), and neither is a leak:
+
+1. **`-n auto` × lanes.** The clamp lived in `scripts/memguard.sh`, so a lane that typed `uv run pytest -n auto` **directly**
+   got one worker per core, per lane. Nine lanes × 18 workers is a fork bomb no single `ps` view shows. Measured tonight:
+   the same file, the same command, `-n auto` → **18 workers** under `TDT_PROFILE=ci` and **2** under the default rung.
+2. **Orphans outlive their lane.** A background job kept running after the agent that started it ended (`j362`, `j383`),
+   and a killed agent reparents its `pytest` tree to `launchd`. Repeated freezes × relaunches **accumulate** them.
+
+### Profiles: a rung the machine is on, selected once and printed
+
+`harness/core/capacity_profile.py` reads `[profile.<name>]` from `harness/harness.toml`; the root `conftest.py` clamps
+`pytest -n` at the selected rung through xdist's own hook, so it happens **before** any worker is forked:
+
+```toml
+[capacity]
+profile = "laptop-shared"   # the rung when nothing else says otherwise
+[profile.laptop-shared]
+max_njobs = 2               # a human is at this machine
+[profile.laptop-solo]
+max_njobs = 4               # the owner is away; reached by NAMING it
+[profile.ci]                # names no width = does not clamp (a runner has no owner to protect)
+```
+
+Selection, first match wins: `TDT_PROFILE` → `CI=1` → the hold file `~/.tdt/owner-active` → `[capacity] profile`. The last
+one defaults to `laptop-shared`, **not** `laptop-solo`: a rebooted machine or a ninth relaunched lane must not be able to
+*widen* the fleet by saying nothing, and widening is a typed decision that shows up in the receipt. An unknown name is a
+refusal (`unknown profile 'laptop-shard': … must name one of …`), never a quiet default.
+
+**The line is the proof**, printed once per clamped run (a worker never prints it; it inherits its width):
+
+```
+xdist workers clamped 18 -> 2 by profile laptop-shared
+```
+
+It clamps width and nothing else — selection, order and results are untouched, which is why the five tests in
+`harness/tests/test_capacity_profile.py` assert the *numbers* (`18 → 2`, `-4 → 2`, `0 → 0`, `ci → 18 untouched`) and the
+line's spelling, not a pass count.
+
+**What the clamp cannot see:** it clamps the width of a pytest process, not the number of pytest processes. Nine lanes
+at `-n 2` is still 18 workers — and a tree whose lane is gone is not clamped at all, because nothing is there to read a
+profile. That is mechanism 2 below, and it has its own command.
+
+### The other half: `make reap`, for the children that outlive their lane
+
+A killed agent reparents its `pytest` tree to `launchd` and the tree keeps running: two background jobs were measured
+still running after the lane that started them ended, and *freeze × relaunch* accumulates them. `make reap`
+(`scripts/reap.py`) names them and kills nothing by default:
+
+```
+$ make reap
+reap: 1 candidate(s), 15 MB, oldest 22s
+  pid 18196       22s    15 MB  parent gone (ppid 1)       /private/tmp/reap-proof  .venv/bin/python -c import time; time.sleep(300)
+reap: nothing killed — 1 candidate(s) listed. Pass --execute (or `make reap ARGS=--execute`) to end them.
+
+$ make reap ARGS=--execute
+reaped 1 process(es), 15 MB
+```
+
+Two rules, and the weaker one says so. **Rule 1** is a proof: `ppid` 1 means whatever asked for the process is dead.
+**Rule 2** is silence: no live claim in the lane ledger *and* no commit in 30 minutes, because a live lane commits
+inside ten by rule. So `--execute` ends rule-1 rows, and ending a rule-2 row also needs `--quiet-worktrees` — a missed
+orphan costs memory, a killed live suite costs the work.
+
+**A process whose lane holds a live claim is never touched**, under either rule: `make reap` inside this lane's own
+claimed worktree printed `reap: nothing to reap (1 process(es) under a live claim, kept)` over a planted orphan. That guard
+is the reason this can run unattended, and it is why `make ops` runs `make reap ARGS=--execute` as **step 1** — the
+supervisor is the one command that already knows what the night should leave behind, and the receipt line becomes its page
+row (`- \`reap\` ok 2.1 s — reaped 3 process(es), 412 MB`).
+
+**The shape of the receipt.** `workers` is the width the lane **asked for** (`-n 18` → `18`, `-n auto` → `null`, since
+`auto` is symbolic), `njobs` is the width the guard let run, and `children_peak` is the largest number of descendants the
+guard's census saw while the child lived. The three together are the story this table could not read before — one real row
+from a guarded `-n 18` run on this tree (a 1 s run, so the census caught the startup window rather than a steady state):
+
+```json
+{"cmd": "uv run pytest harness/tests/test_capacity_profile.py -q -n 2 …", "njobs": 2, "workers": 18, "children_peak": 1, …}
+```
+
+the lane asked for 18, the guard allowed 2, and the census counted 1 descendant at its 0.4 s sample. A 12 s run of
+`harness/tests/test_capacity.py` recorded `children_peak: 11` on the same mechanism (a suite that spawns its own children),
+so the number is a measurement of the tree and not a constant of the guard. It costs one `ps` per second — 12 ms on a
+machine with 800 processes — plus at most 0.2 s before a finished run is reported.
+
 ## Why it is worth pursuing, and the cheap version first
 
 **Yes — but phased, and the first phase is a measurement, not a mechanism.**
@@ -90,7 +175,9 @@ number stays as documentation. **A queue nobody waits in is a comment with a sem
 
 ## What it does not solve, and must say
 
-- It cannot stop a lane that bypasses `memguard.sh` — only the *guard* can be admission-controlled.
+- It cannot stop a lane that bypasses `memguard.sh` for **admission** — but the *width* is now clamped at the source
+  (`conftest.py` + profiles above), so the fork-bomb half of that bypass is closed. Nine lanes at `-n 2` is still 18
+  workers; admission plus `make reap` are the other two thirds, and neither is a fence.
 - It cannot see another user's processes, so `reserve_mb` is a promise, not a fence.
 - It does not make a run cheaper; 37 % of a compose was an unasked frame that `--frames` already fixed. **Queueing is for
   when the work is legitimately concurrent**, not a substitute for making it smaller.

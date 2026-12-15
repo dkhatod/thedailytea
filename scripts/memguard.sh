@@ -101,9 +101,9 @@ json_label() { # a quoted JSON string, or null: a reader must tell "unnamed" fro
 # --- capacity: what the helper decided, and what the child actually cost -------------------------
 # Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
 # ran without the queue, which is already printed and already in the row as its own state.
-CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_NPROC=null; CAP_NICE=null
+CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
 CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
-CPU_S=null; LOAD_START=null; LOAD_END=null
+CPU_S=null; LOAD_START=null; LOAD_END=null; CHILDREN_PEAK=null
 PLAN_DIR=${TMPDIR:-/tmp}/tdt-capacity-$$
 PLAN=$PLAN_DIR/plan; STATS=$PLAN_DIR/stats
 kv_get() { sed -n "s/^$1=//p" "${2:-$PLAN}" 2>/dev/null | head -1; }
@@ -116,11 +116,13 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
     case "$(kv_get bypass)" in true) CAP_BYPASS=true ;; esac
     v=$(kv_get capacity); case "$v" in pending|held|gate|bypass|inert|off|refused) CAP_STATE=$v ;; esac
     v=$(kv_get njobs); [ -n "$v" ] && CAP_NJOBS=$v
+    v=$(kv_get workers); [ -n "$v" ] && CAP_WORKERS=$v
     v=$(kv_get nproc); [ -n "$v" ] && CAP_NPROC=$v
     v=$(kv_get nice); [ -n "$v" ] && CAP_NICE=$v
     v=$(kv_get load1_start); [ -n "$v" ] && LOAD_START=$v
     v=$(kv_get cpu_s "$STATS"); [ -n "$v" ] && CPU_S=$v
     v=$(kv_get load1_end "$STATS"); [ -n "$v" ] && LOAD_END=$v
+    v=$(kv_get children_peak "$STATS"); [ -n "$v" ] && CHILDREN_PEAK=$v
   fi
   LABEL_JSON=$(json_label "$CAP_LABEL")
   return 0
@@ -128,10 +130,11 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
 record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   cap_read
   mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
     "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
     "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" "$CAP_GATE" "$CAP_BYPASS" \
-    "$CAP_STATE" "$CAP_NJOBS" "$CPU_S" "$LOAD_START" "$LOAD_END" "$CAP_NPROC" "$CAP_NICE" \
+    "$CAP_STATE" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
+    "$CAP_NPROC" "$CAP_NICE" \
     >> "$RECEIPTS" 2>/dev/null || :
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
