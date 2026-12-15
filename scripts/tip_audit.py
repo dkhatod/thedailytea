@@ -64,6 +64,7 @@ import hashlib
 import json
 import sys
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -145,13 +146,19 @@ OK = "ok"
 #: names, because a certificate a reviewer cannot read in a diff is not a claim anyone can audit.
 STAMPS = ROOT / "scripts" / "tip_stamps.json"
 
-#: How to re-read a wall, so the refusal prints the command that clears it.
+#: How to re-read a wall, so the refusal prints the command that clears it -- and, one table, two
+#: readers, so the refresh runs exactly the line the refusal names. A lane never retypes a recipe.
 READ = {
     "sabotage": "make sabotage",
     "knob-proofs": "make knob-proofs",
     "scenarios": "make scenarios",
     "parity": "make verify-fast",
 }
+
+#: What one wall's command may spend before it is a hang rather than a read. The harness's own caps
+#: are 500/900 s (`docs/harness/CAPACITY.md`), and a wall that outlives this is a finding, never a
+#: refresh: the cap exists so a wedged command cannot freeze the lane that typed the remedy.
+RUN_CAP = 900.0
 
 
 @dataclass
@@ -425,12 +432,26 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
         audit.red(
             "sha",
             name,
-            f"{why} -- run `{read}` at this tree, then `make tip-audit ARGS=--record` and "
-            "commit scripts/tip_stamps.json",
+            f"{why} -- run `make walls-refresh`: it re-reads the walls that are stale with their "
+            f"own commands (`{read}` for this one) and records only the walls that ran",
         )
 
 
-def record(root: Path = ROOT) -> int:
+def _refuse_dirty() -> int:
+    """The one sentence for a stamp on a checkout that is not a commit: `record` and `refresh`."""
+    print(
+        "tip-audit: refusing to record on a dirty tree - a stamp names a commit, and this "
+        "checkout is not one",
+        file=sys.stderr,
+    )
+    return 2
+
+
+def record(
+    root: Path = ROOT,
+    only: frozenset[str] | None = None,
+    seconds: Mapping[str, float] | None = None,
+) -> int:
     """Write the input set of every wall whose inputs moved, with the sha it was read at.
 
     A dirty tree is a refusal (2): the stamp names a commit, and a checkout mid-edit is not one.
@@ -438,14 +459,14 @@ def record(root: Path = ROOT) -> int:
     own verdict stays the wall's -- so the next tree that moves an input has to read it again.
     A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
     certificate nobody re-read, which would let one lane's re-read sign for the other three.
+
+    `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
+    refresh that read three walls cannot sign the fourth; `seconds` is what each of those reads
+    cost, kept beside the certificate because the next lane has to be told the price before it
+    pays it.
     """
     if tree_condition(root) != "clean":
-        print(
-            "tip-audit: refusing to record on a dirty tree - a stamp names a commit, and this "
-            "checkout is not one",
-            file=sys.stderr,
-        )
-        return 2
+        return _refuse_dirty()
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     kept = stamps(root)
     rows: dict[str, dict[str, str]] = {}
@@ -457,11 +478,19 @@ def record(root: Path = ROOT) -> int:
                 f"tip-audit: {name} has no input set at {head} - nothing recorded", file=sys.stderr
             )
             return 2
+        if only is not None and name not in only:
+            if kept.get(name):
+                rows[name] = kept[name]
+            continue
         if kept.get(name, {}).get("inputs") == digest:
             rows[name] = kept[name]
-        else:
-            rows[name] = {"sha": head, "inputs": digest}
-            moved.append(name)
+            continue
+        stamp = {"sha": head, "inputs": digest}
+        cost = (seconds or {}).get(name, kept.get(name, {}).get("seconds"))
+        if isinstance(cost, (int, float)):
+            stamp["seconds"] = round(float(cost), 1)
+        rows[name] = stamp
+        moved.append(name)
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
@@ -470,6 +499,81 @@ def record(root: Path = ROOT) -> int:
         f"kept {sorted(set(rows) - set(moved)) or 'none'} at their own shas"
     )
     return 0
+
+
+def _cost(seconds: object) -> str:
+    """What this wall's last read cost, or the cap when nobody has measured it on this tree."""
+    if isinstance(seconds, (int, float)):
+        return f"{float(seconds):g} s, last read"
+    return f"unmeasured, {RUN_CAP:g} s cap"
+
+
+def refresh(root: Path = ROOT, commands: Mapping[str, str] | None = None) -> int:
+    """Re-read every stale wall with its own command, then record -- nothing that did not run.
+
+    The refusal above used to name one of four recipes and leave the rest to memory (`--record`
+    came last, and under pressure it arrives alone: a certificate that lies, which is worse than
+    no check). This is the remedy as one verb: it computes each wall's digest, says which are
+    stale, states what each of those cost the last time it was read and the total, runs exactly
+    their commands, and records *after* the loop rather than inside it.
+
+    Three prices, all paid here rather than discovered later: a wall whose command exits non-zero
+    is not recorded (its old certificate stands, and the exit names it), a wall whose digest did
+    not move is not run at all, and one command's failure does not throw away the reads beside it
+    -- `record` is asked for the walls that ran, so a lane that paid 48 s for `sabotage` keeps it
+    when `parity` reds.
+    """
+    if tree_condition(root) != "clean":
+        return _refuse_dirty()
+    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    table = dict(READ if commands is None else commands)
+    current = walls(root)
+    stale = [name for name, _number, _sha, state in current if state != OK]
+    if not stale:
+        print(
+            f"walls-refresh: 0 of {len(current)} wall(s) stale at {head} - nothing to re-read, "
+            "nothing spent"
+        )
+        return 0
+    kept = stamps(root)
+    cost = {name: kept.get(name, {}).get("seconds") for name in stale}
+    print(f"walls-refresh: {len(stale)} of {len(current)} wall(s) stale at {head}:")
+    for name in stale:
+        print(f"  {name:<12} {_cost(cost[name]):<26} {table.get(name, 'no command declared')}")
+    measured = [one for one in cost.values() if isinstance(one, (int, float))]
+    unmeasured = len(stale) - len(measured)
+    print(
+        f"  {'total':<12} {sum(measured):g} s measured"
+        + (f" + {unmeasured} unmeasured" if unmeasured else "")
+        + ", then recorded"
+    )
+    read: dict[str, float] = {}
+    red: list[tuple[str, str]] = []
+    for name in stale:
+        command = table.get(name)
+        if not command:
+            red.append((name, "no command says how to re-read it"))
+            continue
+        print(f"  reading {name}: {command}", flush=True)
+        kind, out, seconds = sabotage.run_gate(root, command, RUN_CAP)
+        print(f"  {name:<12} {kind} in {seconds:g} s", flush=True)
+        if kind == "green":
+            read[name] = seconds
+        else:
+            red.append((name, f"{kind} in {seconds:g} s: {sabotage._last_line(out)}"))
+    if red:
+        for name, why in red:
+            print(f"tip-audit: NOT RECORDED {name}: {why}", file=sys.stderr)
+        print(
+            "tip-audit: a stamp says the wall was read *here*, and a command that exited non-zero "
+            "did not read it: those certificates keep their own shas. The walls that did run are "
+            "recorded, so a second attempt pays only for these",
+            file=sys.stderr,
+        )
+        if read:
+            record(root, only=frozenset(read), seconds=read)
+        return 2
+    return record(root, only=frozenset(read), seconds=read)
 
 
 def render(audit: Audit) -> str:
@@ -496,11 +600,13 @@ USAGE = (
     "usage: tip_audit.py  (no arguments: the audit is the whole page)\n"
     "       tip_audit.py --require-tip  (the page, and a refusal when a certificate is older "
     "than HEAD)\n"
+    "       tip_audit.py --refresh  (re-read every stale wall with its own command, then record "
+    "only the walls that ran; clean tree only)\n"
     "       tip_audit.py --record  (record this tree as where each wall was read; clean tree only)"
 )
 
 
-MODES = frozenset({"--require-tip", "--record"})
+MODES = frozenset({"--require-tip", "--record", "--refresh"})
 
 
 def main(argv: list[str]) -> int:
@@ -512,6 +618,16 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    if "--refresh" in argv:
+        if len(argv) > 1:
+            print(
+                "tip-audit: --refresh is a mode of its own - it runs the walls and then records "
+                f"them, so pairing it with {[one for one in argv if one != '--refresh']} would "
+                f"record one tree and claim another\n{USAGE}",
+                file=sys.stderr,
+            )
+            return 2
+        return refresh()
     if "--record" in argv:
         return record()
     audit = Audit()

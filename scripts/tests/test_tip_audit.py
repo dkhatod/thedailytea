@@ -491,6 +491,7 @@ def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
     """
     root = _repo(tmp_path, monkeypatch)
     assert tip_audit.record(root) == 0
+    _commit(root, "the certificate, as a lane commits it")
     monkeypatch.setattr(
         tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=1.5)}
     )
