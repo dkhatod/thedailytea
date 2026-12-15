@@ -91,7 +91,7 @@ class Provenance:
 #: Two renderings read this one table, so the short one cannot disagree with the long one: `make
 #: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
 #: line per row, the lane's own words and the command that answers it, generated into
-#: `docs/harness/HEAD.md` and kept current by `scripts/tests/test_tool_inventory.py`. An empty
+#: `docs/harness/HEAD.md` and kept current by `scripts/tests/test_toolbelt_card.py`. An empty
 #: `question` means "not on the card", which is the default: the card is a selection, never a copy.
 #:
 #: A row that nobody has audited yet carries `unaudited="<why>"` and is legal: a target other lanes

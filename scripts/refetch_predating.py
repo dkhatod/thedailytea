@@ -15,8 +15,7 @@ words (its title, its summary, its body) are not replaced — this asks for the 
 name, which is what the policy decides, and a re-fetch of a whole item is the ingest's job.
 
 Its host: the Anime diptych prints the native title the moment a version states it (block
-`watch.diptych`), and a field the source did not answer for is printed as a finding and left out
-of the new version rather than filled.
+`watch.diptych`); a field the source cannot answer for is printed as a finding, never filled.
 """
 
 from __future__ import annotations

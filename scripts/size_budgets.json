@@ -1498,6 +1498,7 @@
   "harness/tests/test_scrub.py": 229,
   "harness/tests/test_seam_impact.py": 116,
   "harness/tests/test_seams_receipt.py": 253,
+  "harness/tests/test_selftest.py": 715,
   "harness/tests/test_verification_workflow.py": 973,
   "harness/tests/test_visibility_agentloop.py": 554,
   "harness/tests/test_visibility_cli.py": 701,

@@ -68,14 +68,6 @@ COLUMN_ITEM = {
     "gap": "gap",
 }
 
-#: The kinds this flow prints. A kind it does not know is printed as body text with a
-#: structured finding, never refused: a real paper may carry a block nobody planned for
-#: (`fit.block_kind_not_poured`).
-POURED: frozenset[BlockKind] = frozenset(
-    {"paragraph", "heading", "quote", "image", "list", "code", "divider", "table"}
-)
-
-
 #: A quotation mark is not a letter: the reader's first-letter cap would set the quote large
 #: and hang the paragraph. A paragraph that opens on one takes no initial (F3, ruling 5).
 OPENING_QUOTES = frozenset({"\u201c", "\u2018", '"', "'"})
@@ -647,7 +639,8 @@ def _block_item(
     group: str | None = None,
 ) -> Item:
     """A heading or a quote: measured whole, because it may not break."""
-    rule = _rule(style, "heading" if block.kind == "heading" else "quote")
+    # §7.3: the style's own row for this kind, and `keep_with` is what the flow reads from it.
+    rule = column_rule(style, COLUMN_ITEM["heading" if block.kind == "heading" else "quote"])
     return block_item(
         style,
         style.body_blocks[block.kind],
@@ -664,11 +657,6 @@ def _block_item(
         part_group=group or f"body:{index}",
         credit_group=f"quote-by:{index}" if block.kind == "quote" else None,
     )
-
-
-def _rule(style: Style, kind: str) -> ColumnItem:
-    """The style's §7.3 row for this item: what it keeps, and whether it may end a column."""
-    return column_rule(style, COLUMN_ITEM[kind])
 
 
 def column_rule(style: Style, item: str) -> ColumnItem:

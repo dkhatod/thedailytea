@@ -16,7 +16,7 @@ adding a row means editing data, never this renderer.
 **Why it is generated.** A hand-written card rots silently: `scripts/impact.py`'s docstring
 promised `make impact` from the day the target was missing, and that one line is why lanes never
 reached the tool. So the block lives in `docs/harness/HEAD.md` between two markers, `--write` is
-the only writer, and `scripts/tests/test_tool_inventory.py` fails when the committed block differs
+the only writer, and `scripts/tests/test_toolbelt_card.py` fails when the committed block differs
 from a fresh render *or* when any command in it does not resolve under `make -n`. A row is not
 allowed to name a target that does not exist.
 
@@ -26,6 +26,7 @@ only to report that this page has drifted from the table.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -67,8 +68,26 @@ def command(row: Provenance) -> str:
 
 
 def line(row: Provenance) -> str:
-    """One card row, in the shape `test_tool_inventory.py` reads: `- question → `command``."""
+    """One card row, in the shape `parsed` reads back: `- question → `command``."""
     return f"- {row.question} → `{command(row)}`"
+
+
+#: The row shape `line` writes. The reader lives here so the pair cannot drift.
+ROW = re.compile(r"^- (.+?) → `(make [a-z][a-z0-9-]*[^`]*)`")
+
+
+def parsed(text: str) -> tuple[tuple[str, str, str], ...]:
+    """`(question, target, command)` for each row of the card block committed in `text`.
+
+    Parsed from the *bytes a lane copies*, not from the table: a hand edit to the block changes
+    what the guards ask about, which is what makes the currency check measurable at all.
+    """
+    found: list[tuple[str, str, str]] = []
+    for row in extract(text).splitlines():
+        match = ROW.match(row)
+        if match:
+            found.append((match.group(1), match.group(2).split()[1], match.group(2)))
+    return tuple(found)
 
 
 def block(table: tuple[Provenance, ...] = explain_targets.PROVENANCE) -> str:
