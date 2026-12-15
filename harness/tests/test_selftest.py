@@ -551,9 +551,7 @@ def test_a_forged_recipe_naming_a_missing_script_names_its_target_and_line(
     assert dead_recipe_scripts(root) == ("gate:4 scripts/does_not_exist.py",)
 
 
-def _script_gaps(
-    manifest: Manifest, root: Path = ROOT
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _script_gaps(manifest: Manifest, root: Path = ROOT) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(scripts a recipe runs with no row, script rows no recipe reaches) — both directions.
 
     Two owners, read once each: `script_commands` reads the recipe lines out of the `Makefile`,

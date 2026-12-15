@@ -427,14 +427,12 @@ def kit_adoption(rows: list[dict[str, Any]]) -> str:
         return (
             f"adoption: NOT MEASURABLE until {MIN_LANES} lanes run a guarded verb — {spread} "
             f"({', '.join(f'{verb} {count}' for verb, count in sorted(verbs.items()))}); under "
-            f"{MIN_LANES} lanes this is one lane's work, and {unguarded}"
-            + label
+            f"{MIN_LANES} lanes this is one lane's work, and {unguarded}" + label
         )
     return (
         f"adoption: {spread} "
         f"({', '.join(f'{verb} {count}' for verb, count in sorted(verbs.items()))}); "
-        f"{unguarded}"
-        + label
+        f"{unguarded}" + label
     )
 
 

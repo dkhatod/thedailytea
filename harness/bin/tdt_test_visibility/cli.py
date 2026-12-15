@@ -14,7 +14,7 @@ from .home import run_root
 from .provenance import lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
-from .run_completion import source_line, stale_ok_line
+from .run_completion import stale_ok_line
 from .run_core import USAGE
 from .run_core import run_command as core_run_command
 from .summary import build_summary, with_staleness

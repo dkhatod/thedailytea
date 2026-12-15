@@ -44,7 +44,7 @@ def throwaway(tmp_path: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir()
     (bin_dir / "uv").write_text(
-        '#!/bin/sh\n# `uv run python <argv…>` is the recipe\'s spelling; the payload is <argv…>.\n'
+        "#!/bin/sh\n# `uv run python <argv…>` is the recipe's spelling; the payload is <argv…>.\n"
         'shift; shift\nexec "$PYTHON_BIN" "$@"\n',
         encoding="utf-8",
     )

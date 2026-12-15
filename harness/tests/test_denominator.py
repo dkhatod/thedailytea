@@ -42,7 +42,7 @@ def test_a_declared_floor_still_certifies_and_still_refuses() -> None:
 
 
 def test_a_floor_is_never_the_default_because_nothing_asks_for_a_certificate() -> None:
-    """The default answer carries no verdict above UNKNOWN: it prints the denominator and PARTIAL."""
+    """The default answer: it prints the denominator and PARTIAL, with no floor to fall below."""
     assert denominator(1, 1) == "1/1 (100.0 %) — PARTIAL"
     assert "PARTIAL" in denominator(0, 5)
 

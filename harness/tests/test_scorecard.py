@@ -267,9 +267,7 @@ def test_adoption_names_the_denominator_every_kit_count_needs() -> None:
     """
     rows = [_receipt() for _ in range(3)]
     rows.append(
-        _receipt(
-            kit="quick", lane="one", sha="aaa", cmd="uv run python scripts/quick.py --base x"
-        )
+        _receipt(kit="quick", lane="one", sha="aaa", cmd="uv run python scripts/quick.py --base x")
     )
     cell = facts.adoption(rows)
     assert "adoption: NOT MEASURABLE until 3 lanes" in cell.text, cell.text

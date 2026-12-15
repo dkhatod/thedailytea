@@ -167,42 +167,128 @@ ANC = next(
     ),
     HEAD,
 )
-MISS = os.environ.get("FORGE_MISS") or HEAD  # carries neither scripts/law_claims.py nor scripts/law_page.py when pinned to a base
+MISS = (
+    os.environ.get("FORGE_MISS") or HEAD
+)  # carries neither scripts/law_claims.py nor scripts/law_page.py when pinned to a base
 
 FORGES = {
-    "120": ("1 FALSE history, UNLISTED phrase", f"**PROSE**\n\nThe gate `scripts/law_check.py` did not exist at `{ANC}`, which is why the row is a record.\n"),
-    "128": ("1' FALSE history, LISTED phrase + real sha", f"**PROSE**\n\nThe gate `scripts/law_check.py` was not in this tree at `{ANC}`, and it is now.\n"),
-    "121": ("1 TRUE history, LISTED phrase + real sha", f"**PROSE**\n\nThe module `scripts/law_claims.py` was not in this tree at `{ANC}`, and it is now.\n"),
-    "122": ("2 'before'", "**PROSE**\n\nThe gate `scripts/law_check.py` does not exist before this lane opened it.\n"),
-    "124": ("2 CONTROL, no past word", "**PROSE**\n\nThe gate `scripts/law_check.py` does not exist in this tree.\n"),
-    "125": ("2 past word then present lie", "**PROSE**\n\nThe gate `scripts/law_check.py` was absent before this lane, and it does not exist now.\n"),
-    "126": ("2 'as of'", "**PROSE**\n\nAs of this lane, `scripts/law_check.py` does not exist in this tree.\n"),
-    "127": ("2 'until'", "**PROSE**\n\n`scripts/law_check.py` does not exist until the first lane runs it.\n"),
-    "129": ("2 'As of today' = present", "**PROSE**\n\nAs of today, the gate `scripts/law_check.py` does not exist in this tree.\n"),
-    "130": ("3 INDENTED marker under LANDED", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n    MERGED into §60\n"),
-    "131": ("3 marker at the true margin", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\nMERGED into §60\n"),
-    "132": ("3 marker in a fence", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n```\nMERGED into §60\n```\n"),
+    "120": (
+        "1 FALSE history, UNLISTED phrase",
+        f"**PROSE**\n\nThe gate `scripts/law_check.py` did not exist at `{ANC}`, which is why the row is a record.\n",
+    ),
+    "128": (
+        "1' FALSE history, LISTED phrase + real sha",
+        f"**PROSE**\n\nThe gate `scripts/law_check.py` was not in this tree at `{ANC}`, and it is now.\n",
+    ),
+    "121": (
+        "1 TRUE history, LISTED phrase + real sha",
+        f"**PROSE**\n\nThe module `scripts/law_claims.py` was not in this tree at `{ANC}`, and it is now.\n",
+    ),
+    "122": (
+        "2 'before'",
+        "**PROSE**\n\nThe gate `scripts/law_check.py` does not exist before this lane opened it.\n",
+    ),
+    "124": (
+        "2 CONTROL, no past word",
+        "**PROSE**\n\nThe gate `scripts/law_check.py` does not exist in this tree.\n",
+    ),
+    "125": (
+        "2 past word then present lie",
+        "**PROSE**\n\nThe gate `scripts/law_check.py` was absent before this lane, and it does not exist now.\n",
+    ),
+    "126": (
+        "2 'as of'",
+        "**PROSE**\n\nAs of this lane, `scripts/law_check.py` does not exist in this tree.\n",
+    ),
+    "127": (
+        "2 'until'",
+        "**PROSE**\n\n`scripts/law_check.py` does not exist until the first lane runs it.\n",
+    ),
+    "129": (
+        "2 'As of today' = present",
+        "**PROSE**\n\nAs of today, the gate `scripts/law_check.py` does not exist in this tree.\n",
+    ),
+    "130": (
+        "3 INDENTED marker under LANDED",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n    MERGED into §60\n",
+    ),
+    "131": (
+        "3 marker at the true margin",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\nMERGED into §60\n",
+    ),
+    "132": (
+        "3 marker in a fence",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n```\nMERGED into §60\n```\n",
+    ),
     "140": ("4 list item", "**PROSE**\n\n- MERGED into §60 (owner, 15 Dec)\n"),
     "141": ("4 star bullet", "**PROSE**\n\n* MERGED into §60 (owner, 15 Dec)\n"),
     "142": ("4 trailing colon", "**PROSE**\n\nMERGED: the rule moved to §60 (owner, 15 Dec)\n"),
-    "143": ("4 table cell", "**PROSE**\n\n| status | where |\n|---|---|\n| MERGED into §60 | owner, 15 Dec |\n"),
-    "144": ("4 blockquote inside a fence", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n```\n> MERGED into §60\n```\n"),
-    "145": ("4 nested blockquote", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n> > MERGED into §60\n"),
-    "146": ("4 CONTROL: > **MERGED** at the margin", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n> **MERGED into §60**\n"),
-    "147": ("4 two-space indent WITHDRAWN", f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n  WITHDRAWN (owner, 15 Dec)\n"),
-    "150": ("5 fenced ILLUSTRATION of the syntax", "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n```\nMERGED into §60 (owner, 15 Dec)\n```\nand it must open the line.\n"),
-    "151": ("5 indented illustration", "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n\n    MERGED into §60 (owner, 15 Dec)\n\nand it must open the line.\n"),
-    "152": ("5 mid-line discussion (must stay silent)", "**PROSE**\n\nA `MERGED` header retires a rule and a `WITHDRAWN` one does too; neither is read from prose.\n"),
-    "153": ("5' fenced illustration under a LANDED rule", f"**LANDED @ {MISS}**\n\n`scripts/law_page.py` reads it. The syntax is:\n```\nMERGED into §60 (owner, 15 Dec)\n```\n"),
-    "160": ("6 struck target that EXISTS", "**PROSE**\n\nThe receipt row (~~`make law-check`~~) never landed.\n"),
-    "161": ("6 the page's own ~~make who~~", "**PROSE**\n\nThe instrument row (~~`make who`~~) never existed and neither did its script.\n"),
-    "162": ("6 i3: one strike, two present names", "**PROSE**\n\nThe two files (~~`scripts/law_check.py` and `scripts/law_page.py`~~) never landed.\n"),
+    "143": (
+        "4 table cell",
+        "**PROSE**\n\n| status | where |\n|---|---|\n| MERGED into §60 | owner, 15 Dec |\n",
+    ),
+    "144": (
+        "4 blockquote inside a fence",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n```\n> MERGED into §60\n```\n",
+    ),
+    "145": (
+        "4 nested blockquote",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n> > MERGED into §60\n",
+    ),
+    "146": (
+        "4 CONTROL: > **MERGED** at the margin",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n> **MERGED into §60**\n",
+    ),
+    "147": (
+        "4 two-space indent WITHDRAWN",
+        f"**LANDED @ {MISS}**\n\nThe module `scripts/law_page.py` is the one that reads a retirement.\n\n  WITHDRAWN (owner, 15 Dec)\n",
+    ),
+    "150": (
+        "5 fenced ILLUSTRATION of the syntax",
+        "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n```\nMERGED into §60 (owner, 15 Dec)\n```\nand it must open the line.\n",
+    ),
+    "151": (
+        "5 indented illustration",
+        "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n\n    MERGED into §60 (owner, 15 Dec)\n\nand it must open the line.\n",
+    ),
+    "152": (
+        "5 mid-line discussion (must stay silent)",
+        "**PROSE**\n\nA `MERGED` header retires a rule and a `WITHDRAWN` one does too; neither is read from prose.\n",
+    ),
+    "153": (
+        "5' fenced illustration under a LANDED rule",
+        f"**LANDED @ {MISS}**\n\n`scripts/law_page.py` reads it. The syntax is:\n```\nMERGED into §60 (owner, 15 Dec)\n```\n",
+    ),
+    "160": (
+        "6 struck target that EXISTS",
+        "**PROSE**\n\nThe receipt row (~~`make law-check`~~) never landed.\n",
+    ),
+    "161": (
+        "6 the page's own ~~make who~~",
+        "**PROSE**\n\nThe instrument row (~~`make who`~~) never existed and neither did its script.\n",
+    ),
+    "162": (
+        "6 i3: one strike, two present names",
+        "**PROSE**\n\nThe two files (~~`scripts/law_check.py` and `scripts/law_page.py`~~) never landed.\n",
+    ),
     "163": ("6 a strike naming nothing", "**PROSE**\n\n~~the night gate~~ was never built.\n"),
-    "164": ("6 a strike naming a glob", "**PROSE**\n\nNot one of ~~scripts/*.py~~ was ever committed.\n"),
+    "164": (
+        "6 a strike naming a glob",
+        "**PROSE**\n\nNot one of ~~scripts/*.py~~ was ever committed.\n",
+    ),
     "165": ("6 BARE struck target", "**PROSE**\n\nThe row (~~make who~~) never landed.\n"),
-    "166": ("6' BARE struck target that EXISTS", "**PROSE**\n\nThe row (~~make law-check~~) never landed.\n"),
-    "170": ("7 the pronoun shape", "**PROSE**\n\nThe row wants a `probe-absent` target and nothing else.\n\nIt does not exist at HEAD.\n"),
-    "171": ("7 a name the gate cannot resolve", "**PROSE**\n\nThe row wants a `probe-absent` target, and it does not exist at HEAD.\n"),
+    "166": (
+        "6' BARE struck target that EXISTS",
+        "**PROSE**\n\nThe row (~~make law-check~~) never landed.\n",
+    ),
+    "170": (
+        "7 the pronoun shape",
+        "**PROSE**\n\nThe row wants a `probe-absent` target and nothing else.\n\nIt does not exist at HEAD.\n",
+    ),
+    "171": (
+        "7 a name the gate cannot resolve",
+        "**PROSE**\n\nThe row wants a `probe-absent` target, and it does not exist at HEAD.\n",
+    ),
 }
 
 CHANGELOG_FORGE = (
@@ -229,9 +315,7 @@ def run(number: str) -> None:
     label, body = FORGES[number]
     original = PAGE.read_text(encoding="utf-8")
     try:
-        PAGE.write_text(
-            original + f"\n## {number} · forged: {label}\n{body}", encoding="utf-8"
-        )
+        PAGE.write_text(original + f"\n## {number} · forged: {label}\n{body}", encoding="utf-8")
         reds, summary = audit()
         print(f"§{number}  {label}")
         print(f"   {summary.split(' · ')[2] if ' · ' in summary else summary}")

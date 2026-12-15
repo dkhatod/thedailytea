@@ -621,7 +621,8 @@ def test_the_page_s_stated_limits_are_the_ones_the_code_implements() -> None:
     # gate does read the line, to refuse it, and what it does not read is the **status**. So the
     # assertion names the shape that ships, and the two calls below are the proof that the shape is
     # true of the code rather than a sentence nobody checked.
-    assert "refuses it rather than reading it as the rule's status" in page, page.count("refuses it")
+    wording = "refuses it rather than reading it as the rule's status"
+    assert wording in page, page.count("refuses it")
     hidden = "- MERGED into §60 (owner, 15 Dec)"
     assert law_page.retirement(hidden) is None, "a hidden word is not read as the rule's status"
     assert law_page.refused(hidden) == hidden, "and the gate refuses it out loud"

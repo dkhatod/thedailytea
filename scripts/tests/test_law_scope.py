@@ -1,4 +1,4 @@
-"""A time scope is a **place the gate can resolve** — the falsifier's one excuse, in both directions.
+"""A time scope is a **place the gate can resolve** — the falsifier's one excuse, both ways.
 
 `law_claims.ABSENCE` is a list of words, not a tense, so a history sentence is safe only because it
 names a *place*: `` `law_claims.py` was not in this tree at `4b98efb9e` `` is about that commit's
@@ -40,7 +40,7 @@ from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def audit(repo: Path) -> law_check.Report:
-    """The gate over a fixture, `--allow-dirty`: the page is written and committed by the fixture."""
+    """The gate over a fixture, `--allow-dirty`: the fixture writes and commits the page."""
     return law_check.audit(repo, allow_dirty=True)
 
 
@@ -65,7 +65,10 @@ def test_a_scope_that_does_not_resolve_is_a_typo_not_a_place(tmp_path: Path) -> 
     and a sentence whose only scope is a typo is read as the present-tense claim it is.
     """
     sentences = (
-        f"`scripts/law_check.py` was not in this tree at `{UNRESOLVABLE_SCOPES[0]}`, and it is now.",
+        (
+            f"`scripts/law_check.py` was not in this tree at "
+            f"`{UNRESOLVABLE_SCOPES[0]}`, and it is now."
+        ),
         f"The count was {UNRESOLVABLE_SCOPES[1]} and `scripts/law_page.py` does not exist at HEAD.",
         f"`scripts/law_claims.py` does not exist, dated {UNRESOLVABLE_SCOPES[2]}.",
     )
@@ -103,7 +106,7 @@ def test_a_scope_that_does_resolve_still_excuses_the_name_its_tree_lacks(tmp_pat
     assert report.absence_checks == 1, report.absence_checks
 
 
-def test_a_symbolic_ref_places_a_history_sentence_where_the_sha_it_names_does(tmp_path: Path) -> None:
+def test_a_symbolic_ref_places_a_sentence_where_the_sha_it_names_does(tmp_path: Path) -> None:
     """§8 of the review: the same true fact reds as `HEAD~1` and is green as the sha.
 
     `TIMESCOPE` is hex-shaped, so a ref was not a scope at all and honest history written with one
@@ -131,7 +134,8 @@ def test_a_symbolic_ref_places_a_history_sentence_where_the_sha_it_names_does(tm
 def test_a_symbolic_ref_whose_tree_has_the_path_still_reds(tmp_path: Path) -> None:
     """The control: resolving a ref must not become a new way to buy silence.
 
-    `scripts/reds.py` is in the fixture's **base** commit, so `HEAD~1`'s tree carries it and the same
+    `scripts/reds.py` is in the fixture's **base** commit, so `HEAD~1`'s tree carries it, and the
+    same
     words are false about the place they name — a red, before and after the ref was made a scope.
     """
     repo = make_repo(

@@ -25,7 +25,8 @@ Three limits, said here rather than discovered later:
   `until` or `before` instead silenced `` `law_check.py` was not in this tree at `4b98efb9e` ``,
   which that commit's tree contradicts. A **ref** the gate can resolve (`HEAD~12`,
   `origin/main`) is the same place and is resolved to the commit it names; bare `HEAD` is not a
-  scope, because it is the tree the claim is checked against. A scope that does **not** resolve is not a place — `abcdef1`, `1234567` and `20261215` matched the hex pattern and
+  scope, because it is the tree the claim is checked against. A scope that does **not** resolve is
+  not a place — `abcdef1`, `1234567` and `20261215` matched the hex pattern and
   exempted a sentence the tree contradicts, because `has_path` on a failing `cat-file` is `False` —
   so a typo, a count or a dashed-out date buys no silence. A date is not resolved (date → commit is
   a second reader of `git log`), so it excuses the whole sentence, and the price is stated where

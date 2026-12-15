@@ -43,7 +43,6 @@ from typing import Any
 
 from .coverage_collect import expand_lines
 from .run_completion import latest_complete_coverage_run
-from .selector_imports import _import_candidates, _module_of
 from .selector_closure import MAX_TEST_DEPTH, ModuleGraph
 from .selector_diff import changed as diff_changed
 from .selector_imports import _import_candidates, _module_of

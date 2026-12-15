@@ -8,7 +8,8 @@ Five answers, and the cheap-looking ones are the ones that lie:
   different kinds (review of `lane/denominator`, finding 4). An append-only store cannot reach 0.80
   over its whole history — `receipts` first denominates at 340/425 — so a floor there says nothing
   about the instrument and hides the one number that does: the fraction.
-- **above a declared floor** — ``12/15 (80.0 %)``: the fraction and the rate on one line, so a reader
+- **above a declared floor** — ``12/15 (80.0 %)``: the fraction and the rate on one line, so a
+  reader
   never sees a rate whose population was left off.
 - **below a declared floor** — ``12/15 — UNKNOWN (below 0.80)``: a rate over a population this
   instrument mostly did not measure is not a measurement, and printing it as one is how ``2/7`` was
@@ -28,7 +29,8 @@ honest shape the ADR names instead of a round denominator chosen for how it read
 from __future__ import annotations
 
 #: The share of its population an instrument must have measured before its rate certifies. **Not a
-#: default**: a row declares it only when its population can actually change (an enumerable set). The
+#: default**: a row declares it only when its population can actually change (an enumerable set).
+#: The
 #: number survives as the one place a declaring row gets it from, so no page invents its own.
 FLOOR = 0.80
 
