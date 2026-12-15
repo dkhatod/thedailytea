@@ -153,7 +153,7 @@ def test_the_shipped_tree_has_a_witness_for_every_registered_number() -> None:
     registered = [row.name for row in tip_audit.knob_proofs.load_registry()]
     checked = {one.subject for one in audit.findings} - {"proof coverage"}
     assert checked == set(registered)
-    assert len(registered) == len(tip_audit.WITNESSES)
+    assert len(registered) == len(tip_audit.knob_proofs.WITNESSES)
 
 
 def _rows(root: Path):
@@ -169,7 +169,7 @@ def _root(tmp_path: Path, *, drop: str = "", registry: str = "") -> Path:
     Only the artefacts the census reads are copied: this is a copy of the tree's claims, not a
     fixture that answers for them.
     """
-    for where in sorted({one[2] for one in tip_audit.WITNESSES}):
+    for where in sorted({one[2] for one in tip_audit.knob_proofs.WITNESSES}):
         target = tmp_path / where
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((tip_audit.ROOT / where).read_bytes())

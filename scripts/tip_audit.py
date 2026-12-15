@@ -20,14 +20,16 @@ Four checks, one verdict each -- red means a certificate in somebody's report is
   its guard. `INEFFECTIVE` is the mutation engine's own word for it and it costs a full run to
   learn; a substring test costs nothing. This is the check that would have caught both dead
   anchors the night they died.
-- **census** -- every number a *witness* outside the registry declares (`WITNESSES`: a `make`
-  target that prints it, an `[[instrument]]` row in `harness/selftest.toml` whose answer is a
-  `row`, or the test that pins it) must have a row in `harness/knob_proofs.toml`, and every row
-  must have a witness. Neither side is derived from the other, and a witness is read before it is
-  believed: the set was derived from one file that declared six of the thirteen numbers, so on
-  15 Dec deleting any of the other seven left both sides of the comparison green. What it cannot
-  see: a number whose instrument is in neither `WITNESSES`, the registry, nor `PROOFS` -- nothing
-  in the tree declares it, so no wall can miss it until somebody names it here.
+- **census** -- every number a *witness* outside the registry declares (`knob_proofs.WITNESSES`:
+  a `make` target that prints it, an `[[instrument]]` row in `harness/selftest.toml` whose answer
+  is a `row`, or the test that pins it) must have a row in `harness/knob_proofs.toml`, and every
+  row must have a witness. The table and the check are `knob_proofs`' -- this audit reads them,
+  and so does `make knob-proofs` -- so neither keeps a second opinion. Neither side is derived
+  from the other, and a witness is read before it is believed: the set was once derived from one
+  file that declared six of the thirteen numbers, so on 15 Dec deleting any of the other seven
+  left both sides of the comparison green. What it cannot see: a number whose instrument is in
+  neither `WITNESSES`, the registry, nor `PROOFS` -- nothing in the tree declares it, so no wall
+  can miss it until somebody names it in the table.
 - **agree** -- a wall may only name an instrument the catalogue has, and every wall's
   "instruments with a knob proof" must be the *same* count, because they all read one file. This
   is the check that would have caught `0/15` beside the sibling wall's twelve.
@@ -227,114 +229,33 @@ def anchors(audit: Audit, root: Path = ROOT) -> None:
             )
 
 
-# --- census: the denominator is a witness per number, not the registry --------------------
-#: One witness per number a lane acts on: `(instrument, kind, artefact, needle)`.
-#:
-#: `kind = "row"` reads `harness/selftest.toml`: the manifest holding an `[[instrument]]` of that
-#: name whose `expect = "row"` is its own statement that the answer is a line of numbers.
-#: `kind = "text"` reads one artefact outside the registry -- the `make` target that prints the
-#: number, the module that computes it, or the test that pins it -- and `needle` is the line that
-#: stops existing with it.
-#:
-#: Why a table and not the registry: the registry cannot be its own denominator. A blind review
-#: deleted the `spawn-pins` row on 15 Dec and every wall stayed green, because the census derived
-#: its set from `selftest.toml`'s six `row` instruments and the other seven numbers had no witness
-#: outside the file they were registered in -- so a deletion dropped both sides at once. `agree`
-#: cannot see it either: it compares two numbers computed from the same file. A witness is a
-#: *second* declaration, in a different owner, of the same fact ("this instrument prints a number a
-#: lane reads"), and it is checked against its artefact before it is believed, so this table cannot
-#: go on describing a target or a pin that is gone.
-#: `test_tip_audit.py::test_deleting_any_registry_row_reds_by_name` deletes each of these in a temp
-#: copy and asserts the red names the row.
-WITNESSES: tuple[tuple[str, str, str, str], ...] = (
-    # The six the manifest already declares: `expect = "row"` is selftest.toml saying "a line of
-    # numbers", so these are not this table's opinion.
-    ("capacity-report", "row", "harness/selftest.toml", ""),
-    ("claims", "row", "harness/selftest.toml", ""),
-    ("denominator", "row", "harness/selftest.toml", ""),
-    ("knob-proofs", "row", "harness/selftest.toml", ""),
-    ("scenarios", "row", "harness/selftest.toml", ""),
-    ("tier-census", "row", "harness/selftest.toml", ""),
-    # The seven whose number is printed by a `make` target, computed by a module a target runs, or
-    # pinned by the test that owns it. The needle is a fact, not a layout: the size gate's entry,
-    # the card writer, the manifest counter, the citation sweep, the two lines `impact.py` prints,
-    # and the pin table the spawn counter is held to.
-    ("check-sizes", "text", "Makefile", "scripts/check_sizes.py"),
-    ("card", "text", "Makefile", "scripts/toolbelt_card.py"),
-    ("selftest-count", "text", "Makefile", "harness.core.selftest"),
-    ("doc-citation-census", "text", "Makefile", "scripts/check_doc_citations.py"),
-    ("impact-fan-in", "text", "scripts/impact.py", '_list_line("fan-in"'),
-    ("impact-selected-tests", "text", "scripts/impact.py", "tests {len(tests)} reached"),
-    ("spawn-pins", "text", "harness/tests/test_primitive_duplication.py", "OUTSIDE_PINS"),
-    # Landed after this table was cut, and the census redded it by design: `trial-report` prints a
-    # row of numbers (sessions, discovered, ttc, bypasses) and names itself in the manifest.
-    ("trial-report", "row", "harness/selftest.toml", ""),
-    ("adoption", "row", "harness/selftest.toml", ""),
-)
-
-
-def _witness_holds(kind: str, artefact: Path, needle: str) -> str:
-    """`""` when the artefact still speaks for its number, else the sentence naming what is gone.
-
-    A witness is believed only after it is read: a `make` target that was deleted, a module whose
-    printed line was refactored away, or a manifest row that lost `expect = "row"` is a number no
-    longer measured, and a table that kept demanding it would be a catalogue of fiction.
-    """
-    if not artefact.is_file():
-        return f"the witness {artefact.name} is gone: nothing in this tree computes this number"
-    text = artefact.read_text(encoding="utf-8", errors="replace")
-    if kind == "row":
-        try:
-            rows = tomllib.loads(text).get("instrument", [])
-        except tomllib.TOMLDecodeError as err:
-            return f"{artefact.name} will not parse ({err}): its `row` claim is unreadable"
-        for entry in rows if isinstance(rows, list) else []:
-            valid = entry.get("valid") if isinstance(entry, dict) else None
-            if (
-                isinstance(entry, dict)
-                and entry.get("name") == needle
-                and isinstance(valid, dict)
-                and valid.get("expect") == "row"
-            ):
-                return ""
-        return f"{artefact.name} no longer declares `{needle}` as a `row` instrument"
-    if needle not in text:
-        return f"{artefact.name} no longer holds {needle!r}: the number it prints lost its owner"
-    return ""
-
-
+# --- census: the denominator is a witness per number, and one owner holds the table ----------
+#: The table is `knob_proofs.WITNESSES` and the check is `knob_proofs.witness_gaps`; this audit
+#: reads both, and so does the wall a lane types when it adds a number (`make knob-proofs`, whose
+#: `--only NAME` form reds on the row being added). The table used to live *here*, and the page
+#: beside it derived its denominator from `harness/selftest.toml`'s six `row` instruments -- so
+#: seven of the numbers were loud in this audit and silent in the wall a lane actually ran, which
+#: is the wall that has to catch a deletion. One owner, two readers, and the direction is down:
+#: this module already imports `knob_proofs` for `load_registry`, and a page lanes run must not
+#: depend on the audit that grades it.
 def census(audit: Audit, root: Path = ROOT) -> None:
     """Every witnessed number must have a registry row, and every row a witness.
 
-    The pair is the check: a deletion reds *by name* here because the witness outside the registry
-    still demands the row, and a row added without naming where its number is printed reds here
-    because nothing else in the tree would miss it. Neither side is derived from the other.
+    The pair is the check: a deletion reds *by name* because the witness outside the registry still
+    demands the row, and a row added without naming where its number is printed reds because
+    nothing else in the tree would miss it. Neither side is derived from the other, and the
+    sentences are `witness_gaps`' own: a second wording here would be a second owner of the same
+    fact, and the two would disagree the first time one of them changed.
     """
     registry = knob_proofs.load_registry(root / "harness" / "knob_proofs.toml")
-    registered = {row.name for row in registry}
-    witnessed: set[str] = set()
-    for name, kind, where, needle in WITNESSES:
-        witnessed.add(name)
-        missing = _witness_holds(kind, root / where, name if kind == "row" else needle)
-        if missing:
-            audit.red("census", name, missing)
-        elif name not in registered:
-            audit.red(
-                "census",
-                name,
-                f"{where} still prints this number and harness/knob_proofs.toml registers no row"
-                f" for it: {len(registry)} row(s), none of them this name",
-            )
+    gaps = dict(knob_proofs.witness_gaps(root))
+    names = [one[0] for one in knob_proofs.WITNESSES]
+    names += [row.name for row in registry if row.name not in set(names)]
+    for name in names:
+        if name in gaps:
+            audit.red("census", name, gaps[name])
         else:
             audit.ok("census", name)
-    for row in registry:
-        if row.name not in witnessed:
-            audit.red(
-                "census",
-                row.name,
-                "registered, and no witness outside harness/knob_proofs.toml declares it: name the"
-                " artefact that would miss it, or deleting this row would red nothing",
-            )
     # The second, independent denominator: the proofs are *code*, so a deleted row orphans the
     # function it used to run. This is what catches a row whose witness is not in the table yet --
     # a number landed by another lane in the same minute -- without asking the table to be right
