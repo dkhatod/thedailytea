@@ -37,11 +37,24 @@ entry = "harness/core/capacity.py"
 command = "make capacity-report"
 timeout = 20
 invoker = "the owner's read of `[capacity]` in harness/harness.toml: the CPU rung is set from this table"
+# The fixture must be a **guard receipt**, and there are exactly two ways to get it wrong -- both
+# were wrong here, and the row only looked green because the lake env var had a second spelling, so
+# every row's `setup` wrote into the SHARED runs dir and the report priced a stranger's receipts.
+# Once `LAKE_ENV` is one name, the lake is this fixture and nothing else:
+#   1. the key is `cmd`, the one `scripts/memguard.sh` writes and `capacity_report.command_class`
+#      reads. `command` classifies as `other` and no class then answers the rung.
+#   2. it needs `P95_MIN_N` = 5 rows. Two rows are not a percentile, so `cpu_priced()` is False and
+#      the instrument answers `NOT MEASURED` with exit 2 -- correctly. The threshold is a design
+#      rule ("five rows is the smallest n where p95 is not the maximum wearing a statistical
+#      name"), so the fixture grew to five; the gate was not relaxed to accept two.
 valid = { args = [], setup = '''
 mkdir -p "$VISIBILITY_HOME"
 cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'
-{"command": "pytest harness/tests/test_capacity.py -q", "seconds": 3.2, "peak_mb": 120.0, "cpu_s": 2.9, "exit": 0, "kill_rule": null}
-{"command": "pytest harness/tests/test_capacity.py -q", "seconds": 2.8, "peak_mb": 118.0, "cpu_s": 2.6, "exit": 0, "kill_rule": null}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.2, "peak_mb": 120.0, "cpu_s": 2.9, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 2.8, "peak_mb": 118.0, "cpu_s": 2.6, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.0, "peak_mb": 121.0, "cpu_s": 2.7, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.1, "peak_mb": 119.0, "cpu_s": 2.8, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 2.9, "peak_mb": 117.0, "cpu_s": 2.5, "exit": 0}
 JSON
 ''', expect = "row" }
 invalid = { args = [], expect = "refuses" }
