@@ -6,12 +6,13 @@ picture. Two questions follow, and they are different classes with different own
 
 | question | class | the code that answers it |
 |---|---|---|
-| does this address count readers? | `beacon` | `picture_facts.is_beacon`, from geometry and a beacon host or path |
-| is this a promotional mark? | `promotional_mark` | this module, from the source's own name for the file |
+| does this address count readers? | `beacon` | `picture_facts.is_beacon` |
+| is this a promotional mark? | `promotional_mark` | this module |
 
-Keeping them apart is the whole point: a beacon is a counter nobody was meant to see, a
-mark is an offer the source printed on purpose, and the colophon owes the reader the right
-one. A mark is therefore **never** recorded as a beacon.
+`is_beacon` decides from geometry and a beacon host or path; this module decides from the
+source's own name for the file. Keeping them apart is the whole point: a beacon is a counter
+nobody was meant to see, a mark is an offer the source printed on purpose, and the colophon
+owes the reader the right one. A mark is therefore **never** recorded as a beacon.
 
 The address is the only measure. Shape and size corroborate and must never convict: on the
 14-day corpus 327 printed pictures are small and near square and every one is a photograph
