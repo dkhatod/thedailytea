@@ -28,6 +28,20 @@ import knob_inputs_pages as pages  # noqa: E402  # pyrefly: ignore[missing-impor
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 from knob_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
 
+
+def _registry_counts_today() -> tuple[int, str]:
+    """The reader's answer *before* the knob turns, derived from the registry it counts.
+
+    Typed here it was a second owner of the registry's size, and it went stale the night a 13th row
+    landed: the frozen knob answered for twelve, the page printed thirteen, the number moved on its
+    own, and `test_a_frozen_knob_is_red` failed -- while the wall it belongs to read green in the
+    owner's report. Deriving it is the only version of this fixture that cannot disagree with the
+    registry, which is what `make tip-audit` asks of every number with two readers.
+    """
+    count = len(knob_proofs.load_registry())
+    return count, f"knob proofs: {count} number(s)"
+
+
 #: One entry per proof that reads its fixture through a helper: the attribute, and the answer a
 #: frozen knob would give (the value the fixture has *before* the input changes).
 FROZEN: tuple[tuple[str, object], ...] = (
@@ -40,7 +54,7 @@ FROZEN: tuple[tuple[str, object], ...] = (
         "_tier_line",
         ("tier: repo 496 · harness 9 · host 3 · unclassified 0", 0),
     ),
-    ("a_phantom_row_moves_the_proof_count", "_registry_counts", (12, "knob proofs: 12 number(s)")),
+    ("a_phantom_row_moves_the_proof_count", "_registry_counts", _registry_counts_today()),
     ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
 )
 

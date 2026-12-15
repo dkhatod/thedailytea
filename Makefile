@@ -626,6 +626,20 @@ docs-drift: docs-openapi
 sabotage:
 	uv run python scripts/sabotage.py --strict-coverage $(ARGS)
 
+# --- Tip audit: are the four walls' certificates true at *this* sha? ---------------------------
+# The night's four validation walls each went green at their own commit and two of them read
+# reject at the tip: a guard whose mutation anchor a refactor had moved, a knob proof that could
+# not see a registry row landed after it, `0/15` printed beside a sibling wall's twelve, and a
+# coverage denominator that was the catalogue's own row count. None of it needed a human; it
+# needed a comparison. This runs no proof (0.2 s against sabotage's 44 s) because every one of
+# those defects is visible in the files the walls read.
+#   make tip-audit                               # the four checks and one line per wall
+# Exit 0 the four walls describe one tree · 1 a certificate in somebody's report is not true here
+# (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
+.PHONY: tip-audit
+tip-audit:
+	uv run python scripts/tip_audit.py $(ARGS)
+
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded
 # for that line, restore the exact bytes. MODULE is the file to probe; ARGS passes --max/--timeout.

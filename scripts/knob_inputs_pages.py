@@ -42,7 +42,11 @@ from pathlib import Path
 from types import ModuleType
 
 from harness.core import proc
-from knob_inputs import ROOT, ProofFailed, restored  # restored is re-exported
+from knob_inputs import (  # pyrefly: ignore[missing-import]  # a path import
+    ROOT,
+    ProofFailed,
+    restored,  # re-exported
+)
 
 CITATIONS = ROOT / "scripts" / "check_doc_citations.py"
 

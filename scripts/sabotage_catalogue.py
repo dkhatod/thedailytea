@@ -260,7 +260,3 @@ ENTRIES: tuple[Entry, ...] = (*ENTRIES, *GATE_ENTRIES)
 #: Guards this catalogue does not mutate, with the reason. Each prints on every run, and
 #: `--strict-coverage` refuses one: a stub is a decision to argue for, not a place to park.
 UNPROVABLE: dict[str, str] = {}
-
-#: Instruments that print a number, with the proof that the number moves when its input does
-#: (`VALIDATION.md` §G3). Filled by the lane that owns those proofs; printed as `0 of N` today.
-KNOB_PROOFS: dict[str, str] = {}

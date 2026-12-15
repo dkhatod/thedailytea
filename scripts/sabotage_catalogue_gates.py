@@ -30,67 +30,20 @@ IMPACT = "scripts/impact.py"
 IMPACT_TESTS = "scripts/tests/test_impact_base.py"
 VERIFY_CHANGED = "scripts/verify_changed.py"
 VERIFY_CHANGED_TESTS = "scripts/tests/test_verify_changed.py"
-#: The selection line `impact` shares with `verify-changed`. The mutant reads `<` where the
-#: filter reads `is not None`: a boundary off by one edge drops a test at the documented cap
+#: `impact`'s selection line. A lane refactored it from a tuple comprehension to
+#: `reached = {...}` and this anchor stopped matching -- so the row printed `INEFFECTIVE` on a
+#: forty-second run nobody was watching, and the boundary had no test. The mutant reads `<` where
+#: the filter reads `is not None`: a boundary off by one edge drops a test at the documented cap
 #: and the receipt still says the cap was printed, not that a test fell out of it.
-SELECTION_LINE = "tests = tuple(path for path in candidates if closure.reach(path) is not None)"
+#: `make tip-audit` asks this substring question in 0.2 s, which is what keeps it true.
+SELECTION_LINE = "reached = {path for path in candidates if closure.reach(path) is not None}"
 STRICT_DEPTH = (
-    "tests = tuple(\n"
+    "reached = {\n"
     "        path\n"
     "        for path in candidates\n"
     "        if (hit := closure.reach(path)) is not None"
-    " and hit[1] < selector_closure.MAX_TEST_DEPTH\n"
-    "    )"
-)
-#: The docstring line that lied for weeks: `scripts/impact.py` promised a target no recipe
-#: defined, and the page-shaped scan missed it because a docstring writes a command bare.
-IMPACT_PROMISE = "# or: make impact FILE=<path>"
-SPAWN_PIN_TESTS = "harness/tests/test_primitive_duplication.py"
-SPAWN_PIN_TARGET = "scripts/verify_tally.py"
-#: A raw spawn, in the smallest shape the counter sees: an `import subprocess` and one call.
-#: `verify_tally.py` is pinned at one site already, so this *grows* a pinned file (the other
-#: half of the pin, `added`, is a new file and cannot be a textual mutation).
-SPAWN_PROBE = (
-    '\n\nimport subprocess\n\n\ndef _sabotage_probe() -> None:\n    subprocess.run(["true"])\n'
-)
-SELFTEST_TESTS = "harness/tests/test_selftest.py"
-MANIFEST = "harness/selftest.toml"
-#: One `[[instrument]]` row, deleted whole while `make vocabulary` stays in the Makefile, so the
-#: registry's unrouted direction has a script with no row to name. Written out because
-#: `Entry.find` is a literal: the row is data in a file this catalogue does not parse.
-VOCAB_ROW = (
-    '[[instrument]]\nname = "vocabulary"\nentry = "scripts/vocab.py"\n'
-    'command = "make vocabulary"\ntimeout = 20\n'
-    'invoker = "`make verify-static`, first: a tooling page may not name a `make` target the tree '
-    "does not have. It runs before the type check because a pyrefly red would otherwise hide the "
-    'doc verdict"\n'
-    'valid = { args = [], expect = "text" }\n'
-    'invalid = { args = ["--root", "/nonexistent"], expect = "refuses" }\n\n'
-)
-
-
-# --- 15 Dec: the gates that shipped while the catalogue did not know them ---
-#
-# Every row below was written because a lane *asked* whether the gate bit and found no
-# answer: `sabotage --list` named none of `impact`, `impact-base`, `verify-changed`,
-# `make card`, the selftest registry, the spawn pin or the docstring-phantom sweep, so a
-# green run said "sixteen old guards bite" while tonight's gates were never asked.
-ARCH_TESTS = "backend/tests/test_architecture.py"
-IMPACT = "scripts/impact.py"
-IMPACT_TESTS = "scripts/tests/test_impact_base.py"
-VERIFY_CHANGED = "scripts/verify_changed.py"
-VERIFY_CHANGED_TESTS = "scripts/tests/test_verify_changed.py"
-#: The selection line `impact` shares with `verify-changed`. The mutant reads `<` where the
-#: filter reads `is not None`: a boundary off by one edge drops a test at the documented cap
-#: and the receipt still says the cap was printed, not that a test fell out of it.
-SELECTION_LINE = "tests = tuple(path for path in candidates if closure.reach(path) is not None)"
-STRICT_DEPTH = (
-    "tests = tuple(\n"
-    "        path\n"
-    "        for path in candidates\n"
-    "        if (hit := closure.reach(path)) is not None"
-    " and hit[1] < selector_closure.MAX_TEST_DEPTH\n"
-    "    )"
+    "\n        and hit[1] < selector_closure.MAX_TEST_DEPTH\n"
+    "    }"
 )
 #: The docstring line that lied for weeks: `scripts/impact.py` promised a target no recipe
 #: defined, and the page-shaped scan missed it because a docstring writes a command bare.
@@ -211,7 +164,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="card-currency",
         guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_targets.py",
+        target="scripts/explain_provenance.py",
         find='call="FILE=scripts/explain_targets.py",',
         replace='call="FILE=scripts/impact.py",',
         gate="make card ARGS=--check",

@@ -15,7 +15,7 @@ import ast
 import re
 import sys
 import tomllib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 import reader_floor  # pyrefly: ignore[missing-import]
@@ -113,3 +113,84 @@ def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
         print(problem, file=sys.stderr)
         raise SystemExit(reader_floor.NOT_MEASURED)
     return ids
+
+
+def catalogue_patterns(guards: Iterable[str], guard_globs: Sequence[str]) -> list[str]:
+    """Every file whose tests the catalogue names, plus the globs it watches whole.
+
+    This was `list(guard_globs) or ...` in the engine, so discovery only ever read two globs and a
+    `def test_` appended to a file the catalogue already names was invisible: `--strict-coverage`
+    reported 26/26 and exited 0 for a guard nobody had proved (15 Dec review -- the sharpest
+    finding of the night). The catalogue's own files are the denominator it was claiming.
+    """
+    files = {one.split("::")[0] for one in guards if one.split("::")[0].endswith(".py")}
+    return sorted(files | set(guard_globs))
+
+
+def unproved(found: Iterable[str], covered: Iterable[str], pins: Mapping[str, int]) -> list[str]:
+    """Discovered guards no catalogue row proves -- named only where they exceed the pin.
+
+    A bare list is unusable as a gate: 111 tests live in the files the catalogue names and only 16
+    have a mutation, so `UNCOVERED` for all of them is a red nobody can act on and the temptation is
+    to narrow discovery until it sees nothing (which is what happened). The pin is per file, the
+    same shape as the spawn pin, so **growth reds by file and count** and a conversion lowers the
+    number in the same commit. The denominator is the tree; the pin is only the debt's size.
+    """
+    by_file: dict[str, list[str]] = {}
+    proved = set(covered)
+    for guard in found:
+        if guard not in proved:
+            by_file.setdefault(guard.split("::")[0], []).append(guard)
+    out: list[str] = []
+    for path in sorted(by_file):
+        pin = pins.get(path, 0)
+        named, count = len(by_file[path]), len(by_file[path]) - pin
+        if count > 0:
+            out.append(
+                f"{path}: {named} test(s) no catalogue row proves, against a pin of {pin} "
+                f"-- {count} more than the debt this catalogue names"
+            )
+        elif count < 0:
+            out.append(
+                f"{path}: only {named} unproved test(s) against a pin of {pin} -- lower the pin"
+            )
+    return out
+
+
+def coverage_knob_proofs(root: Path) -> int:
+    """Catalogued instruments carrying a knob proof, read from the registry that owns the proofs.
+
+    This line used to read `KNOB_PROOFS`, a dict nobody wired, so `make sabotage` printed
+    `0/15 instrument(s) with a knob proof` while `make knob-proofs` proved twelve in the same
+    tree and the owner was told the zero (15 Dec review). A number with two owners disagreed
+    with itself; `harness/knob_proofs.toml` is now the only one, and `make tip-audit` reds if
+    this and the registry ever separate again.
+    """
+    import tomllib
+
+    try:
+        registry = tomllib.loads((root / "harness" / "knob_proofs.toml").read_text("utf-8"))
+        catalogue = tomllib.loads((root / "harness" / "selftest.toml").read_text("utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return 0
+    instrument = {one.get("name") for one in catalogue.get("instrument", []) if one.get("name")}
+    return len(
+        {one.get("name") for one in registry.get("instrument", []) if one.get("proof")} & instrument
+    )
+
+
+#: Unproved `def test_` guards per file the catalogue names: 111 today, and the pin is the
+#: difference between a denominator that is *discovered* and one that is the catalogue's own row
+#: count. Measured 16 Dec against the tip with `discover` over `catalogue_patterns`. Growth reds
+#: by file and count, a conversion lowers the number, and a planted
+#: `def test_a_new_guard_nobody_proved(): pass` can no longer pass `--strict-coverage` at 26/26 --
+#: the review's sharpest finding. These are not rows to write in a hurry: one mutation per guard is
+#: a forty-second run each, so the pin names the debt and a lane pays it down.
+UNPROVED_IN_FILE: dict[str, int] = {
+    "harness/tests/test_selftest.py": 43,
+    "harness/tests/test_visibility_secrecy.py": 30,
+    "harness/tests/test_visibility_selector.py": 19,
+    "scripts/tests/test_verify_changed.py": 8,
+    "scripts/tests/test_impact_base.py": 6,
+    "harness/tests/test_primitive_duplication.py": 5,
+}

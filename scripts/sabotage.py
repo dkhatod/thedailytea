@@ -73,9 +73,15 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-from sabotage_discovery import _instruments, guard_ids  # noqa: E402  # a path import
+from sabotage_discovery import (  # noqa: E402  # a path import
+    UNPROVED_IN_FILE,
+    _instruments,
+    catalogue_patterns,
+    coverage_knob_proofs,
+    guard_ids,
+    unproved,
+)
 
-# Verdicts a row can carry. The first four are the ones the selftest pins.
 BITE = "BITE"
 INEFFECTIVE = "INEFFECTIVE"
 SILENT = "SILENT GUARD"
@@ -184,16 +190,14 @@ class Row:
 class Coverage:
     """The four numbers, in one line, so a green says how much it covered.
 
-    `VALIDATION.md` names them and nothing printed them, which is how a catalogue of
-    twenty guards read as "the harness is proved": guards in the catalogue, guards
-    with a mutation, guards that actually bit, instruments with a knob proof.
+    A catalogue of twenty guards with no line under it read as "the harness is proved".
     """
 
-    guards: int  # guard ids the catalogue names, plus any a discovery found uncovered
+    guards: int  # guard ids the catalogue names
     mutations: int  # guard ids with a mutation that must red them
     bit: int | None  # guard ids whose mutation actually bit; None = no gate was run
     instruments: int  # `[[instrument]]` rows in harness/selftest.toml
-    knob_proofs: int  # those with a registered knob proof (0 today: named, not hidden)
+    knob_proofs: int  # of those, the ones harness/knob_proofs.toml proves
 
     def line(self) -> str:
         bit = "not run" if self.bit is None else f"{self.bit} bit"
@@ -506,14 +510,16 @@ def run_catalogue(
     coverage_from: Sequence[Entry] | None = None,
     strict_coverage: bool = False,
     knob_proofs: int = 0,
+    unproved_in_file: dict[str, int] | None = None,
 ) -> Report:
     """Run the entries. `coverage_from` is the whole catalogue when `entries` is a
     subset (`--only`): a filtered run must not report the rest as UNCOVERED."""
     unprovable = dict(unprovable or {})
+    unproved_in_file = dict(unproved_in_file or {})
     catalogue = list(coverage_from if coverage_from is not None else entries)
-    patterns = list(guard_globs) or sorted({entry.guard.split("::")[0] for entry in catalogue})
+    patterns = catalogue_patterns([entry.guard for entry in catalogue], guard_globs)
     covered = {entry.guard for entry in catalogue} | set(unprovable)
-    uncovered = [guard for guard in guard_ids(root, patterns) if guard not in covered]
+    uncovered = unproved(guard_ids(root, patterns), covered, unproved_in_file)
 
     before = git_status(root)
     started = time.monotonic()
@@ -537,7 +543,7 @@ def run_catalogue(
         # The denominators come from the whole catalogue, never from the rows that ran: a
         # `--only` run must not report that the other guards were never proved.
         coverage=Coverage(
-            guards=len(covered | set(uncovered)),
+            guards=len(covered),
             mutations=len({entry.guard for entry in catalogue}),
             bit=len({row.entry.guard for row in rows if row.ok}),
             instruments=_instruments(root),
@@ -598,12 +604,11 @@ def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...], dict[str
         list(sabotage_catalogue.ENTRIES),
         dict(sabotage_catalogue.UNPROVABLE),
         tuple(sabotage_catalogue.GUARD_GLOBS),
-        dict(sabotage_catalogue.KNOB_PROOFS),
     )
 
 
 def _print_catalogue() -> None:
-    entries, unprovable, globs, knob_proofs = _catalogue()
+    entries, unprovable, globs = _catalogue()
     print(f"guard globs: {', '.join(globs)}")
     for entry in entries:
         print(f"{entry.name:<40} {entry.target:<48} {entry.guard}")
@@ -615,7 +620,7 @@ def _print_catalogue() -> None:
             mutations=len({entry.guard for entry in entries}),
             bit=None,
             instruments=_instruments(ROOT),
-            knob_proofs=len(knob_proofs),
+            knob_proofs=coverage_knob_proofs(ROOT),
         ).line()
     )
 
@@ -666,7 +671,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         _print_catalogue()
         return EXIT_OK
 
-    entries, unprovable, globs, knob_proofs = _catalogue()
+    entries, unprovable, globs = _catalogue()
     catalogue = entries
     if args.only:
         wanted = set(args.only)
@@ -685,7 +690,8 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         unprovable=unprovable,
         coverage_from=catalogue,
         strict_coverage=args.strict_coverage,
-        knob_proofs=len(knob_proofs),
+        knob_proofs=coverage_knob_proofs(root),
+        unproved_in_file=dict(UNPROVED_IN_FILE),
     )
     for guard in report.uncovered:
         print(f"UNCOVERED      {guard}  (a guard with no mutation: write one in the catalogue)")
