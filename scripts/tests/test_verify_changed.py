@@ -76,6 +76,24 @@ def test_the_exit_code_is_the_selected_run_s_own(capsys: pytest.CaptureFixture[s
     assert "red (2)" in out, out
 
 
+def test_the_receipt_line_names_what_the_depth_cap_dropped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """R3: a bounded selection is printed with its bound, in the line a lane reads.
+
+    `depth ≤ 4` drops files silently; on a green run that reads as a proof. The dropped count and
+    the rule that selected the rest belong in the receipt, beside the seconds and the command.
+    """
+    run = Recorder(0, 0)
+    bounded = _selection(cap_hit=("backend/app/deep/one.py",), rule="imports")
+    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: bounded)
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "depth ≤ 4" in out, out
+    assert "dropped 1 file(s)" in out, out
+    assert "by imports" in out, out
+
+
 def test_an_unattributable_change_runs_the_whole_suite_and_says_why(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
