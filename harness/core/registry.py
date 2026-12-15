@@ -78,7 +78,7 @@ def script_commands(root: Path = ROOT) -> tuple[str, ...]:
 
 
 def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:
-    """Every `scripts/x.py` a real recipe line runs that is **not** a file here, as `target:line path`.
+    """Every `scripts/x.py` a real recipe line runs that is **not** a file, as `target:line path`.
 
     The direction `script_commands` cannot see, because it keeps only paths that exist: a recipe
     naming a script deleted out from under it is invisible to the registry cross-check (no file to
