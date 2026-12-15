@@ -52,7 +52,7 @@ be `env: make: No such file or directory` and prove nothing. Replaced with
 ## 3. P0-1 — `make selftest` crashed where it should have said NOT MEASURED
 
 `_grep` ran a bare `["rg", ...]`. On this machine `rg` exists only at
-`/Users/dkat/.pi/agent/bin/rg` (the bash tool's PATH); on `/usr/bin:/bin:/opt/homebrew/bin`
+`~/.pi/agent/bin/rg` (the bash tool's PATH); on `/usr/bin:/bin:/opt/homebrew/bin`
 `command -v rg` is rc 1 **and that is the honest machine state** — which is also why two lanes
 could honestly report `rc 0` (their shell had the agent bin) beside a byte count belonging to a
 third lane.

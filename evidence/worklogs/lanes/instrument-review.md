@@ -2,7 +2,7 @@
 
 ## Where I started
 
-`/Users/dkat/Documents/cs/tea-pgstack` at `27c2b20dc` on `feat/postgres-slices-a-f`. The brief listed nine
+`~/Documents/cs/tea-pgstack` at `27c2b20dc` on `feat/postgres-slices-a-f`. The brief listed nine
 subjects "on disk now". At that tip, five of the nine paths did not exist. Nothing was wrong with the disk: the
 instruments sit on **unmerged lane branches**, and the brief was written from the set of lanes that had
 reported rather than from the tree.

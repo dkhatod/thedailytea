@@ -168,7 +168,7 @@ probe compared the exact repo-relative string — forgery (c) of the blind revie
 ## 47 · An absent-tool defect is invisible on the machine that has the tool
 **LANDED @ 6d503521b**
 
-`rg` sits at `/Users/dkat/.pi/agent/bin/rg` here, so `make selftest`'s canonical invocation **passes** and the `FileNotFoundError` crash only
+`rg` sits at `~/.pi/agent/bin/rg` here, so `make selftest`'s canonical invocation **passes** and the `FileNotFoundError` crash only
 appears off that PATH. **Any instrument that shells out must be tested with the tool removed** — `PATH=/usr/bin:/bin` — or its refusal
 contract is unproven on the machine that wrote it.
 
@@ -264,7 +264,7 @@ inherited and `no-logos-wip`'s 97 → 110 looked like noise. Claim the paths bef
 `test-strength` censused the **8 red `harness/tests` files** and found **6 are environment, not tree**: `observe` spawns an ambient `python3`
 that lacks `duckdb` (`lake ingest skipped … No module named 'duckdb'`, exit 2), and **two `test_selftest` rows are PATH-dependent inside one
 pytest process** — green alone, red in the full run, because `selftest.py:355` invoked `["rg", …]` with no `shutil.which` (`rg` exists here
-only as a shim at `/Users/dkat/.pi/agent/bin/rg`). The other two are **tree reds owned by other landers** (raw `subprocess.run` in
+only as a shim at `~/.pi/agent/bin/rg`). The other two are **tree reds owned by other landers** (raw `subprocess.run` in
 `scripts/{facts,upkeep}.py` + two test files; `harness/bin/claims.py` has an entry point and no `[[instrument]]` row).
 
 **Rules:** (a) a spawned interpreter must be given what it needs or refused — `NOT MEASURED (spawned python lacks duckdb)` beats a red;

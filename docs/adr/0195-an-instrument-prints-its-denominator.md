@@ -16,11 +16,12 @@ prints the subset. Each was found by a different lane, on a different day, and e
 | `docs/harness/LAW-QUEUE.md` | "44 rules" | rules a lane must obey | 23 are `PROSE`, 2 `UNMERGED` — **52 % unenforceable** |
 | `evidence/trial/SCORE.md` | arm vs control routing | lanes after the arm landed | strict rung **N = 0**; prose rung 7 of 12 needed |
 | `make quick` (lane `lake-feed`) | `(2 covered)` — no `covered N/M` is printed at all | harness + scripts files the fast gate can speak for | **2 fed / 2 of 273 recordable / 0 of 273 in CI** |
-| the lake (`coverage_collect.py:259`) | `ok = true` | a complete coverage run | a run **killed at 2 794 of 6 286** tests, published as complete |
+| the lake (`coverage_ingest.py::ingest_coverage_data`) | `ok = true` | a complete coverage run | a run **killed at 2 794 of 6 286** tests, published as complete |
 
-The last one is the sharpest: `ok` is defined as `parsed >= 1 and failed == 0` — *some worker files existed* — and
+The last one is the sharpest: `ok` was defined as `parsed >= 1 and failed == 0` — *some worker files existed* — and
 the nightly selector consumes the latest `ok` run, so every downstream number about "what CI measured" inherits a
-partial run as if it were whole. It is pre-existing at `land/final5` and it was found only when a lane's own
+partial run as if it were whole. `run_completion.py::ok_and_reason` now adds the run's own recorded end to that test.
+It is pre-existing at `land/final5` and it was found only when a lane's own
 deliberate SIGTERM turned up in the lake as a finished run.
 
 `AGENTS.md` sets the rule this ADR answers: *"A defect seen twice signals a missing foundation. Record an ADR

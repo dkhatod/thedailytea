@@ -1,6 +1,6 @@
 # lane/land-reviews — land the review pass, and rebuild the file a reload depends on
 
-**Absolute path of this log:** `/Users/dkat/Documents/cs/tea-pgstack/evidence/worklogs/lanes/land-reviews.md`
+**Path of this log** (home elided): `~/…/evidence/worklogs/lanes/land-reviews.md`
 (on `land/reviews`, and at `/tmp/wt-lrev/evidence/worklogs/lanes/land-reviews.md` in the worktree).
 
 **Task.** `harness-local/agent-workflow/briefs/land-reviews.md` (18 lines) + the lane instruction: land every
@@ -9,7 +9,7 @@ evidence commit of the review pass onto `origin/land/batch3` @ `919d27cf8` with 
 **Evidence-only:** this lane wrote no product code and ran no full suite. Every command was capped at 300 s
 (`perl -e 'alarm 300; exec @ARGV' …`); `timeout(1)` does not exist on this machine.
 
-**Worktree.** `cd /Users/dkat/Documents/cs/tea-pgstack && git coworktree add /tmp/wt-lrev -b land/reviews 919d27cf8`.
+**Worktree.** `cd ~/Documents/cs/tea-pgstack && git coworktree add /tmp/wt-lrev -b land/reviews 919d27cf8`.
 
 **Deliverables.** 5 `--no-ff` landings (`ca288ed3d`, `c688f7558`, `c96851662`, `b27980a72`, `e2cd20312`) ·
 `evidence/reds.jsonl` 12 → 39 rows and `evidence/reviews.jsonl` 5 → 20 rows, 0 duplicate ids ·

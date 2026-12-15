@@ -129,7 +129,7 @@ writer must agree with the reader, or the instrument lies in the direction of "g
 ## 11. Proofs, pasted (every command capped, its child's rc echoed, its log `wc -c`-verified)
 
 `tip = 51b9be015` · `dirty = 0` before the battery · `rg` resolved only as
-`/Users/dkat/.pi/agent/bin/rg` — `command -v rg` in this shell printed nothing, and `make selftest`
+`~/.pi/agent/bin/rg` — `command -v rg` in this shell printed nothing, and `make selftest`
 died `FileNotFoundError: 'rg'` until the run was given that directory on `PATH` (§70, live).
 
 **1 · `make lane-start` writes the header *and* the sidecar, and is idempotent.**
