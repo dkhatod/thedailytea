@@ -48,8 +48,9 @@ a struck name the tree has. Comparing the exact string alone is what certified a
 > green). It parses this file and the live `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true
 > then, not audited against today. **Three limits it states rather than hides:** an absence is read from a **list** of present-tense phrases
 > (`does not exist`, `did not land`, `no remote contains`, …) within **40 characters back and 120 forward** of the name — both numbers are a
-> choice, not a measurement, and both are printed here and in the gate's own legend so the reach is not a secret; right at the edge a sentence
-> two characters out of reach is not read, so the next spelling or the next distance re-opens the class (§75). A **time-scoped history**
+> choice, not a measurement, and both are printed here and in the gate's own legend so the reach is not a secret; they are asymmetric because
+> a claim's subject usually comes before its predicate, and the forward reach has to clear a command and an arrow. Right at the edge a false
+> absence **two characters** out of reach passes (one did), so the next spelling **and** the next distance re-open the class (§75). A **time-scoped history**
 > sentence — one that names a date or a sha, or says `until`/`before`/`as of` (“on that head the count was 0”, “`scripts/law_claims.py` was
 > not in this tree at `4b98efb9e`”) — is about *then*, so it is **not read as a claim about today**; the price is stated with it: a false
 > *historical* absence is never caught here. And an absence asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
