@@ -4,9 +4,13 @@
 # Every row also declares `source`, and there is no default: `red` means a test in a
 # suite reports it (so the row names `test`, `suite` and `cause`), and `review` means
 # nothing in a suite does (so the row names no test and carries `found_by`: the date,
-# which review found it, and what reports it -- a gate, or nothing). Absence is not a
-# statement: `test: ""` cannot say "a review found this", which is how seven such rows
-# landed unnoticed and crashed the printer. The rule lives in `scripts/reds.py` shape().
+# which review found it, and -- in backticks or parentheses -- a citation that resolves:
+# a review row `evidence/reviews.jsonl#<id>`, a section `evidence/reviews/<file>.md §<n>`,
+# the gate `make <target>`, or the script that gate runs `scripts/<name>.py`). Absence is
+# not a statement: `test: ""` cannot say "a review found this", which is how seven such
+# rows landed unnoticed and crashed the printer. A date alone is not a citation either:
+# `found_by: "2026-12-15 no"` passed the check that was only a date and thirteen
+# characters. The rule is `scripts/reds.py` faults().
 
 {"id": "scripts-raw-runner", "state": "fixed", "source": "red", "test": "test_no_file_under_scripts_gained_a_raw_runner", "suite": "harness/tests", "cause": "four files under scripts/tests/ launched git/make/pytest themselves instead of harness.core.proc.run", "introduced_at": "unknown", "owner": "harness primitives", "opened": "2026-12-14", "fix_commit": "356b7418d", "closed": "2026-12-14"}
 {"id": "ingest-pins", "state": "fixed", "source": "red", "test": "test_cli_ingest_no_args_keeps_plain_output_shape", "suite": "harness/tests/test_visibility_federation.py", "cause": "the ingest line grew receipts= when receipts landed and the pin (and docs/testing-visibility.md) still said ingested=0 spans=0 pruned=0 — the counter is real, the pin lied", "introduced_at": "unknown", "owner": "observe output shape", "opened": "2026-12-14", "fix_commit": "356b7418d", "closed": "2026-12-14"}
