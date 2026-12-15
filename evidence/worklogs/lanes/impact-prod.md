@@ -59,6 +59,19 @@ to select, correctly not a pass. So: **26 of 26 commits that changed python are 
 (`imports + pytest (3 changed test file(s) run themselves)`), 176 tests, green, 33.2 s — the same
 shape of commit that fell back at `d63e5323d`.
 
+## Reproduce the two tables
+
+```sh
+git coworktree add --detach /tmp/wt-sweep cae460a17        # the window's tip, one scratch tree
+# (A) the brief's command at each commit's own tree, by tool at <ref>:
+uv run python harness-local/agent-workflow/evidence/impact-prod/sweep.py     before <tool>/scripts/impact.py 30      # after: <tool> = this lane; before: d63e5323d's copy
+# (B) the same change sets against today's graph: sweepC.py <label> <tool dir> 30
+```
+The rig is kept beside this log (`sweep.py` = A, `sweepC.py` = B, `depthcensus.py`, `residual.py`) and the
+results are `/tmp/ip-sweep-*.tsv` / `/tmp/ip-sweepC-*.tsv`; the before tool is
+`git show d63e5323d:scripts/impact.py` beside `harness/bin/tdt_test_visibility/` from the same ref.
+All of it is removable; nothing outside `evidence/` is a deliverable.
+
 ## The three rules and their falsifiers
 
 Each falsifier failed first (`820cb95fa`, 12 red) on a real `git init` checkout.

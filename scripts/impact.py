@@ -194,7 +194,7 @@ def _git(root: Path, *args: str) -> str:
 def changed(root: Path, base: str) -> list[str]:
     """The python files this tree changes against `base`, tracked or untracked, sorted.
 
-    The same two commands `make verify-static-changed` runs (Makefile:198), because the question is
+    The same two commands `Makefile::verify-static-changed` runs, because the question is
     the same one -- *what did this branch touch* -- and two answers to it would drift apart.
     """
     tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "*.py")
