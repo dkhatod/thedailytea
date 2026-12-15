@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
@@ -19,6 +20,7 @@ REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_queue  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets as et  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
@@ -167,8 +169,8 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
         "different target from `make fact`, and only the registered one is executed"
     )
     assert {"impact-base", "card", "find", "impact", "vocabulary"} <= derived, (
-        "the five rows listed in `Provenance`'s docstring as disagreeing: the derivation is what "
-        "makes that list checkable instead of prose"
+        "the five rows this test's sibling corrected from a stale cell to `gate:selftest`: the "
+        "derivation is what made the correction checkable instead of prose"
     )
     assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (
         ".github/workflows/nightly.yml's `run:` lines are the second half"
@@ -176,6 +178,43 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
     assert not {row.target for row in et.deletion_queue(et.PROVENANCE)} & derived, (
         "today's tree: nothing the tree runs is in the queue, so the guards above bite only on a "
         "future declaration"
+    )
+
+
+def test_every_registered_instrument_declares_gate_selftest() -> None:
+    """The convention's other half, mechanically: registry row in, `gate:selftest` out.
+
+    `Provenance`'s docstring owns the rule and `derived_invokers` owns the execution half; this is
+    the declaration side of the same fact, and a sentence in a docstring cannot fail. Five rows
+    read `manual`, `alias:impact` or `gate:verify-static` while `make selftest` executed them
+    (`harness/core/selftest.py:626` runs a `run_row` for every registered row, and `Row.manual`
+    at 188-191 only skips the *claim*), so the disagreement is re-read from the two files that
+    hold it. A target that genuinely is not `gate:selftest` says so in `declared`, opening with
+    ``not `gate:selftest`:`` and naming the invoker it has instead - a written reason, not silence.
+    """
+    registry = tomllib.loads((REPO / "harness/selftest.toml").read_text())["instrument"]
+    rows = {row.target: row for row in et.PROVENANCE}
+    checked, wrong = 0, []
+    for instrument in registry:
+        for target in explain_queue.make_target(str(instrument.get("command", ""))):
+            row = rows.get(target)
+            if row is None:
+                continue
+            checked += 1
+            if row.invoker == "gate:selftest" or row.declared.startswith("not `gate:selftest`:"):
+                continue
+            wrong.append(
+                f"{instrument['name']} (harness/selftest.toml) runs `{instrument['command']}`, "
+                f"so `make selftest` invokes it, and {target} declares {row.invoker!r}"
+            )
+    assert checked >= 10, (
+        f"only {checked} registered instruments resolved to `make <target>`: the registry held 13 "
+        "when this landed, and a read that found none would pass the check below vacuously"
+    )
+    assert not wrong, (
+        f"{len(wrong)} registered instrument(s) disagree with the table: an `[[instrument]]` row "
+        "is an invoker (`gate:selftest`) and a reader (its grading reads a value out of the "
+        "answer) - correct the row, or say in `declared` why not: " + "; ".join(wrong)
     )
 
 
