@@ -452,6 +452,18 @@ PROVENANCE: tuple[Provenance, ...] = (
         "deleted scripts/gen_utilization.py cited the same cut in prose and read no field of it "
         "(harness/session/utilization.py is the rule now)",
     ),
+    Provenance(
+        "trial-report",
+        "none (an answer, not a file: the receipts lake is its input and one row per session is "
+        "its output)",
+        0,
+        "manual",
+        declared="landed with the blind trial (lane/trial-report, 15 Dec): nothing runs it and no "
+        "code reads its answer -- the manager reads the two claim lines and dispatches the arm, "
+        "which is a decision, not a reader -- so the row is manual with 0 and shows in the "
+        "deletion queue until the trial closes and something consumes it. `--json` exists for "
+        "that consumer and none is wired yet",
+    ),
     Provenance("setup-browsers", "none", 0, "manual"),
     Provenance("setup-check", "none", 1, "gate:setup"),
     Provenance(

@@ -1119,6 +1119,24 @@ capacity-report:
 .PHONY: session-report
 session-report:
 	uv run python -m harness.session.report $(ARGS)
+
+# --- The blind adoption trial: does an agent find the toolbelt unasked? ---
+# `ADOPTION-TRIAL.md` pre-registered C2 (>= 3 of 12 blind sessions discover and invoke the scoped
+# tool) and C3 (B1 waiting on a long command leads the wall-time classes), and nothing scored them.
+# This reads the receipts lake through `run_root()` -- the path `lake_receipts.py` owns -- folds rows
+# into sessions per lane (split on a silence longer than `GAP`, default 1800 s), and prints one row
+# per session plus the arm aggregate and both claims with their denominators. `LANES=trial,adopt`
+# selects lanes by id and `SINCE=<iso>` by start; neither prints the whole lake -- the arm is what
+# the manager asks for. **Per session, never per invocation.** Exit 0 measured, 2 cannot measure
+# (no lake, an unreadable one, or an empty selection), and an empty blind arm prints
+# `0 of 0 measured` -- never `0 of 12`, which would be an invented denominator. A claim the data
+# cannot answer is named as unscorable with the field that would fix it, not filled in. Not a gate:
+# its subject is the trial's bookkeeping, not the code under review.
+LANES ?=
+SINCE ?=
+.PHONY: trial-report
+trial-report:
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/trial_report.py $(if $(strip $(LANES)),--lanes "$(strip $(LANES))",) $(if $(strip $(SINCE)),--since "$(strip $(SINCE))",) $(ARGS)
 # --- The lane registry: who is editing what, right now (docs/lanes.md) ---
 # Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
 # file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,
