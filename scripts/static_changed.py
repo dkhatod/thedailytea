@@ -99,8 +99,11 @@ def main(argv: list[str] | None = None) -> int:
         files = changed_python(ref)
     except SystemExit as refused:
         # A base this clone cannot diff against is a question with no answer, so the run refuses
-        # instead of returning an empty set that reads as "nothing to lint, all good".
-        print(f"static-changed: refused, nothing was measured - {refused.code}", file=sys.stderr)
+        # instead of returning an empty set that reads as "nothing to lint, all good". One line,
+        # because the reader is a lane and `make selftest` grades the *last* line it printed: git's
+        # multi-line usage hint would be the sentence a red refusal showed instead of this one.
+        reason = str(refused.code).splitlines()[0] if refused.code else "no reason given"
+        print(f"static-changed: refused, nothing was measured - {reason}", file=sys.stderr)
         return 2
     if not files:
         print(

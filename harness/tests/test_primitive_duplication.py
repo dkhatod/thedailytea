@@ -101,7 +101,14 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: Every raw spawn outside `scripts/`, pinned per top directory: growth anywhere reds, while
 #: today's sites stay named debt. `.agents/` is a vendored skill and `harness-local/` is untracked,
 #: so neither is repo code; a conversion lowers the directory's number in the same commit.
-OUTSIDE_PINS: dict[str, int] = {"harness": 115, "backend": 14, "root": 0}
+#:
+#: `harness` read 115 until the scrub lane landed five sites in test support and removed three from
+#: `test_scrub.py`: `scrub_support.py` (3) and `test_scrub_reserved.py` (2) launch this repo's own
+#: CLI and git, which is the `_TEST` class `GRANDFATHERED` names for `scripts/` fixtures. Raised
+#: with that reason rather than converted, because each of the five hands back a
+#: `CompletedProcess` its test reads, so `proc.run`'s `Ran` is the scrub lane's refactor; the
+#: number comes back down when it lands.
+OUTSIDE_PINS: dict[str, int] = {"harness": 117, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 
@@ -199,8 +206,9 @@ def test_no_directory_outside_scripts_gained_a_raw_runner() -> None:
     """The `harness/bin/` CLI the review predicted: nothing outside `scripts/` was fenced.
 
     The pin is one number per directory, so the first spawn in a new tool reds here even though no
-    entry names it. Today's numbers are the debt this lane only names: 115 under `harness/`, 14
-    under `backend/`, none at the root. A conversion lowers the pin; raising it needs a reason.
+    entry names it. Today's numbers are the debt this lane only names: 117 under `harness/`, 14
+    under `backend/`, none at the root. A conversion lowers the pin; raising it needs a reason, and
+    the annotation above `OUTSIDE_PINS` carries the one that raised it last.
     """
     found = outside_counts()
     problems: list[str] = []

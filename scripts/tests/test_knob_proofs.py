@@ -23,6 +23,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import knob_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 import knob_inputs_pages as pages  # noqa: E402  # pyrefly: ignore[missing-import]
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 from knob_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -67,6 +68,34 @@ def test_the_green_run_is_the_same_fixture(monkeypatch) -> None:
     """
     line = pages.a_phantom_citation_moves_the_doc_census()
     assert "findings 0 → 1" in line, line
+
+
+def test_the_pre_fix_counter_counts_a_result_type_as_a_spawn(tmp_path: Path) -> None:
+    """The defect the spawn-pins proof restores: a result built in-process is one more site.
+
+    Red on 15 Dec, and not for a wrong number: the counter re-implemented the spawn counter's body
+    and unpacked its private `_bound_to_subprocess` as a pair while that helper had grown a third
+    set — for the very exclusion this proof is about. `ValueError: too many values to unpack`, so
+    `make knob-proofs` exited 1 and the spawn pin proved nothing at all. Both spellings, because
+    the result class is the one exception and is bound by name as often as reached through the
+    module.
+    """
+    module = knob_inputs._load(knob_inputs.SPAWN_PINS)
+    result = tmp_path / "result.py"
+    result.write_text(
+        "import subprocess\nsubprocess.CompletedProcess(['ls'], 0)\n", encoding="utf-8"
+    )
+    assert module.raw_spawns(result) == 0, "the honest counter is the baseline this mutates"
+    assert knob_inputs._pre_fix_counter(module)(result) == 1
+    named = tmp_path / "named.py"
+    named.write_text(
+        "from subprocess import CompletedProcess\nCompletedProcess(['ls'], 0)\n", encoding="utf-8"
+    )
+    assert knob_inputs._pre_fix_counter(module)(named) == 1
+    # A real spawn is still one site in the mutant: the defect adds sites, it does not replace them.
+    spawn = tmp_path / "spawn.py"
+    spawn.write_text("import subprocess\nsubprocess.run(['true'])\n", encoding="utf-8")
+    assert knob_inputs._pre_fix_counter(module)(spawn) == 1
 
 
 def test_a_registered_number_with_no_proof_refuses(tmp_path: Path) -> None:

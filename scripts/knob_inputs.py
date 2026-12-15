@@ -151,40 +151,58 @@ def one_line_at_budget_reds_the_size_gate() -> str:
     return f"0 over budget → 1 ({target} {budget}/{budget} → {grown} lines) → 0 after restore"
 
 
-def _pre_fix_counter(module: ModuleType) -> Callable[[Path], int]:
-    """`raw_spawns` as it stood before the exclusion: every call on the `subprocess` name counts.
+def _result_calls(tree: ast.Module) -> int:
+    """Calls that build `subprocess.CompletedProcess`: the *result* of a spawn, in either spelling.
 
-    The defect, restored on purpose. It counted `subprocess.CompletedProcess(...)` — the type a
-    spawn *returns* — so a test double that built the real result read as a raw runner.
+    `subprocess.CompletedProcess(...)` and the class bound by name are one exception, found here by
+    the class's own name — never through the counter's private name-binder. The mutant below has to
+    reproduce a *defect*, and a mutant that reads the internals of what it mutates breaks when
+    those internals grow, which is not a fact about the defect (15 Dec: a third set appeared).
     """
+    named = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "subprocess"
+        for alias in node.names
+        if alias.name == "CompletedProcess"
+    }
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Attribute) and node.func.attr == "CompletedProcess")
+            or (isinstance(node.func, ast.Name) and node.func.id in named)
+        )
+    )
+
+
+def _pre_fix_counter(module: ModuleType) -> Callable[[Path], int]:
+    """`raw_spawns` as it stood before the exclusion: a call that builds a result counts as one.
+
+    The defect, restored on purpose: it counted `subprocess.CompletedProcess(...)` — the type a
+    spawn *returns* — so a test double that built the real result read as a raw runner. Written as
+    "the honest count plus the sites the exclusion hides", not as a copy of the counter's body: the
+    copy unpacked the counter's private `_bound_to_subprocess`, whose tuple grew a third set for
+    this very exclusion, so the spawn-pins proof died with `ValueError: too many values to unpack`
+    — a proof that had stopped proving while the page still printed it.
+    """
+    honest = module.raw_spawns
 
     def count(path: Path) -> int:
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        modules, functions = module._bound_to_subprocess(tree)
-        return sum(
-            1
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and (
-                (
-                    isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id in modules
-                )
-                or (isinstance(node.func, ast.Name) and node.func.id in functions)
-            )
-        )
+        return honest(path) + _result_calls(tree)
 
     return count
 
 
 def a_result_type_is_not_a_spawn() -> str:
-    """The spawn pins: 115 real sites under `harness/`, 117 when a result type is counted.
+    """The spawn pins: 117 real sites under `harness/`, 119 when a result type is counted.
 
     Three directions, because the original bug was a *class* of mistake rather than a typo: one
     spawn is 1, two are 2, and a `CompletedProcess` is 0. Then the real tree: the pin and the
-    counter agree at 115, and the pin's own test — run in process, with the pre-fix counter
-    restored — fails naming 117, which is the red this proof exists to keep red.
+    counter agree at 117, and the pin's own test — run in process, with the pre-fix counter
+    restored — fails naming 119, which is the red this proof exists to keep red.
     """
     module = _load(SPAWN_PINS)
     with tempfile.TemporaryDirectory() as tmp:
