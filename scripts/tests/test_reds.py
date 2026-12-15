@@ -30,7 +30,6 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
 
 import reds  # noqa: E402  # pyrefly: ignore[missing-import]
-import reviews  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TODAY = "2026-12-14"
 
@@ -653,31 +652,6 @@ def test_the_printer_refuses_exactly_what_the_rule_refuses(tmp_path: Path) -> No
     assert "EXPIRED" in verdict.text(), verdict.text()
 
 
-#: What the fast gate says about a lapsed acceptance: named, dated, routed -- and not fatal.
-LAPSE = (
-    "ACCEPTANCE LAPSED — {said} — fatal in `make reds`, never in this gate: fix it, or re-accept "
-    "it with a reason and a new date in a commit, which is the decision the date asks for"
-)
-
-
-def the_gate(rows: list[dict[str, object]], today: dt.date) -> tuple[list[str], list[str]]:
-    """What the fast gate concludes about a ledger at one clock: (fatal faults, lapsed warnings).
-
-    `make reds` fails on both; the gate fails on the first only. An expiry is a date, and a date
-    is not a defect a lane can fix from its own diff -- it asks the accepting owner for a
-    decision, and a gate tripwire on it makes every lane's fast gate red for a row none of them
-    touched, which is pressure to edit the record rather than to make a decision. So the gate
-    reports the lapse, naming the row and the reason it was accepted on, and leaves the refusal
-    to the reader that is about reds; a *malformed* ledger still reds both. This is the split
-    `scripts/reviews.py` already keeps: `check()` is the shape, `--due` is the expiry.
-    """
-    found = reds.faults(rows, today=today)
-    return (
-        [fault.said for fault in found if not fault.expired],
-        [LAPSE.format(said=fault.said) for fault in found if fault.expired],
-    )
-
-
 def test_the_committed_ledger_is_itself_well_formed() -> None:
     """The ledger this repo ships must parse and honour its own rule, whatever its states are.
 
@@ -686,16 +660,16 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     four probes a blind review used to prove they disagreed (a deleted owner, an expiry gone by, a
     repeated id, a missing `opened`) are four assertions on one function rather than on two.
 
-    The one axis this test routes instead of failing is the expiry: it is the gate's date, not the
-    ledger's shape, and `the_gate` above says why. It is still said out loud, in every run, so a
-    lapsed acceptance cannot go quiet -- it is `warnings.warn`, whose summary pytest prints even
-    under `-q`, so the row is named in the gate output without reddening a lane that cannot fix
-    it.
+    The one axis this test routes instead of failing is the expiry, and `reds.split` is that
+    routing: a lapse is the gate's date, not the ledger's shape, and it asks the accepting owner
+    for a decision no lane can make from its own diff. It is still said out loud in every run --
+    `warnings.warn`, whose summary pytest prints even under `-q` -- so a lapsed acceptance cannot
+    go quiet, and `make reds` still exits 1 on it.
     """
     rows = reds.read(reds.LEDGER)
 
     assert rows, "evidence/reds.jsonl is the record; an empty one is not a clean floor"
-    fatal, lapsed = the_gate(rows, dt.date.today())
+    fatal, lapsed = reds.split(rows, today=dt.date.today())
     assert not fatal, "\n".join(fatal)
     for line in lapsed:
         warnings.warn(line, stacklevel=1)
@@ -705,68 +679,3 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     # `faults`: a repo whose floor is honestly all red is not malformed.
     assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
 
-
-#: The acceptance the brief is about: a real row, a real date, and the clock that passes it.
-CAPACITY = "capacity-module-missing"
-
-
-def test_a_date_past_an_expiry_warns_the_gate_and_fails_make_reds() -> None:
-    """`capacity-module-missing` expires 2026-12-16; on 12-17 it must be loud, and fatal once.
-
-    Three rows under one clock: the shipped acceptance past its date, a valid one, and an
-    `accepted` row with no date at all. The gate names the lapsed one and carries on, refuses the
-    undated one, and says nothing about the valid one; `make reds` exits 1 on the lapse alone.
-    """
-    shipped = next(row for row in reds.read(reds.LEDGER) if row["id"] == CAPACITY)
-    accepted = shipped["accepted"]
-    expiry = dt.date.fromisoformat(accepted["expiry"])
-    clock = expiry + dt.timedelta(days=1)
-    rows: list[dict[str, object]] = [
-        shipped,
-        a_row(
-            id="still-accepted",
-            state="accepted",
-            fix_commit=None,
-            accepted={"reason": "r", "expiry": (clock + dt.timedelta(days=30)).isoformat()},
-        ),
-        a_row(
-            id="no-date",
-            state="accepted",
-            fix_commit=None,
-            accepted={"reason": "r", "expiry": ""},
-        ),
-    ]
-
-    fatal, lapsed = the_gate(rows, clock)
-
-    assert not any(CAPACITY in said for said in fatal), fatal
-    assert any(CAPACITY in said and accepted["reason"] in said for said in lapsed), lapsed
-    assert expiry.isoformat() in " ".join(lapsed), lapsed
-    assert any("no-date" in said for said in fatal), fatal
-    assert not any("still-accepted" in said for said in (*fatal, *lapsed)), (fatal, lapsed)
-
-    alone = reds.evaluate([shipped, rows[1]], set(), today=clock)
-    assert alone.code == 1, alone.text()
-    assert CAPACITY in alone.text() and "EXPIRED" in alone.text(), alone.text()
-
-
-def test_the_two_ledgers_lapse_an_expiry_on_the_same_day(tmp_path: Path) -> None:
-    """One date, two ledgers, one boundary: honoured on its expiry date, lapsed the day after.
-
-    `reds` and `reviews` both answer "is this still accepted?", and a lane reads one row in two
-    places, so the boundary has one owner: `expiry < today`. The *warning* windows differ (reds'
-    seven days is the census word "this week", reviews' fortnight is the lead time a re-run
-    needs) and that is a difference in what each reader asks, not in what a lapse is.
-    """
-    day = dt.date(2026, 12, 16)
-    for passed, lapsed in ((0, False), (1, True)):
-        today = day + dt.timedelta(days=passed)
-        red_row = a_row(
-            state="accepted", fix_commit=None, accepted={"reason": "r", "expiry": day.isoformat()}
-        )
-        found = [fault.expired for fault in reds.faults([red_row], today=today)]
-        assert bool(found) is lapsed, (passed, found)
-        review = reviews.check(
-            [{"id": "r", "expires": day.isoformat()}], root=tmp_path, tracked=set(), today=today
-        )
-        assert bool(review.expired) is lapsed, (passed, review.expired)

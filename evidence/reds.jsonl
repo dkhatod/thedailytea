@@ -1,6 +1,10 @@
 # The reds this base carries: one JSON object per line, append-only.
 # Read by `make reds` (scripts/reds.py). A row is `open`, `fixed`, or `accepted` with
-# a reason, an owner and an expiry; an expired acceptance is an open red.
+# a reason, an owner and an expiry; an expired acceptance is an open red. Where it is red is a
+# decision: `make reds` exits 1 on it (`reds.py` prints `EXPIRED`), and the fast gate only warns,
+# naming the row and the reason, because a date is not a shape and no lane can fix another's
+# acceptance from the diff in front of it (`reds.split`, the same split `reviews.py` keeps between
+# `check()` and `--due`).
 # Every row also declares `source`, and there is no default: `red` means a test in a
 # suite reports it (so the row names `test`, `suite` and `cause`), and `review` means
 # nothing in a suite does (so the row names no test and carries `found_by`: the date,
