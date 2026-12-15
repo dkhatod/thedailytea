@@ -29,18 +29,6 @@ on:
   # The useful second half of a schedule: a red nightly can be re-run after the
   # fix instead of waiting a day.
   workflow_dispatch:
-  # These reports are about main's state, so a push to main re-runs them when the
-  # paths that can change the verdict move — and nowhere else. An explicit, filtered
-  # push trigger is also what stops GitHub from planning a zero-job run for every
-  # branch that merely inherits this file: on 15 Dec every lane push produced a 0-job
-  # failed `nightly` run with no jobs to read, and the only red on the branch was that.
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "harness/**"
-      - ".github/workflows/nightly.yml"
 
 # A re-run supersedes an older one on the same ref.
 concurrency:
