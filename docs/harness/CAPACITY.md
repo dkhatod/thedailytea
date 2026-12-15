@@ -88,6 +88,26 @@ memguard.sh  ──▶  capacity.reserve(weight, label)  ──▶  slot files u
 that close to impossible), or if lanes bypass it more than a third of the time, the mechanism is deleted and the policy
 number stays as documentation. **A queue nobody waits in is a comment with a semaphore around it.**
 
+## The target is waves, not a ratio (owner's ruling, 15 Dec, merged from `LAW-QUEUE.md` §45)
+
+`capacity-acceptance` measured on the real machine: **owner latency delta +2.8 ms** with 1–8 core-units wanted (the governor
+works), admission and bypass pass, the profile appears in both records — and **throughput 2.11×** against the brief's **1.4×**
+limit. The cause is arithmetic, not a defect: `cpu_budget = 3`, six runs of weight 2 → `ceil(6/3) = 2` waves, so **2× is the
+floor for that budget**. `laptop-solo` measured 1.21–1.41×, which isolates the queue's own overhead at **+0.2–0.4×**.
+
+**Ruling:** keep `laptop-shared` at **3 cores** — protection is the point, and the owner's latency is the number that matters —
+and replace the meaningless ratio with the physically correct target:
+
+    wall <= ceil(sum(weight) / budget) x 1.15
+
+printed on the waiting line as `wave 1 of 2 (budget 3 · 6 runs of weight 2)`. Add **`laptop-shared-plus`** at **5 cores** for
+"reading but not editing", selected by `TDT_PROFILE`. **Recorded Provisionally in `docs/decisions.md`; the reversal trigger is
+the owner feeling the latency, not a ratio.**
+
+**Why a ratio was the wrong target:** a ratio measures the machine against itself with and without the queue, and a budget of 3
+makes two waves out of six weight-2 runs by arithmetic — so the number was guaranteed at 2× by the rung the owner chose to
+protect their own latency. A target that a correct design cannot miss, and cannot hit by being wrong, is not a target.
+
 ## What it does not solve, and must say
 
 - It cannot stop a lane that bypasses `memguard.sh` — only the *guard* can be admission-controlled.

@@ -30,7 +30,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     **The reversal trigger is no longer "42 of 1 293"** — it is the owner saying so, and that is what happened.
 
 33. **One home, and the manager is not exempt.** `standard-sync` resolved the split the only way it can be resolved: the
-    tracked `docs/harness/` is **canonical**, the untracked `harness-local/agent-workflow/briefs/` copies are **deleted**, and the
+    tracked `docs/harness/` is **canonical**, the untracked ~~`harness-local/agent-workflow/briefs/`~~ copies are **deleted**, and the
     manager edits the tracked copy (through a lane, like everyone else). Its evidence for why a blind copy would have failed:
     mtime was useless — every tracked page read `16:28`, which is `git checkout`'s write time, not authoring time — so it compared
     **content** and found the tracked copies **path-correct but older**, the untracked ones **newer but still citing `briefs/`**.
@@ -43,7 +43,9 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     and **two real gates were red on its commit**: `test_no_file_under_scripts_gained_a_raw_runner` (its new script used raw
     `subprocess`) and `test_the_scan_reads_this_tree` (its `STATE.md` lost every committed heading). Both are **cheap tree-shape
     tests**, both were found only by running the wide pair (1 648 passed, 5 failed, 719 s). **The fix is not the 12-minute run**: it is
-    that `make gate` has a *missing half* — the tree-shape tests belong in the 20 s path, not in the suite.
+    that ~~`make gate`~~ has a *missing half* — the tree-shape tests belong in the 20 s path, not in the suite. (The target is not
+    in the tree at HEAD; it lives on `lane/impact-gate`, so `make law-check` prints the struck name rather than reading this entry as
+    a fiction.)
 35. **`scripts/explain_targets.py` is at 535/537 — 2 lines.** Two census rows for a new target cost ~10, so **any new target now
     needs a row moved to `explain_non_gates.py` first.** A wall that recurs three times is a missing seam, not bad luck.
 

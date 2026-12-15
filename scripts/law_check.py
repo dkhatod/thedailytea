@@ -131,17 +131,28 @@ class Repo:
         answer = self.git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         return answer.stdout.strip() or None
 
+    def name(self, ref: str) -> str:
+        """`ref` as this checkout can reach it: a rule says `land/protect`, a clone may hold only
+        `origin/land/protect`. A branch name is written once in the law and resolved here, so the
+        status does not depend on whose clone is reading it."""
+        if self.resolve(ref) is not None:
+            return ref
+        for candidate in (f"origin/{ref}", f"refs/remotes/{ref}"):
+            if self.resolve(candidate) is not None:
+                return candidate
+        return ref
+
     def tree(self, ref: str) -> frozenset[str]:
         """Every path in `ref`'s tree, read once. An absent ref is an empty tree, never a pass."""
         if ref not in self._trees:
-            text = self.out("ls-tree", "-r", "--name-only", ref)
+            text = self.out("ls-tree", "-r", "--name-only", self.name(ref))
             self._trees[ref] = frozenset(text.split())
         return self._trees[ref]
 
     def targets(self, ref: str) -> frozenset[str]:
         """The target names `ref:Makefile` declares. `:=` assignments are not targets."""
         if ref not in self._targets:
-            text = self.out("show", f"{ref}:Makefile")
+            text = self.out("show", f"{self.name(ref)}:Makefile")
             names = {m.group(1) for m in MAKEFILE_TARGET.finditer(text)}
             self._targets[ref] = frozenset(names)
         return self._targets[ref]
@@ -218,6 +229,7 @@ class Report:
     dated: int = 0
     terminal: int = 0
     archives: int = 0
+    law_absent: bool = False
 
 
 def read_status(body: str) -> Status | None:
@@ -326,7 +338,9 @@ def path_claims(text: str, tree: frozenset[str]) -> set[str]:
     index = basenames(tree)
     claims = {found.rstrip("/.") for found in PATH_CLAIM.findall(text)}
     for name in BARE_CLAIM.findall(text):
-        if name in ROOT_FILES or len(index.get(name, [])) == 1:
+        # Zero places is a claim that fails and one place is the file the rule means; two or more is
+        # ambiguity (`ops.py`, `facts.py` are both live twice) and this gate does not pick one.
+        if name in ROOT_FILES or len(index.get(name, [])) <= 1:
             claims.add(name)
     return {claim for claim in claims if claim}
 
@@ -394,6 +408,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
 
     if status is not None and status.kind == "landed" and not repo.is_ancestor(status.value, head):
         exists = repo.resolve(status.value) is not None
+        branch = branch_containing(repo, status.value) if exists else ""
         report.findings.append(
             Finding(
                 where,
@@ -401,13 +416,17 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
                 title,
                 f"LANDED @ {status.value} is not an ancestor of {head}"
                 + ("" if exists else " (and is not a commit in this repository)"),
-                "mark UNMERGED @ <branch>" if exists else "delete the rule",
+                f"mark UNMERGED @ {branch}" if branch else "delete the rule",
             )
         )
 
     branch = status.value if status is not None and status.kind == "unmerged" else ""
     branch_tree = repo.tree(branch) if branch else frozenset()
     branch_targets = repo.targets(branch) if branch else frozenset()
+    # A clone that lacks the branch cannot resolve the escape. That is a fact about the clone, and
+    # saying it is the difference between "this rule lies" and "your checkout cannot see the branch"
+    # -- the distinction §63 asks for, applied to the gate's own message.
+    unseen = f" (declared branch {branch} is not in this clone)" if branch and not branch_tree else ""
 
     claims = path_claims(body, repo.tree(head))
     report.audited_paths += len(claims)
@@ -423,7 +442,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
                 where,
                 number,
                 title,
-                f"path {path} is absent from the tree at {head}",
+                f"path {path} is absent from the tree at {head}{unseen}",
                 f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
             )
         )
@@ -444,7 +463,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
                 where,
                 number,
                 title,
-                f"make target {target} is in neither {head}:Makefile nor a declared branch's",
+                f"make target {target} is in neither {head}:Makefile nor a declared branch's{unseen}",
                 f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
             )
         )
@@ -469,6 +488,20 @@ def present_on(repo: Repo, path: str) -> str:
     return ""
 
 
+def branch_containing(repo: Repo, sha: str) -> str:
+    """The shortest branch whose history contains `sha`, or "" when the commit is on no branch."""
+    text = repo.out("for-each-ref", "--contains", sha, "--format=%(refname)", *BRANCH_REFS)
+    names = sorted(
+        (
+            line.strip().removeprefix("refs/heads/").removeprefix("refs/remotes/")
+            for line in text.splitlines()
+            if line.strip()
+        ),
+        key=len,
+    )
+    return names[0] if names else ""
+
+
 def target_branch(repo: Repo, target: str) -> str:
     """The shortest branch whose Makefile declares `target`, or "" when none does."""
     for ref in _ref_tips(repo):
@@ -481,7 +514,14 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
     """One pass over the law and the live changelog. No writes, no network, no model."""
     repo = Repo(root)
     report = Report()
-    law_text = (root / LAW_PAGE).read_text(encoding="utf-8")
+    law_page = root / LAW_PAGE
+    if not law_page.exists():
+        # `harness-local/` is gitignored by design (`.worktreeinclude` carries it into a worktree), so
+        # a clean clone has no law page. That is NOT a pass: no page means nothing measured, and a
+        # gate that prints green on nothing is the defect it exists to catch.
+        report.law_absent = True
+        return report
+    law_text = law_page.read_text(encoding="utf-8")
     rules = parse_law(law_text, LAW_PAGE)
     page = root / CHANGELOG_PAGE
     if page.exists():
@@ -507,7 +547,7 @@ def summary(report: Report) -> str:
 LEGEND = (
     "0 every rule states where it is true and names artefacts that exist · "
     "1 a rule with no status header, an absent path or target, or a sha that is not an ancestor · "
-    "2 dirty tree, nothing measured"
+    "2 dirty tree, or no law page in this checkout: nothing measured"
 )
 
 
@@ -523,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="summary line only")
     args = parser.parse_args(argv)
 
-    root = Path(__file__).resolve().parents[1]
+    root = ROOT
     repo = Repo(root)
     if not args.allow_dirty:
         dirty = repo.dirty()
@@ -534,6 +574,13 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_DIRTY
 
     report = audit(root, head=args.head, allow_dirty=args.allow_dirty)
+    if report.law_absent:
+        print(
+            f"law-check: exit {EXIT_DIRTY} - NOT MEASURED: {LAW_PAGE} is not in this checkout "
+            "(harness-local/ is gitignored by design; run in a worktree made by `git coworktree add`)",
+            file=sys.stderr,
+        )
+        return EXIT_DIRTY
     if not args.quiet:
         for note in report.notes:
             print(note.text)
