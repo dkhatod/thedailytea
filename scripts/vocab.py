@@ -21,16 +21,27 @@ Two classes, because a page and a prompt are not the same artefact:
   The count is printed (`§74`: the enforced set is the decision) and never blocks, because a
   brief for a finished lane must not be rewritten.
 
+A **python docstring or comment** is instruction to the agent that reads the file next, so it is
+read too, by the same comparison. It cannot use the page heuristic: a page writes a command in
+backticks, while a docstring writes it at the head of a line (`$ make verify-static`) or with an
+argument (`# or: make impact FILE=<path>`). So the shape there is *a mention that starts a line or
+takes an argument*, and prose is what fails both -- `make an exit 2 honest` is a sentence, and
+`make who` is a heading about English. Measured over 423 files: 125 claims, 27 distinct, none
+unresolvable (§ the census in `harness-local/agent-workflow/DOCS-CURRENCY.md`).
+
 Exit: 0 every enforced claim resolves, 1 at least one does not, 2 could not read a side.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import difflib
+import io
 import json
 import re
 import sys
+import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +59,26 @@ _SUBST = re.compile(r"\$\(\s*make(?:\s+-[A-Za-z]\S*)*\s+([A-Za-z][\w.@/-]*)")
 #: into a shell, so it is the strongest instruction on the page -- and it carried no backtick.
 #: A commented line (`# make x`) is not matched: it is not a command anyone runs.
 _FENCED = re.compile(r"^[ \t]*make(?:[ \t]+-[A-Za-z]\S*)*[ \t]+([A-Za-z][\w.@/-]*)", re.M)
+#: A python mention, two shapes and no third. **The head of a line**, after an optional shell prompt
+#: or comment marker: that is a command someone pasted (`$ make verify-static`), and no sentence
+#: starts with `make` unless it is quoting one. **An argument after the target**: `VAR=` or a flag.
+#: `make impact FILE=<path>` is a command and `make it not a promise` is English; the argument is
+#: the difference, and it is structural -- no word list to maintain.
+_PY_HEAD = re.compile(
+    r"^[ \t]*(?:[$>%][ \t]*)?#?[ \t]*make(?:[ \t]+-[A-Za-z]\S*)*[ \t]+([A-Za-z][\w.@/-]*)"
+)
+_PY_ARG = re.compile(
+    r"(?<![\w`-])make(?:[ \t]+-[A-Za-z]\S*)*[ \t]+([A-Za-z][\w.@/-]*)"
+    r"(?=[ \t]+(?:[A-Z][A-Z0-9_]*=|--?[A-Za-z]))"
+)
+#: What may follow a target named at the head of a line: nothing, a comment, an assignment, a flag,
+#: or another word of the *same* command (`make lanes CLAIM=...`). A lowercase word after a space is
+#: prose (`make target, `make log-lint``), and it is what this excludes.
+_PY_REST = re.compile(r"^[ \t]*(?:$|#|[A-Z][A-Z0-9_]*=|--?[A-Za-z]|[\w./@-]+$)")
+#: The python surface: a docstring reaches the agent that opens the file, and the harness is where
+#: most of the commands are written down. `scripts/tests` is included on purpose -- the one planted
+#: phantom there is the vocabulary gate's own subject, and it says so in the same line.
+_PY_SURFACE = ("scripts/**/*.py", "harness/**/*.py")
 #: `~~…~~` is struck text: a record of a verb that once existed (`~~`make who`~~ was retired`).
 #: It asserts a *removal*, so it must not be read as an instruction. The law page carries these by
 #: design and its struck names outnumber its dead ones, so reading them as claims is a false red.
@@ -59,8 +90,8 @@ _STRUCK = re.compile(r"~~[^~\n]+~~")
 #: The window is the **paragraph**, not one line: Markdown wraps, so a two-line admission whispered
 #: "planned and not built" one line too far above the verb and excused nothing.
 _PLANNED = re.compile(
-    r"\b(planned|not built|unbuilt|does not exist|nonexistent|queued|proposed|aspiration"
-    r"|not yet|retired|withdrawn|removed|no longer)\b",
+    r"\b(planned|not built|unbuilt|does not exist|never existed|nonexistent|queued|proposed"
+    r"|aspiration|not yet|retired|withdrawn|removed|deleted|no longer)\b",
     re.I,
 )
 #: An admission excuses a plan and never an instruction. `The `board` column was removed in the
@@ -79,10 +110,22 @@ _SENTENCE_END = re.compile(r"[.!?\n]")
 
 #: Read at every pre-flight, so a dead verb here is a red.
 _ENFORCED = ("docs/harness",)
-#: Enforced files outside those directories.
-_ENFORCED_FILES = ("AGENTS.md", "docs/README.md")
-#: A changelog is a record: its sentences are what was true then, so it is never rewritten.
-_RECORDS = ("docs/harness/STANDARD-CHANGELOG.md",)
+#: Enforced files outside those directories. The agent-facing READMEs and the per-tree
+#: `AGENTS.md` are read at the moment an agent decides what to run, which is the same test.
+_ENFORCED_FILES = (
+    "AGENTS.md",
+    "README.md",
+    "docs/README.md",
+    "harness/README.md",
+    "backend/AGENTS.md",
+    "frontend/AGENTS.md",
+)
+#: Pages outside `docs/` and `briefs/` this gate reads; the lane briefs are walked separately.
+_PAGE_GLOBS = ("docs/**/*.md", "briefs/**/*.md", "README.md", "*/AGENTS.md", "*/*/AGENTS.md")
+_PAGE_FILES = ("harness/README.md",)
+#: A record is history, not instruction: a changelog is what was true then, and an ADR records a
+#: design that may since have been rewritten. Its sentences are never rewritten to suit today.
+_RECORDS = ("docs/harness/STANDARD-CHANGELOG.md", "docs/adr")
 
 
 @dataclass(frozen=True)
@@ -169,6 +212,16 @@ def _spans(text: str) -> list[tuple[int, str]]:
     return sorted(found)
 
 
+def _named_absent(text: str, start: int) -> bool:
+    """The sentence names the target in order to say it is *not* one: "deliberately no `make x`".
+
+    A word list cannot carry this, because the admission is grammatical: the negation stands in
+    front of the thing it denies. Reading the three words before the claim is what distinguishes
+    "there is deliberately no `make verify-shard` alias" from "run `make verify-shard`".
+    """
+    return bool(_NEGATION.search(_lead(text, start).rstrip()))
+
+
 def claims(text: str, page: str) -> list[Claim]:
     """Each `make <target>` a page gives as a command, with the line it sits on."""
     lines = text.split("\n")
@@ -178,7 +231,7 @@ def claims(text: str, page: str) -> list[Claim]:
         if any(lo <= start < hi for lo, hi in struck):
             continue  # a struck verb is a removal, not an instruction
         line = text.count("\n", 0, start)
-        admitted = bool(_PLANNED.search(_paragraph(lines, line)))
+        admitted = bool(_PLANNED.search(_paragraph(lines, line))) or _named_absent(text, start)
         out.append(
             Claim(
                 target=target,
@@ -216,8 +269,12 @@ def nearest(target: str, real: frozenset[str], limit: int = 2) -> list[str]:
 
 def classify(page: str) -> str:
     """`enforced`, `record`, or `report-only`, by where the page lives."""
-    if page in _RECORDS:
+    if any(page == record or page.startswith(record + "/") for record in _RECORDS):
         return "record"
+    if page.endswith(".py"):
+        # A docstring is read by the agent that opens the file, and it was the surface that lied
+        # longest: `scripts/impact.py` promised `make impact` for weeks before any recipe ran it.
+        return "enforced"
     for prefix in _ENFORCED:
         if page == prefix or page.startswith(prefix + "/"):
             return "enforced"
@@ -229,17 +286,83 @@ def classify(page: str) -> str:
 def _pages(root: Path) -> list[str]:
     """Repo-relative markdown pages this gate reads, sorted so two runs print the same order."""
     pages: set[str] = set()
-    for base in ("docs", "briefs"):
-        directory = root / base
-        if not directory.is_dir():
-            continue
-        pages.update(
-            str(path.relative_to(root)) for path in directory.rglob("*.md") if path.is_file()
-        )
-    for name in _ENFORCED_FILES:
+    for pattern in _PAGE_GLOBS:
+        pages.update(str(path.relative_to(root)) for path in root.glob(pattern) if path.is_file())
+    for name in (*_ENFORCED_FILES, *_PAGE_FILES):
         if (root / name).is_file():
             pages.add(name)
     return sorted(pages)
+
+
+def _python_pages(root: Path) -> list[str]:
+    """The python files whose docstrings and comments are instruction, sorted."""
+    pages: set[str] = set()
+    for pattern in _PY_SURFACE:
+        pages.update(str(path.relative_to(root)) for path in root.glob(pattern) if path.is_file())
+    return sorted(pages)
+
+
+def _docstrings(text: str) -> list[tuple[int, str]]:
+    """(1-based line, text) of every docstring, in source order; `[]` if the file will not parse."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        body = getattr(node, "body", None)
+        if not body or not isinstance(body[0], ast.Expr):
+            continue
+        value = body[0].value
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            found.append((body[0].lineno, value.value))
+    return sorted(found)
+
+
+def _comments(text: str) -> list[tuple[int, str]]:
+    """(1-based line, comment) of every `#` comment. A string literal is data, not a claim."""
+    found: list[tuple[int, str]] = []
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+        for token in tokens:
+            if token.type == tokenize.COMMENT:
+                found.append((token.start[0], token.string))
+    except (tokenize.TokenError, SyntaxError):
+        return found
+    return found
+
+
+def python_claims(text: str, page: str) -> list[Claim]:
+    """Every `make <target>` a docstring or comment gives as a command, one per line.
+
+    No `planned` exemption is offered here, and that is the point: on this surface a mention is
+    already restricted to a command shape, so a target it names is one an agent will type. A
+    docstring that needs to write a phantom says so beside it (`does not exist`, `planned`), or it
+    plants one in a test, and then it names the shape instead of the verb.
+    """
+    out: dict[tuple[int, str], Claim] = {}
+    for start, body in _docstrings(text):
+        for offset, line in enumerate(body.split("\n")):
+            for target in _python_targets(line):
+                out.setdefault((start + offset, target), Claim(target, page, start + offset))
+    for start, body in _comments(text):
+        for target in _python_targets(body):
+            out.setdefault((start, target), Claim(target, page, start))
+    return [out[key] for key in sorted(out)]
+
+
+def _python_targets(line: str) -> list[str]:
+    """The targets this line gives as a command: at the head of it, or taking an argument."""
+    found: list[str] = []
+    head = _PY_HEAD.match(line)
+    if head:
+        rest = line[head.end(1) :]
+        if "-" in head.group(1) or "/" in head.group(1) or _PY_REST.match(rest):
+            found.append(head.group(1))
+    found.extend(hit.group(1) for hit in _PY_ARG.finditer(line))
+    return found
 
 
 def read(root: Path) -> tuple[frozenset[str], list[Claim]]:
@@ -263,6 +386,12 @@ def read(root: Path) -> tuple[frozenset[str], list[Claim]]:
             print(f"vocabulary: skipped {page}: {error}", file=sys.stderr)
             continue
         found.extend(claims(text, page))
+    for page in _python_pages(root):
+        try:
+            source = (root / page).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        found.extend(python_claims(source, page))
     return real, found
 
 
@@ -273,6 +402,7 @@ def report(root: Path, real: frozenset[str], found: list[Claim], as_json: bool) 
     planned = [claim for claim in found if claim.target not in real and claim.planned]
     pages = {claim.page for claim in found}
     enforced_pages = {claim.page for claim in found if classify(claim.page) == "enforced"}
+    python_pages = {claim.page for claim in found if claim.page.endswith(".py")}
 
     if as_json:
         print(
@@ -280,6 +410,7 @@ def report(root: Path, real: frozenset[str], found: list[Claim], as_json: bool) 
                 {
                     "defined": len(real),
                     "pages": len(pages),
+                    "python": len(python_pages),
                     "claims": len(found),
                     "distinct": len({claim.target for claim in found}),
                     "absent": len({claim.target for claim in missing}),
@@ -300,8 +431,9 @@ def report(root: Path, real: frozenset[str], found: list[Claim], as_json: bool) 
         return 1 if reds else 0
 
     print(
-        f"vocabulary: {len(real)} target(s) defined · {len(found)} claim(s) in {len(pages)} page(s)"
-        f" · {len(enforced_pages)} page(s) enforced · {len(reds)} red(s) ·"
+        f"vocabulary: {len(real)} target(s) defined · {len(found)} claim(s) in {len(pages)} file(s)"
+        f" ({len(pages) - len(python_pages)} page · {len(python_pages)} python)"
+        f" · {len(enforced_pages)} enforced · {len(reds)} red(s) ·"
         f" {len(planned)} planned (admitted absent) · {len(missing) - len(reds)} report-only"
     )
     for claim in sorted(reds, key=lambda c: (c.page, c.line)):

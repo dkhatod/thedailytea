@@ -51,7 +51,7 @@ def test_prose_is_not_an_instruction_and_a_backticked_verb_is(tmp_path: Path, ca
     root = _root(tmp_path, **{"docs__harness__A.md": "Make the page valid, then `make alpha`.\n"})
     assert vocab.main(["--root", str(root)]) == 0
     out = capsys.readouterr().out
-    assert "1 claim(s) in 1 page(s)" in out, out
+    assert "1 claim(s) in 1 file(s) (1 page · 0 python)" in out, out
     assert "RED" not in out
 
 
@@ -290,3 +290,127 @@ def test_the_corrected_pages_name_the_command_that_does_the_job() -> None:
         "reverse; `impact` is the one that is planned"
     )
     assert "`make land-gate`" in placement, "it is the REPO tier's merge-sha gate"
+
+
+# --- The python surface: a docstring is instruction to the next agent too -------------------
+# The three shapes below are the whole rule, and the third was the one that cost a lane a turn:
+# `scripts/impact.py` promised `make impact` in its docstring for weeks before any recipe ran it,
+# and the page-shaped scan (backticks) never saw it because a docstring writes a command bare.
+
+
+def test_a_docstring_promising_a_target_the_tree_lacks_is_a_red(tmp_path: Path, capsys) -> None:
+    """The phantom this class exists for: the file says run it, and `make` says no rule."""
+    module = (
+        '"""The inverse question.\n'
+        "\n"
+        "uv run python scripts/x.py <path>   # or: make nowhere FILE=<path>\n"
+        '"""\n'
+    )
+    root = _root(tmp_path, **{"scripts__x.py": module})
+    assert vocab.main(["--root", str(root)]) == 1
+    out = capsys.readouterr().out
+    assert "RED scripts/x.py:3 `make nowhere`" in out, out
+
+
+def test_a_docstring_or_comment_naming_a_real_target_is_green(tmp_path: Path, capsys) -> None:
+    """The positive control: the same shapes, resolving. A scanner that finds nothing passes."""
+    module = (
+        '"""The gate.\n\n    make selftest          # the head of the line\n"""\n'
+        "\n"
+        "# or: make alpha FILE=<path>\n"
+        "VALUE = 1\n"
+    )
+    root = _root(tmp_path, **{"scripts__x.py": module})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "2 claim(s)" in capsys.readouterr().out
+
+
+def test_english_in_a_docstring_is_not_a_claim(tmp_path: Path, capsys) -> None:
+    """`make an exit 2 honest` is a sentence and `make who` is English: neither starts a command.
+
+    The first unfiltered census counted 133 of these, which is why the shape (a line's head, or an
+    argument after the target) decides and no word list does.
+    """
+    module = (
+        '"""Counts that make an exit 2 honest, and a section on make who owns a fact.\n'
+        "\n"
+        "    make it not a promise, and make the page valid.\n"
+        '"""\n'
+    )
+    root = _root(tmp_path, **{"scripts__x.py": module})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "0 claim(s)" in capsys.readouterr().out
+
+
+def test_a_backticked_name_in_a_docstring_is_prose_not_a_command(tmp_path: Path, capsys) -> None:
+    """A docstring quotes a verb to discuss it; a page quotes it to hand it over."""
+    module = '"""The gate reads `make nowhere` and reports it, which is its subject."""\n'
+    root = _root(tmp_path, **{"scripts__x.py": module})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "0 claim(s)" in capsys.readouterr().out
+
+
+def test_a_stale_module_does_not_crash_the_scan(tmp_path: Path, capsys) -> None:
+    """A file that will not parse still has comments worth reading: report it, do not die."""
+    root = _root(
+        tmp_path, **{"scripts__x.py": "def broken(:\n    # or: make nowhere FILE=<path>\n"}
+    )
+    assert vocab.main(["--root", str(root)]) == 1
+    assert "RED scripts/x.py:2 `make nowhere`" in capsys.readouterr().out
+
+
+def test_a_page_that_names_a_target_as_absent_in_the_same_sentence_is_exempt(
+    tmp_path: Path, capsys
+) -> None:
+    """ "There is deliberately no `make board` alias" is the honest way to name a phantom."""
+    page = "There is deliberately no `make board` alias, because it collapses two answers.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "1 planned (admitted absent)" in capsys.readouterr().out
+
+
+def test_a_page_that_names_a_target_as_never_built_in_the_same_paragraph_is_exempt(
+    tmp_path: Path, capsys
+) -> None:
+    """The `harness/README.md` shape: explaining a phantom is how the reader learns the rule."""
+    page = "`make board` proves why the layer runs first: it names a target that never existed.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "1 planned (admitted absent)" in capsys.readouterr().out
+
+
+def test_the_agent_facing_readmes_and_docstrings_are_both_scanned() -> None:
+    """The live tree: the surface is not hypothetical, and both halves reach an agent.
+
+    68 pages and 26 python files carry a claim today. On `HEAD` before this lane the python half
+    was 0 files, so `scripts/impact.py` promised `make impact` with nothing to contradict it.
+    """
+    read = set(vocab._pages(vocab.ROOT)) | set(vocab._python_pages(vocab.ROOT))
+    for page in ("harness/README.md", "backend/AGENTS.md", "frontend/AGENTS.md", "AGENTS.md"):
+        assert page in read, f"{page} routes an agent's work and is not read"
+    _, found = vocab.read(vocab.ROOT)
+    python = {claim.page for claim in found if claim.page.endswith(".py")}
+    assert "scripts/impact.py" in python, "the docstring half must reach the file that lied"
+    assert len(python) >= 20, f"the python surface shrank to {len(python)} files"
+
+
+def test_a_target_the_gate_calls_defined_is_one_make_resolves() -> None:
+    """`defined()` and `make -n` must agree, or the gate proves a name and not a command.
+
+    Both directions cost a lane a turn: a name with no rule (the phantom) and a rule make cannot
+    expand. `make -n` prints the recipe without running it, so the expansion is the fact under test.
+    """
+    subprocess = __import__("subprocess")
+    makefile = (vocab.ROOT / "Makefile").read_text(encoding="utf-8")
+    real = vocab.defined(makefile)
+    for target in ("impact", "impact-base", "vocabulary", "selftest"):
+        assert target in real, f"`make {target}` is named by a docstring or a page and not defined"
+        dry = subprocess.run(
+            ["make", "-n", target, "FILE=harness/bin/tdt_test_visibility/impact_numbers.py"],
+            cwd=vocab.ROOT,
+            capture_output=True,
+            text=True,
+        )
+        assert dry.returncode == 0 and "No rule to make target" not in dry.stderr, (
+            f"`make -n {target}` does not resolve: {dry.stderr.strip()}"
+        )
