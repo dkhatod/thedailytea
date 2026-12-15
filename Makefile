@@ -79,7 +79,8 @@ check-sizes:
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
 # code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
 # to make the branch line the whole branch. Never add it to `verify-static`: the PR gate must still
-# see the whole tree.
+# see the whole tree. With no BASE and nothing uncommitted the tool refuses and exits 2 rather
+# than print a green it did not earn: it measured nothing, so a lane has no verdict to read.
 check-sizes-changed:
 	uv run python scripts/check_sizes.py --changed $(BASE)
 

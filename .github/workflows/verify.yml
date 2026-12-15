@@ -159,6 +159,10 @@ jobs:
           # so the list must stay identical to verify-fast or CI drifts from it.
           uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
           uv run lint-imports
+          # The whole-tree size gate, `make check-sizes`'s own command: this step spelled out
+          # every other fast-static check and did not carry this one, so three files drifted over
+          # budget while every pull request was green. 0.13 s warm on 1 905 files.
+          uv run python scripts/check_sizes.py
           # Observed gate run: the observer preserves a failing child's rc,
           # and returns rc=2 when tests passed but observation is
           # untrustworthy. Capture the rc and defer the verdict to the final
