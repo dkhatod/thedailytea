@@ -120,7 +120,8 @@ def main(
     missed = found.universe - len(found.tests)
     print(
         f"verify-changed: selected {len(found.tests)} of {found.universe} test file(s);"
-        f" {missed} not selected, none of them reached from the change by {found.rule}"
+        f" {missed} not selected, none of them reached from the change by"
+        f" {found.rule or 'imports'}"
     )
     code, tests_seconds = _run(["tests", found.files_arg()], run)
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the

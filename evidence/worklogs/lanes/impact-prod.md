@@ -110,6 +110,11 @@ would ship a claim whose loader line nobody checked.
 - `pyrefly` on `harness/tests/*` errors on the `sys.path` sibling imports — pre-existing, proved at
   `cae460a17` (`pyrefly check harness/tests/test_visibility_load_sites.py` → 1 error). The new module
   names the two ignores so the scoped gate is green.
-- Tests run: 52 (the 23 falsifiers/neighbours + 29 existing impact/load-site/verify-changed/seam).
+- Tests run: 219 in 35 s (`make tests FILES=` over the 16 modules this change reaches, including
+  `test_vocab.py` and `test_toolbelt_card.py`), plus the 23 falsifiers red-first at `820cb95fa`.
+- Self-review found one real defect in my own work and fixed it with a red-first guard: a
+*deletion-only* branch has no `changed` file, and `report_base` short-circuited on `not
+  changed` and printed "nothing was measured" over a selection it had just made. With the old
+  condition `test_a_deletion_only_branch_prints_its_selection` fails; with the fix it passes.
 - `make impact FILE=` on three real files: `harness/tests/impact_fixture.py` (fan-in 3, tests 3),
   `scripts/vocab.py` (fan-in 1, tests 1), `backend/app/curated/flow/pieces.py` (fan-in 58, tests 249).
