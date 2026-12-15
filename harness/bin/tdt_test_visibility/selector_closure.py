@@ -322,9 +322,7 @@ class ModuleGraph:
                 # An import of `p.q.r` executes `p/q/__init__.py` too. Runtime
                 # edges only: under `if TYPE_CHECKING:` nothing executes.
                 cached |= {
-                    ancestor
-                    for target in cached
-                    for ancestor in self._package_ancestors(target)
+                    ancestor for target in cached for ancestor in self._package_ancestors(target)
                 }
             cache[rel_file] = cached
         return cached
