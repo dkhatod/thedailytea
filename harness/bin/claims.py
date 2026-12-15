@@ -56,6 +56,11 @@ from pathlib import Path
 REGISTER = Path(__file__).resolve().parents[2] / "claims.jsonl"
 VERDICTS = ("held", "failed")
 EXIT_OK, EXIT_RED, EXIT_USAGE = 0, 1, 2
+
+#: The one home for a rate's string (ADR 0195). `sys.path` because this file runs as a script from
+#: `harness/bin/`, where the repository root is not on the path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from harness.core.denominator import denominator  # noqa: E402 - after the root
 # The score prints at most this many rows before it stops grouping by lane.
 MAX_GROUPS = 40
 
@@ -254,9 +259,21 @@ def _lane_line(rows: list[dict], judged: dict[str, dict], today: datetime.date) 
 
 
 def cmd_list(predictions, judged, today) -> int:
+    """The register as a page: how many predictions resolved, then the ones that did not.
+
+    The first line is the denominator the list was always missing. `5 open` read as `5 claims`
+    because nothing on the page said 8 exist; and a register with no row at all printed
+    *every prediction has an outcome* over zero predictions, which is the defect ADR 0195 names.
+    """
+    print(f"claims: resolved {denominator(len(_resolved(predictions, judged, today)), len(predictions))}")
+    if not predictions:
+        sys.stderr.write(
+            "claims: exit 2 — the register holds no prediction, so nothing was measured\n"
+        )
+        return EXIT_USAGE
     rows = _open_rows(predictions, judged, today)
     if not rows:
-        print("claims: 0 open (every prediction has an outcome)")
+        print("claims: 0 open — every prediction has an outcome")
         return EXIT_OK
     print(f"open claims ({len(rows)}), soonest expiry first")
     print(f"  {'expires':<10} {'conf':>5}  {'state':<8} {'lane':<16} id")
@@ -563,6 +580,7 @@ def main(argv: list[str] | None = None) -> int:
 
     path = args.file
     if not path.exists() and not args.judge:
+        print(f"claims: resolved {denominator(None, None, reason=f'no register at {path}')}")
         sys.stderr.write(f"claims: exit 2 — no register at {path}\n")
         return EXIT_USAGE
     predictions, judgements, broken = load(path)

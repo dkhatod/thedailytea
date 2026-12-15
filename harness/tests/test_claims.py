@@ -461,3 +461,53 @@ def test_lane_never_writes_to_the_register(
     run(capsys, "--file", str(path), "--score", "--lane", "claims", "--today", TODAY)
     run(capsys, "--file", str(path), "--check", "--lane", "claims", "--today", TODAY)
     assert path.read_bytes() == before
+
+
+# --- 8. the register prints its denominator, or says why it cannot ---------------------------
+#
+# The list printed `open claims (5)` and a reader took 5 for the whole register. ADR 0195: an
+# instrument that prints a rate prints its denominator on the same line, and below the floor it
+# prints UNKNOWN. The three absence cases are the ones that were wrong in the wild: no register, an
+# empty register, and a register whose outcomes nothing ever wrote back.
+
+
+def test_the_list_prints_how_many_predictions_have_an_outcome(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """0 of 2 is 0 %: below the floor, so the register says UNKNOWN rather than a confident rate."""
+    path = write(tmp_path / "c.jsonl", row("a"), row("b"))
+    code, out = run(capsys, "--file", str(path), "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert "claims: resolved 0/2 — UNKNOWN (below 0.80)" in out, out
+
+
+def test_the_list_prints_the_rate_when_every_prediction_resolved(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write(
+        tmp_path / "c.jsonl",
+        row("a"),
+        {"outcome_of": "a", "verdict": "held", "evidence": "e", "judged": "2026-12-14T12:00Z"},
+    )
+    code, out = run(capsys, "--file", str(path), "--today", TODAY)
+    assert code == claims.EXIT_OK
+    assert "claims: resolved 1/1 (100.0 %)" in out, out
+
+
+def test_an_empty_register_is_unknown_and_not_an_all_resolved_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The historical defect: `0 open (every prediction has an outcome)` over zero predictions."""
+    path = write(tmp_path / "c.jsonl")
+    code, out = run(capsys, "--file", str(path), "--today", TODAY)
+    assert "claims: resolved 0/0 — UNKNOWN (nothing eligible)" in out, out
+    assert "every prediction has an outcome" not in out, out
+    assert code == claims.EXIT_USAGE
+
+
+def test_a_missing_register_prints_unknown_with_its_reason_and_is_not_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out = run(capsys, "--file", str(tmp_path / "absent.jsonl"))
+    assert code == claims.EXIT_USAGE
+    assert "claims: resolved ? / ? — UNKNOWN (no register at " in out, out

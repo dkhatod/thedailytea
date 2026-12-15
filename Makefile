@@ -979,6 +979,16 @@ ops:
 claims:
 	@$(or $(wildcard .venv/bin/python),uv run python) harness/bin/claims.py $(ARGS); rc=$$?; echo "claims: exit $$rc" >&2; exit $$rc
 
+# --- The denominator registry (scripts/denominator.py) ---
+# Seven instruments in this tree print a rate; this one page prints each one's `measured/eligible`
+# and the verdict `harness/core/denominator.py` gives it, from the real store (never a constant).
+# Exit 0 when every row prints a denominator or an UNKNOWN with a reason; 1 on an UNREGISTERED row
+# (a name in the list with no way to compute its numbers) or a CONTRADICTION (more measured than
+# eligible). The ratchet: the row count may not rise without a row.
+.PHONY: denominator
+denominator:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/denominator.py $(ARGS); rc=$$?; echo "denominator: exit $$rc — 0 every rate carries its denominator or an UNKNOWN with a reason; 1 a row with no way to compute its numbers, or a contradiction" >&2; exit $$rc
+
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
 # no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
