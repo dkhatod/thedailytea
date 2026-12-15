@@ -43,10 +43,11 @@ review of `1f7634f41`, and the assertion that closes each:
    and not the line that runs.
 4. *Suppress the error where it is written* — `# pyrefly: ignore[...]` is one comment, and it shows
    up only in the count pyrefly prints. `SUPPRESSION_CEILING` ratchets that comment count. Its
-   limit, measured: **config entries are not in the printed suppressed count** (emptying
-   `ignore-missing-imports` raised it 1 022 → 1 105), so this ratchet sees comments only. The
-   freeze in (2) covers the config list; neither of the two measures what pyrefly suppresses, and
-   this one must never be read as that coverage.
+   limit, measured: **config entries are not in the printed suppressed count** — emptying
+   `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
+   review of `1f7634f41` measured 1 022 → 1 105) — so this ratchet sees comments only. The freeze
+   in (2) covers the config list; neither of the two measures what pyrefly suppresses, and this
+   one must never be read as that coverage.
 """
 
 from __future__ import annotations
