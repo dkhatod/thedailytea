@@ -52,6 +52,7 @@ sys.path.insert(0, str(ROOT))
 # second resolver.
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
@@ -110,7 +111,7 @@ def main(
     # commits behind HEAD, so the composed gate graded 735 files of other lanes' work and called
     # its own static stage's refusal `static red`. One resolver, and it refuses in one voice.
     chosen = verdict_base.resolve(args.base)
-    if refusal := verdict_base.stale_guess(chosen):
+    if refusal := base_refusal.stale_guess(chosen):
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
     base = chosen.ref

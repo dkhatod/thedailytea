@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         help="print the resolved ref instead of the file list",
     )
     args = parser.parse_args(argv)
+    import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
     import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
     ref, why, source = base_for(args.base)
@@ -113,11 +114,11 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 0
-    if refusal := verdict_base.stale_guess(verdict_base.Base(ref, why, source), len(files)):
+    if refusal := base_refusal.stale_guess(verdict_base.Base(ref, why, source), len(files)):
         # The widening that made this the wrong tree: measured 15 Dec on this feature line, the
         # bare target selected 735 python files of other lanes' work (1 082 commits behind HEAD)
         # and tripped 34 latent pyrefly errors their own nearer bases never reach, so a lane could
-        # not tell its own red from the line's. One clause for both gates, in `verdict_base`:
+        # not tell its own red from the line's. One clause for both gates, in `base_refusal`:
         # `verify-changed` asks the same question one layer up and refuses in the same words.
         print(f"static-changed: refused, nothing was measured - {refusal}", file=sys.stderr)
         return 2

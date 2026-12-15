@@ -208,12 +208,8 @@ ENTRIES: tuple[Entry, ...] = (
         replace=SIZE_PAD + "\n" + SIZE_ANCHOR,
         gate="make verify-static-changed BASE=HEAD",
         expect="over budget",
-        note="the whole target end to end: it discovers the changed file, runs all "
-        "five checks and stops at the red one. `BASE=HEAD` because the uncommitted mutant is the "
-        "input: with no base named, a checkout holding no claim makes the target refuse (exit 2, "
-        "1 082 commits behind HEAD on 15 Dec) and the row read BASELINE RED on a refusal instead "
-        "of BITE on a mutant. The caller's base is the one this target accepts (`CALLER_BASE_ARG`), "
-        "and `HEAD` selects exactly the edit this row just made.",
+        note="the whole target end to end: it finds the changed file, runs all five checks "
+        "and stops at the red one. `BASE=HEAD`: with no claim, the bare form refuses (exit 2).",
     ),
     Entry(
         name="doc-headings",
@@ -228,9 +224,7 @@ ENTRIES: tuple[Entry, ...] = (
         "line from a doc that survives must be red. The gate is the whole target, because the "
         "only change here is a doc: that is the branch where the python linters exit early, and "
         "`exit 0` there once masked this red (14 Dec). The target is a 103-line doc no lane "
-        "edits, unchanged against origin/main, so the mutation touches nobody's tree. "
-        "`BASE=HEAD` for the reason the row above gives: a checkout with no claim makes the bare "
-        "form refuse, so the row would read BASELINE RED on a refusal, not BITE on the mutant.",
+        "edits, unchanged against origin/main, so the mutation touches nobody's tree.",
     ),
     # --- visibility selectors (harness/bin/tdt_test_visibility/selector.py) ---
     Entry(

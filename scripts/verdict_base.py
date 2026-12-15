@@ -68,35 +68,6 @@ def resolve(explicit: str | None, lane: str | None = None, root: Path | None = N
     return Base(merge_base(), why)
 
 
-def stale_guess(chosen: Base, count: int | None = None) -> str | None:
-    """The sentence that refuses a *guessed* base this far behind HEAD, or None to measure.
-
-    `source == "merge-base"` is "no claim and no `--base`": the only base git can name is where
-    this branch forked from `origin/main`, and on a stacked feature line that fork point is every
-    sibling lane's work. Measured 15 Dec here: 1 082 commits behind HEAD and 735 files, 34 pyrefly
-    errors of which none was the lane's. A gate cannot tell its own red from the branch's, so it
-    refuses and names the one thing that narrows it.
-
-    It judges the *guess*, not distance: a claim `STALE_COMMITS` or more behind HEAD is still used
-    (step 2 above), because a record is a fact and a fork point is an inference. Both gates read
-    this one clause, so the scoped gate and the composed one cannot disagree about the base.
-
-    `count` is how many files the caller has already selected, for the sentence; a caller that does
-    not know yet omits it, and the clause reads the same either way.
-    """
-    if chosen.source != "merge-base":
-        return None
-    behind = distance(chosen.ref)
-    if behind <= STALE_COMMITS:
-        return None
-    scope = f"those {count} file(s) are" if count is not None else "that set is"
-    return (
-        f"no claim here and the only base git can name is {behind} commits behind HEAD, so "
-        f"{scope} every lane's work since {UPSTREAM}, not this lane's; pass "
-        "BASE=<the commit this lane started from> once, or `make claim`, and it selects only its own"
-    )
-
-
 def live_claims() -> list[Claim]:
     """Every claim that still holds, read through the ledger's own reader."""
     _, files = ledger.ledger_files()

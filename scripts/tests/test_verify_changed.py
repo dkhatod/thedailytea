@@ -171,9 +171,7 @@ def test_the_recipe_hands_the_base_only_when_a_caller_named_one() -> None:
     for the reason `test_static_changed` gives: the behaviour is the shell line.
     """
     recipe = (
-        MAKEFILE.read_text(encoding="utf-8")
-        .split("\nverify-changed:\n", 1)[1]
-        .split("\n\n", 1)[0]
+        MAKEFILE.read_text(encoding="utf-8").split("\nverify-changed:\n", 1)[1].split("\n\n", 1)[0]
     )
     assert "scripts/verify_changed.py" in recipe, recipe
     assert '--base "$(BASE)"' not in recipe, "$(BASE) is origin/main by default: a guessed base"
@@ -261,7 +259,9 @@ def test_an_empty_base_is_not_given_and_the_resolver_answers(
     )
     run = Recorder(0, 0)
 
-    assert verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection()) == 0
+    code = verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection())
+
+    assert code == 0, code
 
     assert run.calls[0] == ("make", "verify-static-changed BASE=HEAD"), run.calls
     assert capsys.readouterr().out
