@@ -16,7 +16,9 @@ Load it beside the test module (``harness/tests`` is not on ``sys.path``)::
 from __future__ import annotations
 
 import importlib.util
+import sys
 from datetime import datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -160,13 +162,32 @@ def _add_submodule_only(root: Path) -> None:
     )
 
 
+#: How many scripts this module has loaded, so each one gets its own name.
+_LOADED = count()
+
+
+def _load_script(path: Path, name: str = "impact_script") -> Any:
+    """A script loaded from ``path`` as its own module, registered while it runs.
+
+    ``module_from_spec`` + ``exec_module`` is not a load on its own: the real
+    import machinery also puts the module in ``sys.modules`` first, and a
+    ``@dataclass`` resolves its field annotations through
+    ``sys.modules[cls.__module__]`` as the class is created -- unregistered, it
+    raises ``AttributeError: 'NoneType' object has no attribute '__dict__'``.
+    The per-load suffix keeps a second load from making the first module's
+    classes resolve against the second module.
+    """
+    spec = importlib.util.spec_from_file_location(f"{name}_{next(_LOADED)}", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def _impact_module() -> Any:
     """``scripts/impact.py`` loaded as its own module (it is a script, not a package)."""
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
-    return module
+    return _load_script(ROOT / "scripts" / "impact.py")
 
 
 def _head(root: Path, mutate: Any) -> str:

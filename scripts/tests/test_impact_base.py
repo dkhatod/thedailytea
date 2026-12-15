@@ -42,6 +42,13 @@ def _committed(tmp_path: Path, **files: str) -> Path:
     _write(root, "scripts/mod.py", MODULE)
     _write(root, "scripts/tests/__init__.py", "")
     _write(root, "scripts/tests/test_mod.py", TEST)
+    _write(
+        root,
+        "harness/harness.toml",
+        # A checkout declares where its own python lives (`[visibility]`); the graph library
+        # holds no product directory in a constant, so a fixture says what this repo says.
+        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
+    )
     for rel, text in files.items():
         _write(root, rel.replace("__", "/"), text)
     _git(root, "add", "-A")

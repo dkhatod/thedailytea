@@ -16,7 +16,6 @@ receipt necessary (19 failures surfaced weeks later in CI). These tests pin
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -53,6 +52,7 @@ from impact_fixture import (  # noqa: E402
     _commit,
     _head,
     _impact_module,
+    _load_script,
     _module,
     _repo,
     _rewrite_c,
@@ -167,12 +167,29 @@ def test_package_init_edge_survives_the_importer_prefilter(tmp_path: Path) -> No
     assert sel.stats["import_closure_depth"] == 2
 
 
+def test_a_loaded_script_reports_the_name_it_is_registered_under() -> None:
+    """A script loaded by path must be a module the import machinery can see.
+
+    ``module_from_spec`` sets ``__name__`` and registers nothing, so a loader
+    built from those two calls alone hands back a module ``sys.modules`` has
+    never heard of -- and a ``@dataclass`` in the script resolves its field
+    annotations through ``sys.modules[cls.__module__]`` while the class is
+    created, so it dies with ``AttributeError: 'NoneType' object has no
+    attribute '__dict__'``. And two loads must not share one synthetic name:
+    the second would then answer for the first one's classes.
+    """
+    first = _load_script(ROOT / "scripts" / "impact.py")
+    second = _load_script(ROOT / "scripts" / "impact.py")
+
+    assert first.__name__.startswith("impact_script")
+    assert sys.modules[first.__name__] is first
+    assert sys.modules[second.__name__] is second
+    assert first.__name__ != second.__name__
+
+
 def test_impact_script_prints_fan_in_fan_out_and_tests(tmp_path: Path, capsys: Any) -> None:
     root, _base = _repo(tmp_path)
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
+    module = _load_script(ROOT / "scripts" / "impact.py")
 
     assert module.main(["--root", str(root), "backend/app/comp/deep/c.py"]) == 0
     printed = capsys.readouterr().out
@@ -311,10 +328,7 @@ def test_escape_report_is_read_only_safe(tmp_path: Path) -> None:
 @pytest.mark.parametrize("path", ["backend/app/comp/deep/c.py"])
 def test_impact_script_refuses_a_missing_file(tmp_path: Path, path: str, capsys: Any) -> None:
     root, _base = _repo(tmp_path)
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
+    module = _load_script(ROOT / "scripts" / "impact.py")
     (root / path).unlink()
     assert module.main(["--root", str(root), path]) == 2
     assert "no such file" in capsys.readouterr().err
@@ -325,10 +339,7 @@ def test_impact_on_a_conftest_is_not_a_permission_to_delete(tmp_path: Path, caps
     there is a blind spot, not an absence of consumers."""
     root, _base = _repo(tmp_path)
     _write(root, "backend/tests/conftest.py", "def pytest_configure(config):\n    pass\n")
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
+    module = _load_script(ROOT / "scripts" / "impact.py")
 
     assert module.main(["--root", str(root), "backend/tests/conftest.py"]) == 0
     printed = capsys.readouterr().out
@@ -431,10 +442,7 @@ def test_a_package_that_is_itself_a_sys_path_root_has_a_module_name(
 
 def test_impact_script_says_a_directory_is_a_directory(tmp_path: Path, capsys: Any) -> None:
     root, _base = _repo(tmp_path)
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
+    module = _load_script(ROOT / "scripts" / "impact.py")
 
     assert module.main(["--root", str(root), "backend/app/comp"]) == 2
     err = capsys.readouterr().err
@@ -461,10 +469,7 @@ def test_typing_only_import_is_disclosed_not_reported_as_a_runtime_consumer(
         "backend/tests/test_typing_faces.py"
     ]
 
-    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
-    assert script is not None and script.loader is not None
-    module = importlib.util.module_from_spec(script)
-    script.loader.exec_module(module)
+    module = _load_script(ROOT / "scripts" / "impact.py")
 
     assert module.main(["--root", str(root), "backend/app/comp/annotated.py"]) == 0
     printed = capsys.readouterr().out

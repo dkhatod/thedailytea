@@ -1,9 +1,8 @@
 """Shadow-mode coverage selector (phase 4 step 2): spike probes A-E, adapted.
 
-Seeded in-memory lake (coverage rows via ``compress_lines`` + test_results
-history) plus a real mini git repo, so selection runs the actual
-``git diff base..head`` path. Selection is only logged in this mode:
-nothing here is enforced or skipped by any runner.
+Seeded in-memory lake plus a real mini git repo, so selection runs the actual
+``git diff base..head`` path. Selection is only logged in this mode: nothing
+here is enforced or skipped by any runner.
 """
 
 from __future__ import annotations
@@ -104,9 +103,8 @@ def _repo(tmp_path: Path) -> tuple[Path, str]:
     (root / "docs").mkdir()
     (root / "docs/decisions.md").write_text("# Decisions\n\nline one\n", encoding="utf-8")
     (root / "harness").mkdir()
-    # A checkout declares where its python lives (`[visibility]`): the graph library holds no
-    # product directory in a constant, so a fixture repo says it itself, as `harness/harness.toml`
-    # does here. `frontend/` is absent because it has no python that imports a backend module.
+    # A checkout declares where its python lives (`[visibility]`); the library holds no product
+    # directory in a constant, so the rig says what `harness/harness.toml` says.
     (root / "harness/harness.toml").write_text(
         '[visibility]\npath_roots = ["backend/", ""]\nscan_roots = ["backend"]\n\n'
         "[seam_checks]\n"
@@ -543,12 +541,9 @@ def test_harness_visibility_change_fallback_selects_visibility_tests(tmp_path: P
     assert PLUG not in got and API not in got
 
 
-# G: runner-aware coverage lookup. Vitest coverage rows carry test-*file*
-# nodeids (file-level attribution), so the pytest selector must never
-# consume a vitest run as its latest ok coverage: that would add file
-# paths as selected nodeids and silently mix granularities. The lookup
-# restricts to pytest runs, with NULL runner read as legacy pytest
-# (the lake's coverage_completeness semantics).
+# G: runner-aware coverage lookup. Vitest rows carry test-*file* nodeids, so the pytest
+# selector must never take a vitest run as its latest ok coverage — that would mix
+# granularities. The lookup restricts to pytest runs; NULL runner reads as legacy pytest.
 VITEST_FILE = "frontend/src/lib/composition/walk.test.ts"
 _WALK_PY = "backend/app/composition/walk.py"
 
