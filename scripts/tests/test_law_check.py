@@ -19,12 +19,16 @@ The escapes are tested in the direction that matters — they must *pass*, and t
 it used them, because an escape a reader cannot see is indistinguishable from a rule that lied:
 
 - `UNMERGED @ <branch>` resolves absent paths and targets against that branch;
-- a struck name (`~~scripts/x.py~~`) is an assertion of absence, printed as struck.
+- a struck name (`~~scripts/x.py~~`) is an assertion of absence: resolved against the tree like
+the path it names — basename in any directory, case folded — and printed only when the tree has no
+such name. The three reds the blind review at `184b510e3` forged through (`49db40b0c` — a struck
+basename, a terminal word below the status line, a body sentence calling a present path absent) are
+tested in `test_law_absence.py`, which shares `law_fixtures.py` with this module.
 
 Every fixture is a real git repository with a real commit, because the fact under test is the tree's
-and a stub `Repo` would test the stub. The last test reads the repository's own queue: it is the
-only
-one that can catch a lane that edits the law and leaves it red.
+and a stub `Repo` would test the stub — the fixture builder lives in `law_fixtures.py`, shared with
+`test_law_absence.py`, the module for the absence falsifiers. The last tests read the repository's
+own queue: they are the only ones that can catch a lane that edits the law and leaves it red.
 """
 
 from __future__ import annotations
@@ -36,79 +40,23 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(SCRIPTS.parent))
+sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
-
-GIT = (
-    "git",
-    "-c",
-    "user.email=lane@example.invalid",
-    "-c",
-    "user.name=lane",
-    "-c",
-    "commit.gpgsign=false",
+import law_page  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from law_claims import NEAR  # noqa: E402  # pyrefly: ignore[missing-import]
+from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    LAW,
+    MAKEFILE,
+    commit,
+    findings,
+    git,
+    law_of,
+    make_repo,
+    rule,
 )
-
-
-def git(root: Path, *args: str) -> str:
-    """One git command in a fixture repo, through the same runner the gate uses."""
-    done = proc.run([*GIT, *args], cwd=root, timeout=60)
-    assert done.code == 0, done.stderr
-    return str(done.stdout)
-
-
-def commit(root: Path, files: dict[str, str], message: str = "commit") -> str:
-    for name, text in files.items():
-        path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    git(root, "add", "-A")
-    git(root, "commit", "-qm", message, "--allow-empty")
-    return git(root, "rev-parse", "HEAD").strip()
-
-
-LAW = law_check.LAW_PAGE
-MAKEFILE = "Makefile"
-
-
-def make_repo(tmp_path: Path, law: str, files: dict[str, str] | None = None) -> Path:
-    """A repository whose HEAD has `files`, and whose law page is `law` — **committed**.
-
-    The page is **tracked** since 15 Dec (owner decision (A)): it was `LAW-QUEUE.md` inside the
-    gitignored `harness-local/agent-workflow/` tree, so three copies in 40 minutes held different
-    content and this gate read whichever one the tree happened to carry. So the fixture commits it
-    in a second commit — `{HEAD}` is then the sha *before* the page, a true ancestor, and a branch
-    that commits other files carries the page with them instead of deleting it on checkout.
-    """
-    git(tmp_path, "init", "-q")
-    base = {
-        ".gitignore": "harness-local/\n",
-        MAKEFILE: "all:\n\t@true\nreds:\n\t@true\n",
-        "scripts/reds.py": "# reds\n",
-    }
-    base.update(files or {})
-    base_sha = commit(tmp_path, base, "base")
-    commit(
-        tmp_path,
-        {LAW: law.replace("{HEAD}", base_sha.strip())},
-        "the law page, tracked",
-    )
-    return tmp_path
-
-
-def law_of(*rules: str, front: str = "# Rules\n\n") -> str:
-    return front + "\n".join(rules) + "\n"
-
-
-def rule(number: int, title: str, body: str) -> str:
-    return f"## {number} · {title}\n{body}\n"
-
-
-def findings(tmp_path: Path, head: str = "HEAD") -> list[law_check.Finding]:
-    return law_check.audit(tmp_path, head=head, allow_dirty=True).findings
-
 
 # --- 1. the status header -------------------------------------------------------------------------
 
@@ -273,9 +221,7 @@ def test_a_struck_name_is_an_assertion_of_absence_and_is_printed_not_checked(
 
     assert report.findings == [], [red.line() for red in report.findings]
     assert report.struck == 1
-    assert "struck name, asserted absent: `scripts/who.py`" in " ".join(
-        n.text for n in report.notes
-    )
+    assert "struck name, asserted absent: scripts/who.py" in " ".join(n.text for n in report.notes)
 
 
 def test_an_ambiguous_bare_name_is_not_a_claim(tmp_path: Path) -> None:
@@ -459,18 +405,76 @@ def test_the_counts_line_names_rules_here_dated_changelog_and_audited() -> None:
     assert report.rules == len(page_rules) + len(changelog), line
 
 
-def test_the_counts_line_prices_the_page_it_is_printing() -> None:
-    """§81 at the page's own altitude: the size and rank of the page, so growth is visible."""
-    import harness_docs  # pyrefly: ignore[missing-import]
+def test_the_counts_line_prices_the_page_against_its_peers() -> None:
+    """§81 at the page's own altitude: size and rank, so growth is visible instead of forbidden.
 
-    line = law_check.summary(law_check.audit(REPO, allow_dirty=True))
-    promoted = len(harness_docs.PROMOTED)
+    `rank 1 of 29 promoted pages` counted the page against **itself**, and would print `rank 0` —
+    which reads as the smallest page in the tree — if the page's byte length left the size set. The
+    rank is among **peers**, and a page outside the promoted set says it is unranked.
+    """
+    report = law_check.audit(REPO, allow_dirty=True)
+    line = law_check.summary(report)
 
+    assert report.page_ranked, line
+    assert report.peers == report.promoted - 1, (report.peers, report.promoted)
     assert re.search(
-        rf"page \d{{1,3}}( \d{{3}})* B, rank \d+ of {promoted} promoted pages, "
+        rf"page \d{{1,3}}( \d{{3}})* B, rank {report.page_rank} of {report.peers} peers, "
         r"median \d{1,3}( \d{3})* B",
         line,
     ), line
+
+
+def test_an_unranked_page_says_so_instead_of_printing_rank_zero() -> None:
+    """`rank 0` reads as "the smallest promoted page"; it was what a page outside the set printed.
+
+    The old computation found this page by **byte length** in the promoted set, so one byte of
+    drift turned its rank into zero — a number that looks like a measurement and is an absence.
+    """
+    report = law_check.Report(page_bytes=1234, promoted=29, peers=29, page_ranked=False)
+
+    assert "rank n/a" in law_check._price(report), law_check._price(report)
+
+    report.page_ranked, report.page_rank, report.peers = True, 3, 28
+
+    assert "rank 3 of 28 peers" in law_check._price(report), law_check._price(report)
+
+
+def test_the_counts_line_sums_to_the_audited_rules() -> None:
+    """`9 dated` was counted and never printed, so `53` could not be added up from the statuses.
+
+    A reader who cannot reconcile the tally against the audited count is reading a number they have
+    to trust. Every status is printed, and their sum **is** the audited count.
+    """
+    report = law_check.audit(REPO, allow_dirty=True)
+    line = law_check.summary(report)
+    tally = re.search(r"audited = (.+?) terminal", line)
+
+    assert tally is not None, line
+    counted = [int(n) for n in re.findall(r"(\d+) (?:LANDED|UNMERGED|PROSE|dated)", tally.group(1))]
+    assert sum(counted) + report.terminal == report.rules, (counted, report.terminal, line)
+    assert f"{report.dated} dated" in line, line
+
+
+def test_the_terminal_cost_is_printed_beside_the_count(tmp_path: Path) -> None:
+    """`5 terminal` counted rules **checked by nothing** and printed it as a status.
+
+    A retired rule is a record, and the page has to say what a record still pays: every path, target
+    and absence sentence its body keeps. The count alone lets a reader assume the audit covered it.
+    """
+    (tmp_path / "retired").mkdir()
+    (tmp_path / "live").mkdir()
+    retired = make_repo(
+        tmp_path / "retired",
+        law_of(
+            rule(45, "Capacity", "**MERGED into `docs/harness/CAPACITY.md` (owner, 15 Dec)**\n")
+        ),
+    )
+    live = make_repo(tmp_path / "live", law_of(rule(38, "Landed", "**PROSE**\n\nFine.")))
+
+    cost = law_check.terminal_cost(law_check.audit(retired, allow_dirty=True))
+
+    assert cost is not None and "1 rule(s)" in cost and "names" in cost, cost
+    assert law_check.terminal_cost(law_check.audit(live, allow_dirty=True)) is None
 
 
 def test_an_invented_sha_says_it_is_not_a_commit_and_to_delete_the_rule(tmp_path: Path) -> None:
@@ -584,3 +588,50 @@ def test_the_repository_s_law_is_green_or_only_unresolvable_in_this_clone() -> N
         red.line() for red in report.findings if "is not in this clone" not in red.detail
     ]
     assert report.rules > 20, f"the law page parsed as {report.rules} rules"
+
+
+def test_the_absence_window_is_printed_where_a_reader_finds_it() -> None:
+    """`NEAR` was chosen, not measured, and neither number was printed on the page or in the gate.
+
+    A forger who knows nothing of the reach walks out of it: `NEAR = (40, 120)` let a false absence
+    160 characters behind its name, and one 122 characters ahead, pass. The reach is still a choice
+    — the sentence-scoped rule that would close it reds the honest two-sentence form — so it is
+    **stated** twice, in the legend the gate prints and in the page's own legend.
+    """
+    window = f"{NEAR[0]} characters back and {NEAR[1]} forward"
+    page = (REPO / LAW).read_text(encoding="utf-8")
+
+    assert window in law_check.LEGEND, law_check.LEGEND
+    assert window in page, [line for line in page.splitlines() if "characters back" in line]
+
+
+def test_the_page_s_stated_limits_are_the_ones_the_code_implements() -> None:
+    """The banner is not a rule, so nothing reds a false claim about the gate in the gate's banner.
+
+    A time-scoped history sentence **is** read (and let go), an indented retirement word retires
+    nothing and reds, and the page has to say so in the words the code uses.
+    """
+    page = (REPO / LAW).read_text(encoding="utf-8")
+
+    assert "not read at all" not in page, "the banner calls history unread; `TIMESCOPE` reads it"
+    assert "at the true left margin" in page, page.count("left margin")
+    # The blocker of the 5th review: this assertion pinned the words "refused, not read", the page
+    # was rewritten to "the gate refuses it rather than reading it", and the lane shipped **1
+    # failed, 58 passed**. The page is right and the old words were the ambiguous half of it — the
+    # gate does read the line, to refuse it, and what it does not read is the **status**. So the
+    # assertion names the shape that ships, and the two calls below are the proof that the shape is
+    # true of the code rather than a sentence nobody checked.
+    assert "refuses it rather than reading it as the rule's status" in page, page.count("refuses it")
+    hidden = "- MERGED into §60 (owner, 15 Dec)"
+    assert law_page.retirement(hidden) is None, "a hidden word is not read as the rule's status"
+    assert law_page.refused(hidden) == hidden, "and the gate refuses it out loud"
+
+    # §4 of the review: the page says a bullet is refused **whatever the status is**, and the class
+    # was `[-*|>]` — so `+`, `1.`, `1)` and `- [x]` retired nothing and red nothing. The page now
+    # names the class, and every form it names has to be refused by the code.
+    for named in ("(`-`", "`+`", "`1.`", "`1)`", "`- [x]`"):
+        assert named in page, named
+    # A single `>` at the margin **declares** (the page dresses every status line that way), so the
+    # nested form is the one that hides; `> >` is in the class for the same reason `+` is.
+    for form in ("- ", "* ", "+ ", "1. ", "1) ", "- [x] ", "> > ", "| "):
+        assert law_page.refused(f"{form}MERGED into §60") is not None, form
