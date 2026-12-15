@@ -113,7 +113,7 @@ PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 
 
 def words(cmd: object) -> list[str]:
-    """The argv a receipt recorded, with the fleet's `perl -e 'alarm N; exec @ARGV'` wrapper removed.
+    """The argv a receipt recorded, minus the fleet's `perl -e 'alarm N; exec @ARGV'` wrapper.
 
     That wrapper is how a lane kills a command that overruns, so it is a launcher *around* the
     command and the command is what follows it. Two rows in tonight's lake spell a real `make
@@ -232,7 +232,7 @@ def first_command(cmd: object) -> str:
     return " ".join(keep) or "?"
 
 
-# --- the session, which is the unit -----------------------------------------------------------------
+# --- the session, which is the unit -------------------------------------------------------------
 
 
 @dataclass
@@ -385,7 +385,9 @@ def rate_line(answer: Answer) -> str:
         )
     named = answer.named
     scoped = answer.using_scoped
-    verdict_text = f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%})"
+    verdict_text = (
+        f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%})"
+    )
     bypassing = answer.bypassing
     if not bypassing:
         return f"{verdict_text}; none ran an old form"
@@ -466,8 +468,8 @@ def caveats(answer: Answer) -> list[str]:
         )
     if answer.unreadable:
         notes.append(
-            f"{answer.unreadable} line(s) were not JSON and were skipped -- the guard appends while "
-            "other guards append, so a torn last line is expected and never fatal"
+            f"{answer.unreadable} line(s) were not JSON and were skipped -- the guard appends "
+            "while other guards append, so a torn last line is expected and never fatal"
         )
     if answer.counted("gate"):
         notes.append(

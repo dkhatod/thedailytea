@@ -60,10 +60,13 @@ def test_forty_bare_pytest_runs_are_one_bypassing_session_not_forty(tmp_path: Pa
 
 
 def test_three_sessions_two_bypassing_one_scoped_is_one_of_three(tmp_path: Path) -> None:
-    """The brief's own fixture: the rate is a fraction of *sessions*, so 2 bypasses over 3 is 1/3."""
+    """The brief's fixture: the rate is a fraction of *sessions*, so 2 bypasses over 3 is 1/3."""
     path = lake(
         tmp_path,
-        [_receipt("uv run pytest a -q", lane="bare-1"), _receipt("python3 -m pytest b", lane="bare-1")],
+        [
+            _receipt("uv run pytest a -q", lane="bare-1"),
+            _receipt("python3 -m pytest b", lane="bare-1"),
+        ],
         [_receipt("make verify-static", lane="bare-2")],
         [_receipt("make tests FILES=a.py", lane="scoped")],
     )
@@ -78,7 +81,7 @@ def test_three_sessions_two_bypassing_one_scoped_is_one_of_three(tmp_path: Path)
 
 
 def test_a_lake_with_no_session_says_zero_of_zero_and_never_zero_of_n(tmp_path: Path) -> None:
-    """An empty lake is not a clean record: the wording carries that, and the exit code repeats it."""
+    """An empty lake is not a clean record: the wording carries it, the exit code repeats it."""
     path = lake(tmp_path)
     got = answer(path)
     line = adoption.rate_line(got)
@@ -88,14 +91,14 @@ def test_a_lake_with_no_session_says_zero_of_zero_and_never_zero_of_n(tmp_path: 
 
 
 def test_a_lake_it_cannot_read_exits_two_and_names_the_path(tmp_path: Path) -> None:
-    """Absence is not a pass: the repo's rule everywhere else, and the one a status report breaks."""
+    """Absence is not a pass: the repo's rule everywhere else, and the one a report breaks."""
     missing = tmp_path / "not-there" / "receipts.jsonl"
     assert adoption.main(["--path", str(missing)]) == 2
     assert adoption.read(missing) is None
 
 
 def test_the_denominator_separates_the_lake_from_the_receipts(tmp_path: Path) -> None:
-    """`17 of 44` and `44 of 44` are different pages: a run is not a receipt until a kit names it."""
+    """`17 of 44` and `44 of 44` are different pages: a run is a receipt only if a kit names it."""
     path = lake(
         tmp_path,
         [_receipt("uv run pytest a -q", lane="one")],
@@ -141,9 +144,7 @@ def test_the_whole_tree_static_form_is_the_one_with_no_selection(tmp_path: Path)
         ],
     )
     got = answer(path)
-    assert [one.name for one in got.bypassing] == ["whole"], [
-        one.name for one in got.bypassing
-    ]
+    assert [one.name for one in got.bypassing] == ["whole"], [one.name for one in got.bypassing]
     assert got.counted("static") == 1
 
 
@@ -251,6 +252,6 @@ def test_a_session_with_no_lane_and_a_head_branch_is_one_named_bucket(tmp_path: 
 def test_the_three_pairs_classify_the_spellings_the_lake_actually_holds(
     cmd: str, old: set[str], scoped: bool
 ) -> None:
-    """The table under the page, as a table that can fail: `make selftest` is not an old `make tests`."""
+    """The table under the page, as a table that can fail: `make selftest` is not `make tests`."""
     got_scoped, got_old = adoption.verdict(cmd)
     assert (set(got_old), got_scoped) == (old, scoped), (cmd, got_old, got_scoped)
