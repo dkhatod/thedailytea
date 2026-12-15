@@ -67,18 +67,42 @@ WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "scripts/sabotage_catalogue.py",
             "scripts/sabotage_catalogue_gates.py",
             "scripts/sabotage_discovery.py",
+            "scripts/sabotage_selftest.py",
+            "harness/selftest.toml",
         ),
     ),
     (
+        # Both proof modules and the registry: a stamp that watched only
+        # `knob_proofs.py` read older than the tree, because the proofs it runs live one
+        # file over and a commit can move a proof without touching the page.
         "knob-proofs",
         "numbers a lane acts on",
-        ("scripts/knob_proofs.py", "scripts/knob_inputs.py", "harness/knob_proofs.toml"),
+        (
+            "scripts/knob_proofs.py",
+            "scripts/knob_inputs.py",
+            "scripts/knob_inputs_pages.py",
+            "harness/knob_proofs.toml",
+        ),
     ),
-    ("scenarios", "cases per instrument", ("harness/scenarios/",)),
+    (
+        # The corpus *and* the instruments it judges: a change to a counter is a change to
+        # the number this wall certifies, so it has to move the stamp.
+        "scenarios",
+        "cases per instrument",
+        ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
+    ),
     (
         "parity",
         "make targets · instruments",
-        ("harness/tests/test_selftest.py", "Makefile", "harness/selftest.toml"),
+        (
+            "harness/tests/test_selftest.py",
+            "harness/tests/test_primitive_duplication.py",
+            "Makefile",
+            "harness/selftest.toml",
+            "scripts/explain_gates.py",
+            "scripts/explain_provenance.py",
+            "scripts/explain_non_gates.py",
+        ),
     ),
 )
 
@@ -278,10 +302,19 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
     out = []
     for name, number, paths in WALLS:
         sha = git("log", "-1", "--format=%h", "--", *paths, root=root) or head
-        boundary = next((one for one in moved if one == paths[0] or one.startswith(paths[0])), "")
+        # Every path, not just the first: a wall whose *second* input moved at HEAD is exactly
+        # as stale as one whose first did, and checking `paths[0]` alone made this check
+        # under-report -- the wall that proves numbers read `ok` while its registry had just
+        # been rewritten under it.
+        boundary = sorted(one for one in moved if any(_under(one, path) for path in paths))
         state = "STALE" if boundary else ("HEAD" if sha == head else "ok")
         out.append((name, number, sha, state))
     return out
+
+
+def _under(changed: str, path: str) -> bool:
+    """Is `changed` the path, or a file inside it when the path names a directory?"""
+    return changed == path or (path.endswith("/") and changed.startswith(path))
 
 
 def render(audit: Audit) -> str:
