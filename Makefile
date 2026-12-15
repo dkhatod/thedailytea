@@ -825,8 +825,11 @@ verdict:
 # 0 green, 1 red, 2 could not be measured (and no stage is red) -- see the named stage; a dirty
 # tree is reported, never fatal. make reports 2 for any failed recipe, so the tool's own code is
 # the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
+# ADR 0195 puts the two recordable populations here, where a lane asks what the affected stage can
+# see: `scripts/denominator.py`'s `recordable_line`, the facts the deleted `quick` registry row held.
 .PHONY: quick
 quick:
+	@uv run --no-project python -c "from scripts.denominator import recordable_line; print(recordable_line())"
 	@$(KIT_GUARD) uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
 
 # --- The tier census: the proposal's own number, re-derived from the table beside it ----------
@@ -1037,6 +1040,24 @@ ops:
 .PHONY: claims
 claims:
 	@$(or $(wildcard .venv/bin/python),uv run python) harness/bin/claims.py $(ARGS); rc=$$?; echo "claims: exit $$rc" >&2; exit $$rc
+
+# --- The denominator registry (scripts/denominator.py) ---
+# Six instruments in this tree print a rate; this one page prints each one's `measured/eligible`
+# and the verdict `harness/core/denominator.py` gives it, from the real store (never a constant).
+# A seventh (`quick`) left the registry: `? / ?` with no fraction is a status paragraph, and its
+# facts are `make quick`'s line above.
+# Four verdicts: DENOMINATED (above a floor the row declared over a population that can change),
+# PARTIAL (no floor: the fraction is the measurement), UNKNOWN (with its reason) and UNREGISTERED.
+# Every row that reads a store also prints the store's age, and the footer prints which shared lake
+# this tree read. Exit 0 when every row is a denominator or an UNKNOWN with a reason AND no bare
+# rate outside the baseline set; 1 on an UNREGISTERED row, a CONTRADICTION, a row whose producer
+# raised (`NOT MEASURED`), or a bare rate at a place the baseline does not hold. Two ratchets: the
+# row count may not rise without a row, and the bare-rate set may not grow without a reason.
+# `make` reports 2 for any failed recipe, so the gate's own code is repeated on the last stderr
+# line — `denominator: exit 1 — …` — and read from there, never from make's `$?`.
+.PHONY: denominator
+denominator:
+	@uv run --no-project --with duckdb python scripts/denominator.py $(ARGS); rc=$$?; echo "denominator: exit $$rc — 0 every rate carries its denominator or an UNKNOWN with a reason, and no new bare rate; 1 a row with no way to compute its numbers, a contradiction, a row whose producer crashed, or a bare rate added" >&2; exit $$rc
 
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
