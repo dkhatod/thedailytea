@@ -710,7 +710,7 @@ fact:
 # and printed as struck, so §46 can name the phantom row it deleted without re-asserting it.
 # Exit 2 on a dirty tree, because a path that exists only because you just created it is not a fact
 # about the tree -- the audit would pass on an uncommitted file and fail on the commit.
-LAW_LEGEND ?= 0 every rule says where it is true and names artefacts that exist; 1 a rule with no status header, an absent path or target, or a sha that is not an ancestor; 2 dirty tree, nothing measured
+LAW_LEGEND ?= 0 every rule says where it is true and names artefacts that exist; 1 a rule with no status header, an absent path or target, a sha that is not an ancestor or does not carry what the rule names, a struck name the tree has, or an unused UNMERGED; 2 dirty tree, nothing measured
 .PHONY: law-check
 law-check:
 	uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
