@@ -43,3 +43,38 @@ def test_committed_openapi_json_is_fresh() -> None:
     committed = (ROOT / "openapi.json").read_text(encoding="utf-8")
     fresh = render(build_spec())
     assert committed == fresh, stale_report(committed, fresh)
+
+
+def client_names() -> tuple[str, list[str]]:
+    """Every schema name and string-enum member the spec declares, as text.
+
+    Read from the *produced* spec, never a hard-coded list: a test that carries its own copy of the
+    expected names rots the day the schema moves, which is the defect it is meant to catch.
+    """
+    spec = build_spec()
+    schemas = spec.get("components", {}).get("schemas") or {}
+    names: list[str] = list(schemas)
+    for schema in schemas.values():
+        for member in (schema.get("enum") or []) if isinstance(schema, dict) else []:
+            if isinstance(member, str):
+                names.append(member)
+    return (ROOT / "frontend/src/lib/api/generated/client.ts").read_text(encoding="utf-8"), names
+
+
+def test_the_committed_client_names_every_schema_the_spec_declares() -> None:
+    """The half `make docs-drift` alone could see, checked locally without the network.
+
+    `client.ts` cannot be regenerated here (no `openapi-typescript` devDependency; CI shells to
+    `npx` under a 240 s timeout), so byte equality is out of reach. But a stale client is *visible*
+    one way: it does not contain the names the new spec declares. Measured on the real defect: the
+    client the release actually shipped (`client.ts` at `2654a3cb9`) fails here with
+    `missing (2): TableRow, promotional_mark`, which is the drift `docs-drift` saw ten days late.
+    It narrows the CI-only surface; it does not replace `docs-drift`.
+    """
+    client, names = client_names()
+    missing = sorted({name for name in names if name not in client})
+    assert not missing, (
+        "client.ts is stale: the spec declares names it does not carry\n"
+        f"  missing ({len(missing)}): {', '.join(missing[:12])}\n"
+        "Fix: make docs-drift (regenerates both), then commit the pair."
+    )
