@@ -540,6 +540,33 @@ def test_a_receipt_for_the_routed_verb_is_the_second_witness(
     assert "first repo-fact command: make quick ARGS=x · match: log+receipt" in out, out
 
 
+def test_a_label_only_receipt_is_one_witness_and_never_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The review's forgery: `TDT_KIT=quick … true` has the branch and a later clock, and ran nothing.
+
+    The scoreboard filtered on the row's `kit` alone, so one environment variable bought the second
+    witness -- the state the branch's own review called *two independent witnesses*. It now asks
+    `kit_corroborated`, the one module that owns the boolean, so a label scores `log only` and only
+    a `cmd` that invokes the recipe's script scores `log+receipt`. Both arms on the same claim.
+    """
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(GUARDED, encoding="utf-8")
+    receipt_lake(
+        tmp_path,
+        monkeypatch,
+        [{"ts": now(1), "kit": "quick", "branch": "lane/example", "cmd": "true", "exit": 0}],
+    )
+    routed(root)
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make quick ARGS=x"))
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert "first repo-fact command: make quick ARGS=x · match: log only" in out, out
+    assert "log+receipt" not in out, out
+
+
 def test_an_inserted_log_row_buys_one_witness_and_never_two(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

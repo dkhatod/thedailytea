@@ -138,3 +138,25 @@ def test_the_scoreboard_reads_all_seven_guarded_verbs_from_the_makefile() -> Non
         "log-lint",
         "harness-docs",
     }
+
+
+def test_a_column_zero_comment_does_not_end_a_recipe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `#` line between recipe lines is a comment, not the end of the target it explains.
+
+    Latent at the subject (no recipe in today's Makefile has one), and the failure it would cause is
+    the silent one this parser exists to stop: a genuinely guarded verb read as unguarded, so the
+    scoreboard waits forever for a receipt that arrives. A variable line still ends the recipe.
+    """
+    sys.path.insert(0, str(REPO / "scripts"))
+    import lanes_claims
+
+    (tmp_path / "Makefile").write_text(
+        "probe:\n\t@true\n# a note at column zero\n\t@$(KIT_GUARD) true\n"
+        "other = 1\nnot_probed:\n\t@true\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(lanes_claims.ledger, "ROOT", tmp_path)
+
+    assert lanes_claims.guarded_verbs() == frozenset({"probe"})
