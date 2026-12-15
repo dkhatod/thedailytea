@@ -338,47 +338,37 @@ def _ingest_command(args: list[str]) -> int:
         _churn_best_effort()
         return 0
     try:
-        if source.is_file():
-            merged = merge_lake_file(source)
-            print(
-                _merged_line(
-                    source,
-                    merged["runs"],
-                    merged["test_results"],
-                    sum(merged["conflicts"].values()),
-                )
-            )
-            return 0
-        if source.is_dir():
-            lake_file = source / "visibility.duckdb"
-            if lake_file.is_file():
-                merged = merge_lake_file(lake_file)
+        # A lake file, or the directory that holds one: the same answer either way, so the
+        # second candidate is tried rather than the branch being written twice.
+        for candidate in (source, source / "visibility.duckdb"):
+            if candidate.is_file():
+                merged = merge_lake_file(candidate)
                 print(
                     _merged_line(
-                        lake_file,
+                        candidate,
                         merged["runs"],
                         merged["test_results"],
                         sum(merged["conflicts"].values()),
                     )
                 )
                 return 0
-            run_dirs = (
-                sorted(path.parent for path in (source / "runs").glob("*/events.jsonl"))
-                if (source / "runs").is_dir()
-                else []
-            )
-            if not run_dirs:
-                print(f"observer error: no lake file or runs under {source}", file=sys.stderr)
-                return 2
-            before_runs, before_results = _lake_counts()
-            dest_root = run_root()
-            dest_root.mkdir(parents=True, exist_ok=True)
-            for run_dir in run_dirs:
-                shutil.copytree(run_dir, dest_root / run_dir.name, dirs_exist_ok=True)
-            ingest_all_pending()
-            after_runs, after_results = _lake_counts()
-            print(_merged_line(source, after_runs - before_runs, after_results - before_results, 0))
-            return 0
+        run_dirs = (
+            sorted(path.parent for path in (source / "runs").glob("*/events.jsonl"))
+            if (source / "runs").is_dir()
+            else []
+        )
+        if not run_dirs:
+            print(f"observer error: no lake file or runs under {source}", file=sys.stderr)
+            return 2
+        before_runs, before_results = _lake_counts()
+        dest_root = run_root()
+        dest_root.mkdir(parents=True, exist_ok=True)
+        for run_dir in run_dirs:
+            shutil.copytree(run_dir, dest_root / run_dir.name, dirs_exist_ok=True)
+        ingest_all_pending()
+        after_runs, after_results = _lake_counts()
+        print(_merged_line(source, after_runs - before_runs, after_results - before_results, 0))
+        return 0
     except Exception as exc:  # observer must stay fail-soft and honest
         print(f"observer error: ingest failed: {exc}", file=sys.stderr)
         return 2
