@@ -65,6 +65,10 @@ MARKER = re.compile(rf"(?m)^{_LEAD}(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
 #: `>`, so `- MERGED`, `| MERGED |` and `> > MERGED` retired nothing **and** red nothing — the one
 #: outcome this module calls worse than a refusal.
 REFUSED = re.compile(r"(?m)^[ \t]*(?:[-*|>]+\s*)*['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: A line with a bullet, a pipe or a nested quote **between** the margin and the word. None of them
+#: can declare whatever the rule's status is, so a retirement written there is refused whatever the
+#: status is: the page's reader sees a retirement, and the gate saw nothing.
+_HIDDEN = re.compile(r"(?m)^[ \t]*[-*|>]+")
 #: A code fence: a retirement inside one is a quotation of some page, not this page's own status.
 FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
 #: What a line quotes is reported, not claimed: `"not fully merged"` is about someone else's branch.
@@ -98,7 +102,7 @@ def retirement(body: str) -> str | None:
     return None
 
 
-def refused(body: str) -> str | None:
+def refused(body: str, *, indented_reds: bool = True) -> str | None:
     """The retirement word this rule **hides**: it opens a line, but not at the left margin.
 
     None when the rule declares a retirement (that one is read) or carries no line-opening word at
@@ -106,15 +110,26 @@ def refused(body: str) -> str | None:
     because a word four spaces in — behind a bullet, or in a quote that opens the line — buys back
     the sha check while reading as history.
 
-    A **fence** is skipped, not refused: a fenced line is a quotation of some page, and the word
-    there already retires nothing (`retirement` would not read it either), so refusing it bought
-    loudness and cost the page the right to illustrate its own syntax. §132 shows the marker inside
-    a fence stays `LANDED` and has its sha asked either way — the refusal was never the safety.
+    Two shapes are not a hiding, and each for its own reason:
+
+    - a **fence** is always skipped: a fenced line is a quotation of some page, and the word there
+      already retires nothing (`retirement` would not read it either), so refusing it bought
+      loudness and cost the page the right to illustrate its own syntax. §132 shows the marker
+      inside a fence stays `LANDED` and has its sha asked either way — the refusal was never the
+      safety.
+    - pure **indentation** is refused only when `indented_reds` is true, which the caller sets when
+      the rule has a status the word could have retired. A `PROSE` rule, or the dated changelog
+      (“the record of what was true then” in the page's own words), has no sha or branch to take,
+      so an indented illustration of the syntax under it is prose about the syntax. A bullet, a
+      table pipe or a nested quote is refused whatever the status is: nothing can declare behind
+      them, so the reader sees a retirement the gate does not.
     """
     if retirement(body):
         return None
     for line, fenced in _lines(body):
-        if not fenced and REFUSED.match(line):
+        if fenced or not REFUSED.match(line):
+            continue
+        if indented_reds or _HIDDEN.match(line):
             return line.strip()
     return None
 

@@ -30,10 +30,11 @@ never from a quotation (changelog entry 39 reports that `git branch -d` refused 
 entry). **Indented, bulleted, tabled, quoted or behind a nested quote is refused, not read:** a `MERGED` four spaces in — or behind `-`, `|` or a
 second `>`, where the gate used to retire nothing **and** red nothing — retired a live `LANDED` rule and
 took its sha check with it (§107, one commit after §108 red), so the word now retires nothing there — and the gate **reds it out loud** rather
-than ignoring it, because a status that hides is worse than one that is refused. **Two places are exempt, and both are places where the word
-buys nothing:** a `PROSE` rule and the dated changelog have no sha or branch to retire, so an indented or fenced **illustration of the syntax**
-there is prose about the syntax, not a retirement that hides. A fenced line is skipped everywhere: a quotation of some page is not this page's
-status, and the rule whose marker sits in a fence stays `LANDED` with its sha asked either way. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
+than ignoring it, because a status that hides is worse than one that is refused. A bullet, table pipe or nested quote is refused **whatever the
+status**: nothing can declare behind them, so the reader sees a retirement the gate does not. Two shapes are not a hiding: a **fenced** line is a
+quotation and is never refused (the rule whose marker sits in a fence stays `LANDED` with its sha asked either way), and pure **indentation** is not
+refused on a rule with no sha or branch to retire — a `PROSE` rule illustrating the syntax, or the dated record — because there the word buys nothing
+back and the refusal would be a red about formatting with no claim behind it. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
 body keeps still is** — a body deleted by halves reds instead of passing as history, and the gate prints that cost beside the count, because
 `5 terminal` read as a status is the free pass §63 exists to close. A **merged** rule keeps its heading and loses its body — content that
 moved must not read as fact where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a

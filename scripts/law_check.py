@@ -282,17 +282,14 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     # A retirement word that opens a line anywhere but the left margin retires **nothing** — §107
     # (four spaces of quotation under a `LANDED` header) was counted terminal and its sha was never
     # asked, while §108, the same rule without the indentation, red. Reading it would be a free
-    # pass; ignoring it silently would be the same hiding. It is refused, out loud — but only where
-    # the word could have **bought** something: a `LANDED`/`UNMERGED` rule's sha or branch check, or
-    # a rule stating no status at all. A `PROSE` rule has neither to lose, so an indented example of
-    # the syntax under it is prose about the syntax, not a retirement that hides; and the dated
-    # changelog is "the record of what was true then, not audited against today" in the page's own
-    # words, so its formatting is not what this gate reads.
+    # pass; ignoring it silently would be the same hiding. It is refused, out loud — with the two
+    # bounds `law_page.refused` states: a fence is a quotation, and pure indentation buys nothing
+    # back on a rule with no status to retire.
     status = rule.status
-    refutable = rule.source == LAW_PAGE and (
-        status is None or status.kind in {"landed", "unmerged"}
+    hidden = refused(
+        rule.body, indented_reds=status is None or status.kind in {"landed", "unmerged"}
     )
-    if refutable and (hidden := refused(rule.body)):
+    if hidden:
         report.findings.append(
             Finding(
                 where,
@@ -614,7 +611,7 @@ LEGEND = (
     "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
     "does not carry what the rule names, a struck name the tree has (by path, directory, basename "
     "or case), a strike that names no path or target, a retirement word that opens a line but "
-    "not at the left margin under a status it could have retired, a body sentence calling a "
+    "not at the left margin, a body sentence calling a "
     "present path absent, or an unused "
     "UNMERGED · "
     "2 dirty tree, or no law page in this checkout: nothing measured. A terminal rule "
@@ -622,8 +619,8 @@ LEGEND = (
     f"absence sentence is read only within {NEAR[0]} characters back and {NEAR[1]} forward of the "
     "phrase - a choice, not a measurement, printed so the reach is not a secret - and not at all "
     "when it names a date, or a sha whose tree does not carry the path: a sha is asked, a date is "
-    "not, so a false *dated* absence is the price. A `PROSE` rule and the dated record may "
-    "illustrate the syntax: their word retires nothing, so nothing is refused there"
+    "not, so a false *dated* absence is the price. A fenced line is never a retirement and is "
+    "never refused, and pure indentation is not refused on a rule with no sha or branch to retire"
 )
 
 
