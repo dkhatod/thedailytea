@@ -138,8 +138,39 @@ reads it believes 2212 tests are the whole selection. `ok` is defined at
 `origin/land/final5:coverage_collect.py:244`), i.e. "worker files were found", not "the run
 finished". This lane did not cause it and did not fix it: the file's only change here is the 15
 deprecated-name lines for the env alias. Owner: `coverage_collect.ingest_coverage_data` /
-`lake.py`; the fix is the same shape as this lane's — a run that did not reach `stage.end` is
-NOT MEASURED, never `ok`.
+`lake.py`. Fixed on `lane/lake-ok` (off this branch): `run_completion.run_end`,
+`coverage_collect` refuses a run whose record says it never finished, and
+`selector` names the run it reads and the one it skipped.
+
+**Correction (lane/lake-ok, 15 Dec) — the sentinel first written here was wrong.** This
+section said "a run that did not reach `stage.end` is NOT MEASURED". Measured on the three real
+run dirs, `stage.end` is neither necessary nor sufficient:
+
+| run dir | `stage.exit` | `run.exit` | `stage.end` | progress last line |
+|---|---|---|---|---|
+| `20261215T064757-1bd0584a41` (SIGTERM) | 17 | `{exit:143, termination:"SIGTERM"}` | **written** | `2794/6286 done 18 workers <- killed: SIGTERM` |
+| `20261215T064009-e65e91bb9f` (hard kill) | 16 | **absent** (last event `heartbeat`) | absent | `2748/6286 done 18 workers` |
+| `20261215T065519-ebc174c268` (green) | 1 | `{exit:0, termination:null}` | written | **no `progress.txt`** |
+
+```
+$ for d in 20261215T064757-1bd0584a41 20261215T064009-e65e91bb9f 20261215T065519-ebc174c268; do
+    printf "%s: stage.exit=%s run.exit=%s stage.end=%s\n" "$d" \
+      "$(grep -c '\"kind\":\"stage.exit\"' $d/events.jsonl)" \
+      "$(grep -c '\"kind\":\"run.exit\"' $d/events.jsonl)" \
+      "$(grep -c '\"kind\":\"stage.end\"' $d/events.jsonl)"; done
+20261215T064757-1bd0584a41: stage.exit=17 run.exit=1 stage.end=1
+20261215T064009-e65e91bb9f: stage.exit=16 run.exit=0 stage.end=0
+20261215T065519-ebc174c268: stage.exit=1 run.exit=1 stage.end=1
+```
+
+The observer writes `stage.end` on its way out even when it is killing the child, so its
+presence proves nothing; `stage.exit` is the *plugin's* per-worker event, not the run's end; and
+a green 2-second run writes no `progress.txt` at all. The predicate is `run.exit` alone —
+present with `termination` null means the child ended itself, present with a signal or a
+`KILL_CODES` exit means it was stopped, absent means the end was never recorded. The exit code
+alone is not it either: a red run that ended itself is complete, and `…064009` exited 1 without
+ending. A dir with no `run.begin` was never observed (a plugin-only pytest run) and has nothing
+to contradict, so it is not refused.
 
 ## 7. Three lines for the next lane
 
@@ -148,8 +179,9 @@ NOT MEASURED, never `ok`.
 2. A `TDT_`-prefixed name is the **app's** namespace; harness knobs go in `TDTOBS_` or they will
    break whichever child imports `Settings` next.
 3. `check_sizes --changed` measures your growth from the sha your claim recorded — claim ≤5 code
-   paths, split before you re-record. And read `coverage_runs.ok` as "worker files found", never
-   "the run finished" (§6b: a killed run publishes partial coverage as complete).
+   paths, split before you re-record. And read `coverage_runs.ok` as "worker files found **and**
+   the run reached its own end" — on a lake ingested before `lane/lake-ok` it still says only the
+   first, so a killed run publishes partial coverage as complete (§6b).
 
 ## 8. Estimates
 
