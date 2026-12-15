@@ -571,16 +571,25 @@ docs-drift: docs-openapi
 # for byte (hash before/after, asserted) and asserts green again; the run then
 # asserts `git status --porcelain` is unchanged. Discovery fails the run when a
 # new guard has no mutation, so a guard cannot arrive unproven.
+# `--strict-coverage` is part of the target, not a flag a lane has to remember
+# (15 Dec): it was written, documented and had no caller, so a guard could join
+# the catalogue unproved and the run still said 0. Now an `UNCOVERED` guard -- or
+# an `UNPROVABLE` stub, which names the engine's limit as the guard's -- fails
+# the run. The four numbers it prints (guards · with a mutation · that bit ·
+# instruments with a knob proof) are the point: a green says how much it covered.
 # Run it in your own worktree: a mutation is a real edit for the length of one
-# gate command. ~32 s warm on this tree. Exit 0 = every guard bit, 1 = a guard
-# is silent, 2 = nothing was proved (see `uv run python scripts/sabotage.py -h`).
+# gate command. ~90 s warm on this tree (26 entries, measured 15 Dec; it was
+# 32 s/16 before the gates of that night were added -- nightly already pays it,
+# and `verify-fast` cannot). Exit 0 = every guard bit, 1 = a guard is silent or
+# the catalogue has an unproved row, 2 = nothing was proved
+# (see `uv run python scripts/sabotage.py -h`).
 # Nightly: run this as its own job step, in a detached worktree of the night's
 # revision (`git coworktree add`), so a red names the guard that stopped biting
 # instead of hiding inside an hour-long suite. `--selftest` proves the tool's own
 # verdicts and belongs in the same job.
 .PHONY: sabotage
 sabotage:
-	uv run python scripts/sabotage.py $(ARGS)
+	uv run python scripts/sabotage.py --strict-coverage $(ARGS)
 
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded

@@ -23,6 +23,10 @@ simple. One run:
    restore is proved rather than trusted (a crash restores from the cached copy
    in a `finally`).
 
+Every run ends with four numbers -- guards in the catalogue, guards with a
+mutation, guards that actually bit, instruments with a knob proof -- so a green
+says how much it covered instead of only that nothing complained.
+
 Exit codes, and this is the point of the whole tool:
 
     0   every guard bit
@@ -55,6 +59,7 @@ import signal
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -95,16 +100,42 @@ class Entry:
     `INEFFECTIVE` rather than a silent pass, because an anchor that no longer
     matches proves nothing about the guard. Every occurrence is replaced, so a
     duplication in the target still gets mutated (and the count is reported).
+
+    `create` is the second kind of mutation, for a guard whose subject is a tree
+    *shape* and has no line to edit: the content of a file this tool writes for the
+    length of the gate (`target`) and removes after. Writing the defect is the honest
+    move there -- mutating the test's own expectation would prove that an assertion
+    can fail, not that the guard watches anything.
     """
 
     name: str
     guard: str  # discovered guard id this entry proves, e.g. "path::test_name"
-    target: str  # repository-relative file to mutate
-    find: str
-    replace: str
-    gate: str  # shell command; green now, red under the mutation
-    expect: str  # text the red output must contain: the guard's own reason
+    target: str  # repository-relative file to mutate (or to create, with `create`)
+    find: str = ""
+    replace: str = ""
+    gate: str = ""  # shell command; green now, red under the mutation
+    expect: str = ""  # text the red output must contain: the guard's own reason
     note: str = ""  # why this mutation is the guard's subject
+    create: str = ""  # content of a file the mutation creates; `find`/`replace` unused
+
+    def why_incomplete(self) -> str:
+        """What this row is missing, or `""` when it is whole.
+
+        A half-written row is a refusal by name, never a silent pass: an entry with a
+        target and no gate would otherwise report nothing and read as covered.
+        """
+        if not self.gate.strip():
+            return "no gate: a mutation with nothing to go red proves nothing"
+        if not self.expect.strip():
+            return "no expect: the guard's own reason is what makes a red a proof"
+        if self.create:
+            return ""
+        if not self.find:
+            return "no find: a created-file row is the only mutation without an anchor"
+        return ""
+
+#: The file contents each created-file mutation wrote, so the restore can unlink them.
+_CREATED: dict[Path, str] = {}
 
 
 @dataclass
@@ -125,12 +156,36 @@ class Row:
         return self.status == BITE
 
 
+@dataclass(frozen=True)
+class Coverage:
+    """The four numbers, in one line, so a green says how much it covered.
+
+    `VALIDATION.md` names them and nothing printed them, which is how a catalogue of
+    twenty guards read as "the harness is proved": guards in the catalogue, guards
+    with a mutation, guards that actually bit, instruments with a knob proof.
+    """
+
+    guards: int  # guard ids the catalogue names, plus any a discovery found uncovered
+    mutations: int  # guard ids with a mutation that must red them
+    bit: int | None  # guard ids whose mutation actually bit; None = no gate was run
+    instruments: int  # `[[instrument]]` rows in harness/selftest.toml
+    knob_proofs: int  # those with a registered knob proof (0 today: named, not hidden)
+
+    def line(self) -> str:
+        bit = "not run" if self.bit is None else f"{self.bit} bit"
+        return (
+            f"sabotage coverage: {self.guards} guard(s) · {self.mutations} with a mutation · "
+            f"{bit} · {self.knob_proofs}/{self.instruments} instrument(s) with a knob proof"
+        )
+
+
 @dataclass
 class Report:
     rows: list[Row]
     uncovered: list[str] = field(default_factory=list)
     strict_coverage: bool = False  # --strict-coverage: a guard with no mutation fails (exit 1)
     unprovable: dict[str, str] = field(default_factory=dict)
+    coverage: Coverage | None = None
     tree_before: tuple[str, ...] = ()
     tree_after: tuple[str, ...] = ()
     total_s: float = 0.0
@@ -150,7 +205,11 @@ class Report:
         # UNCOVERED is a gap, not a failed measurement: every catalogued guard bit (14 Dec).
         if not self.tree_unchanged:
             return EXIT_UNPROVEN
-        if self.uncovered and self.strict_coverage:
+        # `--strict-coverage` is the whole spine of the tool: an unproven guard is a failure,
+        # not named debt. Both halves are the same question -- is this row a proof? -- so an
+        # `UNPROVABLE` stub reds here too, and a caller that turns it on cannot be green while
+        # the catalogue carries a guard it only describes (15 Dec).
+        if self.strict_coverage and (self.uncovered or self.unprovable):
             return EXIT_SILENT
         return EXIT_OK
 
@@ -174,7 +233,10 @@ def sha256(path: Path) -> str:
 
 
 def restore_all() -> list[str]:
-    """Put every cached file back. Returns the paths that would not verify."""
+    """Put every cached file back and remove every created one.
+
+    Returns the paths that would not verify.
+    """
     broken: list[str] = []
     for path in list(_ORIGINALS):
         original = _ORIGINALS[path]
@@ -182,12 +244,27 @@ def restore_all() -> list[str]:
         if hashlib.sha256(path.read_bytes()).hexdigest() != hashlib.sha256(original).hexdigest():
             broken.append(str(path))
         del _ORIGINALS[path]
+    for path in list(_CREATED):
+        with suppress(FileNotFoundError):
+            path.unlink()
+        if path.exists():
+            broken.append(str(path))
+        del _CREATED[path]
     return broken
 
 
 def _apply(root: Path, entry: Entry) -> tuple[int, str, str]:
     """Write the mutant. Returns (occurrences replaced, hash before, hash after)."""
     path = root / entry.target
+    if entry.create:
+        # A shape, not a line: the guard's subject is a file that must not exist, so the
+        # mutation writes one. A file already there means the mutation cannot land at all.
+        if path.exists():
+            return 0, "absent", "present"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(entry.create, encoding="utf-8")
+        _CREATED[path] = entry.create
+        return 1, "absent", sha256(path)
     original = path.read_bytes()
     before = hashlib.sha256(original).hexdigest()
     text = original.decode("utf-8")
@@ -202,8 +279,12 @@ def _apply(root: Path, entry: Entry) -> tuple[int, str, str]:
 
 
 def _restore(root: Path, entry: Entry, before: str) -> tuple[bool, str]:
-    """Write the cached copy back and prove it byte for byte."""
+    """Write the cached copy back (or unlink the created file) and prove it byte for byte."""
     path = root / entry.target
+    if _CREATED.pop(path, None) is not None:
+        with suppress(FileNotFoundError):
+            path.unlink()
+        return not path.exists(), "absent"
     original = _ORIGINALS.pop(path, None)
     if original is None:
         # Nothing was cached: the mutation never landed, so there is nothing to undo.
@@ -309,6 +390,22 @@ def makefile_guards(root: Path) -> list[str]:
     return guards
 
 
+def _instruments(root: Path) -> int:
+    """How many `[[instrument]]` rows the selftest manifest carries: the fourth number's floor.
+
+    Read with `tomllib` rather than by importing `harness.core.selftest`: this is a count,
+    not a decision, and a tool that mutates `harness/selftest.toml` must not hold the
+    registry's validating loader open while it does. A missing or unreadable manifest is
+    `0` -- the line then reads `0/0`, which is true, rather than a traceback.
+    """
+    manifest = root / "harness" / "selftest.toml"
+    try:
+        raw = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return 0
+    return len(raw.get("instrument", []))
+
+
 def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
     """The live inventory: pytest guards plus the Makefile's disclosed checks."""
     return discover(root, guard_globs) + makefile_guards(root)
@@ -341,6 +438,9 @@ def run_entry(
 ) -> Row:
     """Green, mutate, red for the stated reason, restore, green again."""
     memory = {} if memory is None else memory
+    incomplete = entry.why_incomplete()
+    if incomplete:
+        return Row(entry, INEFFECTIVE, incomplete)
     files = 1 if _touches(root, entry) else 0
 
     ok, out, green_s = _green(root, entry, memory, timeout)
@@ -357,13 +457,12 @@ def run_entry(
     occurrences, before, after = _apply(root, entry)
     try:
         if occurrences == 0:
-            return Row(
-                entry,
-                INEFFECTIVE,
-                "the anchor does not occur in the file: no mutant landed",
-                green_s=green_s,
-                files=0,
+            detail = (
+                f"{entry.target} already exists: the shape mutation cannot land"
+                if entry.create
+                else "the anchor does not occur in the file: no mutant landed"
             )
+            return Row(entry, INEFFECTIVE, detail, green_s=green_s, files=0)
         if before == after:
             return Row(entry, INEFFECTIVE, "the mutation wrote identical bytes", green_s=green_s)
         kind, mutated_out, red_s = run_gate(root, entry.gate, timeout)
@@ -432,6 +531,8 @@ def run_entry(
 
 def _touches(root: Path, entry: Entry) -> bool:
     path = root / entry.target
+    if entry.create:
+        return not path.exists()
     try:
         return entry.find in path.read_text(encoding="utf-8")
     except OSError:
@@ -457,6 +558,7 @@ def run_catalogue(
     unprovable: dict[str, str] | None = None,
     coverage_from: Sequence[Entry] | None = None,
     strict_coverage: bool = False,
+    knob_proofs: int = 0,
 ) -> Report:
     """Run the entries. `coverage_from` is the whole catalogue when `entries` is a
     subset (`--only`): a filtered run must not report the rest as UNCOVERED."""
@@ -485,6 +587,15 @@ def run_catalogue(
         uncovered=uncovered,
         strict_coverage=strict_coverage,
         unprovable=unprovable,
+        # The denominators come from the whole catalogue, never from the rows that ran: a
+        # `--only` run must not report that the other guards were never proved.
+        coverage=Coverage(
+            guards=len(covered | set(uncovered)),
+            mutations=len({entry.guard for entry in catalogue}),
+            bit=len({row.entry.guard for row in rows if row.ok}),
+            instruments=_instruments(root),
+            knob_proofs=knob_proofs,
+        ),
         tree_before=before,
         tree_after=git_status(root),
         total_s=time.monotonic() - started,
@@ -511,12 +622,13 @@ def _summary(report: Report) -> str:
     files = sum(row.files for row in report.rows)
     if report.uncovered:
         parts += f", {len(report.uncovered)} UNCOVERED"
+    coverage = f"\n{report.coverage.line()}" if report.coverage else ""
     return (
         f"sabotage: {report.bites()}/{len(report.rows)} guards bit ({parts or 'no entries'}); "
         f"{files} file(s) touched and restored; tree "
         f"{'unchanged' if report.tree_unchanged else 'CHANGED'} "
         f"({len(report.tree_before)} -> {len(report.tree_after)} paths); "
-        f"{report.total_s:.1f}s; exit {report.exit_code}"
+        f"{report.total_s:.1f}s; exit {report.exit_code}{coverage}"
     )
 
 
@@ -599,6 +711,59 @@ def selftest(workdir: Path, verdict: Callable[[Row], str] | None = None) -> list
     return cases
 
 
+#: The one discovered guard the coverage cases are built around: `_tests_in` reads a name, it
+#: does not run anything, so a `def test_` that asserts nothing is the honest fixture.
+GUARD_FILE = "def test_guarded() -> None:\n    assert True\n"
+
+
+@dataclass(frozen=True)
+class CoverageCase:
+    """One way `--strict-coverage` could be wrong, and the exit code that must come back."""
+
+    name: str
+    covered: bool  # a biting mutation covers the single discovered guard
+    strict: bool
+    stub: bool  # an UNPROVABLE row is in the catalogue
+    expected: int
+
+
+#: The four answers the flag has. `named debt` stays green because a gap the reader can argue
+#: with is not a lie; the flag's whole job is to make it a failure when a gate asks for proof.
+COVERAGE_CASES: tuple[CoverageCase, ...] = (
+    CoverageCase("strict-uncovered", covered=False, strict=True, stub=False, expected=EXIT_SILENT),
+    CoverageCase("gap-named", covered=False, strict=False, stub=False, expected=EXIT_OK),
+    CoverageCase("strict-unprovable", covered=True, strict=True, stub=True, expected=EXIT_SILENT),
+    CoverageCase("stub-named", covered=True, strict=False, stub=True, expected=EXIT_OK),
+)
+
+
+def coverage_selftest(workdir: Path) -> list[Case]:
+    """`--strict-coverage` graded on the exit code, because that code is what a gate spends.
+
+    Without this the flag is a claim about itself: it was written, had no caller and no test,
+    and a rule nothing proves is the same debt one level up.
+    """
+    cases: list[Case] = []
+    for case in COVERAGE_CASES:
+        root = Path(workdir) / case.name
+        (root / "scripts").mkdir(parents=True, exist_ok=True)
+        (root / "scripts" / "test_guard.py").write_text(GUARD_FILE, encoding="utf-8")
+        (root / "guarded.py").write_text("VALUE = 1\nKEEP = 'k'\n", encoding="utf-8")
+        (root / "gate.sh").write_text(GATE_SCRIPT, encoding="utf-8")
+        entries = [_case_entry(guard="scripts/test_guard.py::test_guarded")] if case.covered else []
+        report = run_catalogue(
+            entries,
+            root,
+            echo=lambda line: None,
+            timeout=0.3,
+            guard_globs=("scripts/test_guard.py",),
+            unprovable={"scripts/other.py::test_other": "a shape"} if case.stub else {},
+            strict_coverage=case.strict,
+        )
+        cases.append(Case(case.name, str(case.expected), str(report.exit_code)))
+    return cases
+
+
 def _expected(name: str) -> str:
     return {
         "bite": BITE,
@@ -611,7 +776,7 @@ def _expected(name: str) -> str:
 
 
 # ------------------------------------------------------------------------- cli
-def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...]]:
+def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...], dict[str, str]]:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sabotage_catalogue  # pyrefly: ignore[missing-import]  # a path import
 
@@ -619,16 +784,26 @@ def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...]]:
         list(sabotage_catalogue.ENTRIES),
         dict(sabotage_catalogue.UNPROVABLE),
         tuple(sabotage_catalogue.GUARD_GLOBS),
+        dict(sabotage_catalogue.KNOB_PROOFS),
     )
 
 
 def _print_catalogue() -> None:
-    entries, unprovable, globs = _catalogue()
+    entries, unprovable, globs, knob_proofs = _catalogue()
     print(f"guard globs: {', '.join(globs)}")
     for entry in entries:
         print(f"{entry.name:<40} {entry.target:<48} {entry.guard}")
     for guard, reason in unprovable.items():
         print(f"{'UNPROVABLE':<40} {guard:<48} {reason}")
+    print(
+        Coverage(
+            guards=len({entry.guard for entry in entries} | set(unprovable)),
+            mutations=len({entry.guard for entry in entries}),
+            bit=None,
+            instruments=_instruments(ROOT),
+            knob_proofs=len(knob_proofs),
+        ).line()
+    )
 
 
 def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | None = None) -> int:
@@ -642,7 +817,8 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
     parser.add_argument(
         "--strict-coverage",
         action="store_true",
-        help="a guard with no mutation fails the run (exit 1) instead of being named debt",
+        help="a guard with no mutation fails the run (exit 1) instead of being named debt; "
+        "an UNPROVABLE stub fails it too, because a described guard is not a proved one",
     )
     parser.add_argument("--only", action="append", default=[], metavar="NAME", help="run one entry")
     parser.add_argument("--selftest", action="store_true", help="prove the tool's own verdicts")
@@ -659,7 +835,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         import tempfile
 
         workdir = Path(args.workdir) if args.workdir else Path(tempfile.mkdtemp(prefix="sabotage-"))
-        cases = selftest(workdir, verdict=verdict)
+        cases = selftest(workdir, verdict=verdict) + coverage_selftest(workdir)
         for case in cases:
             mark = "ok" if case.ok else "WRONG"
             print(
@@ -673,7 +849,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         _print_catalogue()
         return EXIT_OK
 
-    entries, unprovable, globs = _catalogue()
+    entries, unprovable, globs, knob_proofs = _catalogue()
     catalogue = entries
     if args.only:
         wanted = set(args.only)
@@ -692,6 +868,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         unprovable=unprovable,
         coverage_from=catalogue,
         strict_coverage=args.strict_coverage,
+        knob_proofs=len(knob_proofs),
     )
     for guard in report.uncovered:
         print(f"UNCOVERED      {guard}  (a guard with no mutation: write one in the catalogue)")

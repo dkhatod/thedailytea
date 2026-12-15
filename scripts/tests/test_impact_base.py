@@ -130,3 +130,52 @@ def test_nothing_changed_selects_nothing_and_is_not_a_fallback(tmp_path: Path) -
     assert found.changed == ()
     assert found.tests == ()
     assert found.fallback == ""
+
+
+def _chain(tmp_path: Path, edges: int) -> Path:
+    """A repo whose only test reaches `scripts/mod.py` through exactly `edges` import edges.
+
+    Depth is what `search_depth` counts from the *test* to the changed file, so `edges=1` is the
+    fixture every other test here uses (test -> mod) and each extra hop adds one module in
+    between. `_committed`'s shallow test is removed from the base: two paths to the changed file
+    would answer a boundary question with whichever one happened to be cheap.
+    """
+    hops = [f"scripts/c{index}.py" for index in range(1, edges)]
+    files: dict[str, str] = {}
+    tail, name = "scripts.mod", "VALUE"
+    for hop in reversed(hops):
+        local = "V" + hop.removeprefix("scripts/c").removesuffix(".py")
+        files[hop] = f"from {tail} import {name}\n\n{local} = {name}\n"
+        tail, name = hop.removesuffix(".py").replace("/", "."), local
+    files["scripts/tests/test_deep.py"] = (
+        f"from {tail} import {name}\n\n\ndef test_deep() -> None:\n    assert {name}\n"
+    )
+    root = _committed(tmp_path, **{rel.replace("/", "__"): text for rel, text in files.items()})
+    _git(root, "rm", "-q", "scripts/tests/test_mod.py")
+    _git(root, "commit", "-qm", "one deep path")
+    _write(root, "scripts/mod.py", MODULE + "OTHER = 2\n")  # the change, imported by the chain
+    return root
+
+
+def test_the_documented_depth_is_the_boundary_and_one_edge_past_it_is_cap_hit(
+    tmp_path: Path,
+) -> None:
+    """The selection is bounded at `MAX_TEST_DEPTH` edges, and the boundary is inclusive.
+
+    `impact` prints the cap on every receipt and `cap_hit` names what fell outside it, and neither
+    had a test: nothing pinned *which side of the last edge* a test sits on. A filter that read
+    `<` instead of `<=` would drop a test at exactly the documented depth and the only symptom
+    would be a smaller selection -- the failure `verify-changed` exists to refuse.
+    """
+    depth = impact.selector_closure.MAX_TEST_DEPTH
+    at = tmp_path / "at"
+    at.mkdir()
+    found_at = impact.select(_chain(at, edges=depth), "HEAD")
+    assert found_at.tests == ("scripts/tests/test_deep.py",), found_at.tests
+    assert found_at.fallback == "", found_at.fallback
+
+    past = tmp_path / "past"
+    past.mkdir()
+    found_past = impact.select(_chain(past, edges=depth + 1), "HEAD")
+    assert found_past.tests == (), found_past.tests
+    assert found_past.cap_hit, "one edge past the cap must be reported, not silently dropped"
