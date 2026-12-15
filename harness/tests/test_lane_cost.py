@@ -150,7 +150,7 @@ def test_a_commit_that_re_deletes_a_re_added_path_is_a_revert() -> None:
     at = datetime(2026, 1, 1, tzinfo=UTC)
     commits = (  # newest first, as `git log` hands them over
         Commit("c3", at, "tidy", (Change("gone.txt", 0, 3, removed=True),)),
-        Commit("c2", at, "readd", (Change("gone.txt", 3, 0), Change("kept.txt", 1, 0))),
+        Commit("c2", at, "readd", (Change("gone.txt", 3, 0, created=True), Change("kept.txt", 1, 0))),
         Commit("c1", at, "drop", (Change("gone.txt", 0, 3, removed=True),)),
     )
     assert cells(commits).reverts == 1
