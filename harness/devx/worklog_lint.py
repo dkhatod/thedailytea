@@ -107,8 +107,9 @@ ENUM = (
 )
 ENUM_LINE = " | ".join(ENUM)
 
-#: The five kit verbs (the standard's HEAD.md, kept at five by `test_tool_inventory`). §10 owes a row for
-#: each, because a verb a lane *used* still has a value: `not_used`, or the shape it did not fit.
+#: The five kit verbs (the standard's HEAD.md, kept at five by `test_tool_inventory`). §10 owes a
+#: row for each, because a verb a lane *used* still has a value: `not_used`, or the shape it did not
+#: fit.
 KIT = {
     "make find": re.compile(r"\bmake\s+find\b"),
     "make explain": re.compile(r"\bmake\s+explain\b"),
