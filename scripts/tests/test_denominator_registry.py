@@ -29,7 +29,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -39,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import scripts.denominator as registry  # noqa: E402
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: `make` on PATH, resolved once: a bare name is a partial executable path to a linter.
 MAKE = shutil.which("make") or "make"
@@ -86,13 +86,15 @@ def _instrument(name: str) -> registry.Instrument:
 
 
 def _lake_at(root: Path, files: dict[str, list[str]]) -> Path:
-    """A lake where the real queries run: runs with `collected_at`, coverage rows per source file."""
+    """A lake where the real queries run: runs with `collected_at`, a coverage row per source."""
     import duckdb
 
     lake = root / ".cache" / "tdt-visibility" / "visibility.duckdb"
     lake.parent.mkdir(parents=True, exist_ok=True)
     conn = duckdb.connect(str(lake))
-    conn.execute("CREATE TABLE coverage_runs(run_id TEXT, ok BOOLEAN, collected_at TIMESTAMP, runner TEXT)")
+    conn.execute(
+        "CREATE TABLE coverage_runs(run_id TEXT, ok BOOLEAN, collected_at TIMESTAMP, runner TEXT)"
+    )
     conn.execute(
         "CREATE TABLE test_coverage(run_id TEXT, nodeid TEXT, source_file TEXT, line_ranges TEXT,"
         " sha TEXT, runner TEXT)"
@@ -197,10 +199,8 @@ def test_the_real_tree_prints_a_denominator_or_a_reason_for_every_row() -> None:
 
 def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
     """One command, and it is `make denominator`: a registry nothing invokes nobody reads."""
-    done = subprocess.run(  # noqa: S603 - fixed argv, no shell; make is on PATH
-        [MAKE, "-s", "denominator"], cwd=ROOT, capture_output=True, text=True, timeout=300
-    )
-    assert done.returncode == 0, done.stderr[-2000:]
+    done = proc.run([MAKE, "-s", "denominator"], cwd=ROOT, timeout=300)
+    assert done.code == 0, done.stderr[-2000:]
     assert done.stdout.startswith("denominator: 6 instrument(s) · "), done.stdout[:400]
     assert "UNREGISTERED" in done.stdout
 
@@ -208,27 +208,21 @@ def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
 def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
     """`--only` with a name nothing registers is exit 2: a filter that prints nothing is green for
     the wrong reason, and `make selftest` needs this refusal to prove the instrument can refuse."""
-    done = subprocess.run(
+    done = proc.run(
         [sys.executable, "scripts/denominator.py", "--only", "no-such-instrument"],
         cwd=ROOT,
-        capture_output=True,
-        text=True,
         timeout=300,
     )
-    assert done.returncode == 2, done.stdout + done.stderr
+    assert done.code == 2, done.stdout + done.stderr
     assert "no instrument named 'no-such-instrument'" in done.stderr
     assert "claims, reviews, receipts, law, trial, lake" in done.stderr
 
 
 def test_only_prints_the_one_row_asked_for() -> None:
-    done = subprocess.run(
-        [sys.executable, "scripts/denominator.py", "--only", "claims"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=300,
+    done = proc.run(
+        [sys.executable, "scripts/denominator.py", "--only", "claims"], cwd=ROOT, timeout=300
     )
-    assert done.returncode == 0, done.stderr
+    assert done.code == 0, done.stderr
     assert done.stdout.startswith("denominator: 1 instrument(s) · "), done.stdout
 
 
@@ -310,7 +304,11 @@ def test_an_unreadable_ledger_is_not_a_ledger_with_no_row(tmp_path: Path) -> Non
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
 def test_an_unreadable_receipts_store_is_not_nothing_eligible(tmp_path: Path) -> None:
-    """The same lie in `receipts`: `0/0 — UNKNOWN (nothing eligible)` for a file nobody could read."""
+    """The same lie in `receipts`: `0/0 — UNKNOWN (nothing eligible)` for a file nobody could read.
+
+    The shape the review caught lying and left untested: `_jsonl` swallowed the `OSError` and the
+    row printed an empty store's answer for a store that was there all along.
+    """
     runs = tmp_path / ".cache" / "tdt-visibility" / "runs"
     runs.mkdir(parents=True)
     receipts = runs / "receipts.jsonl"
@@ -413,6 +411,7 @@ def test_the_trial_row_is_partial_because_a_frozen_cut_can_never_reach_a_floor()
 def test_a_producer_that_raises_is_not_measured_and_the_gate_is_red() -> None:
     """Finding 6: a dead row printed a clean UNKNOWN at exit 0, which is the one thing a gate is
     for. A crash is a bug in the row, not a measurement of absence."""
+
     def boom(_root: Path) -> registry.Reading:
         raise RuntimeError("store exploded")
 
@@ -435,7 +434,9 @@ def test_every_row_that_reads_a_store_prints_the_store_age(tmp_path: Path) -> No
     )
     assert registry._receipts(tmp_path).store == "newest row 2026-12-15T09:29Z"
     _claims_register(tmp_path / "claims.jsonl", 2, 1)
-    assert registry._claims(tmp_path).store and "2026-12-14T12:00Z" in registry._claims(tmp_path).store
+    assert (
+        registry._claims(tmp_path).store and "2026-12-14T12:00Z" in registry._claims(tmp_path).store
+    )
     cut = tmp_path / "evidence" / "trial" / "control.jsonl"
     cut.parent.mkdir(parents=True)
     cut.write_text(json.dumps({"lane": "lane-a", "routed_broad": True}) + "\n", encoding="utf-8")
@@ -531,7 +532,7 @@ def test_dot_format_and_plus_percent_are_invisible_and_the_line_says_so(tmp_path
     line, code = registry.rate_audit(tmp_path)
     assert code == 0, line
     assert ".format" in line and "str(round" in line, line
-    assert '.format' in json.loads((ROOT / registry.BASELINE_FILE).read_text())["cannot_see"]
+    assert ".format" in json.loads((ROOT / registry.BASELINE_FILE).read_text())["cannot_see"]
 
 
 def _baseline_at(root: Path, places: list[str]) -> None:
@@ -594,14 +595,8 @@ def test_make_reports_two_and_the_recipe_echoes_the_childs_one(tmp_path: Path) -
     recipe. The gate's own code is the child's, repeated on the recipe's last stderr line; this
     asserts the child's 1 and names make's 2 as make's."""
     (tmp_path / "fresh.py").write_text('x = 0.5\nprint(f"{x:.0%}")\n', encoding="utf-8")
-    done = subprocess.run(  # noqa: S603 - fixed argv, no shell; make is on PATH
-        [MAKE, "-s", "denominator", f"ARGS=--root {tmp_path}"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
+    done = proc.run([MAKE, "-s", "denominator", f"ARGS=--root {tmp_path}"], cwd=ROOT, timeout=300)
     echo = [line for line in done.stderr.splitlines() if line.startswith("denominator: exit ")]
     assert echo, done.stderr[-2000:]
     assert echo[-1].startswith("denominator: exit 1 —"), echo[-1]
-    assert done.returncode == 2, (done.returncode, "make's own status, not the gate's")
+    assert done.code == 2, (done.code, "make's own status, not the gate's")

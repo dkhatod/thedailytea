@@ -38,8 +38,9 @@ a store whose half was unreadable must not announce 100 %.
 because a bug in a row is the one thing the exit code should catch.
 
 `exit 0` when every registered row prints a denominator or an UNKNOWN with a reason **and** the
-count of bare rates in this tree has not risen; `exit 1` on an UNREGISTERED row, a CONTRADICTION, a
-row whose producer raised, or a rise in bare rates; `exit 2` on ``--only`` naming nothing registered.
+count of bare rates in this tree has not risen; `exit 1` on an UNREGISTERED row, a CONTRADICTION,
+a row whose producer raised, or a bare rate at a place the baseline set does not hold; `exit 2` on
+``--only`` naming nothing registered.
 
 Usage: ``uv run python scripts/denominator.py [--root PATH] [--only NAME]``, or `make denominator`.
 """
@@ -59,7 +60,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from harness.core.denominator import FLOOR, denominator  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.denominator import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    FLOOR,
+    denominator,
+)
 
 #: The prefixes `coverage_collect` can speak for: the candidate population of an affected-test edge.
 SOURCE_PREFIXES = ("backend/app/", "frontend/src/")
@@ -121,7 +125,7 @@ class Store:
     #: Lines that are not JSON. A half-written tail is the normal case, and it is never fatal.
     torn: int = 0
     missing: bool = False
-    #: Why the file could not be read at all. **Not** the same fact as `missing`: 0194's whole point.
+    #: Why the file could not be read at all. **Not** the same fact as `missing` (0194).
     unreadable: str | None = None
 
 
@@ -376,12 +380,12 @@ def _lake(root: Path) -> Reading:
 
 
 #: Every instrument in this tree that prints a rate today. A new one is added here **with its
-#: callable** in the same commit, or the row is UNREGISTERED and `make denominator` is red. The floor
-#: is declared per row and only where the population can change: `law` counts an enumerable set whose
-#: statuses move, while `claims` and `receipts` accumulate, `trial`'s cut is frozen (a floor there can
-#: never be reached, so it prints a permanent UNKNOWN that looks like a broken store) and `reviews` /
-#: `lake` cannot be counted at all. `quick` was the seventh row and left: it printed `? / ?` and no
-#: fraction, and its facts are `make quick`'s (`recordable_line`).
+#: callable** in the same commit, or the row is UNREGISTERED and `make denominator` is red. The
+#: floor is declared per row and only where the population can change: `law` counts an enumerable
+#: set whose statuses move, while `claims` and `receipts` accumulate, `trial`'s cut is frozen (a
+#: floor there can never be reached, so it prints a permanent UNKNOWN that looks like a broken
+#: store) and `reviews` / `lake` cannot be counted at all. `quick` was the seventh row and left: it
+#: printed `? / ?` and no fraction, and its facts are `make quick`'s (`recordable_line`).
 INSTRUMENTS: tuple[Instrument, ...] = (
     Instrument("claims", "resolved", _claims),
     Instrument("reviews", "registered", _reviews),
@@ -530,9 +534,7 @@ def rate_lines(root: Path) -> tuple[list[str], int]:
             tree = ast.parse(source)
         except (OSError, SyntaxError, ValueError):
             continue
-        parents = {
-            child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
-        }
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
         for node in ast.walk(tree):
             if not isinstance(node, ast.FormattedValue):
                 continue
@@ -546,7 +548,7 @@ def rate_lines(root: Path) -> tuple[list[str], int]:
 
 
 def _baseline(root: Path) -> set[str]:
-    """The `path:line` places measured bare. A set: a disappearance must not cancel an appearance."""
+    """The `path:line` places measured bare. A set: a fall must not cancel an appearance."""
     try:
         data = json.loads((root / BASELINE_FILE).read_text(encoding="utf-8"))
         return {str(place) for place in data["offenders_at_measurement"]}
