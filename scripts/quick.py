@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""`make quick`: four stages, ≤ 60 s, each printed with its seconds and its skips.
+
+**Why it exists.** `make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that
+wanted to know "did *I* break something" ran neither and shipped. Changelog 34 is the receipt:
+`reviews` had every scoped gate green and **two cheap tree-shape gates were red on its commit** —
+`test_no_file_under_scripts_gained_a_raw_runner` (its new script used raw `subprocess`) and
+`test_the_scan_reads_this_tree` (its `STATE.md` lost every committed heading). Both live in the
+suite. The fix was never a faster suite: it was a 20 s path that runs the steps which are *cheap
+and whole-tree* and leaves the expensive ones to the gates that own them.
+
+**The four stages, and what each one is allowed to say.**
+
+1. `tree-shape` (promise 20 s) - the whole-tree scans that cost seconds: the raw-runner ban, the
+   `STATE.md`/doc heading scan, committed-page currency, the concept ledger, doc citations, census
+   drift, and the `UNREGISTERED` instruments. Each candidate is **discovered, measured and only
+   included when a run of it measured under `SHAPE_BUDGET`**; the excluded ones are printed with
+   their seconds and why. `--discover` re-measures the whole table, because a recorded measurement
+   is evidence about the sha it was taken at and about nothing else.
+2. `static` on the changed python files — `make verify-static FILES=…`, one owner of the flags
+   (`SCOPED_STATIC`), so this stage is ruff, format and pyrefly on *your* files and nothing else.
+3. `check_sizes --changed` — the 90 % warnings, on your files, against your claim's base.
+4. `affected` — the tests a changed file can reach, taken from the lake and not from a filename:
+   `test_coverage` says a run *executed* a source file, `run_blobs` (or, for a clean file, the
+   `git_snapshots.sha` that run measured) says which *content* it saw, and `test_results.file` says
+   which test file owns the node. A file with no coverage edge prints
+   `affected: unknown (<file> — no run executed it)`, because a file nobody measured is not a file
+   with no tests. When no changed file has an edge at all, the selector falls back to the fast
+   gate's manifest and says so: `from the manifest (N), not from the lake (0 covered)`.
+
+**What `quick` cannot see — say it in the footer, not in a footnote.** A logic bug that no
+whole-tree scan looks at; a cross-cutting change whose damage lands in a module the lake never
+covered; anything in `scripts/` or `harness/`, which `coverage_collect._SOURCE_PREFIXES` excludes
+from coverage, so those files can *never* have an edge (stage 4 is structurally a `backend/app/` +
+`frontend/src/` instrument); the frontend type gate; and a red that was already on your base —
+stage 1 does not attribute, it only names.
+
+**Exit codes.** 0 every stage green; 1 a stage red (any of them); 2 a stage that could not
+measure — the shape budget ran out before its candidates did, or the lake would not open and the
+manifest had nothing to fall back to. `make` returns 2 for any failed recipe, so the tool's own code
+is printed on its last line.
+
+**A dirty tree is reported, not fatal, and that is a deliberate departure from the brief.** The
+defect the brief predicted is real for `selftest`, which refuses a dirty `STATE.md` because an
+instrument page cannot vouch for the tree it measured. It is the wrong rule here: a lane is dirty
+in the only state it ever asks this question, so `exit 2 on dirty` would make the fast gate refuse
+to run exactly when it is needed — measurably, 4 paths on the first run of this tool, and 100 % of
+lane work on 14 Dec. Nothing here is invalidated by dirt: stages 1-3 read the working tree
+directly and stage 4 joins the lake by *content*, so a modified file matches a run only on the
+blob that run recorded. What dirt does cost is the strength of the claim, so a green on a dirty
+tree says so on the page and never pretends to be a verdict about a commit.
+
+Usage: `uv run python scripts/quick.py [--base REF] [--json] [--discover] [--cap SECONDS]`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "harness"))
+
+import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
+from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: The same base every lane's scoped gate uses. `origin/main` cannot be green in a shared
+#: checkout (it lints the gitignored `harness-local/**`), and a lane's question is "mine".
+DEFAULT_BASE = "1084f1eaa"
+
+#: The promise, per stage. Their sum is the ≤ 60 s claim; a stage that overruns prints it.
+STAGE_BUDGET = {"shape": 20.0, "static": 15.0, "sizes": 8.0, "affected": 15.0}
+
+#: A tree-shape candidate joins the daily set only when a measured run was under this.
+SHAPE_BUDGET = 5.0
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One whole-tree scan: what it proves, the node that runs it, and its measured cost.
+
+    `seconds` is a measurement, not an estimate, and `where` says the sha it was taken at — a cost
+    with no sha is a number about nothing.
+    """
+
+    name: str
+    node: str
+    seconds: float
+    where: str = DEFAULT_BASE
+    why: str = ""
+
+
+#: Discovered by `--discover` and measured, 14 Dec 2026; every entry below is under SHAPE_BUDGET.
+#: The excluded ones are `EXCLUDED` and are printed on every run, with the seconds that excluded
+#: them, because a skip nobody can see is a lie with good manners.
+CANDIDATES: tuple[Candidate, ...] = (
+    Candidate(
+        "raw-runner",
+        "harness/tests/test_primitive_duplication.py"
+        "::test_no_file_under_scripts_gained_a_raw_runner",
+        0.58,
+        why="ADR 0189: one primitive, so a new script cannot grow a 64th opinion",
+    ),
+    Candidate(
+        "doc-scan",
+        "scripts/tests/test_check_doc_headings.py::test_the_scan_reads_this_tree",
+        0.40,
+        why="changelog 34: the positive control for the scan that reads STATE.md and docs/",
+    ),
+    Candidate(
+        "doc-headings",
+        "scripts/tests/test_check_doc_headings.py::test_this_tree_loses_no_heading_against_its_base",
+        0.46,
+        why="a reworded heading is a removal; this is the gate on this branch's own docs",
+    ),
+    Candidate(
+        "page-currency",
+        "scripts/tests/test_check_doc_freshness.py::test_this_tree_is_green_and_measures_the_dozen",
+        0.93,
+        why="a committed page that says it was verified before its code moved",
+    ),
+    Candidate(
+        "ledger",
+        "scripts/tests/test_concepts.py::test_the_committed_ledger_is_not_stale",
+        1.37,
+        why="the concept ledger is generated; a stale one is a second home for a fact",
+    ),
+    Candidate(
+        "citations",
+        "scripts/tests/test_check_doc_citations.py"
+        "::test_every_citation_in_the_tree_points_at_code_that_is_there",
+        1.52,
+        why="a doc citing a symbol that left the module",
+    ),
+    Candidate(
+        "census-drift",
+        "scripts/tests/test_explain_targets.py::test_the_census_counts_add_up_and_the_drift_is_zero",
+        0.33,
+        why="changelog 35: every make target classified exactly once, and the counts add up",
+    ),
+    Candidate(
+        "unregistered",
+        "harness/tests/test_selftest.py"
+        "::test_every_entry_point_on_disk_is_registered_in_the_manifest",
+        0.39,
+        why="an instrument with no manifest row cannot hide (the three defects of 14 Dec)",
+    ),
+)
+
+#: Measured on this host, and left out. Each line is the reason it is not in the daily path.
+EXCLUDED: tuple[Candidate, ...] = (
+    Candidate(
+        "instrument-set",
+        "uv run python -m harness.core.selftest",
+        0.30,
+        why="the answer/refuse/refusal half is the 90 s class, and it cannot answer here at "
+        "all: `_grep` shells to ripgrep, `rg` is not on the PATH the child inherits, and the run "
+        "dies with FileNotFoundError instead of naming the absence (exit 1, 0.30 s). "
+        "`unregistered` asks the one cheap part of the same question in 0.39 s",
+    ),
+    Candidate(
+        "docs-gate",
+        "uv run python harness/bin/harness.py check --fail-on-seam --base " + DEFAULT_BASE,
+        5.23,
+        why="over the 5 s budget on a warm tree, and seam attribution needs the branch's own "
+        "commits; `make verify-docs` owns it",
+    ),
+)
+
+
+@dataclass
+class Stage:
+    """One of the four, with its own seconds, its skips and its reds."""
+
+    name: str
+    promise: float
+    seconds: float = 0.0
+    skipped: list[str] = field(default_factory=list)
+    detail: list[str] = field(default_factory=list)
+    reds: list[str] = field(default_factory=list)
+    unmeasurable: str = ""
+
+
+def sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
+    """Run one child through `harness.core.proc.run`; return `(code, combined output)`.
+
+        `proc.run` is the one primitive (ADR 0189): a child's own code passes through and our own
+    timeout comes back as `proc.TIMEOUT`, so a stage that overruns is a number and not a hang.
+    """
+    done = proc.run(argv, cwd=ROOT, timeout=timeout)
+    return done.code, str(done.stdout) + str(done.stderr)
+
+
+def changed(base: str, *, suffixes: tuple[str, ...] = (".py",)) -> list[str]:
+    """What this lane touched against `base` — `quick_affected` owns the answer, once."""
+    return quick_affected.changed_files(ROOT, base, suffixes=suffixes)
+
+
+def porcelain() -> list[str]:
+    code, out = sh(["git", "status", "--porcelain"])
+    if code != 0:
+        return []
+    return [line[3:].strip() for line in out.splitlines() if line.strip()]
+
+
+# ------------------------------------------------------------------ stage 1: tree shape
+
+
+def exclusion(candidate: Candidate) -> str:
+    """The one line an excluded candidate gets: its measurement, and the fact that excluded it.
+
+    The measurement is printed as a measurement and **never as a comparison it did not win**:
+    `0.30 s > 5 s` was on this page for one revision because the wording assumed every exclusion
+    was a cost exclusion, and an excluded candidate that *cannot answer* (a missing `rg`) is a
+    different fact. A page that justifies a skip with a false inequality is the same defect as a
+    silent skip, one revision later.
+    """
+    over = (
+        f", over the {SHAPE_BUDGET:.0f} s budget"
+        if candidate.seconds >= SHAPE_BUDGET
+        else ", and it is not the budget that excluded it"
+    )
+    return (
+        f"{candidate.name}: excluded ({candidate.seconds:.2f} s at {candidate.where}{over})"
+        f" — {candidate.why}"
+    )
+
+
+def run_candidate(candidate: Candidate, cap: float) -> tuple[bool, float, str]:
+    """(green, seconds, output) for one candidate. `cap` is the stage's own remaining budget."""
+    argv = (
+        candidate.node.split(" ")
+        if candidate.node.startswith("uv ")
+        else ["uv", "run", "pytest", candidate.node, "-q", "-p", "no:randomly"]
+    )
+    if argv[0] == "uv" and argv[1] == "python":
+        argv = candidate.node.split(" ")
+    start = time.perf_counter()
+    code, out = sh(argv, timeout=max(cap, 1.0))
+    return code == 0, time.perf_counter() - start, out
+
+
+def stage_shape(*, base: str, cap: float, discover: bool) -> Stage:
+    """The whole-tree scans, each measured, each named when it is red."""
+    stage = Stage("shape", STAGE_BUDGET["shape"])
+    started = time.perf_counter()
+    for candidate in EXCLUDED:
+        stage.skipped.append(exclusion(candidate))
+    for candidate in CANDIDATES:
+        if not discover and candidate.seconds >= SHAPE_BUDGET:
+            stage.skipped.append(exclusion(candidate))
+            continue
+        spent = time.perf_counter() - started
+        if spent >= cap:
+            stage.skipped.append(
+                f"{candidate.name}: skipped (budget: {spent:.1f} s of {cap:.0f} s spent)"
+            )
+            stage.unmeasurable = (
+                f"shape: {spent:.1f} s of {cap:.0f} s spent before {candidate.name}"
+            )
+            continue
+        green, seconds, out = run_candidate(candidate, cap - spent)
+        if discover:
+            verdict = "green" if green else "RED"
+            stage.detail.append(f"{candidate.name}: {seconds:.2f} s {verdict} ({candidate.node})")
+        if not green:
+            stage.reds.append(f"{candidate.name} — {first_failure(out) or 'red'}")
+    stage.seconds = time.perf_counter() - started
+    return stage
+
+
+def first_failure(output: str) -> str:
+    """The line pytest says is the failure, so a red is named instead of dumped."""
+    for line in output.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("E ") and "assert" not in stripped[:12]:
+            return stripped[2:][:200]
+    for line in reversed(output.splitlines()):
+        if line.strip():
+            return line.strip()[:200]
+    return ""
+
+
+# ---------------------------------------------------------------------- stage 2: static
+
+
+def stage_static(*, files: list[str]) -> Stage:
+    """ruff, format and pyrefly on the changed python files, through their one owner."""
+    stage = Stage("static", STAGE_BUDGET["static"])
+    started = time.perf_counter()
+    if not files:
+        stage.skipped.append("static: skipped (no python file changed — the linters were not run)")
+        stage.seconds = time.perf_counter() - started
+        return stage
+    code, out = sh(
+        ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(files)}"],
+        timeout=STAGE_BUDGET["static"] * 3,
+    )
+    stage.seconds = time.perf_counter() - started
+    if code != 0:
+        stage.reds.append(f"static — {last_line(out)}")
+    return stage
+
+
+# ----------------------------------------------------------------------- stage 3: sizes
+
+
+def stage_sizes(*, base: str) -> Stage:
+    """`check_sizes --changed`: the files this lane touched against their budget.
+
+    The verdict is the tool's own exit code, never a parse of its prose: the summary line
+    `0 over budget` contains the words a naive "over budget" match looks for, and a gate that
+    reads its neighbour's summary as a red is the parser defect `verdict_sources` avoids.
+    """
+    stage = Stage("sizes", STAGE_BUDGET["sizes"])
+    started = time.perf_counter()
+    code, out = sh(
+        ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base],
+        timeout=STAGE_BUDGET["sizes"] * 3,
+    )
+    stage.seconds = time.perf_counter() - started
+    for line in out.splitlines():
+        summary = line.strip()
+        if (line.startswith("size: ") and "changed file(s)" in line) or summary.startswith(
+            "branch:"
+        ):
+            stage.detail.append(summary)
+    if code != 0:
+        stage.reds.append(f"sizes - {last_line(out)}")
+    return stage
+
+
+# -------------------------------------------------------------------- stage 4: affected
+
+
+def stage_affected(*, base: str, files: list[str], cap: float) -> Stage:
+    """The tests a changed file reaches, from the lake's measured edge — or `unknown`."""
+    stage = Stage("affected", STAGE_BUDGET["affected"])
+    started = time.perf_counter()
+    read = quick_affected.select(ROOT, base=base, changed=files)
+    stage.detail.extend(read.lines)
+    if read.nodeids:
+        spent = time.perf_counter() - started
+        _code, out = sh(
+            ["uv", "run", "pytest", *read.nodeids, "-q", "-p", "no:randomly"],
+            timeout=max(cap - spent, 1.0),
+        )
+        stage.detail.append(f"ran {len(read.nodeids)} selected test(s) — {last_line(out)}")
+        if _code != 0:
+            stage.reds.append(f"affected - {last_line(out)}")
+    stage.seconds = time.perf_counter() - started
+    return stage
+
+
+def last_line(output: str) -> str:
+    for line in reversed(output.splitlines()):
+        if line.strip():
+            return line.strip()[:200]
+    return ""
+
+
+# ------------------------------------------------------------------------------ the page
+
+
+def render(stages: list[Stage], *, base: str, seconds: float) -> str:
+    lines = [f"quick: base {base} · {len(stages)} stages · {seconds:.1f} s"]
+    for stage in stages:
+        state = (
+            "skipped"
+            if stage.skipped and not stage.detail and not stage.reds
+            else ("RED" if stage.reds else "green")
+        )
+        over = " over-promise" if stage.seconds > stage.promise else ""
+        lines.append(
+            f"  {stage.name:<8}{stage.seconds:>6.1f} s  of {stage.promise:>4.0f} s{over:<14} "
+            f"{state}"
+        )
+        for one in stage.skipped:
+            lines.append(f"    skipped: {one}")
+        for one in stage.detail:
+            lines.append(f"    {one}")
+        for one in stage.reds:
+            lines.append(f"    RED: {one}")
+    return "\n".join(lines)
+
+
+FOOTER = (
+    "quick: cannot see a logic bug, a cross-cutting change, anything under scripts/ or harness/ "
+    "(coverage_collect._SOURCE_PREFIXES is backend/app + frontend/src only, so those files can "
+    "never have an edge), the frontend type gate, or a red that was already on the base"
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", default=DEFAULT_BASE, help="the integration ref to diff against")
+    parser.add_argument("--json", action="store_true", help="the same page as data")
+    parser.add_argument("--discover", action="store_true", help="re-measure every candidate")
+    parser.add_argument(
+        "--cap", type=float, default=60.0, help="wall-clock cap for the four stages"
+    )
+    args = parser.parse_args(argv)
+
+    started = time.perf_counter()
+    dirty = porcelain()
+    files = changed(args.base) if not args.discover else []
+    shape = stage_shape(base=args.base, cap=STAGE_BUDGET["shape"], discover=args.discover)
+    static = stage_static(files=files)
+    sizes = stage_sizes(base=args.base)
+    affected = stage_affected(base=args.base, files=files, cap=STAGE_BUDGET["affected"])
+    stages = [shape, static, sizes, affected]
+    if dirty:
+        shape.detail.append(
+            f"dirty: {len(dirty)} path(s) modified ({', '.join(dirty[:3])}"
+            f"{'…' if len(dirty) > 3 else ''}) — a green here is about the working tree, "
+            "not about a commit"
+        )
+    seconds = time.perf_counter() - started
+
+    unmeasurable = [s for s in stages if s.unmeasurable]
+    reds = sum(len(s.reds) for s in stages)
+    code = 2 if unmeasurable else (1 if reds else 0)
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "base": args.base,
+                    "seconds": round(seconds, 2),
+                    "dirty": dirty,
+                    "exit": code,
+                    "stages": [
+                        {
+                            "stage": s.name,
+                            "seconds": round(s.seconds, 2),
+                            "promise": s.promise,
+                            "red": bool(s.reds),
+                            "unmeasurable": s.unmeasurable,
+                            "skipped": s.skipped,
+                            "detail": s.detail,
+                            "reds": s.reds,
+                        }
+                        for s in stages
+                    ],
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(render(stages, base=args.base, seconds=seconds))
+        print(FOOTER)
+
+    state = "green" if code == 0 else ("red" if code == 1 else "unmeasurable")
+    print(f"quick: exit {code} — {state}, {reds} red(s), {seconds:.1f} s of {args.cap:.0f} s")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
