@@ -153,6 +153,14 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
     Provenance(
+        "crit",
+        "evidence/reviews.jsonl, one row with grid: crit",
+        1,
+        "manual",
+        declared="read by `scripts/denominator.py`, which counts the ledger's rows; the `--due` "
+        "reader is `scripts/reviews.py`, the module that wrote the row, so it is not a second one",
+    ),
+    Provenance(
         "dead-names",
         "the triage table on stdout (exit 1 on a dead name)",
         0,
@@ -206,6 +214,24 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("faces", "frontend assets", 0, "manual"),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
     Provenance(
+        "fact",
+        "none",
+        0,
+        "manual",
+        declared="it prints one `evidence/facts.jsonl` row and writes nothing; `scripts/facts.py` "
+        "owns that file, so it is no reader of it, and the reader that matters is a lane pasting "
+        "the line into a brief - not code, so it shows in the deletion queue",
+    ),
+    Provenance(
+        "facts",
+        "evidence/facts.jsonl",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `ARGS=--list` for its text "
+        "and `ARGS=--id no-such-fact` for its refusal; `make fact` reads the file through the same "
+        "module, so it is not a second reader",
+    ),
+    Provenance(
         "find",
         "none",
         1,
@@ -225,6 +251,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "same script, and that gate's exit code is the answer",
     ),
     Provenance(
+        "help",
+        "none",
+        0,
+        "manual",
+        declared="it prints the card and one pointer to `make explain`; `scripts/toolbelt_card.py` "
+        "renders it, so the tool is not a reader of its own output, and no gate or workflow "
+        "invokes `make help` - the row shows in the deletion queue",
+    ),
+    Provenance(
         "impact",
         "none",
         1,
@@ -237,6 +272,24 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("impact-base", "none", 0, "alias:impact"),
     Provenance("instruments", "none", 1, "ci:nightly.yml"),
     Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
+    Provenance(
+        "land-gate",
+        "the lake row `make life` counts",
+        1,
+        "manual",
+        declared="read by `scripts/life.py`, where `covered_by_gate` rises on that row "
+        "(docs/harness/LIFECYCLE.md); `harness/selftest.toml` registers it rather than running it, "
+        "so the lander types it after a merge",
+    ),
+    Provenance(
+        "lane-start",
+        "the work log's `## LOG` header and the lane's sidecar",
+        1,
+        "manual",
+        declared="read by `harness/devx/worklog_lint.py`, which imports the block rule from "
+        "`harness/devx/worklog_log.py` and reds a tracked log with no `## LOG`; a lane runs it "
+        "first and nothing else does",
+    ),
     Provenance(
         "lanes",
         "the lane ledger (git-common-dir/tea-lanes)",
@@ -265,8 +318,28 @@ PROVENANCE: tuple[Provenance, ...] = (
         "own module and its own test are not readers, and `--json` is a hook nobody has wired "
         "yet, so the row is manual with 0 and shows in the deletion queue",
     ),
+    Provenance(
+        "log-lint",
+        "none",
+        0,
+        "manual",
+        declared="a report over the lane corpus and nothing consumes it: "
+        "`harness/devx/worklog_lint.py` prints it, `harness/selftest.toml` registers the entry "
+        "point instead of running it, and no workflow or `verify-*` calls it (LAW-QUEUE 71) - "
+        "manual with 0, so it enters the deletion queue",
+    ),
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),
+    Provenance(
+        "ops",
+        "evidence/ops/<date>.md",
+        0,
+        "manual",
+        declared="no gate, no workflow and no target runs `make ops`; `harness/selftest.toml` "
+        "registers `scripts/ops.py` rather than judging it (a row that ran it would run the whole "
+        "night), and no code reads the page it writes - manual with 0, so it enters the deletion "
+        "queue",
+    ),
     Provenance("page-end", "none", 0, "manual"),
     Provenance(
         "quick",
@@ -279,6 +352,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "too; `make verdict` looks at the lake, not at this page",
     ),
     Provenance("pr-stack", "the three review branches", 0, "manual"),
+    Provenance(
+        "reap",
+        "the `reap:` line on evidence/ops/<date>.md",
+        1,
+        "gate:ops",
+        declared="`scripts/ops.py` runs `make reap ARGS=--execute` as its first step and reads the "
+        "receipt line into the page; `harness/selftest.toml` registers it rather than running it, "
+        "so that step is the only invoker",
+    ),
     Provenance(
         "reds",
         "evidence/reds.jsonl",
@@ -304,6 +386,15 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("reel-tests", "none", 0, "gate:verify-fast"),
     Provenance("reel-warm", "none", 0, "manual"),
     Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
+    Provenance(
+        "reviews",
+        "evidence/reviews.jsonl",
+        2,
+        "gate:selftest",
+        declared="two readers: `harness/selftest.toml`'s `[[instrument]]` row runs `ARGS=--due` "
+        "for its text and a bad `crit` page for its refusal, and `scripts/denominator.py` counts "
+        "the ledger's rows and quarantines the backfilled ones",
+    ),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
         "scorecard",
