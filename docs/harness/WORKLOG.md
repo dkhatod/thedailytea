@@ -10,10 +10,45 @@ written by the only witness who saw the whole lane.
 material you worked on, no personal data, no secrets — the fields are about the *work*, not the subject. A log that
 records "I tried three commands and all three were the wrong shape" is worth more than one that records success.
 
+## The `## LOG` block — run `make lane-start` first, not last
+
+**A work log without `## LOG` is red**, not thin (`tools/worklog_lint.py`, LAW-QUEUE 68). The trial's
+strict rung reads this block and nothing else, and on 14 Dec it read **0 of 10** logs because lanes
+wrote the block last, if at all — by which time the start time had to be remembered.
+
+**One command, run before your first probe:** `make lane-start LANE=<lane>`. It writes this file
+with the header and an opening row whose `t` is a clock reading, opens your sidecar under the
+clone's evidence dir through the same resolver `make evidence` uses, prints both absolute paths, and
+prints the three rungs the trial scores:
+
+- **routed** — the first move was the harness's: you quoted a `next  make …` line and ran it;
+- **re-derived** — you reconstructed the first move from the repo with a command you chose;
+- **absent** — the LOG records no first move, so the lane cannot be scored.
+
+It is idempotent: running it twice in one lane appends nothing, so a reload after a compaction does
+not forge a second start. A log written by hand is **repaired**, never rewritten — your words stay.
+
+**Rows are one JSON object per line**, in the fence: `t` (a clock reading, `~HH:MM` if derived, or
+`null`), `stamp` (`observed` | `derived` | `none`, the enum in [HOWTO-report](HOWTO-report.md)),
+`cmd`, `exit`, `why`. **A row labelled `observed` carrying `"t": null` is red** — that is a
+remembered stamp wearing an observation's name, and it is the exact failure this block exists to
+prevent. `stamp: none` is the honest answer for a row nobody stamped.
+
+**A prose mention is not the block.** The lint wants the heading alone on its line; the cheap
+`grep -c '## LOG'` counts lines of prose too, so a sentence about the block can inflate a count. The
+rule is the lint's, not the grep's.
+
 ## The shape (fixed headings, so 20 of them can be counted instead of read)
 
-```md
+````md
 # <lane> — work log
+
+## LOG
+
+```jsonl
+{"t": "2026-12-14T22:40:00-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0, "why": "read"}
+```
 
 **Wall clock:** <start> → <end> (<N> min)   **Commands:** <N>   **Guarded seconds:** <N or unknown>
 **Tip at start:** <sha>   **Tip at end:** <sha>   **Files touched:** <N>
@@ -47,7 +82,7 @@ Not a summary of the result — the trap to avoid and the command to run first.
 ## 9. Honest numbers
 Estimated seconds saved / lost, each tagged `evidenced` (a receipt row, a run id, a commit) or `unevidenced`.
 **An unevidenced estimate never enters a total.**
-```
+````
 
 ## Why the system keeps it
 
