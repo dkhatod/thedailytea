@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from harness.core import selftest
 from harness.core.selftest import (  # pyrefly: ignore[missing-import]
     MANIFEST,
     ConfigError,
@@ -298,6 +299,51 @@ def test_an_invoker_in_the_search_paths_is_found(tmp_path: Path) -> None:
     body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
     row = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True).rows[0]
     assert row.invoked == "Makefile", render(row.reds)
+
+
+def test_an_absent_rg_falls_back_to_grep_and_still_finds_the_invoker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`rg` is absent on the owner's machine; the gate crashed on `make selftest` (15 Dec).
+
+    The search is a *dependency*, not a fact about the tree: with ripgrep gone the answer is
+    still "the Makefile invokes it", and it is found by the fallback rather than raised.
+    """
+    if shutil.which("grep") is None:  # pragma: no cover - a machine with neither tool
+        pytest.skip("grep is installed on every machine this gate runs on")
+    root = _sandbox(tmp_path, "REPORT = harness/probe/main.py ARGS=--md")
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
+    real_which = shutil.which
+    monkeypatch.setattr(
+        selftest.shutil, "which", lambda name, *a, **k: None if name == "rg" else real_which(name)
+    )
+    row = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True).rows[0]
+    assert row.invoked == "Makefile", render(row.reds)
+    assert row.green, render(row.reds)
+
+
+def test_no_search_tool_at_all_is_not_measured_not_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§76's probe, in one test: a missing executable is an absence to name, never a crash.
+
+    Before this, `_grep` ran a bare `rg`: on a machine without ripgrep `make selftest` printed
+    `FileNotFoundError: [Errno 2] ... 'rg'` with exit 2 and **no row** — the gate that guards
+    the gates died instead of saying it could not look. The instrument still answers and still
+    refuses; only the *invoker* question is unmeasured, and it says so on its own row.
+    """
+    root = _sandbox(tmp_path, "REPORT = harness/probe/main.py ARGS=--md")
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
+    monkeypatch.setattr(selftest.shutil, "which", lambda name, *a, **k: None)
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    row = report.rows[0]
+    assert row.answer is True and row.refuse is True, render(report)
+    page = render(report)
+    assert "NOT MEASURED: neither rg nor grep is available" in page, page
+    assert "no invoker" not in page, page
+    assert "FileNotFoundError" not in page, page
+    # Never a green for a check that did not run: the page is a finding, not a skip.
+    assert report.exit_code() == 1, page
 
 
 def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: Path) -> None:
