@@ -82,18 +82,10 @@ script	scripts/makefile_census.py	repo	entry: product instrument/gate; agentless
 script	scripts/measure_printed.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mem_profile.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/migrate.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/morning_review/build.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/findings.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/gallery.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/marks.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/nightly.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/reason_words.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/morning_review/serve.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/mutation_catalogue.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_probe.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_residue.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_select.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/nightly_export.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/page_end.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/page_hashes.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/page_png.py	repo	entry: product instrument/gate; agentless reader
@@ -149,12 +141,8 @@ script	scripts/tests/test_lanes_release.py	harness	tests a harness instrument
 script	scripts/tests/test_measure_printed.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/tests/test_mem_profile.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/tests/test_memguard.py	harness	tests a harness instrument
-script	scripts/tests/test_morning_review_findings.py	harness	tests a harness instrument
-script	scripts/tests/test_morning_review_marks.py	harness	tests a harness instrument
-script	scripts/tests/test_morning_review_nightly.py	harness	tests a harness instrument
 script	scripts/tests/test_mutation_probe.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/tests/test_mutation_residue.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/tests/test_nightly_export.py	harness	tests a harness instrument
 script	scripts/tests/test_page_end.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/tests/test_page_pictures.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/tests/test_plan_reader.py	repo	entry: product instrument/gate; agentless reader
