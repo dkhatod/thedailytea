@@ -697,6 +697,22 @@ ARGS ?=
 explain:
 	uv run python scripts/explain.py $(ARGS)
 
+# --- The card: the same table as `explain`, in the ≤ 15 lines a lane reads first (scripts/toolbelt_card.py) ---
+# `docs/harness/TOOLBELT.md` taught the belt in 116 lines and its own table said why that failed:
+# 39 of 59 targets never ran in 85 guarded runs. So the card is one line per row -- a question a
+# lane actually asks, and the command that answers it -- and nothing else. Its rows are NOT here:
+# `scripts/explain_targets.py` owns them (the `question` field), so `make card` is a second
+# rendering of the page `make explain` prints and the two cannot disagree. The block in
+# `docs/harness/HEAD.md` is generated, because a hand-written one rots: a docstring promised
+# `make impact` from the day the target was missing, and that line is why lanes never reached it.
+#   make card                    # the card, printed
+#   make card ARGS=--check       # 1 when docs/harness/HEAD.md's block has drifted from the table
+#   CARD_WRITE=1 make card       # rewrite the block, the only writer of it
+CARD_LEGEND ?= 0 the block matches the table · 1 it drifted (CARD_WRITE=1 make card) · 2 over the 15-line cap
+.PHONY: card
+card:
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py $(ARGS) $(if $(CARD_WRITE),--write); rc=$$?; echo "card: exit $$rc — $(CARD_LEGEND)" >&2; exit $$rc
+
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
 # invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and

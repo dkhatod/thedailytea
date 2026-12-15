@@ -21,7 +21,7 @@ GREEN = """\
 uv run python -m harness.core.selftest --allow-dirty
 selftest: 7 instruments · 7 answer · 7 refuse (2 manual, reasons printed) · 5 invoked · 3.4 s · 35 registered, not judged
   capacity-report     0.2 s  answer ✓  refuse ✓  invoked: Makefile
-  find                1.0 s  answer ✓  refuse ✓  invoked: manual: the first of the five commands every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes
+  find                1.0 s  answer ✓  refuse ✓  invoked: manual: the first question on `make card` and the row every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes
   explain             0.1 s  answer ✓  refuse ✓  invoked: manual: the page a person opens when a gate is red; `make verdict` and the briefs cite it, no recipe runs it
   claims              0.1 s  answer ✓  refuse ✓  invoked: Makefile
   reviews             0.5 s  answer ✓  refuse ✓  invoked: Makefile
@@ -50,7 +50,7 @@ RED = """\
 uv run python -m harness.core.selftest --allow-dirty
 selftest: 8 instruments · 8 answer · 7 refuse (3 manual, reasons printed) · 5 invoked · 2.8 s · 35 registered, not judged
   capacity-report     0.2 s  answer ✓  refuse ✓  invoked: Makefile
-  find                0.9 s  answer ✓  refuse ✓  invoked: manual: the first of the five commands every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes
+  find                0.9 s  answer ✓  refuse ✓  invoked: manual: the first question on `make card` and the row every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes
   explain             0.1 s  answer ✓  refuse ✓  invoked: manual: the page a person opens when a gate is red; `make verdict` and the briefs cite it, no recipe runs it
   claims              0.1 s  answer ✓  refuse ✓  invoked: Makefile
   reviews             0.5 s  answer ✓  refuse ✓  invoked: Makefile

@@ -76,6 +76,8 @@ class Provenance:
     invoker: str  # "ci:<workflow>" | "gate:<target>" | "alias:<targets>" | "manual"
     declared: str = ""  # why a cell here is declared and not re-derivable from the tree
     unaudited: str = ""  # why nobody has filled this row in yet; empty means the row was audited
+    question: str = ""  # the row's line on `make card`; empty = not on the card
+    call: str = ""  # the words after `make <target>` on the card, placeholders in <angle>s
 
 
 #: The bar, one row per target: `record` is what a run leaves behind, `readers` counts the code
@@ -85,6 +87,12 @@ class Provenance:
 #: nothing reads it, so tomorrow's maintainer pays for it and no decision is improved. The numbers
 #: are declared here and re-derived by `scripts/tests/test_explain_provenance.py`, because a
 #: declared 6 that the tree cannot show is the same lie as a gate nobody runs.
+#:
+#: Two renderings read this one table, so the short one cannot disagree with the long one: `make
+#: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
+#: line per row, the lane's own words and the command that answers it, generated into
+#: `docs/harness/HEAD.md` and kept current by `scripts/tests/test_tool_inventory.py`. An empty
+#: `question` means "not on the card", which is the default: the card is a selection, never a copy.
 #:
 #: A row that nobody has audited yet carries `unaudited="<why>"` and is legal: a target other lanes
 #: land after this table was cut is "not audited yet", not "the tree is wrong" (STANDARD-CHANGELOG
@@ -103,8 +111,24 @@ PROVENANCE: tuple[Provenance, ...] = (
         "Before that row was counted this read 0/manual and the report was only ever read by "
         "the owner",
     ),
+    Provenance(
+        "card",
+        "docs/harness/HEAD.md's TOOLBELT-CARD block",
+        1,
+        "manual",
+        declared="read by `scripts/toolbelt_card.py --write`, the only writer of the block, and "
+        "by the currency test that fails when the committed block differs from a fresh render; "
+        "the reader that matters is a lane before its first grep, which is not code",
+    ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
-    Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
+    Provenance(
+        "check-sizes-changed",
+        "none",
+        2,
+        "gate:verify-static",
+        question="is my change small enough?",
+        call="BASE=HEAD~3",
+    ),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance("concepts", "docs/concepts.md", 2, "manual"),
     Provenance(
@@ -119,7 +143,14 @@ PROVENANCE: tuple[Provenance, ...] = (
         "which are not code - so the row is manual with 0 and shows in the deletion queue until a "
         "gate reads it",
     ),
-    Provenance("cost", "none", 2, "ci:nightly.yml"),
+    Provenance(
+        "cost",
+        "none",
+        2,
+        "ci:nightly.yml",
+        question="will this run kill the machine?",
+        call="CMD='pytest -q' ARGS='--cap 2048'",
+    ),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
     Provenance(
         "dead-names",
@@ -159,10 +190,19 @@ PROVENANCE: tuple[Provenance, ...] = (
         "`make explain` and requires a catalogue page carrying a count and a refusal on an unknown "
         "id. The same row's own `invoker` still says no recipe runs it, which was true until that "
         "row became a reader - the census counts the consumer, not the prose about the consumer",
+        question="what does this red gate prove, and how do I fix it?",
+        call="ARGS=verify-fast",
     ),
     Provenance("faces", "frontend assets", 0, "manual"),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
-    Provenance("find", "none", 1, "manual"),
+    Provenance(
+        "find",
+        "none",
+        1,
+        "manual",
+        question="does this already exist?",
+        call="TERM=capacity",
+    ),
     Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
     Provenance("flake-test", "none", 1, "ci:nightly.yml"),
     Provenance("friction", "the shared inbox record", 0, "manual"),
@@ -174,9 +214,36 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="no `make` call names the target: the fifth stage of `make verify-docs` runs the "
         "same script, and that gate's exit code is the answer",
     ),
+    Provenance(
+        "impact",
+        "none",
+        1,
+        "manual",
+        unaudited="landed after this table was cut, and the row exists because `make card` "
+        "names it: the audit is the impact-lane owner's",
+        question="does my change break anything?",
+        call="FILE=scripts/explain_targets.py",
+    ),
     Provenance("instruments", "none", 1, "ci:nightly.yml"),
     Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
-    Provenance("lanes", "the lane ledger (git-common-dir/tea-lanes)", 3, "ci:nightly.yml"),
+    Provenance(
+        "lanes",
+        "the lane ledger (git-common-dir/tea-lanes)",
+        3,
+        "ci:nightly.yml",
+        question="is someone else editing this file?",
+        call='CLAIM="scripts/toolbelt_card.py" LANE=belt-card',
+    ),
+    Provenance(
+        "law-check",
+        "none",
+        1,
+        "gate:verify-fast",
+        unaudited="landed by the law-gate lanes after this table was cut; the row is a row so "
+        "the target is decided about, and the audit is the law-gate owner's",
+        question="are my claims true?",
+        call="",
+    ),
     Provenance(
         "life",
         "<shared checkout>/.cache/tdt-visibility/events.jsonl",
@@ -209,6 +276,8 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="no code consumes the ledger: its reader is the landing pass's rule (MANAGER.md "
         "refuses a landing on a non-zero exit), which is a decision, not a reader - so the row is "
         "manual with 0 and shows in the deletion queue until a tool reads it",
+        question="what is red, and where?",
+        call="",
     ),
     Provenance("reel", "evidence/reel", 0, "manual"),
     Provenance(
@@ -256,6 +325,8 @@ PROVENANCE: tuple[Provenance, ...] = (
         "its own `UNREGISTERED (new)` and its stale `who` row went red for four days unnoticed. "
         "readers stays 0: it consumes other instruments' answers and prints its own page, and no "
         "code reads that page - its invoker is what keeps it, not a reader",
+        question="is the tree sound at all?",
+        call="",
     ),
     Provenance(
         "session-report",
@@ -293,12 +364,26 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("verdict", "none", 2, "ci:verify.yml"),
     Provenance("verify-commit", "none", 1, "gate:verify-full"),
-    Provenance("verify-docs", "receipt", 1, "ci:verify.yml"),
+    Provenance(
+        "verify-docs",
+        "receipt",
+        1,
+        "ci:verify.yml",
+        question="are my docs and links true?",
+        call="BASE=HEAD~3",
+    ),
     Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
     Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
     Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
     Provenance("verify-static-changed", "none", 2, "manual"),
-    Provenance("verify-static-delta", "none", 2, "manual"),
+    Provenance(
+        "verify-static-delta",
+        "none",
+        2,
+        "manual",
+        question="which lint and type findings did I add?",
+        call="BASE=HEAD~3",
+    ),
     Provenance("verify-tally", "none", 1, "manual"),
     Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
     Provenance("visibility-report", "none", 0, "manual"),
