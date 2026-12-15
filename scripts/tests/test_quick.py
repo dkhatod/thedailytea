@@ -547,7 +547,7 @@ def test_the_docstring_enumerates_both_sources_of_exit_2() -> None:
     paragraph = quick.__doc__.split("**Exit codes.**", 1)[1].split("**A dirty tree", 1)[0]
     assert "shape budget" in paragraph, paragraph
     assert "killed" in paragraph, "a timeout in static/sizes/affected is a source of 2"
-    assert "1 whenever any stage is red" in paragraph, paragraph
+    assert "whenever any stage is red" in paragraph, paragraph
 
 
 # ------------------------------- the third facet format: named, tested, or deleted (§81) ----

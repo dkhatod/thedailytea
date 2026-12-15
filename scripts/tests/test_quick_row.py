@@ -67,6 +67,7 @@ def test_a_sample_nothing_cut_reads_full_and_still_names_its_order() -> None:
 def test_a_stage_with_no_sample_gains_no_facet() -> None:
     """`static` and `sizes` have no sample: their row must stay byte-identical to today's."""
     stage = quick.Stage("static", 15.0, 0.9)
+    stage.measured = True  # a stage that ran its linter and had nothing to sample
     row = _row(quick.render([stage], base="abc", seconds=1.0), "static")
     assert "partial" not in row and "ordered" not in row, row
     assert row == f"  {'static':<8}{0.9:>6.1f} s  of {15.0:>4.0f} s{'':<14} green", row
