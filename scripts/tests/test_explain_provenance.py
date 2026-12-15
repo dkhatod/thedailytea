@@ -127,13 +127,81 @@ def test_a_named_workflow_exists() -> None:
 
 
 def test_the_queue_is_exactly_manual_with_no_reader() -> None:
-    queue = {row.target for row in et.deletion_queue()}
+    queue = {row.target for row in et.deletion_queue(et.PROVENANCE)}
     assert queue == {
-        row.target for row in et.PROVENANCE if row.invoker == "manual" and not row.readers
+        row.target
+        for row in et.PROVENANCE
+        if row.invoker == "manual" and not row.readers and row.target not in et.derived_invokers()
     }
     assert queue, (
         "an empty deletion queue on a 58-target Makefile would mean every target has a reader: "
         "measure that claim before asserting it"
+    )
+
+
+def test_a_row_the_tree_runs_is_never_in_the_queue() -> None:
+    """The queue's membership is **derived**: an `[[instrument]]` row keeps a row out of it.
+
+    `harness/selftest.toml` has a row whose `command` is `make denominator`, so `make selftest`
+    executes it (`harness/core/selftest.py:540`) - and the same row's own `invoker` field reads
+    `manual: ...`, which is a statement about a *claim*, not about execution. A declaration can
+    therefore queue a target the tree runs, which is why the exclusion is re-derived and not read
+    off `Provenance.invoker`. The input is synthetic on purpose: the real table is corrected, so a
+    guard that only bites on today's data would pass on a tree that had the defect back.
+    """
+    rigged = et.Provenance("denominator", "none", 0, "manual")
+    assert "denominator" not in {row.target for row in et.deletion_queue((rigged,))}, (
+        "`make selftest` runs `make denominator`; the queue may not offer to retire it"
+    )
+    assert et.kept_by_tree((rigged,)) == (rigged,), (
+        "the disagreement is reported, never silently dropped: a row whose declaration queues it "
+        "and whose tree runs it is the finding, not a footnote"
+    )
+
+
+def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
+    """`.github` and the registry, from the files themselves - the two the brief names."""
+    derived = et.derived_invokers()
+    assert {"denominator", "claims", "life", "facts", "reviews"} <= derived, (
+        "harness/selftest.toml's [[instrument]] commands are the first half: `make facts` is a "
+        "different target from `make fact`, and only the registered one is executed"
+    )
+    assert {"impact-base", "card", "find", "impact", "vocabulary"} <= derived, (
+        "the five rows listed in `Provenance`'s docstring as disagreeing: the derivation is what "
+        "makes that list checkable instead of prose"
+    )
+    assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (
+        ".github/workflows/nightly.yml's `run:` lines are the second half"
+    )
+    assert not {row.target for row in et.deletion_queue(et.PROVENANCE)} & derived, (
+        "today's tree: nothing the tree runs is in the queue, so the guards above bite only on a "
+        "future declaration"
+    )
+
+
+def test_a_target_the_night_loop_runs_is_never_in_the_queue() -> None:
+    """The third invoker a tree can show, kept here rather than in the product: `scripts/ops.py`.
+
+    The loop's steps are an `argv=["make", <target>]` list, so a *product* derivation would have
+    to import the loop to read it - a heavy import for one fact, and the loop is described by
+    declaration everywhere else (`reap` is `gate:ops`, `scripts/ops.py:192`). The test reads the
+    source text instead, which is enough to stop the queue offering to retire a step the night
+    runs.
+    """
+    source = (SCRIPTS / "ops.py").read_text()
+    chained = set(re.findall(r'"make",\s*"([a-z][a-z0-9-]*)"', source))
+    assert {"quick", "reds", "scorecard", "life", "claims", "reap"} <= chained, (
+        "the steps `make ops` runs, read off its own argv lists rather than trusted from a row"
+    )
+    queued = {row.target for row in et.deletion_queue(et.PROVENANCE)} & chained
+    assert not queued, f"the night loop runs these; the queue may not retire them: {sorted(queued)}"
+
+
+def test_no_row_declares_a_queue_membership_the_tree_contradicts() -> None:
+    """`KEPT BY THE TREE` is printed and must print nothing: a stale cell is a red, not a note."""
+    assert et.kept_by_tree(et.PROVENANCE) == (), (
+        "a row that declares manual/0 for a target with an `[[instrument]]` row or a workflow "
+        "caller is the defect this lane corrected six of; correct the row, never the derivation"
     )
 
 
@@ -142,7 +210,7 @@ def test_the_queue_is_printed_by_the_census() -> None:
     import explain  # pyrefly: ignore[missing-import]
 
     code, text = explain.render_census()
-    queue = et.deletion_queue()
+    queue = et.deletion_queue(et.PROVENANCE)
     assert f"DELETION QUEUE ({len(queue)})" in text
     assert all(row.target in text for row in queue)
     assert code == 0
@@ -151,4 +219,4 @@ def test_the_queue_is_printed_by_the_census() -> None:
 def test_a_gate_is_never_in_the_queue() -> None:
     """A gate is invoked by definition; one that leaked into the queue would be a false deletion."""
     gates = {row.target for row in et.PROVENANCE if row.invoker.startswith(("ci:", "gate:"))}
-    assert not gates & {row.target for row in et.deletion_queue()}
+    assert not gates & {row.target for row in et.deletion_queue(et.PROVENANCE)}
