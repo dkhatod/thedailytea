@@ -79,7 +79,7 @@ cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'
 {"ts": "2026-12-15T14:00:00Z", "lane": "bare-pytest", "branch": "lane/bare-pytest", "kit": null, "seconds": 4, "exit": 1, "cmd": "uv run pytest harness/tests -q | tail -5"}
 {"ts": "2026-12-15T14:05:00Z", "lane": "bare-pytest", "branch": "lane/bare-pytest", "kit": null, "seconds": 3, "exit": 0, "cmd": "uv run pytest scripts/tests/test_reds.py -q"}
 {"ts": "2026-12-15T14:06:00Z", "lane": "whole-static", "branch": "lane/whole-static", "kit": null, "seconds": 9, "exit": 0, "cmd": "make verify-static"}
-{"ts": "2026-12-15T14:09:00Z", "lane": "scoped", "branch": "lane/scoped", "kit": "selftest", "seconds": 2, "exit": 0, "cmd": "uv run python -m harness.core.selftest"}
+{"ts": "2026-12-15T14:09:00Z", "lane": "scoped", "branch": "lane/scoped", "kit": "selftest", "seconds": 2, "exit": 0, "cmd": "make tests FILES=harness/tests"}
 JSON
 ''', expect = "row" }
 # The refusal is the whole reason the page exists: a lake nobody can open must exit 2, and this
