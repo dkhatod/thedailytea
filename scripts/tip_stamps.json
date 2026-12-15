@@ -1,16 +1,16 @@
 {
   "wall": {
     "knob-proofs": {
-      "inputs": "93baf7231eb30fad",
-      "sha": "c5b358dfb"
+      "inputs": "374f0678076bd764",
+      "sha": "657921fcd"
     },
     "parity": {
-      "inputs": "9eadbe52a74a00e0",
-      "sha": "e73fa1e56"
+      "inputs": "77ab97edf4f4cfb4",
+      "sha": "657921fcd"
     },
     "sabotage": {
-      "inputs": "4239b2e4d3c974fa",
-      "sha": "e73fa1e56"
+      "inputs": "009bee30a3bc2bf8",
+      "sha": "657921fcd"
     },
     "scenarios": {
       "inputs": "78f85a50d528e025",
