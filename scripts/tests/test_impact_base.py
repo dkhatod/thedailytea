@@ -13,9 +13,9 @@ declared load site, and a file nothing imports.
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+from harness.core import proc
 from scripts import impact
 
 MAKEFILE = "selftest:\n\t@echo ok\n"
@@ -24,13 +24,10 @@ TEST = "from scripts.mod import VALUE\n\n\ndef test_value():\n    assert VALUE =
 
 
 def _git(root: Path, *args: str) -> str:
-    return subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    """A git command in the fixture repo, through the tracked runner, not a raw spawn."""
+    done = proc.run(("git", *args), cwd=root)
+    assert done.code == 0, done.stderr
+    return done.stdout
 
 
 def _committed(tmp_path: Path, **files: str) -> Path:
