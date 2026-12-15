@@ -1,0 +1,162 @@
+"""The lane gate must measure the branch, not the uncommitted diff it can see.
+
+The defect this pins: `make verify-static-changed` selected `git diff --name-only HEAD`, so a lane
+that commits - which the protocol asks for every ~10 minutes - selected 0 files on a clean tree,
+printed `no python changed - the linters are skipped, not passed`, and closed with `green`. Four
+lanes read that as "I ran it" and ran nothing (14 Dec).
+
+Each test here is end-to-end against a real git repository, the way `test_check_sizes.py` does it:
+the selection is a fact about two git commands and a base, and a mocked `subprocess` would prove
+the mock. `ROOT` and the base resolution are module-level, so a scratch repository can stand in for
+the checkout without touching the working tree.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import static_changed  # noqa: E402  # pyrefly: ignore[missing-import]
+
+MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(  # noqa: S603 - fixed git argv, no shell
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A real git repository wired in as this script's root, with one empty commit for a base."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    git(repo, "init", "-q")
+    git(repo, "commit", "--allow-empty", "-qm", "init")
+    monkeypatch.setattr(static_changed, "ROOT", repo)
+    return repo
+
+
+def commit(repo: Path, *paths: str) -> None:
+    git(repo, "add", *paths)
+    git(repo, "commit", "-qm", "lane work")
+
+
+def test_a_committed_python_change_on_a_clean_tree_is_selected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The reported defect, at its root: every edit is committed, so the tree is clean.
+
+    Red before the fix, because the target asked HEAD - which is the lane's own commit - and got
+    an empty set, then printed `green` for the linters it never ran.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    (repo / "scripts" / "mine.py").write_text("x = 1\n")
+    commit(repo, "scripts/mine.py")
+
+    assert static_changed.main(["--base", "HEAD~1"]) == 0
+    out, err = capsys.readouterr()
+    assert out.split() == ["scripts/mine.py"], (out, err)
+    assert "HEAD~1" in err or "with the working tree" in err, err
+
+
+def test_an_uncommitted_edit_and_an_untracked_file_both_arrive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The other half of the selection: the file created five minutes ago is not in `git diff`."""
+    repo = make_repo(tmp_path, monkeypatch)
+    (repo / "scripts" / "clean.py").write_text("x = 1\n")
+    commit(repo, "scripts/clean.py")
+    (repo / "scripts" / "clean.py").write_text("x = 2\n")
+    (repo / "scripts" / "brand_new.py").write_text("y = 1\n")
+
+    assert static_changed.main(["--base", "HEAD"]) == 0
+    out, _ = capsys.readouterr()
+    assert out.split() == ["scripts/brand_new.py", "scripts/clean.py"], out
+
+
+def test_a_vacuous_run_names_what_was_compared_and_whispers_nothing_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """0 files selected prints no list, and the words name the base - never a bare `green`."""
+    repo = make_repo(tmp_path, monkeypatch)
+    (repo / "scripts" / "notes.md").write_text("prose\n")
+    commit(repo, "scripts/notes.md")
+
+    assert static_changed.main(["--base", "HEAD~1"]) == 0
+    out, err = capsys.readouterr()
+    assert out == "", out
+    assert "0 python file(s)" in err and "HEAD~1" in err, err
+    assert "green" not in err, err
+
+
+def test_a_deleted_python_file_is_not_handed_to_the_linters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lane that only deletes selects nothing: ruff cannot lint a file that is gone."""
+    repo = make_repo(tmp_path, monkeypatch)
+    (repo / "scripts" / "gone.py").write_text("x = 1\n")
+    commit(repo, "scripts/gone.py")
+    git(repo, "rm", "-q", "scripts/gone.py")
+    git(repo, "commit", "-qm", "drop it")  # `git rm` already staged the removal
+
+    assert static_changed.main(["--base", "HEAD~2"]) == 0
+    out, err = capsys.readouterr()
+    assert out == "", (out, err)
+
+
+def test_an_unresolvable_base_is_a_refusal_not_an_empty_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A typo in the ref measured nothing, and this gate reports that as exit 2, never exit 0."""
+    make_repo(tmp_path, monkeypatch)
+
+    assert static_changed.main(["--base", "no-such-ref"]) == 2
+    out, err = capsys.readouterr()
+    assert out == "", out
+    assert "refused" in err and "no-such-ref" in err, err
+
+
+def test_print_base_hands_the_ref_to_the_second_gate(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--print-base` is stdout-clean for the same reason: the recipe reads it as a ref."""
+    assert static_changed.main(["--print-base", "--base", "HEAD~1"]) == 0
+    out, _ = capsys.readouterr()
+    assert out.strip() == "HEAD~1", out
+
+
+def test_no_claim_says_the_set_is_the_whole_branch_and_what_narrows_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Measured here 15 Dec: with no claim the set was 709 files and 4 pyrefly errors of other
+    lanes' work, which a lane cannot tell from its own red. The clause names the fix, BASE=."""
+    make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        static_changed,
+        "base_for",
+        lambda _explicit: ("HEAD", "no claim - the merge base", "merge-base"),
+    )
+
+    assert static_changed.main([]) == 0
+    _, err = capsys.readouterr()
+    assert "pass BASE=<the commit this lane started from>" in err, err
+
+
+def test_the_target_selects_against_a_base_not_against_head_alone() -> None:
+    """The Makefile line is the thing that was wrong, so a revert of it has to be red.
+
+    Parsing the recipe is the idiom `scripts/sabotage_discovery.py` already uses for this target:
+    the behaviour IS the shell line, and no unit test of the script can see it reverted.
+    """
+    text = MAKEFILE.read_text(encoding="utf-8")
+    recipe = text.split("\nverify-static-changed:\n", 1)[1].split("\n\n", 1)[0]
+    assert "scripts/static_changed.py" in recipe, recipe
+    assert "git diff --name-only --diff-filter=ACMR HEAD" not in recipe, recipe

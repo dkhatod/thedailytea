@@ -73,7 +73,10 @@ def test_the_exit_code_is_the_selected_run_s_own(capsys: pytest.CaptureFixture[s
     ], run.calls
     out = capsys.readouterr().out
     assert "selected 1 of 700 test file(s)" in out, out
-    assert "red (2)" in out, out
+    # The number is make's exit code, and the line has to say so: a lane read `red (2)` as two
+    # failures and reported that to its manager (14 Dec).
+    assert "red, exit 2 (make's code, not a count)" in out, out
+    assert "red (2)" not in out, out
 
 
 def test_a_deletion_only_branch_runs_its_selection(capsys: pytest.CaptureFixture[str]) -> None:

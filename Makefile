@@ -205,29 +205,45 @@ endif
 # Cheap enough to run habitually: one throwaway checkout plus eight checker
 # runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
 # need to know whose failure it is.
-# The two doc sweeps are the steps that must run even when no python file changed: the incidents
-# they exist for were docs-only commits, and the early exit below would have skipped them.
-# SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
-# discovery, which reads that line), so the two lines are deliberately identical: edit both or
-# neither.
 verify-static-delta:
 	@echo "verify-static-delta: comparing $(BASE) with the working tree"
 	uv run python scripts/static_delta.py --base $(BASE)
 
+# verify-static-changed selects the branch, not the working tree: the scoped form above, over the
+# python files this lane changed - committed on the branch and not yet, tracked or untracked. The
+# base is a recorded fact, not a git query:
+# `scripts/verdict_base.py` answers it the way `make verdict` and `check_sizes.py --changed` already
+# do - the caller's `BASE=<ref>` (only when it was typed on the command line), else the sha this
+# checkout's live claim recorded, else the merge base with main - and says which of the three it
+# used, beside the file count. `BASE=HEAD` is the uncommitted-edits-only form, and it is what this
+# target used to do always: measured 15 Dec on a clean tree with two .py files committed on the
+# branch, it printed `no python changed - the linters are skipped, not passed` and then `green`,
+# exit 0. The lane commits every ~10 minutes, so that was the normal case, and four lanes read it as
+# a gate they had run. `$(BASE)` itself defaults to `origin/main`, which on a stacked branch is
+# other lanes' work (732 python files here, 12 against the parent commit), so it is deliberately
+# not this target's default: `STATIC_CHANGED_ARG` is empty unless a caller named a base.
+# The empty branch still runs the doc sweeps - the incidents they exist for were docs-only commits -
+# and it names the linters it did not run instead of closing with a bare `green`. A base that cannot
+# be resolved is a refusal (exit 2), never an empty pass.
+# SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
+# discovery, which reads that line), so the two lines are deliberately identical: edit both or
+# neither.
+STATIC_CHANGED_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
 verify-static-changed:
-	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \
+	@base=`uv run python scripts/static_changed.py --print-base $(STATIC_CHANGED_ARG)` || exit $$?; \
+	files=`uv run python scripts/static_changed.py $(STATIC_CHANGED_ARG)` || exit $$?; \
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
-		echo "verify-static-changed: no python changed — the linters are skipped, not passed"; \
+		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
 		uv run pytest scripts/tests/test_tool_inventory.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
-		echo "verify-static-changed: green"; \
+		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
-	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
+	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run python scripts/check_sizes.py --changed && \
+	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
