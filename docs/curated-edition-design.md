@@ -994,12 +994,11 @@ list above after the first real mornings. Where they differ, they win.
     with a reason, unless another page printed them. The edition's length counts only the words printed
     to read (no video time, not More). A preset's name is a reader setting and never prints as the
     day's label. A page's number is drawn last, from its place. The nightly never withholds the paper:
-    a missing picture or a broken rule is stated as a finding on the page plan, so no page is judged
-    with an unknown fault (ADR-0117). An opener that runs to the edge is a shot the picture offers
-    (a wide band that keeps its subject), never the whole picture forced to the page's width. A drop
-    cap takes its own lines and is sized from the face's capital height. A picture whose words are its
-    subject keeps its words: it prints whole, in its own rectangle, and the spare is stated as
-    designed air.
+    a missing picture or a broken rule is stated as a finding on the plan, so no page is judged with
+    an unknown fault (ADR-0117). An opener that runs to the edge is a shot the picture offers (a wide
+    band that keeps its subject), never the whole picture forced to the page's width. A drop cap takes
+    its own lines and is sized from the face's capital height. A picture whose words are its subject
+    keeps its words: it prints whole, in its own rectangle, and the spare is stated as designed air.
   - *The owner's late answers (1 December).* A News article prints on at most two pages (the
     desk's `page_cap`). The editor cuts it at a paragraph or section boundary on its second page; it
     ends on its end mark, and More states the cut (`article.cut`, the minutes printed and the minutes
