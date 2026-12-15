@@ -270,6 +270,23 @@ prints `NOT MEASURED (<reason>)` — a missing index, an unreadable source, or a
 the indexes were not built for. The block prints no blank answer and never says `none`; it is the
 four questions a lane asks *before editing*, and each row above names what it leaves out.
 
+**The routed set is stored with the claim, and scored against the lane's own log.** The verbs were
+printed and then forgotten, so nothing could say whether a lane used what it was handed — and that
+routing is the trial's whole intervention. A claim now records `routed` (`["make explain",
+"make fact"]`, the same table and the same availability guard as the printed lines, at most three),
+and `make lanes` prints one scoreboard row per claim:
+
+```
+  routed: make explain · make fact · first repo-fact command: grep -rn "receipts.jsonl" . · match: no
+```
+
+The command is the lane's **first `## LOG` row carrying a `cmd`**
+([WORKLOG.md](harness/WORKLOG.md)) — the lane's own account of what it ran, not an inference from
+the branch or a receipt. **`unknown` is a value, not a zero**: a claim written before the record carried `routed`, a log
+that records no command, and a routing that fits no class all print `unknown`,
+never `no match`, because a match rate computed from silence is the one number this row must not
+quote. On this clone's 5 live claims the first run printed 1 scored (`match: no`) and 4 `unknown`.
+
 `uv run python scripts/claim_kit.py <path>…` prints the same block without claiming anything. A
 claim whose answers cannot be measured still succeeds: the ledger row is the promise, and the
 block says `NOT MEASURED` rather than failing it.
