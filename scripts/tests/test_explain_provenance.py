@@ -179,6 +179,32 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
     )
 
 
+def test_a_target_the_night_loop_runs_is_never_in_the_queue() -> None:
+    """The third invoker a tree can show, kept here rather than in the product: `scripts/ops.py`.
+
+    The loop's steps are an `argv=["make", <target>]` list, so a *product* derivation would have
+    to import the loop to read it - a heavy import for one fact, and the loop is described by
+    declaration everywhere else (`reap` is `gate:ops`, `scripts/ops.py:192`). The test reads the
+    source text instead, which is enough to stop the queue offering to retire a step the night
+    runs.
+    """
+    source = (SCRIPTS / "ops.py").read_text()
+    chained = set(re.findall(r'"make",\s*"([a-z][a-z0-9-]*)"', source))
+    assert {"quick", "reds", "scorecard", "life", "claims", "reap"} <= chained, (
+        "the steps `make ops` runs, read off its own argv lists rather than trusted from a row"
+    )
+    queued = {row.target for row in et.deletion_queue()} & chained
+    assert not queued, f"the night loop runs these; the queue may not retire them: {sorted(queued)}"
+
+
+def test_no_row_declares_a_queue_membership_the_tree_contradicts() -> None:
+    """`KEPT BY THE TREE` is printed and it must print nothing: a stale cell is a red, not a note."""
+    assert et.kept_by_tree() == (), (
+        "a row that declares manual/0 for a target with an `[[instrument]]` row or a workflow "
+        "caller is the defect this lane corrected six of; correct the row, never the derivation"
+    )
+
+
 def test_the_queue_is_printed_by_the_census() -> None:
     """A list nobody prints is a list nobody retires: the census line carries the count."""
     import explain  # pyrefly: ignore[missing-import]

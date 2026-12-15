@@ -26,6 +26,8 @@ The rule that draws that line, and every row that keeps a recipe out of `GATES`,
 
 from __future__ import annotations
 
+import re
+import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,7 +70,32 @@ def non_gate(target: str) -> NonGate | None:
 
 @dataclass(frozen=True)
 class Provenance:
-    """The bar's three facts about one target: what it records, who reads it, what runs it."""
+    """The bar's three facts about one target: what it records, who reads it, what runs it.
+
+    `record` is what a run leaves behind, `readers` counts the code that consumes that record or
+    answer (its own module and its own tests never count), and `invoker` names what runs it --
+    `ci:<workflow>`, `gate:<target>`, `alias:<targets>`, or `manual`. A row where `invoker` is
+    `manual` and `readers` is 0 is the deletion queue: nothing runs it and nothing reads it, so
+    tomorrow's maintainer pays for it and no decision is improved. The numbers are declared here
+    and re-derived by `scripts/tests/test_explain_provenance.py`, because a declared 6 that the
+    tree cannot show is the same lie as a gate nobody runs.
+
+    **What counts as an invoker, and as a reader: one convention, and it is this.** An
+    `[[instrument]]` row in `harness/selftest.toml` is **both**, and that row's own
+    `invoker = "manual: ..."` does not overrule it. That field says nobody is *claimed* as an
+    invoker to grep for (`harness/core/selftest.py:189-191`; the registry's header says it cannot
+    see whether an invoker matters). It never says nothing executes the command: `make selftest`
+    runs every registered row unconditionally (`harness/core/selftest.py:540`), and the row's
+    `valid`/`invalid` grading reads a value out of the answer. So an instrument row makes the
+    target `gate:selftest` with `readers` at least 1. `gate:<target>` means "another make target
+    runs it", gate or not: `capacity-report` and `explain` are `gate:selftest` and `reap` is
+    `gate:ops`, though `selftest` and `ops` are declared non-gates. A non-comment `run:` line in
+    `.github/workflows/` makes it `ci:<workflow>`. Five rows predate this convention and still
+    disagree with it -- `impact-base`, `card`, `find`, `impact`, `vocabulary` -- listed rather than
+    rewritten, because they belong to other lanes. The queue does not trust any of this alone: it
+    re-derives the two mechanical halves (`derived_invokers`) and refuses to print a row the tree
+    runs, so a stale declaration cannot offer to delete something a gate executes.
+    """
 
     target: str
     record: str  # the file, ledger or run row a run leaves behind, or "none"
@@ -80,13 +107,8 @@ class Provenance:
     call: str = ""  # the words after `make <target>` on the card, placeholders in <angle>s
 
 
-#: The bar, one row per target: `record` is what a run leaves behind, `readers` counts the code
-#: that consumes that record or answer (its own module and its own tests never count), and
-#: `invoker` names what runs it -- `ci:<workflow>`, `gate:<target>`, `manual`, or `alias:<target>`.
-#: A row where `invoker` is `manual` and `readers` is 0 is the deletion queue: nothing runs it and
-#: nothing reads it, so tomorrow's maintainer pays for it and no decision is improved. The numbers
-#: are declared here and re-derived by `scripts/tests/test_explain_provenance.py`, because a
-#: declared 6 that the tree cannot show is the same lie as a gate nobody runs.
+#: The bar, one row per target. The three cells and the invoker/reader convention are in
+#: `Provenance`'s docstring - one owner for that rule, so a lane cannot have to choose between two.
 #:
 #: Two renderings read this one table, so the short one cannot disagree with the long one: `make
 #: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
@@ -134,14 +156,15 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "claims",
         "claims.jsonl",
-        0,
-        "manual",
-        declared="the register's only reader in code is the tool that writes it (`--check` "
-        "compares the file with itself, `--score` with the commits its rows name); the readers "
-        "that matter are a lane at its close (changelog 19 quotes `--score --lane`) and the "
-        "manager, "
-        "which are not code - so the row is manual with 0 and shows in the deletion queue until a "
-        "gate reads it",
+        2,
+        "gate:selftest",
+        declared="`harness/selftest.toml:126` runs `make claims ARGS=--score` for its valid probe and "
+        "reads a row back, so the row is invoker and reader. The second reader is code, not prose: "
+        "`scripts/ops_page.py:60` (`claims_facts`) takes the Brier number and the open-claim count "
+        "off the page into the night's rows. A second invoker, `make ops` (`scripts/ops.py:282`), "
+        "is named `gate:selftest`'s shadow - `selftest` is what nightly.yml:713 runs, `ops` is "
+        "nobody's. The earlier cell read 0/manual, on the true-but-irrelevant ground that the "
+        "register's only in-code reader used to be its own writer",
     ),
     Provenance(
         "cost",
@@ -175,12 +198,14 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "denominator",
         "none",
-        0,
-        "manual",
-        declared="no recipe runs it yet: harness/selftest.toml grades its `[[instrument]]` row "
-        "and a lane reads the page when it adds an instrument that prints a rate (ADR 0195), so "
-        "its readers are people and the deletion queue is the honest place for a gate nothing "
-        "invokes",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml:139` is its `[[instrument]]` row: `make selftest` runs "
+        "`make denominator`, requires a line carrying a number (valid) and a refusal on an unknown "
+        "name (invalid), so the row is invoker and reader - `capacity-report`'s shape exactly. "
+        "The earlier cell read 0/manual on the ground that 'no recipe runs it yet', which mistook "
+        "the registry's `invoker = manual:` (nobody is *claimed*, so nothing is grepped) for "
+        "nobody executing it",
     ),
     Provenance("dev-api", "none", 0, "manual"),
     Provenance("dev-web", "none", 0, "manual"),
@@ -311,12 +336,14 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "life",
         "<shared checkout>/.cache/tdt-visibility/events.jsonl",
-        0,
-        "manual",
-        declared="landed by queue4's lane/lifecycle after this table was cut, and measured here "
-        "the same way: no gate and no workflow runs `make life`, and no code reads the log - its "
-        "own module and its own test are not readers, and `--json` is a hook nobody has wired "
-        "yet, so the row is manual with 0 and shows in the deletion queue",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml:166` is its `[[instrument]]` row: `make selftest` runs "
+        "`ARGS=--json` for text and a bad `--events=` path for the refusal, so it is invoker and "
+        "reader; `make ops` (`scripts/ops.py:272`) is the second invoker, and `with_check` renders "
+        "the page twice to compare. The earlier cell read 0/manual and said 'no gate and no "
+        "workflow runs `make life`', which was true of neither the registry nor the night loop. "
+        "Landed by queue4's lane/lifecycle after this table was cut",
     ),
     Provenance(
         "log-lint",
@@ -338,18 +365,23 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="no gate, no workflow and no target runs `make ops`; `harness/selftest.toml` "
         "registers `scripts/ops.py` rather than judging it (a row that ran it would run the whole "
         "night), and no code reads the page it writes - manual with 0, so it enters the deletion "
-        "queue",
+        "queue. Retiring it is not the one-line replacement this queue promises: `scripts/ops.py` "
+        "is the only invoker of `quick`, `reds`, `scorecard`, `life`, `claims`, `report`, `flakes` "
+        "and `reap`, so deleting this target orphans five queue rows in one edit - the root has to "
+        "be decided before any of its children are",
     ),
     Provenance("page-end", "none", 0, "manual"),
     Provenance(
         "quick",
         "none",
         0,
-        "manual",
-        declared="the reader of its page is a lane deciding whether to commit, and a lane is not "
-        "code, so 0 readers is the honest count and the row shows in the deletion queue until a "
-        "gate reads it - the same shape as `selftest` and `claims`. Its invoker is a lane "
-        "too; `make verdict` looks at the lake, not at this page",
+        "gate:ops",
+        declared="`scripts/ops.py:207` runs `make quick` as the tree-shape step that has to come "
+        "before the expensive ruler, so a lane is not its only invoker - this cell said it was. "
+        "Readers stay 0 and the reason is a different one: the loop takes the exit code and the "
+        "named stage, and a lane reading the page is not code. Its one invoker is `make ops`, "
+        "which is itself in this queue with no reader, so retiring `ops` orphans this row rather "
+        "than deleting this target",
     ),
     Provenance("pr-stack", "the three review branches", 0, "manual"),
     Provenance(
@@ -364,11 +396,12 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "reds",
         "evidence/reds.jsonl",
-        0,
-        "manual",
-        declared="no code consumes the ledger: its reader is the landing pass's rule (MANAGER.md "
-        "refuses a landing on a non-zero exit), which is a decision, not a reader - so the row is "
-        "manual with 0 and shows in the deletion queue until a tool reads it",
+        1,
+        "gate:ops",
+        declared="`scripts/ops.py:247` runs `make reds` and `scripts/ops_page.py:54` "
+        "(`reds_facts`) reads the open count off its page into the night's rows - the code reader "
+        "this cell denied. 'The landing pass's rule is a decision, not a reader' is true of the "
+        "ledger's rows and false of the answer the loop folds",
         question="what is red, and where?",
         call="",
     ),
@@ -400,10 +433,11 @@ PROVENANCE: tuple[Provenance, ...] = (
         "scorecard",
         "harness/scorecard/scorecard.md + .html",
         0,
-        "manual",
-        declared="nothing installed reads the committed page: `--check` compares it with a fresh "
-        "run inside its own module, and its human readers are the manager's briefs, so a declared "
-        "reader count here would be an invented one",
+        "gate:ops",
+        declared="`scripts/ops.py:256` runs `make scorecard` and re-runs it with `--check` to "
+        "compare the committed page with a fresh render, so 'nothing installed reads the page' was "
+        "true while 'nothing runs it' was not. A whole-page comparison is not a field read, so 0 "
+        "readers stands",
     ),
     Provenance("setup", "none", 0, "ci:verify.yml"),
     Provenance(
@@ -513,14 +547,82 @@ PROVENANCE: tuple[Provenance, ...] = (
 )
 
 
-def deletion_queue(rows: Sequence[Provenance] = PROVENANCE) -> tuple[Provenance, ...]:
-    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec)."""
-    return tuple(row for row in rows if row.invoker == "manual" and row.readers == 0)
+def derived_invokers(root: Path | None = None) -> frozenset[str]:
+    """The make targets the tree itself runs, read from the two files that say so.
+
+    `harness/selftest.toml`'s `[[instrument]]` rows (`make selftest` executes every one of them,
+    `harness/core/selftest.py:540`) and a non-comment `run:` line in `.github/workflows/`. This is
+    the mechanical half of `Provenance`'s convention, and it is what keeps the deletion queue
+    honest: a declaration can be stale, the tree cannot.
+    """
+    base = root if root is not None else MAKEFILE.parent
+    targets: set[str] = set()
+    registry = base / "harness/selftest.toml"
+    if registry.is_file():
+        for row in tomllib.loads(registry.read_text()).get("instrument", []):
+            targets |= _make_target(str(row.get("command", "")))
+    workflows = base / ".github/workflows"
+    for path in sorted(workflows.glob("*.y*ml")) if workflows.is_dir() else ():
+        for line in path.read_text().splitlines():
+            # A comment is prose about a command, never a command: nightly.yml says "`make
+            # verify-full` is the proof" five lines above the step that runs something else.
+            if not line.lstrip().startswith("#"):
+                targets |= _make_target(line)
+    return frozenset(targets)
+
+
+def _make_target(text: str) -> set[str]:
+    """The target of a `make <target>` in one line or command string; links and paths dropped."""
+    found: set[str] = set()
+    for match in re.finditer(r"(?i)\bmake\s+([a-z][a-z0-9-]*)", text):
+        word = match.group(1)
+        if word.isascii() and word.replace("-", "").isalnum():
+            found.add(word)
+    return found
+
+
+def deletion_queue(
+    rows: Sequence[Provenance] = PROVENANCE, derived: frozenset[str] | None = None
+) -> tuple[Provenance, ...]:
+    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec).
+
+    Membership is **derived, not declared**. A row declares `manual`/0 and the tree may still run
+    the target - through an `[[instrument]]` row or a workflow - and a queue that offers to retire
+    what a gate executes is worse than no queue. So the two mechanical facts are re-read here and
+    any target they name is kept out; `kept_by_tree` reports the disagreement instead of burying
+    it.
+    """
+    tree = derived_invokers() if derived is None else derived
+    return tuple(
+        row for row in rows if row.invoker == "manual" and row.readers == 0 and row.target not in tree
+    )
+
+
+def kept_by_tree(
+    rows: Sequence[Provenance] = PROVENANCE, derived: frozenset[str] | None = None
+) -> tuple[Provenance, ...]:
+    """Rows whose declaration queues them while the tree runs them: a stale cell, printed."""
+    tree = derived_invokers() if derived is None else derived
+    return tuple(
+        row for row in rows if row.invoker == "manual" and row.readers == 0 and row.target in tree
+    )
 
 
 def census_tail_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
-    """What the census prints after its counts: the deletion queue, then the unaudited rows."""
-    return deletion_queue_lines(rows) + unaudited_lines(rows)
+    """What the census prints after its counts: the queue, the stale cells, the unaudited rows."""
+    return deletion_queue_lines(rows) + kept_by_tree_lines(rows) + unaudited_lines(rows)
+
+
+def kept_by_tree_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
+    """The rows a declaration queues and the tree runs: 0 is the only quiet value."""
+    kept = kept_by_tree(rows)
+    if not kept:
+        return []
+    return [
+        f"# KEPT BY THE TREE ({len(kept)}): declared manual + readers 0, and the tree runs it - "
+        "correct the row, never the derivation:",
+        "#   " + ", ".join(row.target for row in kept),
+    ]
 
 
 def unaudited_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
@@ -557,6 +659,9 @@ __all__ = [
     "census_tail_lines",
     "deletion_queue",
     "deletion_queue_lines",
+    "derived_invokers",
+    "kept_by_tree",
+    "kept_by_tree_lines",
     "makefile_targets",
     "non_gate",
     "tree_census",
