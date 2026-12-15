@@ -368,3 +368,28 @@ def test_a_killed_affected_run_is_a_measurement_and_never_a_blank_red() -> None:
         "1 failed in 0.4s"
     )
     assert quick.affected_cause(9, "", selected=1, budget=15.0).strip(), "an empty red is the bug"
+
+
+def test_a_deleted_python_file_is_not_handed_to_the_linters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A file deleted against the base is in `changed`, and ruff answers `E902` for it.
+
+    Measured on the clean merged tree: `RED: static \u2014 E902 No such file or directory (os error
+    2) -> `scripts/tests/test_who.py`:1` \u2014 a red for a *deletion*, which is not a lint
+    defect and which costs a lane the whole stage to attribute. `static_cause` named it (that is
+    the fix working); the file still should not be there.
+    """
+    seen: list[list[str]] = []
+
+    def fake_sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
+        seen.append(argv)
+        return 0, ""
+
+    monkeypatch.setattr(quick, "sh", fake_sh)
+    stage = quick.stage_static(files=["scripts/quick.py", "scripts/tests/test_who.py"])
+    linted = seen[0][seen[0].index("verify-static") + 1]
+    assert "test_who.py" not in linted, linted
+    assert "scripts/quick.py" in linted, linted
+    assert any("not in the tree" in line for line in stage.skipped), stage.skipped
+    assert not stage.reds, stage.reds

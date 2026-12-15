@@ -299,12 +299,27 @@ def stage_static(*, files: list[str]) -> Stage:
     """ruff, format and pyrefly on the changed python files, through their one owner."""
     stage = Stage("static", STAGE_BUDGET["static"])
     started = time.perf_counter()
-    if not files:
-        stage.skipped.append("static: skipped (no python file changed — the linters were not run)")
+    # A file deleted against the base is in `changed`, and a linter cannot read a path that is
+    # gone: ruff answers `E902 No such file or directory` and the stage is RED for a *deletion*.
+    # Measured on the clean merged tree, `scripts/tests/test_who.py` cost the whole stage.
+    present = [name for name in files if (ROOT / name).exists()]
+    if len(present) != len(files):
+        gone = sorted(set(files) - set(present))
+        stage.skipped.append(
+            f"static: {len(gone)} changed file(s) are not in the tree (deleted against the base: "
+            f"{', '.join(gone[:2])}) — a linter cannot read a path that is gone, so they are not "
+            "linted"
+        )
+    if not present:
+        stage.skipped.append(
+            "static: skipped (no python file changed — the linters were not run)"
+            if files
+            else "static: skipped (nothing to lint)"
+        )
         stage.seconds = time.perf_counter() - started
         return stage
     code, out = sh(
-        ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(files)}"],
+        ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(present)}"],
         timeout=STAGE_BUDGET["static"] * 3,
     )
     stage.seconds = time.perf_counter() - started
