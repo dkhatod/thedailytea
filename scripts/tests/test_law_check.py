@@ -220,9 +220,7 @@ def test_a_struck_name_is_an_assertion_of_absence_and_is_printed_not_checked(
 
     assert report.findings == [], [red.line() for red in report.findings]
     assert report.struck == 1
-    assert "struck name, asserted absent: scripts/who.py" in " ".join(
-        n.text for n in report.notes
-    )
+    assert "struck name, asserted absent: scripts/who.py" in " ".join(n.text for n in report.notes)
 
 
 def test_an_ambiguous_bare_name_is_not_a_claim(tmp_path: Path) -> None:
@@ -614,6 +612,6 @@ def test_the_page_s_stated_limits_are_the_ones_the_code_implements() -> None:
     """
     page = (REPO / LAW).read_text(encoding="utf-8")
 
-    assert "not read at all" not in page, "the banner claims history is unread; `TIMESCOPE` reads it"
+    assert "not read at all" not in page, "the banner calls history unread; `TIMESCOPE` reads it"
     assert "at the true left margin" in page, page.count("left margin")
     assert "refused, not read" in page

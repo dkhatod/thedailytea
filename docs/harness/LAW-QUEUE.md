@@ -6,9 +6,9 @@ lane's private tree, and a fresh clone reads the same law as the tree it was bra
 a commit through a lane, never by hand in a gitignored copy.
 
 > **Measured, 15 Dec (`rev-law-2`):** of §38–65 — **12 hold · 10 stale · 6 unverifiable**; **1 of 28 is mechanically enforced**
-> (§54, by `test_ops.py:152` — *corrected 16 Dec: the citation was wrong on both counts. `harness/tests/test_ops.py:152` asserts
-> `ops.py` composes no `"merge",` and the next line asserts `--ff-only` is absent; neither measures `git merge-tree` before a merge, so what
-> that test guards is §54's **hazard**, not §54's rule. The 1 of 28 stands as the 15 Dec reading; its citation does not*), 2 more are named by a gate, **25 are prose**. The class: *the law is honest where a lane paid for it
+> (§54, by `test_ops.py:152` — *corrected 16 Dec: that line asserts `ops.py` composes no `"merge",`, and line 153 that `--ff-only` is
+> absent; neither measures `git merge-tree` before a merge, so the test guards §54's **hazard**, not §54's rule. The 1 of 28 is the 15 Dec
+> reading; its citation was wrong*), 2 more are named by a gate, **25 are prose**. The class: *the law is honest where a lane paid for it
 > (§46 §48 §52 §54 §57 landed because someone made them red) and fiction where a lane planned it (§42 §45 §49 §53 §60 §62)* — and
 > nothing distinguishes the two, because §63 had no enforcement and this file carried no sha. **Since 15 Dec that changed:**
 > every rule opens with a status line and `make law-check` enforces it — the 38 defects the gate found were the measure of that.

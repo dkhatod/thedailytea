@@ -10,8 +10,9 @@ non-empty line** and nothing below it. `WITHDRAWN` and `MERGED` are a different 
 *retirement* - and are read from the whole rule, in two shapes, both case-insensitive and both
 before `LANDED`:
 
-- a **marker line**: the word opens the line at the **true left margin**, dressed as the page dresses
-  a status (`>`, bold). A rule that retires itself says so on a line of its own; the blind review at
+- a **marker line**: the word opens the line at the **true left margin**, dressed as the page
+  dresses a status (`>`, bold). A rule that retires itself says so on a line of its own; the review
+  at
   `49db40b0c` put `MERGED into §60` three lines under a `LANDED` header and the gate counted the
   rule `LANDED` and checked nothing.
 - the word **on the status line**, outside quotation marks — §42 read `LANDED @ 9304307f9` beside a

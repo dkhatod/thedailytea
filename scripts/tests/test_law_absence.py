@@ -19,9 +19,12 @@ sentence as the fixture wherever there is one:
   green. The rules already name paths, so a sentence that calls a named path absent, while the tree
   has it, is a red — read across the wrapped line, because §81's claim straddles three of them.
 
-The last two tests are the falsifier's stated **limit**: a retirement *quotation* does not retire a
-live rule (changelog entry 39, retired by `"not fully merged"`), and a time-scoped history sentence
-is not a present-tense claim about the tree.
+Then the falsifier's two **directions**, and its two stated **limits**. A retirement is declared at
+the true left margin and nowhere else: indented, fenced or quoted it retires nothing and is a red
+that says so, one direction each way. A strike resolves *every* name in its span, and a span naming
+none is a red. And the limits: a retirement *quotation* does not retire a live rule (changelog entry
+39, retired by `"not fully merged"`), while a time-scoped history sentence is about *then* — the
+false positive the 16 Dec review found, kept as a test in both spellings.
 """
 
 from __future__ import annotations
@@ -392,7 +395,8 @@ def test_a_strike_that_names_no_path_is_a_red(tmp_path: Path) -> None:
     """`~~scripts/*.py~~` printed `ok … asserted absent`: a glob names no path, so nothing was
     probed and the reader was told an absence had been verified."""
     repo = make_repo(
-        tmp_path, law_of(rule(99, "Glob", "**PROSE**\n\nNot one of ~~scripts/*.py~~ was committed.\n"))
+        tmp_path,
+        law_of(rule(99, "Glob", "**PROSE**\n\nNot one of ~~scripts/*.py~~ was committed.\n")),
     )
 
     assert [red.detail for red in findings(repo)] == [
