@@ -1,0 +1,40 @@
+# Lane work logs that predate the §10 rule (tools/worklog_lint.py). Report-only: a record of
+# the night they describe, never rewritten. New logs are NOT added here — that is the rule.
+# frozen 2026-12-14T15:53 · 37 logs
+capacity
+ci-coverage
+claim-prune
+claims
+claims-gate
+deadends
+devx-synthesis
+doc-etude
+facts-preempt
+flake-guard
+friction-fixes
+gate-refusal
+green-base
+impact-gate
+instrument-review
+landing-2
+landing-3
+landing-queue
+lane-identity
+lean-repo
+lifecycle
+lifecycle-wire
+log-miner
+no-compat
+no-reexport
+recovery-2
+scorecard
+selftest
+session-adapters
+session-miner
+settings-prefix
+suite-stratum
+tables-port
+tables-split
+tables-verify
+upkeep
+worktree-truth
