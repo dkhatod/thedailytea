@@ -174,6 +174,16 @@ def test_a_clean_row_exits_zero(tmp_path: Path) -> None:
     assert _cli(_fixture(tmp_path / "throwaway"), "--base", "main").returncode == 0
 
 
+def test_it_never_writes_the_repository_it_reads(tmp_path: Path) -> None:
+    """`git log` and `for-each-ref` only: no ref moves, no index write, no file touched."""
+    repo = _fixture(tmp_path / "throwaway")
+    before = ((repo / ".git" / "HEAD").read_text(), _git(repo, "for-each-ref"))
+    assert _cli(repo, "--base", "main").returncode == 0
+    after = ((repo / ".git" / "HEAD").read_text(), _git(repo, "for-each-ref"))
+    assert after == before
+    assert _git(repo, "status", "--porcelain") == ""
+
+
 def test_an_unknown_lane_exits_two_and_names_it(tmp_path: Path) -> None:
     done = _cli(_fixture(tmp_path / "throwaway"), "--base", "main", "--lane", "lane/nope")
     assert done.returncode == 2, done.stdout
