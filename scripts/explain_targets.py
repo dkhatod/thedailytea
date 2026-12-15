@@ -88,18 +88,20 @@ class Provenance:
     **What counts as an invoker, and as a reader: one convention, and it is this.** An
     `[[instrument]]` row in `harness/selftest.toml` is **both**, and that row's own
     `invoker = "manual: ..."` does not overrule it. That field says nobody is *claimed* as an
-    invoker to grep for (`harness/core/selftest.py:189-191`; the registry's header says it cannot
+    invoker to grep for (`harness/core/selftest.py:188-191`; the registry's header says it cannot
     see whether an invoker matters). It never says nothing executes the command: `make selftest`
-    runs every registered row unconditionally (`harness/core/selftest.py:540`), and the row's
-    `valid`/`invalid` grading reads a value out of the answer. So an instrument row makes the
-    target `gate:selftest` with `readers` at least 1. `gate:<target>` means "another make target
+    runs every registered row unconditionally (`harness/core/selftest.py:626`, one `run_row`
+    each), and the row's `valid`/`invalid` grading reads a value out of the answer. So an
+    instrument row makes the target `gate:selftest` with `readers` at least 1. `gate:<target>`
+    means "another make target
     runs it", gate or not: `capacity-report` and `explain` are `gate:selftest` and `reap` is
     `gate:ops`, though `selftest` and `ops` are declared non-gates. A non-comment `run:` line in
-    `.github/workflows/` makes it `ci:<workflow>`. Five rows predate this convention and still
-    disagree with it -- `impact-base`, `card`, `find`, `impact`, `vocabulary` -- listed rather than
-    rewritten, because they belong to other lanes. The queue does not trust any of this alone: it
-    re-derives the two mechanical halves (`derived_invokers`) and refuses to print a row the tree
-    runs, so a stale declaration cannot offer to delete something a gate executes.
+    `.github/workflows/` makes it `ci:<workflow>`. Every registered instrument is `gate:selftest` in
+    this table, and `scripts/tests/test_explain_provenance.py` fails a row that says otherwise
+    without a reason in `declared`: `impact-base`, `card`, `find`, `impact` and `vocabulary` were
+    corrected, not excused. The queue does not trust any of this alone: it re-derives the two
+    mechanical halves (`derived_invokers`) and refuses to print a row the tree runs, so a stale
+    declaration cannot offer to delete something a gate executes.
     """
 
     target: str
@@ -141,11 +143,15 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "card",
         "docs/harness/HEAD.md's TOOLBELT-CARD block",
-        1,
-        "manual",
-        declared="read by `scripts/toolbelt_card.py --write`, the only writer of the block, and "
-        "by the currency test that fails when the committed block differs from a fresh render; "
-        "the reader that matters is a lane before its first grep, which is not code",
+        2,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s row runs `make card` and requires a text answer, so "
+        "the row is invoker and reader; the second reader is "
+        "`scripts/tests/test_tool_inventory.py`, "
+        "which parses the committed block through `toolbelt_card.parsed` - the card's own module "
+        "and own test never count, and `--write` writes the block rather than reading it. "
+        "`make card ARGS=--check` was this row's invoker until the registry was read: it is a "
+        "lane's currency call, not a target, and nothing runs it on a schedule",
     ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
     Provenance(
@@ -266,7 +272,10 @@ PROVENANCE: tuple[Provenance, ...] = (
         "find",
         "none",
         1,
-        "manual",
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s row runs `make find TERM=capacity` and requires a text "
+        "answer, so the row is invoker and reader; no other code reads the lookup, and the reader "
+        "that matters is a lane's first grep, which is not code",
         question="does this already exist?",
         call="TERM=capacity",
     ),
@@ -293,14 +302,30 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance(
         "impact",
         "none",
-        1,
-        "manual",
-        unaudited="landed after this table was cut, and the row exists because `make card` "
-        "names it: the audit is the impact-lane owner's",
+        2,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s row runs `make impact FILE=...` and requires a text "
+        "answer, so the row is invoker and reader; the second reader is code that parses the "
+        "printed answer - `scripts/knob_inputs.py:360` (`_impact`) reads `fan-in N:` and "
+        "`tests N reached` off the page and refuses an answer carrying neither. Audited, so no "
+        "`unaudited` flag: `scripts/impact.py` writes nothing (`record` is `none`), and "
+        "`scripts/verify_changed.py:47` imports the same `select` - it runs the answer rather "
+        "than reading it, so it is not counted",
         question="does my change break anything?",
         call="FILE=scripts/explain_targets.py",
     ),
-    Provenance("impact-base", "none", 0, "alias:impact"),
+    Provenance(
+        "impact-base",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s row runs `make impact-base BASE=HEAD~1` and requires a "
+        "text answer, so the row is invoker and reader; no other code reads the printout, because "
+        "`scripts/verify_changed.py` runs the same `scripts.impact.select` instead. The cell read "
+        "`alias:impact` until the registry was read: this target's ALIASES row says it *composes* "
+        "the `impact` selection, which is what the answer shares, and no target runs it - "
+        "`Makefile:531` is its own recipe and `make impact` does not call it",
+    ),
     Provenance("instruments", "none", 1, "ci:nightly.yml"),
     Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
     Provenance(
@@ -548,7 +573,17 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("verify-tally", "none", 1, "manual"),
     Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
     Provenance("visibility-report", "none", 0, "manual"),
-    Provenance("vocabulary", "none", 0, "gate:verify-static"),
+    Provenance(
+        "vocabulary",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s row runs `make vocabulary` and requires a text answer, "
+        "so the row is invoker and reader; no other code reads the count. The cell read "
+        "`gate:verify-static` until the registry was read: `make verify-static` runs "
+        "`scripts/vocab.py` (`Makefile:175`, and `SCOPED_STATIC` too), which is the entry point "
+        "rather than the target - the one command that runs `make vocabulary` is the registry's",
+    ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
 )
 
