@@ -9,12 +9,19 @@ did it flag that do not matter.
     make scenarios ARGS="--keep /tmp/corpus"        # leave the trees and the labels for a reader
 
 ```
-instrument     cases  recall  precision  fallback  floor              verdict
-doc-gates      18     1.00    1.00       —         r1.00 p0.90        OK
-impact         15     1.00    1.00       1.00      r1.00 p0.90 f1.00  OK
-spawn-counter  14     1.00    —          —         r1.00              OK
-scenarios: 47 cases · 2.1 s · every instrument at or above its floor
+instrument     cases  recall  precision  fallback  floor                  verdict
+doc-gates      18     1.00    1.00       —         c10 r1.00 p0.90        OK
+impact         15     1.00    1.00       1.00      c10 r1.00 p0.90 f1.00  OK
+spawn-counter  14     1.00    —          —         c10 r1.00              OK
+scenarios: 47 cases · 2.4 s · every instrument at or above its floor
 ```
+
+## Where it runs
+
+`make selftest` (the nightly guards job) runs it as a registered instrument, and `make scenarios` is
+the same command a person types. It is 2.4 s warm -- fast enough to be a PR gate, and not one yet:
+the reversal is a Gate entry in `scripts/explain_gates.py`, which is at its 948-line budget, plus
+one line in `verify-static`. The number is printed rather than pretended.
 
 ## Why it exists, in three numbers from 15 December
 

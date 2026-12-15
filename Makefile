@@ -183,10 +183,6 @@ ifeq ($(strip $(FILES)),)
 # by name in backend/vulture_whitelist.py, one entry per mechanism.
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
 	uv run pyrefly check . $(PYREFLY_EXCLUDES)
-# The corpus at the gate: 47 cases in 2.1 s warm, measured 15 Dec, so an instrument that regresses
-# its own recall reds a PR instead of waiting for a nightly. Not in the lane form: a lane's own
-# files cannot change an instrument's judgement, and the repo-wide run is the one that sees it.
-	uv run python -m harness.scenarios.run
 	uv run python scripts/check_sizes.py
 # The inventory test reads this Makefile and the explain tables; a Makefile-only change cannot
 # turn `verify-changed` red (impact.select() takes *.py), so without this line a new target with
@@ -792,8 +788,11 @@ instruments:
 # floor declared, with its reason, in `harness/scenarios/run.py`. The cases are the ones that bit
 # on 15 Dec: a conftest, a deletion, a dynamic import, a load site, an unimported module, a
 # consumer past the depth cap, a planted phantom, a citation past the end of a file, a home path in
-# prose, a page over the read cut, and the `Popen`/`CompletedProcess` pair. 2.1 s warm (measured
-# 15 Dec), so it is also one line in `verify-static`'s repo-wide form -- the lane form is untouched.
+# prose, a page over the read cut, and the `Popen`/`CompletedProcess` pair. 2.4 s warm for 47
+# cases (measured 15 Dec) -- fast enough for a gate, and it is one in `make selftest` (nightly).
+# It is *not* a line in `verify-static` yet: a PR gate needs an entry in `scripts/explain_gates.py`,
+# which was at its 948-line budget, and the row is the reversal once that file splits -- the same
+# provisional note the `selftest` row carries. Until then the number is printed, not pretended.
 #   make scenarios                                   # the table, and the red cases behind a miss
 #   make scenarios ARGS="--instrument impact"        # one instrument
 #   make scenarios ARGS="--keep /tmp/corpus"         # leave the trees and labels for a reader

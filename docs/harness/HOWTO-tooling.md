@@ -77,7 +77,10 @@ not diligence. `git grep` first — tracked files only, and the fastest of them.
 `make instruments` proves an instrument can refuse a malformed input; it says nothing about whether
 the answer is right. `make scenarios` judges a **labelled, adversarial corpus** (47 cases, 2.1 s warm)
 and prints `instrument · cases · recall · precision · fallback-correct`, exiting 1 below a floor
-declared with its reason in `harness/scenarios/run.py`. It runs in `verify-static`'s repo-wide form.
+declared with its reason in `harness/scenarios/run.py`. It is fast enough (47 cases, 2.4 s) to be
+a PR gate, and it is not one yet: the reversal is a Gate entry in `scripts/explain_gates.py` (at its
+948-line budget) plus one line in `verify-static`. Today `make selftest` runs it in the nightly
+guards job; the number is printed, not pretended.
 The owner of the detail is `harness/scenarios/README.md`; the three numbers it exists for are from
 15 December: `impact` attributed 0 of 15 real commits, a spawn counter counted
 `subprocess.CompletedProcess` as a spawn, and a doc sweep never opened the repository root's pages.
