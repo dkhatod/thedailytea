@@ -123,7 +123,11 @@ def run(xml_path: Path) -> int:
     log is the run's evidence, and a truncated log is what made this lane's predecessor re-run a
     suite three times."""
     xml_path.parent.mkdir(parents=True, exist_ok=True)
-    argv = [sys.executable, "-m", "pytest", TESTS, "-q", f"--junit-xml={xml_path}"]
+    # `-p no:randomly`: a ratchet reads a set, but a frozen test whose verdict depends on which
+    # test ran before it would flip between NEW RED and FIXED from one night to the next (measured:
+    # `test_report.py::test_the_committed_page_is_current` red alone, green in one shuffled run).
+    report = f"--junit-xml={xml_path}"
+    argv = [sys.executable, "-m", "pytest", TESTS, "-q", "-p", "no:randomly", report]
     return subprocess.call(argv, cwd=str(ROOT))  # noqa: S603 - fixed argv, no shell
 
 
