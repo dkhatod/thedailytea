@@ -80,6 +80,18 @@ there are **7 findings and 6 in the sample**. Built that way:
 2. **`rev2-law`'s claim on `evidence/reviews.jsonl` was live** (00:57) when I claimed it. The
    ledger is a single shared file and every lane that adds a row conflicts on it. No collision
    today; the next one will not be so lucky.
+3. **`make selftest` cannot run on this machine.** `rg` is not installed
+   (`command -v rg` → nothing; not in `/opt/homebrew/bin`, `/usr/local/bin` or `~/.cargo/bin`), so
+   the gate dies in `discover_entry_points` with `FileNotFoundError: [Errno 2] No such file or
+   directory: 'rg'` — rc 1 from Python, `make: *** [selftest] Error 1` — instead of refusing. It is
+   **the same at the base** (proved in `/tmp/cb-clean`) and it *is* the finding
+   `selftest-absent-rg-crash`, which is one of the four that make `make selftest` the class the
+   next gate should own. Not fixed here: the file is not this lane's.
+4. **`make law-check` is NOT MEASURED on this tree**: `harness-local/agent-workflow/LAW-QUEUE.md`
+   is gitignored and absent, so the gate prints `exit 2 - NOT MEASURED … is not in this checkout`.
+   With the page from `origin/lane/law-track` copied into the gitignored home it measured
+   `53 rule(s) · 15 LANDED · 2 UNMERGED · 23 PROSE · 9 dated · 4 withdrawn/merged · 0 red(s)`, exit
+   0 (the page was removed afterwards — a gitignored page left behind is a second home).
 
 ## Three lines for the next lane
 
@@ -115,4 +127,9 @@ there are **7 findings and 6 in the sample**. Built that way:
 {"t":"~01:30","stamp":"observed","cmd":"python3 /tmp/cb/backfill.py evidence/reviews.jsonl","exit":0,"why":"39 findings classified from their own text; aborts on an unargued ref"}
 {"t":"~01:38","stamp":"observed","cmd":"make reviews ARGS=--check","exit":0,"why":"every row honoured after the backfill"}
 {"t":"~01:40","stamp":"observed","cmd":"git worktree add /tmp/cb-clean origin/land/final5 --detach; pytest -k carries_the_three","exit":1,"why":"the one red in this file is pre-existing at the base"}
+{"t":"~01:52","stamp":"observed","cmd":"check_sizes.py --changed; ruff check .; ruff format --check .; static_delta --base origin/land/final5 --only format --only ruff","exit":0,"why":"sizes 674/700 with 26 left; 0 introduced by delta"}
+{"t":"~01:55","stamp":"observed","cmd":"make selftest","exit":1,"why":"FileNotFoundError: 'rg' — the machine has no ripgrep; identical at the base, so NOT MEASURED, not a regression"}
+{"t":"~01:58","stamp":"observed","cmd":"make law-check","exit":2,"why":"NOT MEASURED: harness-local/agent-workflow/LAW-QUEUE.md is gitignored and absent"}
+{"t":"~02:00","stamp":"observed","cmd":"git show origin/lane/law-track:docs/harness/LAW-QUEUE.md > harness-local/agent-workflow/LAW-QUEUE.md; make law-check","exit":0,"why":"53 rules · 0 red(s) against that page; the copy was removed afterwards"}
+{"t":"~02:03","stamp":"observed","cmd":"make explain","exit":0,"why":"35 gates catalogued · 78 make targets · 0 unclassified"}
 ```

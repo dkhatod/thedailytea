@@ -16,7 +16,10 @@ the closed set at three while still printing the count. Provisional until the ow
 **Last thing that worked:** `make reviews ARGS=--check` → exit 0, 39 findings classified
 (1 gate · 35 review · 3 unproven); `pytest scripts/tests/test_reviews.py` → 25 passed, 1 red that is
 red at the base too (`test_the_committed_ledger_carries_the_three_backfilled_rows`, proven in
-`/tmp/cb-clean`).
+`/tmp/cb-clean`); `check_sizes --changed` 0 over budget, `ruff`+`format` clean, `static_delta` PASS.
+**Not measured:** `make selftest` (`rg` absent here — `FileNotFoundError`, same at the base) and
+`make law-check` without the gitignored law page (exit 2; with `origin/lane/law-track`'s page copied
+in it is 53 rules · 0 reds).
 
 ---
 
