@@ -19,7 +19,7 @@ names by line.
 
 The fence has two sides. Under `scripts/` every file is pinned with a reason; every spawn
 *outside* it is pinned per top directory (`OUTSIDE_PINS`), so a new CLI under `harness/bin/` reds
-without anyone having to invent a reason per file. Today that is 60 files / 130 sites named as
+without anyone having to invent a reason per file. Today that is 70 files / 148 sites named as
 debt, not converted: naming is the deliverable here.
 
 The class, not the method: until 14 Dec this counted `.run` calls only, so a green gate said "0
@@ -103,12 +103,12 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: so neither is repo code; a conversion lowers the directory's number in the same commit.
 #:
 #: `harness` read 115 until the scrub lane landed five sites in test support and removed three from
-#: `test_scrub.py`: `scrub_support.py` (3) and `test_scrub_reserved.py` (2) launch this repo's own
-#: CLI and git, which is the `_TEST` class `GRANDFATHERED` names for `scripts/` fixtures. Raised
-#: with that reason rather than converted, because each of the five hands back a
-#: `CompletedProcess` its test reads, so `proc.run`'s `Ran` is the scrub lane's refactor; the
-#: number comes back down when it lands.
-OUTSIDE_PINS: dict[str, int] = {"harness": 117, "backend": 14, "root": 0}
+#: `test_scrub.py`, which raised it to 117; this lane converts those five and the number comes back
+#: down to 112, where it is the true count. A raise and the lowering that earns it sit next to each
+#: other in history on purpose: the five were `_TEST` sites that handed back a `CompletedProcess`
+#: their tests read, and `proc.run`'s `Ran` was the refactor that made them convertible -- so the
+#: raise bought time and this pays it, rather than the pin becoming a place to put a spawn.
+OUTSIDE_PINS: dict[str, int] = {"harness": 112, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 
@@ -206,9 +206,9 @@ def test_no_directory_outside_scripts_gained_a_raw_runner() -> None:
     """The `harness/bin/` CLI the review predicted: nothing outside `scripts/` was fenced.
 
     The pin is one number per directory, so the first spawn in a new tool reds here even though no
-    entry names it. Today's numbers are the debt this lane only names: 117 under `harness/`, 14
+    entry names it. Today's numbers are the debt this lane only names: 112 under `harness/`, 14
     under `backend/`, none at the root. A conversion lowers the pin; raising it needs a reason, and
-    the annotation above `OUTSIDE_PINS` carries the one that raised it last.
+    the annotation above `OUTSIDE_PINS` names the raise and the lowering that paid it.
     """
     found = outside_counts()
     problems: list[str] = []

@@ -98,12 +98,20 @@ def cmd_scrub(a) -> int:
                     ):
                         continue
                     findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
-    if env.ROOT.resolve() == TREE and (
-        problem := reader_floor.blind(
-            "scrub sweep",
-            read,
-            FLOOR_FILES,
-            "a tracked path spelled so `is_file()` refuses it, or an empty index read",
+    # The floor belongs to THIS checkout, not to every tree that runs a copied `scrub.py`: the rig
+    # copies `harness/bin` into a scratch repo, where `env.ROOT == TREE` too. The project marker
+    # says which tree is the one the constant was measured on (measured 15 Dec: the fixture read 3
+    # files against a floor of 3110 and refused, so two test files were unpassable).
+    if (
+        env.ROOT.resolve() == TREE
+        and (TREE / "pyproject.toml").is_file()
+        and (
+            problem := reader_floor.blind(
+                "scrub sweep",
+                read,
+                FLOOR_FILES,
+                "a tracked path spelled so `is_file()` refuses it, or an empty index read",
+            )
         )
     ):
         print(problem, file=sys.stderr)

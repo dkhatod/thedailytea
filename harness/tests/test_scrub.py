@@ -8,7 +8,7 @@ lives in scrub_support; the reserved-domain rule is test_scrub_reserved.
 import subprocess
 from pathlib import Path
 
-from harness.tests.scrub_support import run
+from harness.tests.scrub_support import run  # pyrefly: ignore[missing-import]
 
 # `+` concatenation: implicit joins get re-merged by ruff format, re-creating
 # the self-flag. No piece may match scrub's own patterns.
@@ -31,7 +31,7 @@ BARE_POST_ROUTE = "/home" + "/post/p-12345"
 
 def test_clean_repo_passes(git_repo: Path) -> None:
     r = run(git_repo, "scrub")
-    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.code == 0, r.stdout + r.stderr
 
 
 def test_home_path_and_email_fail(git_repo: Path) -> None:
@@ -39,7 +39,7 @@ def test_home_path_and_email_fail(git_repo: Path) -> None:
     (git_repo / "notes" / "dirty.md").write_text(DIRTY_FILE)
     subprocess.run(["git", "add", "notes/dirty.md"], cwd=git_repo, check=True, capture_output=True)
     r = run(git_repo, "scrub")
-    assert r.returncode == 1
+    assert r.code == 1
     assert "home path" in r.stdout
     assert "email" in r.stdout
 
@@ -57,7 +57,7 @@ def test_a_binary_artifact_is_not_prose(git_repo: Path) -> None:
     shot.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00" + DIRTY_FILE.encode() + b"\x00")
     subprocess.run(["git", "add", "docs/shot.png"], cwd=git_repo, check=True, capture_output=True)
     r = run(git_repo, "scrub")
-    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.code == 0, r.stdout + r.stderr
 
 
 def test_substack_post_link_is_not_a_home_path(git_repo: Path) -> None:
@@ -72,11 +72,11 @@ def test_substack_post_link_is_not_a_home_path(git_repo: Path) -> None:
             capture_output=True,
         )
         r = run(git_repo, "scrub")
-        assert r.returncode == 0, r.stdout + r.stderr
+        assert r.code == 0, r.stdout + r.stderr
 
         note.write_text(f"Checkout: {REAL_HOME_PATH}\n")
         r = run(git_repo, "scrub")
-        assert r.returncode == 1
+        assert r.code == 1
         assert "home path" in r.stdout, r.stdout
     finally:
         subprocess.run(
@@ -100,7 +100,7 @@ def test_linux_home_path_fails(git_repo: Path) -> None:
             capture_output=True,
         )
         r = run(git_repo, "scrub")
-        assert r.returncode == 1
+        assert r.code == 1
         assert "home path" in r.stdout, r.stdout
     finally:
         subprocess.run(
@@ -124,7 +124,7 @@ def test_postman_home_path_fails(git_repo: Path) -> None:
             capture_output=True,
         )
         r = run(git_repo, "scrub")
-        assert r.returncode == 1
+        assert r.code == 1
         assert "home path" in r.stdout, r.stdout
     finally:
         subprocess.run(
@@ -149,7 +149,7 @@ def test_home_path_under_harness_tasks_fails(git_repo: Path) -> None:
             capture_output=True,
         )
         r = run(git_repo, "scrub")
-        assert r.returncode == 1
+        assert r.code == 1
         assert "home path" in r.stdout, r.stdout
     finally:
         subprocess.run(
@@ -173,7 +173,7 @@ def test_bare_post_route_passes(git_repo: Path) -> None:
             capture_output=True,
         )
         r = run(git_repo, "scrub")
-        assert r.returncode == 0, r.stdout + r.stderr
+        assert r.code == 0, r.stdout + r.stderr
     finally:
         subprocess.run(
             ["git", "rm", "-q", "-f", "docs/route.md"],
