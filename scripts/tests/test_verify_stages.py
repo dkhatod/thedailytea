@@ -107,9 +107,18 @@ def test_the_real_wiring_runs_a_shell_command_and_reports_its_code(capsys) -> No
 
 
 def _recipe(target: str) -> list[str]:
-    """The Makefile's recipe lines for one target, continuation-aware and tab-stripped."""
+    """The Makefile's recipe lines for one target, continuation-aware and tab-stripped.
+
+    A target-specific variable (`verify-fast: KIT_CAP := 6144`) matches `^target:` and carries no
+    recipe: the rule line is the one with no `=` on it, and the assignment above it is what made
+    this helper return `[]` and its gate red for a day.
+    """
     lines = (REPO / "Makefile").read_text().splitlines()
-    start = next(i for i, line in enumerate(lines) if re.match(rf"^{re.escape(target)}\s*:", line))
+    start = next(
+        i
+        for i, line in enumerate(lines)
+        if re.match(rf"^{re.escape(target)}\s*:", line) and "=" not in line
+    )
     body: list[str] = []
     for line in lines[start + 1 :]:
         if not line.startswith("\t"):
@@ -129,7 +138,13 @@ def test_the_gate_attributes_its_stages_and_keeps_the_lake_label() -> None:
     for stage in ("static=", "suite="):
         assert stage in recipe, f"`make verify-fast` no longer names its {stage} stage"
     assert "observe run verify-fast" in recipe, "the observer's label is what verdict reads"
-    assert not re.search(r"^verify-fast:[ \t]+\S", (REPO / "Makefile").read_text(), re.MULTILINE), (
+    # A target-specific assignment (`verify-fast: KIT_CAP := 6144`) is not a prerequisite: it is
+    # the cap this recipe alone raises, and reading it as one refuses the pin that makes it real.
+    assert not re.search(
+        r"^verify-fast:[ \t]+(?![A-Za-z_][\w-]*\s*[?:+]?=)\S",
+        (REPO / "Makefile").read_text(),
+        re.MULTILINE,
+    ), (
         "verify-fast has prerequisites again: make stops the recipe when one fails, so the suite "
         "is skipped exactly when a static stage is red"
     )

@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from scripts import run_drills
 from scripts.run_drills import (
     RESULTS,
     SHIM_DIR,
@@ -29,6 +30,19 @@ from scripts.run_drills import (
     run_check,
     stack_sample,
 )
+
+
+@pytest.fixture(autouse=True)
+def _logs_under_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`run_drills.LOGDIR` is `/tmp/drills/logs`, which only `make drills` creates.
+
+    Left alone, every `run_check` caller below passed on a machine that had run the drill and red
+    on every fresh one with `FileNotFoundError: /tmp/drills/logs/*.log` -- a test reading the
+    ambient machine, which LAW-QUEUE 56 names as a coin. The runner reads the module global at call
+    time, so pointing it at the test's own directory is the whole fix and the drill script keeps its
+    evidence path.
+    """
+    monkeypatch.setattr(run_drills, "LOGDIR", tmp_path)
 
 
 def _big_dump() -> str:
