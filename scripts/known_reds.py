@@ -76,7 +76,7 @@ def load(path: Path = LIST) -> dict[str, str]:
 
 
 def node_id(classname: str, name: str, root: Path = ROOT) -> str:
-    """`scripts/tests/test_x.py::test_y[param]` from a junit `classname`.
+    """`<module>::<test>[param]` -- the id pytest prints -- from a junit `classname`.
 
     junit carries the dotted classname, not the file, so the file is the longest prefix of it that
     resolves to a real module -- that is what keeps a method on a class inside a test file from
