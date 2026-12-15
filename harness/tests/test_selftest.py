@@ -23,7 +23,10 @@ red on the next run rather than on the owner's read.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -40,6 +43,9 @@ from harness.core.selftest import (  # pyrefly: ignore[missing-import]
 )
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "harness" / "bin"))
+
+from tdt_test_visibility import home  # noqa: E402
 
 
 def _run(code: int, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
@@ -144,7 +150,7 @@ import time
 
 def main() -> int:
     if "--bad" in sys.argv:
-        lake = os.environ.get("TDT_VISIBILITY_HOME", "?")
+        lake = os.environ.get("VISIBILITY_HOME", "?")
         print(f"probe: measured nothing - no input row in {lake}/receipts.jsonl", file=sys.stderr)
         return 2
     if "--dash" in sys.argv:
@@ -297,13 +303,93 @@ def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: 
     root = _sandbox(tmp_path, "probe.sh:")
     body = _body(root).replace(
         'valid = { args = [], expect = "row" }',
-        "valid = { args = [], setup = 'echo 2 > \"$TDT_VISIBILITY_HOME/receipts.jsonl\"', "
+        "valid = { args = [], setup = 'echo 2 > \"$VISIBILITY_HOME/receipts.jsonl\"', "
         'expect = "row" }',
     )
     manifest = load_manifest(_manifest(root, body))
     report = audit(manifest, root=root, allow_dirty=True)
     assert report.rows[0].answer is True, render(report)
     assert report.rows[0].refuse is True, render(report)
+
+
+# A row's lake is where the CONSUMER says, never where the exporter thinks it said.
+#
+# The knob has one reader -- `home.run_root()` -- and it used to know one spelling while this
+# module exported another, so `make selftest` printed "all green" and wrote every row's lake into
+# the SHARED runs dir (measured 14 Dec: six empty `/tmp/selftest-*/lake` dirs and one shared run,
+# `20261214T204413-5ef373c343`). No fixture here names the variable: the probe asks the owner.
+PROBE_FROM_THE_CONSUMER = '''#!/usr/bin/env python3
+"""An instrument that writes its run where the owner of the knob says, and nowhere else."""
+
+import sys
+
+sys.path.insert(0, {bin_dir!r})
+
+from tdt_test_visibility import home  # noqa: E402
+
+
+if "--bad" in sys.argv:
+    print(
+        f"probe: measured nothing - no input row in {{home.run_root()}}/receipts.jsonl",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+runs = home.run_root()
+(runs / {run!r}).mkdir(parents=True, exist_ok=True)
+print(f"wrote 1 run into {{runs}}")
+'''
+
+PROBE_RUN = "20261214T000000-probe"
+
+
+def _entries(path: Path) -> int:
+    return len(list(path.iterdir())) if path.is_dir() else 0
+
+
+def test_a_rows_lake_is_the_directory_the_consumer_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A green page is not the proof: the lake must land under TMPDIR and the shared dir not move.
+
+    The falsifier is the shared entry count. With the export named anything `home.run_root()` does
+    not read, the row still answers and still refuses -- both grades are computed from the process
+    exit code -- while its run lands in the shared lake. So this test counts directories in the
+    shared runs root before and after, and looks for the lake under the caller's clean TMPDIR.
+    """
+    scratch = tmp_path / "scratch-tmp"
+    scratch.mkdir()
+    # `tempfile` caches its base dir on the first call in a process; the clean TMPDIR must win.
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    monkeypatch.setenv("TMPDIR", str(scratch))
+    monkeypatch.delenv(home.HOME_ENV, raising=False)
+
+    shared_runs = home.run_root()
+    before = _entries(shared_runs)
+
+    root = _sandbox(tmp_path, "probe.sh:")
+    (root / "harness" / "probe" / "main.py").write_text(
+        PROBE_FROM_THE_CONSUMER.format(bin_dir=str(ROOT / "harness" / "bin"), run=PROBE_RUN),
+        encoding="utf-8",
+    )
+    try:
+        report = audit(load_manifest(_manifest(root, _body(root))), root=root, allow_dirty=True)
+        row = report.rows[0]
+        assert (row.answer, row.refuse) == (True, True), render(report)
+
+        lakes = sorted(scratch.glob("selftest-probe-answer-*"))
+        assert len(lakes) == 1, f"expected one lake under {scratch}, got {[p.name for p in lakes]}"
+        assert (lakes[0] / "lake" / PROBE_RUN).is_dir(), (
+            f"the row's run is not in its own lake: {sorted(p.name for p in lakes[0].rglob('*'))}"
+        )
+        assert _entries(shared_runs) == before, (
+            f"the row wrote into the shared runs root {shared_runs} "
+            f"({before} entries before, {_entries(shared_runs)} after)"
+        )
+    finally:
+        # The red run of this test dirties the owner's lake by exactly this one named directory;
+        # a regression must not leave anything behind it (the lake is not the test's to keep).
+        shutil.rmtree(shared_runs / PROBE_RUN, ignore_errors=True)
 
 
 def test_an_over_budget_entry_is_a_finding_not_a_skip(tmp_path: Path) -> None:
