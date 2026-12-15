@@ -20,7 +20,10 @@ name: verify
 on:
   pull_request:
   push:
-    branches: [main]
+    # A lane and a land branch get the real gate. Before this, the only CI signal on a
+    # lane push was a zero-job `nightly` run that GitHub could not plan — a red that no
+    # change could cause, which is the same defect as a green that no test measured.
+    branches: [main, "lane/**", "land/**"]
 
 # Re-runs supersede older ones on the same branch/PR.
 concurrency:
