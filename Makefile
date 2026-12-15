@@ -117,8 +117,8 @@ verify-docs:
 # (measured 15 Dec: a 2m33s "dry run" that started verify_stages.py and built real compose bundles).
 MK := $(MAKE)
 export REEL_TESTS := scripts/edition_reel/tests
-# The scripts' own tests: the nightly export, the morning line, the tally's instrument. They were
-# in no gate until gate NX1 (`make verify-fast` never named this directory), so a change to a
+# The scripts' own tests: the gates' instruments, the tier tally, the refetch policy. They were in
+# no gate until gate NX1 (`make verify-fast` never named this directory), so a change to a
 # script's boundary could land unmeasured. 52 tests in 6 s on 1 Dec 2026.
 export SCRIPTS_TESTS := scripts/tests
 

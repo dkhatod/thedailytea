@@ -862,7 +862,7 @@
   },
   "fact.absent": {
    "says": "{versions} stored version(s) of {source} predate the field {field} (before {version_predates}), so the paper states no {field} for them.",
-   "control": "The rows in facts/predates.json decide which fields a night re-fetches, and the export states what is still absent in export-status.json."
+   "control": "The rows in facts/predates.json decide which fields a night re-fetches, so a field that stays absent is one the source never answered for."
   },
   "art": {
    "says": "Its picture is cut from its ground at {px} px, so the page can print the figure.",
