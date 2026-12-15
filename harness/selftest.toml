@@ -69,6 +69,15 @@ valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "impact"
+entry = "scripts/impact.py"
+command = "make impact"
+timeout = 20
+invoker = "the lane asking the inverse question before it deletes something: `make impact FILE=<path>` prints fan-in, fan-out and the tests an import closure reaches. `scripts/test_value.py` and the impact review cite it; no recipe ran it until `lane/impact-identity` added the target"
+valid = { args = ["FILE=harness/bin/tdt_test_visibility/impact_numbers.py"], expect = "text" }
+invalid = { args = ["FILE=backend/app/curated"], expect = "refuses" }
+
+[[instrument]]
 name = "explain"
 entry = "scripts/explain.py"
 command = "make explain"
