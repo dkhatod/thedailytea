@@ -20,6 +20,8 @@ if str(SCRIPTS) not in sys.path:
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 
+REGISTRY = tip_audit.ROOT / "harness" / "knob_proofs.toml"
+
 
 def _row(target: str = "guarded.py", find: str = "KEEP = 'k'") -> sabotage.Entry:
     """One catalogue row, built as a value: the audit reads `Entry` objects and nothing else."""
@@ -65,36 +67,110 @@ def test_the_same_row_is_green_while_the_anchor_is_there(tmp_path, monkeypatch) 
     assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
 
 
-def test_an_instrument_with_a_number_and_no_proof_is_red(tmp_path, monkeypatch) -> None:
-    """The review's `selftest/scenarios` finding: a `row` instrument landed after the registry.
-
-    The denominator is the catalogue's own claim (`expect = "row"`), never the registry's row count,
-    so this cannot be made green by deleting a registry row -- only by writing the proof.
+def test_a_manifest_row_that_stops_declaring_a_row_reds_by_name(tmp_path) -> None:
+    """The witness is read, not assumed: a `row` instrument downgraded to `text` is a number
+    nobody measures any more, and the red says so instead of quoting the table that asked for it.
     """
-    manifesto = tmp_path / "selftest.toml"
-    manifesto.write_text(
-        '[[instrument]]\nname = "a-page"\nentry = "scripts/a.py"\ncommand = "make a"\n'
-        'valid = { args = [], expect = "row" }\n',
-        encoding="utf-8",
+    root = _root(tmp_path)
+    manifest = root / "harness" / "selftest.toml"
+    text = manifest.read_text(encoding="utf-8")
+    at = text.index('name = "scenarios"')
+    end = text.index("[[instrument]]", at)
+    block = text[at:end].replace('expect = "row"', 'expect = "text"')
+    manifest.write_text(text[:at] + block + text[end:], encoding="utf-8")
+    audit = tip_audit.Audit()
+    tip_audit.census(audit, root)
+    assert [one.subject for one in audit.failures] == ["scenarios"], [
+        one.why for one in audit.failures
+    ]
+    assert "no longer declares `scenarios`" in audit.failures[0].why
+
+
+def test_a_number_whose_witness_is_gone_reds_by_name(tmp_path) -> None:
+    """The other direction: a module whose printed lines were refactored away is a number with
+    no owner, and the census names it rather than inheriting its existence from a table.
+    """
+    root = _root(tmp_path)
+    (root / "scripts" / "impact.py").write_text(
+        "# the printed lines moved away\n", encoding="utf-8"
     )
-    monkeypatch.setattr(tip_audit.knob_proofs, "derived_numbers", lambda path=None: _derived())
+    audit = tip_audit.Audit()
+    tip_audit.census(audit, root)
+    assert {one.subject for one in audit.failures} == {"impact-fan-in", "impact-selected-tests"}, [
+        one.why for one in audit.failures
+    ]
+    assert "impact.py no longer holds" in audit.failures[0].why
+
+
+def test_a_registry_row_with_no_witness_reds_by_name(tmp_path) -> None:
+    """The inverse: a row nothing outside the registry would miss is a number this check cannot
+    defend, so it reds and asks for the artefact -- never an `ok` from a self-derived set.
+    """
+    extra = (
+        '[[instrument]]\nname = "a-number-nobody-reads"\nentry = "scripts/a.py"\n'
+        'command = "make a"\nnumber = "a"\nproves = "nothing a reader could act on"\n'
+        'proof = "a_phantom_row_moves_the_card"\n'
+    )
+    root = _root(tmp_path, registry=REGISTRY.read_text(encoding="utf-8") + extra)
+    audit = tip_audit.Audit()
+    tip_audit.census(audit, root)
+    assert [one.subject for one in audit.failures] == ["a-number-nobody-reads"], [
+        one.why for one in audit.failures
+    ]
+    assert "no witness outside" in audit.failures[0].why
+
+
+@pytest.mark.parametrize("name", [row.name for row in tip_audit.knob_proofs.load_registry()])
+def test_deleting_any_registry_row_reds_by_name(name: str, tmp_path) -> None:
+    """The finding: a deleted row left every wall green, so seven of thirteen numbers could
+    vanish. Each is deleted here in a temp copy of the registry -- the shipped tree is never
+    touched -- and the census must name *that* row and nothing else. Before the witness table
+    this stayed green for `spawn-pins`, `card`, `check-sizes`, `selftest-count`,
+    `doc-citation-census`, `impact-fan-in` and `impact-selected-tests`.
+    """
+    root = _root(tmp_path, drop=name)
+    assert _row_count(root) == _row_count(tip_audit.ROOT) - 1
+    audit = tip_audit.Audit()
+    tip_audit.census(audit, root)
+    assert [one.subject for one in audit.failures] == [name], [one.why for one in audit.failures]
+    assert "registers no row for it" in audit.failures[0].why
+
+
+def test_the_shipped_tree_has_a_witness_for_every_registered_number() -> None:
+    """The neighbour of the thirteen reds, on the real tree: the same census is green, and the
+    witnesses it checked are exactly the registered numbers -- the pair is what makes a deletion
+    loud, and an unregistered number loud too.
+    """
     audit = tip_audit.Audit()
     tip_audit.census(audit)
-    assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
-    assert "make a" in audit.findings[0].why
+    assert not audit.failures, [one.why for one in audit.failures]
+    registered = [row.name for row in tip_audit.knob_proofs.load_registry()]
+    assert {one.subject for one in audit.findings} == set(registered)
+    assert len(registered) == len(tip_audit.WITNESSES)
 
 
-def _derived():
-    return (
-        tip_audit.knob_proofs.Row(
-            name="selftest/a-page",
-            entry="scripts/a.py",
-            command="make a",
-            number="a row of numbers",
-            proves="nothing yet",
-            unproved="derived from harness/selftest.toml, which declares this instrument a row",
-        ),
-    )
+def _row_count(root: Path) -> int:
+    return len(tip_audit.knob_proofs.load_registry(root / "harness" / "knob_proofs.toml"))
+
+
+def _root(tmp_path: Path, *, drop: str = "", registry: str = "") -> Path:
+    """A temp tree holding the shipped witnesses, and the registry minus one row when asked.
+    Only the artefacts the census reads are copied: this is a copy of the tree's claims, not a
+    fixture that answers for them.
+    """
+    for where in sorted({one[2] for one in tip_audit.WITNESSES}):
+        target = tmp_path / where
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((tip_audit.ROOT / where).read_bytes())
+    text = registry or REGISTRY.read_text(encoding="utf-8")
+    if drop:
+        blocks = text.split("[[instrument]]")
+        keep = [one for one in blocks[1:] if f'name = "{drop}"' not in one]
+        assert len(keep) == len(blocks) - 2, f"{drop} is not a row of the registry"
+        text = blocks[0] + "".join("[[instrument]]" + one for one in keep)
+    (tmp_path / "harness").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "harness" / "knob_proofs.toml").write_text(text, encoding="utf-8")
+    return tmp_path
 
 
 def test_one_number_read_by_three_walls_reds_when_the_owner_disagrees(tmp_path) -> None:
