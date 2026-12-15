@@ -1678,7 +1678,7 @@ export interface components {
             [key: string]: unknown;
         };
         /** @enum {string} */
-        BlockKind: "paragraph" | "heading" | "quote" | "list" | "image" | "code" | "divider";
+        BlockKind: "paragraph" | "heading" | "quote" | "list" | "image" | "code" | "divider" | "table";
         /**
          * BlockRef
          * @description A block group kept visible in the plan, so the checker can name it (§2.2).
@@ -1733,6 +1733,16 @@ export interface components {
              * @description Marks collapsed into one.
              */
             divider_copies?: number | null;
+            /**
+             * Header
+             * @description A table block's header cells.
+             */
+            header?: string[];
+            /**
+             * Rows
+             * @description A table block's rows.
+             */
+            rows?: components["schemas"]["TableRow"][];
         };
         /**
          * BodyCut
@@ -3937,7 +3947,7 @@ export interface components {
             contrast_dark?: number | null;
         };
         /** @enum {string} */
-        PictureRefusal: "no_picture" | "no_address" | "missing_file" | "author_image" | "source_chrome" | "beacon" | "void" | "unmeasured_past_ceiling";
+        PictureRefusal: "no_picture" | "no_address" | "missing_file" | "author_image" | "source_chrome" | "promotional_mark" | "beacon" | "void" | "unmeasured_past_ceiling";
         /**
          * PictureScale
          * @description One placed picture's scale, written on the plan next to its box.
@@ -4115,7 +4125,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "masthead" | "title" | "credit" | "deck" | "heading" | "body" | "label" | "note" | "folio" | "picture" | "rule" | "marks" | "row" | "numeral" | "ground";
+            role: "masthead" | "title" | "credit" | "deck" | "heading" | "body" | "label" | "note" | "folio" | "picture" | "rule" | "marks" | "row" | "numeral" | "ground" | "table";
             /** @description The body block a text prints, when the plan knows it: a `code` sample is read as code, not as prose that leaked raw markup (the critic's junk rule). */
             kind?: components["schemas"]["BlockKind"] | null;
             /**
@@ -5133,6 +5143,22 @@ export interface components {
         StyleParams: {
             /** Style */
             style: string;
+        };
+        /**
+         * TableRow
+         * @description One grid row of a table block: its cells, and whether it is a band.
+         *
+         *     A band row carries one cell, drawn full-width; every other row carries
+         *     the table's width in cells (ragged rows padded with "" at parse).
+         */
+        TableRow: {
+            /** Cells */
+            cells: string[];
+            /**
+             * Band
+             * @default false
+             */
+            band: boolean;
         };
         /**
          * TagChangeOut

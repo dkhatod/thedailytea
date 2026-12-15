@@ -23,15 +23,29 @@ ROOT = Path(__file__).resolve().parents[2]
 DEAD_URL = "postgresql://user:pass@localhost:1/nodb"
 
 
-def main() -> None:
+def build_spec() -> dict:
+    """The spec the committed `openapi.json` must equal.
+
+    One owner: `main()` writes this, and `tests/test_openapi_artefact_is_fresh.py`
+    compares the committed file against it, so the local gate cannot drift from
+    the exporter it is checking.
+    """
     # Untyped dict, the same shape `tests/test_main.py` uses: pyrefly checks
     # the field values in the Settings validators, not here.
     base: dict = {"database_url": DEAD_URL, "secrets_key": "k" * 32}
     settings = Settings(**base)
     app = create_app(settings)
-    spec = app.openapi()
+    return app.openapi()
+
+
+def render(spec: dict) -> str:
+    """The committed bytes: one serialisation, shared with the freshness test."""
+    return json.dumps(spec, indent=2) + "\n"
+
+
+def main() -> None:
     out = ROOT / "openapi.json"
-    out.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    out.write_text(render(build_spec()), encoding="utf-8")
 
 
 if __name__ == "__main__":
