@@ -119,6 +119,10 @@ def test_a_claim_records_the_lane_the_paths_and_the_session(
         "sha",
         "cwd",
         "blobs",
+        # The verbs this claim routed the lane to, stored at the moment of the claim: the
+        # routing is the trial's intervention, and a record that forgot it left "did the lane
+        # use what it was handed" as an attestation (test_lanes_claim_verbs.py scores it).
+        "routed",
     }
     assert record["lane"] == "lane-a"
     assert record["paths"] == [X, Y]

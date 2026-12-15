@@ -276,6 +276,12 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         # lanes ~25 minutes each while the ledger said `free`. Additive: a claim file without
         # this key still reads, as `content unrecorded`.
         "blobs": content_record(paths, (held or {}).get("blobs")),
+        # The verbs this claim routed the lane to (`make explain`, …), bare and in priority order.
+        # Stored, not recomputed: the routing is the trial's intervention, and a reader who
+        # recomputes it gets today's table rather than the one this lane was handed. A widened
+        # claim recomputes it for the widened set, because the promise is about the files it
+        # holds now. Additive: a record without it reads `unknown`, never `no match`.
+        "routed": routed_verbs(paths),
     }
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{lane}.json"
@@ -388,6 +394,80 @@ def shared_dirs() -> list[str]:
     return lines
 
 
+def routed_verbs(paths: list[str]) -> list[str]:
+    """The verbs this claim routes the lane to, as the record stores them; `[]` if unmeasurable.
+
+    A claim is a promise already kept once its row is written, so a broken index costs an empty
+    set and a `NOT MEASURED` line from `discovery` -- never a failed claim. Stored here rather
+    than recomputed by a reader: the routing happened at this moment, against the Makefile this
+    checkout declared then, and a later reader would score the lane against a table it never saw.
+    """
+    try:
+        import claim_kit  # pyrefly: ignore[missing-import] - same directory, on sys.path
+    except Exception:  # the module itself is gone: no route to record
+        return []
+    try:
+        return claim_kit.routed(paths, root=ledger.ROOT)
+    except Exception:  # an index that cannot answer is an absence, not a failed claim
+        return []
+
+
+def first_command(lane: str) -> str | None:
+    """The first command a lane's own `## LOG` records, or None when it recorded none.
+
+    `docs/harness/WORKLOG.md` says the block is where a lane records its moves, and `make
+    lane-start` opens it before the first probe -- so this is the lane's own account of what it
+    ran, not an inference from the branch or from a receipt. A block with only its opening row
+    records no command (its `why` is `lane start`), which is why the answer is None and not "".
+    """
+    path = ledger.ROOT / "evidence" / "worklogs" / "lanes" / f"{lane}.md"
+    try:
+        from harness.devx.worklog_log import log_body, log_rows
+    except Exception:  # the rule module moved: the answer is unknown, never a guess
+        return None
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:  # no log in this checkout: unknown, and it is not the lane's fault
+        return None
+    located = log_body(text)
+    if located is None:
+        return None
+    for row in log_rows(located[0]):
+        command = row.get("cmd")
+        if isinstance(command, str) and command.strip():
+            return command.strip()
+    return None
+
+
+#: `make <target>` at the head of a command, the same shape `worklog_lint` reads as a verb.
+_MAKE_TARGET = re.compile(r"^make\s+([a-z][a-z0-9_-]*)")
+
+
+def scoreboard(claim_: Claim) -> str:
+    """`routed: make quick · first repo-fact command: pytest · match: no` -- one line per lane.
+
+    The trial's whole intervention was the routing, and nothing stored it, so this is the row that
+    makes it measurable: what the claim offered, what the lane's own log says it ran first, and
+    whether the two are the same verb.
+
+    **`unknown` is a value, not a zero.** A claim written before the record carried `routed`, a
+    lane that recorded no command in its `## LOG`, and a routing that fits no class all print
+    `unknown`: absence is UNKNOWN (§81/§194), and a match rate computed from silence is the one
+    number this instrument must never quote.
+    """
+    routed = claim_.get("routed")
+    named = [verb for verb in routed if isinstance(verb, str)] if isinstance(routed, list) else []
+    command = first_command(str(claim_.get("lane") or ""))
+    match = "unknown"
+    if command is not None and named:
+        head = _MAKE_TARGET.match(command)
+        match = "yes" if head and f"make {head.group(1)}" in named else "no"
+    return (
+        f"  routed: {' · '.join(named) or 'unknown'} · "
+        f"first repo-fact command: {command or 'unknown'} · match: {match}"
+    )
+
+
 def listing(ttl: float) -> int:
     _, files = ledger.ledger_files()
     claims, broken = ledger.read_claims(files)
@@ -421,6 +501,10 @@ def listing(ttl: float) -> int:
                     print(f"  {path}: {moved}")
         else:
             print("  content unrecorded (this claim was made before claims recorded content)")
+        # The scoreboard row: what this lane was routed to, what it says it ran first, and whether
+        # they agree. A claim without it is not a failure of the lane -- it is a claim made
+        # before the record carried `routed`, and `unknown` says exactly that.
+        print(scoreboard(claim_))
     live = len(claims) - stale_count
     footer = f"{live} live claim(s)" + (f", {stale_count} stale" if stale_count else "")
     print(footer + (" - prune with: make lanes ARGS=--prune" if stale_count else ""))

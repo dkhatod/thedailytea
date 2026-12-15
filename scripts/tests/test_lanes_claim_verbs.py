@@ -20,6 +20,7 @@ Every claim here is one of three kinds:
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
-from lanes_harness import repo, run  # noqa: E402  # pyrefly: ignore[missing-import]
+from lanes_harness import ledger_dir, repo, run, write_claim  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The five targets this base declares and the hints may print. `fact` is deliberately absent:
 #: it is on an unlanded branch, so its line must be dropped here and appear the day it lands.
@@ -330,3 +331,123 @@ def test_a_written_claim_survives_a_hints_failure(
     assert (
         "next    NOT MEASURED (claim_kit.next_hints could not run: RuntimeError: no table)" in out
     )
+
+
+# --- the routed set is stored, then checked against what the lane actually ran ---------------
+
+#: A lane's own `## LOG` block: the opening row `make lane-start` writes, then one command it ran.
+#: `docs/harness/WORKLOG.md` says the block is where a lane records its moves, so it is the only
+#: evidence a routed verb was used -- the branch, the receipts and the claim all say what was
+#: offered, never what the lane typed.
+LOG_PYTEST = (
+    "# fit — work log\n\n## LOG\n\n```jsonl\n"
+    '{"t": "2026-12-14T22:40:00-05:00", "stamp": "observed", "why": "lane start"}\n'
+    '{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", '
+    '"cmd": "pytest scripts/tests -q", "exit": 0}\n'
+    "```\n"
+)
+
+
+def logged(root: Path, lane: str, text: str) -> None:
+    """The lane's tracked work log, where the scoreboard reads the first command."""
+    lanes = root / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True, exist_ok=True)
+    (lanes / f"{lane}.md").write_text(text, encoding="utf-8")
+
+
+def test_a_claim_records_the_verbs_it_routed_the_lane_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The routing is the trial's whole intervention and nothing stored it: an unmeasured effect.
+
+    `make lanes CLAIM=` prints up to three verbs and then the claim row forgot them, so no later
+    reader -- not the scoreboard, not the trial -- could say whether the lane used what it was
+    routed to. The record is the one owner: it is written once, in the ledger, per lane.
+    """
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(TODAY, encoding="utf-8")
+
+    code, out, _ = run(capsys, "--claim", "scripts/x.py", "--lane", "fit")
+
+    assert code == 0, out
+    record = json.loads((ledger_dir(root) / "fit.json").read_text(encoding="utf-8"))
+    assert record["routed"] == ["make explain", "make fact"], record
+
+
+def test_a_widened_claim_records_the_route_for_everything_it_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A second claim widens the promise, so the stored route must cover the widened set."""
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(TODAY, encoding="utf-8")
+    (root / "docs").mkdir()
+    (root / "docs" / "one.md").write_text("", encoding="utf-8")
+
+    run(capsys, "--claim", "scripts/x.py", "--lane", "fit")
+    run(capsys, "--claim", "docs/one.md", "--lane", "fit")
+
+    record = json.loads((ledger_dir(root) / "fit.json").read_text(encoding="utf-8"))
+    assert record["routed"][:2] == ["make explain", "make fact"], record
+    assert "make find" in record["routed"], record
+
+
+def test_the_listing_scores_the_route_against_the_lanes_own_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`routed: make quick · first repo-fact command: pytest · match: no` -- the missing row.
+
+    Without it the owner's question ("did the lane use the toolbelt when it needed to?") has an
+    answer only as an attestation. The command comes from the lane's `## LOG`, so it is what the
+    lane wrote down it ran, not what the branch or the receipts would predict.
+    """
+    root = repo(tmp_path, monkeypatch)
+    path = write_claim(root, "fit", ("scripts/x.py",))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["routed"] = ["make quick"]
+    path.write_text(json.dumps(record), encoding="utf-8")
+    logged(root, "fit", LOG_PYTEST)
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert "routed: make quick · first repo-fact command: pytest scripts/tests -q · match: no" in out
+
+
+def test_a_lane_that_ran_what_it_was_routed_to_says_yes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The other arm: the same block, a command that is the routed verb -- so the row can differ."""
+    root = repo(tmp_path, monkeypatch)
+    path = write_claim(root, "fit", ("scripts/x.py",))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["routed"] = ["make quick"]
+    path.write_text(json.dumps(record), encoding="utf-8")
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make quick ARGS=--base x"))
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert "first repo-fact command: make quick ARGS=--base x · match: yes" in out, out
+
+
+def test_a_lane_with_no_log_row_is_unknown_never_a_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Absence is UNKNOWN (§81/§194): a log that records no command cannot count as `no match`.
+
+    A rate computed from silence is the one number the trial must never quote, so the row has a
+    third value and the claim that predates routing has the same honest answer.
+    """
+    root = repo(tmp_path, monkeypatch)
+    write_claim(root, "silent", ("scripts/x.py",))  # a record from before `routed` was written
+    write_claim(root, "quiet", ("scripts/x.py",))
+    record = json.loads((ledger_dir(root) / "quiet.json").read_text(encoding="utf-8"))
+    record["routed"] = ["make quick"]
+    (ledger_dir(root) / "quiet.json").write_text(json.dumps(record), encoding="utf-8")
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    rows = [line.strip() for line in out.splitlines() if line.startswith("  routed:")]
+    assert "routed: unknown · first repo-fact command: unknown · match: unknown" in rows, out
+    assert "routed: make quick · first repo-fact command: unknown · match: unknown" in rows, out
