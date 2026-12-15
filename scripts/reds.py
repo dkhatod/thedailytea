@@ -79,8 +79,10 @@ from typing import Any
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(SCRIPTS))
 
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+from reds_report import Red, bare, discover  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The one record. Tracked, so an acceptance has history and a reviewer can see who promised what.
 LEDGER = ROOT / "evidence" / "reds.jsonl"
@@ -120,17 +122,6 @@ CITATION_FORMS = (
     "(evidence/reviews/<file>.md §<n>), or the gate (make <target>) or script "
     "(scripts/<name>.py) that reports it"
 )
-
-
-@dataclass(frozen=True, order=True)
-class Red:
-    """One failing test, by the suite it ran in and its function name (params stripped)."""
-
-    suite: str
-    test: str
-
-    def __str__(self) -> str:
-        return f"{self.suite}::{self.test}"
 
 
 #: The summary's id column, in characters: the widest id in the run wins, so no two columns
@@ -260,47 +251,6 @@ def read(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _bare(name: str) -> str:
-    """`test_x[arm-1]` -> `test_x`: a cause belongs to the test, not to one parametrised arm."""
-    return name.split("[", 1)[0]
-
-
-def _red_of(case: ET.Element) -> Red:
-    """The red one testcase names, from whichever of the three shapes pytest wrote.
-
-    1. `file="scripts/tests/test_x.py"` -- a test that ran; the suite is the file's directory.
-    2. `classname="scripts.tests.test_x"` -- the same, from the dotted name (pytest here writes
-       `classname` and `name` and **no** `file` attribute at all: measured on this repo's report).
-    3. `classname="" name="harness.tests.test_capacity"` -- a module that could not even be
-       imported (`--continue-on-collection-errors`), named by *file*: a whole tree's red, and the
-       one shape a ledger must not have a hole where the worst red is.
-    """
-    name = case.get("name") or "unknown"
-    classname = case.get("classname") or ""
-    file = case.get("file") or ""
-    if classname and "." in classname:
-        return Red(suite=classname.rsplit(".", 1)[0].replace(".", "/"), test=_bare(name))
-    if not classname and "." in name:
-        suite, module = name.rsplit(".", 1)
-        return Red(suite=suite.replace(".", "/"), test=f"{module}.py")
-    if "/" in file:
-        return Red(suite=str(Path(file).parent.as_posix()), test=_bare(name))
-    return Red(suite=file or classname or "unknown", test=_bare(name))
-
-
-def discover(report: Path) -> set[Red]:
-    """The reds in one pytest JUnit report: a `failure`, an `error` or a collection error."""
-    # The report is pytest's own output from this tree, never a file from elsewhere: S314's
-    # vulnerable-parser warning is about untrusted XML, and this reader is handed our own run.
-    tree = ET.parse(report).getroot()  # noqa: S314 - our own run's report, not untrusted input
-    found: set[Red] = set()
-    for case in tree.iter("testcase"):
-        if not any(case.find(tag) is not None for tag in ("failure", "error")):
-            continue
-        found.add(_red_of(case))
-    return found
-
-
 def _date(value: object) -> dt.date | None:
     try:
         return dt.date.fromisoformat(str(value))
@@ -379,7 +329,7 @@ def evaluate(
     today = today or dt.date.today()
     month = (today.year, today.month)
     verdict = Verdict(code=0, today=today)
-    tracked = {_bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()}
+    tracked = {bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()}
 
     # One rule, two readers: the same `faults` the ledger test calls. A fault about a row is
     # refused (or, when the acceptance has lapsed, counted as the open red it is) and the row is
@@ -407,7 +357,7 @@ def evaluate(
 
     verdict.untracked = sorted(red for red in live if red.test not in tracked)
     fixed = {
-        _bare(str(row["test"])): row
+        bare(str(row["test"])): row
         for row in rows
         if row.get("state") == "fixed" and str(row.get("test") or "").strip()
     }
