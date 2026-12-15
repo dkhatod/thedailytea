@@ -91,7 +91,10 @@ def main(
         return static_code
 
     found = select(ROOT, args.base)
-    if not found.fallback and not found.changed:
+    # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
+    # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
+    # printed a green -- the one shape of this gate that reports a pass it did not earn.
+    if not found.fallback and not found.changed and not found.removed:
         # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
         # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target
         # exists to name. Said out loud, so the emptiness is a measurement and not an accident.
@@ -120,13 +123,18 @@ def main(
     missed = found.universe - len(found.tests)
     print(
         f"verify-changed: selected {len(found.tests)} of {found.universe} test file(s);"
-        f" {missed} not selected, none of them reached by an import from the change"
+        f" {missed} not selected, none of them reached from the change by"
+        f" {found.rule or 'imports'}"
     )
     code, tests_seconds = _run(["tests", found.files_arg()], run)
+    # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
+    # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
         f"verify-changed: {'green' if code == 0 else f'red ({code})'}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"
         f" = {time.monotonic() - started:.1f} s"
+        f" · selected by {found.rule or 'imports'}"
+        f" · {found.cap_cost()}"
         f" · selection {found.command()}"
     )
     return code

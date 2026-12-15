@@ -23,15 +23,25 @@ grown again, and prints no verdict. Nothing here runs a test.
 
 The sentence worth the script: when nothing static imports the module, a
 change there cannot reach a consumer -- and the same reading is what makes a
-deletion safe. Three exceptions are printed instead of that sentence: a
-``conftest.py`` (pytest loads it for every test under it, and no import
-statement does), a file whose only importers are ``if TYPE_CHECKING:``
-imports (a real edge at import time, no runtime consumer), and a file a
-declared load site opens by path (``selector_closure.LOAD_SITES`` -- the
-plugin host executes a package no import statement names). The last one is
-**declared, not inferred**: the graph answers static imports only, so an
-import-shaped edge would be a guess, while a row naming the loader file, the
-glob it opens and the line that does it can be checked in one look.
+deletion safe. Four cases print instead of that sentence: a ``conftest.py``
+(pytest loads it for every test under it, and no import statement does), a
+module a test loads from its own directory (``sys.path.insert(0, str(HERE));
+from helper import x``: python puts a script's directory first on
+``sys.path``, so the sibling **is** the module the import names), a file whose
+only importers are ``if TYPE_CHECKING:`` imports (a real edge at import time,
+no runtime consumer), and a file a declared load site opens by path
+(``selector_closure.LOAD_SITES`` -- the plugin host executes a package no
+import statement names). The last one is **declared, not inferred**: the graph
+answers static imports only, so an import-shaped edge would be a guess, while
+a row naming the loader file, the glob it opens and the line that does it can
+be checked in one look.
+
+The branch shape is a ladder and every rung names itself in ``Selection.rule``:
+imports, then pytest (a conftest, a changed test file, a test-directory
+helper), then a deletion's importers. The receipt carries the depth cap's cost
+too -- a bound printed beside a selection is a measurement, one hidden behind
+it is a proof nobody made -- and a tree that declares no layout says so
+instead of blaming the changed file.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
@@ -119,6 +129,17 @@ def report(root: Path, rel: str) -> int:
             f"→ loaded implicitly by pytest for every test under {Path(rel).parent}:"
             " pytest imports it itself, so a fan-in cannot exist."
         )
+    elif not fan_in and Path(rel).parent.as_posix() in _test_directories(
+        [path for path in graph.files() if selector._is_test_file(path)]
+    ):
+        # The branch-shaped answer selects the directory's tests for exactly this file
+        # (`select`, the pytest rung), so the single-file answer says the same thing: a file a
+        # test loads by where it sits has consumers, and the sentence is not printed about it.
+        print(
+            f"→ no import statement names this, and it sits in a test directory"
+            f" ({Path(rel).parent.as_posix()}): pytest loads the tests there, so a change here"
+            " reaches them — run the tests under it."
+        )
     elif not fan_in:
         print("→ nothing imports this; a change here cannot reach a consumer.")
     elif len(typing_only) == len(fan_in):
@@ -200,6 +221,25 @@ class Selection:
     #: Why the selector cannot be trusted with this change, in the words the gate prints. Empty
     #: means every changed file is attributed and the selection is the answer.
     fallback: str = ""
+    #: How the selection was attributed -- "imports", "pytest (conftest ...)", "deletion (...)".
+    #: Printed beside the command, because a reader has to know which rule chose the tests.
+    rule: str = ""
+    #: Python files this tree deleted against the base: a removal is part of the change even
+    #: though `changed()` cannot see it, so the verdict line names them.
+    removed: tuple[str, ...] = ()
+
+    def cap_cost(self) -> str:
+        """The depth cap's cost in the words the verdict line prints, including a zero.
+
+        A bound that is not printed reads as a proof: `tests 12 selected of 753` with 40 files
+        dropped at the cap is a smaller claim than it looks, and the reader must be able to see it.
+        """
+        if not self.cap_hit:
+            return f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped 0 file(s)"
+        return (
+            f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped {len(self.cap_hit)} file(s),"
+            " listed below and not selected"
+        )
 
     def files_arg(self) -> str:
         """`make`'s `FILES=` argument as an argv word: `verify-changed` hands it to make directly.
@@ -243,18 +283,57 @@ def _deletions(root: Path, base: str) -> list[str]:
     return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
 
 
+def _tests_under(tests: list[str], directory: str) -> tuple[str, ...]:
+    """Every test file under ``directory``: pytest's own rule for a conftest or a helper there."""
+    prefix = "" if directory in ("", ".") else f"{directory}/"
+    return tuple(path for path in tests if path.startswith(prefix))
+
+
+def _test_directories(tests: list[str]) -> set[str]:
+    """Directories that hold at least one test file, as repo-relative paths."""
+    return {Path(path).parent.as_posix() for path in tests}
+
+
 def select(root: Path, base: str) -> Selection:
     """The tests that reach this tree's change against `base`, or why they cannot be trusted.
 
-    The fallback is the point, not a safety net: a scoped gate that silently runs fewer tests than
-    the risk is worse than the slow one, so every case the graph cannot attribute names itself and
-    hands the whole suite back.
+    Attribution is a ladder, and every rung names itself in `rule`:
+
+    1. **imports** -- the reverse closure of the changed files, depth-capped (the graph's own
+       answer, and the only rung that existed before 15 Dec);
+    2. **pytest** -- the change is loaded by pytest rather than imported: a `conftest.py` covers
+       every test under it, a changed test file is its own selection, and a helper no test imports
+       covers the tests in its directory (a precise superset, said out loud);
+    3. **deletion** -- a removed file's importers are named by the statements still in the tree,
+       and the tests that reach them are the selection.
+
+    `fallback` is the point, not a safety net: a scoped gate that silently runs fewer tests than
+    the risk is worse than the slow one, so a change the ladder cannot place names itself and hands
+    the whole suite back. An *empty graph* is one of those cases and is never reported as "nothing
+    imports this": 20 of the 30 commits this lane measured sit in trees that predate the
+    `[visibility]` declaration, where the graph holds no file at all.
     """
     touched = changed(root, base)
+    # A deletion is read *before* `not touched`: the ACMR diff above cannot see a removal, so a
+    # branch that only deletes arrives here with an empty change set and would otherwise read as
+    # "no python changed" -- the one answer a removal makes false.
+    removed = _deletions(root, base)
     graph = selector_closure.ModuleGraph(root)
-    closure = graph.reverse_closure(touched)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
-    tests = tuple(path for path in candidates if closure.reach(path) is not None)
+    # The importers of a deleted path are the files the removal breaks, and the graph can name
+    # them from the statements still in the tree (`ModuleGraph.importers_naming`).
+    naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))
+    closure = graph.reverse_closure(tuple(touched) + naming)
+    reached = {path for path in candidates if closure.reach(path) is not None}
+    # A changed test file is loaded by pytest itself, one file for one file: it is its own answer
+    # and the reverse closure can never see it (nothing has to import a leaf).
+    runnable = tuple(sorted(set(touched) & set(candidates)))
+    universe = set(candidates)
+    # A *seed* is never "reached" by the closure -- `reach` asks a file what its imports reach, and
+    # an importer of a deleted path is the end of that walk -- so a seed that is itself a test is
+    # its own selection. That is the deletion that breaks a test module: run that module.
+    seeded = {path for path in naming if path in universe}
+    tests = tuple(sorted(reached | seeded | set(runnable)))
     selection = Selection(
         base=base,
         changed=tuple(touched),
@@ -262,20 +341,31 @@ def select(root: Path, base: str) -> Selection:
         universe=len(candidates),
         importers=len(closure.by_file),
         cap_hit=tuple(closure.cap_hit),
+        removed=tuple(removed),
     )
-    # A deletion is checked *before* `not touched`: the ACMR diff above cannot see a removal, so a
-    # branch that only deletes arrives here with an empty change set and would otherwise read as
-    # "no python changed" -- the one answer a removal makes false.
-    removed = _deletions(root, base)
-    if removed:
-        return replace(selection, fallback=f"deletion: {', '.join(removed[:MAX_LIST])} is gone")
-    if not touched:
+    if not touched and not removed:
         return selection  # nothing to attribute: the static gate is the whole answer
-    conftest = [path for path in touched if Path(path).name == _CONFTEST]
-    if conftest:
+    if not graph.layout.path_roots:
+        # A checkout that declares no `[visibility] path_roots` resolves no import name at all, so
+        # every file looks unimported. That is a fact about the *tree*: 20 of the 30 commits this
+        # lane measured sit in trees that predate the declaration, and the sentence used to blame
+        # the changed file for it.
         return replace(
             selection,
-            fallback=f"conftest: {', '.join(conftest)} is loaded for every test under it",
+            tests=(),
+            fallback=(
+                f"no layout: {root}/harness/harness.toml declares no [visibility] path_roots, so"
+                " no import name resolves here and nothing can be attributed -- a fact about this"
+                " tree, not about the change"
+            ),
+        )
+    if removed and not naming:
+        return replace(
+            selection,
+            fallback=(
+                f"deletion: {', '.join(removed[:MAX_LIST])} is gone and no import statement names"
+                " it, so nothing here reaches it"
+            ),
         )
     loaded = sorted(set(touched) & _load_site_files(root))
     if loaded:
@@ -283,20 +373,62 @@ def select(root: Path, base: str) -> Selection:
             selection,
             fallback=f"load site: {', '.join(loaded[:MAX_LIST])} is opened by path, not imported",
         )
+    clauses: list[str] = []
+    if naming:
+        clauses.append(f"deletion ({len(naming)} importer(s) named it)")
+    if reached:
+        clauses.append("imports")
+    if runnable:
+        clauses.append(f"pytest ({len(runnable)} changed test file(s) run themselves)")
+    conftest = [path for path in touched if Path(path).name == _CONFTEST]
+    if conftest:
+        covered = tuple(
+            path
+            for directory in sorted({Path(one).parent.as_posix() for one in conftest})
+            for path in _tests_under(candidates, directory)
+        )
+        tests = tuple(sorted(set(tests) | set(covered)))
+        clauses.append(f"pytest (conftest covers {len(covered)} test file(s) under it)")
+    # A helper a test loads from its own directory is an *import* and is resolved by the graph
+    # (`ModuleGraph._roots_for`). What is left here is a module in a test directory that no test
+    # names at all: pytest-loadable by where it sits, so the directory's tests are the superset.
+    directories = _test_directories(candidates)
+    helpers = [
+        path
+        for path in touched
+        if not selector._is_test_file(path)
+        and not graph.importers_of(path)
+        and Path(path).parent.as_posix() in directories
+    ]
+    if helpers:
+        covered = tuple(
+            path
+            for directory in sorted({Path(one).parent.as_posix() for one in helpers})
+            for path in _tests_under(candidates, directory)
+        )
+        tests = tuple(sorted(set(tests) | set(covered)))
+        clauses.append(
+            f"pytest (a test helper in a test directory covers {len(covered)} test file(s) there)"
+        )
+    # The blind set is computed *last* and checked before anything is returned: a change with one
+    # attributed file and one file nothing reaches is not attributable, and returning the half that
+    # worked would silently run fewer tests than the risk -- the defect this gate exists to avoid.
+    placed = set(naming) | set(runnable) | set(conftest) | set(helpers)
     blind = [
         path
         for path in touched
-        if not selector._is_test_file(path) and not graph.importers_of(path)
+        if not selector._is_test_file(path) and not graph.importers_of(path) and path not in placed
     ]
     if blind:
         return replace(
             selection,
+            tests=tests,
             fallback=(
                 f"no importer: nothing static reaches {', '.join(blind[:MAX_LIST])}, so its only"
                 " consumer is a subprocess, a fixture, or nobody -- and the graph cannot say which"
             ),
         )
-    return selection
+    return replace(selection, tests=tests, rule=" + ".join(clauses) or "imports")
 
 
 def report_base(root: Path, base: str) -> int:
@@ -314,16 +446,24 @@ def report_base(root: Path, base: str) -> int:
         print(f"→ cannot attribute this change — {found.fallback}")
         print("  So the selection is not the answer and the floor is the suite: make verify-fast")
         return 0
-    if not found.changed:
+    if not found.changed and not found.removed:
         print("changed 0 python file(s): this tree is identical to the base for python, so there")
         print("        is nothing to select and this is not a pass — nothing was measured.")
         return 0
     print(_list_line("changed", list(found.changed)))
+    if found.removed:
+        print(_list_line("removed", list(found.removed)))
     print(
         f"closure: {found.importers} file(s) import the changed set within"
         f" {selector_closure.MAX_TEST_DEPTH} edge(s)"
     )
-    print(f"tests {len(found.tests)} selected of {found.universe} test file(s) in the graph:")
+    # The verdict line carries the cap's cost as well as the count, so "12 of 753" can never be
+    # read as "the other 741 are safe": a bound printed beside a selection is a measurement, and a
+    # bound hidden behind it is a proof nobody made.
+    print(
+        f"tests {len(found.tests)} selected of {found.universe} test file(s) in the graph"
+        f" (by {found.rule or 'imports'}; {found.cap_cost()}):"
+    )
     for path in found.tests:
         print(f"  - {path}")
     if found.cap_hit:

@@ -76,6 +76,46 @@ def test_the_exit_code_is_the_selected_run_s_own(capsys: pytest.CaptureFixture[s
     assert "red (2)" in out, out
 
 
+def test_a_deletion_only_branch_runs_its_selection(capsys: pytest.CaptureFixture[str]) -> None:
+    """A pure deletion has no changed file; that is not a doc-only branch.
+
+    The ACMR diff cannot see a removal, so a deletion-only change arrives with `changed == ()`.
+    Treating that as "no python changed" skipped the selection the ladder had just built and
+    printed a green with nothing run -- the one shape of this gate that reports a pass it did not
+    earn.
+    """
+    run = Recorder(0, 0)
+    removed_only = _selection(
+        changed=(), removed=("scripts/gone.py",), rule="deletion (1 importer)"
+    )
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select=lambda _root, _base: removed_only
+    )
+    assert code == 0
+    assert run.calls[-1] == ("make", "tests FILES=scripts/tests/test_mod.py"), run.calls
+    out = capsys.readouterr().out
+    assert "no python changed" not in out, out
+    assert "selected by deletion" in out, out
+
+
+def test_the_receipt_line_names_what_the_depth_cap_dropped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """R3: a bounded selection is printed with its bound, in the line a lane reads.
+
+    `depth ≤ 4` drops files silently; on a green run that reads as a proof. The dropped count and
+    the rule that selected the rest belong in the receipt, beside the seconds and the command.
+    """
+    run = Recorder(0, 0)
+    bounded = _selection(cap_hit=("backend/app/deep/one.py",), rule="imports")
+    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: bounded)
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "depth ≤ 4" in out, out
+    assert "dropped 1 file(s)" in out, out
+    assert "by imports" in out, out
+
+
 def test_an_unattributable_change_runs_the_whole_suite_and_says_why(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

@@ -7,8 +7,10 @@ scoped gate can be trusted at all: every case the import graph cannot attribute 
 suite back and say so. A scoped gate that silently ran fewer tests than the risk is worse than the
 slow one it replaces.
 
-The four unattributable cases are `scripts/impact.py`'s `select()`: a deletion, a `conftest.py`, a
-declared load site, and a file nothing imports.
+The attribution ladder is `scripts/impact.py`'s `select()`: imports, then pytest (a `conftest.py`,
+a changed test file, a helper nothing names in a test directory), then a deletion's importers. What
+is left is the fallback: a declared load site, a file nothing imports, and a tree that declares no
+`[visibility]` layout.
 """
 
 from __future__ import annotations
@@ -89,21 +91,33 @@ def test_a_module_nothing_imports_falls_back_with_its_reason(tmp_path: Path) -> 
     assert "scripts/lonely.py" in found.fallback
 
 
-def test_a_changed_conftest_falls_back(tmp_path: Path) -> None:
-    """pytest loads every `conftest.py` for the tests under it; no import statement does."""
+def test_a_changed_conftest_selects_every_test_under_it(tmp_path: Path) -> None:
+    """pytest loads every `conftest.py` for the tests under it: that is a selection, not a fallback.
+
+    `conftest.py` has no importer by construction (pytest imports it), so the graph could only say
+    "cannot attribute". The tests it is loaded for are exactly the ones under its directory.
+    """
     root = _committed(tmp_path, **{"scripts/tests/conftest.py": "import pytest\n"})
     _write(root, "scripts/tests/conftest.py", "import pytest\n\nX = 1\n")
     found = impact.select(root, "HEAD")
-    assert found.fallback.startswith("conftest:"), found.fallback
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.rule.startswith("pytest"), found.rule
 
 
-def test_a_deletion_falls_back(tmp_path: Path) -> None:
-    """A removal takes away the path a test had: the closure over what is left cannot know that."""
+def test_a_deletion_selects_the_tests_that_import_the_deleted_path(tmp_path: Path) -> None:
+    """A removal takes away the path a test had; the import statement that named it survives.
+
+    Following an edge *to* a file that is gone is impossible, so the closure came back empty and
+    the whole suite ran. The importers of the deleted path are exactly the files that now break,
+    and the graph can name them from the statements still in the tree.
+    """
     root = _committed(tmp_path)
     (root / "scripts" / "mod.py").unlink()
     found = impact.select(root, "HEAD")
-    assert found.fallback.startswith("deletion:"), found.fallback
-    assert "scripts/mod.py" in found.fallback
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.rule.startswith("deletion"), found.rule
 
 
 def test_a_declared_load_site_falls_back(tmp_path: Path) -> None:
