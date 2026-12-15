@@ -12,7 +12,9 @@ So this runs the real Makefile in a throwaway checkout (real git repo on `lane/p
 arrives: `kit` is the target `make` ran, `lane` is the branch without its prefix, `exit` is the
 child's. The interpreter is the one running the tests, exposed as both `python3` and `uv` on the
 throwaway `PATH`: `uv run python …` in the recipe would otherwise sync a project (and create the
-`.venv` this repo does not keep), and `python3` is what the guard's capacity helper picks.
+`.venv` this repo does not keep), and `uv run python …` is also what the guard's capacity helper
+picks when a tree has no `.venv` — so the same shim has to understand both spellings, `uv run python`
+and `uv run --quiet python`.
 """
 
 from __future__ import annotations
@@ -44,8 +46,9 @@ def throwaway(tmp_path: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir()
     (bin_dir / "uv").write_text(
-        "#!/bin/sh\n# `uv run python <argv…>` is the recipe's spelling; the payload is <argv…>.\n"
-        'shift; shift\nexec "$PYTHON_BIN" "$@"\n',
+        "#!/bin/sh\n# `uv run [--quiet] python <argv…>` is the spelling (recipe and guard); payload <argv…>.\n"
+        'while [ $# -gt 0 ]; do case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac; done\n'
+        'exec "$PYTHON_BIN" "$@"\n',
         encoding="utf-8",
     )
     (bin_dir / "uv").chmod(0o755)
@@ -93,6 +96,10 @@ def test_one_guarded_target_writes_one_row_naming_what_make_ran(tmp_path: Path) 
         0,
     ), row
     assert "scripts/lanes.py" in row["cmd"], row["cmd"]
+    # `capacity:"inert"` means the queue never engaged, which the row still reports for a run whose
+    # command happened to pass. The guard now reaches the helper through `uv run --quiet python`, so
+    # a shim that only understood `uv run python` would leave this green with the queue switched off.
+    assert row["capacity"] != "inert", row
 
 
 @pytest.mark.skipif(not shutil.which("make"), reason=SKIP)
