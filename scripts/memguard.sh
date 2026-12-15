@@ -174,14 +174,20 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
     >> "$RECEIPTS" 2>/dev/null || :
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
-# PYTHONPATH names this checkout so the helper is the branch's own module (not whatever is installed),
-# and the interpreter is the venv's when it exists (`$CPY`, chosen above with the lake's resolver).
+# The helper is the branch's own module (`$CPY`, chosen above with the lake's resolver) and this
+# checkout reaches it through `-c` + `sys.path`, **not** through `PYTHONPATH`. The reason is the
+# child: the helper forks it, so it inherits the helper's environment, and `harness/bin/harness.py`
+# on the import path shadows the `harness` package -- measured 15 Dec, the gate's suite stage under
+# the guard reddened on a *clean* tree with `ModuleNotFoundError: No module named 'harness.core'`.
+# A guard that changes what its child imports reports on a tree nobody has, and with no rewrite of
+# `$@` the receipt's `cmd` keeps saying exactly the command the lane typed.
 HELPER=no
+HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
 if [ -f "${top:-.}/harness/core/capacity.py" ] && command -v "$CPY" >/dev/null 2>&1; then
   HELPER=yes
   NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
-  PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" -m harness.core.capacity guard \
+  "$CPY" -c "$HELPER_SRC" "${top:-.}" guard \
     --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" & PID=$!
 else

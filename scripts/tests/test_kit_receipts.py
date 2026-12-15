@@ -184,3 +184,33 @@ def test_the_lane_is_the_branch_name_without_its_lane_prefix(tmp_path: Path) -> 
     expected = branch.removeprefix("lane/") if branch.startswith("lane/") else None
     row = run_kit("lanes", ["true"], tmp_path, cwd=REPO)
     assert row["lane"] == expected, (row["lane"], branch)
+
+
+def test_the_guarded_child_imports_what_the_lane_imports(tmp_path: Path) -> None:
+    """The capacity helper's `sys.path` is not the child's: `harness/bin/harness.py` shadows `harness`.
+
+    Measured 15 Dec, the gate's suite stage wrapped for the first time: exit 2 on a **clean** tree,
+    `ModuleNotFoundError: No module named 'harness.core'`. The guard started its capacity helper
+    with `PYTHONPATH=<checkout>`; the helper forks the child, so the child inherited it, and
+    `harness/bin` first on that path makes `import harness` a module rather than the package. A
+    guard may change when a command runs and how much it may spend; it may not change what its
+    child imports, or its red is a report about a tree nobody has.
+    """
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import os\nprint(os.environ.get('PYTHONPATH', '<unset>'))\n", encoding="utf-8"
+    )
+    for given in ("", "/lane/own/path"):
+        env = {
+            "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+            "MEMGUARD_RECEIPTS": str(tmp_path / "receipts.jsonl"),
+            "MEMGUARD_QUIET": "1",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        }
+        if given:
+            env["PYTHONPATH"] = given
+        done = proc.run(
+            ["sh", str(GUARD), "512", "30", sys.executable, str(probe)], env=env, timeout=60
+        )
+        assert done.code == 0, (given, done.stderr)
+        assert done.stdout.strip().splitlines()[-1] == (given or "<unset>"), (given, done.stdout)
