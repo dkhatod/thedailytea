@@ -290,21 +290,21 @@ cost is a lane that must ask permission from a ghost.
 brief's budget (default 90 min). Print every prune with its age; never prune silently. Until that lands, a lane that finds a
 stale claim names it in its report rather than waiting on it.
 
-**And a platform fact, now fixed by the owner (14 Dec):** `timeout` has been installed on this machine, so `timeout 30 git …`
-works. It did not exist earlier tonight, which is how a lane's "bounded" loop ran 45 minutes and was killed; the
-`perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"'` form below stays documented for machines without it. A "bounded" loop
-written as `timeout 30 git …` runs **unbounded** when `timeout` is not on the box — which is exactly how the predecessor lane
-died at 45 minutes. So bound it with the argument that is in the shebang's `@ARGV`, never a second copy of the number:
+**A platform fact, measured 15 Dec:** `command -v timeout` → **rc 1, absent** on this machine, so the "`timeout` has been installed"
+line this page carried since 14 Dec was **false** and a lane that believed it ran unbounded (§80: no page may teach a command that does not run).
+Bound a command with whichever of these the box actually has, and **echo the child's own rc** — a cap that swallows the code is the defect
+§70 measured:
 
 ```
-timeout 30 git fetch                       # present: the cap is the tool's own         (rc 124 on expiry)
-perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' 30 git fetch
+command -v timeout && timeout 30 git fetch      # when present: the cap is the tool's own   (rc 124 on expiry)
+perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' 30 git fetch   # present here: rc 0, and rc 2 for a missing binary
 ```
 
-The `perl` line was `'alarm 30; exec @ARGV' 30 git …` until 15 Dec and **executed a program named `30`**: `perl` wrote the alarm
-but `exec` ran `30`, so every capped command failed at once and nothing looked bounded at all (§80, measured `rc 2`). `shift`
-consumes the `30` as the alarm and leaves `git` in `@ARGV`; `or die` is the part that makes a missing binary say so — `exec`
-failing silently leaves the alarm to kill a process that never did anything (`perl` exits **2**, 67 B, `cannot exec: …`).
+The `perl` line was `'alarm 30; exec @ARGV' 30 git …` until 15 Dec and **executed a program named `30`** — `perl` set the alarm but `exec`
+ran `30`, which does not exist, so `exec` failed **silently and perl exited 0 with a 0-byte stderr**: the command never ran and the receipt
+said success (§70, §80). `shift` consumes the `30` as the alarm and leaves `git` in `@ARGV`; `or die` is the half that makes a missing
+binary say so — measured `rc 2`, **39 B** of `cannot exec: No such file or directory`, where the same call without `or die` is `rc 0`,
+0 B. **A cap that cannot show the child's rc is not a cap** — it is a receipt for a command that may never have started.
 
 ## Only the lander writes to the shared checkout (14 Dec — a lane watched its edits revert)
 
