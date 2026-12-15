@@ -23,13 +23,21 @@ session prints `0 of 0 measured`, never `0 of 12`: an empty arm is a missing exp
 failed one.
 
 **What it refuses to score.** A claim whose data is absent is a finding. C3 needs a wall-time
-*class*, and the lake's receipt records a command's duration (`seconds`, which is `B1`) plus the
-capacity state the guard reached -- never how long admission took: `scripts/memguard.sh` starts the
-clock after the queue (`plan_wait` runs before `start`), and `harness/core/capacity.py` writes
-`held | gate | bypass | inert | off` into the plan, so `pending` can never reach a receipt. The
-`C3` line therefore prints the measured split, names the unattributable remainder, and says what
-one field would fix it. That is the honest answer; a rate derived from an invented denominator is
-worse than `NOT MEASURED`.
+*class*: the receipt records a command's duration (`seconds`, which is `B1`) and the seconds the
+capacity queue held it (`wait_s`, which is `B6` -- measured by `harness/core/capacity.py`, which is
+the only process that knows when admission was asked and answered; `scripts/memguard.sh` starts its
+`seconds` clock after `plan_wait`, so the two numbers are disjoint). What the lake still cannot
+split is the *remainder*: no row says whether it was a retry (B2), a re-read (B3), a wrong tool
+(B4), the coarse gate (B5) or a review wait (B7). So C3 prints B1 against B6 with their totals, and
+says which half of the claim is now checkable (B6 cannot lead if it is smaller) and which is not
+(B1 being the largest needs the remainder split). Rows recorded before `wait_s` landed carry none
+and are counted, so B6 is a floor and never a silent zero.
+
+**A lane is named by its row, not rebuilt from a branch.** `lane` is the row's own field, with
+`lane_source` saying whether the lane set it (`env`) or the tree did (`branch`, `detached`). Rows
+from before that field fall back to the branch spelling. This is the join the trial reads: the
+first blind lane did real work and `LANES=blind-01` printed `0 of 0 measured`, because selection
+compared the branch and nobody had told the lane to name itself.
 
 Exit 0 measured, 2 cannot measure (no lake, an unreadable one, or zero receipt rows). Not a gate:
 its subject is the trial's bookkeeping, not the code under review.
@@ -126,6 +134,8 @@ class Receipt:
     bypass: bool
     capacity: str | None
     branch: str
+    lane: str = ""
+    wait_s: float | None = None
 
     @property
     def ends(self) -> datetime:
@@ -173,6 +183,31 @@ def _exit(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _float(value: Any) -> float | None:
+    """A non-negative duration, or None: a `0.0` the queue wrote is a measurement, an absent field
+    is not, and the two must not fold together."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if value >= 0 else None
+
+
+def lane_of(got: dict[str, Any]) -> str:
+    """The lane a row belongs to: its own field, else the branch it was recorded on.
+
+    The guard writes `lane` (and `lane_source` says whether the lane or the tree named it). A row
+    recorded before that field existed still names its branch, and `lane/<name>` is the registry's
+    spelling, so the branch is the fallback -- `HEAD` included, because a detached row from that
+    era has nothing better and this function will not invent a sha it was not given.
+    """
+    lane = got.get("lane")
+    if isinstance(lane, str) and lane.strip():
+        return lane.strip()
+    branch = str(got.get("branch") or "").strip()
+    if branch.startswith("lane/"):
+        return branch.removeprefix("lane/").strip()
+    return branch
+
+
 def read_rows(path: Path) -> tuple[list[Receipt], int]:
     """Every parseable row, and how many lines were skipped (a torn tail is normal, not fatal)."""
     rows: list[Receipt] = []
@@ -202,18 +237,27 @@ def read_rows(path: Path) -> tuple[list[Receipt], int]:
                 bypass=got.get("bypass") is True,
                 capacity=got.get("capacity") if isinstance(got.get("capacity"), str) else None,
                 branch=str(got.get("branch") or ""),
+                lane=lane_of(got),
+                wait_s=_float(got.get("wait_s")),
             )
         )
     return rows, skipped
 
 
-def selected(branch: str, lanes: Sequence[str]) -> bool:
-    """Whether a receipt's branch belongs to one of the named lanes (`trial` or `lane/trial`)."""
+def selected(lane: str, lanes: Sequence[str]) -> bool:
+    """Whether a row's lane belongs to one of the named lanes (`trial` or `lane/trial`).
+
+    A `detached:<short-sha>` lane is named by a prefix: nobody types seven hex characters twice, and
+    a commit that is the lane is still that commit when only four of them are given.
+    """
     if not lanes:
         return True
-    return any(
-        branch == lane or branch == f"lane/{lane}" or branch.endswith(f"/{lane}") for lane in lanes
-    )
+    for want in lanes:
+        if lane == want or lane == f"lane/{want}" or lane.endswith(f"/{want}"):
+            return True
+        if want.startswith("detached:") and lane.startswith(want):
+            return True
+    return False
 
 
 @dataclass
@@ -265,12 +309,17 @@ class Session:
     def bypasses(self) -> int:
         return sum(1 for row in self.rows if row.bypass)
 
+    @property
+    def queue_s(self) -> float:
+        """`B6`, as far as the lake can see it: the queue seconds on the rows that recorded them."""
+        return round(sum(row.wait_s or 0.0 for row in self.rows), 3)
+
 
 def sessions(rows: Sequence[Receipt], gap_s: int = SESSION_GAP_S) -> list[Session]:
     """Fold receipts into sessions: one lane, ordered, split on a silence longer than `gap_s`."""
     by_lane: dict[str, list[Receipt]] = {}
     for row in rows:
-        by_lane.setdefault(row.branch, []).append(row)
+        by_lane.setdefault(row.lane, []).append(row)
     made: list[Session] = []
     for lane, lane_rows in sorted(by_lane.items()):
         ordered = sorted(lane_rows, key=lambda row: row.ts)
@@ -336,7 +385,6 @@ def arm_lines(chosen: Sequence[Session], briefs: Path) -> list[str]:
     )
     wall = sum(session.wall_s for session in chosen)
     b1 = sum(session.b1_s for session in chosen)
-    guarded = sum(1 for session in chosen for row in session.rows if row.capacity is not None)
     bypasses = sum(session.bypasses for session in chosen)
     b1_pct = "--" if not wall else f"{100 * b1 / wall:.0f}% of {wall} s"
     lines = [
@@ -349,7 +397,7 @@ def arm_lines(chosen: Sequence[Session], briefs: Path) -> list[str]:
         "",
         _claim_c2(blind_sessions, blind_found, len(lanes_all - blind_ids)),
         "",
-        _claim_c3(chosen, wall, b1, b1_pct, guarded, bypasses),
+        _claim_c3(chosen, wall, b1, b1_pct),
     ]
     return lines
 
@@ -392,26 +440,45 @@ def _claim_c2(
     return head + verdict + caveat
 
 
-def _claim_c3(
-    chosen: Sequence[Session], wall: int, b1: int, b1_pct: str, guarded: int, bypasses: int
-) -> str:
-    """C3: the largest wall-time class, or the honest statement of what the lake cannot split."""
+def _claim_c3(chosen: Sequence[Session], wall: int, b1: int, b1_pct: str) -> str:
+    """C3: the largest wall-time class, with the queue now measured and the remainder still not.
+
+    Two classes are in the lake: `B1` (`seconds`, the guarded run) and `B6` (`wait_s`, the queue).
+    That is enough to test the claim's *falsifier* -- if the queue is larger than the runs, B6 leads
+    and C3 is falsified -- and not enough to confirm it, because five other classes share the
+    remainder. A row recorded before `wait_s` landed carries none, so B6 is a floor and the count of
+    such rows is printed rather than folded into a zero.
+    """
     head = "C3 (the largest wall-time class is B1 waiting, not B6 capacity queue): "
     if not chosen:
         return head + "0 of 0 measured. No session was selected, so no class has a total."
-    unattributed = max(0, wall - b1)
+    rows = [row for session in chosen for row in session.rows]
+    guarded = sum(1 for row in rows if row.capacity is not None)
+    bypasses = sum(session.bypasses for session in chosen)
+    timed = [row.wait_s for row in rows if row.wait_s is not None]
+    queue = round(sum(timed), 3)
+    unattributed = max(0, wall - b1 - queue)
+    verdict = (
+        f"falsified on this selection: the queue is larger than the runs ({queue:.1f} s > {b1} s)"
+        if queue > b1
+        else f"B6 cannot lead: {queue:.1f} s of queue against {b1} s of runs"
+    )
     return (
         head
-        + f"unscorable as pre-registered. The lake times one class only: B1 is {b1} s of {wall} s "
-        f"session wall ({b1_pct}); the other {unattributed} s of {wall} s is unattributable -- "
-        "no row says whether it was a retry (B2), a re-read (B3), a wrong tool (B4), the coarse "
-        f"gate (B5), the queue (B6) or a review wait (B7). B6 cannot lead *or* lose: "
-        f"{guarded} of {sum(len(s.rows) for s in chosen)} rows carry a capacity state "
-        f"and {bypasses} bypassed the queue; 0 of them can carry `pending` "
-        "(`harness/core/capacity.py` writes the state after admission), and "
-        "`scripts/memguard.sh` starts its clock after `plan_wait`, so no receipt records a queue "
-        "duration. One field (`wait_s` from `plan_wait`'s elapsed) would make the comparison "
-        "possible; nothing in the lake substitutes for it."
+        + f"{verdict}. "
+        + f"B1 is {b1} s of {wall} s session wall ({b1_pct}); B6 (`wait_s`, measured by "
+        "`harness/core/capacity.py` at admission) is "
+        + (f"{queue:.1f} s" if timed else "unrecorded")
+        + f" across {len(timed)} of {len(rows)} rows"
+        + (
+            f" -- {len(rows) - len(timed)} row(s) predate the field, so B6 is a floor"
+            if len(timed) < len(rows)
+            else ""
+        )
+        + f"; {unattributed} s of {wall} s is unattributable, because no row says whether it was "
+        "a retry (B2), a re-read (B3), a wrong tool (B4), the coarse gate (B5) or a review wait "
+        f"(B7). {guarded} of {len(rows)} rows carry a capacity state and {bypasses} bypassed the "
+        "queue. One field (a class on each row) closes the remainder; the queue half is closed."
     )
 
 
@@ -449,6 +516,7 @@ def payload(
                 "rows": len(session.rows),
                 "wall_s": session.wall_s,
                 "b1_s": session.b1_s,
+                "queue_s": session.queue_s,
             }
             for session in chosen
         ],
@@ -458,6 +526,7 @@ def payload(
             "blind_sessions": sum(1 for session in chosen if blind(session.lane, briefs)[0]),
             "wall_s": sum(session.wall_s for session in chosen),
             "b1_s": sum(session.b1_s for session in chosen),
+            "queue_s": round(sum(session.queue_s for session in chosen), 3),
         },
     }
 
@@ -498,9 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OSError as failure:
         print(f"{REFUSAL}: cannot read {path}: {failure}", file=sys.stderr)
         return 2
-    kept = [
-        row for row in rows if selected(row.branch, lanes) and (since is None or row.ts >= since)
-    ]
+    kept = [row for row in rows if selected(row.lane, lanes) and (since is None or row.ts >= since)]
     chosen = sessions(kept, opts.gap)
     if not chosen:
         asked = ",".join(lanes) or "all"

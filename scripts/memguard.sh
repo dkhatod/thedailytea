@@ -10,8 +10,14 @@
 #        TDT_KIT=<target>         the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
 #                                 `TDT_KIT=$@` (KIT_GUARD), so the row names the target make ran.
-#        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`;
-#                                 default is this branch's `lane/<name>`, else null.
+#        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`, with
+#                                 `lane_source` saying where it came from: `env` here, else the
+#                                 branch (`lane/<name>` -> `<name>`, any other branch -> its own
+#                                 name), else `detached:<short-sha>` on a headless checkout. Nothing
+#                                 to set: a lane that only has a branch still names itself, because
+#                                 a receipt nobody can attribute is a trial with no denominator.
+#                                 The row's `wait_s` is how long the capacity queue held the run
+#                                 (0 when it never queued, null when the helper never ran).
 #        TDT_WEIGHT=<cores>       how many cores this run holds in the capacity queue (default 2).
 #        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
 #        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
@@ -132,13 +138,27 @@ SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
 # The verb this run answers to, and the lane it ran in. `TDT_KIT` is set by the make recipe that
 # started the run (`TDT_KIT=$@`), so the row names the target make actually ran and not a second
-# hand-written string that survives a rename; `TDT_LANE` wins, else the branch `lane/<name>`.
-# Both are JSON null when nothing names them: a receipt that guessed `pytest` was `make quick`
-# would count a verb the lane never typed, which is the lie this field exists to end.
+# hand-written string that survives a rename.
+#
+# The lane is derived, because asking a lane to announce itself is how the trial's denominator came
+# out empty: 671 rows, `make trial-report LANES=blind-01` -> `0 of 0 measured`, and the lane had done
+# real work. `TDT_LANE` wins (source `env`); else the branch it is standing on (`lane/<name>` -> the
+# name, any other branch -> its own name, source `branch`); else a detached head, which is named by
+# the commit it is at (`detached:<short-sha>`, source `detached`) because `HEAD` is not a lane. The
+# row carries `lane_source` so a reader can tell an explicit id from an inferred one, and both are
+# JSON null only when there is no git at all. A receipt that guessed `pytest` was `make quick` would
+# count a verb the lane never typed, which is the lie the `kit` field exists to end.
 KIT=${TDT_KIT:-}
 LANE=${TDT_LANE:-}
-if [ -z "$LANE" ]; then
-  case "$BRANCH" in lane/*) LANE=${BRANCH#lane/} ;; esac
+LANE_SRC=
+if [ -n "$LANE" ]; then
+  LANE_SRC=env
+elif [ -n "$BRANCH" ] && [ "$BRANCH" != "HEAD" ]; then
+  LANE_SRC=branch
+  case "$BRANCH" in lane/*) LANE=${BRANCH#lane/} ;; *) LANE=$BRANCH ;; esac
+elif [ -n "$SHA" ]; then
+  # A detached head is not a lane: name the commit rather than invent a name or write nothing.
+  LANE_SRC=detached; LANE="detached:$(printf '%s' "$SHA" | cut -c1-7)"
 fi
 # Dirty at run *start*, the same fact the observer records: a receipt from a dirty tree that called
 # itself clean would be a lie the merge question could act on later.
@@ -155,11 +175,14 @@ json_label() { # a quoted JSON string, or null: a reader must tell "unnamed" fro
 }
 KIT_JSON=$(json_label "$KIT")
 LANE_JSON=$(json_label "$LANE")
+LANE_SRC_JSON=$(json_label "$LANE_SRC")
+
 # --- capacity: what the helper decided, and what the child actually cost -------------------------
 # Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
 # ran without the queue, which is already printed and already in the row as its own state.
 CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
 CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
+CAP_WAIT=null
 CPU_S=null; LOAD_START=null; LOAD_END=null; CHILDREN_PEAK=null
 PLAN_DIR=${TMPDIR:-/tmp}/tdt-capacity-$$
 PLAN=$PLAN_DIR/plan; STATS=$PLAN_DIR/stats
@@ -172,6 +195,9 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
     case "$(kv_get gate)" in true) CAP_GATE=true ;; esac
     case "$(kv_get bypass)" in true) CAP_BYPASS=true ;; esac
     v=$(kv_get capacity); case "$v" in pending|held|gate|bypass|inert|off|refused) CAP_STATE=$v ;; esac
+    # The queue's own clock, in seconds. Left null when the helper never planned, so an absent
+    # measurement is not read as a fast queue.
+    v=$(kv_get wait_s); case "$v" in ''|*[!0-9.]*) : ;; *) CAP_WAIT=$v ;; esac
     v=$(kv_get njobs); [ -n "$v" ] && CAP_NJOBS=$v
     v=$(kv_get workers); [ -n "$v" ] && CAP_WORKERS=$v
     v=$(kv_get nproc); [ -n "$v" ] && CAP_NPROC=$v
@@ -187,11 +213,11 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
 record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   cap_read
   mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"kit":%s,"dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"lane_source":%s,"kit":%s,"dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","wait_s":%s,"njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
     "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
-    "$LANE_JSON" "$KIT_JSON" "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" \
+    "$LANE_JSON" "$LANE_SRC_JSON" "$KIT_JSON" "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" \
     "$CAP_GATE" "$CAP_BYPASS" \
-    "$CAP_STATE" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
+    "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE" \
     >> "$RECEIPTS" 2>/dev/null || :
 }

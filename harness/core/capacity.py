@@ -339,16 +339,26 @@ class CapacityRefused(SystemExit):
 
     Nothing ran, so nothing may report a verdict: a caller that forgets to catch this must exit
     `unknown`, never 0. The waiting line and the refusal line are already on stderr by then.
+
+    `wait_s` is how long the queue held the run before giving up: the refusal is the one outcome
+    where the wait is the whole story, so it is carried rather than reconstructed by the caller.
     """
 
-    def __init__(self, line: str) -> None:
+    def __init__(self, line: str, wait_s: float = 0.0) -> None:
         super().__init__(EXIT_UNKNOWN)
         self.line = line
+        self.wait_s = wait_s
 
 
 @dataclass
 class Reservation:
-    """What one reservation got: its weight, whether it was a gate, and how it got in."""
+    """What one reservation got: its weight, whether it was a gate, and how it got in.
+
+    `wait_s` is how long admission kept this run waiting, measured here because this is the only
+    process that knows when it asked and when it got in. The shell starts its `seconds` clock after
+    the queue, so before this field the lake could not say what the queue cost (the C3 hole: 671
+    rows, no queue duration). `0.0` is a real answer -- `off`, `inert` and `bypass` never queue.
+    """
 
     weight: int
     gate: bool = False
@@ -357,6 +367,7 @@ class Reservation:
     capacity: str = "held"  # held | gate | bypass | inert | off
     policy: Policy | None = None
     held: tuple[Path, ...] = ()
+    wait_s: float = 0.0
 
     def __str__(self) -> str:  # one shape for a log line, used by the guard's plan file
         return f"{self.capacity} weight={self.weight} gate={self.gate} bypass={self.bypass}"
@@ -631,7 +642,7 @@ def reserve(
                     "or record the bypass with TDT_CAPACITY_NOWAIT=1"
                 )
                 print(line, file=out)
-                raise CapacityRefused(line)
+                raise CapacityRefused(line, wait_s=elapsed)
             if printed < 0 or elapsed - printed >= chosen.wait_refresh_s:
                 position = _position(marker) if marker is not None else 1
                 state.position = position
@@ -654,6 +665,7 @@ def reserve(
             time.sleep(min(POLL_S, max(0.02, chosen.wait_s - elapsed)))
         state.capacity = "gate" if is_gate_run else "held"
         state.held = tuple(path for path, _ in taken)
+        state.wait_s = round(time.monotonic() - started, 3)
         yield state
     finally:
         for _, fd in taken:

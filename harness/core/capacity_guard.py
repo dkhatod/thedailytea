@@ -9,7 +9,8 @@ shell reads back:
 * `plan` -- argv (already capped by `max_njobs`), weight, label, gate, bypass, capacity, njobs,
   nproc, nice, `load1_start`. Written twice: `capacity=pending` before the reservation, so the
   guard can read the argv it is about to run *and* does not bill the child for time spent in the
-  queue; then the decided state, or `refused`.
+  queue; then the decided state, or `refused`, which also carries `wait_s` -- the seconds the queue
+  held the run, the one duration the shell cannot time because it starts its clock after the queue.
 * `stats` -- `cpu_s` and `load1_end`, after the child ends. Absent when the guard killed the child,
   and then the row says `cpu_s: null` rather than 0.
 
@@ -56,6 +57,7 @@ PLAN_KEYS = (
     "gate",
     "bypass",
     "capacity",
+    "wait_s",
     "njobs",
     "workers",
     "nproc",
@@ -117,7 +119,8 @@ def guard(
 
     The plan file is written twice: once as `capacity=pending` before the reservation, so the
     guard can read the argv it is about to run (and does not bill the child for time spent in the
-    queue), and once when the reservation is decided. A refusal rewrites it as `refused`.
+    queue), and once when the reservation is decided, which is the write that first carries
+    `wait_s`. A refusal rewrites it as `refused`, with the wait it spent before giving up.
     """
     command, jobs, capped = rewrite_njobs(argv, policy)
     # What the lane *asked for*, before the guard's rewrite: the row already carries `njobs` (what
@@ -157,12 +160,17 @@ def guard(
                 gate="true" if state.gate else "false",
                 bypass="true" if state.bypass else "false",
                 capacity=state.capacity,
+                # The seconds admission held this run. The shell cannot measure it -- it starts
+                # its own clock after the queue -- and it is written only once the queue has
+                # answered, so a `pending` plan carries no wait and no reader can mistake one for
+                # zero. `0.000` is a real answer: off, inert and bypass never queue.
+                wait_s=f"{state.wait_s:.3f}",
             )
             if plan is not None:
                 write_plan(plan, decided)
             return _spawn(command, policy=policy, stats=stats)
-    except CapacityRefused:
-        decided.update(capacity="refused")
+    except CapacityRefused as refused:
+        decided.update(capacity="refused", wait_s=f"{refused.wait_s:.3f}")
         if plan is not None:
             write_plan(plan, decided)
         raise

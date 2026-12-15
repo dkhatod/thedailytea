@@ -65,7 +65,7 @@ def session_of(
 
 def _as_receipt(line: str) -> dict[str, object]:
     got = json.loads(line)
-    known = {
+    return {
         "ts": trial_report._stamp(got["ts"]),
         "seconds": got["seconds"],
         "exit": got["exit"],
@@ -73,10 +73,10 @@ def _as_receipt(line: str) -> dict[str, object]:
         "bypass": got.get("bypass") is True,
         "capacity": got.get("capacity"),
         "branch": got["branch"],
+        # The same two readings `read_rows` does, so a hand-built lake joins the way the file does.
+        "lane": trial_report.lane_of(got),
+        "wait_s": trial_report._float(got.get("wait_s")),
     }
-    if "lane" in got:
-        known["lane"] = got["lane"]
-    return known
 
 
 def test_one_session_ten_invocations_is_one_discovery(tmp_path: Path) -> None:

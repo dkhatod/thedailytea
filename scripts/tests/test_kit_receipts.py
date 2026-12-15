@@ -177,13 +177,23 @@ def test_the_lane_is_the_branch_name_without_its_lane_prefix(tmp_path: Path) -> 
 
     `harness/session/receipts_rows.py` already reads `receipt["lane"]` with that exact fallback, so
     a row that left it to the reader made every lane-scoped join a guess about the branch spelling.
+    A branch that is not `lane/<name>` is its own id, and a headless checkout is
+    `detached:<short-sha>`: the row names *something* a reader can join on, and `lane_source` says
+    whether the lane said it or the tree did.
     """
-    # The guard derives the lane from the branch of the tree it runs in; the tree it runs in here
-    # is this checkout, so the expected value is this checkout's own branch.
-    branch = proc.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=REPO).stdout.strip()
-    expected = branch.removeprefix("lane/") if branch.startswith("lane/") else None
+    # The guard derives the lane from the tree it runs in -- here, this checkout's own branch.
+    probe = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    head = proc.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=REPO, env=probe)
+    branch = head.stdout.strip()
+    sha = proc.run(["git", "rev-parse", "HEAD"], cwd=REPO, env=probe).stdout.strip()
+    if branch.startswith("lane/"):
+        expected, source = branch.removeprefix("lane/"), "branch"
+    elif branch and branch != "HEAD":
+        expected, source = branch, "branch"
+    else:
+        expected, source = f"detached:{sha[:7]}", "detached"
     row = run_kit("lanes", ["true"], tmp_path, cwd=REPO)
-    assert row["lane"] == expected, (row["lane"], branch)
+    assert (row["lane"], row["lane_source"]) == (expected, source), (row["lane"], branch)
 
 
 def test_the_guarded_child_imports_what_the_lane_imports(tmp_path: Path) -> None:

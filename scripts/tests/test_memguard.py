@@ -213,7 +213,7 @@ def test_the_env_wins_and_the_row_says_so(tmp_path: Path) -> None:
 
 
 def test_a_detached_head_names_the_commit_rather_than_inventing_a_lane(tmp_path: Path) -> None:
-    """`HEAD` is not a lane. 57 rows in tonight's lake say `branch:HEAD` and none says which commit."""
+    """`HEAD` is not a lane: 57 rows in tonight's lake say `branch:HEAD` and name no commit."""
     receipt = tmp_path / "receipt.txt"
     repo = git_repo(tmp_path, "lane/probe-id")
     done = proc.run(

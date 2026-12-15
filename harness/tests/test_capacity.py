@@ -311,13 +311,14 @@ def test_a_queued_reservation_records_how_long_the_queue_held_it(tmp_path: Path)
     of them could say how long a core was refused. The queue is the only process that can time it.
     """
     holders = [_holder(tmp_path, weight=4, sleep_s=1.5, cpu_budget=4)]
-    late = _holder(tmp_path, weight=4, sleep_s=0.0, cpu_budget=4, wait_s=30)
+    late: subprocess.Popen[str] | None = None
     try:
         _held(holders[0])
+        late = _holder(tmp_path, weight=4, sleep_s=0.0, cpu_budget=4, wait_s=30)
         line = _held(late)
         assert float(line.rsplit("wait_s=", 1)[1]) > 0.5, line
     finally:
-        _close(*holders, late)
+        _close(*holders, *([late] if late is not None else []))
 
 
 def test_a_refused_run_carries_the_wait_it_spent_before_refusing(tmp_path: Path) -> None:
@@ -326,9 +327,11 @@ def test_a_refused_run_carries_the_wait_it_spent_before_refusing(tmp_path: Path)
     policy = capacity.Policy(cpu_budget=4, wait_s=0.3, wait_refresh_s=0.1, load_ceiling=1e9)
     try:
         _held(holder)
-        with pytest.raises(capacity.CapacityRefused) as refused:
-            with capacity.reserve(4, "probe", policy=policy, root=tmp_path, load1=lambda: 0.0):
-                pass
+        with (
+            pytest.raises(capacity.CapacityRefused) as refused,
+            capacity.reserve(4, "probe", policy=policy, root=tmp_path, load1=lambda: 0.0),
+        ):
+            pass
         assert refused.value.wait_s > 0.2
     finally:
         _close(holder)
