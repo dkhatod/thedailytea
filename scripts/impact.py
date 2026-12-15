@@ -322,13 +322,17 @@ def select(root: Path, base: str) -> Selection:
     )
     if not touched and not removed:
         return selection  # nothing to attribute: the static gate is the whole answer
-    if not graph.files():
+    if not graph.layout.path_roots:
+        # A checkout that declares no `[visibility] path_roots` resolves no import name at all, so
+        # every file looks unimported. That is a fact about the *tree*: 20 of the 30 commits this
+        # lane measured sit in trees that predate the declaration, and the sentence used to blame
+        # the changed file for it.
         return replace(
             selection,
             tests=(),
             fallback=(
-                f"no layout: {root}/harness/harness.toml declares no [visibility] path_roots and"
-                " scan_roots, so the graph holds no file and cannot answer -- a fact about this"
+                f"no layout: {root}/harness/harness.toml declares no [visibility] path_roots, so"
+                " no import name resolves here and nothing can be attributed -- a fact about this"
                 " tree, not about the change"
             ),
         )
