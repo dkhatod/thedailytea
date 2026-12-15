@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from .coverage_collect import expand_lines
+from .run_completion import latest_complete_coverage_run
 from .selector_imports import _import_candidates, _import_hits, _imports_of, _module_of
 
 COVERAGE_MAX_AGE = timedelta(days=7)
@@ -324,40 +325,16 @@ def select_tests(
             hist["passes"] += 1
     universe: set[str] = set(history)
 
-    # Latest ok pytest coverage run; stale means fallback like cold start.
-    # Runner-aware, mirroring lake.coverage_completeness: vitest coverage
-    # rows carry test-*file* nodeids (file-level attribution), so consuming
-    # a vitest run here would add file paths as selected nodeids and mix
-    # granularities. The run filter is the single choke point: both
-    # test_coverage queries below key off this run_id, and one run_id is
-    # one producer's run. NULL runner is legacy pytest. A pre-runner lake
-    # opened read-only has no runner column at all (ensure_schema never
-    # ran): retry unfiltered there, where every run is legacy pytest.
-    # _rows alone cannot express this — it swallows the missing-column
-    # error into the same [] a vitest-only lake legitimately returns.
-    coverage_run: str | None = None
-    stale = True
-    try:
-        cov_rows = [
-            tuple(row)
-            for row in conn.execute(
-                "SELECT run_id, collected_at FROM coverage_runs WHERE ok"
-                " AND coalesce(runner, 'pytest') = 'pytest'"
-                " ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
-            ).fetchall()
-        ]
-    except Exception:  # pre-runner lake opened read-only (no ensure_schema)
-        cov_rows = _rows(
-            conn,
-            "SELECT run_id, collected_at FROM coverage_runs WHERE ok"
-            " ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1",
-        )
-    if cov_rows:
-        coverage_run = str(cov_rows[0][0])
-        collected = _as_naive(cov_rows[0][1])
-        stale = collected is None or (
-            datetime.now(UTC).replace(tzinfo=None) - collected > COVERAGE_MAX_AGE
-        )
+    # Newest coverage run whose own record says it finished. A killed run is skipped by
+    # name, never consumed silently: `run_completion.latest_complete_coverage_run` owns the
+    # pick and the one line that says which run and why (`pick.note`, in `stats`).
+    pick = latest_complete_coverage_run(conn)
+    coverage_run, collected = pick.run_id, _as_naive(pick.collected_at)
+    stale = (
+        coverage_run is None
+        or collected is None
+        or (datetime.now(UTC).replace(tzinfo=None) - collected > COVERAGE_MAX_AGE)
+    )
 
     cov_desks: dict[str, set[str]] = {}
     cov_files: set[str] = set()
@@ -495,6 +472,7 @@ def select_tests(
         "universe": len(universe),
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
+        "coverage_note": pick.note,
         "coverage_usable": usable,
         "stale_coverage": stale or not usable,
         "safety_valve": False,

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import digest_file
+from .run_completion import ok_and_reason
 
 COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
 
@@ -212,10 +213,9 @@ def ingest_coverage_data(
 ) -> dict[str, Any]:
     """Fold one run's worker data files into test_coverage/coverage_runs.
 
-    ``ok`` is True only when at least one data file parsed and none failed.
-    Partial/corrupt coverage still lands its good rows with ``ok=False``.
-    No data files at all is not an attempt: no ``coverage_runs`` row.
-    Re-ingesting a run replaces its previous coverage rows (idempotent).
+    ``ok`` needs a parsed data file, no failures, and the run's own recorded end
+    (``run_completion.ok_and_reason``): partial, corrupt or killed runs still land their good
+    rows with ``ok=False`` and a reason. No data files is no row; re-ingest replaces rows.
     """
     run_dir = Path(run_dir)
     repo_root = Path(repo_root)
@@ -256,7 +256,7 @@ def ingest_coverage_data(
                         continue
                     merged.setdefault((nodeid, relative), set()).update(lines)
     summary["skipped"] = len(skipped)
-    summary["ok"] = summary["parsed"] >= 1 and summary["failed"] == 0
+    ok_and_reason(summary, run_dir, run_id)
 
     sha_cache: dict[str, str | None] = {}
 

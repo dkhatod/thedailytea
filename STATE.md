@@ -1,25 +1,25 @@
-# STATE — lane/instrument-refusals
+# STATE — lane/lake-ok (off `lane/instrument-refusals` e524f2117)
 
-**Next command:** `sh harness-local/agent-workflow/memguard.sh 8000 400 env TDT_COVERAGE_NIGHTLY=1 make test-visible`
-and read the last two lines: `0 collection error(s)` (no sentence) and `passed > 0` with `covered` rows.
+**Next command:** `uv run pytest harness/tests/test_visibility_run_completion.py harness/tests/test_visibility_coverage.py harness/tests/test_visibility_selector.py -q -p no:randomly`
+— 76 pass. Then `uv run python scripts/check_sizes.py --changed --base e524f2117` (0 over).
 
-**Where this is:** both P0s are committed (`d6d38dc32`, `49c36da39`, docs in the commit after).
+**Where this is:** built and green on this branch; the previous lane's state below is superseded
+(its record is `evidence/worklogs/lanes/instrument-refusals.md`, §6b corrected by this lane).
 
-- P0-1 `make selftest` with no `rg` → fixed in `harness/core/selftest.py` (`shutil.which` → rg,
-  then `grep -rF -l -s --null`; neither → `NOT MEASURED: neither rg nor grep is available` on the
-  row, exit 1). Proven: rc 2/2142 B traceback before, rc 0/2441 B green after on the same
-  `PATH=/usr/bin:/bin:/opt/homebrew/bin`, and rc 2/2703 B with 5 `NOT MEASURED` rows and no
-  traceback when neither tool is on PATH.
-- P0-2 the feed → `run_core` hands the child `TDTOBS_COVERAGE_NIGHTLY` (the app refuses any
-  unknown `TDT_` name), and a collection error is `NOT MEASURED: k collection error(s), first:
-  <file>: <reason>` with exit 2 (`collection.py`, `pytest_plugin.pytest_collectreport`,
-  `summary.collection_errors`).
+- `coverage_runs.ok` now means "these rows are the run's whole coverage". The ingest asks the
+  run's own record (`run_completion.run_end`): `run.exit` with `termination` null → complete;
+  with a signal or a `KILL_CODES` exit → killed; absent → unknown; and no `run.begin` → the
+  dir was never observed (a plugin-only pytest run), so nothing to contradict.
+- A refused run prints `NOT MEASURED: coverage for <run> — <executed>/<collected> executed
+  before <signal>`, and the row carries `state/finished/executed/collected/reason` in the
+  ingest summary (no schema change: `ok` stays the only stored bit, the numbers are derived).
+- The consumer (`selector`) reads `run_completion.latest_complete_coverage_run`, prints one
+  `_Source:` line naming the run it chose **and** the one it skipped, and never falls back
+  silently. `coverage_completeness` (which had no production reader) now prints with
+  `stale_ok_line` on `observe ingest`, including when the count is zero.
+- History is counted, not rewritten: 2 stale `ok` rows in the shared lake as of 15 Dec
+  (`SELECT run_id FROM coverage_runs WHERE ok` + the run dir each one names).
 
-**Open question:** `TDT_CAPACITY` / `TDT_WEIGHT` / the other memguard knobs are the *same*
-collision (a `TDT_` name the app does not know): running the feed under
-`TDT_CAPACITY=0 memguard.sh …` reproduces one collection error, first: `unknown environment
-variable(s): TDT_CAPACITY`. Out of this lane's brief (memguard's interface, not the feed's);
-it needs its own lane.
-
-**Last thing that worked:** the scoped tests `harness/tests/test_observer.py`,
-`test_selftest.py`, `test_observer_refusals.py`, and `check_sizes --changed` rc 0.
+**Open question:** if a lake outlives its run dirs (pruned to the last 20), the derived end is
+gone and only the stored `ok` remains — the count then reads 0 rather than 2. Report it as a
+measurement, never as "the lake is clean".
