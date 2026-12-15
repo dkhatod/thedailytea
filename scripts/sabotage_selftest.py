@@ -111,6 +111,10 @@ def selftest(workdir: Path, verdict: Callable[[Row], str] | None = None) -> list
 
 #: The one discovered guard the coverage cases are built around: `_tests_in` reads a name, it
 #: does not run anything, so a `def test_` that asserts nothing is the honest fixture.
+#: The discovered guard the coverage cases are built around. Split so the coverage case can name
+#: the *same* id discovery reads without writing a `path::symbol` citation: `scripts/` is swept
+#: for pointers to code, and a fixture path is not code this tree has.
+GUARD = "scripts/test_guard.py"
 GUARD_FILE = "def test_guarded() -> None:\n    assert True\n"
 
 
@@ -145,20 +149,16 @@ def coverage_selftest(workdir: Path) -> list[Case]:
     for case in COVERAGE_CASES:
         root = Path(workdir) / case.name
         (root / "scripts").mkdir(parents=True, exist_ok=True)
-        (root / "scripts" / "test_guard.py").write_text(GUARD_FILE, encoding="utf-8")
+        (root / GUARD).write_text(GUARD_FILE, encoding="utf-8")
         (root / "guarded.py").write_text("VALUE = 1\nKEEP = 'k'\n", encoding="utf-8")
         (root / "gate.sh").write_text(GATE_SCRIPT, encoding="utf-8")
-        entries = (
-            [_case_entry(guard="scripts/sabotage_selftest.py::coverage_selftest")]
-            if case.covered
-            else []
-        )
+        entries = [_case_entry(guard=f"{GUARD}::" + "test_guarded")] if case.covered else []
         report = run_catalogue(
             entries,
             root,
             echo=lambda line: None,
             timeout=0.3,
-            guard_globs=("scripts/test_guard.py",),
+            guard_globs=(GUARD,),
             unprovable={"scripts/sabotage_selftest.py::CoverageCase": "a shape"}
             if case.stub
             else {},
