@@ -1,14 +1,15 @@
 """The knob proofs for the numbers a *census page* prints: one more row, one more number.
 
 `scripts/knob_inputs.py` proves the numbers a lane reads off a gate's own output (a size budget,
-a spawn pin, a card row, an impact fan-in). The five numbers left unproved tonight were a
-different shape: each is printed by a **page** that sweeps a tree — the doc citations, the
-capacity price, the claim score, the denominator and the tier census — and each takes the tree it
-sweeps as a parameter or a path, which is what makes a fixture possible at all.
+a spawn pin, a card row, an impact fan-in). The numbers left unproved tonight were a different
+shape: each is printed by a **page** that sweeps a tree — the doc citations, the capacity price,
+the claim score, the denominator, the tier census and the scenario corpus's case count — and each
+takes the tree it sweeps as a parameter or a path, which is what makes a fixture possible at all.
 
-Every proof here therefore follows the same three steps, and none of them edits this checkout
-except the one instrument that has no path argument (`evidence/tier/counts.py` reads `table.tsv`
-beside itself, so that proof uses `restored` and asserts `git status --porcelain` came back):
+Every proof here therefore follows the same three steps, and only two edit this checkout: the
+instrument with no path argument (`evidence/tier/counts.py` reads `table.tsv` beside itself) and
+the corpus (`cases_spawn.py`, because a case is code). Both use `restored`, which asserts
+`git status --porcelain` came back:
 
 1. build a fixture tree or register with the number at a predicted value;
 2. change **one** input whose effect is predicted — one phantom citation, one more receipt, one
@@ -40,6 +41,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
+from harness.core import proc
 from knob_inputs import ROOT, ProofFailed, restored  # restored is re-exported
 
 CITATIONS = ROOT / "scripts" / "check_doc_citations.py"
@@ -58,6 +60,10 @@ DENOMINATOR = ROOT / "scripts" / "denominator.py"
 TIER = ROOT / "evidence" / "tier" / "counts.py"
 TIER_TABLE = ROOT / "evidence" / "tier" / "table.tsv"
 KNOB_MANIFEST = ROOT / "harness" / "knob_proofs.toml"
+SPAWN_CASES = ROOT / "harness" / "scenarios" / "cases_spawn.py"
+
+#: Three runs of 48 trees take 2.4 s measured; this is a lock or a hung child, not a slow disk.
+CORPUS_BUDGET_S = 120
 
 #: The one prediction + outcome a claims/denominator fixture carries. Written as data because the
 #: register's schema is `harness/bin/claims.py`'s, not this file's, and a fixture that drifts from
@@ -430,6 +436,84 @@ unproved = "a phantom row: it is the input of this proof, never a registry entry
     return f"{real} number(s) → {grown} with one more row → a row with both fields is refused"
 
 
+# --- 7. the scenario corpus's case count --------------------------------------------------------
+
+#: One more labelled case, appended as *code* because a case is code: `CASES` is a tuple of
+#: `Case` literals and each label is built by the same expression that writes its mutation, so the
+#: only honest way to add a case is to add one. `replace` copies a case that already passes and
+#: renames it, which keeps mutation and label in step. It goes in `cases_spawn.py` because that
+#: instrument needs no repository - one file, one integer - so a case costs milliseconds, not a
+#: commit.
+EXTRA_CASE = """
+
+from dataclasses import replace as _replace  # the knob proof's case; it leaves with it
+
+CASES = (*CASES, _replace(CASES[0], name="knob-extra-case"))
+"""
+
+
+def _scenario_numbers() -> tuple[int, tuple[str, ...]]:
+    """`(cases judged, instruments below their floor)` - `make scenarios`, as a child.
+
+    A child, not `_module`: the runner binds each instrument's `CASES` at import, so an edit made
+    in this process is invisible to it - and a proof that reloads its own fixture is the shape that
+    hides a cache. This is the command a lane types and its `--json` is the page's own numbers;
+    `sys.executable` skips the `uv` resolution that no measured run of the page spends.
+    """
+    ran = proc.run(
+        [sys.executable, "-m", "harness.scenarios.run", "--json"],
+        cwd=ROOT,
+        timeout=CORPUS_BUDGET_S,
+    )
+    if ran.code not in (0, 1):
+        raise ProofFailed(f"scenarios exited {ran.code}: {ran.stderr or ran.stdout}")
+    try:
+        payload = json.loads(str(ran.stdout))
+    except json.JSONDecodeError as error:
+        raise ProofFailed(f"scenarios printed no JSON run: {error}: {ran.stdout}") from error
+    return int(payload["cases"]), tuple(sorted(payload.get("below_floor") or ()))
+
+
+def a_labelled_case_moves_the_scenario_count() -> str:
+    """`make scenarios`: the case count is the corpus on disk, so one more case is one more judged.
+
+    The summary line prints `48 cases`, and a corpus's whole claim is that the number is what was
+    judged: a typed 48 is a page agreeing with a corpus nobody grew. So the knob is the corpus -
+    one more `Case` in `cases_spawn.py`, appended inside `restored` and put back byte for byte -
+    and the direction is the summary's total and nothing else, because the added case is copied
+    from one that holds: 48 cases → 49 with no instrument below its floor, then 48 again.
+
+    What this cannot show: whether a label is *right*. A case whose `expect` is wrong counts the
+    same as one whose label holds; the corpus grades its own labels (I4), this number only counts
+    them.
+    """
+    before, before_below = _scenario_numbers()
+    if before_below:
+        raise ProofFailed(
+            f"the corpus is already below a floor ({', '.join(before_below)}): nothing to measure"
+        )
+    with restored(SPAWN_CASES):
+        SPAWN_CASES.write_bytes(SPAWN_CASES.read_bytes() + EXTRA_CASE.encode("utf-8"))
+        grown, grown_below = _scenario_numbers()
+    again, again_below = _scenario_numbers()
+    if grown != before + 1:
+        raise ProofFailed(f"cases {before} → {grown} with one more labelled case, not one more")
+    if grown_below:
+        raise ProofFailed(
+            f"the added case put {', '.join(grown_below)} below its floor: a case is judged and"
+            " counted, never passed"
+        )
+    if (again, again_below) != (before, before_below):
+        raise ProofFailed(
+            f"after the restore the run is {again} cases with {again_below} below floor, not"
+            f" {before} and none"
+        )
+    return (
+        f"cases {before} → {grown} with one more labelled case → {again} restored, "
+        "0 instrument(s) below floor in all three runs"
+    )
+
+
 #: The proofs this module owns, by the name a row's `proof` field uses. `scripts/knob_proofs.py`
 #: merges this with `knob_inputs.PROOFS`; a row naming a name in neither is red.
 PROOFS: dict[str, Callable[[], str]] = {
@@ -439,4 +523,5 @@ PROOFS: dict[str, Callable[[], str]] = {
     "a_register_row_moves_the_denominator": a_register_row_moves_the_denominator,
     "a_table_row_moves_the_tier_census": a_table_row_moves_the_tier_census,
     "a_phantom_row_moves_the_proof_count": a_phantom_row_moves_the_proof_count,
+    "a_labelled_case_moves_the_scenario_count": a_labelled_case_moves_the_scenario_count,
 }

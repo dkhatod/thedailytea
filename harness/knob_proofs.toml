@@ -122,3 +122,11 @@ command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
 number = "tests the selector keeps for a change"
 proves = "one test that reaches the change is `tests 1 reached`, and deleting it is 0"
 proof = "a_test_moves_the_selected_count"
+
+[[instrument]]
+name = "scenarios"
+entry = "harness/scenarios/run.py"
+command = "make scenarios"
+number = "cases judged, and the instruments below their floor"
+proves = "the case count is the corpus on disk and not a typed 48: one more labelled case is one more judged, and it does not fall below a floor"
+proof = "a_labelled_case_moves_the_scenario_count"

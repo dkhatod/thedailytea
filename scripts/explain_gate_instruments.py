@@ -54,7 +54,11 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
             "every number a lane quotes off these pages moves when one named input is "
             "changed, in the predicted direction, and the tree is byte-identical afterwards"
         ),
-        cost="~25 s warm, 12 proofs, one of which edits `evidence/tier/table.tsv` under a restore",
+        cost=(
+            "~11 s warm, 13 proofs, two of which edit this checkout under a restore: "
+            "`evidence/tier/table.tsv`, and `harness/scenarios/cases_spawn.py` (the corpus's case "
+            "count, three 48-tree runs at 2.4 s each)"
+        ),
         when=(
             "`make selftest` (nightly) proves it alive; a lane runs it before quoting one of "
             "its numbers, which is what the exit-2 refusal asks for"
