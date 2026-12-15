@@ -283,3 +283,10 @@ def test_the_corrected_pages_name_the_command_that_does_the_job() -> None:
     flakes = (vocab.ROOT / "docs" / "harness" / "FLAKES.md").read_text(encoding="utf-8")
     assert "in `make land-gate`" not in flakes, "no gate runs a flake lint; land-gate runs no lint"
     assert "`make flake-test`" in flakes and "`make flake-quarantine`" in flakes
+
+    placement = (vocab.ROOT / "docs" / "harness" / "PLACEMENT.md").read_text(encoding="utf-8")
+    assert "make land-gate`/`make impact` (planned)" not in placement, (
+        "land-gate exists (scripts/land_gate.py), so a page calling it planned is the same lie in "
+        "reverse; `impact` is the one that is planned"
+    )
+    assert "`make land-gate`" in placement, "it is the REPO tier's merge-sha gate"
