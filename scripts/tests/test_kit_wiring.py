@@ -119,12 +119,17 @@ def test_no_make_target_is_recorded_under_a_name_it_did_not_run(tmp_path: Path) 
     assert {row["lane"] for row in made} == {"probe"}, made
 
 
-def test_the_scoreboard_reads_all_seven_guarded_verbs_from_the_makefile() -> None:
+def test_the_scoreboard_reads_all_eight_guarded_verbs_from_the_makefile() -> None:
     """The guarded set is parsed, so a multi-line recipe must not hide a verb behind its first line.
 
     Measured: `lane-start` was invisible to the parser because its guard is the *second* recipe
     line, and a `make lanes` row for it would have printed `not corroborated` for a verb that has a
-    receipt. The seven are asserted by name because an eighth is a decision, not a parse.
+    receipt. The eight are asserted by name because a ninth is a decision, not a parse.
+
+    The eighth is `verify-fast`, and it is a decision taken on a measurement: the gate left three
+    run dirs in the lake and no receipt row, so a census over `receipts.jsonl` read the gate as
+    "nothing ran". Its guard sits *inside* the `--stage "suite=…"` argument, which is why this
+    parser (tab lines, `$(KIT_GUARD)` in the text) has to see it at all.
     """
     sys.path.insert(0, str(REPO / "scripts"))
     import lanes_claims
@@ -137,6 +142,7 @@ def test_the_scoreboard_reads_all_seven_guarded_verbs_from_the_makefile() -> Non
         "law-check",
         "log-lint",
         "harness-docs",
+        "verify-fast",
     }
 
 

@@ -32,8 +32,23 @@ sys.path.insert(0, str(REPO))
 
 from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
 
-#: The kit verbs the trial scores, as the Makefile spells them.
-KIT = ("quick", "selftest", "lane-start", "law-check", "log-lint", "harness-docs", "lanes")
+#: The kit verbs this file insists on, as the Makefile spells them.
+#:
+#: Seven are the kit the trial scores. `verify-fast` is the eighth and a different kind of thing: it
+#: is the gate, and until it was guarded `make verify-fast` left three run dirs in the lake and
+#: **0** rows in `receipts.jsonl` — so the census read the gate as "no repo tool ran". A gate run is
+#: a repo tool run, and the row is the only record a lane leaves when it fixes something without an
+#: agent.
+KIT = (
+    "quick",
+    "selftest",
+    "lane-start",
+    "law-check",
+    "log-lint",
+    "harness-docs",
+    "lanes",
+    "verify-fast",
+)
 
 #: A target at column zero: `name:`, not an assignment (`:=`, `?=`, `+=`).
 _TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*):(?!=)")
