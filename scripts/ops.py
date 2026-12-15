@@ -60,9 +60,11 @@ Exit contract for `make ops` — 0 every step measured and no finding · 1 a har
 produced but at least one row is red or NOT MEASURED, or the budget was exceeded (the tree's state
 is a fact, not the loop's failure) · 3 usage.
 
-The verdict words a step's own page may print are `red`, `unmeasurable`, `broken` (see
-`ops_types.page_verdict`): `make` exits 2 for *any* failed recipe, so the code cannot carry the
-verdict and the words are the contract (LAW-QUEUE 57).
+The verdict a step carries is the line it prints about itself -- `selftest: exit 1 — 2 red(s)`,
+`reds: exit 2 — this tree has uncommitted work…`, `claims: exit 0 — register sound` -- read by
+`ops_types.page_verdict(step, text)` for every step, by the step's own name: `make` exits 2 for
+*any* failed recipe, so the process code cannot carry the verdict (LAW-QUEUE 57). A step that
+prints no such line crashed: that is `broken`, and it stops the night (LAW-QUEUE 41).
 """
 
 from __future__ import annotations
@@ -95,6 +97,7 @@ from ops_types import (  # pyrefly: ignore[missing-import]
     PAGE_DIR,
     RED,
     ROOT,
+    SEVERITY,
     UNMEASURED,
     Measure,
     Ran,
@@ -362,32 +365,40 @@ def loop(
         status, detail = status_of(step, ran)
         facts: dict[str, object] = {}
         if step.key == "selftest":
-            # The counts the page needs. The *verdict* is `status_of`'s: it reads the printed
-            # `N red(s)` for every step, so this run's exit 2 ("could not vouch") cannot hide the
-            # three instruments it already judged red. One home for "a red is a red".
+            # The counts the page needs, read from the whole page. The *verdict* is `status_of`'s,
+            # from the page's own last line -- so this run's exit 2 ("could not vouch") cannot hide
+            # the instruments it already judged red. One home for "a red is a red".
             facts = selftest_facts(ran)
         elif step.key == "reds":
             facts = reds_facts(ran)
         elif step.key == "claims":
             facts = claims_facts(ran)
         measure = Measure(step.key, status, ran.seconds, detail, facts)
+        # Only a *green* first run is re-run with `--check`: there is nothing to compare when the
+        # page is already red or unmeasured, and the night is about to halt on `broken`. So of the
+        # fold's four-by-four pairs, exactly one is reachable here -- `(ok, check)` -- and the fold
+        # is `min` only for that pair. The guard is the reachability, not the fold (review §1).
         if step.key in {"report", "scorecard", "life"} and status == OK:
             measure = with_check(step, measure)
         measures.append(measure)
-        if status == BROKEN:
+        # The halt reads the *folded* pair (`measure`), never the first run's word: `with_check`
+        # replaces an `ok` first run with the check's worse one, so a crash in the `--check` re-run
+        # is `broken` here and stops the night (LAW-QUEUE 57). Testing `status` let `report` print
+        # `broken` while `life`, `claims` and `flakes` ran behind it.
+        if measure.status == BROKEN:
             # Not `hard`, and not the person's override either: an instrument that crashed measured
             # nothing, so every row below it is decoration and `record and continue` is how a night
             # is spent measuring with a ruler nobody can read (LAW-QUEUE 41, 57).
-            hard_stop = f"`{step.key}` is broken — {detail}"
+            hard_stop = f"`{step.key}` is broken — {measure.detail}"
             break
-        if step.hard and status == RED:
+        if step.hard and measure.status == RED:
             if not keep_going:
-                hard_stop = f"`{step.key}` is red — {detail}"
+                hard_stop = f"`{step.key}` is red — {measure.detail}"
                 break
             # The person's override: the four pages below are worth having even with a red ruler,
             # as long as the first line of the page says the ruler is red. Never the default --
             # an unattended loop that runs past a broken instrument reports numbers nobody can use.
-            continued = f"RULER RED, continued on request — `{step.key}` {detail}"
+            continued = f"RULER RED, continued on request — `{step.key}` {measure.detail}"
             measures.append(Measure("continued", RED, 0.0, continued, {}))
             warnings.append(continued)
 
@@ -420,6 +431,11 @@ def with_check(step: Step, measure: Measure) -> Measure:
     ran = run([*step.argv, "ARGS=--check"], timeout=step.timeout)
     status, detail = status_of(step, ran)
     total = measure.seconds + ran.seconds
+    # The fold is total over the four states (`SEVERITY`), and only the `(ok, check)` pair is
+    # reachable: `loop()` calls this only when the first run is `ok`. So `min` is not defending
+    # against a green check upgrading a red first run -- the caller never forms that pair -- it is
+    # reading the `--check` re-run's own word, and a `broken` from that run must stop the night.
+    status = min((measure.status, status), key=SEVERITY.index)
     if status == OK:
         return Measure(step.key, OK, total, measure.detail + " · --check agrees", measure.facts)
     return Measure(step.key, status, total, measure.detail + f" · --check: {detail}", measure.facts)
