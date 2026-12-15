@@ -90,7 +90,7 @@ invoker = "make ops runs it as its `claims` step (`scripts/ops.py`: `make claims
 valid = { args = ["ARGS=--score"], expect = "row" }
 invalid = { args = ["ARGS=--lane no-such-lane --check"], expect = "refuses" }
 
-# `denominator` is ADR 0195's registry: the seven instruments that print a rate, each with
+# `denominator` is ADR 0195's registry: the six instruments that print a rate, each with
 # `measured/eligible` read from its real store. It is graded on the whole page, not one row, because
 # a single row is what the page exists to stop being read as the whole. The refusal is a name the
 # registry does not hold — a filter that matches nothing must not look like a clean tree.

@@ -28,7 +28,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
 | Edit a file another lane may be editing | [Lanes: who is editing what](lanes.md) | [Contributor rules](../AGENTS.md) — a claim is advisory, never a lock |
 | Score a prediction instead of asserting it | [Claims: register, then get scored](claims.md) | `make claims ARGS=--score` — Brier per lane, and the retro-fit guard |
-| Read a rate and ask what it is a fraction of | [ADR 0195](adr/0195-an-instrument-prints-its-denominator.md) | `make denominator` — 7 instruments, each `measured/eligible` from its own store with the store's age; `PARTIAL` where no floor is declared, `UNKNOWN (below 0.80)` below a declared one, never `0 %` |
+| Read a rate and ask what it is a fraction of | [ADR 0195](adr/0195-an-instrument-prints-its-denominator.md) | `make denominator` — 6 instruments, each `measured/eligible` from its own store with the store's age; `PARTIAL` where no floor is declared (the default), `UNKNOWN (below 0.80)` only below a floor a row declared because its population can move, never `0 %` |
 
 ## Read in this order
 
