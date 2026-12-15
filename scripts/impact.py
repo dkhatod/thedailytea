@@ -45,24 +45,24 @@ the output cannot disagree:
 1. ``imports`` -- the reverse closure of the changed files. A deletion is not a
    rung of its own: the statements that still name the removed path seed the same
    closure, and the rung reads ``deletion (N importer(s) named it)``;
-2. ``pytest`` -- the change is loaded rather than imported: ``conftest covers N
-   test file(s) under it``, ``N changed test file(s) run themselves``, a test
-   helper in a test directory ``covers N test file(s) there``.
+2. ``pytest`` -- the change is loaded rather than imported, and the clause names
+   the loading: ``pytest (conftest covers N test file(s) under it)``,
+   ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
+   test directory covers N test file(s) there)``.
 
-The rungs stack: one verdict line can read ``by deletion (1 importer(s) named
-it) + imports + pytest (conftest covers 4 test file(s) under it)``.
+The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
+covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
+the depth cap's cost beside it (``(by <rule>; depth ≤ 4 dropped 0 file(s))``): a
+bound printed beside a selection is a measurement, one hidden behind it is a proof
+nobody made.
 
 A change the ladder cannot place is a **fallback** -- ``→ cannot attribute this
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
-selection. Four limits remain, and they are the graph's, not the rung's: a tree
-that declares no ``[visibility] path_roots`` (``no layout:``), a file a declared
-load site opens (``load site:``), a deleted path no remaining import names
-(``deletion:``), and a file nothing static reaches, whose only consumer may be a
-subprocess, a fixture or nobody (``no importer:``).
-
-The receipt carries the depth cap's cost too -- a bound printed beside a
-selection is a measurement, one hidden behind it is a proof nobody made -- and a
-tree that declares no layout says so instead of blaming the changed file.
+selection. Four limits remain, and they are the tree's and the graph's, not the
+rung's: a tree that declares no ``[visibility] path_roots`` (``no layout:``), a
+file a declared load site opens (``load site:``), a deleted path no remaining
+import names (``deletion:``), and a file nothing static reaches, whose only
+consumer may be a subprocess, a fixture or nobody (``no importer:``).
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
