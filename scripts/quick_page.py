@@ -13,6 +13,7 @@ stage that declined *and* had a red while the process exited 2.
 
 from __future__ import annotations
 
+import traceback
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # a runtime import here would be a cycle: `quick` imports this module's page
@@ -66,3 +67,19 @@ FOOTER = (
     "(coverage_collect._SOURCE_PREFIXES is backend/app + frontend/src only, so those files can "
     "never have an edge), the frontend type gate, or a red that was already on the base"
 )
+
+
+#: The code a crash exits with. `2` is the legend's "could not be measured", which stays true; the
+#: word on the page is what tells a refusal from a broken instrument.
+BROKEN_EXIT = 2
+
+
+def crash_line(exc: BaseException) -> str:
+    """The verdict a crash prints: one line, the word `broken`, and the exception's own summary.
+
+    `make` erases the exit code (any failed recipe is 2), so the word is the only contract a loop
+    can read; the traceback goes to stderr for the person, never into the classified line. A crash
+    is not a refusal: an instrument that fell over measured nothing (LAW-QUEUE 41, 57).
+    """
+    summary = traceback.format_exception_only(type(exc), exc)[-1].strip().splitlines()[0]
+    return f"quick: exit {BROKEN_EXIT} — broken: {summary[:160]}"

@@ -483,3 +483,109 @@ def test_the_quick_legend_names_two_for_unmeasurable_and_never_for_a_missing_tar
     assert "could not be measured" in step.legend, step.legend
     assert "no `quick` target" not in step.legend, step.legend
     assert step.unmeasured_codes == (2,), step.unmeasured_codes
+
+
+# ------- the verdict is the page's own line, not the child's exit code (LAW-QUEUE 57) ----------
+#
+# On this repo the exit code carries no information for a make step: a failed recipe makes `make`
+# exit 2, so `unmeasured_codes=(2,)` cannot tell a red from a decline -- `make quick BASE=cdeefdeb0`
+# exits 2 on a page that prints `2 red(s)`. The words are the contract; the count corroborates them.
+
+
+def quick_ran(*, footer_pad: int = 0, out: str | None = None) -> ops.Ran:
+    """The page `make quick` really prints: `render` + `FOOTER` + the verdict, legend on stderr.
+
+    Not a one-line paste: 10 stage rows, the 263-character footer, the tool's verdict on stdout and
+    `make`'s own banner plus recipe-failure line on stderr -- the shape that made `tail(4)` cut the
+    count off at 300 characters.
+    """
+    import quick  # scripts/ is on sys.path, so the page is built by the real renderer
+
+    stages = [
+        quick.Stage(
+            "shape", 20.0, 6.8, reds=["shape: raw-runner — a raw subprocess.run"], measured=True
+        ),
+        quick.Stage("static", 15.0, 1.5, measured=True),
+        quick.Stage("sizes", 8.0, 0.2, measured=True, detail=["size: 10 changed file(s) checked"]),
+        quick.Stage(
+            "affected", 15.0, 13.8, reds=["affected — 1 failed, 110 passed"], measured=True
+        ),
+    ]
+    page = quick.render(stages, base="cdeefdeb0", seconds=22.3)
+    footer = quick.FOOTER + "x" * footer_pad
+    body = f"{page}\n{footer}\nquick: exit 1 — red, 2 red(s), 22.3 s of 60 s\n"
+    banner = (
+        "quick: exit 1 — 0 = green; 1 = red; 2 = could not be measured (and no stage is red)"
+        " — see the named stage\nmake: *** [Makefile:785: quick] Error 2\n"
+    )
+    return ops.Ran(code=2, seconds=22.3, out=body if out is None else out, err=banner)
+
+
+def test_a_real_quick_page_that_holds_reds_is_never_not_measured() -> None:
+    """The real page, not a one-line stand-in: `tail(4)` is cut at 300 characters and the footer is
+    263 of them, so the `N red(s)` the page printed sat 8 characters inside the cut.
+
+    This one passes before the fix and is the regression pin for the artifact; the padded one below
+    is the red.
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    status, detail = ops.status_of(step, quick_ran())
+    assert status == ops.RED, detail
+    assert "2 red(s)" in detail, detail
+
+
+def test_ops_reads_a_red_past_a_footer_that_grew_forty_characters() -> None:
+    """The footer grew once this week; nothing failed when it grew. Past 273 characters the ops
+    verdict for `make quick` silently reads NOT MEASURED -- and the guard is `len(quick.FOOTER)` in
+    `scripts/tests/test_quick.py`, not this cut. The verdict line is the contract, so a longer
+    footer may not change the answer at all.
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    status, detail = ops.status_of(step, quick_ran(footer_pad=40))
+    assert status == ops.RED, detail
+    assert "2 red(s)" in detail, detail
+
+
+def test_a_crash_inside_quick_is_broken_and_never_not_measured() -> None:
+    """A deliberate `RuntimeError` in `main()`: through `make` the page read NOT MEASURED, and
+    invoked directly it read `red` with the traceback as its detail -- both wrong for an instrument
+    that measured nothing. `broken` is its own word, and `make` cannot erase it (LAW-QUEUE 41).
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    assert ops.BROKEN == "broken"
+    ran = ops.Ran(
+        code=2,
+        seconds=1.0,
+        out="quick: exit 2 — broken: RuntimeError: instrument exploded\n",
+        err=(
+            "Traceback (most recent call last):\n"
+            '  File "scripts/quick.py", line 598, in main\n'
+            '    raise RuntimeError("instrument exploded")\n'
+            "RuntimeError: instrument exploded\n"
+            "make: *** [Makefile:785: quick] Error 2\n"
+        ),
+    )
+    status, detail = ops.status_of(step, ran)
+    assert status == ops.BROKEN, detail
+    assert "RuntimeError: instrument exploded" in detail, detail
+
+
+def test_a_broken_instrument_halts_the_loop_even_without_a_hard_step(
+    monkeypatch: pytest.MonkeyPatch, page_dir: Path
+) -> None:
+    """`quick` is not a hard step, so a crash in it was "record and continue" -- the night went on
+    measuring with an instrument whose page says only that it fell over. A broken ruler halts.
+    """
+    fake = full(
+        ("show HEAD:Makefile", ops.Ran(code=0, seconds=0.01, out="quick:\nselftest:\n")),
+        ("make quick", quick_ran(out="quick: exit 2 — broken: RuntimeError: boom\n")),
+    )
+    monkeypatch.setattr(ops, "run", fake)
+
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+
+    assert outcome.code == ops.EXIT_HARD, outcome.code
+    assert not fake.ran("make selftest"), "a broken instrument stops the run before the next step"
+    text = (page_dir / "2026-12-14.md").read_text()
+    assert "broken" in text, text
+    assert "RuntimeError: boom" in text, "the page names what fell over"

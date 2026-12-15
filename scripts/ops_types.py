@@ -16,12 +16,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE_DIR = Path("evidence/ops")
 BUDGET_S = 300
-OK, RED, UNMEASURED = "ok", "red", "NOT MEASURED"
+OK, RED, UNMEASURED, BROKEN = "ok", "red", "NOT MEASURED", "broken"
 EXIT_CLEAN, EXIT_HARD, EXIT_FINDING, EXIT_USAGE = 0, 1, 2, 3
 
-#: The count a target prints when it already holds reds ("3 red(s)"). An exit code is a summary a
-#: target may have written before it finished judging; the count is the verdict itself.
+#: The count a target prints when it already holds reds ("3 red(s)"). It corroborates the page's
+#: verdict line and is printed as the detail; it is never the only source.
 REDS_REPORTED = re.compile(r"(\d+)\s+red", re.I)
+
+#: The page's own verdict line, which is the contract (LAW-QUEUE 57). Both spellings are live on
+#: this tree: `quick` prints `quick: exit 1 — red, 2 red(s), 22.3 s of 60 s`, and a step that names
+#: its base first reads `base <sha> · exit N — <verdict>`. `make` erases the child's code for every
+#: failed recipe (always 2), so the words after the dash are the only thing a loop may read.
+VERDICT_LINES = (
+    re.compile(r"^(?:quick: )?base .* · exit \d+ — (.+)$"),
+    re.compile(r"^quick: exit \d+ — (.+)$"),
+)
+
+#: The three verdicts a page may carry, as the *first word* of the words after the dash. A target's
+#: legend (`0 = green; 1 = red; 2 = could not be measured…`) also matches `VERDICT_LINES` when it is
+#: printed as `quick: exit N — …`, so the match must start with one of these, never merely contain
+#: one: the legend starts with a digit and is therefore never a verdict.
+VERDICTS = (
+    ("broken", BROKEN),
+    ("unmeasurable", UNMEASURED),
+    ("could not be measured", UNMEASURED),
+    ("red", RED),
+)
 
 
 @dataclass
@@ -84,21 +104,52 @@ class Measure:
         return f"| `{self.key}` | {self.status} | {self.seconds:.1f} s | {self.detail} |"
 
 
-def status_of(step: Step, ran: Ran) -> tuple[str, str]:
-    """Map one child's exit code to a verdict, using the legend the target itself printed.
+def page_verdict(text: str) -> tuple[str, str] | None:
+    """The first verdict line in `text`, as `(state, that line)`; `None` when the page printed none.
 
-    One exception, and it is a ruling rather than a heuristic: **a run that already holds a red is
-    red, whatever code carries it** (LAW-QUEUE 41 -- a correct refusal must not mask another
-    refusal). `selftest` proved the shape first: `--allow-dirty` on a dirty tree exits 2 ("I could
-    not vouch") *after* judging 3 instruments red, and mapping that to NOT MEASURED made the hard
-    stop unfireable. `quick` is the second: it exits 2 for a stage that declined while three other
-    stages are red, so the nightly page lost three real reds. The rule lives here, once, for every
-    step -- the target's own printed count outranks its exit code.
+    `text` is `Ran.text`, stdout before stderr, so a target's own verdict line is read before the
+    legend `make` prints after it. A line only counts when the words after the dash *begin* with a
+    verdict: a legend (`0 = green; 1 = red; 2 = could not be measured…`) matches the pattern too,
+    and reading it as a verdict would turn every green run into a refusal.
+    """
+    for line in text.splitlines():
+        for pattern in VERDICT_LINES:
+            found = pattern.match(line.strip())
+            if not found:
+                continue
+            words = found.group(1).split(",", 1)[0].strip().lower()
+            state = next((state for word, state in VERDICTS if words.startswith(word)), None)
+            if state:
+                return state, line.strip()
+    return None
+
+
+def status_of(step: Step, ran: Ran) -> tuple[str, str]:
+    """Map one child to a verdict: the page's own line first, the exit code only as a fallback.
+
+    LAW-QUEUE 57: every failed recipe makes `make` exit 2, so on this repo the exit code carries no
+    information for any step -- `make quick` exits 2 on a page printing `2 red(s)`. The words after
+    the dash are the contract; `N red(s)` corroborates them (an `unmeasurable` line that also holds
+    reds is red, LAW-QUEUE 41: a refusal may not mask a red) and is printed as the detail.
+
+    `broken` is its own verdict, not a refusal: an instrument that crashed measured nothing, and a
+    loop may record a refusal and continue but must halt on a broken ruler.
     """
     if ran.missing:
         return UNMEASURED, ran.missing
     if ran.timed_out:
         return RED, f"timeout {step.timeout} s"
+    found = page_verdict(ran.text)
+    if found:
+        state, line = found
+        reported = REDS_REPORTED.search(line)
+        count = int(reported.group(1)) if reported else 0
+        if count and state == UNMEASURED:
+            state = RED
+        detail = (
+            f"exit {ran.code} — {count} red(s): {line}" if count else f"exit {ran.code} — {line}"
+        )
+        return state, detail
     if ran.code == 0:
         return OK, ran.tail(1)
     reported = REDS_REPORTED.search(ran.tail(4))

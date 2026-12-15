@@ -56,6 +56,9 @@ The declined stage still prints `NOT MEASURED` with its reason on its own row: b
 one. A lake that will not open is **not** a source of 2: it prints `affected: unknown (<file> -- no
 run executed it)` per file and falls back to the manifest, a measured absence rather than a
 decline. `make` returns 2 for any failed recipe, so the tool's own code is printed on its last line.
+A crash is the third state: an uncaught exception prints `quick: exit 2 — broken: <exception>` and
+the traceback on stderr, because a broken instrument is neither a red nor a refusal and `ops` halts
+on the word `broken` (LAW-QUEUE 41: a correct refusal may not hide a crash).
 
 **A dirty tree is reported, not fatal, and that is a deliberate departure from the brief.** The
 defect the brief predicted is real for `selftest`, which refuses a dirty `STATE.md` because an
@@ -77,6 +80,7 @@ import json
 import re
 import sys
 import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -591,7 +595,12 @@ def last_line(output: str) -> str:
 # The page itself -- `render`, the row ladder, the footer -- is `quick_page`, split out when the
 # four stages and their reasons reached the 700-line budget. Re-exported here because `quick.render`
 # is the name every test and every reader already has.
-from quick_page import FOOTER, render  # noqa: E402  # pyrefly: ignore[missing-import]
+from quick_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    BROKEN_EXIT,
+    FOOTER,
+    crash_line,
+    render,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -669,5 +678,20 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
+def run_main(argv: list[str] | None = None) -> int:
+    """`main`, with a crash printed as the page's `broken:` line instead of a bare traceback.
+
+    The traceback still goes to stderr -- a person needs it -- but the classified line is one, and
+    it is stdout's last verdict, because `make` erases the code: a crashed instrument exited 2 and
+    read NOT MEASURED, and invoked directly it exited 1 and read `red` on its own traceback.
+    """
+    try:
+        return main(argv)
+    except Exception as exc:  # a crash must print a verdict, never only a traceback
+        traceback.print_exc()
+        print(crash_line(exc))
+        return BROKEN_EXIT
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_main())

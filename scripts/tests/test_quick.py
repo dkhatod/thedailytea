@@ -545,11 +545,56 @@ def test_the_json_page_carries_the_sample_and_the_rule(
 
 
 def test_the_docstring_enumerates_both_sources_of_exit_2() -> None:
-    """An enumerative list that stops enumerating is a lie: a kill is a second source of 2."""
+    """An enumerative list that stops enumerating is a lie: a kill is a second source of 2.
+
+    The assertion is the *sentence that enumerates*, not a word from it: the old one looked for
+    `killed`, which occurs twice in this paragraph, so rewriting the list left it green.
+    """
     paragraph = quick.__doc__.split("**Exit codes.**", 1)[1].split("**A dirty tree", 1)[0]
-    assert "shape budget" in paragraph, paragraph
-    assert "killed" in paragraph, "a timeout in static/sizes/affected is a source of 2"
-    assert "whenever any stage is red" in paragraph, paragraph
+    flat = " ".join(paragraph.split())
+    enumeration = (
+        "there are exactly two such sources: the shape budget ran out before its candidates did, "
+        "or a child was killed at its timeout"
+    )
+    assert enumeration in flat, flat
+    assert "whenever any stage is red" in flat, flat
+
+
+def test_the_footer_is_short_enough_for_a_reader_that_cuts_at_three_hundred() -> None:
+    """The footer is page prose and it grew once this week; past 273 characters the ops verdict for
+    `make quick` silently reads NOT MEASURED in any reader that cuts `tail(4)` at 300 characters.
+
+    Measured on this box (2026-12-15): the real page reads `red` at 263 and flips at 273
+    (`tail(4)` is 300 bytes, the footer 263, the count 8 characters inside the cut). The classifier
+    now reads the verdict line, so this is a canary for the fallback path, not the mechanism.
+    """
+    assert len(quick.FOOTER) < 273, (
+        f"FOOTER is {len(quick.FOOTER)} characters: past this length the ops verdict for "
+        "`make quick` silently reads NOT MEASURED in a reader that cuts tail(4) at 300"
+    )
+
+
+def test_a_crash_prints_a_broken_line_instead_of_measuring_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A deliberate `RuntimeError`: the process printed a traceback and no verdict, so `ops` read
+    `NOT MEASURED` through `make` (exit 2) and `red` directly (exit 1, traceback as the detail).
+
+    A broken instrument is neither. The word is `broken`, and it is printed as a page line because
+    `make` erases the exit code: every failed recipe exits 2.
+    """
+
+    def boom(*_a: object, **_kw: object) -> None:
+        raise RuntimeError("instrument exploded: first line only")
+
+    monkeypatch.setattr(quick, "porcelain", boom)
+    code = quick.run_main(["--base", "x"])
+    out = capsys.readouterr().out
+
+    assert code == 2, "the code stays 2 (`could not measure`); the word on the page is the contract"
+    line = next(one for one in out.splitlines() if one.startswith("quick: exit 2 — broken:"))
+    assert "RuntimeError: instrument exploded: first line only" in line, line
+    assert "Traceback" not in line, "the verdict is one line; the traceback goes to stderr"
 
 
 # ------------------------------- the third facet format: named, tested, or deleted (§81) ----

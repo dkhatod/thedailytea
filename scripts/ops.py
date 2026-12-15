@@ -81,6 +81,7 @@ from ops_page import (  # pyrefly: ignore[missing-import]
     selftest_facts,
 )
 from ops_types import (  # pyrefly: ignore[missing-import]
+    BROKEN,
     BUDGET_S,
     EXIT_CLEAN,
     EXIT_FINDING,
@@ -368,6 +369,12 @@ def loop(
         if step.key in {"report", "scorecard", "life"} and status == OK:
             measure = with_check(step, measure)
         measures.append(measure)
+        if status == BROKEN:
+            # Not `hard`, and not the person's override either: an instrument that crashed measured
+            # nothing, so every row below it is decoration and `record and continue` is how a night
+            # is spent measuring with a ruler nobody can read (LAW-QUEUE 41, 57).
+            hard_stop = f"`{step.key}` is broken — {detail}"
+            break
         if step.hard and status == RED:
             if not keep_going:
                 hard_stop = f"`{step.key}` is red — {detail}"
