@@ -36,6 +36,13 @@ faces-check:
 	uv run python scripts/instance_curated_fonts.py --check
 	uv run python scripts/export_faces.py --check
 
+# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
+# Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
+# exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.
+.PHONY: schema-doc
+schema-doc:
+	uv run python scripts/gen_schema_doc.py $(ARGS)
+
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full verify-docs setup-browsers
 setup-browsers:
@@ -263,7 +270,7 @@ cover:
 page-end:
 	uv run python scripts/page_end.py $(if $(PLAN),--plan $(PLAN),) $(ARGS)
 
-.PHONY: reel reel-warm reel-serve reel-tests
+.PHONY: reel reel-warm reel-serve reel-tests reel-loop showcase-png
 reel:
 	uv run python scripts/edition_reel/reel.py run $(ARGS)
 
@@ -275,6 +282,20 @@ reel-serve:
 
 reel-tests:
 	uv run pytest -q scripts/edition_reel/tests
+
+# --- The art director's loop: edit a style file, see checked real spreads (scripts/edition_reel/loop.py; docs/style-authoring.md) ---
+# `loop.py` is not `reel.py`: it watches `styles/magazine/*.json` and rebuilds one served page on each
+# save. It needs `ARGS="--days <corpus stems>"`; `ARGS="--days … --once --no-shoot"` composes and
+# checks without a browser. `make reel-loop ARGS="--help"` is the parser's own list.
+reel-loop:
+	uv run python scripts/edition_reel/loop.py $(ARGS)
+
+# --- One showcase page, poured from a definition and shot by the real reader (scripts/showcase_png.py; docs/drawing-vocabulary.md) ---
+# `ARGS="--showcase atelier"` names a definition under
+# harness-local/agent-workflow/evidence/foundation/showcases/. Frames, port and output directory are
+# its own flags (`--frames a4,phone`, `--port 0`, `--out`).
+showcase-png:
+	uv run python scripts/showcase_png.py $(ARGS)
 
 # The same pytest as verify-fast, without -x, one process per test file: a red tree still
 # reports every failure, and a slow file costs only its own line. A nonzero exit when
@@ -714,6 +735,14 @@ LAW_LEGEND ?= 0 every rule says where it is true and names artefacts that exist;
 .PHONY: law-check
 law-check:
 	uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
+
+# --- Names nothing calls, in the composition tree (scripts/check_dead_names.py; ADR-0077 calls it the gate) ---
+# Parse-only, no import, so it costs one pass over the tree and cannot be poisoned by a fixture. The
+# run prints the triage table and exits 1 on a dead name with no register row. The same sweep runs
+# inside `verify-fast` as backend/tests/test_composition_dead_names.py; this target is the reader.
+.PHONY: dead-names
+dead-names:
+	uv run python scripts/check_dead_names.py $(ARGS)
 
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes

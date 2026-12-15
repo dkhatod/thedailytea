@@ -10,7 +10,7 @@
 - **Related:** TASK-DK0248 (this gate), TASK-DK0237 (`docs/studies/composition-decisions.md`, the audit that
   found it), TASK-DK0247 (the register half), TASK-DK0253 (the names this gate reported), ADR-0073 (the printed
   page is the witness), ADR-0072 (build alongside).
-- **Code:** `scripts/check_dead_names.py`, `backend/tests/test_composition_dead_names.py`.
+- **Code:** `scripts/check_dead_names.py` (run it as `make dead-names`), `backend/tests/test_composition_dead_names.py`.
 
 ## Context
 

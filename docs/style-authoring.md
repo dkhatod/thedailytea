@@ -23,8 +23,8 @@ Words are one more row in `words.json`. A row that names a `name_key`, `detail_k
 make reel ARGS="--corpus harness-local/corpus/nightly --days day-2026-11-30"
 open harness-local/evidence/edition-reel/latest/index.html
 
-# the typed error, printed beside the spread it stopped
-uv run python scripts/edition_reel/loop.py
+# the typed error, printed beside the spread it stopped; it watches `styles/magazine/*.json`
+make reel-loop ARGS="--days day-2026-11-30"
 ```
 
 The loop prints a bad row's error card next to the day it broke: file, key, allowed set,
