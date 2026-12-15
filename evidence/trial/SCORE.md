@@ -19,19 +19,21 @@ Companions: `CONTROL.md`, `DESIGN.md`.
 ## 2. Arm live on every base — "older base" did not fire
 
 `git merge-base --is-ancestor 8cb82c817 <ref>` → **YES for 12 of 12 lane branches and 6 of 6 heads**. No lane
-scores `not printed (older base)`; the split is printed vs unknown, and the record decides.
+scores `not printed (older base)`; the split is printed vs unknown, and record decides.
 
-## 3. Did the arm print? `unknown` for 11 of 11 readable, derivable for 2
+## 3. Did the arm print? `unknown` for 11 of 11 logged, derivable for 2
 
 `grep -c '## LOG' evidence/worklogs/lanes/*.md` → **0 in all 10 files**; `grep -n 'next  make' …` → **0 hits**.
 The corpus **changed shape** with the arm: 3 of the control's 16 lanes had jsonl `LOG` blocks, the 10 logs in
 the new directory have none — but that directory is not a post-arm marker: `harness-audit` (14:51) and
-`instrument-review` (13:31) sit in it and `merge-base` says **NO** for both, because 8cb82c817 landed 16:27 — the **strict rung is empty for the treatment: N = 0 of 15** (control's: 0 of 3 readable).
+`instrument-review` (13:31) sit in it and `merge-base` says **NO** for both, because 8cb82c817 landed 16:27.
 
-**Printed, derivably, none quoted** — only where the log names its claim *and* its paths: `rev-code`
+The **strict rung is empty for the treatment: N = 0 of 15** (the control's: 0 of 3 readable).
+
+**Printed, derivably, unquoted** — only where the log names its claim *and* its paths: `rev-code`
 (`rev-code.md` + `reviews.jsonl`, doc) → `fact`+`find`; `land-protect2` (5 code paths, harness) → `explain`+
-`fact`. `law-gate` names a count, not paths; `rev-gates` names neither. All 11 others **`unknown (no LOG
-block)`**. `land-protect2` is the one documented "shown and ignored".
+`fact`. `law-gate` names a count, `rev-gates` neither. The other 11 of 15 are **`unknown (no
+LOG block)`**. `land-protect2` is the one documented "shown and ignored".
 
 ## 4. Table A — control, 4 of 16 (`control.jsonl`)
 
@@ -87,15 +89,15 @@ no branch — all four `absent`, counted.
 
 ## 6. `k of N`, the position, what would falsify it
 
-- **TTC `NOT MEASURED`, never 0**: `grep -c '"t"' evidence/worklogs/lanes/*.md` → 0 of 10: the −25 % half is
-  unmeasurable here.
-- **Blind correctness, weakly**: `reviews.jsonl` in the window = 20 rows: 13 `trustworthy with the stated
+- **TTC `NOT MEASURED`, never 0**: `grep -c '"t"' evidence/worklogs/lanes/*.md` → 0 of 10, and 0 in
+  `cap-children`: the −25 % half is unmeasurable here.
+- **Blind correctness, weakly**: `reviews.jsonl` before this lane = 20 rows: 13 `trustworthy with the stated
   gap` / 1 `trustworthy` / 6 `not yet worth reading` — a verdict mix, **beside** the condition, not it.
 - **Position**: control **4 of 16** broad (1 of 16 narrow) vs treatment **0 of 8** narrow, **0 of 8** broad.
   Bar: ≥ 8/16, TTC −25 %, no fall in blind correctness. Falsifier: **< 6/16 after 12 lanes**.
 - **`INSUFFICIENT (N=8)`.** 8 readable lanes cannot touch a 12-lane stopping rule, and `DESIGN.md` §2 showed
-  N=12 has ~30 % power against the pre-registered effect. **Needed: 12 readable lanes** (4 more at this
-  window's 8/15 readable rate ⇒ ~8 more lanes started); **≥ 30 readable** for an answer, not an instrument.
+  N=12 has ~30 % power against the pre-registered effect. **Needed: 12 readable** (4 more at this window's
+  8/15 rate ⇒ ~8 more lanes started); **≥ 30 readable** for an answer, not an instrument.
 - **Not falsified, not confirmed — the limit is the record, not the arm**: 0 of 15 write the `LOG` block the
   pre-registration assumes, 0 of 15 quote the verb line, 1 documents being shown it and moving on.
 
@@ -108,7 +110,7 @@ block is legible.
 ## 7. Two arm defects the scoring hit
 
 `UNLANDED` (`claim_kit.py:370`) is dead code — `next_lines` (:394-414) never reads it, so `fact` prints though
-declared unlanded (the test `CONTROL.md` saw fail) — and a `--dry-run` on an absent path still prints verbs.
+declared unlanded (the test `CONTROL.md` saw fail) — and `--dry-run` prints verbs for an absent path too.
 
 **What this cannot see.** `prose` is a judgement the lane wrote down; `CONTROL.md` showed the rungs disagree
 (0/3 strict vs 4/16 prose), so Table B matches the control's **prose** row, not its LOG row. Logs append.
