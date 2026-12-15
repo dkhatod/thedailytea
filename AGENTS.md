@@ -17,10 +17,14 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   design changes, not copy edits; **stop** on `spec` until an accepted ADR
   and human review cover it. See `docs/extension-seams.md`.
 - For tools or private feedback only: [harness guide](harness/README.md).
-  No required skills, task files, logs or delegation. Never commit work notes.
+  No required skills, task files, logs or delegation. Never commit work notes —
+  except the one lane work log at `evidence/worklogs/lanes/<lane>.md`
+  (shape: [WORKLOG](docs/harness/WORKLOG.md)), tracked so a review can read why a
+  lane worked as it did.
 - The standard behind these rules (report shape, recon, landing, work log) is
   tracked in [docs/harness/](docs/harness/README.md), routed by question;
-  its old `harness-local/` paths are pointers, and `make harness-docs` proves it.
+  its old `harness-local/` paths are gone, not pointers, and `make harness-docs`
+  proves it.
 
 ## Decide and build
 - Own diagnosis, bounded fixes, independent checks and current docs. Resolve
