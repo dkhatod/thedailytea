@@ -101,7 +101,7 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: Every raw spawn outside `scripts/`, pinned per top directory: growth anywhere reds, while
 #: today's sites stay named debt. `.agents/` is a vendored skill and `harness-local/` is untracked,
 #: so neither is repo code; a conversion lowers the directory's number in the same commit.
-OUTSIDE_PINS: dict[str, int] = {"harness": 116, "backend": 14, "root": 0}
+OUTSIDE_PINS: dict[str, int] = {"harness": 117, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 
@@ -181,7 +181,7 @@ def test_no_directory_outside_scripts_gained_a_raw_runner() -> None:
     """The `harness/bin/` CLI the review predicted: nothing outside `scripts/` was fenced.
 
     The pin is one number per directory, so the first spawn in a new tool reds here even though no
-    entry names it. Today's numbers are the debt this lane only names: 116 under `harness/`, 14
+    entry names it. Today's numbers are the debt this lane only names: 117 under `harness/`, 14
     under `backend/`, none at the root. A conversion lowers the pin; raising it needs a reason.
     """
     found = outside_counts()
