@@ -47,6 +47,9 @@ Then `grep -rn '## LOG' docs/ harness-local/` (0 hits in fifteen docs) and
 - **Two rules, two histories, never one file.** Re-freezing `worklog_baseline.txt` to swallow the
   LOG rule's history would also have excused the **19 §10 reds** it reports today. Measured before
   and after: §10 stays `enforced: 20 log(s), 19 red`.
+- **The LOG rule is its own module (`tools/worklog_log.py`).** Adding it took `worklog_lint.py` from
+  443 to **718 lines** — over the 700 budget — so the rule moved out rather than the ceiling moving
+  up: 540 + 199, and the lint re-exports what callers used, so the split is invisible to them.
 - **The lint reads both trees** (corpus ∪ tracked), because a rule that sees one directory reports
   on a corpus nobody writes to — the exact mechanism of the decay it is meant to catch.
 
@@ -60,6 +63,10 @@ Then `grep -rn '## LOG' docs/ harness-local/` (0 hits in fifteen docs) and
 - **The pre-existing test `test_a_new_log_is_red_and_the_baselined_one_is_excused` went red** the
   moment the LOG rule landed, because its `new-lane` fixture is new and has no block. That is the
   rule working, not a broken test — the fixture had to declare which logs predate the rule.
+- **I grew the lint to 718 lines and had to split it.** `wc -l` after the rule landed; the budget is
+  700 and "never raise a ceiling" is written down, so 40 minutes of value moved module rather than
+  a number moving. The tell was a single `wc -l` I nearly did not run, because nothing measured it:
+  `harness-local/` is untracked, so `check_sizes` never sees these files.
 - **`make lanes CLAIM=` needs `LANE=`** (`--claim needs --lane <name>: a claim without an owner is a
   rumour`) — one wasted call before the 6-path refusal, which named the cap and the 5 to keep.
 
@@ -99,8 +106,10 @@ two lanes held it when this lane started.
   ceiling` (`make check-sizes-changed BASE=1084f1eaa`, after the claim).
 - Census, **evidenced**: `76 make targets · 25 with an entry · 1 alias · 50 declared non-gate ·
   0 unclassified`.
-- Tests, **evidenced**: `32 passed in 0.06s` (`uv run pytest harness-local/agent-workflow/tools/tests`).
-- Commits, **evidenced**: 1.
+- Tests, **evidenced**: `33 passed in 0.08s` (`uv run pytest harness-local/agent-workflow/tools/tests`).
+- Budgets, **evidenced**: `worklog_lint.py` 540, `worklog_log.py` 199, its tests 358,
+  `scripts/evidence.py` 261 — every one under 700, after the split from 718.
+- Commits, **evidenced**: 3.
 
 ## What this lane measured, and where the instrument cannot see
 
