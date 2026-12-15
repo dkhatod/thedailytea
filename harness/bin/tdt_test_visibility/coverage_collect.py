@@ -15,7 +15,6 @@ which would smear per-test attribution.
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 from contextlib import suppress
@@ -24,12 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from .common import digest_file
+from .source_roots import relative_source
 
 COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
-
-# Only repository source files are recorded in the lake. Test files, stdlib
-# and site-packages executions are measurement noise for smart selection.
-_SOURCE_PREFIXES = ("backend/app/", "frontend/src/")
 
 _WORKER_UNSAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -172,21 +168,6 @@ def read_worker_data(path: Path, *, module: Any = None) -> dict[str, dict[str, s
     return merged
 
 
-def _relative_source(filename: str, repo_root: Path) -> str | None:
-    raw = Path(filename)
-    if raw.is_absolute():
-        try:
-            relative = raw.resolve().relative_to(repo_root.resolve())
-        except ValueError:
-            return None
-    else:
-        relative = Path(os.path.normpath(str(raw)))
-        if relative.as_posix().startswith("../"):
-            return None
-    posix = relative.as_posix()
-    return posix if posix.startswith(_SOURCE_PREFIXES) else None
-
-
 def ingest_coverage_data(
     conn: Any,
     run_dir: Path,
@@ -235,7 +216,7 @@ def ingest_coverage_data(
             summary["parsed"] += 1
             for nodeid, per_file in per_nodeid.items():
                 for filename, lines in per_file.items():
-                    relative = _relative_source(filename, repo_root)
+                    relative = relative_source(filename, repo_root)
                     if relative is None:
                         skipped.add((nodeid, filename))
                         continue
