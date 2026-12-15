@@ -13,9 +13,17 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 import tomllib
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+
+import reader_floor  # pyrefly: ignore[missing-import]
+
+#: The floor: how many guards the live inventory holds on this tree, measured through `guard_ids`
+#: itself. A constant, not a recount, so a spelling that empties `discover` reds here instead of a
+#: catalogue that looks complete because nothing was found to be uncovered.
+FLOOR_GUARDS = 17
 
 
 # ------------------------------------------------------------------- discovery
@@ -88,5 +96,20 @@ def _instruments(root: Path) -> int:
 
 
 def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
-    """The live inventory: pytest guards plus the Makefile's disclosed checks."""
-    return discover(root, guard_globs) + makefile_guards(root)
+    """The live inventory: pytest guards plus the Makefile's disclosed checks.
+
+    The floor is this tree's guard count, from the same `discover` and `makefile_guards` the engine
+    reads: a `def test_` moved inside a `class Test...` is invisible to `_tests_in` (module-level
+    functions only), and a guard glob rewritten under `SCOPED_STATIC` empties `discover` -- either
+    way discovery would report `UNCOVERED` for nothing and look like a clean catalogue.
+    """
+    ids = discover(root, guard_globs) + makefile_guards(root)
+    if problem := reader_floor.blind(
+        "sabotage discovery",
+        len(ids),
+        FLOOR_GUARDS,
+        "a `def test_` moved into a `class`, or a guard glob that no longer matches",
+    ):
+        print(problem, file=sys.stderr)
+        raise SystemExit(reader_floor.NOT_MEASURED)
+    return ids

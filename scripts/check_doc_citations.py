@@ -38,6 +38,13 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, fro
     sys.path.insert(0, str(SCRIPTS))
 
 import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+
+#: The floor: how many citations this tree holds under exactly the `CITATION` and `MAKEFILE` rules
+#: below. A constant, not a recount, so it cannot agree with a blinded sweep: a citation spelled
+#: `reads.py :: forget` leaves `_walk` without a finding and a doc renamed `.mdx` leaves
+#: `_documents`.
+FLOOR_CITATIONS = 1802
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
 #: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
@@ -269,6 +276,12 @@ def format(findings: list[Finding]) -> list[str]:
 
 
 def main() -> int:
+    read = seen()
+    if problem := reader_floor.blind(
+        "doc-citation sweep", read, FLOOR_CITATIONS, "`reads.py :: forget`, or a doc renamed `.mdx`"
+    ):
+        print(problem, file=sys.stderr)
+        return reader_floor.NOT_MEASURED
     findings = scan()
     if not findings:
         print("doc citations: every pointer names code that is there")

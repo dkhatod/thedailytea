@@ -33,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import explain_targets  # pyrefly: ignore[missing-import]
+import reader_floor  # pyrefly: ignore[missing-import]
 from explain_targets import Provenance  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[1]
@@ -54,6 +55,12 @@ FOOTER = (
     "Three states: `green` / `red` / `UNKNOWN` (absent is never green). Only a guarded command "
     "(memguard, `observe run`) leaves a receipt."
 )
+
+
+#: The floor: how many rows the card holds, from the same `rows()` the block is rendered from. A
+#: constant, not a recount, so a table row whose `question` went empty drops the count here instead
+#: of rendering a header-only card that `--check` calls current.
+FLOOR_ROWS = 11
 
 
 def rows(table: tuple[Provenance, ...] = explain_targets.PROVENANCE) -> tuple[Provenance, ...]:
@@ -149,6 +156,15 @@ def main(argv: list[str]) -> int:
         return 2
     rendered = block()
     lines = len(rendered.splitlines())
+    read = len(rows())
+    if problem := reader_floor.blind(
+        "toolbelt card",
+        read,
+        FLOOR_ROWS,
+        "a row whose `question` went empty, or a table renamed away from `explain_targets`",
+    ):
+        print(problem, file=sys.stderr)
+        return reader_floor.NOT_MEASURED
     if lines > MAX_LINES:
         print(
             f"card: {lines} lines, over the {MAX_LINES}-line cap — the fix is a shorter header or "

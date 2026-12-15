@@ -71,6 +71,8 @@ from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
+import reader_floor  # pyrefly: ignore[missing-import]
+
 ROOT = Path(__file__).resolve().parents[2]
 MAKEFILE = ROOT / "Makefile"
 WORKFLOW = ROOT / ".github" / "workflows" / "verify.yml"
@@ -130,6 +132,13 @@ HOUSE_PATTERN_KIND = "missing-import"
 #: there; the same ignore in `backend/` or `plugins/` would be a real broken import, so it is not
 #: free — which is why this is a directory list and not a blanket kind exemption.
 HOUSE_PATTERN_DIRS = ("harness", "scripts")
+#: The floor: how many `# pyrefly: ignore` comments this tree holds, under exactly `_SUPPRESSION`
+#: below and its `noqa`-prefixed spelling. A constant, not a recount: the first version of this
+#: walk anchored at the `#` and read 11 of 466 house sites while passing every refusal, so a
+#: spelling that leaves the walk (the ruff pragma then the directive, in one comment, read as a
+#: suffix) drops the count here by name instead of green. Measured 21 Dec: `python -c 'print(len(
+#: test_static_argv_parity._suppressions(Path(".").resolve())))'`.
+FLOOR_SUPPRESSIONS = 483
 SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
 
 _SUPPRESSION = re.compile(r"(?<![`\w])#\s*pyrefly:\s*ignore")
@@ -493,4 +502,19 @@ def test_the_suppression_count_is_tokenized_not_grepped(tmp_path: Path) -> None:
     rows = _suppressions(tmp_path)
     assert [(row.kind, row.line) for row in rows] == [("bad-argument-type", 2)], (
         f"the count is exact: one comment, at line 2, and the docstring is not one — {rows}"
+    )
+
+
+def test_the_walk_reads_at_least_the_suppressions_this_tree_holds() -> None:
+    """The floor: a walk that goes blind reads nothing and refuses nothing, so it says so here."""
+    read = len(_suppressions(ROOT))
+    assert not reader_floor.blind(
+        "suppression walk",
+        read,
+        FLOOR_SUPPRESSIONS,
+        "`# noqa: E402  # pyrefly: ignore[...]` read only when anchored at the `#`",
+    ), (
+        f"the suppression walk read {read} comments where this tree holds at least "
+        f"{FLOOR_SUPPRESSIONS}: a spelling moved under it, and every refusal below is then a "
+        "blind reader passing"
     )
