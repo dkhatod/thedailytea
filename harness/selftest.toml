@@ -211,6 +211,24 @@ invoker = "`make selftest` (the nightly instrument step) runs this row; a lane r
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--only no-such-row"], expect = "refuses" }
 
+# `static_changed.py` came in with the scoped static gate on 15 Dec, after this branch was cut, so the
+# scan found its entry point with no row (`UNREGISTERED (new)`). Graded on the **file list**, not on
+# `make verify-static-changed`: that target's empty branch runs a pytest file and three doc sweeps,
+# and this gate runs instruments only, never tests. The probe's base is git's empty tree, because a
+# clean checkout has nothing that differs from HEAD — the empty list is the *right* answer there, so
+# a `BASE=HEAD` probe would grade a vacuous run — while every clone has the empty tree and every
+# working tree differs from it, so the list is non-empty by construction. Its refusal is the scope
+# guard four lanes on 14 Dec needed: a base this clone cannot resolve is exit 2, `refused, nothing
+# was measured`, never an empty list read as "nothing to lint".
+[[instrument]]
+name = "static-changed"
+entry = "scripts/static_changed.py"
+command = "uv run python scripts/static_changed.py"
+timeout = 20
+invoker = "the Makefile's `verify-static-changed` calls it twice: once for the base it prints with `--print-base`, once for the file list its linters and `check_sizes.py --changed` are scoped to"
+valid = { args = ["--base", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"], expect = "text" }
+invalid = { args = ["--base", "no-such-ref"], expect = "refuses" }
+
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
 [[registered]]
