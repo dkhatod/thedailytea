@@ -1,0 +1,4 @@
+stub: lane/first-minute opens on land/final5 (base bea59569b)
+
+Aimed at: `make help` as the door, a red-first test_first_minute, the
+string-and-citation half of the phantom sweep, and <= 4 README lines.
