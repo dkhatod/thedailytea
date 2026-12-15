@@ -1,7 +1,7 @@
 # cost-git — work log
 
 **Wall clock:** 2026-12-15T00:54:44-05:00 → 2026-12-15T01:15:00-05:00   **Commands:** ~35 (unevidenced; the counter would be adapter B, which this lane does not have)   **Guarded seconds:** 0 of them over 60 s — every call under `perl -e 'alarm shift'` (120 s, 180 s, 240 s or 300 s)
-**Tip at start:** cdeefdeb0   **Tip at end:** a9bb35026   **Files touched:** 10
+**Tip at start:** cdeefdeb0   **Tip at end:** 1bd2d82df (+1 for this log)   **Files touched:** 9
 
 ## LOG
 
@@ -79,6 +79,13 @@ module docstring said the same thing in one read. Cost: ~10 s.
   then the direct `.venv/bin/python scripts/check_sizes.py --changed` (346 B, rc 0). Finding: use the
   script, not the target, when you want `--changed`.
 - **`make lanes CLAIM=…` with a directory.** Refused at 323 files; see §2.
+- **`STATE.md`.** HEAD.md says write it at every commit, and the base file is the *landing*
+  lane's page (`# STATE — land/final5 (landing lane \`land-devx\`)`: "a landing lane's page is
+  the tree it was rendered on"). My wip commit replaced 124 lines of it with 13 of mine; it
+  was reverted in `1bd2d82df` and this tracked log carries the next command instead. Cost: two
+  minutes and one commit. Finding: the instruction and a tracked shared path disagree — the
+  landing lane's `STATE.md` lives where every lane's would, so a lane writing one is a
+  guaranteed merge conflict and a lost page.
 
 ## 5. What I could not find
 
