@@ -122,7 +122,7 @@ def main(
         f"verify-changed: selected {len(found.tests)} of {found.universe} test file(s);"
         f" {missed} not selected, none of them reached by an import from the change"
     )
-    code, tests_seconds = _run(["tests", "FILES=" + " ".join(found.tests)], run)
+    code, tests_seconds = _run(["tests", found.files_arg()], run)
     print(
         f"verify-changed: {'green' if code == 0 else f'red ({code})'}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"

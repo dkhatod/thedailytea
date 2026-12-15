@@ -199,8 +199,21 @@ class Selection:
     #: means every changed file is attributed and the selection is the answer.
     fallback: str = ""
 
+    def files_arg(self) -> str:
+        """`make`'s `FILES=` argument as an argv word: `verify-changed` hands it to make directly.
+
+        The quotes matter and they are *not* here on purpose: a child started without a shell takes
+        `FILES="a b"` literally, quotes included, so the unquoted form is the one that runs.
+        """
+        return "FILES=" + " ".join(self.tests)
+
     def command(self) -> str:
-        """The selection as the command a lane types, or `""` when it is empty."""
+        """The same selection as the line a lane types, or `""` when it is empty.
+
+        One join, two presentations: a shell strips the quotes, so the *printed* form carries them
+        and the executed one does not. Two joins would be two renderings, and the day they
+        disagreed a lane would be shown a command that is not the gate.
+        """
         return 'make tests FILES="' + " ".join(self.tests) + '"' if self.tests else ""
 
 
