@@ -1350,7 +1350,7 @@ li { margin: 4px 0; }
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>What it does</th></tr>
     <tr><td><code>uv run harness/bin/harness.py check --fail-on-seam --base &lt;ref&gt;</code></td><td>Inspect the changed engineering boundaries against a base revision; <code>--fail-on-seam</code> enforces the seam checks. Run it before merge when a diff touches a seam. <span class="cite">AGENTS.md (Verification; Doc triggers)</span></td></tr>
-    <tr><td><code>uv run harness/bin/harness.py scrub</code></td><td>Scan tracked files for personal identifiers; part of <code>make verify-docs</code>.</td></tr>
+    <tr><td><code>uv run harness/bin/harness.py scrub</code></td><td>Scan tracked files for personal identifiers; a domain RFC 2606/6761 reserves (<code>.test</code>, <code>.example</code>, <code>.invalid</code>, <code>example.com/.net/.org</code>) cannot resolve, so an address there is not one. Part of <code>make verify-docs</code>.</td></tr>
     <tr><td><code>uv run harness/bin/harness.py corpus list / show / run</code></td><td>Inspect or replay the regression scenarios.</td></tr>
     <tr><td><code>uv run harness/bin/harness.py friction</code></td><td>Anyone can report an obstacle &rarr; cost &rarr; smallest fix. Only the maintainer reviews reports; agents never read them. <span class="cite">AGENTS.md (Decide and build)</span></td></tr>
   </table></div>

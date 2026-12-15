@@ -4,23 +4,19 @@ from __future__ import annotations
 
 import re
 
+import emails
 import env
 import gitutil
 
-# Patterns that must never reach a public branch. Test fixtures with fake
-# hosts (`u:p@h/dailytea`) and placeholder domains (example.*) do not match.
+# Patterns that must never reach a public branch. Test fixtures with fake hosts
+# (`u:p@h/dailytea`) and reserved names (RFC 2606/6761, emails.py) do not match.
 SCRUB_PATTERNS = [
     ("home path", re.compile(r"/(Users|home)/[A-Za-z0-9_.-]+/")),
     ("machine hostname", re.compile(r"@[A-Za-z0-9-]+\.local\b")),
     ("github token", re.compile(r"\bghp_[A-Za-z0-9]{10,}\b")),
     ("aws access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-]
-
-
-PLACEHOLDER_EMAIL = re.compile(r"example\.")
-
-# A corpus day's own name reads as an address: `day-2026-12-02@9d0c627befb1.json` is a date,
+    ("email", emails.EMAIL),
+]  # A corpus day's own name reads as an address: `day-2026-12-02@9d0c627befb1.json` is a date,
 # an `@`, a content hash and an extension. The engine writes it and the docs quote it, so the
 # scan exempts the shape rather than the file: a real address never ends in a hex hash.
 CORPUS_STEM = re.compile(r"@[0-9a-f]{6,}\.(?:json|md)\b")
@@ -43,12 +39,21 @@ def _in_url_path(line: str, start: int) -> bool:
     )
 
 
+# The scenario corpus plants defects on purpose: `harness/scenarios/**` holds the exact strings this
+# scan looks for, because a case whose fixture is clean tests nothing. Exempting the *directory* is
+# narrower than exempting the patterns: the corpus is the sample set this gate is measured against,
+# not prose shipped to a reader (the same reason `test_vocab.py` forges phantom targets).
+PLANTED = ("harness/scenarios/",)
+
+
 def cmd_scrub(a) -> int:
     files = gitutil.tracked_files()
     if files is None:
         return 0  # not a git checkout; nothing to scan
     findings = []
     for rel in files:
+        if rel.startswith(PLANTED):
+            continue  # a fixture that plants a defect is not a leak
         path = env.ROOT / rel
         if not path.is_file():
             continue
@@ -64,8 +69,8 @@ def cmd_scrub(a) -> int:
             for label, rx in SCRUB_PATTERNS:
                 m = rx.search(line)
                 if m:
-                    if label == "email" and PLACEHOLDER_EMAIL.search(line):
-                        continue  # placeholder domain
+                    if label == "email" and emails.reserved_domain(m.group()):
+                        continue  # RFC 2606/6761 name: it cannot resolve to a person
                     if label == "email" and "://" in line:
                         continue  # user:pass@host database URL
                     if label == "email" and CORPUS_STEM.search(line):
