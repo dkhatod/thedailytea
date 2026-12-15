@@ -13,7 +13,6 @@ the checkout without touching the working tree.
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -23,17 +22,21 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after SCRIPTS
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
+    """One git command in the fixture repository: a failure there is the fixture, never the tool.
+
+    `proc.run` and not `subprocess.run(check=True)`: the repo has one way to start a child, and the
+    spawn counter named this line as a raw runner the moment the file landed (`GRANDFATHERED` holds
+    a reason per file, and "it is only a test" is not one). A failing git is asserted here with its
+    own output, which is the message `check=True` would have raised without.
+    """
+    ran = proc.run(("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo)
+    assert ran.ok, f"git {' '.join(args)} failed ({ran.code}): {ran.stderr}"
 
 
 def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
