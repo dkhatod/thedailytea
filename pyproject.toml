@@ -57,7 +57,10 @@ dependencies = [
 dev = [
   # --- quality (§4, §13) -----------------------------------------------------
   "ruff>=0.16,<0.17",
-  "pyrefly>=1.3,<2",
+  # Exact, not a range: pyrefly's error count is a verdict about the tree, and a lock refresh
+  # inside a range moves the checker and the count with no code diff to read (15 Dec: 60 on one
+  # machine, 57 in CI, same tree, same argv — `scripts/tests/test_static_argv_parity.py`).
+  "pyrefly==1.3.2",
   "import-linter>=2.15,<3",
   # --- tests (§13) -----------------------------------------------------------
   # Real Postgres in tests, never SQLite. testcontainers is optional: a local
@@ -290,6 +293,41 @@ project-includes = ["backend", "harness/bin", "scripts/edition_reel", "scripts/r
 # The harness and reel modules import siblings by name, which is not a package,
 # so both directories have to be on the search path or sibling imports are unresolved.
 search-path = ["harness/bin", "scripts/edition_reel"]
+# The modules pyrefly 1.3.2 cannot resolve on this tree, by name — it matches whole names, never a
+# prefix, so each full path is listed. Two measured causes, and neither is a defect in the code:
+#
+#   * `search-path` is not additive. Setting it replaces pyrefly's inferred import root, and with
+#     `harness/bin` on it pyrefly resolves the *package* `harness` to that entry: probed with a
+#     one-line file, `import harness` is clean while `from harness import core` answers "could not
+#     import `core` from `harness`". Measured: drop `harness/bin` and every `harness.*` error here
+#     goes (17 -> 0) while 146 bare-name errors arrive from `harness/bin`'s own sibling imports —
+#     so the entry has to stay and the package has to be named here instead.
+#   * the bare names (`ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log`,
+#     `worklog_lint`) are imported after a runtime `sys.path.insert`, which no static checker sees.
+#
+# A line comment (`# pyrefly: ignore[missing-import]`) is what this tree used before, and it costs
+# more: the symbol stays unresolved, so the ignore fixes the import error and then the *attribute*
+# errors arrive one per use (19 of them, on `scripts/evidence.py`, before `from scripts import
+# evidence` named one module). Here the module is `Any` once, and a name not on this list is still
+# a hard error.
+ignore-missing-imports = [
+  "harness.core",
+  "harness.core.capacity",
+  "harness.core.capacity_profile",
+  "harness.core.ran",
+  "harness.core.registry",
+  "harness.core.selftest",
+  "harness.devx.worklog_log",
+  "harness.session.receipts_rows",
+  "harness.tests",
+  "harness.tests.test_ops",
+  "impact_fixture",
+  "lanes_claims",
+  "life",
+  "ops",
+  "worklog_lint",
+  "worklog_log",
+]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
 # it from the config file (facebook/pyrefly#1389). The exclude lives on the
 # `verify-fast` invocation in the Makefile and in .github/workflows/verify.yml.

@@ -124,7 +124,13 @@ def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = 
             [limit],
         )
     ]
-    totals = {"selections": len(run_ids), "scored": 0, "pairs": 0, "escaped": 0, "excused": 0}
+    totals: dict[str, int | float] = {
+        "selections": len(run_ids),
+        "scored": 0,
+        "pairs": 0,
+        "escaped": 0,
+        "excused": 0,
+    }
     for run_id in run_ids:
         scored = compute_escapes(conn, run_id, persist=persist)
         totals["pairs"] += scored["failures"]

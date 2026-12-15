@@ -18,6 +18,7 @@ gone" is not a claim a fake process table can make.
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,10 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import reap  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: The fixture's one entry, typed. `dict[str, object]` made every `machine["wire"](...)` in this
+#: file `not-callable` to pyrefly - six reds that named the fake, not the reaper.
+Machine = dict[str, Callable[..., dict[str, object]]]
 
 # --- reading the machine ----------------------------------------------------------------------
 
@@ -89,7 +94,7 @@ def row(pid: int, *, ppid: int = 1, command: str = "python -m pytest", mb: int =
 
 
 @pytest.fixture()
-def machine(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+def machine(monkeypatch: pytest.MonkeyPatch) -> Machine:
     """A fake machine: a process table, a cwd per pid, and whatever claims the test declares."""
 
     def wire(
@@ -111,7 +116,7 @@ def machine(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
 
 
 def test_a_missing_parent_is_a_candidate_and_a_living_one_is_not(
-    machine: dict[str, object],
+    machine: Machine,
 ) -> None:
     """Rule 1 needs nothing but the table: `ppid` 1 is the proof that whatever asked is gone."""
     machine["wire"]([row(101, ppid=1), row(202, ppid=9)])
@@ -121,7 +126,7 @@ def test_a_missing_parent_is_a_candidate_and_a_living_one_is_not(
 
 
 def test_a_quiet_checkout_is_the_weaker_second_rule_and_names_its_age(
-    machine: dict[str, object],
+    machine: Machine,
 ) -> None:
     machine["wire"](
         [row(303, ppid=9)],
@@ -141,7 +146,7 @@ def test_a_quiet_checkout_is_the_weaker_second_rule_and_names_its_age(
 
 
 def test_a_process_under_a_live_claim_is_kept_even_when_its_parent_is_gone(
-    machine: dict[str, object],
+    machine: Machine,
 ) -> None:
     """The guard that outranks both rules: a lane that holds a claim keeps its processes."""
     machine["wire"](
@@ -200,7 +205,7 @@ def test_a_row_carries_the_four_facts_a_kill_needs() -> None:
 
 
 def test_listing_is_the_default_and_killing_needs_execute(
-    machine: dict[str, object], capsys: pytest.CaptureFixture[str]
+    machine: Machine, capsys: pytest.CaptureFixture[str]
 ) -> None:
     machine["wire"]([row(606, ppid=1, mb=64)])
     assert reap.main([]) == reap.EXIT_FOUND
@@ -210,7 +215,7 @@ def test_listing_is_the_default_and_killing_needs_execute(
 
 
 def test_nothing_to_reap_is_green_and_says_what_it_kept(
-    machine: dict[str, object], capsys: pytest.CaptureFixture[str]
+    machine: Machine, capsys: pytest.CaptureFixture[str]
 ) -> None:
     machine["wire"]([])
     assert reap.main([]) == reap.EXIT_CLEAN

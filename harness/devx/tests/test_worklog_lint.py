@@ -341,8 +341,9 @@ def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Accident: the sidecar was opened after the first probe, so `t` was a memory."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence
+    # `from scripts import evidence`: a bare `evidence` is the repo's `evidence/` data directory
+    # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
+    from scripts import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
@@ -369,8 +370,9 @@ def test_lane_start_run_twice_appends_nothing(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: a lane that reloads mid-work forges a second start and a second clock."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence
+    # `from scripts import evidence`: a bare `evidence` is the repo's `evidence/` data directory
+    # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
+    from scripts import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
@@ -385,8 +387,9 @@ def test_lane_start_repairs_a_hand_written_log_without_rewriting_it(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: an old log is refused, so a lane on an old brief has no way to join the rung."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence
+    # `from scripts import evidence`: a bare `evidence` is the repo's `evidence/` data directory
+    # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
+    from scripts import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     lanes = tmp_path / "evidence" / "worklogs" / "lanes"
@@ -404,8 +407,9 @@ def test_a_lane_name_that_is_a_path_is_refused(
     name: str, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: `LANE=../../x` writes a work log outside the tree it claims to audit."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence
+    # `from scripts import evidence`: a bare `evidence` is the repo's `evidence/` data directory
+    # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
+    from scripts import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start(name, root=tmp_path) == 2

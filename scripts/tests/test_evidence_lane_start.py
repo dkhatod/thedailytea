@@ -33,8 +33,11 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
-import evidence  # noqa: E402  # pyrefly: ignore[missing-import]
+# `from scripts import evidence`, not `import evidence`: a bare `evidence` resolves to the
+# repo's top-level `evidence/` data directory (a namespace package, and where pyrefly pointed all
+# fourteen `missing-attribute` reds below). `scripts` is a package, so this names one module.
 from lanes_harness import git, git_on_path  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import evidence  # noqa: E402
 
 #: The clone this test runs in: the only repository whose sha `_tip` can be asked for for real.
 REPO = Path(__file__).resolve().parents[2]

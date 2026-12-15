@@ -570,8 +570,8 @@ def recorded_refusal(item: ItemFacts) -> Refusal | None:
     refusal = refusal_of(item)
     if item.picture is not None or refusal != "no_picture":
         return refusal
-    dropped = [e.kind for e in item.body_edits if e.kind in ("source_chrome", "promotional_mark")]
-    return dropped[0] if dropped else refusal
+    dropping = ("source_chrome", "promotional_mark")
+    return next((k for e in item.body_edits for k in dropping if e.kind == k), refusal)
 
 
 def can_dominate(picture: Picture) -> bool:
