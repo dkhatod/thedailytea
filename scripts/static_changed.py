@@ -37,12 +37,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def base_for(explicit: str | None) -> tuple[str, str]:
-    """The ref to diff against and the clause that says why, through the module that owns it."""
+def base_for(explicit: str | None) -> tuple[str, str, str]:
+    """The ref to diff against, the clause that says why, and which of the three answers it is."""
     import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
     chosen = verdict_base.resolve(explicit)
-    return chosen.ref, chosen.why
+    return chosen.ref, chosen.why, chosen.source
 
 
 def changed_python(base: str, root: Path | None = None) -> list[str]:
@@ -80,11 +80,20 @@ def main(argv: list[str] | None = None) -> int:
         help="print the resolved ref instead of the file list",
     )
     args = parser.parse_args(argv)
-    ref, why = base_for(args.base)
+    ref, why, source = base_for(args.base)
     if args.print_base:
         print(ref)
         return 0
     print(f"static-changed: comparing {ref} with the working tree ({why})", file=sys.stderr)
+    if source == "merge-base":
+        # No claim here, so the set is the whole branch: measured 15 Dec, 709 python files of
+        # other lanes' work and 4 pyrefly errors none of them this lane's. Say it, and say what
+        # narrows it - a lane cannot tell its own red from the branch's without the base.
+        print(
+            "static-changed: no claim in this checkout, so that is every commit since main - "
+            "pass BASE=<the commit this lane started from> to select only its own files",
+            file=sys.stderr,
+        )
     try:
         files = changed_python(ref)
     except SystemExit as refused:

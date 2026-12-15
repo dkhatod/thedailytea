@@ -133,6 +133,23 @@ def test_print_base_hands_the_ref_to_the_second_gate(capsys: pytest.CaptureFixtu
     assert out.strip() == "HEAD~1", out
 
 
+def test_no_claim_says_the_set_is_the_whole_branch_and_what_narrows_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Measured here 15 Dec: with no claim the set was 709 files and 4 pyrefly errors of other
+    lanes' work, which a lane cannot tell from its own red. The clause names the fix, BASE=."""
+    make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        static_changed,
+        "base_for",
+        lambda _explicit: ("HEAD", "no claim - the merge base", "merge-base"),
+    )
+
+    assert static_changed.main([]) == 0
+    _, err = capsys.readouterr()
+    assert "pass BASE=<the commit this lane started from>" in err, err
+
+
 def test_the_target_selects_against_a_base_not_against_head_alone() -> None:
     """The Makefile line is the thing that was wrong, so a revert of it has to be red.
 
