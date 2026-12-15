@@ -501,10 +501,15 @@ def record(
     return 0
 
 
+def _secs(seconds: float) -> str:
+    """One duration, one decimal, a unit: a number a lane compares against its own clock."""
+    return f"{float(seconds):.1f} s"
+
+
 def _cost(seconds: object) -> str:
     """What this wall's last read cost, or the cap when nobody has measured it on this tree."""
     if isinstance(seconds, (int, float)):
-        return f"{float(seconds):g} s, last read"
+        return f"{_secs(seconds)}, last read"
     return f"unmeasured, {RUN_CAP:g} s cap"
 
 
@@ -543,7 +548,7 @@ def refresh(root: Path = ROOT, commands: Mapping[str, str] | None = None) -> int
     measured = [one for one in cost.values() if isinstance(one, (int, float))]
     unmeasured = len(stale) - len(measured)
     print(
-        f"  {'total':<12} {sum(measured):g} s measured"
+        f"  {'total':<12} {_secs(sum(measured))} measured"
         + (f" + {unmeasured} unmeasured" if unmeasured else "")
         + ", then recorded"
     )
@@ -556,11 +561,12 @@ def refresh(root: Path = ROOT, commands: Mapping[str, str] | None = None) -> int
             continue
         print(f"  reading {name}: {command}", flush=True)
         kind, out, seconds = sabotage.run_gate(root, command, RUN_CAP)
-        print(f"  {name:<12} {kind} in {seconds:g} s", flush=True)
+        print(f"  {name:<12} {kind} in {_secs(seconds)}", flush=True)
         if kind == "green":
             read[name] = seconds
         else:
-            red.append((name, f"{kind} in {seconds:g} s: {sabotage._last_line(out)}"))
+            said = sabotage._last_line(out) or "it printed nothing"
+            red.append((name, f"{kind} in {_secs(seconds)}: {said}"))
     if red:
         for name, why in red:
             print(f"tip-audit: NOT RECORDED {name}: {why}", file=sys.stderr)
