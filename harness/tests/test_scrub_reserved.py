@@ -9,10 +9,11 @@ address that merely spells or contains a reserved name still fails.
 
 import contextlib
 import re
-import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
+from harness.core.proc import Ran
+from harness.core.proc import run as proc_run
 from harness.tests.scrub_support import run
 
 # The dirty addresses below are built by `+` concatenation for the same reason
@@ -40,26 +41,24 @@ NEAR_MISS_ADDRESSES = (
 
 
 @contextlib.contextmanager
-def scanned(git_repo: Path, name: str, text: str) -> Iterator[subprocess.CompletedProcess]:
+def scanned(git_repo: Path, name: str, text: str) -> Iterator[Ran]:
     """Scan a tracked note, then put the shared fixture repo back as it was."""
     note = git_repo / "notes" / name
     note.parent.mkdir(parents=True, exist_ok=True)
     try:
         note.write_text(text)
         rel = f"notes/{name}"
-        subprocess.run(["git", "add", rel], cwd=git_repo, check=True, capture_output=True)
+        added = proc_run(("git", "add", rel), cwd=git_repo)
+        assert added.code == 0, added.stderr
         yield run(git_repo, "scrub")
     finally:
-        subprocess.run(
-            ["git", "rm", "-q", "-f", f"notes/{name}"],
-            cwd=git_repo,
-            check=False,
-            capture_output=True,
-        )
+        # Not asserted: the note may never have been added, and the scan's own result is the
+        # evidence this fixture owes its caller.
+        proc_run(("git", "rm", "-q", "-f", f"notes/{name}"), cwd=git_repo)
         note.unlink(missing_ok=True)
 
 
-def _flagged_lines(r: subprocess.CompletedProcess) -> set[int]:
+def _flagged_lines(r: Ran) -> set[int]:
     """The line numbers scrub reported as `[email]` findings."""
     return {int(m.group(1)) for m in re.finditer(r"^  \S+?:(\d+) \[email\]", r.stdout, re.M)}
 
@@ -67,7 +66,7 @@ def _flagged_lines(r: subprocess.CompletedProcess) -> set[int]:
 def test_reserved_domains_are_not_identifiers(git_repo: Path) -> None:
     """A name under a reserved domain can never resolve, so it is not personal."""
     with scanned(git_repo, "reserved.md", "\n".join(RESERVED_ADDRESSES) + "\n") as r:
-        assert r.returncode == 0, r.stdout + r.stderr
+        assert r.code == 0, r.stdout + r.stderr
         assert _flagged_lines(r) == set(), r.stdout
 
 
@@ -75,5 +74,5 @@ def test_near_miss_domains_still_flag(git_repo: Path) -> None:
     """A reserved label inside a real domain is not a reserved domain."""
     lines = "\n".join(NEAR_MISS_ADDRESSES) + "\n"
     with scanned(git_repo, "near-miss.md", lines) as r:
-        assert r.returncode == 1, r.stdout + r.stderr
+        assert r.code == 1, r.stdout + r.stderr
         assert _flagged_lines(r) == set(range(1, len(NEAR_MISS_ADDRESSES) + 1)), r.stdout

@@ -164,6 +164,11 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
 # And `vocab.py` for the same reason: whether a target exists is a fact about the Makefile and the
 # pages, not about the files you listed. 0.2 s, so the scoped form can afford it.
+# And `harness/tests/test_primitive_duplication.py`, the one place the other two differ: the spawn
+# pin's subject is the *tree*, and its whole point is a raw runner added to a file nothing imports --
+# exactly what an import-closure selection cannot see. Two lanes did that on 15 Dec (117 sites against
+# a pin of 115, plus one under `scripts/`) and only the whole suite said so. 2.3 s, both arms, because
+# the 0-changed arm returns early and a fixture is a file no change selects.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
 .PHONY: verify-static verify-static-changed verify-static-delta
@@ -236,6 +241,7 @@ verify-static-changed:
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
 		uv run pytest scripts/tests/test_tool_inventory.py -q || exit $$?; \
+		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
@@ -243,6 +249,7 @@ verify-static-changed:
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
 	$(call SCOPED_STATIC,$$files) && \
+	uv run pytest harness/tests/test_primitive_duplication.py -q && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green"
 

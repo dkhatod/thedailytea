@@ -26,6 +26,9 @@ from harness.core import proc  # noqa: E402 - after SCRIPTS
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
 
+#: The spawn register `make verify-static-changed` must run whichever arm it takes.
+REGISTER = "pytest harness/tests/test_primitive_duplication.py"
+
 
 def git(repo: Path, *args: str) -> None:
     """One git command in the fixture repository: a failure there is the fixture, never the tool.
@@ -163,3 +166,20 @@ def test_the_target_selects_against_a_base_not_against_head_alone() -> None:
     recipe = text.split("\nverify-static-changed:\n", 1)[1].split("\n\n", 1)[0]
     assert "scripts/static_changed.py" in recipe, recipe
     assert "git diff --name-only --diff-filter=ACMR HEAD" not in recipe, recipe
+
+
+def test_the_scoped_gate_runs_the_spawn_register_with_no_files_selected() -> None:
+    """The register's subject is the *tree*, so a scoped gate has to run it or it runs nothing.
+
+    Measured 15 Dec: two lanes added a raw spawn in a new test file and the pin refused them -- but
+    only in the whole suite. `verify-static-changed` selects by import closure, and a test nothing
+    imports is invisible to that selection, so the lane gate would have closed green over it. A
+    test file that spawns does not import the file it spawns *at*, which is the whole blind spot.
+
+    Parsed rather than run, for the reason the test above gives: the behaviour is the shell line.
+    """
+    text = MAKEFILE.read_text(encoding="utf-8")
+    recipe = text.split("\nverify-static-changed:\n", 1)[1].split("\n\n", 1)[0]
+    # Both arms: the 0-changed arm returns early, so a line only in the other arm is never run on
+    # exactly the branch that touched no python at all but added a spawn in a fixture.
+    assert recipe.count(REGISTER) == 2, recipe
