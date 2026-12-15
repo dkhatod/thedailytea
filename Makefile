@@ -706,14 +706,17 @@ fact:
 # it judges that every rule's first line says LANDED @ <sha> / UNMERGED @ <branch> / PROSE, that the
 # paths and targets it names are in the tree at HEAD, and that a LANDED sha is an ancestor of HEAD.
 # An honest unlanded plan still passes: `UNMERGED @ <branch>` resolves its paths against that branch
-# and the page says which branch carries them. A path asserted *absent* is struck (`~~scripts/x.py~~`)
-# and printed as struck, so §46 can name the phantom row it deleted without re-asserting it.
+# and the page says which branch carries them. A path asserted *absent* is struck (`~~scripts/x.py~~`):
+# the strike is resolved against the tree like the path it names (basename in any directory, case
+# folded) and printed only when the tree has no such name, so §46 can name the phantom row it deleted
+# without re-asserting it.
 # Exit 2 on a dirty tree, because a path that exists only because you just created it is not a fact
 # about the tree -- the audit would pass on an uncommitted file and fail on the commit.
-LAW_LEGEND ?= 0 every rule says where it is true and names artefacts that exist; 1 a rule with no status header, an absent path or target, a sha that is not an ancestor or does not carry what the rule names, a struck name the tree has, or an unused UNMERGED; 2 dirty tree, nothing measured
+# The legend is printed by the script itself (`law_check.LEGEND`), so this recipe keeps no copy of it:
+# two homes for one fact is how the "printed as struck" line above went stale against the code.
 .PHONY: law-check
 law-check:
-	uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
+	uv run python scripts/law_check.py $(ARGS)
 
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes

@@ -21,21 +21,30 @@ a commit through a lane, never by hand in a gitignored copy.
 >   names a path or target absent from the tree (`lane/law-gate`). **Enforced since 15 Dec:** `make law-check`.
 >
 > **Status legend:** `LANDED @ sha` = true of the tree · `UNMERGED @ branch` = true only on a branch · `PROSE` = advice with no check.
-`WITHDRAWN (owner, 15 Dec) — see <where>` and `MERGED into §NN (owner, 15 Dec)` are **terminal**: nothing below them is audited, and the
-number stays because citations exist. A status line that also carries `withdrawn` or `merged` **is** terminal whatever else it says: the gate
-tests those two words first and case-insensitively, because §42 read `LANDED @ 9304307f9` beside a lowercase `withdrawn` and was certified as a
-landed rule for two weeks. A **merged** rule keeps its heading and loses its body — content that moved must not read as fact
-where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a rule asserts is **absent**
-is struck (`~~scripts/x.py~~`): `make law-check` prints it as a struck name rather than checking it, which is how §46 can name the phantom
-row it deleted without asserting it again.
+`WITHDRAWN (owner, 15 Dec) — see <where>` and `MERGED into §NN (owner, 15 Dec)` are **terminal**, and the number stays because citations
+exist. A retirement is **declared, not mentioned**: the gate reads the word when it opens a line at the left margin, or when it sits on the
+status line outside quotation marks — never from mid-sentence prose (§69's "on the merged head" is a rule about a head, not a retirement) and
+never from a quotation (changelog entry 39 reports that `git branch -d` refused "not fully merged", and a keyword match retired that live
+entry). **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
+body keeps still is** — a body deleted by halves reds instead of passing as history, and the gate prints that cost beside the count, because
+`5 terminal` read as a status is the free pass §63 exists to close. A **merged** rule keeps its heading and loses its body — content that
+moved must not read as fact where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a
+rule asserts is **absent** is struck (`~~scripts/x.py~~`): the gate **resolves the strike like the path it names** — the repo-relative path, a
+directory of it, or a **basename** in any directory, case folded, because this checkout folds case — prints the absence it verified, and reds
+a struck name the tree has. Comparing the exact string alone is what certified a struck bare name as `ok … asserted absent` while
+`scripts/quick.py` was at HEAD, and an assertion of absence needs the resolution a real path gets or it is a green over nothing.
 
 > **`make law-check`** (`scripts/law_check.py`) reds a rule with **no status header**, a **path or `make` target absent from the tree at
 > HEAD** (unless the rule says `UNMERGED @ <branch>` and the branch carries it — then the page says so), a **`LANDED @ <sha>` that is not an
 > ancestor of HEAD**, a **`LANDED @ <sha>` whose own tree does not carry a path the rule names** (`NOT PRESENT AT <sha>: <path>` — the 16 Dec
-> review found `6d503521b` certified 11 rules and held no `scripts/law_check.py`), a **struck name the tree does have**, an **`UNMERGED`
-> whose every path is already at HEAD** (an escape used for nothing), or a **TL;DR count that disagrees with the headings**; exit 2 on a
-> dirty tree or when the law page is absent (NOT MEASURED, never green). It parses this file and the live
-> `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true then, not audited against today.
+> review found `6d503521b` certified 11 rules and held no `scripts/law_check.py`), a **struck name the tree does have**, a **body sentence
+> that calls a named path absent while the tree has it** ("the file does not exist and … `scripts/quick.py` → **0**" was false one commit
+> after the same rule's status line said `LANDED @ 972098f6d`), an **`UNMERGED` whose every path is already at HEAD** (an escape used for
+> nothing), or a **TL;DR count that disagrees with the headings**; exit 2 on a dirty tree or when the law page is absent (NOT MEASURED, never
+> green). It parses this file and the live `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true
+> then, not audited against today. **Two limits it states rather than hides:** an absence is read from a **list** of present-tense phrases
+> (`does not exist`, `did not land`, `no remote contains`, …) within one breath of the name — so the next spelling re-opens the class (§75) —
+> and a **time-scoped history** sentence ("on that head the count was 0") is not a claim about today and is not read at all.
 
 
 **Why a queue, where it lives, and how a rule arrives (15 Dec, owner decision (A)).** The queue lived inside the gitignored
@@ -120,11 +129,15 @@ hypothesis with a command attached, not a verdict.**
 
 `blind-code-review` found `harness/selftest.toml` carrying a **`who`** instrument row naming ~~`scripts/who.py`~~ **and** ~~`make who`~~ —
 **neither existed** (and `who` was not in `[[unlanded]]`, where three other absent targets are honestly listed). The struck names are
-assertions of absence, so `make law-check` prints them rather than calling this rule a fiction for naming them. At the same time
-`discover_entry_points` globs **`harness/*/*.py` only**, so the gates that landed that night (`scripts/reviews.py`, `facts.py`, `life.py` — and ~~`quick.py`~~, which did **not** land and
-`make law-check` caught this rule claiming) are **structurally invisible** to it. **Consequence: "selftest: 4 instruments · all green" measured three real instruments and
+assertions of absence, so `make law-check` resolves them against the tree and prints the absence it verified rather than calling this rule a
+fiction for naming them — and reds one the tree has, which is the only reason the print is worth reading. At the same time
+`discover_entry_points` globs **`harness/*/*.py` only**, so the gates that landed that night (`scripts/reviews.py`, `facts.py`, `life.py`) are
+**structurally invisible** to it — as is the `quick` gate, which `make law-check` reddened this rule for naming before its file existed and
+which landed at `9304307f9` (§42 owns that fact and its path; this rule cannot, because its own tree is `6d503521b`). **Consequence: "selftest: 4 instruments · all green" measured three real instruments and
 one phantom, and could not see four of the seven.** A registry row must be validated (target exists, file exists) or moved to `[[unlanded]]`;
-the scanner's scope is a **decision** to be recorded, not an accident of a glob.
+the scanner's scope is a **decision** to be recorded, not an accident of a glob. **And the strike that stood here is why a struck name is now
+resolved by basename:** a strike written as a bare name printed `ok … asserted absent` for two weeks against the file §42 names, because the
+probe compared the exact repo-relative string — forgery (c) of the blind review at `184b510e3`, on the page that defines it.
 
 ## 47 · An absent-tool defect is invisible on the machine that has the tool
 **LANDED @ 6d503521b**
@@ -341,7 +354,7 @@ export CTX_REPLACE_TRIGGER_BYTES=8000               # truncate big tool payloads
 
 **Process rules, same lesson as `-n auto`:** (a) **≤ 4 concurrent lanes** — nine subagent streams in one Node process is the substrate the
 crash needs; (b) **every tool output bounded** (`| tail -30`, `-n` limits, no full `git log`, no `ps -Ao` dump) — the payload lands in memory
-*and* in the session jsonl; (c) **rotate the session every ~2 h** with `STATE-OF-PLAY.md` as the relay — a 12 k-turn session is a monotonic
+*and* in the session jsonl; (c) **rotate the session every ~2 h** with ~~`STATE-OF-PLAY.md`~~ as the relay — a 12 k-turn session is a monotonic
 baseline; (d) **a restart is required for `NODE_OPTIONS` to take effect** — the running process keeps its old cap.
 
 **The rule:** a guard must instrument the thing that kills it. We instrumented tests and found `-n auto`; we instrumented the editor and found
@@ -520,9 +533,11 @@ cost is named; (c) the state ladder is **`RED` → `NOT MEASURED` → `skipped` 
 (d) an ordering claim names its rule **and the rule's word must discriminate** — `recent-red` only when a key actually reordered the sample,
 `alphabetical` otherwise — because a stronger word for a weaker sort is the same lie one level up.
 
-**Check, on `lane/quick-fixes` only:** `scripts/tests/test_quick_row.py::test_the_affected_row_says_how_much_of_the_selection_it_ran` and
-`::test_the_sample_is_ordered_recent_red_then_owning_file_then_alphabetical`; the renderer's ladder there (`unmeasurable` outranks `skipped`) and
-its word (`ordered: recent-red` only when a key reordered the sample). **At HEAD the four clauses are aspiration, not fact** — the file does not
-exist and `grep -c 'partial\|recent-red' scripts/quick.py` → **0**, so this rule is `UNMERGED`, not `PROSE`: it names artefacts that exist on a
-branch, which is the escape §63 defines. It flips to `LANDED @ <sha>` when `lane/quick-fixes` merges; until then it is **cited by three documents
-and enforced by none** on this tree, which is §80 applied to a rule.
+**Check, at HEAD:** `scripts/tests/test_quick_row.py::test_the_affected_row_says_how_much_of_the_selection_it_ran` and
+`::test_the_sample_is_ordered_recent_red_then_owning_file_then_alphabetical`; the renderer's ladder (`unmeasurable` outranks `skipped`) and its
+word (`ordered: recent-red` only when a key reordered the sample). **History, kept as history and scoped to the head it measured:** on
+`lane/quick-fixes` the renderer had not yet been written, `grep -c 'partial\|recent-red' scripts/quick.py` → **0** on that head, and the rule
+was `UNMERGED` under §63's escape. The merge at `972098f6d` brought the file, the same grep on this tree → **12**, and the status line says
+`LANDED @ 972098f6d` because the tree now carries what the rule claims. The command is named so the next reader re-runs it rather than
+believing this paragraph: `git cat-file -e HEAD:scripts/quick.py` and
+`git show HEAD:scripts/quick.py | grep -c 'partial\|recent-red'`.

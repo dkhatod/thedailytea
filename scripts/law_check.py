@@ -64,7 +64,6 @@ the contract.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -79,6 +78,15 @@ from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 from harness_docs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     CANONICAL,
     PROMOTED,
+)
+from law_claims import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    false_absences,
+    missing_paths,
+    path_claims,
+    strip_struck,
+    target_claims,
+    tree_holds,
+    unique_path,
 )
 from law_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Rule,
@@ -97,27 +105,6 @@ CHANGELOG_PAGE = str(CANONICAL / "STANDARD-CHANGELOG.md")
 ARCHIVE_GLOB = str(CANONICAL / "STANDARD-CHANGELOG-*.md")
 
 EXIT_OK, EXIT_RED, EXIT_DIRTY = 0, 1, 2
-
-#: A path claim: a directory we own, then anything, ending in a name or a slash.
-PATH_CLAIM = re.compile(
-    r"(?<![\w./@-])"
-    r"((?:scripts|harness|docs|backend|frontend|plugins|evidence|harness-local)/[\w.@/-]*[\w/])"
-)
-#: A bare file name that may still be a claim: resolved only when it is unique in the tree.
-BARE_CLAIM = re.compile(
-    r"(?<![\w./@-])([A-Za-z_][\w.-]*\.(?:py|md|json|jsonl|toml|ya?ml|sh|svelte|ts|js))(?![:\w])"
-)
-#: Names that live at the repository root and are never written with a directory.
-ROOT_FILES = frozenset(
-    {"Makefile", "conftest.py", "pyproject.toml", "compose.yaml", "alembic.ini", "openapi.json"}
-)
-
-#: `make foo` is a claim only inside a code span, or when the name cannot be an English word.
-CODE_SPAN = re.compile(r"`([^`\n]+)`")
-MAKE_IN_SPAN = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9-]*)")
-MAKE_UNSPACED = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9]*[-_][a-z0-9-]*)")
-#: A struck name is an assertion of absence, not a claim of presence.
-STRUCK = re.compile(r"~~([^~\n]+)~~")
 
 MAKEFILE_TARGET = re.compile(r"(?m)^([A-Za-z][\w.-]*)\s*:(?!=)")
 
@@ -184,19 +171,6 @@ class Repo:
         return [line for line in answer.stdout.splitlines() if line.strip()]
 
 
-def basenames(tree: frozenset[str]) -> dict[str, list[str]]:
-    index: dict[str, list[str]] = {}
-    for path in tree:
-        index.setdefault(os.path.basename(path), []).append(path)
-    return index
-
-
-def unique_path(claim: str, tree: frozenset[str]) -> str:
-    """The path a bare name denotes in `tree`: the one file with that name, or the name itself."""
-    found = basenames(tree).get(claim, [])
-    return found[0] if "/" not in claim and len(found) == 1 else claim
-
-
 @dataclass
 class Finding:
     """One red: the rule, what is wrong, and the smallest fix a person can make."""
@@ -232,73 +206,19 @@ class Report:
     prose: int = 0
     dated: int = 0
     terminal: int = 0
+    terminal_here: int = 0
+    terminal_dated: int = 0
+    absence_checks: int = 0
     archives: int = 0
     page_rules: int = 0
     changelog: int = 0
     page_bytes: int = 0
     page_rank: int = 0
+    page_ranked: bool = False
     promoted: int = 0
+    peers: int = 0
     median_bytes: int = 0
     law_absent: bool = False
-
-
-def strip_struck(text: str) -> tuple[str, list[str]]:
-    """Remove struck names, returning them: they are assertions of absence, so they are not
-    checked."""
-    struck: list[str] = []
-
-    def take(match: re.Match[str]) -> str:
-        struck.append(match.group(1).strip())
-        return " "
-
-    return STRUCK.sub(take, text), struck
-
-
-def path_claims(text: str, tree: frozenset[str]) -> set[str]:
-    """Every path this text claims. A bare name counts only when the tree holds exactly one of it.
-
-    A name in two places (`ops.py`, `facts.py`, both real and both live) names no path a reader
-    could
-    open, so treating it as a claim would red a rule that is right. Zero places is a claim that
-    fails;
-    two or more is ambiguity, and this gate does not invent the missing directory for it.
-    """
-    index = basenames(tree)
-    claims = {found.rstrip("/.") for found in PATH_CLAIM.findall(text)}
-    for name in BARE_CLAIM.findall(text):
-        # Zero places is a claim that fails and one place is the file the rule means; two or more is
-        # ambiguity (`ops.py`, `facts.py` are both live twice) and this gate does not pick one.
-        if name in ROOT_FILES or len(index.get(name, [])) <= 1:
-            claims.add(name)
-    return {claim for claim in claims if claim}
-
-
-def target_claims(text: str) -> set[str]:
-    """`make foo` inside a code span, plus any bare name shaped like a target (a hyphen or `_`).
-
-    Bare `make it`, `make one`, `make the` are English and would red every rule that reads well; a
-    name that cannot be prose is unambiguous, and every real claim in this queue is backticked
-    anyway.
-    """
-    claims: set[str] = set()
-    for span in CODE_SPAN.findall(text):
-        claims |= set(MAKE_IN_SPAN.findall(span))
-    claims |= set(MAKE_UNSPACED.findall(text))
-    return claims
-
-
-def missing_paths(claims: set[str], tree: frozenset[str]) -> list[str]:
-    index = basenames(tree)
-    missing = []
-    for claim in sorted(claims):
-        if claim in ROOT_FILES or claim in tree:
-            continue
-        if any(path.startswith(claim + "/") for path in tree):
-            continue
-        if "/" not in claim and len(index.get(claim, [])) == 1:
-            continue
-        missing.append(claim)
-    return missing
 
 
 def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
@@ -309,7 +229,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     tree = repo.tree(head)
     for name in struck:
         probe = name.strip().strip("`").strip().rstrip("/")
-        if probe in tree or any(path.startswith(f"{probe}/") for path in tree):
+        if tree_holds(probe, tree):
             report.findings.append(
                 Finding(
                     where,
@@ -321,6 +241,24 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
             )
             continue
         report.notes.append(Note(f"  ok   {where:<46} struck name, asserted absent: {name}"))
+
+    # §63 on its other side: a name the rule says the tree does **not** have. A strike is that
+    # assertion spelled so a person sees it and is checked above; a **sentence** is the same claim
+    # written as prose, and nothing read prose until the blind review at `184b510e3` forged a
+    # fabricated path past a green gate with one. The rules already name paths, so the falsifier
+    # needs no model: a body sentence that names a path the tree has, and calls it absent.
+    absent, read = false_absences(rule.body, tree)
+    report.absence_checks += read
+    for path in absent:
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"the body calls {path} absent, and {head} has it",
+                f"correct the sentence: {path} is at {head} (`git cat-file -e {head}:{path}`)",
+            )
+        )
 
     status = rule.status
     if status is None:
@@ -337,8 +275,16 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
             )
         )
     elif status.kind == "terminal":
+        # A retired rule is a **record, not a permission slip**: it stops being asked for a status,
+        # a sha or an absence claim about its own state, and keeps every claim about the tree. The
+        # `return` that used to be here was the free pass — a quoted `> **MERGED into §60**` first
+        # line took the rule off the audit, so a body naming a path that exists nowhere passed as
+        # history, and `5 terminal` printed as a status hid five rules checked by nothing.
         report.terminal += 1
-        return
+        if rule.source == LAW_PAGE:
+            report.terminal_here += 1
+        else:
+            report.terminal_dated += 1
     elif status.kind == "prose":
         report.prose += 1
     elif status.kind == "landed":
@@ -520,17 +466,24 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
                 f"change the TL;DR to {count} rule{'s' if count != 1 else ''}",
             )
         )
-    # §81 at the page's own altitude: its size, its rank among the promoted pages, and their median,
-    # so a reader sees the growth instead of being told to keep it down. No ceiling: that is a law.
-    weight = sorted(
-        (root / CANONICAL / f"{name}.md").stat().st_size
+    # §81 at the page's own altitude: its size, its rank among its **peers**, and their median, so a
+    # reader sees the growth instead of being told to keep it down. No ceiling: that is a law.
+    # The rank was computed by finding this page's byte length in the set, which counted the page
+    # against **itself** (`rank 1 of 29` for 29 pages) and printed `rank 0` — the smallest page in
+    # the tree — the moment a byte of drift took it out of the set. The page is found by **name**,
+    # so the comparison is with the other promoted pages, and a page outside the set says it is
+    # unranked rather than printing a number that reads as a rank.
+    sizes = {
+        name: (root / CANONICAL / f"{name}.md").stat().st_size
         for name in PROMOTED
         if (root / CANONICAL / f"{name}.md").is_file()
-    )
-    report.page_bytes, report.promoted = len(law_text.encode()), len(weight)
-    stated = report.page_bytes in weight
-    report.page_rank = len(weight) - weight.index(report.page_bytes) if stated else 0
-    report.median_bytes = int(median(weight)) if weight else 0
+    }
+    own = Path(LAW_PAGE).stem
+    peers = sorted(size for name, size in sizes.items() if name != own)
+    report.page_bytes, report.promoted = len(law_text.encode()), len(sizes)
+    report.page_ranked, report.peers = own in sizes, len(peers)
+    report.page_rank = 1 + sum(1 for size in peers if size > sizes.get(own, 0))
+    report.median_bytes = int(median(peers)) if peers else 0
     page = root / CHANGELOG_PAGE
     if page.exists():
         changelog = parse_changelog(page.read_text(encoding="utf-8"), CHANGELOG_PAGE)
@@ -548,25 +501,60 @@ def _k(number: int) -> str:
     return f"{number:,}".replace(",", " ")
 
 
+def _price(report: Report) -> str:
+    """The page's size and where it stands — against its peers, or not at all, never `rank 0`."""
+    if not report.page_ranked:
+        return (
+            f"page {_k(report.page_bytes)} B, rank n/a (not in PROMOTED, so not compared with its "
+            f"{report.promoted} peers)"
+        )
+    return (
+        f"page {_k(report.page_bytes)} B, rank {report.page_rank} of {report.peers} peers, "
+        f"median {_k(report.median_bytes)} B"
+    )
+
+
 def summary(report: Report) -> str:
     """The one line a reader keeps: what was audited, and the tally a report can be held to."""
     return (
         f"{report.page_rules} rules here · {report.changelog} dated changelog · "
-        f"{report.rules} audited · {report.landed} LANDED · {report.unmerged} UNMERGED · "
-        f"{report.prose} PROSE · {report.terminal} terminal · "
+        f"{report.rules} audited = {report.landed} LANDED + {report.unmerged} UNMERGED + "
+        f"{report.prose} PROSE + {report.dated} dated + {report.terminal} terminal "
+        f"({report.terminal_here} here + {report.terminal_dated} from the changelog) · "
         f"{report.audited_paths} path(s) · {report.audited_targets} target(s) · "
+        f"{report.absence_checks} absence sentence(s) read · "
         f"{report.struck} struck · {len(report.findings)} red(s) · "
-        f"page {_k(report.page_bytes)} B, rank {report.page_rank} of {report.promoted} promoted "
-        f"pages, median {_k(report.median_bytes)} B · "
-        f"record: {report.archives} dated page(s) not audited"
+        f"{_price(report)} · record: {report.archives} dated page(s) not audited"
+    )
+
+
+def terminal_cost(report: Report) -> str | None:
+    """What the terminal count still **pays**, printed as a cost beside it — or None when there is
+    none.
+
+    `5 terminal` used to be a number of rules no check touched, printed in the same breath as the
+    statuses, which reads as a status. A retired rule is a record: it stops being asked for a
+    status, a sha or an absence claim about its own state, and every path, `make` target and
+    absence sentence its body keeps is still checked. A reader who is told the count and not the
+    cost will read the count as coverage.
+    """
+    if not report.terminal:
+        return None
+    return (
+        f"terminal: {report.terminal} rule(s) ({report.terminal_here} here + "
+        f"{report.terminal_dated} from the changelog) — a terminal word retires the status and the "
+        "sha, never the names: every path, target and absence sentence the body still carries is "
+        "checked"
     )
 
 
 LEGEND = (
-    "0 every rule states where it is true and names artefacts that exist · "
+    "0 every rule states where it is true and names artefacts the tree has · "
     "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
-    "does not carry what the rule names, a struck name the tree has, or an unused UNMERGED · "
-    "2 dirty tree, or no law page in this checkout: nothing measured"
+    "does not carry what the rule names, a struck name the tree has (by path, directory, basename "
+    "or case), a body sentence calling a present path absent, or an unused UNMERGED · "
+    "2 dirty tree, or no law page in this checkout: nothing measured. A terminal rule "
+    "(withdrawn/merged) is a record: its status and sha are not audited, its names still are"
 )
 
 
@@ -611,14 +599,11 @@ def main(argv: list[str] | None = None) -> int:
     for finding in report.findings:
         print(finding.line())
     print(summary(report))
-    if report.findings:
-        print(
-            f"law-check: exit {EXIT_RED} - {len(report.findings)} defect(s) in rules that "
-            "name what is not there"
-        )
-        return EXIT_RED
-    print(f"law-check: exit {EXIT_OK} - every rule says where it is true, and its artefacts exist")
-    return EXIT_OK
+    if cost := terminal_cost(report):
+        print(cost)
+    code = EXIT_RED if report.findings else EXIT_OK
+    print(f"law-check: exit {code} — {LEGEND}")
+    return code
 
 
 if __name__ == "__main__":
