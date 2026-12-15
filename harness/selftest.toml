@@ -119,7 +119,7 @@ name = "scenarios"
 entry = "harness/scenarios/run.py"
 command = "make scenarios"
 timeout = 60
-invoker = "`make selftest` in the nightly guards job, beside `make instruments`: 47 labelled cases in 2.4 s, and this is the only command that prints an instrument's recall against its declared floor. Joining `verify-static` needs a Gate entry in `scripts/explain_gates.py`, which is at its budget"
+invoker = "`make selftest` in the nightly guards job, beside `make instruments`: 48 labelled cases in 2.0 s, and this is the only command that prints an instrument's recall against its declared floor. Joining `verify-static` needs a Gate entry in `scripts/explain_gates.py`, which is at its budget"
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
 
