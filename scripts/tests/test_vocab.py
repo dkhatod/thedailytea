@@ -412,3 +412,21 @@ def test_a_target_the_gate_calls_defined_is_one_make_resolves() -> None:
         assert dry.code == 0 and "No rule to make target" not in dry.stderr, (
             f"`make -n {target}` does not resolve: {dry.stderr.strip()}"
         )
+
+
+def test_a_page_does_not_call_a_built_target_planned() -> None:
+    """The same lie in reverse, and it is the one the gate cannot see.
+
+    `vocab` compares a claim against the Makefile in one direction only: a target a page names
+    must exist. A page that calls a *built* target planned is the other direction, and it costs the
+    same turn -- the reader skips the command that works. Measured while wiring `make impact`: the
+    word `(planned)` stood beside it in `docs/harness/PLACEMENT.md` for as long as the target had
+    existed, so drift is not hypothetical. Pinned here because a paragraph-wide absence word
+    (`retired`, `no longer`) is ordinary prose, and a gate over that window was 78 false reds.
+    """
+    placement = (vocab.ROOT / "docs" / "harness" / "PLACEMENT.md").read_text(encoding="utf-8")
+    real = vocab.defined((vocab.ROOT / "Makefile").read_text(encoding="utf-8"))
+    assert "impact" in real and "impact-base" in real
+    assert "`make impact` (planned)" not in placement, (
+        "impact is built and has a recipe: a page calling it planned sends the reader past it"
+    )
