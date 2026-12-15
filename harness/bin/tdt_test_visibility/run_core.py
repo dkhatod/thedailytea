@@ -40,7 +40,7 @@ from .common import (
     utc_now,
     write_json,
 )
-from .coverage_collect import CHILD_COVERAGE_ENV, COVERAGE_ENV
+from .env_names import CHILD_COVERAGE_ENV, COVERAGE_ENV
 from .evidence_scrub import scrub_run_evidence
 from .home import run_root
 from .killer import for_child
