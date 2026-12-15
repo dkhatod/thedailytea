@@ -148,3 +148,57 @@ def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.M
     monkeypatch.setenv("TDT_PROFILE", "ci")
     assert conftest.pytest_xdist_auto_num_workers(None) is None  # None = leave xdist alone
     assert set(PROFILES) == {"laptop-shared", "laptop-solo", "ci"}
+
+
+# --- a bad rung refuses; it never widens ----------------------------------------------------------
+#
+# §64's sixth defect, measured: `max_njobs = "two"` raised inside `load_profile`, the root
+# `conftest._profile()` swallowed it (`suppress(Exception)`), and the hook answered `None` -- which
+# xdist reads as "leave `-n auto` alone". So a typo in one line of `harness.toml` turned the clamp
+# **off** and printed **nothing**: the machine got 18 workers and no lane saw a reason. A config a
+# guard reads must refuse, because the failure mode of "ignore it" is always the wider run.
+
+MALFORMED = """
+[capacity]
+profile = "laptop-shared"
+max_njobs = 2
+
+[profile.laptop-shared]
+max_njobs = "two"
+"""
+
+
+def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> None:
+    target = tmp_path / "harness.toml"
+    target.write_text(MALFORMED, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="max_njobs"):
+        load_profile(path=target)
+
+    # The owner of "a rung is a whole number" is `Policy.__post_init__`, so a hand-built rung
+    # cannot slip past the loader either -- and its refusal names the key, not `int("two")`.
+    from harness.core.capacity import Policy
+
+    with pytest.raises(ValueError, match="max_njobs"):
+        Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
+
+
+def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hook is where the swallow lived, so the refusal is proved there.
+
+    `pytest.UsageError` is pytest's own "your configuration is wrong" channel: exit 4, the message
+    printed, no collection, no workers. The alternative -- `None` from the hook -- is the 18-worker
+    run nobody notices.
+    """
+    import conftest
+
+    target = tmp_path / "harness.toml"
+    target.write_text(MALFORMED, encoding="utf-8")
+    monkeypatch.setattr(
+        conftest, "_capacity_profile", lambda: load_profile(path=target), raising=True
+    )
+
+    with pytest.raises(pytest.UsageError, match="max_njobs"):
+        conftest.pytest_xdist_auto_num_workers(None)

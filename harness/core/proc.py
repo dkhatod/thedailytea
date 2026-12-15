@@ -32,6 +32,9 @@ from typing import Any
 
 #: Our own sentinel for a child we killed at its budget. Never a child's own code.
 TIMEOUT = 124
+#: Our own sentinel for a tool this host does not have. The shell's convention (127) is exactly what
+#: a missing command means, and there is no shell here, so no child can report it on our behalf.
+MISSING = 127
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,17 @@ class Ran:
     def timed_out(self) -> bool:
         """Whether *we* ended this child at its budget, not whether it exited with our number."""
         return self.code == TIMEOUT
+
+    @property
+    def missing(self) -> bool:
+        """Whether the tool was not on `PATH` at all -- an absence, not a refusal.
+
+        `except subprocess.TimeoutExpired` was the only guard here, so a host with no `git` (or no
+        `lsof`, or no `rg`) raised `FileNotFoundError` out of the caller -- a traceback where the
+        contract is `NOT MEASURED`, which is LAW-QUEUE 47's defect: invisible on the machine that
+        has the tool, and a crash on the machine that does not.
+        """
+        return self.code == MISSING
 
     @property
     def output(self) -> str:
@@ -109,6 +123,8 @@ def run(
         )
     except subprocess.TimeoutExpired:
         return Ran(TIMEOUT, empty, empty, tuple(command))
+    except FileNotFoundError:
+        return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
     finally:
         if handle is not None:
             handle.close()

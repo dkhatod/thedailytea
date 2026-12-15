@@ -119,10 +119,25 @@ def _capacity_profile():
 
 
 def _profile():
-    """The rung this run is under, or None when the module cannot be read at all."""
-    with suppress(Exception):
+    """The rung this run is under, or `None` when the module is not on this tree at all.
+
+    Two failures that used to look identical, and no longer may:
+
+    * **the module is absent** (`ImportError`) -- a clamp that cannot be read does not apply, and a
+      lane without this module still gets to run its tests;
+    * **the rung is malformed** (`ValueError`) -- `max_njobs = "two"` raised here, the old
+      `suppress(Exception)` swallowed it, the hook answered `None`, and xdist read that as "leave
+      `-n auto` alone". One typo turned the clamp off and printed nothing, which is §64's sixth
+      defect: a bad config must refuse, because the only thing "ignore it" can widen is the run.
+      `pytest.UsageError` is pytest's own channel for that: exit 4, the message on stderr, no
+      collection and no workers.
+    """
+    try:
         return _capacity_profile()
-    return None
+    except ImportError:
+        return None
+    except (TypeError, ValueError) as malformed:
+        raise pytest.UsageError(f"capacity profile: {malformed}") from malformed
 
 
 def nproc_capacity() -> int:

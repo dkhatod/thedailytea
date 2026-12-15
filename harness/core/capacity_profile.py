@@ -105,8 +105,14 @@ class Profile:
         property rather than a policy lookup on purpose: falling back to `[capacity] max_njobs`
         here would quietly turn `ci` into a clamp and make the profile table a lie.
         """
-        value = self.rungs.get("max_njobs")
-        return max(1, int(value)) if isinstance(value, int) else None
+        if "max_njobs" not in self.rungs:
+            # The rung names no width (`ci`): no clamp. This is a fact about the *key*, which is
+            # why it is read here and not from `policy` -- `policy.max_njobs` is always a number,
+            # and falling back to it would quietly turn `ci` into a two-worker clamp.
+            return None
+        # The rung names a width: `policy` was narrowed by it, and `Policy` (one owner) refused a
+        # value that is not a whole number when this `Profile` was built.
+        return max(1, self.policy.max_njobs)
 
     def note(self) -> str:
         """One line naming the rung, where it came from, and the numbers it actually set."""

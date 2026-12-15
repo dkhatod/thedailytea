@@ -152,12 +152,16 @@ def target_absent(target: str) -> str:
 
 
 # --- the plan ---------------------------------------------------------------------------------
-# Order is the contract. `quick` first: it prices the tree shape in ten seconds and `selftest`
-# cannot see past its own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every
-# number after it; the landing queue
-# second because a person's first question in the morning is "what can I land"; the pages third
-# because they are what the queue is read against; the ledgers last because they are the only steps
-# that can be cheaply re-run alone.
+# Order is the contract, and the contract is LAW-QUEUE 58: a step that refuses a dirty tree runs
+# before the steps that dirty it. `reap` first (an orphaned suite is work already on the machine);
+# `quick` next, because it prices the tree shape in ten seconds and `selftest` cannot see past its
+# own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every number after it;
+# the landing queue after that, because a person's first morning question is "what can I land";
+# **then `reds` and `scorecard`, both before the pages that write** -- `reds` refuses a dirty tree
+# (one line edit -> exit 2 in 0.1 s) and every step below it regenerates a tracked page, so a
+# `reds` placed after them was structurally NOT MEASURED on any night a page changed (§52's second
+# sighting, and this plan was it); then the three page writers; the ledgers last because they are
+# the only steps that can be cheaply re-run alone.
 def plan(today: str, json_mode: bool) -> list[Step]:
     check = ["--check"] if json_mode else []
     del check  # --json is a rendering of the same run, never a different run
@@ -213,12 +217,13 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             timeout=90,
         ),
         Step(
-            key="report",
-            title="regenerate the product page, then check it",
-            argv=["make", "report"],
-            legend="0 every fact measured · 1 --check found drift · 2 a fact it could not measure",
-            timeout=90,
-            writes="harness/report/report.{html,md}",
+            key="reds",
+            title="refresh the reds ledger and read its open count",
+            argv=["make", "reds"],
+            legend="0 nothing open · 1 an untracked, open or expired red · 2 it could not vouch "
+            "for itself",
+            timeout=200,
+            writes="evidence/reds.jsonl",
         ),
         Step(
             key="scorecard",
@@ -229,6 +234,14 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             writes="harness/scorecard/scorecard.{html,md}",
         ),
         Step(
+            key="report",
+            title="regenerate the product page, then check it",
+            argv=["make", "report"],
+            legend="0 every fact measured · 1 --check found drift · 2 a fact it could not measure",
+            timeout=90,
+            writes="harness/report/report.{html,md}",
+        ),
+        Step(
             key="life",
             title="regenerate the lane-life page, then check it",
             argv=["make", "life", "ARGS=--no-append"],
@@ -237,15 +250,6 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             # `--no-append` on purpose: appending tonight's row is the recording step's decision,
             # not the loop's. A loop that writes its own history cannot be re-run to check itself,
             # and the whole value of step 3 is that the same tree renders the same page twice.
-        ),
-        Step(
-            key="reds",
-            title="refresh the reds ledger and read its open count",
-            argv=["make", "reds"],
-            legend="0 nothing open · 1 an untracked, open or expired red · 2 it could not vouch "
-            "for itself",
-            timeout=200,
-            writes="evidence/reds.jsonl",
         ),
         Step(
             key="claims",
@@ -437,6 +441,7 @@ def loop(
     page_dir: Path | None = None,
     today: str | None = None,
     keep_going: bool = False,
+    write: bool = True,
 ) -> Outcome:
     """Run the plan in order. The only two hard stops are named in `plan()` and the docstring."""
     today = today or datetime.now(UTC).date().isoformat()
@@ -505,7 +510,7 @@ def loop(
     # which is the direction that keeps the 300 s promise honest.
     seconds = max(time.monotonic() - started, sum(m.seconds for m in measures))
     page_measure, code = write_page(
-        today, measures, queue, seconds, head, page_dir, hard_stop, warnings
+        today, measures, queue, seconds, head, page_dir, hard_stop, warnings, write=write
     )
     measures.append(page_measure)
     if hard_stop:
@@ -542,8 +547,15 @@ def write_page(
     page_dir: Path,
     hard_stop: str,
     warnings: list[str] | None = None,
+    *,
+    write: bool = True,
 ) -> tuple[Measure, int]:
-    """Write the page. Failing to write it is the second and last hard stop."""
+    """Write the page. Failing to write it is the second and last hard stop.
+
+    `write=False` is `--check`: the page is rendered and its row is reported, and nothing reaches
+    the disk. A check with a writer's name dirtied the tree it was checking -- and then `reds`,
+    which refuses a dirty tree, refused -- which is LAW-QUEUE 52 seen a second time.
+    """
     started = time.monotonic()
     if hard_stop:
         # A stopped loop still owes a page: the reason it stopped is the most valuable line of the
@@ -566,24 +578,35 @@ def write_page(
     if warnings:
         note = "\n".join(f"**{w}**" for w in warnings)
         text = text.replace("\n\n## What ran", "\n" + note + "\n\n## What ran", 1)
-    try:
-        page_dir.mkdir(parents=True, exist_ok=True)
-        path = page_dir / f"{today}.md"
-        path.write_text(text, encoding="utf-8")
-    except OSError as exc:
-        return Measure("page", RED, time.monotonic() - started, f"cannot write: {exc}", {}), (
-            EXIT_HARD
-        )
+    path = page_dir / f"{today}.md"
+    if not write and path.parent.exists() and not path.parent.is_dir():
+        # The one way a page is unproducible that `--check` can still see without writing: the
+        # directory that would receive it is not a directory. Rendering succeeded, so this is not a
+        # failure of the run -- it is the shape of the tree tonight's *writer* would fail on.
+        return Measure(
+            "page", RED, time.monotonic() - started, f"cannot write: {path.parent} is not a dir", {}
+        ), (EXIT_HARD)
+    if write:
+        try:
+            page_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            return Measure(
+                "page", RED, time.monotonic() - started, f"cannot write: {exc}", {}
+            ), (EXIT_HARD)
+    # The row's wording is the proof a reader has: a page that was not written must never print
+    # the words "written", or `--check` reads like a run that produced tonight's page.
+    spoke = f"{path.name} written" if write else f"{path.name} NOT written (--check)"
     if over:
         return (
             Measure(
                 "page",
                 UNMEASURED,
                 time.monotonic() - started,
-                f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest "
+                f"{spoke} · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest "
                 f"`{slowest.key}` {slowest.seconds:.0f} s"
                 if slowest
-                else f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s",
+                else f"{spoke} · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s",
                 {"path": str(path), "lines": text.count(chr(10))},
             ),
             EXIT_FINDING,
@@ -596,8 +619,8 @@ def write_page(
             "page",
             OK,
             time.monotonic() - started,
-            f"{path.name} written · {text.count(chr(10))} lines",
-            {"path": str(path), "lines": text.count(chr(10)), "text": text},
+            f"{spoke} · {text.count(chr(10))} lines",
+            {"path": str(path), "lines": text.count(chr(10)), "text": text, "written": write},
         ),
         verdict,
     )
@@ -644,7 +667,13 @@ def main(argv: list[str] | None = None) -> int:
         print("never: merge, revert, delete — the loop measures, regenerates and reports")
         return EXIT_CLEAN
 
-    outcome = loop(dry_run=False, page_dir=args.page_dir, today=today, keep_going=args.keep_going)
+    outcome = loop(
+        dry_run=False,
+        page_dir=args.page_dir,
+        today=today,
+        keep_going=args.keep_going,
+        write=not args.check,
+    )
     page = outcome.measures[-1]
     if args.json:
         print(
