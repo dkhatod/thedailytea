@@ -60,8 +60,12 @@ GATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 
 def git(*args: str) -> str:
-    """git's answer, or `''`: every caller here decides on an empty answer, never on a crash."""
-    return str(proc_run(["git", "-C", str(ROOT), *args], timeout=120).stdout)
+    """git's answer, or `''`: every caller here decides on an empty answer, never on a crash.
+
+    A text helper, so it reads `text_out` -- the narrowed stdout of a text run -- instead of
+    `str(ran.stdout)`, which would hand back the string `b'...'` the day someone ran this binary.
+    """
+    return proc_run(["git", "-C", str(ROOT), *args], timeout=120).text_out or ""
 
 
 def full(sha: str) -> str:
@@ -72,7 +76,7 @@ def full(sha: str) -> str:
 def checkout(sha: str, where: Path) -> Path:
     """A detached worktree at the sha, reused when the same sha is already there."""
     if (where / ".git").exists():
-        head = str(proc_run(["git", "-C", str(where), "rev-parse", "HEAD"], timeout=120).stdout)
+        head = proc_run(["git", "-C", str(where), "rev-parse", "HEAD"], timeout=120).text_out or ""
         if head.strip() == sha:
             return where
         git("worktree", "remove", "--force", str(where))

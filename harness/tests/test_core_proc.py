@@ -149,6 +149,43 @@ def test_a_binary_timeout_keeps_its_mode_instead_of_handing_back_empty_text() ->
     assert (ran.code, ran.stdout, ran.stderr) == (proc.TIMEOUT, b"", b"")
 
 
+def test_a_text_run_offers_its_stdout_as_text_without_a_cast() -> None:
+    """The narrowed read a caller uses instead of `str(ran.stdout)`."""
+    ran = proc.run([sys.executable, "-c", "print('hi')"])
+
+    assert ran.text is True
+    assert ran.text_out == "hi\n"
+
+
+def test_a_binary_run_has_no_text_view_rather_than_the_repr_of_its_bytes() -> None:
+    """`str(ran.stdout)` on a bytes run is the string `b'\\xff'`: it prints like an answer.
+
+    That string is the workaround three callers paid while `stdout: str | bytes` could not be
+    narrowed by `text=True`. The mode is on the value now, so a text helper reading a bytes run
+    gets `None` -- and the repr is kept here as the falsifier, not as an answer.
+    """
+    ran = proc.run(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff')"], text=False
+    )
+
+    assert ran.text is False
+    assert ran.text_out is None
+    assert str(ran.stdout) == "b'\\xff'"
+
+
+def test_a_missing_tool_keeps_its_binary_callers_mode_in_both_streams() -> None:
+    """The absence path handed a `text=False` caller `b""` on stdout and a `str` on stderr.
+
+    One value in two modes: the branch a reader never exercises by hand (it needs a host without
+    the tool) stood outside the module's own `one mode, chosen once` contract.
+    """
+    ran = proc.run(["no-such-tool-raw-debt"], text=False)
+
+    assert ran.code == proc.MISSING
+    assert ran.stdout == b""
+    assert ran.stderr == b"no such tool: no-such-tool-raw-debt\n"
+
+
 def test_a_binary_log_file_is_written_without_a_decoder(tmp_path: Path) -> None:
     """`to_log` together with `text=False` keeps the file's bytes and the mode's empty streams.
 

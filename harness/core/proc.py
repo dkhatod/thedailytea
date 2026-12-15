@@ -84,15 +84,24 @@ def run(
             **streams,
         )
     except subprocess.TimeoutExpired:
-        return Ran(TIMEOUT, empty, empty, tuple(command))
+        return Ran(TIMEOUT, empty, empty, tuple(command), text=text)
     except OSError as exc:
         # Wider than `FileNotFoundError` on purpose: a `git` that exists without its `x` bit is
         # `PermissionError` and a `cwd` that is a file is `NotADirectoryError`, and both are the
-        # same fact to a caller -- no child ran, so there is no answer (contract 4).
+        # same fact to a caller -- no child ran, so there is no answer (contract 4). The detail is
+        # built in the caller's mode so a `text=False` run never gets a `str` on one stream and
+        # bytes on the other (the path a reader never exercises, because it needs a host without
+        # the tool).
+        absent = f"no such tool: {command[0]}\n"
         if isinstance(exc, FileNotFoundError):
-            return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
-        return Ran(UNAVAILABLE, empty, f"could not run {command[0]}: {exc}\n", tuple(command))
+            mode_absent = absent if text else absent.encode()
+            return Ran(MISSING, empty, mode_absent, tuple(command), text=text)
+        detail = f"could not run {command[0]}: {exc}\n"
+        mode_detail = detail if text else detail.encode()
+        return Ran(UNAVAILABLE, empty, mode_detail, tuple(command), text=text)
     finally:
         if handle is not None:
             handle.close()
-    return Ran(done.returncode, done.stdout or empty, done.stderr or empty, tuple(command))
+    return Ran(
+        done.returncode, done.stdout or empty, done.stderr or empty, tuple(command), text=text
+    )
