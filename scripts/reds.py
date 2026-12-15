@@ -106,6 +106,21 @@ class Red:
 ID_WIDTH = 26
 
 
+@dataclass(frozen=True)
+class Fault:
+    """One way the record is not well formed: what is wrong, and the row it is about.
+
+    `faults()` is the only thing that makes these, so the printer and the ledger test cannot
+    disagree about what "well formed" means; `expired` separates an acceptance that has lapsed
+    (an open red, printed as `EXPIRED`) from a row the rule cannot honour (printed as `REFUSED`).
+    A fault about a list of rows (a repeated id) carries the second row, with the first named.
+    """
+
+    said: str
+    row: dict[str, Any] | None = None
+    expired: bool = False
+
+
 @dataclass
 class Verdict:
     """What the ledger says today: the counts, the rows that need a reader, and the exit."""
@@ -330,30 +345,25 @@ def evaluate(
     verdict = Verdict(code=0, today=today)
     tracked = {_bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()}
 
+    # One rule, two readers: the same `faults` the ledger test calls. A fault about a row is
+    # refused (or, when the acceptance has lapsed, counted as the open red it is) and the row is
+    # not also classified: an unreadable row is not a measured one.
+    found = faults(rows, today=today)
+    spoken = {id(fault.row) for fault in found if fault.row is not None}
+    for fault in found:
+        if fault.row is not None and fault.expired:
+            verdict.expired.append(fault.row)
+        else:
+            verdict.refused.append(fault.said)
+
     for row in rows:
-        problem = shape(row)
-        if problem:
-            # A row this reader cannot honour is refused, whatever its state: the run is exit 1
-            # and the row is named. It is not also counted as open or accepted -- an unreadable
-            # row is not a measured one.
-            verdict.refused.append(f"{row.get('id')} ({row.get('_line')}): {problem}")
+        if id(row) in spoken:
             continue
         state = row.get("state")
-        if state not in STATES:
-            verdict.refused.append(
-                f"{row.get('id')} ({row.get('_line')}): state {state!r} is not one of"
-                f" {sorted(STATES)}"
-            )
-        elif state == "open":
+        if state == "open":
             verdict.open.append(row)
         elif state == "accepted":
-            problem = _refusal(row)
-            if problem:
-                verdict.refused.append(f"{row.get('id')} ({row.get('_line')}): {problem}")
-            elif _expiry(row) < today:
-                verdict.expired.append(row)
-            else:
-                verdict.accepted.append(row)
+            verdict.accepted.append(row)
         else:
             when = _date(row.get("closed")) or _date(row.get("opened"))
             if when and (when.year, when.month) == month:
@@ -376,8 +386,20 @@ def evaluate(
     return verdict
 
 
+def _said(row: dict[str, Any], problem: str) -> str:
+    """A fault with the row it is about, named the way the reader sees it in the file."""
+    return f"{row.get('id')} ({row.get('_line')}): {problem}"
+
+
 def shape(row: dict[str, Any]) -> str:
-    """Why this row is not well formed, or `""` when it is: the ledger's own rule, in one place.
+    """Why this row is not well formed, or `""` when it is: **every** axis of one row, one rule.
+
+    The axes are the ones two readers used to hold apart -- `source` and the fields it implies,
+    the `state`, the `id` that names one red, the `opened` date the history is read from, and, for
+    an acceptance, the reason, the owner and the expiry. They live here and nowhere else, because
+    a rule split across a printer and a test is two rules: on 15 Dec the printer refused an
+    accepted row with no owner while this function passed it, and the test refused a repeated id
+    while the printer counted both rows and said `0 open`.
 
     A `red` is reported by a test in a suite, so its row names the test, the suite and the cause.
     A `review` is reported by nothing in a suite -- a reader, a review or a gate found it -- so its
@@ -394,36 +416,82 @@ def shape(row: dict[str, Any]) -> str:
             f"source {source!r} is not one of {list(SOURCES)}: every row says which it is, "
             "and nothing is assumed -- absence is not a statement"
         )
+    if not str(row.get("id") or "").strip():
+        return "row with no id: an id names one red, and the same rule refuses a repeated one"
+    if _date(row.get("opened")) is None:
+        return f"row whose opened {row.get('opened')!r} is not a YYYY-MM-DD date: the week series is read from it"
+    state = row.get("state")
+    if state not in STATES:
+        return f"state {state!r} is not one of {sorted(STATES)}: a row is open, fixed or accepted"
     if source == "red":
         missing = [one for one in ("test", "suite", "cause") if not str(row.get(one) or "").strip()]
         if missing:
             return f"red row with no {', no '.join(missing)}: a test reports a red, so it is named"
-        return ""
-    named = [one for one in ("test", "suite") if str(row.get(one) or "").strip()]
-    if named:
-        return (
-            f"review row names a {' and a '.join(named)}: nothing reports a review, and a name "
-            "for a test nobody runs is the invented data this ledger exists to record"
-        )
-    found_by = str(row.get("found_by") or "").strip()
-    if not found_by:
-        return "review row with no found_by: say the date and which review found it"
-    if _date(found_by[:10]) is None or len(found_by) < 13:
-        return f"review row whose found_by {found_by!r} is not 'YYYY-MM-DD <which review>'"
+    else:
+        named = [one for one in ("test", "suite") if str(row.get(one) or "").strip()]
+        if named:
+            return (
+                f"review row names a {' and a '.join(named)}: nothing reports a review, and a name "
+                "for a test nobody runs is the invented data this ledger exists to record"
+            )
+        found_by = str(row.get("found_by") or "").strip()
+        if not found_by:
+            return "review row with no found_by: say the date and which review found it"
+        if _date(found_by[:10]) is None or len(found_by) < 13:
+            return f"review row whose found_by {found_by!r} is not 'YYYY-MM-DD <which review>'"
+    if state == "accepted":
+        accepted = row.get("accepted") or {}
+        missing = [one for one in ("reason", "expiry") if not accepted.get(one)]
+        if missing:
+            return f"accepted row with no {', no '.join(missing)}"
+        if not row.get("owner"):
+            return "accepted row with no owner"
+        if _date(accepted.get("expiry")) is None:
+            return f"accepted row whose expiry {accepted.get('expiry')!r} is not a YYYY-MM-DD date"
     return ""
 
 
-def _refusal(row: dict[str, Any]) -> str:
-    """Why an accepted row cannot be honoured, or an empty string when it can."""
-    accepted = row.get("accepted") or {}
-    missing = [one for one in ("reason", "expiry") if not accepted.get(one)]
-    if missing:
-        return f"accepted row with no {', no '.join(missing)}"
-    if not row.get("owner"):
-        return "accepted row with no owner"
-    if _date(accepted.get("expiry")) is None:
-        return f"accepted row whose expiry {accepted.get('expiry')!r} is not a YYYY-MM-DD date"
-    return ""
+def faults(
+    rows: Sequence[dict[str, Any]], *, today: dt.date | None = None
+) -> list[Fault]:
+    """Every way this record is not well formed: `shape` on each row, plus the list's own axes.
+
+    The printer (`evaluate`) and `test_the_committed_ledger_is_itself_well_formed` both call this,
+    so an axis added here reds both, and neither can hold a rule the other does not know about.
+    Two axes need more than one row: an id repeated across rows, and an acceptance whose expiry
+    has passed (an acceptance past its expiry **is** an open red, so it is a fault of the record
+    and not of the row's syntax). A row with a `shape` fault is not also measured for those two:
+    an unreadable row is not a measured one.
+    """
+    today = today or dt.date.today()
+    out: list[Fault] = []
+    named: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        problem = shape(row)
+        if problem:
+            out.append(Fault(said=_said(row, problem), row=row))
+            continue
+        name = str(row.get("id")).strip()
+        if name in named:
+            first = named[name].get("_line")
+            out.append(
+                Fault(said=_said(row, f"id {name!r} names two reds: the first is at {first}"), row=row)
+            )
+            continue
+        named[name] = row
+        if row.get("state") == "accepted" and _expiry(row) < today:
+            out.append(
+                Fault(
+                    said=_said(
+                        row,
+                        f"acceptance expired {_expiry(row).isoformat()}: "
+                        f"an acceptance past its expiry is an open red ({_reason(row)})",
+                    ),
+                    row=row,
+                    expired=True,
+                )
+            )
+    return out
 
 
 def report_of(suites: Sequence[str] = SUITES) -> Path | None:

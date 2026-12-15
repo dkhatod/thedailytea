@@ -493,15 +493,20 @@ def test_a_review_row_is_a_tracked_row_and_greens_the_floor(tmp_path: Path) -> N
 
 
 def test_the_committed_ledger_is_itself_well_formed() -> None:
-    """The ledger this repo ships must parse and honour its own rule, whatever its states are."""
+    """The ledger this repo ships must parse and honour its own rule, whatever its states are.
+
+    The rule is `reds.faults`, the function the printer calls, so this test and `make reds` cannot
+    disagree about what well formed means: an axis added to the rule reds both readers, and the
+    four probes a blind review used to prove they disagreed (a deleted owner, an expiry gone by, a
+    repeated id, a missing `opened`) are four assertions on one function rather than on two.
+    """
     rows = reds.read(reds.LEDGER)
 
     assert rows, "evidence/reds.jsonl is the record; an empty one is not a clean floor"
-    assert len({row["id"] for row in rows}) == len(rows), "an id names one red"
-    for row in rows:
-        assert row["state"] in {"open", "fixed", "accepted"}, row["id"]
-        assert row["opened"], row["id"]
-        assert not reds.shape(row), f"{row['id']}: {reds.shape(row)}"
+    found = reds.faults(rows)
+    assert not found, "\n".join(fault.said for fault in found)
     # Both kinds are in the record, so this test greens the review branch *and* the red one: a
-    # ledger of one kind would pass while the other branch was never exercised.
+    # ledger of one kind would pass while the other branch was never exercised. That is a claim
+    # about this file's coverage, not an axis of well formedness, so it lives here and not in
+    # `faults`: a repo whose floor is honestly all red is not malformed.
     assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
