@@ -153,3 +153,94 @@ def test_every_row_of_the_real_registry_carries_a_proof() -> None:
     assert not [
         row for row in knob_proofs.derived_numbers() if row.command not in {r.command for r in rows}
     ]
+
+
+def _witness_root(tmp_path: Path, *, drop: str = "", extra: str = "") -> Path:
+    """A temp tree holding the shipped witness artefacts and a registry, minus a row or plus one.
+    Only the artefacts the witness table reads are copied: this is a copy of the tree's claims, not
+    a fixture that answers for them, so a witness that stopped holding here is one that stopped
+    holding in the tree.
+    """
+    for where in sorted({one[2] for one in knob_proofs.WITNESSES}):
+        target = tmp_path / where
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((knob_proofs.ROOT / where).read_bytes())
+    text = Path(knob_proofs.MANIFEST).read_text(encoding="utf-8")
+    if drop:
+        blocks = text.split("[[instrument]]")
+        keep = [one for one in blocks[1:] if f'name = "{drop}"' not in one]
+        assert len(keep) == len(blocks) - 2, f"{drop} is not a row of the registry"
+        text = blocks[0] + "".join("[[instrument]]" + one for one in keep)
+    (tmp_path / "harness").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "harness" / "knob_proofs.toml").write_text(text + extra, encoding="utf-8")
+    return tmp_path
+
+
+def _new_row(name: str) -> str:
+    """One registry row nobody outside the registry declares, as the text a lane would add."""
+    return (
+        f'\n[[instrument]]\nname = "{name}"\nentry = "scripts/knob_inputs.py"\n'
+        f'command = "make {name}"\nnumber = "one number, no second owner"\n'
+        'proves = "nothing yet: no witness outside this file names it"\n'
+        'unproved = "no cheap input moves this number on a temp tree yet"\n'
+    )
+
+
+def test_the_wall_owns_a_witness_for_every_registered_number() -> None:
+    """The finding: a lane that runs only `make knob-proofs` got silence on a deletion.
+    The page derived its denominator from `harness/selftest.toml`'s six `expect = "row"`
+    instruments, so deleting any of the other rows left this wall green -- `make tip-audit` named
+    it and the wall the lane actually types did not. One table, owned here, read by both.
+    """
+    registered = {row.name for row in knob_proofs.load_registry()}
+    witnessed = {one[0] for one in knob_proofs.WITNESSES}
+    assert witnessed == registered, (
+        f"registered and unwitnessed: {sorted(registered - witnessed)}; "
+        f"witnessed and unregistered: {sorted(witnessed - registered)}"
+    )
+
+
+@pytest.mark.parametrize("name", [row.name for row in knob_proofs.load_registry()])
+def test_deleting_any_registry_row_is_named_by_this_wall(name: str, tmp_path) -> None:
+    """A deletion reds in `make knob-proofs` *by name*, not only in the audit beside it.
+    The row is deleted in a temp copy -- the shipped tree is never touched -- and the census the
+    page prints must name that number and exit non-zero, because its witness outside the registry
+    still declares it. Seven of these (every number whose witness is not a `row` instrument) stayed
+    green here before this table moved down.
+    """
+    gaps = dict(knob_proofs.witness_gaps(_witness_root(tmp_path, drop=name)))
+    assert set(gaps) == {name}, gaps
+    assert "registers no row for it" in gaps[name], gaps[name]
+    verdicts = (knob_proofs.census_verdict(name, gaps[name]),)
+    assert knob_proofs.exit_code(verdicts, census=True) == 2
+    assert name in knob_proofs.render(verdicts)
+
+
+def test_a_new_registration_without_a_witness_reds_naming_it(tmp_path) -> None:
+    """The tax on every future number: a row lands registered and unwitnessed, and the manager
+    paid it by hand at merge time three nights running. It must red where the row is added.
+    """
+    root = _witness_root(tmp_path, extra=_new_row("brand-new"))
+    rows = knob_proofs.load_registry(root / "harness" / "knob_proofs.toml")
+    gaps = dict(knob_proofs.witness_gaps(root))
+    assert set(gaps) == {"brand-new"}, gaps
+    assert "no witness outside" in gaps["brand-new"], gaps["brand-new"]
+    added = next(row for row in rows if row.name == "brand-new")
+    one = knob_proofs.row_verdict(added, gaps)
+    assert one.state == knob_proofs.RED, one.line
+    assert knob_proofs.exit_code((one,), census=False) == 1
+    assert "brand-new" in knob_proofs.render((one,))
+
+
+def test_the_page_states_what_it_still_cannot_see() -> None:
+    """The residual, where a reader meets it: a number nobody declares stays undeclared.
+    Without this line the page reads as a complete census, and the honest gap becomes a silent one.
+    """
+    row = knob_proofs.Row(
+        name="one", entry="scripts/one.py", command="make one", number="a number", proves="it"
+    )
+    rendered = knob_proofs.render(
+        (knob_proofs.Verdict(row, knob_proofs.NO_PROOF, "nobody moved it"),)
+    )
+    assert "neither WITNESSES" in rendered, rendered
+    assert "undeclared" in rendered, rendered
