@@ -356,6 +356,18 @@ NON_GATES: tuple[NonGate, ...] = (
         because="it prints a path and judges nothing: exit 2 is a usage question about REL",
     ),
     NonGate(
+        target="lane-start",
+        does=(
+            "a lane's first command: writes the work log's `## LOG` header with an opening row "
+            "stamped `observed`, opens the sidecar through the same resolver as `evidence`, "
+            "prints both paths and the three rungs the trial scores"
+        ),
+        because=(
+            "it opens two files and judges nothing, and its exit code answers only whether it "
+            "could write: the red for a missing `## LOG` is the work-log lint's, not this one's"
+        ),
+    ),
+    NonGate(
         target="lanes",
         does="claims, lists or releases the advisory path ledger shared by every worktree",
         because=(
