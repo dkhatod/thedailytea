@@ -9,22 +9,37 @@
 second half of its comment mechanical: the evidence run (`git ls-files scripts harness`) says
 prefix-widening alone would admit **144 test files** (`harness/tests/**`, `scripts/tests/**`,
 `harness/devx/tests/**`), because `harness/` contains its own test tree — the brief's literal
-tuple would trade one wrong filter for another. So the roots go in data (`_SOURCE_PREFIXES`) and
-the noise goes in a named predicate (`_is_test_path`) with a test on each half. Then feed this
-worktree's lake once (`TDT_COVERAGE_NIGHTLY=1 make test-visible`) and measure the same seeded
-harness change before (0 covered, exit 2) and after. **Second user:** the nightly `coverage` job
-(`.github/workflows/nightly.yml`, `pytest backend/tests`), whose ingest now carries harness rows.
-**Refuting command:** `make quick` on a seeded `harness/bin/tdt_test_visibility/coverage_collect.py`
-change — `affected: from the manifest (…), not from the lake (0 covered)`.
+tuple would trade one wrong filter for another. So the roots go in a data module
+(`source_roots.SOURCE_ROOTS`) and the noise in a named predicate (`is_test_path`), with a test on
+each half, and the collector imports it (307 → 271 lines, under its 290 budget). **Second user:**
+the nightly `coverage` job (`.github/workflows/nightly.yml`, `pytest backend/tests`), whose ingest
+now carries harness rows. **Refuting command:** `make quick` on a seeded
+`harness/bin/tdt_test_visibility/coverage_collect.py` change — before: `affected: from the manifest
+(1 of 734), not from the lake (0 covered)`, `partial 0/1 (time)`, exit 2.
 
-**Next command:** the red test for the widening (`.venv/bin/python -m pytest
-harness/tests/test_visibility_coverage.py -q`), then `TDT_COVERAGE_NIGHTLY=1 make test-visible`.
+**Measured answer: YES, the fast gate now sees a harness change.** Same seeded change, one fed run
+(`observe run lake-feed-probe -- pytest harness/tests/test_visibility_coverage.py
+harness/tests/test_visibility_source_roots.py`, green, 2.8 s, run `20261215T061654-afc027a359`;
+**117 rows / 10 harness source files / 0 test rows**): `affected 2.4 s of 15 s green  full 19/19
+ordered: alphabetical`, `coverage_collect.py — 19 node(s) from the lake, measured this content`,
+`ran 19 selected test(s) — 19 passed in 1.97s`. The sample fits the 12 s clock with 19 nodes; the
+7 changed files cover 2 (`covered 2/7`) because the probe's selection imports only the visibility
+package.
 
-**Open question (owner):** the fed selection is `backend/tests harness/tests` — `scripts/tests`
-is not in it, so a `scripts/` change gets an edge only if a *backend/harness* test imports the
-module. Widening the filter cannot fix that; only adding `scripts/tests` to the observed run can.
-In scope here: report the number. Out of scope: the brief's "making `scripts/` coverage
-night-only".
+**The brief's step 3 cannot run as written.** `TDT_COVERAGE_NIGHTLY=1 make test-visible` → rc 2 in
+**255 s**, `18 errors in 233.36s`, `not_run: 6569`: `harness/tests/schemathesis_app.py:91` builds
+`Settings`, which refuses unknown `TDT_` vars (`unknown environment variable(s):
+TDT_COVERAGE_NIGHTLY`), so every xdist worker dies in collection and `-x` stops the run having
+executed nothing. CI never meets it (nightly selection is `backend/tests` only).
+
+**Next command:** `make quick ARGS="--base 21d9bc448"` on the committed tree — the final row.
+
+**Open question (owner):** two gaps the filter cannot close. (1) `scripts/tests` is not in
+`make test-visible`'s selection, so a `scripts/` module has an edge only when a fed test imports
+it (`covered 0/1` on `scripts/quick.py` here, honestly named). (2) `TDT_COVERAGE_NIGHTLY` is
+refused by the product's settings allowlist whenever `harness/tests` is collected, so the env-var
+spelling of the brief's own command is impossible on this tree; the allowlist lives in
+`backend/app/` and widening it for a harness concern is the owner's call.
 
 ---
 

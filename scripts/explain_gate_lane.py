@@ -39,8 +39,9 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "a red already on your base: stage 1 names a red and never attributes it",
-            "`affected: unknown (<file> - no run executed it)` is not 'untested': nothing under "
-            "scripts/ or harness/ can carry a coverage edge",
+            "`affected: unknown (<file> - no run executed it)` is not 'untested': the lake "
+            "records backend/app, frontend/src, scripts and harness, and the file still needs a "
+            "fed run that imports it - `scripts/tests` is not in `make test-visible`'s selection",
             "a dirty tree is reported, not fatal: a green on one is about your working tree",
         ),
         fix=(
@@ -53,8 +54,10 @@ LANE_GATES: tuple[Gate, ...] = (
             ("1", "a stage red - any of the four"),
             (
                 "2",
-                "a stage could not measure: the shape budget ran out, or the lake and the "
-                "manifest were both empty. `make` also reports 2 for any failed recipe",
+                "cannot be trusted - nothing was measured: the clock could not finish the "
+                "sample, the shape budget ran out, or the lake and the manifest were both "
+                "empty; the cause is on the page's first line. `make` also reports 2 for any "
+                "failed recipe. A dirty tree is reported, never an exit code",
             ),
         ),
     ),
