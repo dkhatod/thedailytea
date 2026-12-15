@@ -27,8 +27,8 @@ Columns: path · tier (r=repo, h=harness, h*=host) · test-1 verdict · import r
 | 7 | `engine_ab*.py` (5), `make engine-ab`, 1 test | r→h | An A/B producing a ruling is not a gate. | 0: `engine_ab_compose ← compose_days` | 7f 7mv, 1 recipe, 1 test | yes |
 | 8 | `report.py`, `report_facts.py`, `make report`, `make scorecard`, 1 test | r→h | The harness proving itself. | 0: `report ← report_facts` whole | 5f 5mv, 2 recipes, 1 test | yes |
 | 9 | `flake_hunt.py`, `flake_report.py`, `make flake-test`, `make flake-quarantine`, 1 test | r→h | Fleet-scale flake hunting; a solo flake is a named bug. | 0 — `quarantine.py` (the ledger `conftest.py` reads) **stays repo** | 5f 5mv, 2 recipes, 1 test | yes |
-| 10 | `evidence.py`, `evidence_plate.py`, `make evidence` | r→h | A lane's evidence rule (owner ruling, 14 Dec). | 0: no repo module imports it | 3f 3mv, 1 recipe | yes |
-| 11 | 19 loose instruments+targets: `corpus_measure`, `cutout_sheet`, `fit_showcase`, `harness_docs`, `pr_stack`, `make friction`, `make session-report` … (all 19 in `table.tsv`) | r→h | Answers how the lane/fleet behaved, not whether the product works. | 0 outside the class | 19 one-file commits, or one named class | yes each |
+| 10 | `evidence.py`, `make evidence` (`evidence_plate.py` deleted by `lane/inventory`) | r→h | A lane's evidence rule (owner ruling, 14 Dec). | 0: no repo module imports it | 3f 3mv, 1 recipe | yes |
+| 11 | 19 loose instruments+targets: `corpus_measure`, `harness_docs`, `pr_stack`, `make friction`, `make session-report` … (`cutout_sheet`, `fit_policies`, `fit_showcase`, `gen_utilization`, `overlays`, `picture_sheet`, `shape_sheet` and `evidence_plate` were **deleted** by `lane/inventory` on 2026-12-15, so their rows are gone from `table.tsv`) | r→h | Answers how the lane/fleet behaved, not whether the product works. | 0 outside the class | 19 one-file commits, or one named class | yes each |
 | 12 | `harness/core/capacity{,_guard,_report}.py` (**outside the 3 universes**) | r→h* | The rungs are this machine's MB and cores. | 1: `memguard.sh` execs the guard by path — pin it in the same commit | 3f 3mv, 1 shell line, 1 recipe | yes, with the shell edit |
 
 **Counted, not moved:** `edition_reel/compose_days.py` reads as reel harness, but three of its six readers (`cover`,
@@ -77,7 +77,7 @@ Clean: `verify_commit`, `verify_tally`, `verify_shard`, `reds`, `check_sizes`, `
 
 ## Doubt, stated (a forced verdict is worse)
 
-`evidence_plate.py` — repo (any measurement is labelled so) or harness? Filed harness; one reader settles it.
+`evidence_plate.py` — deleted by `lane/inventory` (2026-12-15); this doubt is closed by the delete, not by a verdict.
 `docs/archive/` (11) — repo, untested, absence breaks no green: cheapest untrack candidate, but that is an owner's word.
 `peak.py` + `make mem-map` — repo (price a run) or host (the cap)? Filed repo; row 12 has the machine policy.
 

@@ -2,8 +2,10 @@
 
 **Sample: 16 lane work logs** (`harness-local/agent-workflow/evidence/worklogs/lanes/`,
 same cut as `evidence/session/aggregate.json` (`--check` holds it) pin, 16 counted of 17 excluded) against **310 lane branches**. Counts
-only: no prompt, command line or file content is copied from a log. Regenerate with
-`uv run python evidence/session/gen_utilization.py`; the same cut is in `evidence/session/aggregate.json`.
+only: no prompt, command line or file content is copied from a log. The generator (`evidence/session/gen_utilization.py`) was deleted by `lane/inventory` on
+2026-12-15: it had no reader, and `evidence/trial/CONTROL.md:139` had already recorded it absent.
+The counts below are read from `evidence/session/aggregate.json`, which its own `--check` pins;
+changing this page's prose is now a hand edit, and its numbers stay the aggregate's.
 
 The work log directory is **live** — concurrent lanes add files — so this sample grew during the
 lane: at the cut the brief was written against it was routed 3 · not_known 10 · not_needed 20 · blocked 2 · wrong_shape 7 (39 rows, 8 lanes), 15 work logs. Both cuts are named because a study

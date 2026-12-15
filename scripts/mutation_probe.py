@@ -12,10 +12,11 @@ they spend minutes on collection per mutant where the run below costs seconds. T
 from Python's own `ast` and `tokenize`, which is why the catalogue is deterministic and why a
 mutation is a pair of character offsets: restore is the same bytes, not a checkout.
 
-**Not `scripts/mutation_check.py`.** That tool replays a hand-written manifest of defects that
-actually shipped, and asks "is this known bug still caught?" — a regression ledger, priced per
-entry. This one generates breaks mechanically over a whole module and answers "how much of this
-module's behaviour is *detectable*?" — a rate, priced per mutant. Both are needed; neither answers
+**Not the regression ledger.** (`scripts/mutation_check.py` was that ledger: a hand-written
+manifest of defects that actually shipped, asking "is this known bug still caught?" — priced per
+entry. It was deleted by `lane/inventory` on 2026-12-15, because no target, import or test reached
+it.) This one generates breaks mechanically over a whole module and answers "how much of this
+module's behaviour is *detectable*?" — a rate, priced per mutant. Both were needed; neither answers
 the other's question.
 
 **Why the tests are cheap.** `harness/bin/tdt_test_visibility` already stores per-test line ranges

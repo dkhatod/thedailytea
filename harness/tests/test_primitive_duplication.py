@@ -45,7 +45,6 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/edition_reel/verdict_draft.py": (1, _PLAIN),
     "scripts/edition_reel/tests/test_page_shots.py": (2, _TREE),
     "scripts/morning_review/build.py": (2, _CHECKED),
-    "scripts/mutation_check.py": (6, "owns its apply/restore/hash trio; moves with core/restore"),
     "scripts/nightly_export.py": (2, _PLAIN),
     "scripts/page_png.py": (2, _PLAIN),
     "scripts/run_drills.py": (2, _PLAIN),
@@ -102,12 +101,18 @@ def test_the_allowlist_may_only_shrink() -> None:
     """A lane may not answer the gate above by adding an entry: the sizes are pinned here."""
     found = counted()
     gone = sorted(set(GRANDFATHERED) - set(found))
-    assert len(GRANDFATHERED) == 19, (
+    # `gone` was computed and only interpolated into a message, so a row for a deleted file rotted
+    # in silence: ten modules went and the register still listed them (2026-12-15). The register is
+    # only a pin if it must match the tree, so the stale direction is asserted, not described.
+    assert not gone, (
+        f"{gone} no longer runs a raw child: delete the row, and lower the two numbers below"
+    )
+    assert len(GRANDFATHERED) == 18, (
         f"the allowlist holds {len(GRANDFATHERED)} files and may only shrink; {gone} no longer "
         "runs a raw child, so delete its entry and lower this number"
     )
     sites = sum(sites for sites, _why in GRANDFATHERED.values())
-    assert sites == 38, (
+    assert sites == 32, (
         f"the allowlist holds {sites} sites and may only shrink; {gone} may be the reason, so "
         "delete its entries and lower this number"
     )

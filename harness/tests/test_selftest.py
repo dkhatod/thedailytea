@@ -23,6 +23,8 @@ red on the next run rather than on the owner's read.
 
 from __future__ import annotations
 
+import ast
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +36,7 @@ import pytest
 from harness.core.selftest import (  # pyrefly: ignore[missing-import]
     MANIFEST,
     ConfigError,
+    Manifest,
     audit,
     classify_tree,
     discover_entry_points,
@@ -48,6 +51,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
 from tdt_test_visibility import home  # noqa: E402
+
+from harness.core.registry import script_commands  # noqa: E402
 
 
 def _run(code: int, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
@@ -440,6 +445,135 @@ def test_every_entry_point_on_disk_is_registered_in_the_manifest() -> None:
     manifest = load_manifest(ROOT / "harness" / "selftest.toml")
     report = audit(manifest, root=ROOT, allow_dirty=True, rows=False)
     assert report.unregistered == (), render(report)
+
+
+# --- the same question in reverse, twice: reachable-but-unrowed, and rowed-but-unreachable ---
+
+
+def _script_gaps(
+    manifest: Manifest, root: Path = ROOT
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(scripts a recipe runs with no row, script rows no recipe reaches) — both directions.
+
+    Two owners, read once each: `script_commands` reads the recipe lines out of the `Makefile`,
+    `Manifest` is the registry. Nothing here parses either file a second time, so a row and a target
+    cannot drift apart behind a scanner that only knows one of them.
+    """
+    reached = set(script_commands(root))
+    declared = {entry for entry in manifest.entries if entry.startswith("scripts/")}
+    accounted = declared | set(manifest.excluded_paths(sorted(reached)))
+    return tuple(sorted(reached - accounted)), tuple(sorted(declared - reached))
+
+
+def test_a_make_recipe_and_the_manifest_reach_the_same_scripts() -> None:
+    """Both directions, because each rots alone and each is the same lie.
+
+    A target that runs a script with no row is the blocker this branch shipped (three of its four,
+    2026-12-15); a row for a script no recipe reaches is that defect one edit later — `who` was the
+    first instance, kept alive by a row nothing compared to a target. Each assertion names its own
+    side, so the red says which file to add and which to retire.
+    """
+    manifest = load_manifest(MANIFEST)
+    unrouted, orphan = _script_gaps(manifest)
+    # The third direction, and the reason the other two are not enough on their own: a row whose
+    # `entry` is not a file, or whose `command` names no target, is computed by `validate_registry`
+    # on every page and was asserted by nothing, so `PHANTOM` could print and no test mind.
+    phantom = audit(manifest, root=ROOT, allow_dirty=True, rows=False).phantom
+    assert phantom == (), f"a row describes something this tree does not have: {phantom}"
+    assert unrouted == (), (
+        f"a real make recipe runs a script with no selftest.toml row: {unrouted} — add an"
+        f" [[instrument]] row, or one [[excluded]] row saying why the family cannot be judged"
+    )
+    assert orphan == (), (
+        f"selftest.toml declares a scripts/ entry no make recipe reaches: {orphan} — give it a"
+        f" target, or move the row to [[unlanded]] with the reason it is gone"
+    )
+
+
+def test_the_two_registry_directions_red_with_both_names(tmp_path: Path) -> None:
+    """The forged tree: one recipe with no row, one row with no recipe, both named in one read."""
+    root = _sandbox(tmp_path)
+    _with_script(root, "gate:\n\tuv run python scripts/gate.py\n")
+    body = _body(root) + '\n[[registered]]\nentry = "scripts/row_only.py"\nwhy = "forged"\n'
+    unrouted, orphan = _script_gaps(load_manifest(_manifest(root, body)), root)
+    assert unrouted == ("scripts/gate.py",), unrouted
+    assert orphan == ("scripts/row_only.py",), orphan
+
+
+# --- a path is not an import: pyrefly sees `import x`, nothing saw "scripts/x.py" ----------------
+
+#: An argv element naming a script on this tree. Anchored: a sentence that *mentions* a retired
+#: script is a citation, and a citation of a deleted file is what the docs are supposed to keep.
+ARGV_SCRIPT = re.compile(r"^scripts/[A-Za-z0-9_./-]+\.py$")
+
+#: The four trees this repository runs. A path here is a claim about this checkout.
+TREES = ("scripts", "harness", "backend", "plugins")
+
+
+def _dangling_argv_scripts(root: Path = ROOT) -> tuple[str, ...]:
+    """Every `scripts/x.py` passed as an argv element in source, whose file is not on the tree.
+
+    The review's proof (2026-12-15): `import fit_showcase` reds `pyrefly`, but
+    `subprocess.run(["uv", "run", "python", "scripts/fit_showcase.py"])` was green in every gate.
+    The subject is a list of string literals — how a child process is spelled (`subprocess.run`, an
+    `ARGV`/`RUNNER` constant, a fixture) — because that is a claim the tree can execute. A path
+    named inside one prose string is a citation of history, and a history that names what it
+    deleted is correct (`scripts/explain_targets.py` says "the deleted scripts/gen_utilization.py").
+
+    Tests are out of scope and say so: `scripts/tests/` and `harness/tests/` build throwaway trees
+    under `tmp_path`, so their argv names files that are supposed never to exist here. So is
+    everything outside the four trees this repository runs (`.venv`, `frontend/node_modules`,
+    `harness-local/*/evidence`): a probe in an evidence directory is a record of what someone
+    typed, not a command the tree offers.
+    """
+    dangling: list[str] = []
+    for tree_root in TREES:
+        for path in sorted((root / tree_root).rglob("*.py")) if (root / tree_root).is_dir() else ():
+            parts = path.relative_to(root).parts
+            if "tests" in parts or "node_modules" in parts or "__pycache__" in parts:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.List | ast.Tuple) or not node.elts:
+                    continue
+                literals = [e.value for e in node.elts if isinstance(e, ast.Constant)]
+                if len(literals) != len(node.elts):
+                    continue
+                for value, element in zip(literals, node.elts, strict=True):
+                    if (
+                        isinstance(value, str)
+                        and ARGV_SCRIPT.match(value)
+                        and not (root / value).is_file()
+                    ):
+                        where = path.relative_to(root).as_posix()
+                        dangling.append(f"{where}:{element.lineno} {value}")
+    return tuple(dangling)
+
+
+def test_every_script_a_source_file_runs_by_path_is_a_file_on_this_tree() -> None:
+    """The direction `test_every_entry_point_...` cannot see: a named path, not an import."""
+    dangling = _dangling_argv_scripts()
+    assert dangling == (), (
+        f"source names scripts as argv and no such file is here: {dangling} — an import reds"
+        f" pyrefly, a path in a string was green in every gate"
+    )
+
+
+def test_a_forged_subprocess_naming_a_missing_script_is_named_by_file_and_line(
+    tmp_path: Path,
+) -> None:
+    """The review's own probe, as a red: the file that would have lied, and the path it named."""
+    root = tmp_path / "tree"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "_lie_probe.py").write_text(
+        'import subprocess\n\nsubprocess.run(["uv", "run", "python", "scripts/fit_showcase.py"],'
+        " check=True)\n",
+        encoding="utf-8",
+    )
+    assert _dangling_argv_scripts(root) == ("scripts/_lie_probe.py:3 scripts/fit_showcase.py",)
 
 
 # --- three inputs for the registry: a valid file, bad syntax, and a bad shape -----------------

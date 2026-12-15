@@ -199,7 +199,6 @@ ignore = [
 # with arguments it composes itself from its own manifest. No user input reaches them, there is no
 # shell, and the paths are deliberately partial so the run uses the tools the developer's shell does.
 # Silenced here, once, with the reason: seventeen per-call noqas would hide why they are safe.
-"scripts/mutation_check.py" = ["S603", "S607"]
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
 # `harness/devx/` is the tracked home LAW-QUEUE 71 gave the work-log instruments: a print-and-exit

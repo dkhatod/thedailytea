@@ -11,9 +11,11 @@ the blind spot. The rules it implements:
 
 * `harness/<dir>/**.py` is a command when it carries an entry marker (`if __name__ == "__main__"`
   or an `argparse` import). `harness/tests/` runs tests, not gates.
-* `scripts/*.py` is a command **only** when a real recipe line in the root `Makefile` runs it. Of
+* `scripts/**.py` is a command **only** when a real recipe line in the root `Makefile` runs it. Of
   226 files there, 83 carry an `argparse` import and most are libraries; a row per library would be
-  a register nobody reads.
+  a register nobody reads. `**.` and not `*.`: the first scan was flat, so `make reel-loop` ran
+  `scripts/edition_reel/loop.py` while the registry could not see it — the same blind spot, one
+  directory down (closed 2026-12-15, `SCRIPT_CALL`).
 * Matching is on **recipe** lines, never on file text. A path a comment names is not a command:
   `scripts/validate_catalog.py` is named on a tab-indented recipe *comment* and has never existed,
   and `scripts/who.py` is named in the note that retired it. Both would scan as live.
@@ -46,7 +48,9 @@ ENTRY_POINT = re.compile(
 #: on tab-indented comment lines, so matching `^\t` alone reports phantoms as live.
 RECIPE_LINE = re.compile(r"^\t(?!\s*#)")
 #: The two facts read out of the Makefile: what a recipe runs, and which targets exist at all.
-SCRIPT_CALL = re.compile(r"scripts/([A-Za-z0-9_]+)\.py")
+#: `/` is in the class on purpose: a flat `[A-Za-z0-9_]` made every nested script invisible, which
+#: is how `make reel-loop` ran an unregistered entry point and the scan stayed silent.
+SCRIPT_CALL = re.compile(r"scripts/([A-Za-z0-9_/]+)\.py")
 TARGET_LINE = re.compile(r"^([A-Za-z0-9_.-]+):", re.MULTILINE)
 
 
