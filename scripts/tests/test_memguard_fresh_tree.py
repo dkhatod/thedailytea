@@ -70,9 +70,7 @@ def bin_dir(root: Path, *, with_uv: bool) -> Path:
     path = root / "bin"
     path.mkdir()
     (path / "python3").write_text(
-        "#!/bin/sh\n"
-        f'echo "{NO_TOMLLIB}" >&2\n'
-        "exit 1\n",
+        f'#!/bin/sh\necho "{NO_TOMLLIB}" >&2\nexit 1\n',
         encoding="utf-8",
     )
     (path / "python3").chmod(0o755)
@@ -80,7 +78,9 @@ def bin_dir(root: Path, *, with_uv: bool) -> Path:
         (path / "uv").write_text(
             "#!/bin/sh\n"
             "# `uv run [--quiet] python <argv…>` runs <argv…> in the project's interpreter.\n"
-            'while [ $# -gt 0 ]; do case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac; done\n'
+            "while [ $# -gt 0 ]; do\n"
+            '  case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac\n'
+            "done\n"
             'exec "$PYTHON_BIN" "$@"\n',
             encoding="utf-8",
         )

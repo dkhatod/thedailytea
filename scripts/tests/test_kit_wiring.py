@@ -13,8 +13,8 @@ arrives: `kit` is the target `make` ran, `lane` is the branch without its prefix
 child's. The interpreter is the one running the tests, exposed as both `python3` and `uv` on the
 throwaway `PATH`: `uv run python …` in the recipe would otherwise sync a project (and create the
 `.venv` this repo does not keep), and `uv run python …` is also what the guard's capacity helper
-picks when a tree has no `.venv` — so the same shim has to understand both spellings, `uv run python`
-and `uv run --quiet python`.
+picks when a tree has no `.venv` — so the shim has to understand both spellings,
+`uv run python` and `uv run --quiet python`.
 """
 
 from __future__ import annotations
@@ -46,8 +46,11 @@ def throwaway(tmp_path: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir()
     (bin_dir / "uv").write_text(
-        "#!/bin/sh\n# `uv run [--quiet] python <argv…>` is the spelling (recipe and guard); payload <argv…>.\n"
-        'while [ $# -gt 0 ]; do case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac; done\n'
+        "#!/bin/sh\n# `uv run [--quiet] python <argv…>` is the spelling in the recipe and the\n"
+        "# guard; the payload is <argv…> after the name.\n"
+        "while [ $# -gt 0 ]; do\n"
+        '  case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac\n'
+        "done\n"
         'exec "$PYTHON_BIN" "$@"\n',
         encoding="utf-8",
     )
@@ -97,8 +100,8 @@ def test_one_guarded_target_writes_one_row_naming_what_make_ran(tmp_path: Path) 
     ), row
     assert "scripts/lanes.py" in row["cmd"], row["cmd"]
     # `capacity:"inert"` means the queue never engaged, which the row still reports for a run whose
-    # command happened to pass. The guard now reaches the helper through `uv run --quiet python`, so
-    # a shim that only understood `uv run python` would leave this green with the queue switched off.
+    # command happened to pass. The guard reaches the helper through `uv run --quiet python`, so a
+    # shim that only understood `uv run python` leaves this green with the queue switched off.
     assert row["capacity"] != "inert", row
 
 
