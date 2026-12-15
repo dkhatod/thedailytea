@@ -559,6 +559,31 @@ def faults(
     return out
 
 
+#: What a gate says about an acceptance whose date has gone by: named, dated, and routed.
+LAPSE = (
+    "ACCEPTANCE LAPSED — {said} — fatal in `make reds`, never in a gate: fix it, or re-accept "
+    "it with a reason and a new date in a commit, which is the decision the date asks for"
+)
+
+
+def split(
+    rows: Sequence[dict[str, Any]], *, today: dt.date | None = None, root: Path = ROOT
+) -> tuple[list[str], list[str]]:
+    """`faults` as the two things a gate must tell apart: (refusals, lapses).
+
+    A malformed ledger is a refusal: a lane can fix it in the diff in front of it. A lapsed
+    acceptance is a date, and a date asks the accepting owner for a decision -- so a gate warns,
+    naming the row and the reason it was accepted on, while `make reds` refuses. This is the split
+    `scripts/reviews.py` keeps between `check()` (shape) and `--due` (expiry); a date that reds
+    every lane's gate is pressure to edit the record, not to decide.
+    """
+    found = faults(rows, today=today, root=root)
+    return (
+        [fault.said for fault in found if not fault.expired],
+        [LAPSE.format(said=fault.said) for fault in found if fault.expired],
+    )
+
+
 def report_of(suites: Sequence[str] = SUITES) -> Path | None:
     """Run the suites once and return the JUnit report; `None` when the run wrote none."""
     name = Path(tempfile.mkdtemp(prefix="reds-")) / "junit.xml"

@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -658,14 +659,23 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     disagree about what well formed means: an axis added to the rule reds both readers, and the
     four probes a blind review used to prove they disagreed (a deleted owner, an expiry gone by, a
     repeated id, a missing `opened`) are four assertions on one function rather than on two.
+
+    The one axis this test routes instead of failing is the expiry, and `reds.split` is that
+    routing: a lapse is the gate's date, not the ledger's shape, and it asks the accepting owner
+    for a decision no lane can make from its own diff. It is still said out loud in every run --
+    `warnings.warn`, whose summary pytest prints even under `-q` -- so a lapsed acceptance cannot
+    go quiet, and `make reds` still exits 1 on it.
     """
     rows = reds.read(reds.LEDGER)
 
     assert rows, "evidence/reds.jsonl is the record; an empty one is not a clean floor"
-    found = reds.faults(rows)
-    assert not found, "\n".join(fault.said for fault in found)
+    fatal, lapsed = reds.split(rows, today=dt.date.today())
+    assert not fatal, "\n".join(fatal)
+    for line in lapsed:
+        warnings.warn(line, stacklevel=1)
     # Both kinds are in the record, so this test greens the review branch *and* the red one: a
     # ledger of one kind would pass while the other branch was never exercised. That is a claim
     # about this file's coverage, not an axis of well formedness, so it lives here and not in
     # `faults`: a repo whose floor is honestly all red is not malformed.
     assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
+
