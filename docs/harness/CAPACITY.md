@@ -107,9 +107,24 @@ refusal (`unknown profile 'laptop-shard': … must name one of …`), never a qu
 xdist workers clamped 18 -> 2 by profile laptop-shared
 ```
 
-It clamps width and nothing else — selection, order and results are untouched, which is why the five tests in
+It clamps width and nothing else — selection, order and results are untouched, which is why the tests in
 `harness/tests/test_capacity_profile.py` assert the *numbers* (`18 → 2`, `-4 → 2`, `0 → 0`, `ci → 18 untouched`) and the
 line's spelling, not a pass count.
+
+**A rung that cannot be read refuses the run; it never widens it.** `max_njobs = "two"` (a typo, one character) used to
+raise inside `load_profile`, and the root `conftest._profile()` swallowed it — so the hook answered `None`, which xdist
+reads as *leave `-n auto` alone*, and the machine got **18 workers with no line printed**. Two absences that used to look
+alike are now different answers: an **absent module** is no clamp (a lane without this module still runs), and a
+**malformed rung** is `pytest.UsageError` — exit 4, one line naming the key, zero workers:
+
+```
+ERROR: capacity profile: max_njobs must be a whole number, not 'two'
+```
+
+`Policy.__post_init__` is the one owner of "these rungs are whole numbers", so the refusal names the key for `cpu_budget`
+and `gate_slots` too. Proved on the real command by editing `harness/harness.toml` and running the clamp's own test file:
+`exit 4`, `0` worker lines. **What it cannot see:** it refuses a value that is not a number; it cannot know that `2` is the
+wrong width for this machine — that judgement is the rung's, and the receipt is where it is checked.
 
 **What the clamp cannot see:** it clamps the width of a pytest process, not the number of pytest processes. Nine lanes
 at `-n 2` is still 18 workers — and a tree whose lane is gone is not clamped at all, because nothing is there to read a

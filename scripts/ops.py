@@ -8,7 +8,7 @@ page a person reads with coffee.**
     make ops                    # run the loop, write evidence/ops/<date>.md, print the page
     make ops ARGS=--dry-run     # the plan, in order, with what each step writes--runs nothing
     make ops ARGS=--json        # the same facts as data, for another tool
-    make ops ARGS=--check       # prove the page can still be produced; exit 1 when it cannot
+    make ops ARGS=--check       # prove the page can be produced, and WRITE NOTHING (see below)
 
 Why each rule below is a rule and not a taste
 ---------------------------------------------
@@ -23,6 +23,17 @@ other number here be trusted". When an instrument cannot answer and cannot refus
 below it are decoration: `capacity-report` printed `—` in every column and exited 0 for hours with
 nothing in the loop noticing. So the loop does not spend four minutes producing numbers from a
 broken ruler; it stops, names the instrument, and puts "the ruler is broken" first on the page.
+
+**A check never writes.** `make ops ARGS=--check` runs the same steps, renders the same page and
+puts it nowhere: `main` used to read `args.check` *after* `write_page` had run, so the check dirtied
+the tree it was checking -- and then `reds`, which refuses a dirty tree, refused. That is LAW-QUEUE
+52 seen a second time, in the file that quotes it. The row now says `NOT written (--check)`.
+
+**Order is LAW-QUEUE 58.** a step that refuses a dirty tree runs before the steps that dirty it.
+`reap` first (an orphaned suite is work already on the machine), `quick` and `selftest` next, then
+the landing queue, then **`reds` and `scorecard` before the three page writers** -- `reds` refuses a
+dirty tree, and every page step below it regenerates a tracked file, so a `reds` placed after them
+was structurally NOT MEASURED on any night a page changed.
 
 **Every other failure degrades to a line, not to a stop.** Each step prints
 `ok | red | NOT MEASURED (reason)` and its seconds. A page that could not be regenerated is a fact

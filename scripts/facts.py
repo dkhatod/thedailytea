@@ -38,7 +38,9 @@ Who reads it (the point of generating it at all):
   `count_stale` and the last one before it costs a lane.
 
 Exit: 0 rows generated / every row still holds; 1 a row stopped holding (named) or a seed could not
-be measured; 2 a dirty tree, so nothing was measured.
+be measured; 2 the check could not vouch -- a dirty tree, a missing ledger, or a ledger line that is
+not a JSON object (`null`, `[]`, `{}`, a syntax error). That last group used to traceback and exit
+**1**, the code for "a fact is stale", which made a parse failure indistinguishable from a finding.
 
 Not `scripts/report_facts.py`: that file is the *readers* behind the report page (one fact, one
 artefact, refused when unmeasured). This one is an index of premises. Same word, different job.
