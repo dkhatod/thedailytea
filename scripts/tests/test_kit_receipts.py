@@ -187,7 +187,7 @@ def test_the_lane_is_the_branch_name_without_its_lane_prefix(tmp_path: Path) -> 
 
 
 def test_the_guarded_child_imports_what_the_lane_imports(tmp_path: Path) -> None:
-    """The capacity helper's `sys.path` is not the child's: `harness/bin/harness.py` shadows `harness`.
+    """The capacity helper's `sys.path` is not the child's: `harness/bin/harness.py` shadows it.
 
     Measured 15 Dec, the gate's suite stage wrapped for the first time: exit 2 on a **clean** tree,
     `ModuleNotFoundError: No module named 'harness.core'`. The guard started its capacity helper
