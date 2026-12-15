@@ -13,7 +13,7 @@
 | exit with `--strict-coverage` | red on a stub (rule did not do it) | 0, 26/26 bit |
 | guards · with a mutation · bit | not printed | `26 · 26 · 26` |
 | instruments with a knob proof | not printed | `0/13` (printed, not claimed) |
-| wall cost, full run | 32.3 s / 16 entries | **48.3 s / 26 entries** |
+| wall cost, full run | 32.3 s / 16 entries | **48.7 s / 26 entries** |
 
 ## What changed
 
@@ -52,7 +52,7 @@
 ## Proof
 
 * `make sabotage` → `26/26 guards bit (26 BITE)`, 26 files touched and restored, tree unchanged,
-  48.3 s, exit 0, plus the coverage line above (memguard receipt: peak 238 MB, 48 s).
+  48.7 s, exit 0, plus the coverage line above (memguard receipt: peak 238 MB, 48 s).
 * One new row falsified by hand (`verify-changed-fallback`): the mutant
   `if not found.tests and not found.fallback:` makes
   `test_an_unattributable_change_runs_the_whole_suite_and_says_why` red with
