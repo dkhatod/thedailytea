@@ -133,6 +133,19 @@ def unmeasured(path: str) -> str:
     return f"affected: unknown ({path} — no run executed it)"
 
 
+def test_file_present(root: Path, node: str) -> bool:
+    """Whether the file a lake node names is still in the tree.
+
+    A deleted test keeps its rows: `scripts/tests/test_who.py` was deleted on the way to
+    `land/final3`, and the lake still carries `test_coverage`/`test_results` rows for it, so the
+    join hands the node to `pytest` and pytest answers `ERROR: file or directory not found`.
+    That is a red on the *page* for a defect in the *lake*, and a lane reads it as its own. The
+    node is dropped by name instead — the same rule as an unmeasured file, which is `unknown`
+    and never a zero.
+    """
+    return (root / node.split("::", 1)[0]).exists()
+
+
 def select(root: Path, *, base: str, changed: list[str] | None = None, cap: int = 40) -> Read:
     """The tests the lake says these changed files can reach, or a named absence for each."""
     read = Read()
@@ -257,18 +270,45 @@ def select(root: Path, *, base: str, changed: list[str] | None = None, cap: int 
                 f"  {len(unprovable)} run(s) had no snapshot sha and were not used as evidence"
             )
 
-    read.nodeids = sorted(dict.fromkeys(read.nodeids))
+    # Only an *absence* falls back. A `stale` file is an answer: the lake knows of a run and the
+    # content does not match, so the manifest's seven other tests are not evidence about it and
+    # running them would make the fallback read like a measurement of the thing it skipped.
+    if not read.nodeids and read.covered == 0:
+        read = _fallback(root, read, changed, covered=read.covered)
+    # One filter for **both** sources, and after the fallback so it covers the manifest too.
+    read = _drop_gone(root, read)
+    read.nodeids = sorted(read.nodeids)
     if len(read.nodeids) > cap:
         read.lines.append(
             f"affected: capped ({cap} of {len(read.nodeids)} node(s); "
             "`make test-visible` runs the rest)"
         )
         read.nodeids = read.nodeids[:cap]
-    # Only an *absence* falls back. A `stale` file is an answer: the lake knows of a run and the
-    # content does not match, so the manifest's seven other tests are not evidence about it and
-    # running them would make the fallback read like a measurement of the thing it skipped.
-    if not read.nodeids and read.covered == 0:
-        return _fallback(root, read, changed, covered=read.covered)
+    return read
+
+
+def _drop_gone(root: Path, read: Read) -> Read:
+    """Drop, by name, any selected node whose test file the tree no longer has.
+
+    Both sources can name one: the lake keeps `test_coverage`/`test_results` rows for a deleted
+    test (`scripts/tests/test_who.py` was deleted on the way to `land/final3`), and the manifest
+    is `verify_tally`'s reading of test files, which can lag the tree the same way. Handing the
+    path to `pytest` turns a defect in the *data* into a red a lane must attribute -- measured at
+    the merged head `9304307f9`: `affected - ERROR: file or directory not found: …test_who.py`.
+    """
+    kept: list[str] = []
+    gone: list[str] = []
+    for node in dict.fromkeys(read.nodeids):
+        (kept if test_file_present(root, node) else gone).append(node)
+    read.nodeids = kept
+    if gone:
+        names = sorted({node.split("::", 1)[0] for node in gone})
+        read.lines.append(
+            f"affected: dropped {len(gone)} node(s) whose test file is gone from the tree "
+            f"({', '.join(names[:3])}{', …' if len(names) > 3 else ''}) — the lake and the "
+            "manifest both keep rows for a deleted file; re-running the suite that owned them "
+            "retires them, and until then pytest is not handed the path"
+        )
     return read
 
 

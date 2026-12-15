@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -308,8 +309,40 @@ def stage_static(*, files: list[str]) -> Stage:
     )
     stage.seconds = time.perf_counter() - started
     if code != 0:
-        stage.reds.append(f"static — {last_line(out)}")
+        stage.reds.append(f"static — {static_cause(out)}")
     return stage
+
+
+#: What a scoped static failure looks like, in the order that names it best. Measured at the
+#: merged head (`9304307f9`): `last_line` returned `make[1]: *** [verify-static] Error 1` -- the
+#: recipe's exit, which names no file and no rule -- while the cause was three lines up:
+#: the diagnostic (`F401 ... imported but unused`) and the `--> path:line:col` that locates it.
+#: A stage that makes a lane re-run the node by hand to learn which scan failed has charged twice.
+_STATIC_DIAGNOSTIC = re.compile(r"^[A-Z]+\d{3,4}\b")  # rule codes are the first word
+_STATIC_WHERE = re.compile(r"^-->\s+(\S+?):(\d+)(?::(\d+))?$")  # ruff's location, both linters
+_STATIC_NAMED = re.compile(r"^(ERROR|error:|Would reformat:\s+\S|AssertionError\b)")
+
+
+def static_cause(output: str) -> str:
+    """The line that says *why* `make verify-static` failed, never just its recipe's exit code.
+
+    Ruff prints the rule on one line and the file two lines later (`--> path:line:col`), so a
+    red that shows one of the two is still a red a lane has to reproduce by hand. Both are
+    returned when both are present; `last_line` is the fallback, never the first answer.
+    """
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    for index, line in enumerate(lines):
+        where = _STATIC_WHERE.match(line)
+        if where is None:
+            continue
+        for back in range(index - 1, max(index - 6, -1), -1):
+            if _STATIC_DIAGNOSTIC.match(lines[back]):
+                return f"{lines[back]} -> {where.group(1)}:{where.group(2)}"[:200]
+        return f"{where.group(1)}:{where.group(2)}"[:200]
+    for line in lines:
+        if _STATIC_NAMED.match(line):
+            return line[:200]
+    return last_line(output)
 
 
 # ----------------------------------------------------------------------- stage 3: sizes
@@ -357,9 +390,34 @@ def stage_affected(*, base: str, files: list[str], cap: float) -> Stage:
         )
         stage.detail.append(f"ran {len(read.nodeids)} selected test(s) — {last_line(out)}")
         if _code != 0:
-            stage.reds.append(f"affected - {last_line(out)}")
+            stage.reds.append(
+                "affected — "
+                + affected_cause(
+                    _code,
+                    out,
+                    selected=len(read.nodeids),
+                    budget=max(cap - spent, 1.0),
+                )
+            )
     stage.seconds = time.perf_counter() - started
     return stage
+
+
+def affected_cause(code: int, output: str, *, selected: int, budget: float) -> str:
+    """Name *why* the affected stage is red, and never leave the line blank.
+
+    Measured at the merged head (`9304307f9`): the lake selected 345 node(s), the cap took 40,
+    and the child was killed at the stage's 15 s budget. `proc.TIMEOUT` comes back with **no
+    output at all**, so `last_line` returned `""` and the page printed `RED: affected - ` -- a
+    red with nothing behind it, which is the receipt §66 and §70 exist to stop. A kill is a
+    measurement: it says how many tests were selected and what the budget was.
+    """
+    if code == proc.TIMEOUT:
+        return (
+            f"killed at its {budget:.0f} s timeout with {selected} selected test(s) — the "
+            "lake's edge is real and the run does not fit; `make test-visible` owns the long path"
+        )
+    return last_line(output) or f"pytest exited {code} with no line on either stream"
 
 
 def last_line(output: str) -> str:

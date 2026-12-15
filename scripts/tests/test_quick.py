@@ -28,6 +28,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import quick  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected as qa  # noqa: E402  # pyrefly: ignore[missing-import]
+from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def test_the_four_stages_are_declared_with_promises_that_fit_the_claim() -> None:
@@ -149,6 +150,11 @@ def test_changed_files_sees_an_untracked_file_against_a_base(tmp_path: Path) -> 
 def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A real lake, with one run that executed `backend/app/x.py` and one test that owns it.
 
+    The owning test file the fixture names is a **real path** (`scripts/tests/test_quick.py`),
+    because the join now drops a node whose file is gone from the tree: a fixture that named a
+    file that never existed would have to stub that check, and the stub would be the thing under
+    test.
+
     The lake is genuine (`lake.connect` creates the schema) and only the *git* side is stubbed,
     because the question here is the join and the three words, not git: `blobs_at`, `merge_base`
     and `current_blob` are the three seams that would otherwise need a repository with history.
@@ -162,11 +168,11 @@ def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     conn.execute("INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', 'runsha', false)")
     conn.execute(
         "INSERT INTO test_coverage (run_id, nodeid, source_file, runner) "
-        "VALUES ('r1', 'backend/tests/test_x.py::one', 'backend/app/x.py', 'pytest')"
+        "VALUES ('r1', 'scripts/tests/test_quick.py::one', 'backend/app/x.py', 'pytest')"
     )
     conn.execute(
         "INSERT INTO test_results (run_id, nodeid, file) "
-        "VALUES ('r1', 'backend/tests/test_x.py::one', 'backend/tests/test_x.py')"
+        "VALUES ('r1', 'scripts/tests/test_quick.py::one', 'scripts/tests/test_quick.py')"
     )
     return tmp_path
 
@@ -191,7 +197,7 @@ def test_a_run_that_saw_the_bytes_the_change_starts_from_is_an_edge(
 ) -> None:
     """Factor one: the run predates the edit and executed the version being edited."""
     read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="blob-at-base")
-    assert read.nodeids == ["backend/tests/test_x.py::one"], read.lines
+    assert read.nodeids == ["scripts/tests/test_quick.py::one"], read.lines
     assert "the bytes this change starts from" in "\n".join(read.lines)
 
 
@@ -200,7 +206,7 @@ def test_a_run_that_saw_these_exact_bytes_is_an_edge(
 ) -> None:
     """Factor two: the run already executed this content, which is the strongest evidence."""
     read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="blob-of-my-edit")
-    assert read.nodeids == ["backend/tests/test_x.py::one"], read.lines
+    assert read.nodeids == ["scripts/tests/test_quick.py::one"], read.lines
     assert "this content" in "\n".join(read.lines)
 
 
@@ -243,9 +249,122 @@ def test_the_entry_point_imports_as_a_child_the_way_make_invokes_it() -> None:
     `core.proc` with `ModuleNotFoundError: No module named 'harness'` -- measured, `make quick`
     at `9304307f9` printed exactly that and exited 1 while all 17 tests here were green.
     """
-    from core import proc  # pyrefly: ignore[missing-import]
-
     env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
     ran = proc.run([sys.executable, str(SCRIPTS / "quick.py"), "--help"], cwd=REPO, env=env)
     assert ran.code == 0, f"quick.py as a child: rc {ran.code}\n{ran.stderr}"
     assert "usage" in str(ran.stdout).lower()
+
+
+def test_a_node_whose_test_file_is_gone_is_dropped_and_named(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A deleted test keeps its lake rows, and pytest refuses the path the join hands it.
+
+    Measured at the merged head (`9304307f9`): `make quick` printed
+    `affected - ERROR: file or directory not found: scripts/tests/test_who.py`. The node was a
+    real edge from a real run; the *file* had been deleted on the way to `land/final3`. A page
+    that passes it to pytest turns a defect in the lake into a red a lane must attribute, so the
+    node is dropped **by name** -- the same rule as an unmeasured file, which is `unknown`.
+    """
+    sys.path.insert(0, str(REPO / "harness" / "bin"))
+    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+    assert not (REPO / "scripts/tests/test_who.py").exists()
+    conn = lake.connect()
+    conn.execute(
+        "INSERT INTO test_coverage (run_id, nodeid, source_file, runner) "
+        "VALUES ('r1', 'scripts/tests/test_who.py::one', 'backend/app/x.py', 'pytest')"
+    )
+    conn.execute(
+        "INSERT INTO test_results (run_id, nodeid, file) "
+        "VALUES ('r1', 'scripts/tests/test_who.py::one', 'scripts/tests/test_who.py')"
+    )
+    conn.close()
+
+    read = drive(monkeypatch, now="blob-of-my-edit", start="blob-at-base", seen="blob-at-base")
+    joined = "\n".join(read.lines)
+    assert read.nodeids == ["scripts/tests/test_quick.py::one"], read.lines
+    assert "gone from the tree" in joined, read.lines
+    assert "scripts/tests/test_who.py" in joined, read.lines
+
+
+#: `make verify-static FILES=scripts/_lq_probe.py`, verbatim except the recipe echo line (the
+#: `uv run ruff check <file> && ...` that make prints), which is elided to stay under the line
+#: budget and which the parser never reads. Every other line is the tool's own output, from a
+#: file whose only defect is one unused import -- and the only line `last_line` picks out of it
+#: is `make: *** [verify-static] Error 1`, which names no file and no rule.
+STATIC_RED = """\
+verify-static (scoped): 1 file(s); sizes for the files you changed: make check-sizes-changed
+uv run ruff check <file> && uv run ruff format --check <file> && uv run pyrefly check <file> ...
+F401 [*] `os` imported but unused
+ --> scripts/_lq_probe.py:2:8
+  |
+1 | # Planted red for the static stage: an unused import ruff refuses.
+2 | import os
+  |        ^^
+help: Remove unused import: `os`
+  |
+1 | # Planted red for the static stage: an unused import ruff refuses.
+  - import os
+  |
+
+Found 1 error.
+[*] 1 fixable with the `--fix` option.
+make: *** [verify-static] Error 1
+"""
+
+
+def test_a_static_red_names_the_rule_and_the_file_not_the_recipe() -> None:
+    """The red is the linter's, named; `make`'s exit line is a recipe's and names nothing.
+
+    Measured at the merged head (`9304307f9`): `make quick` printed
+    `RED: static — make[1]: *** [verify-static] Error 1`, so a lane had to re-run the node by
+    hand to learn that a single unused import was the whole cost of the 15 s stage.
+    """
+    cause = quick.static_cause(STATIC_RED)
+    assert "F401" in cause, cause
+    assert "scripts/_lq_probe.py:2" in cause, cause
+    assert "make:" not in cause, cause
+
+
+def test_a_static_red_with_no_location_is_never_a_blank_line() -> None:
+    """When the tool speaks only in prose, the prose is the answer -- never `make`'s exit code."""
+    assert quick.static_cause("Would reformat: scripts/x.py\nmake: *** [x] Error 1") == (
+        "Would reformat: scripts/x.py"
+    )
+    assert quick.static_cause("") == ""
+
+
+def test_the_manifest_fallback_is_not_handed_a_deleted_test_file(
+    seeded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`verdict.tests_that_reach` requires a changed test file **even when the change deleted it**.
+
+    Measured at the merged head (`9304307f9`): no lake edge anywhere, so `make quick` fell back to
+    the manifest with 346 node(s), and `scripts/tests/test_who.py` -- a deleted file, required
+    because its name starts with `test_` -- was one of them. pytest answered `ERROR: file or
+    directory not found: scripts/tests/test_who.py`, and the page's red was a defect in the data.
+    A file the tree does not have is not a test to run, and the drop is named.
+    """
+    monkeypatch.setattr(qa, "changed_files", lambda *_a, **_kw: ["scripts/tests/test_who.py"])
+    read = qa.select(REPO, base="basesha")
+    assert read.source == "manifest", read.lines
+    assert "scripts/tests/test_who.py" not in read.nodeids, read.lines
+    assert any("gone from the tree" in line for line in read.lines), read.lines
+
+
+def test_a_killed_affected_run_is_a_measurement_and_never_a_blank_red() -> None:
+    """`proc.TIMEOUT` carries no output, so `last_line` is `""` and the page printed `RED: - `.
+
+    Measured at the merged head (`9304307f9`): 345 node(s) selected, 40 after the cap, killed at
+    the stage's 15 s budget -- and the red line was `RED: affected - ` with nothing after the
+    dash. A kill is a number; the page has to say which number.
+    """
+    killed = quick.affected_cause(proc.TIMEOUT, "", selected=40, budget=15.0)
+    assert killed.strip(), killed
+    assert "40" in killed, killed
+    assert "15 s timeout" in killed, killed
+    assert quick.affected_cause(1, "1 failed in 0.4s\n", selected=4, budget=15.0) == (
+        "1 failed in 0.4s"
+    )
+    assert quick.affected_cause(9, "", selected=1, budget=15.0).strip(), "an empty red is the bug"
