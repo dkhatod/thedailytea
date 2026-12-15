@@ -64,6 +64,7 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (�
 | Prior implementations | [Home](homepage-design.md) separates current behavior from its earlier brief. [Paper Settings v5](paper-settings-v5-design.md) is a historical pointer. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
 | Investigations | [Known issues](KNOWN-ISSUES.md), [historical experiments](decisions-log.md), [earlier decisions](decisions.md) |
 | Find an existing concept before building one | [Concept index](concepts.md) — `make find TERM=<term>` | [The ADR that shapes it](adr/0190-concepts-have-homes.md); a row with one consumer stays inline |
+| Trust an empty search result | `make search-selftest` — a phrase known to be in a known file, one known not to exist, and the paths a root search never walks | A bare `rg` cannot see `harness-local/` (`.gitignore:12`) and exits 1 for *absent* and 2 for *never ran* with the same empty stdout; the page prints both halves and the dirs to add `--no-ignore` for |
 | Who owns a fact: origin, producer, contract, client, renderer, asserter, importers, gates | `git grep -n '<fact>'`, then `make find TERM=<fact>` for the index | `make who` was retired on 14 Dec (`evidence/audit/TARGETS.md`): it joined six indexes and nothing invoked it, nothing read it and no receipt ever recorded a run. The two spellings trick remains true — grep the snake and the camel form, and the key rename |
 
 ## Expired documents

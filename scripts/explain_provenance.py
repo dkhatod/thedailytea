@@ -422,6 +422,14 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
+        "search-selftest",
+        "none",
+        0,
+        "gate:selftest",
+        declared="a gate a lane types by hand: its subject is the search tooling, and no "
+        "workflow runs it because a runner's tree has no ignored material to be blind about",
+    ),
+    Provenance(
         "scenarios",
         "none",
         1,

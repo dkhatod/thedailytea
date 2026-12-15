@@ -118,6 +118,12 @@ SIGNATURES: tuple[Signature, ...] = (
 # unclassified by design: the census test goes red and names it, which is how a
 # future `bandit`/`deptry` step gets a decision instead of a silent pass.
 STEP_RULES: tuple[StepRule, ...] = (
+    StepRule(
+        r"scripts/tip_audit\.py.*--require-tip",
+        "tip-audit",
+        "refuses a certificate read at another tree — the check that stops a stale number "
+        "being quoted",
+    ),
     StepRule(r"\bobserve run\b.*\bpytest\b", "verify-fast", "the fast suite under the observer"),
     StepRule(
         r"\bobserve run\b.*\bvitest\b", "verify-full", "the frontend suite under the observer"

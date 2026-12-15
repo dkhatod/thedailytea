@@ -166,6 +166,10 @@ src = ["backend"]
 # Same reason as cache_dir above: one predictable cache location, not one per
 # tool at the root. CI can override with `--cache-dir`.
 cache-dir = ".cache/ruff"
+# `harness-local/` is gitignored manager material, copied into a worktree by `.worktreeinclude`.
+# It is not this repo's python: linting a copy of somebody's local tooling reports their style as
+# our red (measured 15 Dec: a brief linter in harness-local tripped T201 out of nowhere).
+extend-exclude = ["harness-local"]
 [tool.ruff.lint]
 select = [
   "E", "W",    # pycodestyle

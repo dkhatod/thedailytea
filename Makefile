@@ -918,6 +918,20 @@ find:
 measure:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make measure TERM=<noun> (e.g. spreads)'; exit 2; }
 	uv run python scripts/measure.py "$(TERM)" $(ARGS)
+# --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
+# On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with
+# different flags: an empty result and a broken search print the same nothing. Two facts made that
+# undecidable — `.gitignore:12` hides `harness-local/` (so a root search cannot see the standard or
+# the briefs, and said so nowhere), and an `rg` exit code of 1 (searched, absent) and 2 (never ran)
+# arrive with the same empty stdout. This page proves both halves on a phrase known to be in a known
+# file and a phrase known not to exist, then prints the paths a search does *not* look at. It also
+# fails when the `.ignore` whitelist widens back onto corpus/cache/review (the whitelist used to
+# re-include all of `harness-local/`: 5709 files, 3.4 GB per root search) and when the `.ignore` is
+# missing from a worktree (prose invisible: 442 files, 373 of them briefs). Exit 0 every half held ·
+# 1 a half is blind, named on the page · 2 nothing could be measured — never green.
+.PHONY: search-selftest
+search-selftest:
+	$(KIT_GUARD) uv run python scripts/check_search_truth.py $(ARGS); rc=$$?; echo "search-selftest: exit $$rc — 0 every half held · 1 a half is blind · 2 not measured" >&2; exit $$rc
 
 # --- The premise index (`evidence/facts.jsonl`) ---
 # 28 of 30 lanes recorded a false brief premise and 44 of 55 were mechanical (22 a path that was

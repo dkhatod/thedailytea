@@ -20,6 +20,37 @@ from explain_gate_shape import Gate  # pyrefly: ignore[missing-import]
 
 LANE_GATES: tuple[Gate, ...] = (
     Gate(
+        id="search-selftest",
+        kind="make",
+        decision="trust a search that returned nothing, or find out it could not see",
+        proves=(
+            "both halves of a text search: a phrase known present is found, a phrase known absent "
+            "is not, and the paths a default search refuses to walk are printed as data"
+        ),
+        cost="1 s warm, 22 MB (measured 15 Dec: 3 623 files walked, 442 of them prose in "
+        "an ignored tree a bare worktree cannot see at all)",
+        when="when a search returns nothing and you cannot tell absence from a blind read",
+        sha="5d735ece5",
+        prevents=(
+            "`rg` answering 1 for absent and 127 for never-ran with identical empty stdout; a "
+            "gitignored tree invisible to every worktree; a whitelisted parent walking 3.4 GB"
+        ),
+        causes=(
+            "a phrase you know exists returns nothing: the file is gitignored and every worktree "
+            "is blind to it, or the whitelist re-included a heavy parent",
+            "`rg` exits 1 for absent and 127 for never-ran with the same empty stdout, so a "
+            "missing tool reads as an answer",
+        ),
+        fix="commit the search-hygiene file so a worktree gets it, whitelist prose directories "
+        "rather than their parents, and print the paths a search refuses to walk",
+        reproduce="make search-selftest · exit 0, or the line naming the half that is blind",
+        exits=(
+            ("0", "every half held"),
+            ("1", "a half is blind: a phrase present was not found, or one absent was"),
+            ("2", "the search did not run — which is not an empty answer"),
+        ),
+    ),
+    Gate(
         id="quick",
         kind="make",
         decision="commit now, or read the tree-shape red that the 700 s gate would have found",
