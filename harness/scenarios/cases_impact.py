@@ -6,6 +6,19 @@ its target module and its consumer from the same variables, so the label is the 
 not a sentence typed next to the plot. The cases are the ones that actually bit on 15 Dec: a plain
 import chain, a conftest, a deletion, a dynamic import, a module loaded by path, a module nothing
 imports, and a consumer more than ``MAX_TEST_DEPTH`` edges from a hub.
+
+**Three of these label the ladder, so read the label's date, not the code's.** Until the evening of
+15 Dec a `conftest.py` and a deletion each forced a whole-suite fallback (`conftest: conftest.py`,
+`deletion: app/old.py is gone`). The `impact` lane then made both attributable -- R1: a conftest
+covers every test under it, a changed test file runs itself, and a helper pytest loads from the
+importing file's own directory is a real `sys.path[0]` edge; R2: a deletion selects the tests that
+reach its named importers. The question this file had to answer is whether the new path is as loud
+as the old one. It is: a fallback printed one line and ran the suite; an attribution names the rule
+that chose the tests in the verdict line (`by pytest (conftest covers 4 test file(s) under it)`),
+prints the depth cap's cost beside it, and `scripts/verify_changed.py` repeats the rule in both its
+selected-N-of-M line and its receipt. So the labels moved to the new contract rather than the gate
+moving back, and every affected case now names its rule in ``contains`` -- a case that stops
+announcing its rule goes red, not quietly green.
 """
 
 from __future__ import annotations
@@ -18,6 +31,7 @@ from harness.scenarios.cases import Case
 if str(Path(__file__).resolve().parents[1] / "bin") not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
+from tdt_test_visibility.selector import _is_test_file
 from tdt_test_visibility.selector_closure import LOAD_SITES, MAX_TEST_DEPTH
 
 #: The checkout's own declaration: which directories are sys.path roots and which can hold an
@@ -35,6 +49,13 @@ OLD_TEST = "tests/test_old.py"
 CONFTEST = "conftest.py"
 HUB = "app/hub.py"
 DEEP_TEST = "tests/test_depth.py"
+#: R1's hardest rung: a test loads a sibling helper from its own directory (`sys.path[0]`), so the
+#: bare name `factories` is a real edge to `tests/factories.py` and no package path spells it. The
+#: helper is the *only* consumer of `app/factory.py`, so a graph that cannot resolve the bare name
+#: reports `app/factory.py` as exercised by nobody.
+FACTORY = "app/factory.py"
+HELPER = "tests/factories.py"
+HELPER_TEST = "tests/test_factories.py"
 
 #: The loader declared in LOAD_SITES, and one concrete plugin package built from that row: the
 #: glob's `*` segments become one desk, and the row's `needs` file sits beside the folder.
@@ -69,6 +90,14 @@ def _baseline() -> dict[str, str]:
         OLD_TEST: _imports(OLD, "OLD") + "\n\ndef test_old():\n    assert OLD == 1\n",
         CONFTEST: "import sys\n",
         HUB: "H = 1\n",
+        FACTORY: "def build():\n    return 1\n",
+        HELPER: _imports(FACTORY, "build"),
+        # The bare name is the point: `sys.path[0]` is the test's own directory, so python and
+        # pytest both resolve `factories` to `tests/factories.py` -- and a resolver that did not
+        # know that rule would miss the edge that makes FACTORY attributable.
+        HELPER_TEST: (
+            "from factories import build\n\n\ndef test_build():\n    assert build() == 1\n"
+        ),
     }
     files[DEEP_TEST] = _imports(STEPS[0], "H") + "\n\ndef test_h():\n    assert H == 1\n"
     for index, step in enumerate(STEPS):
@@ -79,6 +108,10 @@ def _baseline() -> dict[str, str]:
 
 
 BASELINE = _baseline()
+
+#: Every test file in the baseline, by the predicate the selector itself uses -- so a root
+#: `conftest.py`'s expected coverage cannot disagree with the rung that computes it.
+BASELINE_TESTS = tuple(sorted(path for path in BASELINE if _is_test_file(path)))
 
 
 def _select(
@@ -130,11 +163,21 @@ def _plain_import() -> Case:
 
 
 def _conftest() -> Case:
+    """R1: a root `conftest.py` is the suite by another name, and the rule says so.
+
+    Before R1 this printed `conftest: conftest.py` and handed the whole suite back. The selection is
+    the same set of tests either way -- a root conftest is loaded for every test -- so the named
+    rule is as safe as the fallback *and* tells the reader which rule chose the tests. `pytest`
+    scopes a conftest to the directory subtree (measured 15 Dec: a `pytest_collection_modifyitems`
+    in `tests/conftest.py` emptied `tests/` and left `backend/tests/` collected), which is what
+    makes "under it" the whole suite at the root and a precise subtree one directory down.
+    """
     return _select(
-        "conftest-falls-back",
+        "conftest-covers-the-tests-under-it",
         "conftest.py edited: pytest loads it for every test under it, no import statement does",
         {CONFTEST: "import sys\nimport os\n"},
-        fallback=f"conftest: {CONFTEST}",
+        items=BASELINE_TESTS,
+        contains=(f"pytest (conftest covers {len(BASELINE_TESTS)} test file(s) under it)",),
     )
 
 
@@ -150,12 +193,22 @@ def _deletion_report() -> Case:
 
 
 def _deletion_select() -> Case:
+    """R2: the statements that named the deleted path name the files that now break.
+
+    Before R2 this printed `deletion: app/old.py is gone` over the whole suite. The import
+    statement survives the removal, so the graph names `tests/test_old.py`: one test for one
+    deletion. `removed 1:` stays in the output because an ACMR diff cannot show a removal, and the
+    rule names itself so a reader knows a deletion rung chose this.
+    """
     return Case(
-        "deletion-falls-back",
-        f"{OLD} deleted: an ACMR diff cannot see a removal, so the whole suite is the floor",
+        "deletion-selects-the-tests-that-import-it",
+        f"{OLD} deleted: an ACMR diff cannot see a removal, so the importers name the breakage",
         {},
         {"sweep": "impact", "mode": "select"},
-        {"fallback": f"deletion: {OLD} is gone"},
+        {
+            "items": (OLD_TEST,),
+            "contains": (f"removed 1: {OLD}", "deletion (1 importer(s) named it)"),
+        },
         remove=(OLD,),
     )
 
@@ -196,6 +249,25 @@ def _loaded_by_path_report() -> Case:
         files,
         LOADED,
         contains=("declared load site", LOAD_SITE.loader, "loaded by path"),
+    )
+
+
+def _loaded_by_a_test_helper() -> Case:
+    """R1's `sys.path[0]` edge: the changed file's only consumer is a helper pytest loads.
+
+    `app/factory.py` is imported by `tests/factories.py`, and the only thing that imports *the
+    helper* is `from factories import build` -- a bare name no package path spells, resolved
+    because python (and pytest's prepend import mode) puts the importing file's own directory first
+    on `sys.path`. Without that edge a change here read as "exercised by nobody" and the page said
+    nothing was left unattributed. The rung is `imports` and the case pins the word, because the
+    directory-superset helper rule would also select this test and would hide the lost edge.
+    """
+    return _select(
+        "only-consumer-is-a-pytest-loaded-helper",
+        f"{FACTORY} changed; {HELPER} imports it, and only a bare-name import names {HELPER}",
+        {FACTORY: "def build():\n    return 2\n"},
+        items=(HELPER_TEST,),
+        contains=("by imports",),
     )
 
 
@@ -305,15 +377,21 @@ def _no_python() -> Case:
 
 
 def _test_only_change() -> Case:
+    """R1, and the case that named tonight's defect before it was fixed: a test is a leaf.
+
+    Nothing has to import the changed file -- it *is* the runnable unit -- so the reverse closure
+    can never see it, and this case used to label the empty selection as the honest answer. Six of
+    the 30 commits the `impact` lane measured were test-only, so the label was wrong and the graph
+    was right: pytest runs a changed test file by name, and the rung says which rule did it.
+    """
     changed = _imports(CORE, "value") + "\n\ndef test_value():\n    assert value() == 1\n"
     changed += "\n\ndef test_more():\n    assert value() == 1\n"
     return _select(
-        "test-only-change-is-not-a-pass",
-        "only a test changed: the closure has no edge to the test itself, so the empty"
-        " selection is said",
+        "changed-test-file-runs-itself",
+        "only a test changed: nothing imports a leaf, so pytest runs the changed file by name",
         {CORE_TEST: changed},
-        items=(),
-        contains=("an empty selection is not a pass",),
+        items=(CORE_TEST,),
+        contains=("pytest (1 changed test file(s) run themselves)",),
     )
 
 
@@ -331,6 +409,7 @@ CASES: tuple[Case, ...] = (
     _package_init_report(),
     _typing_only(),
     _relative_import(),
+    _loaded_by_a_test_helper(),
     _no_python(),
     _test_only_change(),
 )
