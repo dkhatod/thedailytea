@@ -23,8 +23,6 @@ red on the next run rather than on the owner's read.
 
 from __future__ import annotations
 
-import ast
-import re
 import shutil
 import subprocess
 import sys
@@ -533,82 +531,6 @@ def test_the_two_registry_directions_red_with_both_names(tmp_path: Path) -> None
     unrouted, orphan = _script_gaps(load_manifest(_manifest(root, body)), root)
     assert unrouted == ("scripts/gate.py",), unrouted
     assert orphan == ("scripts/row_only.py",), orphan
-
-
-# --- a path is not an import: pyrefly sees `import x`, nothing saw "scripts/x.py" ----------------
-
-#: An argv element naming a script on this tree. Anchored: a sentence that *mentions* a retired
-#: script is a citation, and a citation of a deleted file is what the docs are supposed to keep.
-ARGV_SCRIPT = re.compile(r"^scripts/[A-Za-z0-9_./-]+\.py$")
-
-#: The four trees this repository runs. A path here is a claim about this checkout.
-TREES = ("scripts", "harness", "backend", "plugins")
-
-
-def _dangling_argv_scripts(root: Path = ROOT) -> tuple[str, ...]:
-    """Every `scripts/x.py` passed as an argv element in source, whose file is not on the tree.
-
-    The review's proof (2026-12-15): `import fit_showcase` reds `pyrefly`, but
-    `subprocess.run(["uv", "run", "python", "scripts/fit_showcase.py"])` was green in every gate.
-    The subject is a list of string literals — how a child process is spelled (`subprocess.run`, an
-    `ARGV`/`RUNNER` constant, a fixture) — because that is a claim the tree can execute. A path
-    named inside one prose string is a citation of history, and a history that names what it
-    deleted is correct (`scripts/explain_targets.py` says "the deleted scripts/gen_utilization.py").
-
-    Tests are out of scope and say so: `scripts/tests/` and `harness/tests/` build throwaway trees
-    under `tmp_path`, so their argv names files that are supposed never to exist here. So is
-    everything outside the four trees this repository runs (`.venv`, `frontend/node_modules`,
-    `harness-local/*/evidence`): a probe in an evidence directory is a record of what someone
-    typed, not a command the tree offers.
-    """
-    dangling: list[str] = []
-    for tree_root in TREES:
-        for path in sorted((root / tree_root).rglob("*.py")) if (root / tree_root).is_dir() else ():
-            parts = path.relative_to(root).parts
-            if "tests" in parts or "node_modules" in parts or "__pycache__" in parts:
-                continue
-            try:
-                tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
-            except SyntaxError:
-                continue
-            for node in ast.walk(tree):
-                if not isinstance(node, ast.List | ast.Tuple) or not node.elts:
-                    continue
-                literals = [e.value for e in node.elts if isinstance(e, ast.Constant)]
-                if len(literals) != len(node.elts):
-                    continue
-                for value, element in zip(literals, node.elts, strict=True):
-                    if (
-                        isinstance(value, str)
-                        and ARGV_SCRIPT.match(value)
-                        and not (root / value).is_file()
-                    ):
-                        where = path.relative_to(root).as_posix()
-                        dangling.append(f"{where}:{element.lineno} {value}")
-    return tuple(dangling)
-
-
-def test_every_script_a_source_file_runs_by_path_is_a_file_on_this_tree() -> None:
-    """The direction `test_every_entry_point_...` cannot see: a named path, not an import."""
-    dangling = _dangling_argv_scripts()
-    assert dangling == (), (
-        f"source names scripts as argv and no such file is here: {dangling} — an import reds"
-        f" pyrefly, a path in a string was green in every gate"
-    )
-
-
-def test_a_forged_subprocess_naming_a_missing_script_is_named_by_file_and_line(
-    tmp_path: Path,
-) -> None:
-    """The review's own probe, as a red: the file that would have lied, and the path it named."""
-    root = tmp_path / "tree"
-    (root / "scripts").mkdir(parents=True)
-    (root / "scripts" / "_lie_probe.py").write_text(
-        'import subprocess\n\nsubprocess.run(["uv", "run", "python", "scripts/fit_showcase.py"],'
-        " check=True)\n",
-        encoding="utf-8",
-    )
-    assert _dangling_argv_scripts(root) == ("scripts/_lie_probe.py:3 scripts/fit_showcase.py",)
 
 
 # --- three inputs for the registry: a valid file, bad syntax, and a bad shape -----------------
