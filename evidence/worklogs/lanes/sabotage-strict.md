@@ -66,6 +66,18 @@
   red on this base (`scripts/tests/test_tool_inventory.py:147` runs a raw `subprocess.run` and no
   `GRANDFATHERED` row names it — both facts are in the base commit). That is why the catalogue's
   spawn-pin row mutates the outside-`scripts/` half of the same instrument.
-* `scripts/tests/test_explain_targets.py` and `test_tool_inventory.py` fail on this base: six make
-  targets (`verify-changed`, `impact`, `impact-base`, `tier-census`, `vocabulary`, `denominator`)
-  have no classification. That is lane `inventory-reds`' half of `VALIDATION.md` I1.
+* The classification census is red on this base, measured in a clean worktree at 9c616416a
+  (`git coworktree add --detach /tmp/ss-base 9c616416a`, kept): the scoped selection
+  `pytest scripts/tests -k "sabotage or impact or verify_changed or vocab or concepts or explain or
+  card or sizes"` gives **8 failed at the base, 7 in this lane** — `test_explain*.py` (six make
+  targets have no classification: `verify-changed`, `impact`, `impact-base`, `tier-census`,
+  `vocabulary`, `denominator`, lane `inventory-reds`' half of `VALIDATION.md` I1) plus the stale
+  concepts ledger, which this lane fixed. So no failure in that selection is this lane's, and one
+  fewer ships.
+
+## A job that was not this lane's
+
+`j36 full-scripts-tests-mine` ran in `/tmp/wt-kp` (lane `knob-proofs`) and reported 21 failed of
+1167 in `scripts/tests`; its redirect (`/tmp/kp-full-mine.log`) no longer exists, so the 21 names
+cannot be read from here and are not this tree's. In this tree the same selection is 7 failed, all
+pre-existing as measured above.
