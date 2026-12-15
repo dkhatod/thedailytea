@@ -245,6 +245,10 @@ ignore = [
 "backend/app/curated/dev/pagelint.py" = ["T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
+# The corpus runner's table IS its output: `make scenarios` prints one row per instrument and
+# the red lines behind a miss, and the exit code is the verdict. The same shape as
+# `harness/core/selftest.py` above, silenced once rather than at four print sites.
+"harness/scenarios/run.py" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
