@@ -22,7 +22,9 @@ a commit through a lane, never by hand in a gitignored copy.
 >
 > **Status legend:** `LANDED @ sha` = true of the tree · `UNMERGED @ branch` = true only on a branch · `PROSE` = advice with no check.
 `WITHDRAWN (owner, 15 Dec) — see <where>` and `MERGED into §NN (owner, 15 Dec)` are **terminal**: nothing below them is audited, and the
-number stays because citations exist. A **merged** rule keeps its heading and loses its body — content that moved must not read as fact
+number stays because citations exist. A status line that also carries `withdrawn` or `merged` **is** terminal whatever else it says: the gate
+tests those two words first and case-insensitively, because §42 read `LANDED @ 9304307f9` beside a lowercase `withdrawn` and was certified as a
+landed rule for two weeks. A **merged** rule keeps its heading and loses its body — content that moved must not read as fact
 where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a rule asserts is **absent**
 is struck (`~~scripts/x.py~~`): `make law-check` prints it as a struck name rather than checking it, which is how §46 can name the phantom
 row it deleted without asserting it again.
@@ -77,7 +79,7 @@ must say `NOT MEASURED`, never a traceback (its own `grade_refusal` says so).
 ## 42 · `make quick` exists and costs ~10 s
 **LANDED @ 9304307f9** — the owner's 15 Dec DELETE assumed the artefact was on no tree; `9304307f9` then added `make quick` and
 `scripts/quick.py`, so the rule is true at that commit. This line is a correction of §42's status, not a new claim: the measurements
-below are re-derived at `9304307f9`, which is what the DELETE asked for
+below are the numbers the body already attributes to the tree it measured.
 
 `make quick` = **6.5 s** on the merged tree with one lake edge (shape 5.6, static 0.1, sizes 0.2, affected 0.4), **7.8–8.1 s**
 when stage 4 falls back to the manifest, and **21.9–23.9 s** when the lake's edge really selects tests (345 selected, capped at
