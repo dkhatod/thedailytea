@@ -72,12 +72,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+sys.path.insert(0, str(ROOT / "scripts"))  # sibling scripts are imported by name, not as a package
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness_docs import CANONICAL  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
-LAW_PAGE = "harness-local/agent-workflow/LAW-QUEUE.md"
-CHANGELOG_PAGE = "docs/harness/STANDARD-CHANGELOG.md"
-ARCHIVE_GLOB = "docs/harness/STANDARD-CHANGELOG-*.md"
+#: The law page, resolved through the same `docs/harness` root `scripts/harness_docs.py` owns.
+#: It is **tracked** since 15 Dec (owner decision (A)): the old home was
+#: `harness-local/agent-workflow/LAW-QUEUE.md`, which `.gitignore:12` excludes, so three copies in
+#: 40 minutes held different content and this gate went `9 reds, exit 2` to `0 reds, exit 0`
+#: depending on which copy it read - a history gate over a file `rm` can remove. One literal for
+#: the root, in one module, so moving the standard again is one edit and not a sweep for strings.
+LAW_PAGE = str(CANONICAL / "LAW-QUEUE.md")
+CHANGELOG_PAGE = str(CANONICAL / "STANDARD-CHANGELOG.md")
+ARCHIVE_GLOB = str(CANONICAL / "STANDARD-CHANGELOG-*.md")
 
 EXIT_OK, EXIT_RED, EXIT_DIRTY = 0, 1, 2
 
@@ -535,9 +543,10 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
     report = Report()
     law_page = root / LAW_PAGE
     if not law_page.exists():
-        # `harness-local/` is gitignored by design (`.worktreeinclude` carries it into a
-        # worktree), so a clean clone has no law page. That is NOT a pass: no page means nothing
-        # measured, and a gate that prints green on nothing is the defect it exists to catch.
+        # The page is **tracked** since 15 Dec, so it is in every checkout: an absent one is a
+        # broken tree or a path nobody updated, never the ordinary state of a clone. That is NOT a
+        # pass either - no page means nothing measured, and a gate that prints green on nothing is
+        # the defect it exists to catch.
         report.law_absent = True
         return report
     law_text = law_page.read_text(encoding="utf-8")
@@ -600,8 +609,8 @@ def main(argv: list[str] | None = None) -> int:
     if report.law_absent:
         print(
             f"law-check: exit {EXIT_DIRTY} - NOT MEASURED: {LAW_PAGE} is not in this checkout "
-            "(harness-local/ is gitignored by design; run in a worktree made by "
-            "`git coworktree add`)",
+            "(it is tracked: an absent law page is a broken tree, never a clean clone - "
+            "check `git ls-files docs/harness/`)",
             file=sys.stderr,
         )
         return EXIT_DIRTY

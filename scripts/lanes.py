@@ -7,6 +7,7 @@ isolation; the shared checkout — which a lane must use when its subject is dat
 change, and every later writer asks the ledger before copying.
 
     make lanes CLAIM="backend/app/compose.py scripts/x.py" LANE=fit
+    make lanes CLAIM="backend/app/compose.py,scripts/x.py" LANE=fit   # a comma splits too
     make lanes ARGS='--check backend/app/compose.py'    # who holds it, since when
     make lanes                                          # every claim in this clone
     make lanes ARGS='--release'                         # drop the claim this lane made
@@ -118,7 +119,12 @@ def main(argv: list[str]) -> int:
         return int(exit_.code or 0)
     ttl = args.ttl if args.ttl >= 0 else ledger.DEFAULT_TTL_MIN
     if args.claim is not None:
-        raws = [chunk for entry in args.claim for chunk in entry.split()]
+        # A claim list is written `CLAIM="a.py b.py"`, but a comma reads the same to a human and
+        # used to be **one path literally named `a,b,c`**, accepted at exit 0: the ledger said a
+        # file was promised that no editor can create, and `--check` never matched the real paths.
+        # Split on whitespace *and* comma so both spellings claim the paths the writer meant; a
+        # path holding a comma stays reachable by `--check`, which takes one path and no split.
+        raws = [chunk for entry in args.claim for chunk in entry.replace(",", " ").split()]
         return claims.claim(args.lane, raws, ttl)
     if args.check is not None:
         return claims.check(args.check, args.lane, ttl)

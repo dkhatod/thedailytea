@@ -83,6 +83,13 @@ PROMOTED: dict[str, str] = {
     "FLAKES": "",
     "SELFHOSTING": "",
     "GAMEPLAN": "",
+    # Promoted 15 Dec (owner decision (A), lane `law-track`): the queue was the last page lanes
+    # treat as law and `git` did not track it, so `law_check.py` audited whichever copy the
+    # tree happened to hold - `9 reds, exit 2` in one worktree and `0 reds, exit 0` in another,
+    # 40 minutes apart. Registering it here is what makes the old copy a **red** rather than a
+    # deletion one lane remembered to do: `harness-local/` is gitignored, so no commit can carry
+    # that deletion, and this check is the only place it can be enforced (LAW-QUEUE 74).
+    "LAW-QUEUE": "",
 }
 
 CANONICAL = Path("docs/harness")

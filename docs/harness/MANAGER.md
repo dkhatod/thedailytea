@@ -291,10 +291,20 @@ brief's budget (default 90 min). Print every prune with its age; never prune sil
 stale claim names it in its report rather than waiting on it.
 
 **And a platform fact, now fixed by the owner (14 Dec):** `timeout` has been installed on this machine, so `timeout 30 git …`
-works. It did not exist earlier tonight, which is how a lane's "bounded" loop ran 45 minutes and was killed; the `perl -e 'alarm N; exec @ARGV'`
-workaround stays documented for machines without it. A "bounded" loop written as `timeout 30 git …` runs
-**unbounded** — which is exactly how the predecessor lane died at 45 minutes. Use `perl -e 'alarm 30; exec @ARGV' 30 git …`
-(exit 142 = alarm) or cap with a counter.
+works. It did not exist earlier tonight, which is how a lane's "bounded" loop ran 45 minutes and was killed; the
+`perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"'` form below stays documented for machines without it. A "bounded" loop
+written as `timeout 30 git …` runs **unbounded** when `timeout` is not on the box — which is exactly how the predecessor lane
+died at 45 minutes. So bound it with the argument that is in the shebang's `@ARGV`, never a second copy of the number:
+
+```
+timeout 30 git fetch                       # present: the cap is the tool's own         (rc 124 on expiry)
+perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' 30 git fetch
+```
+
+The `perl` line was `'alarm 30; exec @ARGV' 30 git …` until 15 Dec and **executed a program named `30`**: `perl` wrote the alarm
+but `exec` ran `30`, so every capped command failed at once and nothing looked bounded at all (§80, measured `rc 2`). `shift`
+consumes the `30` as the alarm and leaves `git` in `@ARGV`; `or die` is the part that makes a missing binary say so — `exec`
+failing silently leaves the alarm to kill a process that never did anything (`perl` exits **2**, 67 B, `cannot exec: …`).
 
 ## Only the lander writes to the shared checkout (14 Dec — a lane watched its edits revert)
 
