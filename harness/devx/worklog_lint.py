@@ -21,6 +21,16 @@ auditable later and an mtime is not: after 40 more logs arrive, "19 of 37 had a 
 from the file, while a `cp`/`rsync` that resets mtimes silently forgives a new log. A listed log that no
 longer exists is exit 2 — a skip list that drifts is how a stale rule hides.
 
+**Enforced means tracked, and that is §71, not a preference.** The gitignored corpus
+(`harness-local/agent-workflow/evidence/worklogs/lanes/`) is a **copy**: every worktree carries its own
+and nothing about it is reviewable, committable or even present in a clean checkout. Enforcing it made
+the answer depend on which copy you ran — measured at the base: the lane worktree reported **19 §10
+reds** over 20 corpus logs while a clean checkout has no corpus at all. So the rule divides by what a
+reader can act on: the **tracked** `evidence/worklogs/lanes/*.md` are enforced (a red there is one
+author, one commit away from fixed), and the corpus is **counted and report-only**, which is what the
+pinned lists already said about most of it. A lane whose log is only in the invisible copy is not
+punished; the fix for it is the fix §71 asks for — commit the log.
+
 **The second rule: a work log without `## LOG` is red, not thin** (LAW-QUEUE 68). The trial's
 strict rung read `## LOG` in **0 of 10** work logs, and every timestamp that survived was `null` —
 so the pre-registered rung came out empty and the arm scored 0 of 8 where the control scored 4 of
@@ -45,10 +55,18 @@ hand-copied version in `STUDY.md` §Q2 already disagrees with its own dataset fo
 (12 vs 14 `not_needed`), which is the argument for this flag.
 
 Tier: **harness** — `PLACEMENT.md` test 1 says a developer with no agents never writes a lane work
-log, so this must not be a make target, a `scripts/` file or a census row.
+log, so this is **not** a `scripts/` file and no product gate imports it. It **is** reachable as one
+make target, `make log-lint`, and has one declared non-gate in the census: §71's finding is that
+tooling only a private worktree can run is unreviewable *and unmeasured*, so the runner is the point —
+a lane, CI and the trial call the same command, and the census row says out loud that it is not a gate.
+
+**Reproducibility is the contract** (§71): run from a worktree with no `harness-local/` at all, the
+enforced set is the tracked logs and the answer is the same as in the clone. Paths are found from this
+module's position (`repo_root()`), never from the corpus; an absent corpus is a printed state, not
+exit 2.
 
 Exit: 0 every enforced log passes; 1 an enforced log is red (named, with the fix); 2 measured
-nothing (no logs, an empty baseline) or the baseline drifted.
+nothing (no logs anywhere) or the §10 baseline drifted.
 """
 
 from __future__ import annotations
@@ -294,18 +312,22 @@ def defects(block: Block | None) -> list[str]:
 
 
 def read_logs(root: pathlib.Path) -> dict[str, str]:
-    """Every lane work log under `<agent-workflow>/evidence/worklogs/lanes/`, keyed by stem."""
+    """The **corpus**: lane work logs under `<agent-workflow>/evidence/worklogs/lanes/`.
+
+    Gitignored and per-worktree: report-only, never enforced (see the module docstring). Absent in a
+    clean checkout, which is a state this tool prints rather than a failure.
+    """
     lanes = root / "evidence" / "worklogs" / "lanes"
     return {p.stem: p.read_text(errors="replace") for p in sorted(lanes.glob("*.md"))}
 
 
 def read_lane_logs(repo: pathlib.Path) -> dict[str, str]:
-    """The **tracked** lane logs, `<repo>/evidence/worklogs/lanes/` — where lanes write today.
+    """The **tracked** lane logs, `<repo>/evidence/worklogs/lanes/` — the enforced set.
 
     The corpus above is gitignored history and lives in the clone's `harness-local/`; the logs a
-    lane writes and commits live in the repo, and WORKLOG.md names that path. Both are read because
-    a rule that sees one tree reports "0 of 57" about a corpus nobody is writing to any more —
-    which is exactly how the `## LOG` rung read zero for a night.
+    lane writes and commits live in the repo, and WORKLOG.md names that path. **Only these are
+    enforced** (§71): a red here has an author and a commit, and the answer does not change with
+    which worktree's copy of the corpus you happen to have.
     """
     lanes = repo / "evidence" / "worklogs" / "lanes"
     return {p.stem: p.read_text(errors="replace") for p in sorted(lanes.glob("*.md"))}
@@ -382,8 +404,29 @@ def summary(logs: dict[str, str]) -> int:
     return 0
 
 
+def repo_root(start: pathlib.Path | None = None) -> pathlib.Path:
+    """The checkout this module is in: the nearest parent with a `Makefile` and a `harness/` dir.
+
+    §71's contract is that the answer does not depend on which directory you run from, so the tracked
+    tree is found from the module's own position and never from the corpus (a clean worktree has no
+    corpus). `--repo` overrides it; a scratch fixture that lives nowhere near a checkout falls back
+    to the module's grandparent and finds no logs, which is the empty-set state it means.
+    """
+    here = (start or pathlib.Path(__file__)).resolve().parent
+    for parent in (here, *here.parents):
+        if (parent / "Makefile").is_file() and (parent / "harness").is_dir():
+            return parent
+    return here.parent.parent
+
+
+#: The pinned §10 history, beside this module: tracked, so the list and its diff are reviewable.
+BASELINE = pathlib.Path(__file__).parent / "worklog_baseline.txt"
+
+
 def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int:
-    root = root or pathlib.Path(__file__).resolve().parent.parent
+    """The check. `root` is the corpus (`<agent-workflow>`); the enforced tree is `--repo`'s."""
+    checkout = repo_root(root)
+    corpus = root if root is not None else checkout / "harness-local" / "agent-workflow"
     parser = argparse.ArgumentParser(
         prog="worklog_lint.py",
         description="Check lane work logs for the §10 tools-skipped block (harness tier).",
@@ -406,16 +449,19 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     )
     parser.add_argument("--verbose", action="store_true", help="a line per log, excused or not")
     args = parser.parse_args(argv)
+    if args.repo is not None:
+        checkout = args.repo
 
-    logs = read_logs(root)
-    if not logs:
-        print(f"measured nothing: no logs under {root / 'evidence' / 'worklogs' / 'lanes'}")
-        return 2
-    baseline_path = args.baseline or root / "tools" / "worklog_baseline.txt"
-    #: Where lanes write today: the **tracked** tree, read in addition to the corpus above. A stem in
-    #: both trees is the tracked copy — it is the one that can be committed and reviewed.
-    lane_logs = read_lane_logs(args.repo or root.parent.parent)
+    logs = read_logs(corpus)
+    lane_logs = read_lane_logs(checkout)
     every = {**logs, **lane_logs}
+    if not every:
+        print(
+            f"measured nothing: no logs under {corpus / 'evidence' / 'worklogs' / 'lanes'} "
+            f"and none under {checkout / 'evidence' / 'worklogs' / 'lanes'}"
+        )
+        return 2
+    baseline_path = args.baseline or BASELINE
 
     if args.write_log_baseline:
         print(f"# {len(every)} logs ({len(logs)} in the corpus, {len(lane_logs)} tracked)")
@@ -440,20 +486,24 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
             f"run `--write-baseline --stamp YYYY-MM-DD` once, on a corpus you accept as historical"
         )
         return 2
-    vanished = sorted(set(historical) - set(logs))
-    if vanished:
+    # A drifted skip list is checkable only against the trees this checkout has: a pinned name is
+    # live if **either** tree has it (the §10 list above, and its dated tracked block, name both
+    # kinds), and with no `harness-local/` at all (§71) every corpus name is unknowable here rather
+    # than gone — so the guard runs where it can be measured and never invents a red where it cannot.
+    vanished = sorted(set(historical) - set(every))
+    if logs and vanished:
         print(
             f"the baseline names {len(vanished)} log(s) that are gone ({', '.join(vanished[:5])}): "
             "a skip list that drifts hides a stale rule"
         )
         return 2
 
-    blocks = [(name, parse(text)) for name, text in logs.items()]
+    blocks = [(name, parse(text)) for name, text in every.items()]
     with_block = sum(1 for _, block in blocks if block is not None)
     unknown = [
         (name, value, line) for name, block in blocks if block for value, line in block.unknown
     ]
-    print(f"§10: {with_block} of {len(logs)} have a block · {len(unknown)} use an unknown value")
+    print(f"§10: {with_block} of {len(every)} have a block · {len(unknown)} use an unknown value")
     if unknown:
         tally = collections.Counter(value for _, value, _ in unknown)
         where = ", ".join(f"{name}:{line}" for name, _, line in unknown)
@@ -463,21 +513,22 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         )
 
     protected = set(historical)
-    enforced = [(name, block) for name, block in blocks if name not in protected]
+    #: The enforced set: **tracked** and not pinned. Nothing in a gitignored copy is enforced, so the
+    #: answer is the same in the clone and in a worktree that never received one (§71).
+    enforced = [(name, block) for name, block in blocks if name in lane_logs and name not in protected]
     reds = 0
     for name, block in blocks:
         problems = defects(block)
-        excused = name in protected
+        excused = name not in lane_logs or name in protected
         if problems and not excused:
             reds += 1
             for problem in problems:
                 print(f"{name}.md: {problem}")
-        elif args.verbose:
+        elif problems and args.verbose:
             rows = len(block.rows) if block else 0
-            note = "excused (predates the rule)" if excused else "ok"
             print(
-                f"{name}.md: {rows} row(s) · {note}"
-                + (f" · {len(problems)} defect(s)" if problems else "")
+                f"{name}.md: {rows} row(s) · report-only (predates the rule or untracked) · "
+                f"{len(problems)} defect(s)"
             )
 
     covered = sum(
@@ -488,7 +539,9 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     print(
         f"kit-verb coverage: {covered} of {with_block} blocks name all five · "
         f"history: {len(protected)} logs in {baseline_path.name} are report-only · "
-        f"enforced: {len(enforced)} log(s), {reds} red"
+        f"corpus: {len(logs)} log(s) report-only (gitignored, per-worktree) · "
+        f"enforced: {len(enforced)} tracked log(s), {reds} red"
+        + (f" · {len(vanished)} pinned name(s) not in this checkout" if vanished else "")
     )
 
     log_historical = list(LOG_BASELINE)
@@ -498,8 +551,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
             "once, on the logs you accept as historical, and paste the block"
         )
         return 2
-    log_gone = sorted(set(log_historical) - set(every))
-    if log_gone:
+    if logs and (log_gone := sorted(set(log_historical) - set(every))):
         print(
             f"the LOG baseline names {len(log_gone)} log(s) that are gone "
             f"({', '.join(log_gone[:5])}): a skip list that drifts hides a stale rule"
@@ -507,7 +559,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         return 2
 
     log_protected = set(log_historical)
-    log_enforced = [name for name in every if name not in log_protected]
+    log_enforced = [name for name in lane_logs if name not in log_protected]
     log_reds = 0
     opened = 0
     observed = 0
@@ -522,16 +574,16 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         ):
             observed += 1
         problems = log_defects(text)
-        if problems and name not in log_protected:
+        if problems and name in log_enforced:
             log_reds += 1
             for problem in problems:
                 print(f"{name}.md: {problem}")
         elif problems and args.verbose:
-            print(f"{name}.md: LOG excused (predates the rule) · {len(problems)} defect(s)")
+            print(f"{name}.md: LOG report-only (predates the rule or untracked) · {len(problems)} defect(s)")
     print(
         f"LOG: {opened} of {len(every)} logs have the block · {observed} carry a clock reading · "
-        f"history: {len(log_protected)} report-only · enforced: {len(log_enforced)} log(s), "
-        f"{log_reds} red"
+        f"history: {len(log_protected)} report-only · corpus: {len(logs)} report-only · "
+        f"enforced: {len(log_enforced)} tracked log(s), {log_reds} red"
     )
     return 1 if reds or log_reds else 0
 

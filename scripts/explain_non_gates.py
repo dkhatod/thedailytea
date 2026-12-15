@@ -388,6 +388,22 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="log-lint",
+        does=(
+            "two rules over lane work logs from one tracked home (`harness/devx/`): the §10 block "
+            "(one row per kit verb, seven values) and the `## LOG` block the trial's strict rung "
+            "reads, each naming the file and the fix; `ARGS='--summary'` is the per-verb roll-up "
+            "the beta report reads, `--verbose` prints every log"
+        ),
+        because=(
+            "it reports on the lane corpus, not on the product: enforced means the **tracked** "
+            "`evidence/worklogs/lanes/*.md`, and the gitignored `harness-local/` copy is counted "
+            "report-only, so exit 1 says a lane's log is thin - a lane commits the fix. No CI "
+            "workflow and no `verify-*` chain calls it, so a green here would be claiming a review "
+            "nobody did (LAW-QUEUE 71)"
+        ),
+    ),
+    NonGate(
         target="mutation-score",
         does="breaks one line at a time and prints the share of breaks the covering tests noticed",
         because=(

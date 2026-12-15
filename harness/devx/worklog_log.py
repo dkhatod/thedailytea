@@ -11,8 +11,15 @@ and the two counterfeits it must catch are a fence with no machine-readable row 
 `{"t": "~10:55", "stamp": "derived"}` row, and a lane that meets a too-small vocabulary invents a
 value instead of forcing a wrong one — which is how §10's enum grew from four to seven.
 
-Tier: **harness**, with `worklog_lint.py`: `PLACEMENT.md` test 1 says a developer with no agents
-never writes a lane work log, so this must not be a make target, a `scripts/` file or a census row.
+Tier: **harness**, with `worklog_lint.py`: `PLACEMENT.md` test 1 says a developer with no agents never
+writes a lane work log, so this is not in `scripts/` and no product gate imports it. It **is** one
+make target, `make log-lint`, and one declared non-gate in the census -- §71: a rule only a private
+worktree can run is not a rule, and the row is what says out loud that this is not a gate.
+
+**This module owns the heading rule.** `scripts/evidence.py` (the writer, `make lane-start`) imports
+`LOG_HEADING` and `JSONL_FENCE` from here rather than spelling a second regex, so the writer and the
+reader cannot drift: the same pattern decides what a block is on both sides (the dupe §71's move
+exposed, and its first test in `scripts/tests/test_evidence_lane_start.py`).
 """
 
 from __future__ import annotations
@@ -21,22 +28,23 @@ import json
 import re
 
 #: The block the trial reads. `## LOG`, any heading level, alone on its line — a sentence that
-#: mentions the words is not the block (`open the LOG` in prose stays prose).
-_LOG_HEADING = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
+#: mentions the words is not the block (`open the LOG` in prose stays prose). One owner: the writer
+#: in `scripts/evidence.py` imports this pattern, so the two can never disagree (§71).
+LOG_HEADING = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
 #: The fence the rows live in. A LOG whose rows are bullets cannot be counted, so the fence is the
 #: rule, not a style: the trial greps rows, and a row is a JSON object.
-_JSONL_FENCE = re.compile(r"^```(?:jsonl)?\s*$")
+JSONL_FENCE = re.compile(r"^```(?:jsonl)?\s*$")
 #: The three honest values, and they are HOWTO-report's, not this rule's invention: `observed` is a
 #: clock you read, `derived` is order plus an anchor, `none` is no stamp at all. A two-value version
 #: reds a legitimate `{"t": "~10:55", "stamp": "derived"}` row, and a lane that meets a too-small
 #: vocabulary invents a value rather than forcing a wrong one — so the enum is the format's.
 LOG_STAMPS = ("observed", "derived", "none")
 
-#: The logs that predate the `## LOG` rule, frozen 2026-12-14 · 66 logs. A literal, not a file:
-#: `harness-local/` is gitignored, so a data file beside this module cannot be reviewed or
-#: committed — and the rule's history is a decision, so it belongs where a diff shows it. Adding
-#: a name here is how a log stops being enforced, which is the one edit that should be hard.
-#: `--write-log-baseline` prints the block to paste; it never rewrites this list.
+#: The logs that predate the `## LOG` rule, frozen 2026-12-14 · 66 logs. A literal, not a file: it
+#: is the **corpus** (gitignored `harness-local/`, per-worktree copies), so a data file beside this
+#: module would name logs no reviewer can open — and the rule's history is a decision, so it belongs
+#: where a diff shows it. Adding a name here is how a log stops being enforced, which is the one edit
+#: that should be hard. `--write-log-baseline` prints the block to paste; it never rewrites this list.
 LOG_BASELINE: tuple[str, ...] = (
     "battery-batch",
     "battery-reds",
@@ -111,15 +119,15 @@ def log_body(text: str) -> tuple[str, int] | None:
     """The fenced body of the `## LOG` block and the line the heading sits on, or None."""
     lines = text.splitlines()
     for index, line in enumerate(lines):
-        if not _LOG_HEADING.match(line):
+        if not LOG_HEADING.match(line):
             continue
         start = None
         for offset in range(index + 1, len(lines)):
             if start is None:
-                if _JSONL_FENCE.match(lines[offset]):
+                if JSONL_FENCE.match(lines[offset]):
                     start = offset + 1
                 continue
-            if _JSONL_FENCE.match(lines[offset]):
+            if JSONL_FENCE.match(lines[offset]):
                 return "\n".join(lines[start:offset]), index + 1
         return "", index + 1
     return None

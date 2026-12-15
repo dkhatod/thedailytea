@@ -1,4 +1,4 @@
-# Lane work logs that predate the §10 rule (tools/worklog_lint.py). Report-only: a record of
+# Lane work logs that predate the §10 rule (harness/devx/worklog_lint.py). Report-only: a record of
 # the night they describe, never rewritten. New logs are NOT added here — that is the rule.
 # frozen 2026-12-14T15:53 · 37 logs
 capacity
@@ -38,3 +38,22 @@ tables-split
 tables-verify
 upkeep
 worktree-truth
+#
+# frozen 2026-12-15 (devx-home) · the 12 tracked logs that predate the rule being enforced on the
+# **tracked** tree. Until LAW-QUEUE §71 the §10 rule read only the gitignored corpus, so these were
+# enforced there (19 reds in one worktree's copy, a different number in the next) and never here.
+# They are pinned as a dated block rather than re-frozen into the list above, so a reader can still
+# tell which night each set describes. §10 stays enforced on every tracked log written after this:
+# devx-home and everything newer get a row or a red. New logs are NOT added here — that is the rule.
+docstring-union
+harness-audit
+instrument-review
+land-final
+land-instrument
+land-law
+land-protect2
+land-reviews
+law-gate
+merge-heads
+rev-code
+rev-gates

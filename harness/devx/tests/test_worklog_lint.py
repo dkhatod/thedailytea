@@ -2,7 +2,7 @@
 
 Each test names the accident it prevents. The fixtures are lifted from real logs — a rule tested on
 prose the author invented passes on the corpus and then flags 37 files, or worse, passes everything.
-Run: `uv run pytest harness-local/agent-workflow/tools/tests -q`.
+Run: `uv run pytest harness/devx/tests -q` (or `make log-lint ARGS=--verbose` for the check).
 """
 
 from __future__ import annotations
@@ -121,6 +121,15 @@ def test_every_kit_verb_needs_a_row() -> None:
     assert any("make lanes" in p and "every kit verb" in p for p in problems)
 
 
+def _args(root: pathlib.Path, *extra: str) -> list[str]:
+    """`root` as **both** trees: a fixture is its own checkout, and §71's enforced set is tracked.
+
+    The pinned list is passed by name because `worklog_baseline.txt` now lives beside the module
+    (`harness/devx/`) where a reviewer can see it, not inside the corpus it pins.
+    """
+    return [*extra, "--repo", str(root), "--baseline", str(root / "tools" / "worklog_baseline.txt")]
+
+
 def _root(tmp: pathlib.Path, logs: dict[str, str], baseline: list[str]) -> pathlib.Path:
     lanes = tmp / "evidence" / "worklogs" / "lanes"
     lanes.mkdir(parents=True)
@@ -141,15 +150,15 @@ def test_a_new_log_is_red_and_the_baselined_one_is_excused(
     # Every fixture log predates the LOG rule; the §10 `baseline` argument still controls which of
     # them the §10 rule excuses, so the two histories are set independently here.
     monkeypatch.setattr(lint, "LOG_BASELINE", ("old-lane", "new-lane"))
-    assert lint.main([], root=root) == 0
+    assert lint.main(_args(root), root=root) == 0
     out = capsys.readouterr().out
     assert "§10: 1 of 2 have a block · 0 use an unknown value" in out
-    assert "enforced: 1 log(s), 0 red" in out
+    assert "enforced: 1 tracked log(s), 0 red" in out
 
     (root / "evidence" / "worklogs" / "lanes" / "new-lane.md").write_text(
         "# new-lane\n\n## 1. Started\n"
     )
-    assert lint.main([], root=root) == 1
+    assert lint.main(_args(root), root=root) == 1
     assert "new-lane.md: no §10 block" in capsys.readouterr().out
 
 
@@ -158,7 +167,7 @@ def test_a_baseline_naming_a_vanished_log_is_exit_2(
 ) -> None:
     """Accident: the skip list outlives the logs it excuses and hides a stale rule."""
     root = _root(tmp_path, {"one": GOOD}, ["one", "deleted-lane"])
-    assert lint.main([], root=root) == 2
+    assert lint.main(_args(root), root=root) == 2
     assert "gone (deleted-lane)" in capsys.readouterr().out
 
 
@@ -169,7 +178,43 @@ def test_no_logs_and_no_baseline_are_both_exit_2(tmp_path: pathlib.Path) -> None
     assert lint.main([], root=empty) == 2
     root = _root(tmp_path / "nobase", {"one": GOOD}, [])
     (root / "tools" / "worklog_baseline.txt").unlink()
-    assert lint.main([], root=root) == 2
+    assert lint.main(_args(root), root=root) == 2
+
+
+# --- §71: the same commit must answer the same in the clone and in a worktree with no corpus ---
+
+
+def test_a_clean_checkout_with_no_corpus_enforces_the_tracked_logs(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Accident: the instrument needs the private copy, so it is reproducible only in one worktree."""
+    checkout = tmp_path / "clone"
+    lanes = checkout / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "probe.md").write_text(LOGGED + "\n" + GOOD)
+    (tmp_path / "pinned.txt").write_text("# frozen\n")
+    args = ["--repo", str(checkout), "--baseline", str(tmp_path / "pinned.txt")]
+    assert lint.main(args, root=tmp_path / "no-harness-local") == 0, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "corpus: 0 log(s) report-only" in out, "an absent corpus is a state, not exit 2"
+    assert "enforced: 1 tracked log(s), 0 red" in out
+
+
+def test_the_gitignored_corpus_is_reported_and_never_enforced(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Accident (§71): a red in a copy nobody can commit is a red nobody can fix - 19 of them."""
+    root = _root(tmp_path / "corpus", {"corpus-lane": "# corpus-lane\n\n## 1. Started\n"}, [])
+    checkout = tmp_path / "clone"
+    lanes = checkout / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "tracked.md").write_text(LOGGED + "\n" + GOOD)
+    monkeypatch.setattr(lint, "LOG_BASELINE", ("corpus-lane",))
+    args = ["--repo", str(checkout), "--baseline", str(root / "tools" / "worklog_baseline.txt")]
+    assert lint.main(args, root=root) == 0, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "corpus: 1 log(s) report-only" in out
+    assert "corpus-lane.md: no §10 block" not in out, "the copy's red is counted, not printed"
 
 
 def test_write_baseline_freezes_every_log_present(
@@ -182,7 +227,7 @@ def test_write_baseline_freezes_every_log_present(
     (lanes / "a.md").write_text("# a\n")
     (lanes / "b.md").write_text("# b\n")
     (root / "tools").mkdir()
-    assert lint.main(["--write-baseline", "--stamp", "2026-12-14"], root=root) == 0
+    assert lint.main(_args(root, "--write-baseline", "--stamp", "2026-12-14"), root=root) == 0
     frozen = (root / "tools" / "worklog_baseline.txt").read_text()
     assert "2026-12-14" in frozen and "· 2 logs" in frozen and "a\nb\n" in frozen
 
@@ -192,7 +237,7 @@ def test_the_summary_is_verb_by_value(
 ) -> None:
     """Accident: the beta report's table is hand-copied and drifts from the logs (12 vs 14)."""
     root = _root(tmp_path, {"a": GOOD, "b": GOOD}, [])
-    assert lint.main(["--summary"], root=root) == 0
+    assert lint.main(_args(root, "--summary"), root=root) == 0
     out = capsys.readouterr().out
     assert "make find" in out and "not_known" in out
     assert "10 rows in 2 of 2 logs" in out
@@ -279,20 +324,20 @@ def test_an_enforced_log_reds_the_census_and_a_baselined_one_does_not(
     (root / "tools").mkdir()
     (root / "tools" / "worklog_baseline.txt").write_text("old\n")
     monkeypatch.setattr(lint, "LOG_BASELINE", ("old",))
-    assert lint.main([], root=root) == 0, capsys.readouterr().out
+    assert lint.main(_args(root), root=root) == 0, capsys.readouterr().out
     (lanes / "new.md").write_text(GOOD)
-    assert lint.main([], root=root) == 1
+    assert lint.main(_args(root), root=root) == 1
     out = capsys.readouterr().out
     assert "new.md: no `## LOG` block" in out, "the new log's red must name the block it lacks"
     (lanes / "new.md").write_text(GOOD + "\n" + LOGGED)
-    assert lint.main([], root=root) == 0, capsys.readouterr().out
+    assert lint.main(_args(root), root=root) == 0, capsys.readouterr().out
 
 
 def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Accident: the sidecar was opened after the first probe, so `t` was a memory."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "scripts"))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
     import evidence  # noqa: PLC0415
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
@@ -316,7 +361,7 @@ def test_lane_start_run_twice_appends_nothing(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: a lane that reloads mid-work forges a second start and a second clock."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "scripts"))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
     import evidence  # noqa: PLC0415
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
@@ -332,7 +377,7 @@ def test_lane_start_repairs_a_hand_written_log_without_rewriting_it(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: an old log is refused, so a lane on an old brief has no way to join the rung."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "scripts"))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
     import evidence  # noqa: PLC0415
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
@@ -351,7 +396,7 @@ def test_a_lane_name_that_is_a_path_is_refused(
     name: str, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accident: `LANE=../../x` writes a work log outside the tree it claims to audit."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "scripts"))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
     import evidence  # noqa: PLC0415
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
