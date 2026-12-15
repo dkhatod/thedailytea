@@ -70,6 +70,12 @@ def _row(repo: Path, **over: object) -> dict[str, object]:
         "independence": "blind-fresh",
         "grid": "4 clauses + lie",
         "findings": [],
+        # A row that quotes no finding must say what it searched and where: the default fixture is
+        # a review that read the page and found nothing wrong with it (`--check` reds a silent row).
+        "found_nothing": {
+            "searched": "page.html at the fixture's one commit",
+            "at": _head(repo),
+        },
         "verdict": "trustworthy with the stated gap",
         "tested": ["null"],
         "at": "2026-12-14T10:00Z",
@@ -178,6 +184,40 @@ def test_a_verdict_outside_the_vocabulary_is_red(
     assert "VERDICT" in capsys.readouterr().out
 
 
+def test_a_review_that_found_nothing_must_say_what_it_searched(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`findings: []` is not a verdict: silent is the shape of a row nobody searched with."""
+    row = _row(repo)
+    del row["found_nothing"]
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 1
+    said = capsys.readouterr().out
+    assert "SILENT" in said and "2026-12-14-a-subject" in said, said
+
+
+def test_a_found_nothing_claim_with_no_sha_is_red(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Half a claim is no claim: a miss with no tree named is evidence of nothing."""
+    row = _row(repo, found_nothing={"searched": "page.html"})
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 1
+    said = capsys.readouterr().out
+    assert "FOUND NOTHING" in said and "no at" in said, said
+
+
+def test_a_found_nothing_claim_bound_to_no_commit_is_red(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same rule `subject_sha` gets: a claim is about bytes this repository holds."""
+    row = _row(repo, found_nothing={"searched": "page.html", "at": "deadbeef0"})
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 1
+    said = capsys.readouterr().out
+    assert "FOUND NOTHING" in said and "deadbeef0" in said, said
+
+
 # --- the exits, and the two judges -------------------------------------------------------------
 
 
@@ -237,16 +277,35 @@ def test_the_committed_ledger_is_green() -> None:
     assert reviews.main(["--due", "--root", str(root)]) == 0
 
 
+def _seed_problems(row: dict[str, object]) -> list[str]:
+    """Why one committed row breaks a rule, in a phrase a report can print: `[]` when it does not.
+
+    The rules are `reviews.check`'s; the assertions in the test below are the reader's own, so what
+    is collected here is the reason *text* and the id, never a second definition of the rule.
+    """
+    why: list[str] = []
+    if row["verdict"] not in reviews.VERDICTS:
+        why.append(f"verdict {row['verdict']!r} is not in the vocabulary")
+    if row["independence"] == reviews.SELF:
+        why.append("`self` is not an independence")
+    if row.get("grid") != "crit" and not reviews._findings(row) and not reviews._found_nothing(row):
+        why.append("quotes no finding and no `found_nothing`")
+    return why
+
+
 def test_the_committed_ledger_carries_the_three_backfilled_rows() -> None:
-    """The seed is data, and a seed nobody asserts is a seed the next lane deletes by accident."""
+    """The seed is data, and a seed nobody asserts is a seed the next lane deletes by accident.
+
+    Every rule below is also `--check`'s, and this is the ledger it runs on: the assertions here
+    name **every** row that breaks one, because the version that asserted inside the loop stopped
+    at the first row it met (`2026-12-15-gates-static-delta`) and named no id (reds row
+    `review-rows-quote-no-finding`).
+    """
     rows = reviews.read(reviews.LEDGER)
     backfilled = {str(row["id"]) for row in rows if row.get("backfilled")}
     assert {"2026-12-14-docs", "2026-12-14-workflow", "2026-12-14-instruments"} <= backfilled
-    for row in rows:
-        assert row["verdict"] in reviews.VERDICTS, row["id"]
-        assert row["independence"] != reviews.SELF, row["id"]
-        if row["grid"] != "crit":
-            assert reviews._findings(row), f"{row['id']} quotes no finding"
+    broken = [f"{row['id']}: {why}" for row in rows for why in _seed_problems(row)]
+    assert not broken, "\n".join(broken)
 
 
 # --- the page critique -------------------------------------------------------------------------

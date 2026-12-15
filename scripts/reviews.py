@@ -18,14 +18,22 @@ outlive the prose that produced them:
   review that predates the ledger) or `independence: not_applicable (author)` (a self-review,
   which the coverage count refuses to count anyway). An independent review may not discharge its
   own findings: that is exactly the move the ledger exists to make impossible.
+* **A review that found nothing says so, with a sha.** `findings: []` alone is not a verdict, it
+  is the same shape as a row somebody wrote and never searched with: a gate review that exits 0
+  and prints nothing reads exactly like a gate that did not run. So a non-`crit` row that quotes
+  no finding must carry `found_nothing: {searched, at}` — what it looked at and the tree it looked
+  at — and `--check` reds a silent row by name. The wording of the sentence a reader prints for a
+  miss has one owner, `scripts/found_nothing.py`; this field is the same claim, as data.
 
 **The three exits, and what each one means.**
 
-* `0` — every row is schema-valid, its `subject_sha` exists, and every finding is tracked or
-  discharged. For `--due`: nothing expired. For `crit`: the critique was recorded.
+* `0` — every row is schema-valid, its `subject_sha` exists, every finding is tracked or
+  discharged, and every row that quotes no finding says what it searched and at which sha. For
+  `--due`: nothing expired. For `crit`: the critique was recorded.
 * `1` — a row this reader cannot honour (`MISSING expires`, an invented verdict, `independence:
-  self`, a finding nobody tracks) or, under `--due`, a review past its expiry. An expired review
-  **is** an untrustworthy one, for the same reason an expired acceptance is an open red.
+  self`, a finding nobody tracks, a review silent about what it found) or, under `--due`, a review
+  past its expiry. An expired review **is** an untrustworthy one, for the same reason an expired
+  acceptance is an open red.
 * `2` — it could not vouch for itself: the ledger is unreadable, the repository cannot answer a
   question asked of it, or `crit` was pointed at something that is not a rendered page.
 
@@ -181,6 +189,19 @@ def _findings(row: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _found_nothing(row: dict[str, Any]) -> dict[str, str]:
+    """`{searched, at}` when the row claims it found nothing, `{}` when it makes no such claim.
+
+    The claim is two facts, not a sentence: what the reviewer looked at, and the commit they
+    looked at it in. A miss with no sha is evidence of nothing, and `at` is checked against the
+    repository exactly as `subject_sha` is.
+    """
+    claim = row.get("found_nothing")
+    if not isinstance(claim, dict):
+        return {}
+    return {key: str(claim.get(key) or "") for key in ("searched", "at")}
+
+
 def _quarantined(row: dict[str, Any]) -> bool:
     """A row no coverage total may use: backfilled from before the ledger, or the author's own."""
     return bool(row.get("backfilled")) or str(row.get("independence") or "").startswith(
@@ -282,6 +303,37 @@ def check(
                     "this row is of nothing",
                 )
             )
+        if not _findings(row) and str(row.get("grid") or "") != "crit":
+            claim = _found_nothing(row)
+            missing = [key for key in ("searched", "at") if not claim.get(key)]
+            if not claim:
+                ledger.problems.append(
+                    Problem(
+                        rid,
+                        "SILENT",
+                        "quotes no finding and no `found_nothing` — a review that found nothing "
+                        "says what it searched and at which sha, because a row with an empty "
+                        "`findings` reads like a row that never ran",
+                    )
+                )
+            elif missing:
+                ledger.problems.append(
+                    Problem(
+                        rid,
+                        "FOUND NOTHING",
+                        f"no {', no '.join(missing)} in `found_nothing` — the claim is what was "
+                        "searched and the sha it was searched at",
+                    )
+                )
+            elif not exists(root, claim["at"]):
+                ledger.problems.append(
+                    Problem(
+                        rid,
+                        "FOUND NOTHING",
+                        f"`found_nothing.at` {claim['at']!r} is not a commit in this repository "
+                        "— a miss is evidence about the tree it searched",
+                    )
+                )
         addressed = {int(one) for one in row.get("addressed") or [] if str(one).isdigit()}
         for index, finding in enumerate(_findings(row)):
             ref = finding["ref"]
