@@ -130,11 +130,17 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
 # stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
 # a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py
+# And `vocab.py` for the same reason: whether a target exists is a fact about the Makefile and the
+# pages, not about the files you listed. 0.2 s, so the scoped form can afford it.
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
+# The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
+# that: measured adoption was 0 of 92 runs (`harness/scorecard/scorecard.md`). A gate nobody runs is
+# decoration. This one reads the whole tree in 0.2 s, so it belongs in the stage verify-fast runs.
+	uv run python scripts/vocab.py
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
