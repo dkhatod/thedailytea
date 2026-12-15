@@ -44,6 +44,12 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 MAKE = shutil.which("make") or "make"
 
 
+def _text(ran: proc.Ran) -> tuple[str, str]:
+    """`proc.run` types both streams `str | bytes`; every child here is asked for text."""
+    assert isinstance(ran.stdout, str) and isinstance(ran.stderr, str), "proc.run(text=True)"
+    return ran.stdout, ran.stderr
+
+
 def _claims_register(path: Path, count: int, judged: int) -> None:
     """A register the real `claims.load` reads: predictions, then one judgement per resolved id."""
     rows = [
@@ -200,9 +206,10 @@ def test_the_real_tree_prints_a_denominator_or_a_reason_for_every_row() -> None:
 def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
     """One command, and it is `make denominator`: a registry nothing invokes nobody reads."""
     done = proc.run([MAKE, "-s", "denominator"], cwd=ROOT, timeout=300)
-    assert done.code == 0, done.stderr[-2000:]
-    assert done.stdout.startswith("denominator: 6 instrument(s) · "), done.stdout[:400]
-    assert "UNREGISTERED" in done.stdout
+    out, err = _text(done)
+    assert done.code == 0, err[-2000:]
+    assert out.startswith("denominator: 6 instrument(s) · "), out[:400]
+    assert "UNREGISTERED" in out
 
 
 def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
@@ -213,17 +220,19 @@ def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
         cwd=ROOT,
         timeout=300,
     )
-    assert done.code == 2, done.stdout + done.stderr
-    assert "no instrument named 'no-such-instrument'" in done.stderr
-    assert "claims, reviews, receipts, law, trial, lake" in done.stderr
+    out, err = _text(done)
+    assert done.code == 2, out + err
+    assert "no instrument named 'no-such-instrument'" in err
+    assert "claims, reviews, receipts, law, trial, lake" in err
 
 
 def test_only_prints_the_one_row_asked_for() -> None:
     done = proc.run(
         [sys.executable, "scripts/denominator.py", "--only", "claims"], cwd=ROOT, timeout=300
     )
-    assert done.code == 0, done.stderr
-    assert done.stdout.startswith("denominator: 1 instrument(s) · "), done.stdout
+    out, err = _text(done)
+    assert done.code == 0, err
+    assert out.startswith("denominator: 1 instrument(s) · "), out
 
 
 # --- the eight findings of the review of `lane/denominator` ---------------------------------------
@@ -434,9 +443,8 @@ def test_every_row_that_reads_a_store_prints_the_store_age(tmp_path: Path) -> No
     )
     assert registry._receipts(tmp_path).store == "newest row 2026-12-15T09:29Z"
     _claims_register(tmp_path / "claims.jsonl", 2, 1)
-    assert (
-        registry._claims(tmp_path).store and "2026-12-14T12:00Z" in registry._claims(tmp_path).store
-    )
+    store = registry._claims(tmp_path).store
+    assert store and "2026-12-14T12:00Z" in store
     cut = tmp_path / "evidence" / "trial" / "control.jsonl"
     cut.parent.mkdir(parents=True)
     cut.write_text(json.dumps({"lane": "lane-a", "routed_broad": True}) + "\n", encoding="utf-8")
@@ -596,7 +604,9 @@ def test_make_reports_two_and_the_recipe_echoes_the_childs_one(tmp_path: Path) -
     asserts the child's 1 and names make's 2 as make's."""
     (tmp_path / "fresh.py").write_text('x = 0.5\nprint(f"{x:.0%}")\n', encoding="utf-8")
     done = proc.run([MAKE, "-s", "denominator", f"ARGS=--root {tmp_path}"], cwd=ROOT, timeout=300)
-    echo = [line for line in done.stderr.splitlines() if line.startswith("denominator: exit ")]
-    assert echo, done.stderr[-2000:]
+    out, err = _text(done)
+    assert out  # the child's own page, not only its exit
+    echo = [line for line in err.splitlines() if line.startswith("denominator: exit ")]
+    assert echo, err[-2000:]
     assert echo[-1].startswith("denominator: exit 1 —"), echo[-1]
     assert done.code == 2, (done.code, "make's own status, not the gate's")
