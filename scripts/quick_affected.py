@@ -15,6 +15,13 @@ The honest reading is the complement: no row means the run measured the commit, 
 saw is `git ls-tree <that run's sha> -- <path>`. A row means it measured the worktree, so the
 content it saw is the row's blob.
 
+**The order is the answer, not a detail.** `affected` means *likeliest to fail*, so the sample
+`select` hands to pytest is ordered by (a) the node's own most recent failure, (b) the most recent
+failure of the file that owns it, (c) alphabetical — each read from `runs.started_at`, the lake's
+only clock — and the rule it used comes back on `Read.rule` so the page can print
+`ordered: recent-red`. A test that failed yesterday is likelier to catch this regression than one
+nobody has seen move, and the alphabetical order this replaced spent the cap on `test_a…`.
+
 **A run can vouch for a changed file in exactly two ways, and both are blob comparisons.** It
 measured *the bytes this change starts from* (the merge base's blob — the run predates the edit and
 executed the version being edited) or it measured *the bytes the file has now* (the run already
@@ -305,7 +312,7 @@ def select(root: Path, *, base: str, changed: list[str] | None = None, cap: int 
     if len(read.nodeids) > cap:
         read.lines.append(
             f"affected: `make test-visible` runs the rest of the {read.total} node(s) — "
-            f"the cap is {cap} and the sample it took is the head of the order above"
+            f"the cap is {cap} and the sample it took is the head of the order"
         )
         read.nodeids = read.nodeids[:cap]
     try:

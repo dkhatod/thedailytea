@@ -28,6 +28,17 @@ and whole-tree* and leaves the expensive ones to the gates that own them.
    with no tests. When no changed file has an edge at all, the selector falls back to the fast
    gate's manifest and says so: `from the manifest (N), not from the lake (0 covered)`.
 
+   **Two cuts, and the row says which one and how much it took** (LAW-QUEUE 81). The cap takes 40
+   of the selection, and the clock may take fewer of those 40: the row carries `partial 40/345`,
+   `full 345/345`, or `partial 12/40 (time)`, because those are two different facts and a lane that
+   reads neither cannot tell a gate that ran everything from one that ran a tenth. The sample is
+   ordered by **likelihood of failing** — a node that failed most recently, then the last failure of
+   the file that owns it, then alphabetical — and the row names the rule (`ordered: recent-red`),
+   because "affected" means likeliest to fail and not first alphabetically. A sample the lake says
+   cannot fit the clock is **not run and not red**: `NOT MEASURED`, LAW-QUEUE 59's word for a
+   timeout, because a killed child keeps no output and a red for a tree with no defect is how a
+   lane learns to skip the gate.
+
 **What `quick` cannot see — say it in the footer, not in a footnote.** A logic bug that no
 whole-tree scan looks at; a cross-cutting change whose damage lands in a module the lake never
 covered; anything in `scripts/` or `harness/`, which `coverage_collect._SOURCE_PREFIXES` excludes

@@ -1,3 +1,30 @@
+# STATE — lane/quick-honest (off `land/final5` @ `cdeefdeb0`)
+
+**Base:** `land/final5` @ `cdeefdeb0`, worktree `/tmp/wt-qh`, branch `lane/quick-honest`.
+**What changed (LAW-QUEUE §81):** the `affected` row now carries the cut and the order —
+`partial 40/346`, `full N/N`, `partial 12/40 (time)`, `ordered: recent-red` — and the sample is
+ordered by likelihood of failing (own last red, then the owning file's, then alphabetical) instead
+of alphabetically. A sample the lake says the clock cannot finish is **NOT MEASURED**, not red,
+and it is not run at all: `harness/core/proc.py:80` returns a killed child with every stream
+discarded, so a kill can only ever prove nothing.
+
+**Measured here (`make quick`, 3 runs each):** before `21.0 / 21.7 / 22.1 s`, `affected 15.0 s of
+15 s over-promise RED`, `4 red(s)`, exit 1; after `7.1 / 7.2 / 7.3 s`, `affected 1.4 s NOT
+MEASURED  partial 0/40 (time)  ordered: recent-red`, `3 red(s)`, exit 2. The three remaining reds
+(`raw-runner` on `scripts/claim_kit.py`+`scripts/evidence.py`, pyrefly on a backend contract, and
+`12 file(s) over the hard ceiling`) are on the base and are not this lane's.
+
+**Next command:** `make quick` in a tree whose lake has a coverage edge — this checkout's lake has
+**5** `test_coverage` rows, so every sample falls back to whole test files and the head costs
+106 s, which is why the live row reads `partial 0/40 (time)` and not the brief's `partial 40/345`.
+
+**Open question:** when the head of the likelihood order cannot fit the clock, should the stage
+(a) run nothing and say `NOT MEASURED` (today), or (b) skip the expensive head and spend the clock
+on the cheaper nodes below it, reporting `partial 12/40 (time)` with the skipped ones named? (b)
+answers more often and no longer runs the *likeliest* test. Owner decision.
+
+---
+
 # STATE — land/final5 (landing lane `land-devx`)
 
 **Base:** `land/final4` @ `e9517d8a1`, worktree `/tmp/wt-ldevx`, branch `land/final5`.

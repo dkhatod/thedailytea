@@ -644,3 +644,32 @@ def test_a_lake_with_no_failure_history_says_alphabetical_and_not_recent_red(
     read = drive(monkeypatch, now="b", start="b", seen="b")
     assert read.rule == "alphabetical", read.rule
     assert read.total == 1, read.total
+
+
+def test_a_sample_the_clock_has_room_for_runs_whole_and_reports_the_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other two facets, through the same `stage_affected` the real tree runs.
+
+    The tree this was measured on can only reach `partial 0/40 (time)` (its lake has 5 coverage
+    rows, so every sample is whole test files and the head costs 106 s), so the count cut and the
+    uncut sample are proved here: same function, a sample the clock has room for.
+    """
+    nodes = [f"backend/tests/test_n{index:02d}.py" for index in range(40)]
+    ran: list[int] = []
+
+    def fake_sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
+        ran.append(1)
+        return 0, "40 passed in 0.4s\n"
+
+    monkeypatch.setattr(quick, "sh", fake_sh)
+    for total, expected in ((346, "partial 40/346"), (40, "full 40/40")):
+        read = qa.Read(nodeids=nodes, total=total, rule="recent-red")
+        read.seconds = dict.fromkeys(nodes, 0.01)
+        monkeypatch.setattr(qa, "select", lambda *_a, _read=read, **_kw: _read)
+        stage = quick.stage_affected(base="x", files=["backend/app/x.py"], cap=15.0)
+        assert stage.sample == expected, stage.sample
+        assert "ordered: recent-red" in _row(
+            quick.render([stage], base="x", seconds=1.0), "affected"
+        )
+    assert len(ran) == 2, ran
