@@ -18,13 +18,10 @@ TIMEOUT = 124
 #: Our own sentinel for a tool this host does not have. The shell's convention (127) is exactly what
 #: a missing command means, and there is no shell here, so no child can report it on our behalf.
 MISSING = 127
-
-
-#: Our own sentinel for a child we killed at its budget. Never a child's own code.
-TIMEOUT = 124
-#: Our own sentinel for a tool this host does not have. The shell's convention (127) is exactly what
-#: a missing command means, and there is no shell here, so no child can report it on our behalf.
-MISSING = 127
+#: Our own sentinel for a tool this host has and will not run. The shell's convention again -- 126,
+#: "found but not executable" -- kept apart from `MISSING` because "not installed" and "not usable"
+#: are different repairs, and `stderr` says which one this was.
+UNAVAILABLE = 126
 
 
 @dataclass(frozen=True)
@@ -55,6 +52,16 @@ class Ran:
         has the tool, and a crash on the machine that does not.
         """
         return self.code == MISSING
+
+    @property
+    def unavailable(self) -> bool:
+        """Whether *we* never ran anything: absent (127) or found and unstartable (126).
+
+        One question rather than two codes, because a caller asking "was there an answer" is
+        asking about the child, not about which errno the kernel picked for a `git` without its
+        `x` bit or a `cwd` that is a file.
+        """
+        return self.code in (MISSING, UNAVAILABLE)
 
     @property
     def output(self) -> str:

@@ -15,8 +15,14 @@ The contracts below are the ones those callers actually rely on, and they are th
    `text=False` means `bytes` on all three. One argument rather than a second function, because a
    caller holding bytes to write holds bytes to read (`git cat-file --batch`), and a second entry
    point would be a second place deciding what a timeout means.
+4. **No start is an exception.** An `OSError` from starting the child -- a tool this host lacks
+   (`MISSING`), a tool it has and will not execute (`UNAVAILABLE`, 126), a `cwd` that is not a
+   directory -- comes back as a `Ran` with an empty `stdout` and a sentence in `stderr`. LAW-QUEUE
+   47: "a missing tool is not a crash" is about a tool this host cannot *use*, and which errno the
+   kernel picked for it is not a fact a caller can be asked to enumerate.
 
-Nothing is raised for a nonzero code, and no output is offered after a timeout: partial capture
+Nothing is raised for a nonzero code or for a child that never started, and no output is offered
+after a timeout: partial capture
 depends on how much the pipe had flushed when the child died, so it would be a number a caller
 could read and be wrong about. `timeout` bounds the child, not its descendants -- a caller that
 needs a process *tree* to die owns a session, and is not sharing this primitive.
@@ -31,7 +37,7 @@ from typing import Any
 
 # The value `run` returns lives in its own module (see `ran.py`); re-exported here because every
 # caller -- `ops`, `reap`, the lane ledger -- imports it from the module that runs things.
-from harness.core.ran import MISSING, TIMEOUT, Ran
+from harness.core.ran import MISSING, TIMEOUT, UNAVAILABLE, Ran
 
 
 def run(
@@ -79,8 +85,13 @@ def run(
         )
     except subprocess.TimeoutExpired:
         return Ran(TIMEOUT, empty, empty, tuple(command))
-    except FileNotFoundError:
-        return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
+    except OSError as exc:
+        # Wider than `FileNotFoundError` on purpose: a `git` that exists without its `x` bit is
+        # `PermissionError` and a `cwd` that is a file is `NotADirectoryError`, and both are the
+        # same fact to a caller -- no child ran, so there is no answer (contract 4).
+        if isinstance(exc, FileNotFoundError):
+            return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
+        return Ran(UNAVAILABLE, empty, f"could not run {command[0]}: {exc}\n", tuple(command))
     finally:
         if handle is not None:
             handle.close()

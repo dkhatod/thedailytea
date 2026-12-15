@@ -32,7 +32,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
-from lanes_harness import repo, run  # noqa: E402  # pyrefly: ignore[missing-import]
+from lanes_harness import git_on_path, repo, run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The five targets this base declares and the hints may print. `fact` is deliberately absent:
 #: it is on an unlanded branch, so its line must be dropped here and appear the day it lands.
@@ -231,6 +231,30 @@ def test_the_base_is_the_ref_make_was_told_not_a_second_knob(
     assert "find" in claim_kit.base_makefile(REPO), "HEAD declares the verbs this tree prints"
 
     monkeypatch.setenv(claim_kit.BASE_ENV, "no-such-ref-for-this-test")
+    assert claim_kit.base_makefile(REPO) == frozenset()
+
+
+def test_a_nonzero_git_with_a_parseable_makefile_is_still_no_targets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The `shown.ok` gate is the only thing between a warning on stdout and a printed verb.
+
+    `git show` writes its complaint to stderr with empty stdout, so the bad-ref case above is
+    also what `targets("")` returns -- it cannot see the gate (review raw-runner §6). A child
+    that exits 3 *with* a parseable Makefile can: with the gate removed this returns
+    `{"builds"}` and `next_lines` prints a verb the base never declared.
+    """
+    git_on_path(tmp_path, monkeypatch, "printf 'builds:\\n\\t@true\\n'; exit 3")
+
+    assert claim_kit.base_makefile(REPO) == frozenset()
+
+
+def test_a_git_that_will_not_execute_is_no_targets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§47: an unexecutable `git` is `PermissionError`, and a contract is not an errno."""
+    git_on_path(tmp_path, monkeypatch, "echo never", mode=0o644)
+
     assert claim_kit.base_makefile(REPO) == frozenset()
 
 

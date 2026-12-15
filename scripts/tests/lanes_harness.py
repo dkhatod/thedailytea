@@ -72,6 +72,25 @@ def git(root: Path, *args: str) -> str:
     return done.stdout
 
 
+def git_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str, *, mode: int = 0o755
+) -> Path:
+    """Put *our* `git` alone on `PATH`: the test picks the child's exit code and its stdout.
+
+    §47 — an instrument that shells out is untested until the tool is replaced, not merely
+    renamed. `body` is the script; `mode=0o644` is *found but cannot be executed*, which is a
+    different errno from absent and used to be a different answer (a traceback).
+    """
+    bin_dir = tmp_path / "shim-bin"
+    bin_dir.mkdir(exist_ok=True)
+    shim = bin_dir / "git"
+    # `/bin/sh` is an absolute shebang on purpose: `PATH` holds nothing else after this.
+    shim.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    shim.chmod(mode)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    return bin_dir
+
+
 def ledger_dir(root: Path) -> Path:
     return root / ".git" / "tea-lanes"
 
