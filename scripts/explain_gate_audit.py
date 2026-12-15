@@ -25,7 +25,7 @@ AUDIT_GATES: tuple[Gate, ...] = (
             "PROSE), and every path and `make` target it names exists at HEAD or on the branch the "
             "rule declares"
         ),
-        cost="about two seconds: 38 rules, and one git read per branch a rule declares",
+        cost="about two seconds: one git read per branch a rule declares, and one line per rule",
         when="the lane that touches the law; before quoting a rule in a brief",
         sha="a0804f5dd",
         prevents=(
