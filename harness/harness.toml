@@ -10,6 +10,24 @@ composition = ["backend/app/composition/"]
 api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
 
+[visibility]
+# Where python lives in this checkout, for the import graph in
+# `harness/bin/tdt_test_visibility/selector_closure.py` (the selector's reverse closure and
+# `make impact`). Both lists are facts about the *repository*, so they are data here and never
+# constants in that library: a library naming a product directory holds an edge with no import
+# statement, which no linter or type checker can see (`harness/tests/test_seam_paths.py`), and
+# `scripts/` was in two of its tuples until 21 Dec 2026.
+#
+# `path_roots` is every directory that is a `sys.path` root -- `backend/` for the app,
+# `harness/bin/` for the tool, `scripts/` because the scripts import each other by bare name,
+# `harness/` for `harness.core.*`, `plugins/` for a plugin installed by path, and `""` for a
+# top-level module -- so a dotted import name can be resolved to a file. `scan_roots` is every
+# top-level directory that can hold an importer; `frontend/` has no python module that can
+# import a backend module, and `.venv` is never walked. `harness/tests/test_visibility_impact.py`
+# pins both lists, so a deletion or drift is a red test and not a quietly emptier graph.
+path_roots = ["backend/", "harness/bin/", "harness/", "scripts/", "plugins/", ""]
+scan_roots = ["backend", "harness", "scripts", "plugins"]
+
 [seam_warn]
 enabled = true
 warn_paths = [

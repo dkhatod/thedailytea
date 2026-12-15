@@ -76,16 +76,67 @@ from .selector_imports import _module_of
 #: far and still bounded, so the closure cannot select everything.
 MAX_TEST_DEPTH = 4
 
-#: Directories that are a `sys.path` root in this repository: `backend/` and
-#: `harness/bin/` for the app and the tool, `scripts/` because scripts import
-#: each other by bare name, `harness/` for `harness.core.*`, `plugins/` for a
-#: plugin installed by path, and `""` for a top-level module.
-_PATH_ROOTS = ("backend/", "harness/bin/", "harness/", "scripts/", "plugins/", "")
-
-#: Python roots scanned for importers. `frontend/` has no python module that
-#: can import a backend module, and `.venv` must never be walked.
-_SCAN_ROOTS = ("backend", "harness", "scripts", "plugins")
+#: Directory names never walked for importers: caches, a virtualenv, a build
+#: tree. Not layout -- a checkout cannot opt into scanning `.venv`.
 _SKIP = {"__pycache__", ".venv", "node_modules", "dist", "build", ".git", ".cache"}
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Where python lives in the checkout this graph is pointed at.
+
+    Two facts about the **checkout**, not about the graph: which directories are
+    a `sys.path` root (so a dotted name can be resolved to a file), and which
+    top-level directories can hold an importer. They are declared by the
+    repository in its own ``harness/harness.toml`` ``[visibility]`` table and
+    read by :func:`layout_of`, never written here as constants: a library that
+    names a product directory holds an edge with no import statement, which no
+    linter and no type checker can see -- the seam
+    ``harness/tests/test_seam_paths.py`` polices, and the reason ``scripts/`` sat
+    in two tuples of this module until 21 Dec.
+
+    A checkout that declares nothing gets ``Layout()``: no root, no scan, an
+    empty graph. That is deliberate. This library has no opinion about a tree it
+    was not told about, and inventing one is exactly what the seam forbids.
+    """
+
+    #: Directories a module name is resolved against, each written with its
+    #: trailing slash (``harness/bin/`` is a root inside ``harness/``), plus
+    #: ``""`` for a module at the checkout root.
+    path_roots: tuple[str, ...] = ()
+    #: Top-level directories whose ``.py`` files are scanned for importers.
+    scan_roots: tuple[str, ...] = ()
+
+
+def layout_of(root: str | Path) -> Layout:
+    """The checkout's declared :class:`Layout`, or ``Layout()`` if it declares none.
+
+    ``harness/harness.toml`` is the repository's own config file (``seams.py``
+    and ``selector.py``'s seam table already read it), so a checkout's topology
+    is data its product owns and this module only reads it. Every failure -- no
+    file, no table, malformed TOML, a value that is not a list of strings -- is
+    the empty layout rather than an exception: a graph asked about a tree it
+    cannot describe answers nothing, and ``harness/tests/test_visibility_impact.py``
+    pins this repository's own declaration so deleting it is loud.
+    """
+    try:
+        import tomllib
+
+        raw = (Path(root) / "harness/harness.toml").read_bytes()
+        config = tomllib.loads(raw.decode("utf-8"))
+    except Exception:
+        return Layout()
+    table = config.get("visibility")
+    if not isinstance(table, dict):
+        return Layout()
+
+    def roots(key: str) -> tuple[str, ...]:
+        value = table.get(key)
+        if not isinstance(value, list):
+            return ()
+        return tuple(item for item in value if isinstance(item, str))
+
+    return Layout(path_roots=roots("path_roots"), scan_roots=roots("scan_roots"))
 
 
 class LoadSite(NamedTuple):
@@ -140,15 +191,15 @@ LOAD_SITES: tuple[LoadSite, ...] = (
 )
 
 
-def _python_files(root: Path) -> list[str]:
-    """Repo-relative python files under the source roots (untracked included).
+def _python_files(root: Path, scan_roots: tuple[str, ...]) -> list[str]:
+    """Repo-relative python files under ``scan_roots`` (untracked included).
 
     Untracked files matter: a dev loop adds a module and imports a changed one
     before the first `git add`, and a closure that only saw the index would
     miss exactly the file being written.
     """
     found: list[str] = []
-    for name in _SCAN_ROOTS:
+    for name in scan_roots:
         base = root / name
         if not base.is_dir():
             continue
@@ -162,13 +213,13 @@ def _python_files(root: Path) -> list[str]:
     return sorted(set(found))
 
 
-def module_file_candidates(module: str) -> list[str]:
+def module_file_candidates(module: str, path_roots: tuple[str, ...]) -> list[str]:
     """Repo paths a dotted import name can live at, every sys.path root tried."""
     base = module.replace(".", "/")
     if not base:
         return []
     paths: list[str] = []
-    for prefix in _PATH_ROOTS:
+    for prefix in path_roots:
         paths.extend((f"{prefix}{base}.py", f"{prefix}{base}/__init__.py"))
     return paths
 
@@ -306,8 +357,12 @@ class ModuleGraph:
     uncommitted module is part of the graph like any other file.
     """
 
-    def __init__(self, root: str | Path) -> None:
+    def __init__(self, root: str | Path, layout: Layout | None = None) -> None:
         self.root = Path(root)
+        # Read from the checkout, never assumed: the caller may hand one in (a
+        # test of the layout itself), and a checkout that declares nothing gets
+        # an empty graph rather than this library's guess about its directories.
+        self.layout = layout if layout is not None else layout_of(self.root)
         self._files: list[str] | None = None
         self._imports: dict[str, tuple[set[str], set[str]]] = {}
         self._edges: dict[str, set[str]] = {}
@@ -317,7 +372,7 @@ class ModuleGraph:
 
     def files(self) -> list[str]:
         if self._files is None:
-            self._files = _python_files(self.root)
+            self._files = _python_files(self.root, self.layout.scan_roots)
         return self._files
 
     def _split_imports(self, rel_file: str) -> tuple[set[str], set[str]]:
@@ -371,7 +426,7 @@ class ModuleGraph:
             cached = {
                 candidate
                 for name in names
-                for candidate in module_file_candidates(name)
+                for candidate in module_file_candidates(name, self.layout.path_roots)
                 if candidate in known
             }
             if not typing_only:

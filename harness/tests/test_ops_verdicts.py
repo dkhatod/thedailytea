@@ -12,6 +12,7 @@ described).
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -412,6 +413,17 @@ def test_a_tolerated_nested_make_failure_does_not_turn_a_green_page_broken(tmp_p
     A real `make` whose recipe runs an inner `make` with a missing tool under `|| true`, exits 0,
     and prints `selftest: exit 0 — all green` must stay `ok`. `make[N]: <tool>: No such file or
     directory` is exactly what a nested make prints, and the reader called it this step's crash.
+
+    **What the bracket means, and why it is not what this test proves.** In GNU make `make[N]:`
+    prints `MAKELEVEL` (`make:` with no bracket is level 0), so N counts the make invocations
+    above the one that printed: 1 when pytest was started from a shell, 2 when it was started
+    from a recipe -- `make verify-docs` runs this file through one, which is why a literal
+    `make[1]:` here was a statement about the launcher and failed only under the gate. The level
+    is the fixture's environment; the shape under test is a *nested* make (N >= 1) whose failure
+    a green recipe tolerated. So the level is matched, not fixed, and N >= 1 is required:
+    `make:` (level 0) is this step's own make failing to start the tool, which is `broken` and
+    must stay `broken` (`test_a_missing_tool_is_broken_and_never_not_measured`). `MISSING_PROGRAM`
+    already reads any level (`scripts/ops_types.py`:78) and only when the process failed.
     """
     make = shutil.which("make")
     if make is None:
@@ -427,7 +439,12 @@ def test_a_tolerated_nested_make_failure_does_not_turn_a_green_page_broken(tmp_p
     status, detail = ops.status_of(step("selftest"), ran)
 
     assert ran.code == 0, ran.code
-    assert f"make[1]: {MISSING_TOOL_RECIPE}" in ran.err, ran.err
+    tolerated = re.search(
+        rf"^make\[[1-9]\d*\]: {re.escape(MISSING_TOOL_RECIPE)}: No such file or directory$",
+        ran.err,
+        re.M,
+    )
+    assert tolerated, ran.err
     assert status == ops.OK, detail
 
 
