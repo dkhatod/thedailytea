@@ -26,8 +26,8 @@ read too, by the same comparison. It cannot use the page heuristic: a page write
 backticks, while a docstring writes it at the head of a line (`$ make verify-static`) or with an
 argument (`# or: make impact FILE=<path>`). So the shape there is *a mention that starts a line or
 takes an argument*, and prose is what fails both -- `make an exit 2 honest` is a sentence, and
-`make who` is a heading about English. Measured over 423 files: 125 claims, 27 distinct, none
-unresolvable (§ the census in `harness-local/agent-workflow/DOCS-CURRENCY.md`).
+`make who` is a heading about English. Measured on this tree: 426 files scanned, 71 claims, 27
+distinct, none unresolvable.
 
 Exit: 0 every enforced claim resolves, 1 at least one does not, 2 could not read a side.
 """
