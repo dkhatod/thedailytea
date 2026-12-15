@@ -6,6 +6,11 @@ silence into `UNCOVERED` on the next run. It reads three things -- pytest functi
 Makefile's own linter line, and the selftest manifest's instrument count -- and decides nothing;
 the engine owns the verdict.
 
+What it *returns* is data: `Unproved` carries `kind`, `code` and its params (`path`, `guard`,
+`count`, `pin`), and `Unproved.sentence()` is the single place those facts become a line of
+prose. Returning the message was two owners of one fact -- a renderer and a test -- and named the
+file's first unproved test rather than the new one (16 Dec review).
+
 Split out of `scripts/sabotage.py` in the same lane that grew it: the file was at its size budget.
 """
 
@@ -16,6 +21,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 #: This checkout: the tree the floor was measured on; the tests pass a sandbox.
@@ -146,8 +152,60 @@ def catalogue_patterns(guards: Iterable[str], guard_globs: Sequence[str]) -> lis
     return sorted(files | set(guard_globs))
 
 
-def unproved(found: Iterable[str], covered: Iterable[str], pins: Mapping[str, int]) -> list[str]:
-    """Discovered guards no catalogue row proves -- named only where they exceed the pin.
+#: The `kind` on every finding: a coverage gap, never a failed measurement.
+KIND = "sabotage.coverage"
+
+
+@dataclass(frozen=True)
+class Unproved:
+    """One file's unproved guards, as a reason -- `{kind, code, params}`, never a sentence.
+
+    `code` says which half of the pin's arithmetic was broken, and the rest are the params:
+
+    * `unproved_beyond_pin` -- `count` guards sit past the pin and no catalogue row proves them.
+      `guard` is the first of them, and it is the **new** one: guards arrive here in the file's own
+      order (`_tests_in` walks the AST top to bottom) and the pin is a prefix of that order -- the
+      debt measured when the pin was set -- so the guard at index `pin` is the one a lane added.
+      A lane that *inserts* above the pin gets its neighbour's name: a count names nothing, and
+      recording the names would be a second owner of the same fact. The count is still exact, so
+      the file reds and the reader is one `git diff` from the right name.
+    * `pin_above_debt` -- the file is `-count` short of its pin, and `guard` is `None`: the pin is
+      the lie now, so the finding asks for it to come down.
+
+    This was the rendered message until 16 Dec, so the engine's own test asserted the wording --
+    "prose here is a debt" -- and every lane that added a guard read a name it had not written.
+    """
+
+    path: str
+    guard: str | None
+    count: int  # > 0: guards past the pin. < 0: how many the pin over-counts this file by.
+    pin: int
+    code: str
+    kind: str = KIND
+
+    def sentence(self) -> str:
+        """The facts as one line a reader can act on -- the only prose in this module.
+
+        It lives beside its fields because the engine that prints it is at its size budget, and one
+        owner for the wording is the point: the defect was two owners, a renderer and a test, of
+        the same characters.
+        """
+        if self.code == "pin_above_debt":
+            return (
+                f"{self.path}: {self.pin + self.count} unproved test(s) against a pin of "
+                f"{self.pin} -- lower the pin"
+            )
+        others = f", and {self.count - 1} other unproved test(s)" if self.count > 1 else ""
+        return (
+            f"{self.path}: {self.guard} has no catalogue row{others}, against a pin of "
+            f"{self.pin} -- write the mutation"
+        )
+
+
+def unproved(
+    found: Iterable[str], covered: Iterable[str], pins: Mapping[str, int]
+) -> list[Unproved]:
+    """Discovered guards no catalogue row proves -- as reasons, named only where they exceed the pin.
 
     A bare list is unusable as a gate: 111 tests live in the files the catalogue names and only 16
     have a mutation, so `UNCOVERED` for all of them is a red nobody can act on and the temptation is
@@ -160,20 +218,16 @@ def unproved(found: Iterable[str], covered: Iterable[str], pins: Mapping[str, in
     for guard in found:
         if guard not in proved:
             by_file.setdefault(guard.split("::")[0], []).append(guard)
-    out: list[str] = []
+    out: list[Unproved] = []
     for path in sorted(by_file):
         pin = pins.get(path, 0)
-        named, count = len(by_file[path]), len(by_file[path]) - pin
-        first = by_file[path][0].split("::")[-1]
+        named = by_file[path]
+        count = len(named) - pin
         if count > 0:
-            out.append(
-                f"{path}: {first}, and {count} other unproved test(s) no catalogue row "
-                f"proves, against a pin of {pin}"
-            )
+            guard = named[pin].split("::")[-1]
+            out.append(Unproved(path, guard, count, pin, "unproved_beyond_pin"))
         elif count < 0:
-            out.append(
-                f"{path}: only {named} unproved test(s) against a pin of {pin} -- lower the pin"
-            )
+            out.append(Unproved(path, None, count, pin, "pin_above_debt"))
     return out
 
 
