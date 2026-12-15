@@ -144,9 +144,9 @@ def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.M
     import conftest  # the root module pytest already imported; this asserts *its* answer
 
     monkeypatch.setenv("TDT_PROFILE", "laptop-solo")
-    assert conftest.pytest_xdist_auto_num_workers(None) == 4
+    assert conftest.pytest_xdist_auto_num_workers(None) == 4  # pyrefly: ignore[bad-argument-type] - the hook reads no config on this path
     monkeypatch.setenv("TDT_PROFILE", "ci")
-    assert conftest.pytest_xdist_auto_num_workers(None) is None  # None = leave xdist alone
+    assert conftest.pytest_xdist_auto_num_workers(None) is None  # pyrefly: ignore[bad-argument-type] - None = leave xdist alone
     assert set(PROFILES) == {"laptop-shared", "laptop-solo", "ci"}
 
 
@@ -201,4 +201,4 @@ def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
     )
 
     with pytest.raises(pytest.UsageError, match="max_njobs"):
-        conftest.pytest_xdist_auto_num_workers(None)
+        conftest.pytest_xdist_auto_num_workers(None)  # pyrefly: ignore[bad-argument-type] - the refusal is the point
