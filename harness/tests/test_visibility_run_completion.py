@@ -60,9 +60,13 @@ INTERRUPTED_PROGRESS = (
     "test_the_page_s_pointer_prints_nowhere_on_a_stored_day 1647/7119 done 18 workers\n"
 )
 # A run that ended itself with 30 of its 300 selected ids executed: no signal, no quiet exit.
-SHORT_PROGRESS = "[progress 4s] master call backend/tests/test_a.py::test_one 30/300 done 1 worker\n"
+SHORT_PROGRESS = (
+    "[progress 4s] master call backend/tests/test_a.py::test_one 30/300 done 1 worker\n"
+)
 # The green 6286-test nightly: the tally reaches its own denominator.
-FULL_PROGRESS = "[progress 421s] master call backend/tests/test_a.py::test_one 6286/6286 done 1 worker\n"
+FULL_PROGRESS = (
+    "[progress 421s] master call backend/tests/test_a.py::test_one 6286/6286 done 1 worker\n"
+)
 # ``progress.txt`` last lines, verbatim (the kill marker is written by the killer).
 KILLED_PROGRESS = (
     "[progress 421s] w12 call backend/tests/test_curated_dev_review_corpus.py::"
@@ -447,7 +451,7 @@ def test_stale_ok_line_says_zero_when_the_lake_is_honest(tmp_path: Path, home: P
 def test_interrupted_codes_name_every_pytest_non_end() -> None:
     """pytest documents 0 ok, 1 failed, 2 INTERRUPTED, 3 INTERNAL ERROR, 4 USAGE ERROR,
     5 NO TESTS COLLECTED. Only 0 and 1 are a run that reached its own end."""
-    assert run_completion.INCOMPLETE_EXITS == {2, 3, 4, 5}
+    assert {2, 3, 4, 5} == run_completion.INCOMPLETE_EXITS
     assert run_completion.INCOMPLETE_EXITS.isdisjoint({0, 1})
 
 

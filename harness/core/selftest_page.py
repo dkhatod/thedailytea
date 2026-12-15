@@ -51,11 +51,7 @@ class Report:
     def exit_code(self) -> int:
         if self.dirty:
             return 2
-        if (
-            self.unregistered
-            or self.phantom
-            or any(r.reds or r.unmeasured for r in self.rows)
-        ):
+        if self.unregistered or self.phantom or any(r.reds or r.unmeasured for r in self.rows):
             return 1
         return 0
 
@@ -130,8 +126,7 @@ def render(report: Report) -> str:
         "all green"
         if report.exit_code() == 0
         else f"{len(report.unregistered) + len(report.phantom) + sum(len(r.reds) for r in rows)}"
-        " red(s)"
-        + (f" · {gaps} NOT MEASURED (not a red)" if gaps else "")
+        " red(s)" + (f" · {gaps} NOT MEASURED (not a red)" if gaps else "")
     )
     lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
     return "\n".join(lines)
