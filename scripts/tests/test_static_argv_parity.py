@@ -108,8 +108,8 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
 #: when you remove comments; a comment that *adds* suppression is red before it lands.
 #: This
 #: is a comment count, never the checker's suppressed count — see the module docstring, (4).
-SUPPRESSION_CEILING = 474  # 460 -> 474 on 15 Dec; the reason is below, as the message asks:
-  # the 14 new ones are `ignore[missing-import]` in tonight's test files that import `harness.core`
+SUPPRESSION_CEILING = 477  # 460 -> 477 on 15 Dec; the reason is below, as the message asks:
+  # the 17 new ones are `ignore[missing-import]` in tonight's test files that import `harness.core`
   # after a `sys.path.insert` — pytest's importlib mode makes the import unresolvable to pyrefly,
   # so the ignore names an artifact of the rig rather than hiding a finding (the house pattern:
   # harness/tests/test_capacity.py:49, test_denominator.py:29). A real suppression still costs a
