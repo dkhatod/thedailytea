@@ -502,17 +502,11 @@ NON_GATES: tuple[NonGate, ...] = (
     ),
     NonGate(
         target="measure",
-        does=(
-            "prints what states a number about one noun (`make measure TERM=spreads`): the "
-            "module that prints it, the critic rule that counts it, the index row that names the "
-            "command, or the test that pins it -- with `file:line` and one runnable `Next:` line; "
-            "`ARGS=--index` lists every topic it can answer"
-        ),
+        does="what states a number about a noun, with `file:line` and one runnable command",
         because=(
-            "its answer is the table, not the code: exit 2 means the noun matched nothing in the "
-            "four derived sources -- the same shape `find` has, and the reason it exists is that "
-            "two blind lanes each paid 25 and 38 minutes to reach the number a row had named. "
-            "Calling it a gate would promise a red on a noun no reporter measures"
+            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
+            "derived sources, the shape `find` has; a gate would promise a red on a noun nothing "
+            "measures"
         ),
     ),
     NonGate(
