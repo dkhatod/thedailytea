@@ -21,9 +21,9 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import lanes_ledger  # noqa: E402  # a sibling script
+import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import]
-import verdict_base  # noqa: E402  # the owner of the base choice
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402 - after SCRIPTS
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
