@@ -29,9 +29,16 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 sys.path.insert(0, str(HERE))
 
-from impact_fixture import _commit, _impact_module, _repo, _write  # noqa: E402
+# `harness/tests` is on no declared sys.path root: the inserts above are this module's subject, and
+# pyrefly cannot follow them (the same ignores `test_visibility_load_sites.py` needs).
+from impact_fixture import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    _commit,
+    _impact_module,
+    _repo,
+    _write,
+)
 
-from harness.core import proc  # noqa: E402
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TOML = (
     '[visibility]\npath_roots = ["backend/", "harness/", ""]\nscan_roots = ["backend", "harness"]\n'
