@@ -105,6 +105,7 @@ the most expensive way there is.
 - are my claims true? → `make law-check`
 - what is red, and where? → `make reds`
 - is the tree sound at all? → `make selftest`
+- are the four walls still describing this tree? → `make tip-audit`
 - are my docs and links true? → `make verify-docs BASE=HEAD~3`
 - which lint and type findings did I add? → `make verify-static-delta BASE=HEAD~3`
 Three states: `green` / `red` / `UNKNOWN` (absent is never green). Only a guarded command (memguard, `observe run`) leaves a receipt.

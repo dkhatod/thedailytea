@@ -17,35 +17,26 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: A catalogue whose one row mutates a line, and the target that line lives in.
-_ENTRY = """from sabotage import Entry
 
-GATE = "make gate.sh"
-
-ENTRIES = (
-    Entry(
+def _row(target: str = "guarded.py", find: str = "KEEP = 'k'") -> sabotage.Entry:
+    """One catalogue row, built as a value: the audit reads `Entry` objects and nothing else."""
+    return sabotage.Entry(
         name="a-guard",
         guard="gate.sh::test_it",
-        target="guarded.py",
-        find="KEEP = 'k'",
+        target=target,
+        find=find,
         replace="KEEP = 'changed'",
         gate="sh gate.sh",
         expect="guarded",
         note="one row, one anchor, one gate",
-    ),
-)
-UNPROVABLE: dict[str, str] = {}
-GUARD_GLOBS: tuple[str, ...] = ()
-UNPROVED_IN_FILE: dict[str, int] = {}
-"""
+    )
 
 
 def _tree(tmp_path: Path, *, anchor: str = "KEEP = 'k'") -> Path:
-    """A tree with one catalogue entry, its target, and the anchor the entry names."""
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "catalogue.py").write_text(_ENTRY, encoding="utf-8")
+    """A tree with the target the row names, and the line the row's anchor is."""
     (tmp_path / "guarded.py").write_text(f"VALUE = 1\n{anchor}\n", encoding="utf-8")
     return tmp_path
 
@@ -58,7 +49,7 @@ def test_a_moved_anchor_is_red_without_running_a_mutation(tmp_path, monkeypatch)
     would report `INEFFECTIVE` too, forty seconds later; this reports it in a millisecond.
     """
     root = _tree(tmp_path, anchor="KEEP = 'the refactor moved this line'")
-    monkeypatch.setattr(tip_audit, "_catalogue", lambda: _fake_catalogue(root))
+    monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row()], {}, ()))
     audit = tip_audit.Audit()
     tip_audit.anchors(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
@@ -68,24 +59,10 @@ def test_a_moved_anchor_is_red_without_running_a_mutation(tmp_path, monkeypatch)
 def test_the_same_row_is_green_while_the_anchor_is_there(tmp_path, monkeypatch) -> None:
     """The neighbour of the red above, on the same tree: the pair is what makes the red evidence."""
     root = _tree(tmp_path)
-    monkeypatch.setattr(tip_audit, "_catalogue", lambda: _fake_catalogue(root))
+    monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row()], {}, ()))
     audit = tip_audit.Audit()
     tip_audit.anchors(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
-
-
-def _fake_catalogue(root: Path):
-    """The temp tree's catalogue, loaded the way the tool loads the real one."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "_audit_catalogue", root / "scripts" / "catalogue.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    module.__dict__["sabotage"] = sys.modules["sabotage"]
-    spec.loader.exec_module(module)
-    return list(module.ENTRIES), dict(module.UNPROVABLE), tuple(module.GUARD_GLOBS)
 
 
 def test_an_instrument_with_a_number_and_no_proof_is_red(tmp_path, monkeypatch) -> None:
