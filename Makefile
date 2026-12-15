@@ -1126,12 +1126,17 @@ capacity-report:
 # page that omits it. Exits 2 when the lake is absent or unreadable, and 2 when it holds no session
 # -- absence is not a pass, the rule `make cost` and `make capacity-report` already follow. The lake
 # is resolved through its owner (`lake_receipts.receipts_path`, i.e. `home.run_root`), so a linked
-# worktree reads the shared lake and never a path typed into this recipe. ARGS=--path FILE reads
-# another lake. Registered as an `[[instrument]]` in harness/selftest.toml.
+# worktree reads the shared lake and never a path typed into this recipe. `ADOPTION_ARGS=--path FILE`
+# reads another lake, and the flag's name is not `ARGS` on purpose: GNU make puts a command-line
+# variable into the recipe's MAKEFLAGS, so `make selftest ARGS=--only adoption` re-imports
+# `ARGS=--only adoption` into the `make adoption` that row runs -- measured on this lane, the row's
+# valid probe refused with `no such argument ['--only', 'adoption']` and exit 2 while the same
+# command passed outside make. A per-target name is the only spelling a nested make cannot rewrite.
+# Registered as an `[[instrument]]` in harness/selftest.toml.
 .PHONY: adoption
 ADOPTION_LEGEND ?= 0 the rate is printed; 2 NOT MEASURED: no readable lake, or no session in it
 adoption:
-	uv run python scripts/adoption.py $(ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
+	uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two
