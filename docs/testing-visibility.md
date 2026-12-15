@@ -273,9 +273,11 @@ lake already recorded at this sha, and decides. **A change with zero modules is 
 refused:** when no changed file is `.py`/`.svelte`/`.ts` (docs, config, images — the most frequent
 change class here), clause 1 has no subject, so the lake question is vacuous rather than unanswered
 and the answer is `SAFE` with `0 modules touched (docs/config only)` in the block. `ARGS=--json` for
-a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 40 s, and it quotes
-sabotage's own closing line (`16/16 guards bit (16 BITE, 1 UNCOVERED)`, 14 Dec), because a total
-with an uncovered guard is not a fully proved set.
+a machine, `ARGS=--slow` to add the mutation (`sabotage`) guard set — about 50 s for its 26 entries
+(measured 15 Dec), and it quotes sabotage's own closing line (`26/26 guards bit (26 BITE)`), because
+a total with an unproven guard is not a fully proved set. Since 15 Dec that set runs with
+`--strict-coverage`, so a guard with no mutation — or a stub saying why one cannot be written —
+fails the run instead of being counted as named debt.
 
 **The base is the sha the lane's claim recorded, not a ref git could derive.** On a stacked branch
 `git merge-base HEAD origin/main` *is* `origin/main`, so a lane inside one diffs against its

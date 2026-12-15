@@ -578,7 +578,7 @@ docs-drift: docs-openapi
 # the run. The four numbers it prints (guards · with a mutation · that bit ·
 # instruments with a knob proof) are the point: a green says how much it covered.
 # Run it in your own worktree: a mutation is a real edit for the length of one
-# gate command. ~90 s warm on this tree (26 entries, measured 15 Dec; it was
+# gate command. ~48 s warm on this tree (26 entries, measured 15 Dec; it was
 # 32 s/16 before the gates of that night were added -- nightly already pays it,
 # and `verify-fast` cannot). Exit 0 = every guard bit, 1 = a guard is silent or
 # the catalogue has an unproved row, 2 = nothing was proved
