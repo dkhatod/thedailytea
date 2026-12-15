@@ -796,6 +796,26 @@ help:
 instruments:
 	uv run python scripts/instruments.py $(ARGS)
 
+# --- The corpus: a labelled, adversarial tree per instrument (harness/scenarios/) ---
+# `make instruments` proves an instrument can refuse; this proves it is *right*. One generator
+# builds each case as a mutation of a known-good temp tree (a git repo for `impact`, a page tree
+# for the doc sweeps, a file for the spawn counter) and writes a labels file per instrument; one
+# runner prints `instrument · cases · recall · precision · fallback-correct` and exits 1 below the
+# floor declared, with its reason, in `harness/scenarios/run.py`. The cases are the ones that bit
+# on 15 Dec: a conftest, a deletion, a dynamic import, a load site, an unimported module, a
+# consumer past the depth cap, a planted phantom, a citation past the end of a file, a home path in
+# prose, a page over the read cut, and the `Popen`/`CompletedProcess` pair. 2.4 s warm for 47
+# cases (measured 15 Dec) -- fast enough for a gate, and it is one in `make selftest` (nightly).
+# It is *not* a line in `verify-static` yet: a PR gate needs an entry in `scripts/explain_gates.py`,
+# which was at its 948-line budget, and the row is the reversal once that file splits -- the same
+# provisional note the `selftest` row carries. Until then the number is printed, not pretended.
+#   make scenarios                                   # the table, and the red cases behind a miss
+#   make scenarios ARGS="--instrument impact"        # one instrument
+#   make scenarios ARGS="--keep /tmp/corpus"         # leave the trees and labels for a reader
+.PHONY: scenarios
+scenarios:
+	uv run python -m harness.scenarios.run $(ARGS)
+
 # --- Private feedback: the one command every brief carries (harness/README.md) ---
 # A lane files 'obstacle → cost → smallest fix' the moment a real obstacle costs it time, so the
 # observation is searchable and owned instead of a chat message that dies with the session. This is

@@ -138,6 +138,23 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="scenarios",
+        does=(
+            "builds a labelled, adversarial case tree per instrument (15 impact, 18 doc-gate, 14 "
+            "counter), writes a labels file per instrument, and prints `instrument · cases · "
+            "recall · precision · fallback-correct`; `--instrument NAME` narrows the run and "
+            "`--keep DIR` leaves the trees and labels for a reader"
+        ),
+        because=(
+            "its subject is the instruments' judgement, not the product: exit 1 names an "
+            "instrument whose recall fell below its declared floor, which is a fact about a tool "
+            "and not about the code under review -- the same class as `selftest` beside it. It is "
+            "fast enough (47 cases, 2.4 s) to be the one reversal: a Gate entry in "
+            "`scripts/explain_gates.py` would put it in `verify-static`, and that file is at its "
+            "948-line budget, so a split comes first"
+        ),
+    ),
+    NonGate(
         target="capacity-report",
         does=(
             "prices `<runs>/receipts.jsonl` per command class -- n, peak p50/p95, cpu_s p50/p95, "

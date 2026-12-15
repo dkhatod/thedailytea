@@ -396,6 +396,19 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
+        "scenarios",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs `make "
+        "scenarios` and requires a numbered row and a refusal; `make selftest` is the invoker, "
+        "wired into the nightly guards job beside `make instruments`. No file is left behind: the "
+        "corpus is a table and an exit code, and a `--keep` run writes a temp tree only when a "
+        "person asks for one. Provisional: 2.4 s for 47 cases is fast enough for `verify-static`, "
+        "and the reversal is a Gate entry in `scripts/explain_gates.py` (at its 948-line "
+        "budget) plus one recipe line",
+    ),
+    Provenance(
         "scorecard",
         "harness/scorecard/scorecard.md + .html",
         0,
