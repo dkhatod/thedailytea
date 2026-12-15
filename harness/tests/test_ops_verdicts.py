@@ -22,11 +22,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from harness.tests import selftestfix  # noqa: E402  # the captured pages, not a paste
-from harness.tests.test_ops import full, page_dir  # noqa: E402,F401 - a fixture
-
 import ops  # noqa: E402  # pyrefly: ignore[missing-import]
 import ops_types  # noqa: E402  # pyrefly: ignore[missing-import]
+
+from harness.tests import selftestfix  # noqa: E402  # the captured pages, not a paste
+from harness.tests.test_ops import full  # noqa: E402
+
+
+@pytest.fixture
+def page_dir(tmp_path: Path) -> Path:
+    """A directory the loop writes its page into, so no assertion reads the tree's own page."""
+    return tmp_path / "ops"
 
 
 def step(key: str) -> ops.Step:
@@ -77,8 +83,16 @@ def test_a_real_red_selftest_page_is_red_with_its_count_whatever_make_exits() ->
 STEP_LINES = [
     # `scripts/reap.py` prints `reap: nothing to reap (…)`; the recipe adds the code
     # (`Makefile:954`), so a candidate it could not end is a finding, not a refusal.
-    ("reap", "reap: exit 1 — 0 nothing to reap · 1 candidates listed, nothing killed · 2 usage", ops.RED),
-    ("reap", "reap: exit 0 — 0 nothing to reap · 1 candidates listed, nothing killed · 2 usage", ops.OK),
+    (
+        "reap",
+        "reap: exit 1 — 0 nothing to reap · 1 candidates listed, nothing killed · 2 usage",
+        ops.RED,
+    ),
+    (
+        "reap",
+        "reap: exit 0 — 0 nothing to reap · 1 candidates listed, nothing killed · 2 usage",
+        ops.OK,
+    ),
     # `scripts/quick.py:677`: the one line the old reader understood.
     ("quick", "quick: exit 1 — red, 2 red(s), 22.3 s of 60 s", ops.RED),
     ("quick", "quick: exit 0 — green, 0 red(s), 1.0 s of 60 s", ops.OK),
@@ -98,7 +112,7 @@ STEP_LINES = [
         ops.RED,
     ),
     # `Makefile:552` SCORECARD_LEGEND: under --check, 1 is drift -- a finding with no page line of
-    # its own, so the code on the legend is the only witness, and the old reader read it as a refusal.
+    # its own, so the code on the legend is the only witness -- and it read as a refusal.
     (
         "scorecard",
         "scorecard: exit 1 — 0 every fact measured; 2 a fact this page could not measure; under "
@@ -106,7 +120,11 @@ STEP_LINES = [
         ops.RED,
     ),
     # `harness/scorecard/__init__.py:318`: a fact it could not measure.
-    ("scorecard", "scorecard: exit 2 — 5 fact(s) NOT MEASURED (0 every fact measured; 2 a fact)", ops.UNMEASURED),
+    (
+        "scorecard",
+        "scorecard: exit 2 — 5 fact(s) NOT MEASURED (0 every fact measured; 2 a fact)",
+        ops.UNMEASURED,
+    ),
     # `Makefile:534` REPORT_LEGEND, the same shape one target over.
     (
         "report",
@@ -115,9 +133,17 @@ STEP_LINES = [
         ops.RED,
     ),
     # `scripts/report.py:499`: the page's own words, which start with a count and are read by code.
-    ("report", "report: exit 2 — 3 fact(s) NOT MEASURED (0 every fact measured)", ops.UNMEASURED),
+    (
+        "report",
+        "report: exit 2 — 3 fact(s) NOT MEASURED (0 every fact measured)",
+        ops.UNMEASURED,
+    ),
     # `scripts/life.py:624`: the one step whose refusal names its state and prints no code.
-    ("life", "life: NOT MEASURED (no events at /events.jsonl: nothing has claimed, run or landed)", ops.UNMEASURED),
+    (
+        "life",
+        "life: NOT MEASURED (no events at /events.jsonl: nothing has claimed, run or landed)",
+        ops.UNMEASURED,
+    ),
     # `harness/bin/claims.py:529`, :532, :566.
     ("claims", "claims: exit 0 — register sound", ops.OK),
     ("claims", "claims: exit 1 — 2 defect(s) in 40 prediction(s), 12 outcome row(s)", ops.RED),

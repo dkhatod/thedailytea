@@ -223,12 +223,12 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
         if state is None and code is not None:
             # The words are a legend; the code on the same line is the verdict.
             state = OK if code == 0 else (UNMEASURED if code in step.unmeasured_codes else RED)
-        if state is not None and crash(ran, code):
+        if state is not None:
             # A child can crash *after* its recipe printed the legend, so the legend's code is 1
             # and would read as a finding. The traceback outranks it: nothing was measured.
-            if state != BROKEN:
-                return BROKEN, f"no verdict line — {crash(ran, code)}"
-        if state is not None:
+            died = crash(ran, code)
+            if died and state != BROKEN:
+                return BROKEN, f"no verdict line — {died}"
             return state, line
     died = crash(ran)
     if died:

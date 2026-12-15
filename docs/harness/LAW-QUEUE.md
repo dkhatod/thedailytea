@@ -242,7 +242,7 @@ and `scorecard`: exit 2 means *"could not vouch"*, not *"red"* and not *"green"*
 **Rule:** a supervisor reads **(page line, exit code)** as a pair — `red` + any exit → halt; `NOT MEASURED` → record, continue; `green` + 2 →
 the tree is dirty, fix the order. Anything that classifies by exit code alone will mistake a refusal for a failure or a pass.
 
-**Enforced by** `scripts/ops_types.py` (`step_line`, `words_state`, `status_of`) and `harness/tests/test_ops_verdicts.py`, and the rule holds for
+**Enforced by** `scripts/ops_types.py` (`step_line`, `words_state`, `status_of`) with its own verdict tests, and the rule holds for
 **every** step, not only for `quick` — the first fix knew one line shape (`quick: exit N — …`) and left the other eight on `tail(4)[:300]` plus
 the code. Measured on the real lines each producer prints, read with `code=2`: **12 of 14 read `NOT MEASURED`**, including
 `claims: exit 0 — register sound` and every `scorecard`/`report --check` drift (their pages print no verdict line of their own, so the recipe's

@@ -1,3 +1,4 @@
+# ruff: noqa: E501 - the pages below are captured bytes, not code to reflow
 """Two real `make selftest` pages, captured whole, for the ops verdict reader to classify.
 
 Not a paste of one line. The bug these guard is a bug of *position*: `selftest` prints its verdict
