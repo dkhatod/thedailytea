@@ -21,6 +21,7 @@ from pydantic import Field, model_validator
 
 from .common import CuratedModel, HexColour, Px
 from .picture_cutout import CutoutAbsent, PictureCutout
+from .picture_marks import PROMOTIONAL_MARK_LABELS, is_promotional_mark
 from .picture_shape import PictureBand, PictureShape, band_of
 
 if TYPE_CHECKING:
@@ -42,6 +43,7 @@ type PictureRefusal = Literal[
     "missing_file",
     "author_image",
     "source_chrome",
+    "promotional_mark",
     "beacon",
     "void",
     "unmeasured_past_ceiling",
@@ -119,17 +121,10 @@ BEACON_LABELS = (
     "/hit",
 )
 BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
+#: Addresses that name something other than the story's own picture. One list, two readers:
+#: `is_beacon` reads it minus the promotional marks, and `picture_marks` owns the marks.
 FURNITURE_LABELS = (
-    "avatar/",
-    "/avatar",
-    "avatars.",
-    "identicon",
-    "gravatar",
-    "favicon",
-    "s2/favicons",
-    "logo",
-    "logotype",
-    "wordmark",
+    *AVATAR_OR_LOGO_LABELS,
     "badge.svg",
     "/badges/",
     "icons/",
@@ -522,7 +517,8 @@ def is_beacon(
                 return True
         elif label in address:
             return True
-    if any(label in address for label in FURNITURE_LABELS):
+    # A mark is not a counter: `picture_marks` owns that class, and the colophon names it.
+    if any(label in address for label in FURNITURE_LABELS if label not in PROMOTIONAL_MARK_LABELS):
         return True
     return any(query in address for query in BEACON_QUERIES)
 
@@ -597,6 +593,10 @@ def measured_refusal(
     """The first measured rule that refuses this picture, in decision order."""
     if not url:
         return "no_address"
+    if is_promotional_mark(url):
+        # Before `missing_file`: an unmeasured mark was refused for what it is, not for a
+        # fetch the page never made, and that is the reason the reader is owed.
+        return "promotional_mark"
     if missing:
         return "missing_file"
     if capacity.px_w is None or capacity.px_h is None:
