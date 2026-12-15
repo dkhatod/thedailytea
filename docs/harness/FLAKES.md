@@ -44,7 +44,7 @@ exists, the cheap proxy is the same test failing on the same blobs across two ru
 
 ## `flake-lint` (planned, not built)
 
-**No static lint for the tells above exists**, and `git grep flake-lint` finds nothing but this heading. What exists is a
+**No static lint for the tells above exists**: `git grep -l flake-lint` names this page and nothing else in the tree. What exists is a
 **repeat-runner**: `make flake-test` (`scripts/flake_hunt.py`) runs a test until it fails and names the flake, and
 `make flake-quarantine` (`scripts/quarantine.py`) writes the deadline. Neither reads a test's *source*, which is what
 this section specifies:
