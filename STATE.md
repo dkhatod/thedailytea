@@ -10,18 +10,22 @@ corpus is a printed state rather than an exit code.
 **Conflict:** one, `STATE.md` — resolved `--ours` and then rewritten here (a landing lane's page
 is the tree it was rendered on, §69); the branch's live open question is kept verbatim below.
 
-**Next command:** `cd /tmp/wt-ldevx && make law-check` (it refuses a dirty tree, so it runs
-before `make lane-start` writes this lane's log — §58 ordering, not the brief's literal "first").
+**Next command:** `cd /tmp/wt-ldevx && make verify-fast` is **not** a lane's gate — the next command is
+`git push origin land/final5`, then the proofs re-run in `/tmp/wt-ldevx-clean` (a plain
+`git worktree add --detach`, **no** `harness-local/`) to show the enforced set is the same there.
 
 **Open question:** `harness-local/agent-workflow/LAW-QUEUE.md` is **gitignored** (`.gitignore:12`),
-so the five status headers that take `make law-check` from 11 reds to 0, and §42's
-`LANDED @ 9304307f9` flip, exist only in working-tree copies — `git clone` brings none of them.
-Two options, costed in this lane's report: track it in `docs/harness/` and delete the untracked
-copy (one home, but the law page then needs a lane to change), or gitignore-proof it by generating
-the status block from `git log` (no second home, but a rule's status becomes derived and the
-`UNMERGED @ branch` state must be computed). **Recommendation: generate.** Owner decision.
+so §42's `LANDED @ 9304307f9` flip and the status headers on §59–§74 exist only in working-tree
+copies — `git clone` brings none of them, and `make law-check` on a fresh checkout is **9 reds /
+exit 2** where this worktree is **0 reds / exit 0**. Two options, costed in `evidence/worklogs/lanes/land-devx.md` §5:
+(A) track it at `docs/harness/LAW-QUEUE.md` and delete the untracked copy; (B) gitignore-proof it by
+generating the status block. **Recommendation: (A)** — a law page is the one file whose *history* is
+the artefact, and only a tracked file has history. Owner decision.
 
-**Last thing that worked:** `git coworktree add /tmp/wt-ldevx -b land/final5 e9517d8a1` — rc 0.
+**Last thing that worked:** `make selftest` → exit 0, `7 instruments · 7 answer · 7 refuse · 35
+registered` and **0 `UNREGISTERED`**, after two `[[registered]]` rows (`harness/devx/worklog_lint.py`,
+`scripts/quick.py`). `make quick` → **22.3 s of 60 s, 4 reds** (base: 22.7 s, 5 reds). `make explain`
+→ `78 make targets · 0 unclassified`.
 
 ---
 
