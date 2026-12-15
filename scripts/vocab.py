@@ -15,10 +15,10 @@ So this reads both sides and compares them:
 
 Two classes, because a page and a prompt are not the same artefact:
 
-* **enforced** -- `docs/harness/*.md`, `AGENTS.md`, `docs/README.md`, `briefs/HEAD.md`. These are
+* **enforced** -- `docs/harness/*.md`, `AGENTS.md`, `docs/README.md`. These are
   read *now*, so a dead target is a red, and it names the nearest real target so the fix is one
   word rather than a search.
-* **report-only** -- every other brief and page: history. The count is printed (`§74`: the enforced
+* **report-only** -- every other brief and page (including the untracked lane briefs): history. The count is printed (`§74`: the enforced
   set is the decision) and never blocks, because a brief for a finished lane must not be rewritten.
 
 Exit: 0 every enforced claim resolves, 1 at least one does not, 2 could not read a side.
@@ -51,7 +51,7 @@ _PLANNED = re.compile(
 )
 
 #: Read at every pre-flight, so a dead verb here is a red.
-_ENFORCED = ("docs/harness", "briefs/HEAD.md")
+_ENFORCED = ("docs/harness",)
 #: Enforced files outside those directories.
 _ENFORCED_FILES = ("AGENTS.md", "docs/README.md")
 #: Printed, never blocking: prompts for finished lanes, decisions of their day, the record of a day.

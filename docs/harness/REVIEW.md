@@ -38,7 +38,7 @@ checks running in no workflow, an `AGENTS.md` claim that was false in three copi
 | gate | rule |
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
-**before a land** | not required — but `make value` shows which lands have one, and a `NO METRIC` + `NO REVIEW` land is the first deletion candidate |
+**before a land** | not required — but the land's own evidence says whether it names a metric, and a `NO METRIC` + `NO REVIEW` land is the first deletion candidate |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |
 

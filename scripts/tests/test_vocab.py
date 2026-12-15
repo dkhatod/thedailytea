@@ -71,10 +71,25 @@ def test_a_stale_brief_is_counted_and_never_blocks(tmp_path: Path, capsys) -> No
     assert "0 red(s)" in out and "2 report-only" in out, out
 
 
-def test_briefs_HEAD_is_enforced_because_every_lane_reads_it(tmp_path: Path) -> None:
-    """HEAD.md is the one brief that is read now, so it belongs to the enforced set."""
-    root = _root(tmp_path, **{"briefs__HEAD.md": "`make board`\n"})
+def test_the_tracked_standard_is_enforced_and_an_untracked_brief_is_not(
+    tmp_path: Path, capsys
+) -> None:
+    """What a lane reads now is `docs/harness/`; the lane briefs are untracked history.
+
+    The split is `AGENTS.md`'s own: the standard is tracked and routed, its old harness-local
+    paths are pointers. A gate that enforced an untracked copy could be satisfied by editing a
+    file no clone has.
+    """
+    root = _root(
+        tmp_path,
+        **{
+            "docs__harness__HEAD.md": "`make board`\n",
+            "briefs__lane-xyz.md": "`make board`\n",
+        },
+    )
     assert vocab.main(["--root", str(root)]) == 1
+    out = capsys.readouterr().out
+    assert "docs/harness/HEAD.md" in out and "lane-xyz" not in out, out
 
 
 def test_a_phony_only_target_exists_and_an_assignment_does_not(tmp_path: Path, capsys) -> None:
