@@ -8,11 +8,22 @@ of alphabetically. A sample the lake says the clock cannot finish is **NOT MEASU
 and it is not run at all: `harness/core/proc.py:80` returns a killed child with every stream
 discarded, so a kill can only ever prove nothing.
 
-**Measured here (`make quick`, 3 runs each):** before `21.0 / 21.7 / 22.1 s`, `affected 15.0 s of
-15 s over-promise RED`, `4 red(s)`, exit 1; after `7.1 / 7.2 / 7.3 s`, `affected 1.4 s NOT
-MEASURED  partial 0/40 (time)  ordered: recent-red`, `3 red(s)`, exit 2. The three remaining reds
-(`raw-runner` on `scripts/claim_kit.py`+`scripts/evidence.py`, pyrefly on a backend contract, and
-`12 file(s) over the hard ceiling`) are on the base and are not this lane's.
+**Measured here (`make quick`, one command per number):** the baseline page this lane pasted ends
+`23.7 s of 60 s`, `4 red(s)`, `exit 1`; `make quick` after the change reads **7.6 s** (three runs within
+7.6–7.9 s), `affected 1.4 s NOT MEASURED  partial 0/40 (time)  ordered: recent-red`,
+`3 red(s)`, and exited **2** — which is not a green and not a red: `ops_types.status_of` reads 2 as
+NOT MEASURED, so those 3 reds never reached the nightly page. `lane/quick-fixes` fixed that (exit 1
+whenever any stage is red; 2 only when nothing is red and a stage declined) and re-measured at
+`21d9bc448` on the same box: `make quick` → **9.4 / 9.4 / 9.3 s**, `2 red(s)`, `exit 1`. **Correction
+to the earlier draft of this block:** it said `21.7 → 7.3 s` and `exit 1 → exit 2`; both numbers were
+wrong against the pages they cited. The two remaining reds (`raw-runner` on
+`scripts/claim_kit.py`+`scripts/evidence.py`, and pyrefly on a backend contract) are on the base.
+
+**On the red count (4 → 3 → 2):** the third red in the reviewer's page was `sizes`' `12 file(s) over
+the hard ceiling`, and `check_sizes --changed <base>` charges that debt to **any** unclaimed
+worktree (`branch: 191 changed · 1 over budget · 12 over ceiling ... named debt, not yours`). In a
+claimed worktree it splits the change set and the sizes stage is green — measured both ways here.
+That is a claim-attribution fact, not a tree defect.
 
 **Next command:** `make quick` in a tree whose lake has a coverage edge — this checkout's lake has
 **5** `test_coverage` rows, so every sample falls back to whole test files and the head costs

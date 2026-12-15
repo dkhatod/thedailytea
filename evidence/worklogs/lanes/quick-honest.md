@@ -31,8 +31,16 @@ quick: exit 1 — red, 4 red(s), 23.7 s of 60 s
 
 Three facts and none of them on the row: the cap, the alphabetical order, and that the stage had
 proved **nothing** — its child was killed and `harness/core/proc.py:80-81` returns
-`Ran(TIMEOUT, empty, empty)`, every stream discarded. `make quick` cost 21-22 s and counted 4 reds
-for a tree that had 3 defects.
+`Ran(TIMEOUT, empty, empty)`, every stream discarded.
+
+**The numbers, corrected 15 Dec from `21.7 s → 7.3 s`.** The page pasted above is the baseline
+receipt and it ends `23.7 s of 60 s`, with **4 reds** and `exit 1`; the after page is **7.6 s**
+(`make quick`, three runs within 7.6–7.9 s), **3 reds**, and the exit the same lane shipped was
+`2` — not `1` — which is the defect `lane/quick-fixes` fixed (a red must not travel as 2: 1 reds,
+2 nothing-red-and-declined). Neither number was measured by this lane's three-run method: 23.7 is the
+pasted page's own line and 7.6 is `make quick` after the change. Re-measured on `lane/quick-fixes`
+at `21d9bc448` on this box: 8.6–11.6 s and 3 reds on two runs, and **59.4 s, 4 reds, exit 2** on the
+third — the same page shape, and the exit-code defect caught live.
 
 ## 2. The recon that paid, and the recon that did not
 
