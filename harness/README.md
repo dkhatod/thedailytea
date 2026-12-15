@@ -15,6 +15,11 @@ uv run harness/bin/harness.py scrub                         # tracked identifier
 uv run harness/bin/harness.py corpus list                   # regression scenarios
 ```
 
+`scrub` is green when no tracked file holds a home path, a machine hostname, a token, or
+an address at a domain RFC 2606/6761 reserves for tests and docs (`.test`, `.example`,
+`.invalid`, `example.com/.net/.org`): nothing under such a name can resolve, so it is not
+an identifier — the exemption is the domain, never a word on the line.
+
 
 ## The brief standard (every lane, every time)
 
