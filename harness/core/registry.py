@@ -54,6 +54,20 @@ SCRIPT_CALL = re.compile(r"scripts/([A-Za-z0-9_/]+)\.py")
 TARGET_LINE = re.compile(r"^([A-Za-z0-9_.-]+):", re.MULTILINE)
 
 
+def _is_test(path: str) -> bool:
+    """A path under a `tests/` directory is a test, whatever the recipe that names it runs.
+
+    A recipe legitimately runs tests through pytest (`verify-static` runs
+    `uv run pytest scripts/tests/test_tool_inventory.py -q`), and the registry's question is which
+    **executable** scripts exist and owe a manifest row. pytest owns its own argument, so its file
+    is a step, not an instrument. The rule is the directory and never the word "test":
+    `scripts/tests_cmd.py` is a command the Makefile runs with `python`, and stays registered. This
+    is the rule `discover_entry_points` already applies to `harness/tests/`, asked of a path whose
+    depth is not fixed.
+    """
+    return "tests" in Path(path).parts
+
+
 def _read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="ignore")
@@ -71,10 +85,12 @@ def makefile_targets(root: Path = ROOT) -> frozenset[str]:
 
 
 def script_commands(root: Path = ROOT) -> tuple[str, ...]:
-    """Every `scripts/x.py` a real recipe line runs **and** that is on this tree."""
+    """Every `scripts/x.py` a real recipe line runs **as a command**, and that is on this tree."""
     recipes = [line for line in _read(root / "Makefile").splitlines() if RECIPE_LINE.match(line)]
     named = {f"scripts/{name}.py" for name in SCRIPT_CALL.findall("\n".join(recipes))}
-    return tuple(sorted(path for path in named if (root / path).is_file()))
+    return tuple(
+        sorted(path for path in named if not _is_test(path) and (root / path).is_file())
+    )
 
 
 def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:
@@ -99,6 +115,8 @@ def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:
             continue
         for name in SCRIPT_CALL.findall(line):
             path = f"scripts/{name}.py"
+            if _is_test(path):
+                continue
             if not (root / path).is_file():
                 found.append(f"{target}:{number} {path}")
     return tuple(found)
