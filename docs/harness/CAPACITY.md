@@ -1,5 +1,7 @@
 # Capacity: a queue for heavy runs, and rungs the owner sets
 
+**TL;DR:** the scarce resource is CPU, the rungs are the owner's, and the target is **waves not a ratio** — `wall <= ceil(sum(weight) / budget) x 1.15`, because a budget of 3 makes two waves out of six weight-2 runs by arithmetic. The queue is advisory-but-honest: it says what it waits for, and any lane can bypass it and say so.
+
 **The measured problem.** Tonight eight to nine lanes ran at once: peaks of **2 359 MB** and **1 231 MB** for single
 suites, a **10 047 MB** whole-suite run under `-n 4`, load averages of **31–33** on 18 cores, and three runs killed at
 500/900 s caps. Lanes waited 100–400 s on a shared suite; one job lost 45 minutes to a registry collision. Receipts now
@@ -90,23 +92,21 @@ number stays as documentation. **A queue nobody waits in is a comment with a sem
 
 ## The target is waves, not a ratio (owner's ruling, 15 Dec, merged from `LAW-QUEUE.md` §45)
 
-`capacity-acceptance` measured on the real machine: **owner latency delta +2.8 ms** with 1–8 core-units wanted (the governor
-works), admission and bypass pass, the profile appears in both records — and **throughput 2.11×** against the brief's **1.4×**
-limit. The cause is arithmetic, not a defect: `cpu_budget = 3`, six runs of weight 2 → `ceil(6/3) = 2` waves, so **2× is the
-floor for that budget**. `laptop-solo` measured 1.21–1.41×, which isolates the queue's own overhead at **+0.2–0.4×**.
+`capacity-acceptance` measured on the real machine: **owner latency +2.8 ms** with 1–8 core-units wanted (the governor
+works), admission and bypass pass, the profile appears in both records — and **throughput 2.11×** against the brief's
+**1.4×** limit. The cause is arithmetic, not a defect: `cpu_budget = 3`, six runs of weight 2 → `ceil(6/3) = 2` waves, so
+**2× is the floor for that budget**. `laptop-solo` measured 1.21–1.41×, isolating the queue's own overhead at
+**+0.2–0.4×**.
 
-**Ruling:** keep `laptop-shared` at **3 cores** — protection is the point, and the owner's latency is the number that matters —
-and replace the meaningless ratio with the physically correct target:
+**Ruling:** keep `laptop-shared` at **3 cores** — protection is the point, and the owner's latency is the number that
+matters — and replace the ratio with the physically correct target, printed on the waiting line as
+`wave 1 of 2 (budget 3 · 6 runs of weight 2)`:
 
     wall <= ceil(sum(weight) / budget) x 1.15
 
-printed on the waiting line as `wave 1 of 2 (budget 3 · 6 runs of weight 2)`. Add **`laptop-shared-plus`** at **5 cores** for
-"reading but not editing", selected by `TDT_PROFILE`. **Recorded Provisionally in `docs/decisions.md`; the reversal trigger is
-the owner feeling the latency, not a ratio.**
-
-**Why a ratio was the wrong target:** a ratio measures the machine against itself with and without the queue, and a budget of 3
-makes two waves out of six weight-2 runs by arithmetic — so the number was guaranteed at 2× by the rung the owner chose to
-protect their own latency. A target that a correct design cannot miss, and cannot hit by being wrong, is not a target.
+Add **`laptop-shared-plus`** at **5 cores** for "reading but not editing", selected by `TDT_PROFILE`. **Provisional in
+`docs/decisions.md`; the reversal trigger is the owner feeling the latency, not a ratio** — a target a correct design
+cannot miss, and cannot hit by being wrong, is not a target.
 
 ## What it does not solve, and must say
 
