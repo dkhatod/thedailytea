@@ -109,7 +109,7 @@ CITATION = re.compile(r"`([^`]+)`|\(([^()]+)\)")
 REVIEW_ROW_REF = re.compile(r"^(?P<path>[^\s()#`]+\.jsonl)#(?P<id>[^\s()]+)$")
 REVIEW_SECTION_REF = re.compile(r"^(?P<path>[^\s()#`]+\.md)\s*§\s*(?P<number>\d+)$")
 GATE_REF = re.compile(r"^make\s+(?P<target>[\w][\w.-]*)$")
-COMMAND_SCRIPT = re.compile(r"^(?P<name>[\w][\w-]*)(?:\s|$)")
+COMMAND_SCRIPT = re.compile(r"^(?P<name>[\w][\w/.-]*\.py|[\w][\w-]*)(?:\s|$)")
 SECTION_HEADING = re.compile(r"^#{1,6}\s*(?P<number>\d+)\.\s")
 
 #: The makefile a gate reference is checked against: a `found_by` may cite the command that
@@ -422,7 +422,13 @@ def _resolves(reference: str, root: Path) -> bool:
         target = rf"^{re.escape(found['target'])}:"
         return re.search(target, _text_at(root / MAKEFILE.name), re.MULTILINE) is not None
     if found := COMMAND_SCRIPT.match(said):
-        return (root / "scripts" / f"{found['name']}.py").is_file()
+        # A nested path is a citation too: `scripts/tests/test_static_argv_parity.py` names a
+        # real file that reports what the row claims, and refusing it would be a false positive
+        # (the same reason a backticked gate is accepted wherever it is written).
+        name = found["name"]
+        if "/" in name:
+            return (root / name).is_file()
+        return (root / "scripts" / f"{name}.py").is_file()
     return False
 
 

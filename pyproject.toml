@@ -298,16 +298,11 @@ project-includes = ["backend", "harness/bin", "scripts/edition_reel", "scripts/r
 # so both directories have to be on the search path or sibling imports are unresolved.
 search-path = ["harness/bin", "scripts/edition_reel"]
 # The modules pyrefly 1.3.2 cannot resolve on this tree, by name — it matches whole names, never a
-# prefix, so each full path is listed. Two measured causes, and neither is a defect in the code:
-#
-#   * `search-path` is not additive. Setting it replaces pyrefly's inferred import root, and with
-#     `harness/bin` on it pyrefly resolves the *package* `harness` to that entry: probed with a
-#     one-line file, `import harness` is clean while `from harness import core` answers "could not
-#     import `core` from `harness`". Measured: drop `harness/bin` and every `harness.*` error here
-#     goes (17 -> 0) while 146 bare-name errors arrive from `harness/bin`'s own sibling imports —
-#     so the entry has to stay and the package has to be named here instead.
-#   * the bare names (`ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log`,
-#     `worklog_lint`) are imported after a runtime `sys.path.insert`, which no static checker sees.
+# prefix, so each full path is listed. Two measured mechanisms, and neither is a defect in the
+# code; each mechanism is one numbered heading below, carrying its own reason, and every name sits
+# under the mechanism that explains it. `scripts/tests/test_static_argv_parity.py` freezes this
+# list to those headings, because a listed module is `Any` for every consumer: one added line here
+# makes a typo'd symbol imported from it report `0 errors`, silently, for the whole tree.
 #
 # A line comment (`# pyrefly: ignore[missing-import]`) is what this tree used before, and it costs
 # more: the symbol stays unresolved, so the ignore fixes the import error and then the *attribute*
@@ -315,6 +310,13 @@ search-path = ["harness/bin", "scripts/edition_reel"]
 # evidence` named one module). Here the module is `Any` once, and a name not on this list is still
 # a hard error.
 ignore-missing-imports = [
+  # 1. `search-path` is not additive: setting it replaces pyrefly's inferred import root, and with
+  #    `harness/bin` on it pyrefly resolves the *package* `harness` to that entry, so `from harness
+  #    import core` answers "could not import `core` from `harness`" (probed with a one-line file:
+  #    plain `import harness` there is clean). Measured: drop `harness/bin` and every `harness.*`
+  #    error below goes (17 -> 0) while 146 bare-name errors arrive from `harness/bin`'s own
+  #    sibling imports — so the entry has to stay and the package has to be named here instead.
+  #    Ten names.
   "harness.core",
   "harness.core.capacity",
   "harness.core.capacity_profile",
@@ -325,6 +327,10 @@ ignore-missing-imports = [
   "harness.session.receipts_rows",
   "harness.tests",
   "harness.tests.test_ops",
+  # 2. Imported after a runtime `sys.path.insert`, which no static checker sees: the harness entry
+  #    points add `scripts/` and `harness/bin` to the path before importing, so `ops`, `life`,
+  #    `impact_fixture`, `lanes_claims`, `worklog_log` and `worklog_lint` have no static module to
+  #    resolve against. Six names.
   "impact_fixture",
   "lanes_claims",
   "life",
