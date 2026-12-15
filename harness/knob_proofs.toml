@@ -69,15 +69,15 @@ unproved = "no knob yet: every cheap input I tried either changes a page a lane 
 [[instrument]]
 name = "impact-fan-in"
 entry = "scripts/impact.py"
-command = "uv run python scripts/impact.py --json"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
 number = "fan-in per changed file"
-proves = "a file with one importer reports 1, and with the import removed reports 0"
-unproved = "no knob yet: the number needs two commits and a git pair, so the proof is a temp repository with a known importer — cost not measured, and `scripts/impact.py` is owned by the impact lane this brief excludes"
+proves = "a file with two importers reports 2, one importer reports 1, and neither is inferred from the edit"
+proof = "an_importer_moves_the_fan_in"
 
 [[instrument]]
 name = "impact-selected-tests"
 entry = "scripts/impact.py"
-command = "uv run python scripts/impact.py --json"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
 number = "tests the selector keeps for a change"
-proves = "a second test that reaches the change is one more selected test, and a file nothing reaches selects none"
-unproved = "same repository fixture as `impact-fan-in`, and this is the number that shipped wrong tonight (attributable 0 of 15): the first proof to write, and it needs the temp git pair"
+proves = "one test that reaches the change is `tests 1 reached`, and deleting it is 0"
+proof = "a_test_moves_the_selected_count"
