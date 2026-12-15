@@ -46,7 +46,8 @@ def table(sheet: Sheet, elapsed: float = 0.0) -> str:
         "",
     ]
     body = [
-        (row.lane, *_answered(row), *(NM for _ in RECORDER_CELLS), _rework(row)) for row in sheet.rows
+        (row.lane, *_answered(row), *(NM for _ in RECORDER_CELLS), _rework(row))
+        for row in sheet.rows
     ]
     widths = [max(len(cell) for cell in column) for column in zip(header, *body, strict=True)]
     for cells in (header, *body):

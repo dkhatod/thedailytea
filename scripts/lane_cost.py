@@ -47,12 +47,18 @@ from harness.cost import render  # noqa: E402  # pyrefly: ignore[missing-import]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="lane-cost",
-        description="One row per lane branch: the numbers git keeps, and nm for the ones it cannot.",
+        description="One row per lane branch: the numbers git keeps, and nm for the rest.",
     )
-    parser.add_argument("--repo", type=Path, default=ROOT, help="checkout to read (default: this one)")
-    parser.add_argument("--base", help="integration base (default: origin/HEAD, origin/main, main…)")
+    parser.add_argument(
+        "--repo", type=Path, default=ROOT, help="checkout to read (default: this one)"
+    )
+    parser.add_argument(
+        "--base", help="integration base (default: origin/HEAD, origin/main, main…)"
+    )
     parser.add_argument("--lane", help="one branch, answered whatever the window says")
-    parser.add_argument("--since", help="ISO date; the lane set is every lane/* ref with a newer tip")
+    parser.add_argument(
+        "--since", help="ISO date; the lane set is every lane/* ref with a newer tip"
+    )
     parser.add_argument("--json", action="store_true", help="the same sheet, for a machine")
     args = parser.parse_args(argv)
 

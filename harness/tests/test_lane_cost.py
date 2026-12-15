@@ -124,7 +124,16 @@ def test_a_merged_branch_is_landed_and_says_so(tmp_path: Path) -> None:
     """`landed` is "every commit is an ancestor of the base", measured, not "the ref exists"."""
     repo = _fixture(tmp_path / "throwaway")
     _git(repo, "checkout", "-q", "main", at="2026-01-01T02:00:00 +0000")
-    _git(repo, "merge", "-q", "--no-ff", "-m", "merge lane/x", "lane/x", at="2026-01-01T02:00:00 +0000")
+    _git(
+        repo,
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "merge lane/x",
+        "lane/x",
+        at="2026-01-01T02:00:00 +0000",
+    )
     done = _cli(repo, "--base", "main", "--json", "--lane", "lane/x")
     assert done.returncode == 0, done.stderr
     (row,) = json.loads(done.stdout)["rows"]
@@ -150,7 +159,9 @@ def test_a_commit_that_re_deletes_a_re_added_path_is_a_revert() -> None:
     at = datetime(2026, 1, 1, tzinfo=UTC)
     commits = (  # newest first, as `git log` hands them over
         Commit("c3", at, "tidy", (Change("gone.txt", 0, 3, removed=True),)),
-        Commit("c2", at, "readd", (Change("gone.txt", 3, 0, created=True), Change("kept.txt", 1, 0))),
+        Commit(
+            "c2", at, "readd", (Change("gone.txt", 3, 0, created=True), Change("kept.txt", 1, 0))
+        ),
         Commit("c1", at, "drop", (Change("gone.txt", 0, 3, removed=True),)),
     )
     assert cells(commits).reverts == 1
