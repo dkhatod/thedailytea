@@ -33,15 +33,16 @@ row it deleted without asserting it again.
 > `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true then, not audited against today.
 
 
-**Why a queue, where it lives, and how a rule arrives (15 Dec, owner decision (A)).** The queue was `harness-local/agent-workflow/LAW-QUEUE.md` —
-**gitignored** (`.gitignore:12`), so three copies inside 40 minutes held **different** content (30 status headers / 39 074 B; 36 / 33 934 B; a fresh
-clone: **absent**) and `make law-check` went **9 reds, exit 2 → 0 reds, exit 0** depending on which copy it read. **A history gate over an untracked
+**Why a queue, where it lives, and how a rule arrives (15 Dec, owner decision (A)).** The queue lived inside the gitignored
+`harness-local/agent-workflow/` tree as `LAW-QUEUE.md` — **`.gitignore:12`** — and it was not one page: this lane found **35 copies across
+the 64 worktrees of this clone, in 13 distinct versions**, from **16 831 B / 23 numbered rules** to **39 834 B / 43**, and a fresh clone had
+**none**, so `make law-check` went **9 reds, exit 2 → 0 reds, exit 0** depending on which copy it read. **A history gate over an untracked
 file is a gate over `rm`.** It is now tracked here, `law_check.py` resolves the path through `scripts/harness_docs.py` (`CANONICAL`, no literal), and
 `harness-docs` names this page a second home if a copy reappears in `harness-local/`. **So a rule now arrives by a lane**, because the page has
-history: the manager cannot append to a tracked page without one, and the commit is what makes a rule auditable (§74). Deleting the old copy is part
-of the move and **no commit can carry that deletion** — `harness-docs` reds on the tree that still has it.
+history: the manager cannot append to a tracked page without one, and the commit is what makes a rule auditable (§74). Deleting the old copies is part
+of the move and **no commit can carry that deletion** — `harness-docs` reds on the tree that still has one.
 
-**Why a queue:** `one-home` deleted the untracked `briefs/STANDARD-CHANGELOG.md`, so the changelog now exists only on branches
+**Why a queue:** `one-home` deleted the untracked `STANDARD-CHANGELOG.md` in `briefs/`, so the changelog now exists only on branches
 (it is **tracked** at `docs/harness/STANDARD-CHANGELOG.md` at this head, so the premise below expired; `git show land/final:…` is what the
 queue believed on 14 Dec). The manager cannot append to a tracked file without a lane, so new rules
 land here and the next law-touching lane prepends them. **A rule that is not in the queue is a rule that will be re-derived.**
@@ -377,6 +378,7 @@ lead time **excluded 36** | **excluded 49** (no claim 34 · no green 15) |
 assumes the command never ran. **Refusals go to stdout AND stderr, with a non-zero exit** (§48's sibling).
 
 ## 68 · The trial's own instrument decayed — the `## LOG` block reached **0 of 10** logs
+**LANDED @ 0e903a5c1**
 `trial-score` scored the treatment arm honestly and the strict rung was **empty**: `grep -c '## LOG' evidence/worklogs/lanes/*.md` → **0 in all ten**,
 and `grep -n 'next  make'` → **0 hits**. Two causes, both ours:
 1. **Recent briefs stopped asking for `## LOG`** once the post-reload template changed; the work log's own shape (WORKLOG.md) still lists it.
@@ -388,19 +390,22 @@ observed, never remembered; (b) a work log without `## LOG` is **red** (worklog-
 LOG only — `prose` is a separate, labelled column, never merged.
 
 ## 69 · A generated page is merge-hostile — re-derive it at your head, never take the branch's copy
-`land-final` measured it: `lane/reds-close` *fixes* staleness by re-rendering `harness/report/report.{md,html}` and `docs/concepts.md` — and on a
+**PROSE**
+`land-final` measured it: `lane/reds-close` *fixes* staleness by re-rendering the generated page (`~~harness/report/report.md~~` — rendered, never tracked) and `docs/concepts.md` — and on a
 newer base those renders are stale **by construction**. Taking them as content turned `reds`' own `STILL RED` line from **1 → 2** on the merged
 head while the branch reported `1 → 0`. The page's truth is the tree it was rendered on, so **the landing lane runs the generator** (`make report`,
 `concepts.py --write`) and keeps only the *data* the branch brought (ledger rows, code, docs). Two independent instruments then agree: `make lanes`
 printed `2525 concept(s) indexed` and the regenerated page said `1160 shared concepts from 2525`.
 
 ## 70 · A cap hides a missing executable — the receipt must contain the command's own rc
+**PROSE**
 Second sighting of the cap class (after §66's `exec @ARGV`): `perl -e 'alarm shift; exec @ARGV' 20 <absent-binary>` exits **0 with no output**, so
 a missing tool looks like a clean run; and `ruff check .` under a stripped PATH returned **rc 0 with a 0-byte log** while `ruff` was absent.
 **Rule: `command -v <tool>` first, echo the child's own rc inside the cap, and `wc -c` the log.** A receipt that cannot show its rc is not a receipt.
 
 ## 71 · Harness tooling in a gitignored directory is unreviewable **and** unmeasured — give it a tracked home
-`log-instrument` surfaced it: `git ls-files harness-local/agent-workflow/tools/` → **0**, so its lint and **33 tests cannot be committed** — the
+**LANDED @ 0e903a5c1**
+`log-instrument` surfaced it: `git ls-files ~~harness-local/agent-workflow/tools/~~` → **0**, so its lint and **33 tests cannot be committed** — the
 red is live for every lane and **nobody can review it**, and `check_sizes` never measured it (`worklog_lint.py` was **718 lines** against a 700
 ceiling, caught by hand). The same is true of the lane-start writer and the §10 baseline.
 
@@ -409,10 +414,12 @@ ceiling, caught by hand). The same is true of the lane-start writer and the §10
 tier means it is never imported by a product gate.
 
 ## 72 · The trial's own grep is foolable — use the lint, not `grep -c '## LOG'`
+**LANDED @ 0e903a5c1**
 A work log that *discusses* the `## LOG` block scores **4** under `grep -c '## LOG'`, because prose lines count. **The rung reads the lint**
 (`worklog_lint.py`, which requires the heading alone on its line and a fenced block beneath), never a grep over prose.
 
 ## 73 · Every lane worktree carries **32 GB** of `harness-local/` — the include is too wide
+**PROSE**
 `claim-arm-fix` measured it: `git coworktree add` into a **2-file lane** copied **32 GB** of `harness-local/`. APFS makes the disk cheap, but the
 copy is not free: it is metadata, mtime, and — worse — **a private snapshot** that every lane then reads and edits, which is exactly the
 invisibility class (§33/§71) we keep paying for.
@@ -425,6 +432,7 @@ and a worktree that needs the lake points `VISIBILITY_HOME` at the clone's runs 
 class `law-check` exists to catch. It was caught by the lane that needed it, which is the gate working one step late.
 
 ## 74 · The enforced set is the decision — a rule over a gitignored corpus has no reproducible number
+**PROSE**
 `devx-home` measured the class: `worklog_lint.main()` found its trees by **depth arithmetic valid only at
 `<agent-workflow>/tools/`** and enforced the **gitignored** corpus, so the same commit said `enforced: 20 log(s), 19 red` in a worktree and
 *"measured nothing"*, exit 2, in a clean checkout. **Reproducibility was an enforced-set problem, not packaging.**
@@ -435,6 +443,7 @@ home moves from `harness-local/` to a tracked path, the **old copy is a second h
 `harness-local/` is gitignored, **no commit can carry that deletion** (the manager did it by hand tonight).
 
 ## 75 · Refusals are enumerative — the next malformation re-opens the class
+**PROSE**
 `rev2-reds` confirmed the three fixes hold (revert tests: 5 and 2 failures) **and found eight one shape past them**:
 `facts --check` **tracebacks on a non-UTF-8 ledger with exit 1** — the code that means *"a fact is stale"*; `life.read_claims` with an absent `git`
 falls back to `holder = Path()` and **globs the CWD**, ingesting `openapi.json` as three claims — a **silent lie**; `ops --check` refuses the page
@@ -445,18 +454,23 @@ but **not the plan's step writers** (witness 12 B); `make capacity-report` exits
 set includes **bytes that cannot be decoded** and **a tool that cannot run**, not only JSON shapes.
 
 ## 76 · `PATH=/nonexistent` is the sharpest probe we have, and nothing in the tree exercises it
+**PROSE**
 One probe, four calls: **one correct refusal and three silent lies** (a CWD glob, a false annotation, an exit-0 on a bad rung). **Make it an
-instrument**: `make probe-absent PATH=/nonexistent` runs the readers that claim to refuse and reds any that answers without naming the absence.
+instrument**: one target, `probe-absent`, taking `PATH=/nonexistent`, that runs the readers claiming to refuse and reds any that answers
+without naming the absence. **It does not exist at HEAD** — that absence is what this rule is about, and `make law-check` cannot check a target that
+nobody built.
 
 ## 77 · `PROSE` is a self-certification — make it require a check id
+**PROSE**
 `rev2-law` measured the coverage: **6 of 37 rules are backed by a test or a gate (16 %)**; 14 true · 7 stale · 3 unmerged · **9 `PROSE`** · 4 terminal.
 Worse, a lane satisfies `law-check` by writing the **word**: 9 of 37 rules and 8 changelog entries pass by self-declaration, and `9 dated` entries
 excuse themselves with a date that **audits nothing** (the live changelog still says `explain_targets.py` is 535/537; `git show HEAD:… | wc -l` → **336**).
 
-**Rule:** `PROSE` and `dated` must carry `check: <make target | test id>`; the gate reds when that id is absent from the tree. A rule nobody can
+**Rule:** `PROSE` and `dated` must carry `check: <id>` — a make target or a test id; the gate reds when that id is absent from the tree. A rule nobody can
 run is a sentence, and a sentence should not be able to certify itself.
 
 ## 78 · Two instruments read cleaner than the tree because they count decisions, not distance
+**PROSE**
 - `reds` prints **13 open · 25 accepted · 11 fixed** — *rows*, not the distance behind them.
 - `facts --check` says **3 of 42 broken** — true, and **understated**: the same drift is **+8 Makefile targets, +89 test functions, +3 283 B**, one-directional, because the tree grew and no count was re-run.
 
@@ -464,6 +478,7 @@ run is a sentence, and a sentence should not be able to certify itself.
 it checks. A row count is a decision count; it is not a health measure.
 
 ## 79 · `UNMERGED` is one-directional — it forgives absence and never reds an under-claim
+**PROSE**
 §60 still reads `UNMERGED @ land/protect` while the clamp is at `conftest.py:152`, `capacity_profile.py`, `scripts/reap.py` and 8 tests are **on the
 head** — an **under-claim**, which `law-check` passes because the escape only removes a red. And §48 reads `LANDED` while
 `reviews.read(null)` still raises `AttributeError` — **a LANDED sha on a defect-report rule makes a live defect read as fixed.**
@@ -473,6 +488,7 @@ head** — an **under-claim**, which `law-check` passes because the escape only 
 **2** for a failing recipe, so rc-only classification reads “dirty tree” when the page said 12 defects (§57, third sighting).
 
 ## 80 · A "fixed" line names the artefact that enforces it — or says PROSE
+**PROSE**
 `rev2-process` audited the handoff's own nine fixes: **1 mechanical · 3 partial · 5 prose**, and **`MANAGER.md:296` teaches the broken cap form**
 (`'alarm 30; exec @ARGV' 30 git …` — perl execs a program named `30`). The handoff claimed nine fixes; the tree has one.
 

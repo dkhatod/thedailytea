@@ -78,11 +78,11 @@ from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 from harness_docs import CANONICAL  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 #: The law page, resolved through the same `docs/harness` root `scripts/harness_docs.py` owns.
-#: It is **tracked** since 15 Dec (owner decision (A)): the old home was
-#: `harness-local/agent-workflow/LAW-QUEUE.md`, which `.gitignore:12` excludes, so three copies in
-#: 40 minutes held different content and this gate went `9 reds, exit 2` to `0 reds, exit 0`
-#: depending on which copy it read - a history gate over a file `rm` can remove. One literal for
-#: the root, in one module, so moving the standard again is one edit and not a sweep for strings.
+#: It is **tracked** since 15 Dec (owner decision (A)): the old home was `LAW-QUEUE.md` inside the
+#: gitignored `harness-local/agent-workflow/` tree, and this lane found **35 copies of it in 13
+#: distinct versions** across the description's 64 worktrees, so this gate went `9 reds, exit 2` to
+#: `0 reds, exit 0` depending on which copy it read - a history gate over a file `rm` can remove.
+#: One literal for the root, in one module, so moving the standard again is one edit, not a sweep.
 LAW_PAGE = str(CANONICAL / "LAW-QUEUE.md")
 CHANGELOG_PAGE = str(CANONICAL / "STANDARD-CHANGELOG.md")
 ARCHIVE_GLOB = str(CANONICAL / "STANDARD-CHANGELOG-*.md")

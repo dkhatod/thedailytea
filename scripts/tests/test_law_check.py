@@ -29,6 +29,7 @@ one that can catch a lane that edits the law and leaves it red.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -73,11 +74,13 @@ MAKEFILE = "Makefile"
 
 
 def make_repo(tmp_path: Path, law: str, files: dict[str, str] | None = None) -> Path:
-    """A repository whose HEAD has `files`, and whose law page is `law`.
+    """A repository whose HEAD has `files`, and whose law page is `law` — **committed**.
 
-    `harness-local/` is ignored, exactly as the real checkout ignores it (`.gitignore:12`): the law
-    page is carried by a worktree, never committed, and a fixture that committed it would delete it
-    on the next checkout and test an empty page.
+    The page is **tracked** since 15 Dec (owner decision (A)): it was `LAW-QUEUE.md` inside the
+    gitignored `harness-local/agent-workflow/` tree, so three copies in 40 minutes held different
+    content and this gate read whichever one the tree happened to carry. So the fixture commits it
+    in a second commit — `{HEAD}` is then the sha *before* the page, a true ancestor, and a branch
+    that commits other files carries the page with them instead of deleting it on checkout.
     """
     git(tmp_path, "init", "-q")
     base = {
@@ -86,11 +89,11 @@ def make_repo(tmp_path: Path, law: str, files: dict[str, str] | None = None) -> 
         "scripts/reds.py": "# reds\n",
     }
     base.update(files or {})
-    commit(tmp_path, base, "base")
-    page = tmp_path / LAW
-    page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(
-        law.replace("{HEAD}", git(tmp_path, "rev-parse", "HEAD").strip()), encoding="utf-8"
+    base_sha = commit(tmp_path, base, "base")
+    commit(
+        tmp_path,
+        {LAW: law.replace("{HEAD}", base_sha.strip())},
+        "the law page, tracked",
     )
     return tmp_path
 
@@ -357,8 +360,9 @@ def test_a_dirty_tree_exits_2_and_measures_nothing(tmp_path: Path) -> None:
 
 
 def test_a_clone_with_no_law_page_is_not_measured_and_never_green(tmp_path: Path) -> None:
-    """`harness-local/` is gitignored, so a clean clone has no law page. Green over zero rules is
-    the exact lie this gate exists to catch."""
+    """The page is tracked, so an absent one means a broken tree — and is still never green: no page
+    means nothing measured, and a gate that prints green over zero rules is the lie it exists to
+    catch."""
     git(tmp_path, "init", "-q")
     commit(tmp_path, {MAKEFILE: "all:\n\t@true\n"}, "base")
 
@@ -366,6 +370,30 @@ def test_a_clone_with_no_law_page_is_not_measured_and_never_green(tmp_path: Path
 
     assert report.law_absent, "an absent law page was reported as an audited one"
     assert report.rules == 0
+
+
+def test_the_law_page_is_tracked_and_its_path_comes_from_the_resolver() -> None:
+    """The class this lane closed, asserted from outside the constant.
+
+    `LAW_PAGE` used to be the literal `harness-local/agent-workflow/LAW-QUEUE.md`, which
+    `.gitignore:12` excludes: **a history gate over a file `git` cannot carry is a gate over `rm`**,
+    and 35 copies in 13 distinct versions proved it while this lane measured the fleet. So the path
+    is derived from the one `docs/` root `harness_docs` owns, and the page is in `git ls-files`.
+    A revert to a literal, or to a path inside `harness-local/`, fails here.
+    """
+    import harness_docs
+
+    assert law_check.LAW_PAGE == str(harness_docs.CANONICAL / "LAW-QUEUE.md"), law_check.LAW_PAGE
+    assert "harness-local" not in law_check.LAW_PAGE
+    page = law_check.ROOT / law_check.LAW_PAGE
+    assert page.is_file(), f"{law_check.LAW_PAGE} is not in the tree"
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", law_check.LAW_PAGE],
+        cwd=law_check.ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert tracked.returncode == 0, f"{law_check.LAW_PAGE} is not tracked: {tracked.stderr}"
 
 
 # --- the changelog is audited where it governs ----------------------------------------------------
