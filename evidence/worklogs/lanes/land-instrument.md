@@ -11,6 +11,16 @@
 {"t": "2026-12-14T23:07:49-05:00", "stamp": "observed", "cmd": "make lane-start LANE=probe", "exit": 0, "why": "first proof: header + sidecar, stamp observed"}
 {"t": "2026-12-14T23:08:40-05:00", "stamp": "observed", "cmd": "make lane-start LANE=probe-l3 (twice)", "exit": 0, "why": "idempotent: both sha256 identical"}
 {"t": "2026-12-14T23:12:00-05:00", "stamp": "derived", "cmd": "python3 worklog_lint.py", "exit": 1, "why": "LOG reds: land-final + claim-arm-fix, both pre-existing"}
+{"t": "2026-12-14T23:09:32-05:00", "stamp": "observed", "cmd": "python3 worklog_lint.py (probe-nolog.md present)", "exit": 1, "why": "red before: no `## LOG`; file sha256 unchanged by the lint"}
+{"t": "2026-12-14T23:18:39-05:00", "stamp": "observed", "cmd": "python3 worklog_lint.py (after fix)", "exit": 1, "why": "green for this lane's two logs; 2 reds neither mine"}
+{"t": "2026-12-14T23:19:09-05:00", "stamp": "observed", "cmd": "pytest scripts/tests/test_lanes_claim_verbs.py test_claim_kit.py test_evidence_lane_start.py", "exit": 0, "why": "52 passed"}
+{"t": "2026-12-14T23:19:10-05:00", "stamp": "observed", "cmd": "pytest tools/tests/test_worklog_lint.py", "exit": 0, "why": "33 passed (the lint's own suite, untracked)"}
+{"t": "2026-12-14T23:19:29-05:00", "stamp": "observed", "cmd": "make selftest", "exit": 0, "why": "7 instruments · 33 registered, not judged"}
+{"t": "2026-12-14T23:19:30-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0, "why": "76 targets, 0 unclassified (75 on base)"}
+{"t": "2026-12-14T23:19:30-05:00", "stamp": "observed", "cmd": "uv run ruff check .", "exit": 0, "why": "All checks passed, after UP017 + S607"}
+{"t": "2026-12-14T23:19:35-05:00", "stamp": "observed", "cmd": "check_sizes --changed 1084f1eaa", "exit": 0, "why": "5 mine, 0 over budget, 0 over ceiling"}
+{"t": "2026-12-14T23:19:36-05:00", "stamp": "observed", "cmd": "static_delta --base 1084f1eaa --only format --only ruff", "exit": 0, "why": "PASS: 0 introduced"}
+{"t": "2026-12-14T23:19:48-05:00", "stamp": "observed", "cmd": "make law-check", "exit": 1, "why": "10 reds: the untracked page's four newest sections + 5 paths no tree has"}
 ```
 
 ## 1. Where I started, and why there
@@ -83,8 +93,8 @@ and answered the "who else is editing this" question for all seven paths at once
 ## 7. What I would delete, and what I would keep
 
 **Delete:** `LOG_HEADER in existing` in `scripts/evidence.py::lane_start` — a substring test where
-the lint has a heading-anchored regex. Kept and fixed instead (see §PROOF 4): the writer must agree
-with the reader, or the instrument lies in the direction of "green".
+the lint has a heading-anchored regex. Deleted and replaced by `_log_state()` (see §11, proof 4): the
+writer must agree with the reader, or the instrument lies in the direction of "green".
 
 ## 8. What I would tell the next lane, in three lines
 
@@ -115,3 +125,91 @@ with the reader, or the instrument lies in the direction of "green".
   red before the merge), so this is a gap in `verdict`'s reach, not a preference.
 - `make lanes` — used to claim (7 paths, 5 174 B), so what is missing is a *value* for "used": the
   seven-value enum has no word for "I ran it", only for the shapes of not-running it.
+
+## 11. Proofs, pasted (every command capped, its child's rc echoed, its log `wc -c`-verified)
+
+`tip = 51b9be015` · `dirty = 0` before the battery · `rg` resolved only as
+`/Users/dkat/.pi/agent/bin/rg` — `command -v rg` in this shell printed nothing, and `make selftest`
+died `FileNotFoundError: 'rg'` until the run was given that directory on `PATH` (§70, live).
+
+**1 · `make lane-start` writes the header *and* the sidecar, and is idempotent.**
+```
+[cap] child rc=0  log=/tmp/lsA.log  bytes=680      make lane-start LANE=probe-l3
+work log   /private/tmp/wt-inst/evidence/worklogs/lanes/probe-l3.md   (created)
+sidecar    …/tea-pgstack/harness-local/…/evidence/lanes/probe-l3/progress.jsonl   (created)
+after run1  log=269ea1bc…c18c  sidecar=f8a0c930…3879
+[cap] child rc=0  log=/tmp/lsB.log  bytes=674      (second run)
+work log   …   (kept)          sidecar   …   (kept)
+after run2  log=269ea1bc…c18c  sidecar=f8a0c930…3879     ← both sha256 unchanged
+{"t": "2026-12-14T23:07:59-05:00", "stamp": "observed", "why": "lane start"}
+```
+The literal `LANE=probe` run printed `(kept)` for the sidecar and `(created)` for the log: another
+lane's 22:55 probe row was already there, so one lane cannot forge two starts.
+
+**2 · the lint reds a new log without `## LOG`, and is green once one exists — historical logs
+report-only.** The lint is the lane's own `worklog_lint.py` + `worklog_log.py` (`2551977f…`,
+`0c8592d1…`), copied into the worktree's gitignored `tools/`; the base's copy is §10-only
+(`d5d59e7c…`, 18 900 B).
+```
+before  sha256=2ca118bc…c2c69  bytes=223     evidence/worklogs/lanes/probe-nolog.md (prose only)
+grep -c '## LOG' -> 2                        ← the trial's instrument, fooled twice in one 223 B file
+probe-nolog.md: no `## LOG` block — run `make lane-start LANE=<lane>` FIRST: …
+LOG: 7 of 70 logs have the block · … history: 66 report-only · enforced: 4 log(s), 3 red
+after   sha256=2ca118bc…c2c69  bytes=223     ← UNCHANGED: the lint writes nothing
+```
+That run also found the defect this lane then fixed: `make lane-start LANE=probe-nolog` said
+`(kept)` and left the 223 B file at the same sha256. After `fix(lane-start)` the same file is
+repaired and the lint stops naming it:
+```
+1 failed, 10 passed  →  11 passed in 0.20s     scripts/tests/test_evidence_lane_start.py
+LOG: 8 of 70 logs have the block · 6 carry a clock reading · history: 66 report-only · enforced: 4 log(s), 2 red
+```
+The 2 remaining LOG reds are `land-final` and `claim-arm-fix`, and **both are red on
+`092d9b3c2` with the same lint before either merge** (`LOG: 6 of 68 … enforced: 2 log(s), 2 red`),
+so 0 of them are this lane's. `log-instrument.md` and this file are green under *both* rules
+(`§10: 28 of 58 have a block · … enforced: 21 log(s), 20 red` — none of the 20 is either).
+
+**3 · `make selftest` — 7 instruments, nothing unregistered.**
+```
+[cap] child rc=0  log=/tmp/F-selftest.log  bytes=2440
+selftest: 7 instruments · 7 answer · 7 refuse (2 manual, reasons printed) · 5 invoked · 3.1 s · 33 registered, not judged
+selftest: exit 0 — all green
+```
+**4 · `make explain` — 0 unclassified, and the target count moves by exactly one.**
+```
+base 092d9b3c2: # 34 gates catalogued; 75 make targets · 25 with an entry · 1 alias · 49 declared non-gate · 0 unclassified
+merged 51b9be0: # 34 gates catalogued; 76 make targets · 25 with an entry · 1 alias · 50 declared non-gate · 0 unclassified
+```
+`lane-start` is the 76th target and the 50th declared non-gate row (`scripts/explain_non_gates.py`
++12) — data alone moved the count, no gate changed, and nothing became unclassified.
+
+**5 · `ruff check .`** — `All checks passed!` — after `fix(lane-start)` repaired the merged head's
+2 findings (`UP017`, `S607`, both `scripts/evidence.py`): `rc=0, 30 B`.
+
+**6 · `check_sizes --changed 1084f1eaa`** (claimed first): `5 changed file(s) of yours · 0 over
+budget · 0 over ceiling`. **`static_delta --base 1084f1eaa --only format --only ruff`**:
+`ruff: 0 introduced, 0 pre-existing, 0 fixed · format: 0 introduced … · PASS`.
+
+**7 · `make law-check` — NOT 0, and not this lane's.** It reports `10 red(s)` on the merged tree,
+and the reason is a file that is not in the tree at all: `harness-local/agent-workflow/LAW-QUEUE.md`
+(gitignored) gained §68–§72 at ~23:00, and 5 of the 10 reds are "no status header" on those five
+new sections while the other 5 name artefacts that do not exist in *any* tree (`harness/devx`,
+`worklog_lint.py`, `harness-local/agent-workflow/tools`, `harness/report/report`). The 2×2:
+
+| law page | tree the paths are read at | reds |
+|---|---|---|
+| base (30 rules, `c6558511…`) | base `092d9b3c2` | **0** — `/tmp/lawcheck-base.log` |
+| base (`c6558511…`) | **merged `land/final3`** | **0** — `/tmp/law-A.log`, `exit 0 - every rule says where it is true` |
+| new (35 rules, `7e4c6ca5…`) | base `092d9b3c2` (`--head`) | **11** — `/tmp/law-B.log` |
+| new (`7e4c6ca5…`) | merged `land/final3` | **10** — `/tmp/F-law.log` |
+
+The merge *retires* one red (`§68 make target lane-start is in neither 092d9b3c2:Makefile nor a
+declared branch's`) and creates none. The page was swapped in and restored byte-identically
+(`7e4c6ca5…` → `7e4c6ca5…`, sha256 checked). **The red is the untracked tooling (§71) and the
+four newest rules' missing status headers — an owner edit to a page no diff can show.**
+
+**8 · the neighbour, and the untracked lint's own suite.** `pytest scripts/tests/test_lanes_claim_verbs.py
+scripts/tests/test_claim_kit.py scripts/tests/test_evidence_lane_start.py` → **52 passed in 4.94 s**
+(the claim-arm-fix half of this landing still does what it says: an unlanded verb is read from the
+base, an absent path is refused, not hinted). `harness-local/…/tools/tests/test_worklog_lint.py` →
+**33 passed in 0.08 s**.
