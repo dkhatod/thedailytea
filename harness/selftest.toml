@@ -172,8 +172,7 @@ invoker = "the owner's read of how long work takes: lead time and change-failure
 valid = { args = ["ARGS=--json"], expect = "text" }
 invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
 
-# --- registry rows this lane adds: the census that had no invoker ---------------------------------
-# `evidence/tier/counts.py` re-derives `PROPOSAL.md`'s pinned line from `table.tsv` and exits 1 when
+# --- registry rows this lane adds: the census that had no invoker ---------------------------------# `evidence/tier/counts.py` re-derives `PROPOSAL.md`'s pinned line from `table.tsv` and exits 1 when
 # the page does not carry it. It did that on a tree whose every gate was green (measured 2026-12-15:
 # exit 0 at `ee53aa273`, exit 1 at `21a4d1553`, which deleted nine stale rows and left the pin at
 # `500 · 95`), because nothing ran it — no target, no workflow, no row. The row below is the
@@ -189,6 +188,15 @@ timeout = 20
 invoker = "`make selftest` (the nightly workflow's instrument step) runs this row; `make verify-docs` reads the same proposal, so a stale pin is one red in two places"
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--proposal=/nope/PROPOSAL.md"], expect = "refuses" }
+
+[[instrument]]
+name = "knob-proofs"
+entry = "scripts/knob_proofs.py"
+command = "make knob-proofs"
+timeout = 90
+invoker = "`make selftest` (the nightly instrument step) runs this row; a lane runs it before quoting one of its numbers, which is what its exit-2 refusal asks for"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--only no-such-row"], expect = "refuses" }
 
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 

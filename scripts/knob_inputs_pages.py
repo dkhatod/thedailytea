@@ -1,4 +1,4 @@
-"""The knob proofs for the numbers a *census page* prints: one fixture tree, one more row, one more number.
+"""The knob proofs for the numbers a *census page* prints: one more row, one more number.
 
 `scripts/knob_inputs.py` proves the numbers a lane reads off a gate's own output (a size budget,
 a spawn pin, a card row, an impact fan-in). The five numbers left unproved tonight were a
@@ -40,7 +40,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
-from knob_inputs import ROOT, ProofFailed, restored  # noqa: F401  # restored is re-exported
+from knob_inputs import ROOT, ProofFailed, restored  # restored is re-exported
 
 CITATIONS = ROOT / "scripts" / "check_doc_citations.py"
 CAPACITY_REPORT = ROOT / "harness" / "core" / "capacity_report.py"
@@ -178,7 +178,7 @@ def a_receipt_moves_the_capacity_price() -> str:
         receipts.write_text(f"{json.dumps(_receipt('pytest -q harness/tests', seconds=2.0))}\n")
         start = _capacity_numbers(receipts)
         if start != (1, 1):
-            raise ProofFailed(f"one receipt priced as {start}, not (1 row, 1 pytest): wrong fixture")
+            raise ProofFailed(f"one receipt priced as {start}, not (1 row, 1 pytest): bad fixture")
         receipts.write_text(
             receipts.read_text(encoding="utf-8")
             + f"{json.dumps(_receipt('pytest -q scripts/tests', seconds=3.0))}\n"
@@ -275,7 +275,7 @@ def a_register_row_moves_the_denominator() -> str:
         _register(root / "claims.jsonl", judged=True)
         after_header, after_row = _denominator_claims_row(root)
         (root / "claims.jsonl").unlink()
-        back_header, back_row = _denominator_claims_row(root)
+        _back_header, back_row = _denominator_claims_row(root)
     if "UNKNOWN" not in before_row:
         raise ProofFailed(f"a tree with no register printed {before_row!r}, not an UNKNOWN")
     if "1/1" not in after_row or "UNKNOWN" in after_row:
@@ -331,7 +331,9 @@ def a_table_row_moves_the_tier_census() -> str:
         proposal = Path(tmp) / "PROPOSAL.md"
         before_line, before_code = _tier_line(proposal)
         if before_code != 2:
-            raise ProofFailed(f"a missing page exited {before_code}, not the 2 `counts.py` refuses with")
+            raise ProofFailed(
+                f"a missing page exited {before_code}, not the 2 `counts.py` refuses with"
+            )
         repo_before = int(re.search(r"tier: repo (\d+)", before_line).group(1))
         proposal.write_text(f"the pinned line: {before_line}\n", encoding="utf-8")
         pinned_line, pinned_code = _tier_line(proposal)
@@ -370,7 +372,7 @@ def a_table_row_moves_the_tier_census() -> str:
 
 
 def _registry_counts(manifest: Path) -> tuple[int, str]:
-    """`(rows registered, the summary line the page prints)` — the registry, before any proof runs."""
+    """`(rows registered, the summary line)` — the registry, before any proof runs."""
     module = _module(ROOT / "scripts" / "knob_proofs.py")
     rows = module.load_registry(manifest)
     verdicts = tuple(module.Verdict(row, module.NO_PROOF, row.unproved) for row in rows)
@@ -401,15 +403,17 @@ unproved = "a phantom row: it is the input of this proof, never a registry entry
         copy = Path(tmp) / "knob_proofs.toml"
         copy.write_text(KNOB_MANIFEST.read_text(encoding="utf-8") + extra, encoding="utf-8")
         grown, grown_summary = _registry_counts(copy)
-        both = extra.replace("unproved =", "proof = \"a_phantom_row_moves_the_proof_count\"\nunproved =")
+        both = extra.replace(
+            "unproved =", 'proof = "a_phantom_row_moves_the_proof_count"\nunproved ='
+        )
         copy.write_text(KNOB_MANIFEST.read_text(encoding="utf-8") + both, encoding="utf-8")
         try:
             _registry_counts(copy)
         except Exception as err:  # `load_registry` raises its own ConfigError
             refused = str(err)
         else:
-            raise ProofFailed("a row with both a proof and an unproved reason loaded without a refusal")
-    real, real_summary = _registry_counts(KNOB_MANIFEST)
+            raise ProofFailed("a row with a proof and an unproved reason loaded: no refusal")
+    real, _summary = _registry_counts(KNOB_MANIFEST)
     if grown != real + 1:
         raise ProofFailed(f"{real} rows became {grown}, not one more")
     if not grown_summary.startswith(f"knob proofs: {grown} number(s)"):
