@@ -120,15 +120,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "by the currency test that fails when the committed block differs from a fresh render; "
         "the reader that matters is a lane before its first grep, which is not code",
     ),
+    Provenance("check-sizes", "none", 3, "gate:verify-static"),
     Provenance(
-        "check-sizes",
+        "check-sizes-changed",
         "none",
-        3,
+        2,
         "gate:verify-static",
         question="is my change small enough?",
-        call="--changed",
+        call="BASE=HEAD~3",
     ),
-    Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance("concepts", "docs/concepts.md", 2, "manual"),
     Provenance(

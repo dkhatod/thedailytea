@@ -25,6 +25,11 @@ states. The bloat is in the *interface*, and it is the kind that costs a lane a 
 
 ## 1. One belt: four verbs, and everything else is internal
 
+**`tdt` does not exist yet — so no doc may cite it** (measured 2026-12-15: `command -v tdt` prints nothing, there is no
+`[project.scripts]` entry, and no Makefile target of that name). Everything below this line in section 1 is a design, not a
+shelf. What a lane holds today is `make card` — 11 question → command rows generated into `HEAD.md` — and `make explain`
+for the long form; `git grep -n 'tdt ask'` finds this page and nothing runnable.
+
 ```
 tdt ask   <question>        → the routed answer: file + command (replaces find/explain's "which one" half)
 tdt check <scope>           → green/red/unknown for a scope (replaces verdict, static_delta, verify-*, report --check, reds)
@@ -86,15 +91,15 @@ evidence, or when a superseding verb exists and has been used by ≥ 2 lanes. **
 
 ## 4b. Make the belt self-announcing, because "agents aren't proactive" is a design fact
 
-Night's finding: nobody runs a command they have not been told exists, and `HEAD.md`'s five commands are *passive* (a list a
+Night's finding: nobody runs a command they have not been told exists, and `HEAD.md`'s card is *passive* (a list a
 lane may read after it has already chosen its first move). Three cheap changes make the belt announce itself:
 
-1. **The claim kit prints the verbs**, not just the path ownership: `Claimed 2 paths. For this lane class, start with: tdt ask
+1. **The claim kit prints the verbs** (needs `tdt`; not built), not just the path ownership: `Claimed 2 paths. For this lane class, start with: tdt ask
    "<your question>" · tdt check <scope>`. It is the one command every lane runs (4 of 4 tonight), so it is the only place
    guaranteed to be seen.
 2. **`briefs-lint` requires every brief to name at least one verb** (or say in one line why the lane needs none). A brief
    that names none is the mechanism by which cause **A** is created.
-3. **The work log records the choice**, not just the outcome: `tools: tdt ask (no) · make cost (no) · why: did not know it
+3. **The work log records the choice**, not just the outcome: `tools: make card (no) · make cost (no) · why: did not know it
    existed` — an enum (`not_known` | `not_needed` | `blocked` | `wrong_shape`), so the triage is a query and the interview is
    its summary.
 

@@ -368,7 +368,7 @@ That is what "maintained" means here: *invoked, consumed, and proven able to ref
 ## Blind lanes are the goal, briefed lanes are the crutch (owner's intent, 14 Dec)
 
 Right now every brief names the tools. **That is a temporary scaffold, not the design.** The target state is a lane that receives
-a *problem* and a *verification contract* — what would prove it — and must discover the verbs itself, with `tdt ask`/`make find`
+a *problem* and a *verification contract* — what would prove it — and must discover the commands itself, with `make card` and `make find`
 as the only index and the work log recording what it could not find. The measured justification: `not_known` is the largest skip
 class (10 rows), so discovery is already the failure mode; making lanes blind without fixing that would just multiply it.
 

@@ -64,7 +64,7 @@ name = "find"
 entry = "scripts/concepts.py"
 command = "make find"
 timeout = 20
-invoker = "manual: the first of the five commands every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
+invoker = "manual: the first question on `make card` and the row every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
 valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 

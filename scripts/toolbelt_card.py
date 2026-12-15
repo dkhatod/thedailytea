@@ -31,8 +31,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
-from explain_targets import Provenance  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_targets  # pyrefly: ignore[missing-import]
+from explain_targets import Provenance  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[1]
 HEAD_DOC = REPO / "docs" / "harness" / "HEAD.md"
@@ -90,7 +90,8 @@ def bounds(text: str) -> tuple[int, int]:
     end = text.find(END, start + len(BEGIN))
     if start < 0 or end < 0:
         raise SystemExit(
-            f"toolbelt_card: no {BEGIN} … {END} block to write into; refusing to guess where it goes"
+            f"toolbelt_card: no {BEGIN} … {END} block to write into; "
+            "refusing to guess where it goes"
         )
     return start, end + len(END)
 
