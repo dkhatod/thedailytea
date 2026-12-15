@@ -813,6 +813,19 @@ verdict:
 quick:
 	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = could not be measured (and no stage is red) — see the named stage" >&2; exit $$rc
 
+# --- The tier census: the proposal's own number, re-derived from the table beside it ----------
+# `evidence/tier/counts.py` sums `table.tsv` and refuses to exit 0 unless `PROPOSAL.md` carries the
+# line it just computed. It had exactly that shape and **no invoker** for a day: a lane deleted nine
+# stale rows from the table, every gate on the tree stayed green, and the census alone went red —
+# 0 before, 1 after — because no target, workflow or harness row ran it. So it is a row in
+# `harness/selftest.toml` (`make selftest`, nightly) and it has this target to be run by. A census
+# that agrees with itself cannot report drift; it has to be checked by something that is not it.
+#
+# `python3`, not `uv run python`: stdlib only, and the selftest row runs this inside a 20 s cap.
+.PHONY: tier-census
+tier-census:
+	@python3 evidence/tier/counts.py $(ARGS)
+
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input
 # (it must answer with a line carrying a value), an invalid one (it must refuse: `NOT MEASURED`,

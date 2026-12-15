@@ -1,14 +1,15 @@
 # Tier audit — priced proposal; nothing moves without a class named
 
-**TL;DR.** 595 tracked candidates, read at entry point *and* readers: **500 repo · 95 harness · 0 host**, 95 proposals in
+**TL;DR.** 586 tracked candidates, read at entry point *and* readers: **496 repo · 90 harness · 0 host**, 95 proposals in
 9 priced classes. Two edges already run the forbidden direction (`verdict → lanes_ledger`, `explain → static_delta`).
 
 ```
-tier: repo 500 · harness 95 · host 0 · unclassified 0
+tier: repo 496 · harness 90 · host 0 · unclassified 0
 ```
 
-Re-derive, exit 1 on disagreement: `python3 evidence/tier/counts.py` (`--table` for the breakdown); `table.tsv` holds one
-row per candidate. Universe: tracked `scripts/**/*.py` (209) · `Makefile` targets (65) · `docs/**/*.md` (321). **host 0 is a
+Re-derive, exit 1 on disagreement: `make tier-census` (`ARGS=--table` for the breakdown), which
+`make selftest` runs as a row; `table.tsv` holds one
+row per candidate. Universe: tracked `scripts/**/*.py` (200) · `Makefile` targets (65) · `docs/**/*.md` (321). **host 0 is a
 result, not an omission** — host is untracked by construction (`.cache`, runs, locks), so its drift sits outside these
 universes (row 12).
 
