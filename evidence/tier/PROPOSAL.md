@@ -1,10 +1,10 @@
 # Tier audit — priced proposal; nothing moves without a class named
 
-**TL;DR.** 586 tracked candidates, read at entry point *and* readers: **496 repo · 90 harness · 0 host**, 95 proposals in
+**TL;DR.** 574 tracked candidates, read at entry point *and* readers: **496 repo · 78 harness · 0 host**, 95 proposals in
 9 priced classes. Two edges already run the forbidden direction (`verdict → lanes_ledger`, `explain → static_delta`).
 
 ```
-tier: repo 496 · harness 90 · host 0 · unclassified 0
+tier: repo 496 · harness 78 · host 0 · unclassified 0
 ```
 
 Re-derive, exit 1 on disagreement: `make tier-census` (`ARGS=--table` for the breakdown), which
@@ -24,7 +24,7 @@ Columns: path · tier (r=repo, h=harness, h*=host) · test-1 verdict · import r
 | 3 | `docs/harness/` 15 pages + `docs/agent-context/TEMPLATE.md` | r→h | A stranger needs *how to verify*, not lane ritual. | 0; `make harness-docs` pointer table + `docs/README.md` | 16f 16mv, 1 ptr table, 1 index, 1 test | **yes** — cheapest; first |
 | 4 | `static_delta.py` + its edge into `explain.py` | r→h | "Is this red mine?" is lane attribution. | 1: `explain.py` drops `from static_delta import ANSI`; constant → `explain_shapes` | 2 files, no gate | yes |
 | 5 | `edition_reel/{reel,loop,scenarios,verdict_draft,verdict_server}.py`, `make reel*`, 2 tests | r→h | A stranger composes a page; ten nights is a ritual. | 0: `verdict_server ← verdict_draft`, `loop ← reel` co-move; `loop ← compose_days` legal | 11f 11mv, 4 recipes, 2 tests | yes |
-| 6 | `morning_review/*.py` (7), `nightly_export.py`, 4 tests | r→h | A 05:30 export answers the owner's night, not a build. | 0: internal edges co-move; `findings ← judge` legal | 12f 12mv, 1 recipe, 4 tests | yes |
+| 6 | ~~`morning_review/*.py` (7), `nightly_export.py`, 4 tests~~ — **deleted** by `lane/retire-morning` on 2026-12-15 (the owner retired the morning review: good code, but no make target, no CI step and no page reached it), so their rows are gone from `table.tsv` | — | Was: a 05:30 export answers the owner's night, not a build. | — | gone: 12 rows | n/a |
 | 7 | `engine_ab*.py` (5), `make engine-ab`, 1 test | r→h | An A/B producing a ruling is not a gate. | 0: `engine_ab_compose ← compose_days` | 7f 7mv, 1 recipe, 1 test | yes |
 | 8 | `report.py`, `report_facts.py`, `make report`, `make scorecard`, 1 test | r→h | The harness proving itself. | 0: `report ← report_facts` whole | 5f 5mv, 2 recipes, 1 test | yes |
 | 9 | `flake_hunt.py`, `flake_report.py`, `make flake-test`, `make flake-quarantine`, 1 test | r→h | Fleet-scale flake hunting; a solo flake is a named bug. | 0 — `quarantine.py` (the ledger `conftest.py` reads) **stays repo** | 5f 5mv, 2 recipes, 1 test | yes |

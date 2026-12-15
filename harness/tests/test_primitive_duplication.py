@@ -79,8 +79,6 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/edition_reel/reel.py": (4, _MIXED_STREAM),
     "scripts/edition_reel/tests/test_page_shots.py": (2, _TEST),
     "scripts/edition_reel/verdict_draft.py": (1, _PLAIN),
-    "scripts/morning_review/build.py": (2, _CHECKED),
-    "scripts/nightly_export.py": (2, _PLAIN),
     "scripts/ops.py": (1, _TREE),
     "scripts/page_png.py": (2, _PLAIN),
     "scripts/run_drills.py": (3, _MIXED),
@@ -232,12 +230,12 @@ def test_the_allowlist_may_only_shrink() -> None:
         f"{gone} no longer runs a raw child: delete its GRANDFATHERED entry (one per file) and "
         "lower the two pins below by that file, and its sites"
     )
-    assert len(GRANDFATHERED) == 25, (
+    assert len(GRANDFATHERED) == 23, (
         f"the allowlist holds {len(GRANDFATHERED)} files and may only shrink; lower this number "
         "when an entry goes"
     )
     sites = sum(sites for sites, _why in GRANDFATHERED.values())
-    assert sites == 40, (
+    assert sites == 36, (
         f"the allowlist holds {sites} sites and may only shrink; a deleted site lowers this "
         "number with the entry it lived in"
     )

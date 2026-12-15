@@ -1,6 +1,6 @@
 # Rules waiting for the tracked changelog
 
-**TL;DR:** 44 rules, each opening `LANDED @ <sha>`, `UNMERGED @ <branch>` or `PROSE`; `make law-check` enforces the header, the paths, the
+**TL;DR:** 45 rules, each opening `LANDED @ <sha>`, `UNMERGED @ <branch>` or `PROSE`; `make law-check` enforces the header, the paths, the
 `make` targets and the sha. **Tracked at `docs/harness/LAW-QUEUE.md` since 15 Dec** — this page has history, so it is committed rather than kept in a
 lane's private tree, and a fresh clone reads the same law as the tree it was branched from. **Rules now arrive by a lane:** a new rule lands here in
 a commit through a lane, never by hand in a gitignored copy.
@@ -583,3 +583,17 @@ was `UNMERGED` under §63's escape. The merge at `972098f6d` brought the file, t
 `LANDED @ 972098f6d` because the tree now carries what the rule claims. The command is named so the next reader re-runs it rather than
 believing this paragraph: `git cat-file -e HEAD:scripts/quick.py` and
 `git show HEAD:scripts/quick.py | grep -c 'partial\|recent-red'`.
+
+## 82 · A retired instrument leaves a struck name, not silence
+
+**LANDED @ 9c0ab736f**
+
+The owner, having watched it work, retired the art director's morning loop: ~~`scripts/nightly_export.py`~~ and ~~`scripts/morning_review/`~~ — 13
+files, 3 238 lines, judged good code and **unreachable**: no `make` target, no CI step and no page named it at `land/final5`. `make engine-ab`, the
+engine-iteration A/B that ran beside it, was **not** retired, and the same tree proves it: `scripts/engine_ab.py` keeps its `[[registered]]` row in
+`harness/selftest.toml`, and its index re-printed with every page shot. The two absences above are struck, so `make law-check` resolves them like the
+paths they name: a checkout that grows back either one reds here, and the print is the point — a reader who remembers the 05:30 review finds out
+that it was retired and why, instead of finding nothing (the `who` lesson, §46). **Half a removal is the default failure of this kind of edit:** the
+files gone and their `size_budgets.json` rows, `stack_rules.json` rows, `GRANDFATHERED` entries and `evidence/tier/table.tsv` rows left behind is a
+green tree describing a script nobody can run. So the check is a command a lane re-runs rather than a paragraph it believes:
+`git grep -n 'nightly_export\|morning_review'` returns records only — this page, two ADRs, the review ledger and the tier table's struck row.
