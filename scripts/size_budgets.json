@@ -1625,7 +1625,7 @@
   "scripts/tests/test_refetch_predating.py": 127,
   "scripts/tests/test_report.py": 477,
   "scripts/tests/test_run_drills_watchdog.py": 220,
-  "scripts/tests/test_sabotage.py": 250,
+  "scripts/tests/test_sabotage.py": 256,
   "scripts/tests/test_static_delta.py": 249,
   "scripts/tests/test_test_health.py": 232,
   "scripts/tests/test_tests_cmd.py": 308,
