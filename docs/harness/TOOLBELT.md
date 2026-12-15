@@ -2,6 +2,7 @@
 
 **TL;DR:** one belt of four verbs, one vocabulary of three states and one refusal, fewer choices for the same capability.
 A lane sees L0 plus its brief; progressive disclosure is the design, not a courtesy.
+**The door is `make help`:** the card of questions and the one command for each, then `make explain` for the whole inventory.
 Unused is a symptom, not a diagnosis: the four-cause triage (invisible, not worth it, blocked, wrong shape) decides the fix.
 A zero is a question, never a verdict: retire a target only on B or D with three lanes of evidence.
 

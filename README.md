@@ -93,6 +93,12 @@ Open <http://127.0.0.1:5173>. Without the worker, source refreshes and first edi
 
 See [development setup](docs/development-setup.md) for manual setup, database options and checks. Read [contributor rules](AGENTS.md) before making changes.
 
+## Working on it
+
+- `make help` — the card: the question you have, and the command that answers it.
+- `make card` — the same rows, generated from the table `make explain` prints in full.
+- `make verify-changed BASE=<ref>` — one gate over the tests and linters this change touches.
+
 ## Documentation
 
 - [Architecture and contracts](docs/README.md#start-by-task) — choose a task.

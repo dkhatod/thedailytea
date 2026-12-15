@@ -744,6 +744,21 @@ CARD_LEGEND ?= 0 the block matches the table · 1 it drifted (CARD_WRITE=1 make 
 card:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py $(ARGS) $(if $(CARD_WRITE),--write); rc=$$?; echo "card: exit $$rc — $(CARD_LEGEND)" >&2; exit $$rc
 
+# --- The door: `make help` is the card plus where the rest of it is (README.md, "Working on it") ---
+# A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
+# was `No rule to make target 'help'`, and `make explain` -- the full inventory -- was announced by
+# nothing, so the door was only found by choosing to read a page. So `help` prints the card
+# (`scripts/toolbelt_card.py`, the same bytes that ship in `docs/harness/HEAD.md`, so the two
+# cannot disagree) and ONE line pointing at the inventory, and nothing else. `card` keeps its
+# arguments, its `--check`/`CARD_WRITE=1` forms and its exit-code legend; `help` has none of the
+# three, because a door that prints a verdict legend is a gate and this one decides nothing.
+# `scripts/tests/test_tool_inventory.py::test_first_minute` holds it: exit 0, three or more commands
+# in the output that `make -n` resolves, and no more lines than the card plus its one pointer.
+.PHONY: help
+help:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py
+	@echo "Every target, and the decision it changes: make explain"
+
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
 # invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and

@@ -173,8 +173,10 @@ def _git(root: Path, *args: str) -> str:
 def changed(root: Path, base: str) -> list[str]:
     """The python files this tree changes against `base`, tracked or untracked, sorted.
 
-    The same two commands `make verify-static-changed` runs (Makefile:198), because the question is
-    the same one -- *what did this branch touch* -- and two answers to it would drift apart.
+    The same two commands `make verify-static-changed` runs (`Makefile::verify-static-changed`),
+    because the question is the same one -- *what did this branch touch* -- and two answers to it
+    would drift apart. The target is cited by name because a line number here outlived three
+    insertions above it: this sentence named line 198 while the recipe had moved.
     """
     tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "*.py")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "*.py")

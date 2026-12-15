@@ -97,6 +97,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="help",
+        does=(
+            "prints the card plus one line pointing at `make explain`, where every target and the "
+            "decision it changes lives"
+        ),
+        because=(
+            "the answer is the page it prints and nothing else: it takes no argument and its exit "
+            "code reports only that the card rendered. The door is the thing this target is, and "
+            "`scripts/tests/test_tool_inventory.py::test_first_minute` holds the rc 0, the single "
+            "pointer and the rows that resolve"
+        ),
+    ),
+    NonGate(
         target="concepts",
         does=(
             "checks the ledger against the tree it renders (`--check` is the default); "

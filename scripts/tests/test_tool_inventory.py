@@ -22,26 +22,34 @@ stop. It does not judge which of them is a gate (that is the census's job, in
 `scripts/tests/test_explain_targets.py`).
 
 The card's own two guards — a fresh render, and every row resolving under `make -n` — are
-`test_toolbelt_card.py`, because they are about the *card*. This file asks only the inventory
-question: is every target in one of the three sources?
+`test_toolbelt_card.py`, because they are about the *card*. This file asks the inventory question —
+is every target in one of the three sources? — and one question the three cannot ask either:
+`test_first_minute`, whether the door a cold export opens onto (`make help`) prints the card, one
+pointer and nothing that does not resolve. Resolution is `test_toolbelt_card._resolves`, imported
+rather than copied, so the door and the card cannot disagree about what resolving means.
 
 Reverting this file leaves the tree unchanged; reverting the card (or a declaration) makes
-`test_the_union_covers_every_target` or `test_the_card_is_runnable_rows` red, and a hand edit to
-the generated block makes the currency test red.
+`test_the_union_covers_every_target` red, and a hand edit to the generated block makes the
+currency test red. A `make help` that stops printing the card reds `test_first_minute` by name.
 """
 
 from __future__ import annotations
 
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 import toolbelt_card  # noqa: E402  # pyrefly: ignore[missing-import]
+from test_toolbelt_card import _resolves  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
 #: Tracked since the standard moved (owner ruling, 14 Dec 2026): the card is a page that ships
@@ -108,3 +116,53 @@ def test_the_union_covers_every_target() -> None:
     """The rule in one line: catalogue, card and declarations together cover every target."""
     covered = _catalogued() | _card() | _declared() | UNCLASSIFIED_TODAY
     assert covered >= _targets(), f"in no source at all: {sorted(_targets() - covered)}"
+
+
+# --- the first minute: the door, and what it must not become ------------------------------------
+
+#: The one line the door adds to the card: where the rest of the inventory is. Not the card's own
+#: `make explain ARGS=verify-fast` row — that row answers one gate, this line says there is a page.
+INVENTORY = "make explain"
+#: A door that repeats one verb has bought nothing, and a door with a dead row is worse than none.
+MIN_COMMANDS = 3
+
+
+def test_first_minute() -> None:
+    """`make help` exits 0, prints the card, adds one pointer, and every command in it resolves.
+
+    Measured on a cold export before this test existed: `make` ran `scripts/setup.sh` and stopped
+    at rc 2, `make help` was `No rule to make target 'help'`, and `make explain` — the full
+    inventory, and excellent — was announced by nothing. So the first reflex of every developer
+    and most agents failed, and the door was only found by choosing to read a page.
+
+    Both halves are held here and neither stands alone. A door naming a phantom is worse than no
+    door (`scripts/impact.py` promised `make impact` from the day the target was missing, which is
+    the story this file exists for), and a door that lists everything is the 116-line tooling page
+    that failed — so the output is capped at the card plus its one line. Resolution is `make -n`,
+    from `test_toolbelt_card`'s helper: one owner for "does this line run", so the door and the
+    card cannot disagree about what resolving means.
+    """
+    make = shutil.which("make")
+    assert make, "make is not on PATH: the door cannot be opened, which is the finding"
+    done = subprocess.run(  # noqa: S603  # a fixed argv, never a caller's: the door is ours
+        [make, "help"], cwd=REPO, capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, (
+        f"`make help` exits {done.returncode}, so the first minute is a refusal:\n"
+        f"{done.stdout}{done.stderr}"
+    )
+    lines = done.stdout.splitlines()
+    assert any(line.rstrip().endswith(INVENTORY) for line in lines), (
+        f"the door points at no inventory: no line ends with {INVENTORY!r}"
+    )
+    assert len(lines) <= toolbelt_card.MAX_LINES + 1, (
+        f"the door is {len(lines)} lines: the card ({toolbelt_card.MAX_LINES} at most) plus one "
+        f"pointer is the ceiling, and past it this is the page that failed\n" + "\n".join(lines)
+    )
+    commands = re.findall(r"`(make [^`]+)`", done.stdout)
+    resolved = {command: _resolves(command) for command in commands}
+    dead = {command: output for command, (code, output) in resolved.items() if code}
+    assert not dead, f"the door names commands that do not resolve: {dead}"
+    assert len(resolved) >= MIN_COMMANDS, (
+        f"the door offers {len(resolved)} command(s), under the {MIN_COMMANDS} floor: {lines}"
+    )
