@@ -982,12 +982,16 @@ claims:
 # --- The denominator registry (scripts/denominator.py) ---
 # Seven instruments in this tree print a rate; this one page prints each one's `measured/eligible`
 # and the verdict `harness/core/denominator.py` gives it, from the real store (never a constant).
-# Exit 0 when every row prints a denominator or an UNKNOWN with a reason; 1 on an UNREGISTERED row
-# (a name in the list with no way to compute its numbers) or a CONTRADICTION (more measured than
-# eligible). The ratchet: the row count may not rise without a row.
+# Four verdicts: DENOMINATED (above a floor the row declared over a population that can change),
+# PARTIAL (no floor: the fraction is the measurement), UNKNOWN (with its reason) and UNREGISTERED.
+# Every row that reads a store also prints the store's age, and the footer prints which shared lake
+# this tree read. Exit 0 when every row is a denominator or an UNKNOWN with a reason AND the count of
+# bare rates in this tree has not risen; 1 on an UNREGISTERED row, a CONTRADICTION, a row whose
+# producer raised (`NOT MEASURED`), or a rise in bare rates. Two ratchets: the row count may not rise
+# without a row, and the bare-rate count may not rise without a reason.
 .PHONY: denominator
 denominator:
-	@$(or $(wildcard .venv/bin/python),uv run python) scripts/denominator.py $(ARGS); rc=$$?; echo "denominator: exit $$rc — 0 every rate carries its denominator or an UNKNOWN with a reason; 1 a row with no way to compute its numbers, or a contradiction" >&2; exit $$rc
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/denominator.py $(ARGS); rc=$$?; echo "denominator: exit $$rc — 0 every rate carries its denominator or an UNKNOWN with a reason, and no new bare rate; 1 a row with no way to compute its numbers, a contradiction, a row whose producer crashed, or a bare rate added" >&2; exit $$rc
 
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has

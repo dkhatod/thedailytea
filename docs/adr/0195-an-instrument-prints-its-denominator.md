@@ -50,6 +50,24 @@ Concretely, four obligations, all mechanical:
 their names and the reason (three files, not `2/7`), because a name is actionable and a fraction is not. The
 fraction stays alongside for arithmetic; the names are what a reader acts on.
 
+## Amendment — the floor is opt-in (blind review of `lane/denominator`, finding 4)
+
+Obligation 2 above names `floor=0.80` and the review measured what one floor does to seven
+instruments of three kinds: `0 DENOMINATED · 7 UNKNOWN` on every tree, so the verdict column carried
+no information. An append-only store cannot reach 0.80 over its whole history at all — `receipts`
+first denominates at 340/425 — so the floor there said nothing about the instrument and hid the one
+number that moved. Amended as ruled:
+
+- `denominator(measured, eligible, floor=None, reason=None)`. **No floor by default**, and the third
+  verdict `PARTIAL`: `329/414 (79.5 %) — PARTIAL`. The fraction *is* the measurement.
+- A floor is declared per row, and only where the measured set can actually change: `law` and
+  `trial` declare `FLOOR`, while `claims` and `receipts` (append-only) and `reviews` and `lake`
+  (undecidable) declare none.
+- Obligation 4's counter is built: `make denominator` walks this tree's python, and every f-string
+  conversion that formats a percentage without a count beside it in the same statement is counted,
+  baselined (7 at this writing) and exit 1 above the baseline. It reads *text*: a rate whose count
+  is formatted in another statement is invisible to it, and the line says so.
+
 ## Consequences
 
 - Five pages change their authoritative line: `lane-cost` (3 cells), `make quick`'s affected row, `make claims

@@ -474,11 +474,15 @@ def test_lane_never_writes_to_the_register(
 def test_the_list_prints_how_many_predictions_have_an_outcome(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """0 of 2 is 0 %: below the floor, so the register says UNKNOWN rather than a confident rate."""
+    """0 of 2 is zero observed, and the register declares no floor: the fraction is the measurement.
+
+    `claims` is an append-only accumulation, so no floor over its whole history is reachable by
+    construction (review of `lane/denominator`, finding 4). It prints `0/2 (0.0 %) — PARTIAL`.
+    """
     path = write(tmp_path / "c.jsonl", row("a"), row("b"))
     code, out = run(capsys, "--file", str(path), "--today", TODAY)
     assert code == claims.EXIT_OK
-    assert "claims: resolved 0/2 — UNKNOWN (below 0.80)" in out, out
+    assert "claims: resolved 0/2 (0.0 %) — PARTIAL" in out, out
 
 
 def test_the_list_prints_the_rate_when_every_prediction_resolved(
