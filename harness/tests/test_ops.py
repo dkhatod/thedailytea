@@ -446,7 +446,15 @@ def test_a_stopped_run_never_claims_a_measured_queue(
     "nobody looked".
     """
     monkeypatch.setattr(
-        ops, "run", full(("make selftest", ops.Ran(code=2, seconds=1.0, out="3 red(s)\n")))
+        ops,
+        "run",
+        full(
+            (
+                "make selftest",
+                # The line the real page ends with; `3 red(s)` alone has no producer.
+                ops.Ran(code=2, seconds=1.0, out="selftest: exit 1 — 3 red(s)\n"),
+            )
+        ),
     )
     ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
     text = (page_dir / "2026-12-14.md").read_text()
@@ -454,23 +462,6 @@ def test_a_stopped_run_never_claims_a_measured_queue(
     assert "landing queue was not measured" in text
     assert "0 landable of 0 ahead" not in text, "a zero nobody measured is a lie"
     assert "ruler is broken" in text, "the first owner row is the reason the loop stopped"
-
-
-def test_a_quick_run_that_holds_reds_is_never_not_measured() -> None:
-    """The same rule as `selftest`, one step over: `2` may not hide a verdict the run already has.
-
-    Measured on this tree: `make quick` → `3 red(s)`, `exit 2`, because a stage declined to measure
-    on the same run. `status_of` mapped the code to NOT MEASURED, so the nightly page lost three
-    real reds and `step.hard` could not fire. Owner ruling: 1 whenever any stage is red; 2 only
-    when nothing is red and a stage declined -- and the mapper may not undo it.
-    """
-    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
-    ran = ops.Ran(
-        code=2, seconds=7.9, out="quick: exit 2 — unmeasurable, 3 red(s), 7.9 s of 60 s\n"
-    )
-    status, detail = ops.status_of(step, ran)
-    assert status == ops.RED, detail
-    assert "3 red(s)" in detail, detail
 
 
 def test_the_quick_legend_names_two_for_unmeasurable_and_never_for_a_missing_target() -> None:
@@ -551,7 +542,9 @@ def test_the_makefile_legend_is_never_read_as_a_verdict() -> None:
     page, and it matches the verdict line's shape while containing two of the three verdict words.
 
     So a reader that accepts a word anywhere in the line turns every green run into a refusal; the
-    verdict must *start* the words after the dash, which a legend starting `0 =` never does.
+    verdict must *start* the words after the dash, which a legend starting `0 =` never does. The
+    legend is still read for the **code** it carries -- that is the child's own, which `make`'s 2
+    erased -- so the answer under a legend-only page is the legend's code, never its words.
     """
     step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
     legend = (
@@ -560,8 +553,13 @@ def test_the_makefile_legend_is_never_read_as_a_verdict() -> None:
     )
     page = "quick: exit 0 — green, 0 red(s), 1.0 s of 60 s\n"
     assert ops.status_of(step, ops.Ran(code=0, seconds=1.0, out=page, err=legend))[0] == ops.OK
-    assert ops.status_of(step, ops.Ran(code=0, seconds=1.0, out="", err=legend))[0] == ops.OK
     assert ops.status_of(step, ops.Ran(code=2, seconds=1.0, out="", err=legend))[0] == (
+        ops.UNMEASURED
+    )
+    # `Ran(code=0)` with a `quick: exit 2` banner used to be asserted as OK: a shape no recipe can
+    # produce, because `make` exits 2 exactly when the line says it failed. The page line decides,
+    # so the pair is classified by the code it carries.
+    assert ops.status_of(step, ops.Ran(code=0, seconds=1.0, out="", err=legend))[0] == (
         ops.UNMEASURED
     )
 

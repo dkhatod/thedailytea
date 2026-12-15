@@ -60,9 +60,11 @@ Exit contract for `make ops` — 0 every step measured and no finding · 1 a har
 produced but at least one row is red or NOT MEASURED, or the budget was exceeded (the tree's state
 is a fact, not the loop's failure) · 3 usage.
 
-The verdict words a step's own page may print are `red`, `unmeasurable`, `broken` (see
-`ops_types.page_verdict`): `make` exits 2 for *any* failed recipe, so the code cannot carry the
-verdict and the words are the contract (LAW-QUEUE 57).
+The verdict a step carries is the line it prints about itself -- `selftest: exit 1 — 2 red(s)`,
+`reds: exit 2 — this tree has uncommitted work…`, `claims: exit 0 — register sound` -- read by
+`ops_types.page_verdict(step, text)` for every step, by the step's own name: `make` exits 2 for
+*any* failed recipe, so the process code cannot carry the verdict (LAW-QUEUE 57). A step that
+prints no such line crashed: that is `broken`, and it stops the night (LAW-QUEUE 41).
 """
 
 from __future__ import annotations
@@ -362,9 +364,9 @@ def loop(
         status, detail = status_of(step, ran)
         facts: dict[str, object] = {}
         if step.key == "selftest":
-            # The counts the page needs. The *verdict* is `status_of`'s: it reads the printed
-            # `N red(s)` for every step, so this run's exit 2 ("could not vouch") cannot hide the
-            # three instruments it already judged red. One home for "a red is a red".
+            # The counts the page needs, read from the whole page. The *verdict* is `status_of`'s,
+            # from the page's own last line -- so this run's exit 2 ("could not vouch") cannot hide
+            # the instruments it already judged red. One home for "a red is a red".
             facts = selftest_facts(ran)
         elif step.key == "reds":
             facts = reds_facts(ran)
