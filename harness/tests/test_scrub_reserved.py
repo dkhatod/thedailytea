@@ -12,9 +12,9 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from harness.core.proc import Ran
-from harness.core.proc import run as proc_run
-from harness.tests.scrub_support import run
+from harness.core.proc import Ran  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
+from harness.tests.scrub_support import run  # pyrefly: ignore[missing-import]
 
 # The dirty addresses below are built by `+` concatenation for the same reason
 # DIRTY_FILE is: scrub scans this file too. The reserved ones are literal, so a

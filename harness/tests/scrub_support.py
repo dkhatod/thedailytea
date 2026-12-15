@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from harness.core.proc import Ran
-from harness.core.proc import run as proc_run
+from harness.core.proc import Ran  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
 
 REAL_BIN = Path(__file__).resolve().parent.parent / "bin"
 

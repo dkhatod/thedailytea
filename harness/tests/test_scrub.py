@@ -8,7 +8,7 @@ lives in scrub_support; the reserved-domain rule is test_scrub_reserved.
 import subprocess
 from pathlib import Path
 
-from harness.tests.scrub_support import run
+from harness.tests.scrub_support import run  # pyrefly: ignore[missing-import]
 
 # `+` concatenation: implicit joins get re-merged by ruff format, re-creating
 # the self-flag. No piece may match scrub's own patterns.
