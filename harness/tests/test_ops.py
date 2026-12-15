@@ -546,6 +546,26 @@ def test_ops_reads_a_red_past_a_footer_that_grew_forty_characters() -> None:
     assert "2 red(s)" in detail, detail
 
 
+def test_the_makefile_legend_is_never_read_as_a_verdict() -> None:
+    """`make` prints `quick: exit N — 0 = green; 1 = red; 2 = could not be measured…` *after* the
+    page, and it matches the verdict line's shape while containing two of the three verdict words.
+
+    So a reader that accepts a word anywhere in the line turns every green run into a refusal; the
+    verdict must *start* the words after the dash, which a legend starting `0 =` never does.
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    legend = (
+        "quick: exit 2 — 0 = green; 1 = red; 2 = could not be measured (and no stage is red)"
+        " — see the named stage\n"
+    )
+    page = "quick: exit 0 — green, 0 red(s), 1.0 s of 60 s\n"
+    assert ops.status_of(step, ops.Ran(code=0, seconds=1.0, out=page, err=legend))[0] == ops.OK
+    assert ops.status_of(step, ops.Ran(code=0, seconds=1.0, out="", err=legend))[0] == ops.OK
+    assert ops.status_of(step, ops.Ran(code=2, seconds=1.0, out="", err=legend))[0] == (
+        ops.UNMEASURED
+    )
+
+
 def test_a_crash_inside_quick_is_broken_and_never_not_measured() -> None:
     """A deliberate `RuntimeError` in `main()`: through `make` the page read NOT MEASURED, and
     invoked directly it read `red` with the traceback as its detail -- both wrong for an instrument

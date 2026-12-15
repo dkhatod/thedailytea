@@ -23,10 +23,11 @@ EXIT_CLEAN, EXIT_HARD, EXIT_FINDING, EXIT_USAGE = 0, 1, 2, 3
 #: verdict line and is printed as the detail; it is never the only source.
 REDS_REPORTED = re.compile(r"(\d+)\s+red", re.I)
 
-#: The page's own verdict line, which is the contract (LAW-QUEUE 57). Both spellings are live on
-#: this tree: `quick` prints `quick: exit 1 — red, 2 red(s), 22.3 s of 60 s`, and a step that names
-#: its base first reads `base <sha> · exit N — <verdict>`. `make` erases the child's code for every
-#: failed recipe (always 2), so the words after the dash are the only thing a loop may read.
+#: The page's own verdict line, which is the contract (LAW-QUEUE 57). `quick` prints
+#: `quick: exit 1 — red, 2 red(s), 22.3 s of 60 s`; a page that leads with its base
+#: (`base <sha> · exit N — <verdict>`) matches the first pattern, which no step on this tree prints
+#: yet. `make` erases the child's code for every failed recipe (always 2), so the words after the
+#: dash are the only thing a loop may read.
 VERDICT_LINES = (
     re.compile(r"^(?:quick: )?base .* · exit \d+ — (.+)$"),
     re.compile(r"^quick: exit \d+ — (.+)$"),
