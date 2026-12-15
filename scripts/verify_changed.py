@@ -52,6 +52,17 @@ from scripts.impact import select as impact_select  # noqa: E402
 Selector = Callable[[Path, str], Selection]
 
 
+def verdict(code: int) -> str:
+    """`green`, or `red, exit N (make's code, not a count)`.
+
+    Both children here are `make` targets, and make returns 2 for any recipe that failed: the
+    parenthesised number read as a failure count, and a lane reported `verify-changed: red (2)` to
+    its manager as "two failures" (14 Dec). The counts are the child's own summary line, printed
+    above this receipt because the child inherits stdio; this line must not look like them.
+    """
+    return "green" if code == 0 else f"red, exit {code} (make's code, not a count)"
+
+
 def _run(argv: list[str], run: Runner) -> tuple[int, float]:
     """Run a child in this tree, return its own exit code and the seconds it took.
 
@@ -114,7 +125,7 @@ def main(
             )
         suite_code, suite_seconds = _run(["verify-fast"], run)
         print(
-            f"verify-changed: whole suite {'green' if suite_code == 0 else f'red ({suite_code})'}"
+            f"verify-changed: whole suite {verdict(suite_code)}"
             f" · static {static_seconds:.1f} s + suite {suite_seconds:.1f} s"
             f" = {time.monotonic() - started:.1f} s"
         )
@@ -130,7 +141,7 @@ def main(
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
-        f"verify-changed: {'green' if code == 0 else f'red ({code})'}"
+        f"verify-changed: {verdict(code)}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"
         f" = {time.monotonic() - started:.1f} s"
         f" · selected by {found.rule or 'imports'}"
