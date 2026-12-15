@@ -433,7 +433,9 @@ test-env-stripped:
 # the tests that reach it through the same reverse import closure the selector uses.
 # `fan-in 0` is the sentence a lane needs before a deletion: nothing imports this, so a
 # change here cannot reach a consumer. Static AST imports only; a string-bound module or
-# a fixture-mediated dependency is invisible. Not a verdict, and nothing is run.
+# a fixture-mediated dependency is invisible, and a consumer that is not an import is
+# only knowable if it is declared in selector_closure.LOAD_SITES (the plugin loader is).
+# Not a verdict, and nothing is run.
 FILE ?=
 .PHONY: impact
 impact:
