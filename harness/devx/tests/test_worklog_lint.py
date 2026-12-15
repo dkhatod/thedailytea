@@ -14,7 +14,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-import worklog_lint as lint  # noqa: E402
+import worklog_lint as lint
+import worklog_log
 
 GOOD = """# lane — work log
 
@@ -103,7 +104,8 @@ def test_the_counterfactual_is_not_a_second_row() -> None:
     text = """## 10. Tools I did not use
 
 - `make find` — `not_needed`.
-- `make explain` — `not_needed` for `static_delta`; would have been `not_known` for the size sentence.
+- `make explain` — `not_needed` for `static_delta`; would have been `not_known` for the size
+sentence.
 - `make cost` — `not_needed`.
 - `make verdict` — `not_needed`.
 - `make lanes` — `not_needed`.
@@ -145,7 +147,8 @@ def _root(tmp: pathlib.Path, logs: dict[str, str], baseline: list[str]) -> pathl
 def test_a_new_log_is_red_and_the_baselined_one_is_excused(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Accident: the rule fails 37 historical logs (so it is deleted) or fails none (so it is noise)."""
+    """Accident: the rule fails 37 historical logs (so it is deleted) or fails none (so it is
+    noise)."""
     root = _root(tmp_path, {"old-lane": "# old\n\n## 1. Started\n", "new-lane": GOOD}, ["old-lane"])
     # Every fixture log predates the LOG rule; the §10 `baseline` argument still controls which of
     # them the §10 rule excuses, so the two histories are set independently here.
@@ -187,7 +190,8 @@ def test_no_logs_and_no_baseline_are_both_exit_2(tmp_path: pathlib.Path) -> None
 def test_a_clean_checkout_with_no_corpus_enforces_the_tracked_logs(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Accident: the instrument needs the private copy, so it is reproducible only in one worktree."""
+    """Accident: the instrument needs the private copy, so it is reproducible only in one
+    worktree."""
     checkout = tmp_path / "clone"
     lanes = checkout / "evidence" / "worklogs" / "lanes"
     lanes.mkdir(parents=True)
@@ -243,7 +247,7 @@ def test_the_summary_is_verb_by_value(
     assert "10 rows in 2 of 2 logs" in out
 
 
-# --- The `## LOG` rule (LAW-QUEUE 68): the trial's strict rung reads this block and nothing else ---
+# --- The `## LOG` rule (LAW-QUEUE 68): the strict rung reads this block, not a grep over prose ---
 
 START_ROW = '{"t": "2026-12-14T22:40:00-05:00", "stamp": "observed", "why": "lane start"}'
 LOGGED = f"""# probe — work log
@@ -265,9 +269,8 @@ def test_a_log_without_the_block_is_red_and_names_the_command() -> None:
     assert len(problems) == 1
     assert "no `## LOG` block" in problems[0]
     assert "make lane-start" in problems[0], "a red must name the command that fixes it"
-    for stamp in lint.LOG_STAMPS:
+    for stamp in worklog_log.LOG_STAMPS:
         assert stamp in problems[0], f"the red must print the allowed stamps; {stamp} missing"
-
 
 
 def test_the_block_is_green_when_it_carries_a_clock_reading() -> None:
@@ -287,7 +290,8 @@ def test_a_derived_stamp_is_a_legal_row() -> None:
     """Accident: the rule rejects HOWTO-report's own `{"t": "~10:55", "stamp": "derived"}` row."""
     text = LOGGED.replace(
         '{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0}',
-        '{"t": "~22:41", "stamp": "derived", "cmd": "make explain", "exit": 0, "why": "between two anchors"}',
+        '{"t": "~22:41", "stamp": "derived", "cmd": "make explain", "exit": 0, '
+        '"why": "between two anchors"}',
     )
     assert lint.log_defects(text) == []
 
@@ -338,7 +342,7 @@ def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
 ) -> None:
     """Accident: the sidecar was opened after the first probe, so `t` was a memory."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence  # noqa: PLC0415
+    import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
@@ -362,7 +366,7 @@ def test_lane_start_run_twice_appends_nothing(
 ) -> None:
     """Accident: a lane that reloads mid-work forges a second start and a second clock."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence  # noqa: PLC0415
+    import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
@@ -378,7 +382,7 @@ def test_lane_start_repairs_a_hand_written_log_without_rewriting_it(
 ) -> None:
     """Accident: an old log is refused, so a lane on an old brief has no way to join the rung."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence  # noqa: PLC0415
+    import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     lanes = tmp_path / "evidence" / "worklogs" / "lanes"
@@ -397,7 +401,7 @@ def test_a_lane_name_that_is_a_path_is_refused(
 ) -> None:
     """Accident: `LANE=../../x` writes a work log outside the tree it claims to audit."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts"))
-    import evidence  # noqa: PLC0415
+    import evidence
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start(name, root=tmp_path) == 2

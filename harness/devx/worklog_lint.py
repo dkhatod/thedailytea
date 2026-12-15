@@ -1,6 +1,7 @@
 """§10 is a field only if a machine can read it: one block, one row per kit verb, seven values.
 
-**Why this exists.** The 30-lane study (`evidence/study/STUDY.md` §Q2) found **124 skip rows in 15 of
+**Why this exists.** The 30-lane study (`evidence/study/STUDY.md` §Q2) found **124 skip rows in 15
+of
 30 logs** and **14 of 30 recording nothing** — so the field that is supposed to tell a bad tool from
 an invisible one was absent from half the corpus and, where present, hand-tallied. Three lanes also
 invented values (`not_used`, `not_run`, `not_present`) inside one night, which grew the enum from
@@ -13,21 +14,31 @@ prints the allowed set), when a row names no verb, and when one of the five kit 
 all. `not_used` covers "the verb existed and I chose another", so a *used* verb still has an honest
 value — that is why coverage of all five is a rule and not a wish.
 
-**History is a record, not a defect.** The 37 logs frozen as historical at 2026-12-14T15:53 would fail
-today's rule **32 times** — 18 have no block at all and 14 of the 19 blocks miss a kit verb. Rewriting
-them would make the corpus a lie about the night it measured, so they are excused by **a pinned list**,
-`worklog_baseline.txt` (`--write-baseline` freezes it). Chosen over an mtime cutoff because a list is
-auditable later and an mtime is not: after 40 more logs arrive, "19 of 37 had a block" is still checkable
-from the file, while a `cp`/`rsync` that resets mtimes silently forgives a new log. A listed log that no
+**History is a record, not a defect.** The 37 logs frozen as historical at 2026-12-14T15:53 would
+fail
+today's rule **32 times** — 18 have no block at all and 14 of the 19 blocks miss a kit verb.
+Rewriting
+them would make the corpus a lie about the night it measured, so they are excused by **a pinned
+list**,
+`worklog_baseline.txt` (`--write-baseline` freezes it). Chosen over an mtime cutoff because a list
+is
+auditable later and an mtime is not: after 40 more logs arrive, "19 of 37 had a block" is still
+checkable
+from the file, while a `cp`/`rsync` that resets mtimes silently forgives a new log. A listed log
+that no
 longer exists is exit 2 — a skip list that drifts is how a stale rule hides.
 
 **Enforced means tracked, and that is §71, not a preference.** The gitignored corpus
-(`harness-local/agent-workflow/evidence/worklogs/lanes/`) is a **copy**: every worktree carries its own
-and nothing about it is reviewable, committable or even present in a clean checkout. Enforcing it made
+(`harness-local/agent-workflow/evidence/worklogs/lanes/`) is a **copy**: every worktree carries its
+own
+and nothing about it is reviewable, committable or even present in a clean checkout. Enforcing it
+made
 the answer depend on which copy you ran — measured at the base: the lane worktree reported **19 §10
-reds** over 20 corpus logs while a clean checkout has no corpus at all. So the rule divides by what a
+reds** over 20 corpus logs while a clean checkout has no corpus at all. So the rule divides by what
+a
 reader can act on: the **tracked** `evidence/worklogs/lanes/*.md` are enforced (a red there is one
-author, one commit away from fixed), and the corpus is **counted and report-only**, which is what the
+author, one commit away from fixed), and the corpus is **counted and report-only**, which is what
+the
 pinned lists already said about most of it. A lane whose log is only in the invisible copy is not
 punished; the fix for it is the fix §71 asks for — commit the log.
 
@@ -57,11 +68,14 @@ hand-copied version in `STUDY.md` §Q2 already disagrees with its own dataset fo
 Tier: **harness** — `PLACEMENT.md` test 1 says a developer with no agents never writes a lane work
 log, so this is **not** a `scripts/` file and no product gate imports it. It **is** reachable as one
 make target, `make log-lint`, and has one declared non-gate in the census: §71's finding is that
-tooling only a private worktree can run is unreviewable *and unmeasured*, so the runner is the point —
-a lane, CI and the trial call the same command, and the census row says out loud that it is not a gate.
+tooling only a private worktree can run is unreviewable *and unmeasured*, so the runner is the point
+—
+a lane, CI and the trial call the same command, and the census row says out loud that it is not a
+gate.
 
 **Reproducibility is the contract** (§71): run from a worktree with no `harness-local/` at all, the
-enforced set is the tracked logs and the answer is the same as in the clone. Paths are found from this
+enforced set is the tracked logs and the answer is the same as in the clone. Paths are found from
+this
 module's position (`repo_root()`), never from the corpus; an absent corpus is a printed state, not
 exit 2.
 
@@ -77,7 +91,7 @@ import pathlib
 import re
 import sys
 
-from worklog_log import LOG_BASELINE, LOG_STAMPS, log_body, log_defects, log_rows
+from worklog_log import LOG_BASELINE, log_body, log_defects, log_rows
 
 #: The seven. Four were the template's, three were invented by lanes and are now legal: `not_used`
 #: (the verb existed, I chose another), `not_run` (not applicable to this work), `not_present` (the
@@ -156,7 +170,8 @@ class Row:
 
 
 class Block:
-    """The §10 section of one log: where it is, its rows, and every value-shaped token with no enum."""
+    """The §10 section of one log: where it is, its rows, and every value-shaped token with no
+    enum."""
 
     __slots__ = ("heading", "line", "rows", "unknown")
 
@@ -354,7 +369,8 @@ def write_baseline(
 ) -> None:
     head = (
         f"# Lane work logs that predate {rule} (tools/worklog_lint.py). Report-only: a record of\n"
-        "# the night they describe, never rewritten. New logs are NOT added here — that is the rule.\n"
+        "# the night they describe, never rewritten. New logs are NOT added here — that is the\n"
+        "# rule.\n"
         f"# frozen {stamp} · {len(names)} logs\n"
     )
     path.write_text(head + "".join(f"{name}\n" for name in sorted(names)))
@@ -400,14 +416,15 @@ def summary(logs: dict[str, str]) -> int:
         f"{orphans} naming no verb · {extras} extra value(s) on a line, not counted"
     )
     if unknown:
-        print("outside the seven: " + ", ".join(f"{value} ×{n}" for value, n in unknown.items()))
+        print("outside the seven: " + ", ".join(f"{value} x{n}" for value, n in unknown.items()))
     return 0
 
 
 def repo_root(start: pathlib.Path | None = None) -> pathlib.Path:
     """The checkout this module is in: the nearest parent with a `Makefile` and a `harness/` dir.
 
-    §71's contract is that the answer does not depend on which directory you run from, so the tracked
+    §71's contract is that the answer does not depend on which directory you run from, so the
+    tracked
     tree is found from the module's own position and never from the corpus (a clean worktree has no
     corpus). `--repo` overrides it; a scratch fixture that lives nowhere near a checkout falls back
     to the module's grandparent and finds no logs, which is the empty-set state it means.
@@ -489,7 +506,8 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     # A drifted skip list is checkable only against the trees this checkout has: a pinned name is
     # live if **either** tree has it (the §10 list above, and its dated tracked block, name both
     # kinds), and with no `harness-local/` at all (§71) every corpus name is unknowable here rather
-    # than gone — so the guard runs where it can be measured and never invents a red where it cannot.
+    # than gone — so the guard runs where it can be measured and never invents a red where it
+    # cannot.
     vanished = sorted(set(historical) - set(every))
     if logs and vanished:
         print(
@@ -507,15 +525,19 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     if unknown:
         tally = collections.Counter(value for _, value, _ in unknown)
         where = ", ".join(f"{name}:{line}" for name, _, line in unknown)
-        named = ", ".join(f"{value} ×{count}" for value, count in tally.items())
+        named = ", ".join(f"{value} x{count}" for value, count in tally.items())
         print(
-            f"unknown values (excused or not, because the vocabulary is the finding): {named} at {where}"
+            f"unknown values (excused or not, because the vocabulary is the finding): "
+            f"{named} at {where}"
         )
 
     protected = set(historical)
-    #: The enforced set: **tracked** and not pinned. Nothing in a gitignored copy is enforced, so the
+    #: The enforced set: **tracked** and not pinned. Nothing in a gitignored copy is enforced,
+    #: so the
     #: answer is the same in the clone and in a worktree that never received one (§71).
-    enforced = [(name, block) for name, block in blocks if name in lane_logs and name not in protected]
+    enforced = [
+        (name, block) for name, block in blocks if name in lane_logs and name not in protected
+    ]
     reds = 0
     for name, block in blocks:
         problems = defects(block)
@@ -567,7 +589,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         located = log_body(text)
         if located is not None:
             opened += 1
-        body, _ = (located if located is not None else ("", 0))
+        body, _ = located if located is not None else ("", 0)
         if any(
             isinstance(row, dict) and row.get("stamp") == "observed" and row.get("t")
             for row in log_rows(body)
@@ -579,7 +601,10 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
             for problem in problems:
                 print(f"{name}.md: {problem}")
         elif problems and args.verbose:
-            print(f"{name}.md: LOG report-only (predates the rule or untracked) · {len(problems)} defect(s)")
+            print(
+                f"{name}.md: LOG report-only (predates the rule or untracked) · "
+                f"{len(problems)} defect(s)"
+            )
     print(
         f"LOG: {opened} of {len(every)} logs have the block · {observed} carry a clock reading · "
         f"history: {len(log_protected)} report-only · corpus: {len(logs)} report-only · "

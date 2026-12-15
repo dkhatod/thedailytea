@@ -11,7 +11,8 @@ and the two counterfeits it must catch are a fence with no machine-readable row 
 `{"t": "~10:55", "stamp": "derived"}` row, and a lane that meets a too-small vocabulary invents a
 value instead of forcing a wrong one — which is how §10's enum grew from four to seven.
 
-Tier: **harness**, with `worklog_lint.py`: `PLACEMENT.md` test 1 says a developer with no agents never
+Tier: **harness**, with `worklog_lint.py`: `PLACEMENT.md` test 1 says a developer with no agents
+never
 writes a lane work log, so this is not in `scripts/` and no product gate imports it. It **is** one
 make target, `make log-lint`, and one declared non-gate in the census -- §71: a rule only a private
 worktree can run is not a rule, and the row is what says out loud that this is not a gate.
@@ -43,8 +44,10 @@ LOG_STAMPS = ("observed", "derived", "none")
 #: The logs that predate the `## LOG` rule, frozen 2026-12-14 · 66 logs. A literal, not a file: it
 #: is the **corpus** (gitignored `harness-local/`, per-worktree copies), so a data file beside this
 #: module would name logs no reviewer can open — and the rule's history is a decision, so it belongs
-#: where a diff shows it. Adding a name here is how a log stops being enforced, which is the one edit
-#: that should be hard. `--write-log-baseline` prints the block to paste; it never rewrites this list.
+#: where a diff shows it. Adding a name here is how a log stops being enforced, which is the one
+#: edit
+#: that should be hard. `--write-log-baseline` prints the block to paste; it never rewrites this
+#: list.
 LOG_BASELINE: tuple[str, ...] = (
     "battery-batch",
     "battery-reds",
@@ -134,7 +137,8 @@ def log_body(text: str) -> tuple[str, int] | None:
 
 
 def log_rows(body: str) -> list[dict]:
-    """The rows of a LOG fence that parse as objects: a malformed row is the defect's, not a crash."""
+    """The rows of a LOG fence that parse as objects: a malformed row is the defect's, not a
+    crash."""
     found: list[dict] = []
     for line in body.splitlines():
         if not line.strip():
@@ -153,20 +157,24 @@ def log_defects(text: str) -> list[str]:
 
     The first red is the one that matters and it names the command that fixes it, because a lane
     that reads "no LOG" and does not know about `make lane-start` writes a plausible block by hand
-    and re-invents `"t": null`. The rest catch the two counterfeits: a block with no machine-readable
-    row, and a row labelled `observed` that carries no clock reading.
+    and re-invents `"t": null`. The rest catch the two counterfeits: a block with no
+    machine-readable row, and a row labelled `observed` that carries no clock reading.
     """
     located = log_body(text)
     if located is None:
         return [
-            "no `## LOG` block — run `make lane-start LANE=<lane>` FIRST: it writes this header and "
+            "no `## LOG` block — run `make lane-start LANE=<lane>` FIRST: it writes this "
+            "header and "
             'an opening row stamped `"stamp": "observed"` (or `derived` / `none`, the enum in '
             "docs/harness/HOWTO-report.md), so the lane start is a clock reading and not a memory "
             "(the trial's strict rung reads this block and nothing else)"
         ]
     body, heading = located
     if not body.strip():
-        return [f"`## LOG` (line {heading}) has no fenced row — its first row is written by `make lane-start`"]
+        return [
+            f"`## LOG` (line {heading}) has no fenced row — its first row is written by "
+            "`make lane-start`"
+        ]
     problems: list[str] = []
     rows = 0
     started = False
@@ -177,7 +185,9 @@ def log_defects(text: str) -> list[str]:
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
-            problems.append(f"## LOG line {number}: not a JSON object — one row per line, `{{...}}`")
+            problems.append(
+                f"## LOG line {number}: not a JSON object — one row per line, `{{...}}`"
+            )
             continue
         if not isinstance(row, dict):
             problems.append(f"## LOG line {number}: a row is an object, not a {type(row).__name__}")
@@ -196,12 +206,13 @@ def log_defects(text: str) -> list[str]:
             )
         elif stamp in ("observed", "derived") and row.get("t") is None:
             problems.append(
-                f"## LOG line {number}: `{stamp}` with `\"t\": null` — a stamp is a reading or an "
+                f'## LOG line {number}: `{stamp}` with `"t": null` — a stamp is a reading or an '
                 "anchor; write the time, or say `none`"
             )
     if rows and not started:
         problems.append(
             f"## LOG (line {heading}) has {rows} row(s) and no `lane start` row — the block must "
-            'open with `{"t": …,"stamp": "observed","why": "lane start"}`, which `make lane-start` writes'
+            'open with `{"t": …,"stamp": "observed","why": "lane start"}`, which '
+            "`make lane-start` writes"
         )
     return problems

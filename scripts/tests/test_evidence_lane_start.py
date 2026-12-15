@@ -76,7 +76,8 @@ def rows(text: str) -> list[dict]:
 
 # --- 0. one owner: the writer uses the reader's rule ---------------------------
 def test_the_writer_and_the_reader_share_one_heading_rule() -> None:
-    """Accident (§71): the rule is spelled in two files, so a fix to one half is green in the other."""
+    """Accident (§71): the rule is spelled in two files, so a fix to one half is green in the
+    other."""
     assert evidence.LOG_HEADING is worklog_log.LOG_HEADING, "imported, not re-spelled"
     assert evidence.LOG_HEADING.pattern == r"^#{1,6}\s+LOG\s*$"
     assert evidence.LOG_HEADING.flags & re.MULTILINE, "a heading is alone on its line, any level"

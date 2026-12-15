@@ -54,7 +54,10 @@ ENV = "TDT_EVIDENCE"
 #: A lane name is a filename and a directory name: no `/`, no dot-lead, nothing that climbs.
 LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 LOG_HEADER = "## LOG"
-#: **The block, not the words**, and it is **imported, never re-spelled.** `harness/devx/worklog_log.py`
+
+
+#: **The block, not the words**, and it is **imported, never re-spelled.**
+#: `harness/devx/worklog_log.py`
 #: owns the heading rule and the lint reads it there, so the writer and the reader cannot drift: a
 #: second copy of this regex is how a lane got `(kept)` on a log that only mentioned the block in a
 #: sentence (LAW-QUEUE 72, repeated one layer down). The identity is recorded as a test in
