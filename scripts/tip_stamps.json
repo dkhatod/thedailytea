@@ -1,20 +1,20 @@
 {
   "wall": {
     "knob-proofs": {
-      "inputs": "1217dd5570229037",
-      "sha": "ccb7eb463"
+      "inputs": "138cff60f44f3949",
+      "sha": "8dfd34ea0"
     },
     "parity": {
-      "inputs": "025577e2da0a1645",
-      "sha": "ccb7eb463"
+      "inputs": "e425d592694e02cd",
+      "sha": "8dfd34ea0"
     },
     "sabotage": {
-      "inputs": "dc27a7f5501bce5e",
-      "sha": "ccb7eb463"
+      "inputs": "3395fae95fb35851",
+      "sha": "8dfd34ea0"
     },
     "scenarios": {
-      "inputs": "40343f8f059560a5",
-      "sha": "ccb7eb463"
+      "inputs": "728c2e216f68a638",
+      "sha": "8dfd34ea0"
     }
   }
 }

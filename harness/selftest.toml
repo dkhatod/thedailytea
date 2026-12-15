@@ -392,6 +392,17 @@ invoker = "the lane that has found the prose and now needs the number: `make mea
 valid = { args = ["TERM=spreads"], expect = "text" }
 invalid = { args = ["TERM=no-such-noun-anywhere"], expect = "refuses" }
 
+[[instrument]]
+name = "search-selftest"
+entry = "scripts/check_search_truth.py"
+command = "make search-selftest"
+timeout = 30
+invoker = "a lane whose search returned nothing: `make search-selftest` is the difference between an absence and a blind read, and it prints what a default search refuses to walk"
+# Both halves come from this tree and need no fixture: a phrase known present must be found and one
+# known absent must not, because `rg` exits 1 for absent and 127 for never-ran with the same stdout.
+valid = { args = [], expect = "text" }
+invalid = { args = ["ARGS=--no-such-flag"], expect = "refuses" }
+
 # --- entry points this gate can see and does not judge, one reason per family ---------------
 # An `[[excluded]]` row is a *family* justified once. The page prints every path a glob matches,
 # so a file joining a family is visible without being a red: the defect this gate was fixed for
