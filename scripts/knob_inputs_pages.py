@@ -130,9 +130,7 @@ def a_phantom_citation_moves_the_doc_census() -> str:
         before = _citation_census(root)
         if before != (0, 0):
             raise ProofFailed(f"an empty page gave {before}, not (0, 0): the fixture is wrong")
-        page.write_text(
-            f"# a page\n\nFollow `{PHANTOM}` for the rest.\n", encoding="utf-8"
-        )
+        page.write_text(f"# a page\n\nFollow `{PHANTOM}` for the rest.\n", encoding="utf-8")
         after = _citation_census(root)
         page.write_text("# a page\n\nNothing here points at code yet.\n", encoding="utf-8")
         back = _citation_census(root)

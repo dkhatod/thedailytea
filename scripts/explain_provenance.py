@@ -257,9 +257,9 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         1,
         "gate:selftest",
-        declared="`impact-base` has its own recipe (Makefile::impact-base) and its own [[instrument]] "
-        "row, so `make selftest` runs it; the ALIASES row says it *composes* impact's selection, "
-        "which is what the answer shares, not what runs it",
+        declared="`impact-base` has its own recipe (Makefile::impact-base) and its own "
+        "[[instrument]] row, so `make selftest` runs it; the ALIASES row says it *composes* "
+        "impact's selection, which is what the answer shares, not what runs it",
     ),
     Provenance("instruments", "none", 1, "ci:nightly.yml"),
     Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
