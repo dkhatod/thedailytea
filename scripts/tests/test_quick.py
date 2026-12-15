@@ -16,6 +16,7 @@ test always forgets: `make quick` may not read "budget exhausted" as green.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -230,3 +231,21 @@ def test_no_edge_anywhere_falls_back_to_the_manifest_and_says_so(
     assert "from the manifest" in joined
     assert "not from the lake (0 covered)" in joined
     assert read.source == "manifest"
+
+
+def test_the_entry_point_imports_as_a_child_the_way_make_invokes_it() -> None:
+    """`make quick` runs `uv run python scripts/quick.py` -- a child with no sys.path from us.
+
+    Everything above imports the module **inside pytest**, where the repo root is already on
+    `sys.path` (conftest, and the `sys.path.insert` at the top of this file). That is not the
+    tree `make quick` runs on: on the merged head `harness/core/proc.py` does
+    `from harness.core.ran import ...`, so a script that puts only `harness/` on its path dies in
+    `core.proc` with `ModuleNotFoundError: No module named 'harness'` -- measured, `make quick`
+    at `9304307f9` printed exactly that and exited 1 while all 17 tests here were green.
+    """
+    from core import proc  # pyrefly: ignore[missing-import]
+
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    ran = proc.run([sys.executable, str(SCRIPTS / "quick.py"), "--help"], cwd=REPO, env=env)
+    assert ran.code == 0, f"quick.py as a child: rc {ran.code}\n{ran.stderr}"
+    assert "usage" in str(ran.stdout).lower()

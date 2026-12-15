@@ -51,7 +51,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = str(Path(__file__).resolve().parent)
-for _extra in (SCRIPTS, str(ROOT / "harness")):
+for _extra in (SCRIPTS, str(ROOT / "harness"), str(ROOT)):
     if _extra not in sys.path:
         sys.path.insert(0, _extra)
 

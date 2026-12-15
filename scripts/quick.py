@@ -65,6 +65,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "harness"))
+# The repo root, not just `harness/`: `harness/core/proc.py` re-exports its value from
+# `harness.core.ran` (an absolute import), so a script that omits ROOT dies in `core.proc` with
+# `ModuleNotFoundError: No module named 'harness'` -- a red that `make quick`'s own tests missed
+# because they import this module *inside pytest*, where ROOT is already on the path.
+sys.path.insert(0, str(ROOT))
 
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
