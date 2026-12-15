@@ -194,10 +194,11 @@ ENTRIES: tuple[Entry, ...] = (
         target=SIZE_TARGET,
         find=SIZE_ANCHOR,
         replace=SIZE_PAD + "\n" + SIZE_ANCHOR,
-        gate="uv run python scripts/check_sizes.py --changed",
+        gate="uv run python scripts/check_sizes.py --changed --base HEAD",
         expect="over budget",
-        note="the lane's size answer. Green on an unchanged tree (zero changed "
-        "files), red the moment one of them passes the ceiling.",
+        note="the lane's size answer, with `--base HEAD` named: a clean tree and no lane claim "
+        "make the bare form refuse to measure (exit 2, no claim), which is honest and useless as "
+        "a gate -- green in a claimed checkout, BASELINE RED in a detached worktree (15 Dec).",
     ),
     Entry(
         name="verify-static-changed-target",
@@ -252,15 +253,14 @@ ENTRIES: tuple[Entry, ...] = (
     ),
 )
 
-#: Guards this catalogue does not mutate, and why. Each is printed on every run:
-#: a gap the reader can argue with, never a gap nobody sees.
-UNPROVABLE: dict[str, str] = {
-    "backend/tests/test_architecture.py::test_layers_match_plan": (
-        "needs a new package under backend/app/ (a directory this sandbox does not "
-        "create on purpose); the layer list itself is not removable in place"
-    ),
-    "backend/tests/test_architecture.py::test_features_layer_is_empty_in_mvp": (
-        "needs a stray module under backend/app/features/; the reservation is a "
-        "filesystem fact, not a configurable one"
-    ),
-}
+from sabotage_catalogue_gates import GATE_ENTRIES  # noqa: E402  # a path import
+
+ENTRIES: tuple[Entry, ...] = (*ENTRIES, *GATE_ENTRIES)
+
+#: Guards this catalogue does not mutate, with the reason. Each prints on every run, and
+#: `--strict-coverage` refuses one: a stub is a decision to argue for, not a place to park.
+UNPROVABLE: dict[str, str] = {}
+
+#: Instruments that print a number, with the proof that the number moves when its input does
+#: (`VALIDATION.md` §G3). Filled by the lane that owns those proofs; printed as `0 of N` today.
+KNOB_PROOFS: dict[str, str] = {}

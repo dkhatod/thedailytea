@@ -37,9 +37,10 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
+
+from harness.core import proc  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -144,14 +145,14 @@ def test_first_minute() -> None:
     """
     make = shutil.which("make")
     assert make, "make is not on PATH: the door cannot be opened, which is the finding"
-    done = subprocess.run(  # noqa: S603  # a fixed argv, never a caller's: the door is ours
-        [make, "help"], cwd=REPO, capture_output=True, text=True, timeout=120
-    )
-    assert done.returncode == 0, (
-        f"`make help` exits {done.returncode}, so the first minute is a refusal:\n"
+    done = proc.run(
+        [make, "help"], cwd=REPO, timeout=120
+    )  # a fixed argv, never a caller's: the door is ours
+    assert done.code == 0, (
+        f"`make help` exits {done.code}, so the first minute is a refusal:\n"
         f"{done.stdout}{done.stderr}"
     )
-    lines = done.stdout.splitlines()
+    lines = str(done.stdout).splitlines()
     assert any(line.rstrip().endswith(INVENTORY) for line in lines), (
         f"the door points at no inventory: no line ends with {INVENTORY!r}"
     )
