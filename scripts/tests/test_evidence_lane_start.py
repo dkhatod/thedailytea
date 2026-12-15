@@ -31,8 +31,13 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import evidence  # noqa: E402  # pyrefly: ignore[missing-import]
+from lanes_harness import git, git_on_path  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: The clone this test runs in: the only repository whose sha `_tip` can be asked for for real.
+REPO = Path(__file__).resolve().parents[2]
 
 #: The lint's rule, **imported** — `harness/devx/worklog_log.py` owns it (§71 moved it out of the
 #: gitignored directory, which is what made an import impossible before). The identity is asserted
@@ -147,3 +152,43 @@ def test_a_lane_name_that_is_not_a_filename_is_refused(root: Path, name: str) ->
     before = sorted(p.name for p in root.rglob("*"))
     assert evidence.lane_start(name, root) == 2
     assert sorted(p.name for p in root.rglob("*")) == before, "a refusal writes nothing"
+
+
+# --- 7. `_tip`: the sha, or `unknown`, and never a plausible fake -------------
+def test_the_tip_is_the_sha_the_checkout_really_has() -> None:
+    """The docstring promises a sha, and no test named `_tip` before this one (review §6)."""
+    tip = evidence._tip(REPO)
+
+    assert re.fullmatch(r"[0-9a-f]{7,40}", tip), tip
+    assert tip == git(REPO, "rev-parse", "--short", "HEAD").strip()
+
+
+def test_the_tip_is_unknown_where_there_is_no_repository(tmp_path: Path) -> None:
+    assert evidence._tip(tmp_path) == "unknown"
+
+
+def test_the_tip_is_unknown_when_git_will_not_execute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review §2's `_tip` divergence: `PermissionError` used to leave the lane start."""
+    git_on_path(tmp_path, monkeypatch, "echo never", mode=0o644)
+
+    assert evidence._tip(tmp_path) == "unknown"
+
+
+def test_the_tip_is_unknown_when_the_cwd_is_a_file(tmp_path: Path) -> None:
+    """Review §2's second divergence: a lane whose checkout was replaced by a file."""
+    afile = tmp_path / "afile"
+    afile.write_text("")
+
+    assert evidence._tip(afile) == "unknown"
+
+
+def test_a_blank_sha_is_unknown_and_not_whitespace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`and tip` and `.strip()` are each unpinned: a blank stdout became `"   "` -- a plausible
+    fake."""
+    git_on_path(tmp_path, monkeypatch, "printf '   \\n'")
+
+    assert evidence._tip(tmp_path) == "unknown"

@@ -42,12 +42,14 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 #: The override a caller may set instead of relying on the resolution (a scratch sweep, a test).
 ENV = "TDT_EVIDENCE"
 
@@ -132,18 +134,13 @@ def _opening_row(stamp: str) -> str:
 
 def _tip(root: Path) -> str:
     """The sha the lane is working on, or `unknown` — never a plausible fake."""
-    try:
-        done = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607 - git is on PATH
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
-    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else "unknown"
+    # A fixed argv, never a shell, and `git` taken from `PATH`: the `# noqa: S607` that stood here
+    # when this was `subprocess.run`'s call said the same two things.
+    done = proc.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, timeout=10)
+    # `check=False` before, so every non-zero status was already `unknown`; `proc.run` raises
+    # neither a timeout nor a missing `git`, so the code is the whole test here too.
+    tip = str(done.stdout).strip()
+    return tip if done.ok and tip else "unknown"
 
 
 def _log_state(text: str) -> str:

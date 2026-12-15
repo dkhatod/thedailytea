@@ -1,11 +1,14 @@
 """The one process runner's contracts (`harness/core/proc.py`).
 
-Two exit contracts are pinned here, because they are what a caller compares against and what a
+Three exit contracts are pinned here, because they are what a caller compares against and what a
 rewrite is most likely to "simplify" into an exception:
 
 - the child's own code passes through, signals included (negative, never remapped);
 - *our* timeout is the named sentinel `proc.TIMEOUT`, returned and not raised, so a tool that
-  treats a hang as evidence keeps working.
+  treats a hang as evidence keeps working;
+- no *start* is an exception either: a tool this host cannot run (absent, or present and not
+  executable) and a `cwd` that is not a directory come back as `Ran`, because LAW-QUEUE 47's
+  "a missing tool is not a crash" is about the tool being unusable, not about one errno.
 
 Every fixture is this interpreter with a one-line program: no network, no repository, no shell.
 """
@@ -163,3 +166,35 @@ def test_a_binary_log_file_is_written_without_a_decoder(tmp_path: Path) -> None:
 
     assert (ran.code, ran.stdout, ran.stderr) == (0, b"", b"")
     assert log.read_bytes() == b"\xff\n"
+
+
+def test_a_tool_present_but_not_executable_is_a_ran_and_not_an_exception(
+    tmp_path: Path,
+) -> None:
+    """`except FileNotFoundError` forgave the one failure the author thought of.
+
+    `PermissionError` is the same fact to a caller -- we never ran anything, so there is no
+    answer -- and it used to leave `proc.run` as a traceback (review raw-runner §2).
+    """
+    tool = tmp_path / "noexec-tool"
+    tool.write_text("#!/bin/sh\nprint('never')\n")
+    tool.chmod(0o644)
+
+    ran = proc.run([str(tool)])
+
+    assert (ran.code, ran.stdout) == (proc.UNAVAILABLE, "")
+    assert ran.unavailable is True
+    assert ran.missing is False, "it is on this host; it would not run"
+    assert "noexec-tool" in ran.stderr, ran.stderr
+
+
+def test_a_cwd_that_is_a_file_is_a_ran_and_not_an_exception(tmp_path: Path) -> None:
+    """The second uncaught `OSError`: a lane's `root` replaced by a file (`_tip` passes `cwd`)."""
+    afile = tmp_path / "afile"
+    afile.write_text("")
+
+    ran = proc.run([sys.executable, "-c", "print('never')"], cwd=afile)
+
+    assert (ran.code, ran.stdout) == (proc.UNAVAILABLE, "")
+    assert ran.unavailable is True
+    assert str(afile) in ran.stderr, ran.stderr

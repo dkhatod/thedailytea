@@ -140,7 +140,9 @@ lost.
 **No `git` on the host is that second case, and it used to be a traceback.** `proc.run` caught only
 `TimeoutExpired`, so every reader here raised `FileNotFoundError` out of `subprocess` — an absence
 that is invisible on the machine that has the tool (LAW-QUEUE 47). Now `proc.Ran.missing` (127, the
-shell's own convention, and no shell is used here) carries an absence as data, and the page refuses
+shell's own convention, and no shell is used here) carries an absence as data, `Ran.unavailable`
+adds 126 (found, not executable) to the same answer, and `proc.run`'s one `except OSError` keeps
+no host's errno on the path to a caller as a traceback. The page refuses
 first with `life: NOT MEASURED (no git)` and exit 2 — because every event on it is read from git, and
 a page of zeros is a measurement of nothing. The same guard covers a **ledger file that is `null`**:
 `read_claims` skips a row that is not an object, as `read_events` already did 250 lines away, instead
