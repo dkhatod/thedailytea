@@ -104,7 +104,11 @@ def _repo(tmp_path: Path) -> tuple[Path, str]:
     (root / "docs").mkdir()
     (root / "docs/decisions.md").write_text("# Decisions\n\nline one\n", encoding="utf-8")
     (root / "harness").mkdir()
+    # A checkout declares where its python lives (`[visibility]`): the graph library holds no
+    # product directory in a constant, so a fixture repo says it itself, as `harness/harness.toml`
+    # does here. `frontend/` is absent because it has no python that imports a backend module.
     (root / "harness/harness.toml").write_text(
+        '[visibility]\npath_roots = ["backend/", ""]\nscan_roots = ["backend"]\n\n'
         "[seam_checks]\n"
         f'"backend/app/composition/" = ["uv run pytest {CONTRACT} -q --durations=10"]\n',
         encoding="utf-8",

@@ -19,11 +19,11 @@ from __future__ import annotations
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from harness.core import proc
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -59,11 +59,9 @@ def _resolves(command: str) -> tuple[int, str]:
     assert argv[0] == "make"
     make = shutil.which("make")
     assert make, "make is not on PATH: no card row can be checked"
-    # S603: argv is the block this repository committed, never input from a caller.
-    done = subprocess.run(  # noqa: S603
-        [make, "-n", *argv[1:]], cwd=REPO, capture_output=True, text=True, timeout=60
-    )
-    return done.returncode, done.stdout + done.stderr
+    # argv is the block this repository committed, never input from a caller.
+    done = proc.run([make, "-n", *argv[1:]], cwd=REPO, timeout=60)
+    return done.code, str(done.stdout) + str(done.stderr)
 
 
 def test_the_card_is_runnable_rows() -> None:

@@ -101,7 +101,7 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: Every raw spawn outside `scripts/`, pinned per top directory: growth anywhere reds, while
 #: today's sites stay named debt. `.agents/` is a vendored skill and `harness-local/` is untracked,
 #: so neither is repo code; a conversion lowers the directory's number in the same commit.
-OUTSIDE_PINS: dict[str, int] = {"harness": 117, "backend": 14, "root": 0}
+OUTSIDE_PINS: dict[str, int] = {"harness": 115, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 
@@ -121,6 +121,14 @@ def raw_spawns(path: Path) -> int:
         1
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
+        and not (
+            # `CompletedProcess` is what a spawn RETURNS, not a spawn: the counter asks for
+            # "an attribute of subprocess" to catch a method nobody has written yet, and this
+            # class is the one member that builds a result in-process. Counting it flagged a
+            # test double that returns the real type (measured 15 Dec) as a raw runner.
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "CompletedProcess"
+        )
         and (
             (
                 isinstance(node.func, ast.Attribute)
@@ -181,7 +189,7 @@ def test_no_directory_outside_scripts_gained_a_raw_runner() -> None:
     """The `harness/bin/` CLI the review predicted: nothing outside `scripts/` was fenced.
 
     The pin is one number per directory, so the first spawn in a new tool reds here even though no
-    entry names it. Today's numbers are the debt this lane only names: 117 under `harness/`, 14
+    entry names it. Today's numbers are the debt this lane only names: 115 under `harness/`, 14
     under `backend/`, none at the root. A conversion lowers the pin; raising it needs a reason.
     """
     found = outside_counts()

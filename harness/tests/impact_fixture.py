@@ -104,7 +104,15 @@ def _repo(tmp_path: Path) -> tuple[Path, str]:
         "from app.comp.deep.a import c_1\n\n\ndef test_deep_chain():\n    assert c_1 == 1\n",
     )
     _write(root, "docs/decisions.md", "# Decisions\n\nline one\n")
-    _write(root, "harness/harness.toml", "[seam_checks]\n")
+    _write(
+        root,
+        "harness/harness.toml",
+        # A checkout declares where its own python lives (`[visibility]`); the graph library
+        # holds no product directory in a constant, so a fixture repo has to say, exactly as
+        # this repository does in `harness/harness.toml`.
+        '[visibility]\npath_roots = ["backend/", "harness/", ""]\n'
+        'scan_roots = ["backend", "harness"]\n\n[seam_checks]\n',
+    )
     for rel in FILLERS.values():
         _write(root, rel, "def placeholder():\n    pass\n")
     return root, _commit(root, "base")

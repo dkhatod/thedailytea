@@ -541,3 +541,64 @@ def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsy
     assert "escapes: NOT REPORTED (n=0 selections scored)" in captured.err
     assert "import closure: cap hit at 4 edges" in captured.err
     assert "graph:" not in captured.out  # stdout stays pipeable nodeids
+
+
+# --- where the graph gets its roots: the checkout's declaration, not the library ---------------
+#
+# `selector_closure` held two tuples naming `scripts/` -- a library reaching into a product
+# directory through a string no import statement shows and no linter sees, which
+# `test_seam_paths.py::test_no_library_module_reaches_into_scripts` refuses. The topology moved
+# to the repository's own `harness/harness.toml` `[visibility]`, so the direction is
+# product -> library and the library owns only the algorithm. These two pin the move: the
+# checkout's declaration is the one live copy, and the graph follows the data.
+
+
+def test_this_checkout_declares_where_its_python_lives() -> None:
+    """Deleting or drifting the declaration is a red test, never a quietly emptier graph.
+
+    `layout_of` cannot tell "this checkout has no python roots" from "someone dropped the
+    table", and an empty layout answers `nothing imports this` about every file in the tree --
+    the sentence that makes a deletion look safe. So the repository's own numbers are pinned
+    here, beside the graph that reads them.
+    """
+    layout = selector_closure.layout_of(ROOT)
+
+    assert layout.scan_roots == ("backend", "harness", "scripts", "plugins"), layout
+    assert layout.path_roots == (
+        "backend/",
+        "harness/bin/",
+        "harness/",
+        "scripts/",
+        "plugins/",
+        "",
+    ), layout
+
+
+def test_the_layout_is_data_so_the_graph_follows_the_declaration(tmp_path: Path) -> None:
+    """Change the data alone and the answer changes: the knob the seam forced has a wire.
+
+    The same tree twice -- `lib/uses.py` imports `lonely` -- with only `scan_roots` differing.
+    Declared, the file has its importer and `make impact` names it; undeclared, the graph is
+    empty and the honest answer is `nothing imports this`. That second answer is why no
+    constant in the library may stand in for a checkout that says nothing. The second consumer
+    is `scripts/impact.py`, which builds the same graph from the same table (`_impact_module`).
+    """
+    for name, scan_roots in (("declared", '["lib"]'), ("undeclared", "[]")):
+        root = tmp_path / name
+        (root / "lib").mkdir(parents=True)
+        (root / "harness").mkdir()
+        (root / "lib" / "lonely.py").write_text("x = 1\n", encoding="utf-8")
+        (root / "lib" / "uses.py").write_text("from lonely import x\n", encoding="utf-8")
+        (root / "harness" / "harness.toml").write_text(
+            f'[visibility]\npath_roots = ["lib/"]\nscan_roots = {scan_roots}\n',
+            encoding="utf-8",
+        )
+
+        graph = selector_closure.ModuleGraph(root)
+
+        if name == "declared":
+            assert graph.layout.scan_roots == ("lib",), graph.layout
+            assert graph.fan_in("lib/lonely.py") == ["lib/uses.py"], graph.files()
+        else:
+            assert graph.layout.scan_roots == (), graph.layout
+            assert graph.fan_in("lib/lonely.py") == [], graph.files()
