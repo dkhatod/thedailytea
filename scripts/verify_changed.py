@@ -91,12 +91,17 @@ def main(
         return static_code
 
     found = select(ROOT, args.base)
-    if found.fallback or not found.tests:
-        why = found.fallback or (
-            "empty selection: no test reaches these files through an import"
-            if found.changed
-            else "no python changed against the base, so no test selection exists"
+    if not found.fallback and not found.changed:
+        # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
+        # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target
+        # exists to name. Said out loud, so the emptiness is a measurement and not an accident.
+        print(
+            "verify-changed: no python changed against the base — the suite is not run, and the"
+            f" static stage above is the whole answer ({static_seconds:.1f} s)"
         )
+        return 0
+    if found.fallback or not found.tests:
+        why = found.fallback or "empty selection: no test reaches these files through an import"
         print(f"verify-changed: fell back to the whole suite — {why}")
         if found.cap_hit:
             cap = selector_closure.MAX_TEST_DEPTH

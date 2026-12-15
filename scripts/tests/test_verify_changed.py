@@ -125,3 +125,17 @@ def test_the_gate_is_the_selection_impact_prints() -> None:
     text = (Path(verify_changed.__file__)).read_text(encoding="utf-8")
     assert "impact_select" in text, "verify-changed must call impact's select, not its own"
     assert "reverse_closure" not in text, "a second closure here is the second selection path"
+
+
+def test_a_doc_only_change_runs_no_suite_and_says_so(capsys: pytest.CaptureFixture[str]) -> None:
+    """A sentence does not need 7 739 tests, and an empty selection must not read as a pass.
+
+    The static stage carries the two doc sweeps, so for a branch with no python change it is the
+    whole answer. The line is printed: "we ran nothing" is only honest when it is visible.
+    """
+    run = Recorder(0)
+    doc_only = _selection(changed=(), tests=())
+    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: doc_only)
+    assert code == 0
+    assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
+    assert "no python changed against the base" in capsys.readouterr().out
