@@ -46,10 +46,16 @@ from coverage, so those files can *never* have an edge (stage 4 is structurally 
 `frontend/src/` instrument); the frontend type gate; and a red that was already on your base —
 stage 1 does not attribute, it only names.
 
-**Exit codes.** 0 every stage green; 1 a stage red (any of them); 2 a stage that could not
-measure — the shape budget ran out before its candidates did, or the lake would not open and the
-manifest had nothing to fall back to. `make` returns 2 for any failed recipe, so the tool's own code
-is printed on its last line.
+**Exit codes.** 0 every stage green. **1** whenever any stage is red -- one red outranks any number
+of stages that could not measure, because `ops` reads 1 as `red` and 2 as `NOT MEASURED`, so a red
+travelling as 2 would vanish from the nightly page. **2** only when nothing is red and a stage
+declined to measure, and there are exactly two such sources: the shape budget ran out before its
+candidates did, or a child was killed at its timeout (`static` 45 s, `sizes` 24 s, `affected` 15 s;
+`harness/core/proc.py:80-81` discards a killed child's every stream, so a kill proves nothing).
+The declined stage still prints `NOT MEASURED` with its reason on its own row: both facts, never
+one. A lake that will not open is **not** a source of 2: it prints `affected: unknown (<file> -- no
+run executed it)` per file and falls back to the manifest, a measured absence rather than a
+decline. `make` returns 2 for any failed recipe, so the tool's own code is printed on its last line.
 
 **A dirty tree is reported, not fatal, and that is a deliberate departure from the brief.** The
 defect the brief predicted is real for `selftest`, which refuses a dirty `STATE.md` because an
@@ -213,6 +219,10 @@ class Stage:
     sample: str = ""
     #: The rule the sample was ordered by, in one word: `recent-red` or `alphabetical`.
     rule: str = ""
+    #: Did this stage run its instrument at all? The row's state is about the work, never about the
+    #: prose under it: `skipped and not detail` read `green` on a dirty tree (main() appends the
+    #: `dirty:` detail to `shape`) and read `skipped` on a clean one with one excluded candidate.
+    measured: bool = False
 
 
 def sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
@@ -294,6 +304,7 @@ def stage_shape(*, base: str, cap: float, discover: bool) -> Stage:
             )
             continue
         green, seconds, out = run_candidate(candidate, cap - spent)
+        stage.measured = True
         if discover:
             verdict = "green" if green else "RED"
             stage.detail.append(f"{candidate.name}: {seconds:.2f} s {verdict} ({candidate.node})")
@@ -341,13 +352,27 @@ def stage_static(*, files: list[str]) -> Stage:
         )
         stage.seconds = time.perf_counter() - started
         return stage
+    budget = STAGE_BUDGET["static"] * 3
     code, out = sh(
         ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(present)}"],
-        timeout=STAGE_BUDGET["static"] * 3,
+        timeout=budget,
     )
     stage.seconds = time.perf_counter() - started
-    if code != 0:
-        stage.reds.append(f"static — {static_cause(out)}")
+    stage.measured = True
+    if code == proc.TIMEOUT:
+        # LAW-QUEUE 59, the same rule `affected` already carries: a killed child keeps no output at
+        # all, so `static_cause("")` is `""` and the page printed `RED: static — ` for a tree that
+        # had not been judged. A kill is a measurement of the clock, never a defect.
+        stage.unmeasurable = (
+            f"static: killed at its {budget:.0f} s timeout with {len(present)} file(s) still "
+            "being linted — a killed child keeps no output, so this stage proved nothing"
+        )
+    elif code != 0:
+        # A red is never blank: an empty `static_cause` is the tool saying nothing on either stream.
+        cause = static_cause(out) or (
+            f"make verify-static exited {code} with no line on either stream"
+        )
+        stage.reds.append(f"static — {cause}")
     return stage
 
 
@@ -397,19 +422,29 @@ def stage_sizes(*, base: str) -> Stage:
     """
     stage = Stage("sizes", STAGE_BUDGET["sizes"])
     started = time.perf_counter()
+    budget = STAGE_BUDGET["sizes"] * 3
     code, out = sh(
         ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base],
-        timeout=STAGE_BUDGET["sizes"] * 3,
+        timeout=budget,
     )
     stage.seconds = time.perf_counter() - started
+    stage.measured = True
     for line in out.splitlines():
         summary = line.strip()
         if (line.startswith("size: ") and "changed file(s)" in line) or summary.startswith(
             "branch:"
         ):
             stage.detail.append(summary)
-    if code != 0:
-        stage.reds.append(f"sizes - {last_line(out)}")
+    if code == proc.TIMEOUT:
+        # §59 again: `check_sizes` gets 24 s, and a kill there printed `RED: sizes - ` with nothing
+        # after the dash -- a red for a tree nobody measured.
+        stage.unmeasurable = (
+            f"sizes: killed at its {budget:.0f} s timeout — a killed child keeps no output, so "
+            "this stage proved nothing"
+        )
+    elif code != 0:
+        said = last_line(out) or f"check_sizes exited {code} with no line on either stream"
+        stage.reds.append(f"sizes - {said}")
     return stage
 
 
@@ -421,6 +456,7 @@ def stage_affected(*, base: str, files: list[str], cap: float) -> Stage:
     stage = Stage("affected", STAGE_BUDGET["affected"])
     started = time.perf_counter()
     read = quick_affected.select(ROOT, base=base, changed=files)
+    stage.measured = True
     stage.detail.extend(read.lines)
     stage.rule = read.rule if read.total else ""
     capped = len(read.nodeids)
@@ -468,6 +504,9 @@ def stage_affected(*, base: str, files: list[str], cap: float) -> Stage:
                 # A kill discards every stream, so the count is **not measurable** after the
                 # fact -- which is exactly why the sample is decided before the run. The facet
                 # says so rather than printing a number the page does not have.
+                # The third facet, and the only one whose numerator is a word: the kill proved
+                # nothing, so `partial 40/346` would be a claim the run did not earn. Measured on
+                # the page (`test_a_killed_affected_run_says_the_count_it_could_not_measure`).
                 stage.sample = f"partial NOT MEASURED/{capped} (time)"
                 stage.unmeasurable = killed.split(" — ", 1)[1]
             else:
@@ -554,15 +593,24 @@ def render(stages: list[Stage], *, base: str, seconds: float) -> str:
     lines = [f"quick: base {base} · {len(stages)} stages · {seconds:.1f} s"]
     for stage in stages:
         # The row is the altitude a lane reads, so it may not say `green` for a stage the run
-        # exits 2 on: `unmeasurable` is its own word, and it outranks the silence of a skip.
+        # exits 2 on -- and it may not hide a verdict the run already holds either. The ladder:
+        #   RED            a red, and if the stage *also* stopped measuring, the row says so after
+        #                  it (both facts, never one -- a later red left `unmeasurable` set and the
+        #                  row printed RED alone while the process exited 2);
+        #   NOT MEASURED   a stage that declined and has no red of its own;
+        #   skipped        a stage that ran its instrument zero times (`measured`), whatever prose
+        #                  it printed under the row -- `skipped and not detail` read `green` on a
+        #                  dirty tree and `skipped` on a clean one with one excluded candidate;
+        #   green          everything else.
+        stopped = f"  (and NOT MEASURED: {stage.unmeasurable})" if stage.unmeasurable else ""
         state = (
-            "RED"
+            "RED" + stopped
             if stage.reds
             else "NOT MEASURED"
             if stage.unmeasurable
-            else "skipped"
-            if stage.skipped and not stage.detail
             else "green"
+            if stage.measured
+            else "skipped"
         )
         over = " over-promise" if stage.seconds > stage.promise else ""
         # Only the stages with a sample carry a facet, so shape/static/sizes stay byte-identical.
@@ -616,7 +664,10 @@ def main(argv: list[str] | None = None) -> int:
 
     unmeasurable = [s for s in stages if s.unmeasurable]
     reds = sum(len(s.reds) for s in stages)
-    code = 2 if unmeasurable else (1 if reds else 0)
+    # One red outranks any number of stages that declined: `ops_types.status_of` maps 2 to
+    # NOT MEASURED, so a red that travelled as 2 lost its verdict on the nightly page and
+    # `step.hard` could not fire. The declined stage still prints its own NOT MEASURED row.
+    code = 1 if reds else (2 if unmeasurable else 0)
 
     if args.json:
         print(
@@ -633,6 +684,12 @@ def main(argv: list[str] | None = None) -> int:
                             "promise": s.promise,
                             "red": bool(s.reds),
                             "unmeasurable": s.unmeasurable,
+                            # The two facts the row carries and the data page did not: how much
+                            # of the selection ran, and the rule that ordered it. Without them
+                            # `red: false` and "ran 0 of 346" were unlearnable from `--json`.
+                            "sample": s.sample,
+                            "rule": s.rule,
+                            "measured": s.measured,
                             "skipped": s.skipped,
                             "detail": s.detail,
                             "reds": s.reds,
@@ -648,6 +705,8 @@ def main(argv: list[str] | None = None) -> int:
         print(FOOTER)
 
     state = "green" if code == 0 else ("red" if code == 1 else "unmeasurable")
+    if code == 1 and unmeasurable:
+        state = f"red, {len(unmeasurable)} stage(s) NOT MEASURED"
     print(f"quick: exit {code} — {state}, {reds} red(s), {seconds:.1f} s of {args.cap:.0f} s")
     return code
 

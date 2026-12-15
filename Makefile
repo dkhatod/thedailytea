@@ -777,11 +777,12 @@ verdict:
 # rule above, and `$(origin BASE)` is the same guard for the same reason.
 # It cannot see a logic bug, a cross-cutting change, the frontend type gate, anything under
 # `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
-# 0 green, 1 red, 2 dirty tree; make reports 2 for any failed recipe, so the tool's own code is
+# 0 green, 1 red, 2 could not be measured (and no stage is red) -- see the named stage; a dirty
+# tree is reported, never fatal. make reports 2 for any failed recipe, so the tool's own code is
 # the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
 .PHONY: quick
 quick:
-	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
+	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = could not be measured (and no stage is red) — see the named stage" >&2; exit $$rc
 
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input

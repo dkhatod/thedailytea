@@ -196,8 +196,13 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             key="quick",
             title="the tree's shape in ten seconds, before the expensive ruler",
             argv=["make", "quick"],
-            legend="0 no tree-shape defect · 1 a defect named in 10 s · 2 no `quick` target on "
-            "this tree (prove absence: `git show <base>:Makefile | grep -c '^quick:'`)",
+            # One sentence for all three legends (`quick.py`'s docstring, this row, the Makefile's
+            # banner): 2 = could not be measured (and no stage is red) -- see the named stage;
+            # 1 = red. A 2 is not a dirty tree and not an absent target: an absent recipe is
+            # `target_absent`'s row above, and a dirty tree is reported, never fatal.
+            legend="0 nothing is red and every stage measured · 1 a defect named in 10 s, even if "
+            "another stage also declined · 2 could not be measured (and no stage is red) — see the "
+            "named stage",
             # First, and cheap, because `selftest` refuses a dirty tree and a lane is always dirty:
             # that correct refusal can hide a crash behind it (LAW-QUEUE 41 — a missing `rg` sat
             # behind the refusal and the page could not read its own failure). Ten seconds of tree
@@ -351,17 +356,10 @@ def loop(
         status, detail = status_of(step, ran)
         facts: dict[str, object] = {}
         if step.key == "selftest":
+            # The counts the page needs. The *verdict* is `status_of`'s: it reads the printed
+            # `N red(s)` for every step, so this run's exit 2 ("could not vouch") cannot hide the
+            # three instruments it already judged red. One home for "a red is a red".
             facts = selftest_facts(ran)
-            # The instrument's own printed count outranks its exit code, because a `2` ("could not
-            # vouch: dirty tree") can be reported *by a run that already judged 3 instruments red*.
-            # That is LAW-QUEUE 41 exactly -- a correct refusal masking another refusal -- and it
-            # made the halt unfireable: `make ops` on a dirty worktree saw `exit 2` here, called it
-            # NOT MEASURED, and spent 20 s producing numbers from a ruler it had been told was
-            # broken. Three reds is a red no matter which code carries it.
-            red = facts.get("reds")
-            if isinstance(red, int) and red > 0:
-                status = RED
-                detail = f"exit {ran.code} — {red} red(s): {ran.tail(2)}"
         elif step.key == "reds":
             facts = reds_facts(ran)
         elif step.key == "claims":

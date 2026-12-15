@@ -338,16 +338,18 @@ def order_by_likelihood(
     failed yesterday is likelier to catch this regression than one that has never failed at all.
 
     The rule comes back with the order because a lane reading `partial 40/345` has to know what the
-    40 are. `recent-red` only when a red key actually applied; `alphabetical` when the lake holds
-    no failure for the sample at all — never the stronger word for the weaker sort.
+    40 are. `recent-red` only when a red key **discriminated** -- moved at least one node, so the
+    order is no longer `sorted()`; `alphabetical` otherwise, including when a red key applied and
+    tied across the whole sample (three nodes sharing one owning file's stamp is the reproducer)
+    and when the lake holds no failure at all. Never the stronger word for the weaker sort.
     """
     ordered = sorted(nodes)  # (c) the tie-break, applied first so it survives the two sorts above
     ordered.sort(key=lambda one: file_red.get(node_file.get(one, one), "") or "", reverse=True)
     ordered.sort(key=lambda one: node_red.get(one, "") or "", reverse=True)
-    used = any(one in node_red for one in nodes) or any(
-        node_file.get(one, one) in file_red for one in nodes
-    )
-    return ordered, ("recent-red" if used else "alphabetical")
+    # Discrimination, not presence: a key that ties everywhere decided nothing, and an order that
+    # equals `sorted()` is alphabetical whatever stamps are in the lake.
+    discriminated = ordered != sorted(nodes)
+    return ordered, ("recent-red" if discriminated else "alphabetical")
 
 
 def red_history(conn) -> tuple[dict[str, str], dict[str, str]]:

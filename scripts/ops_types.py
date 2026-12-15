@@ -8,6 +8,7 @@ the process-group kill that makes its timeout honest.
 
 from __future__ import annotations
 
+import re
 import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +18,10 @@ PAGE_DIR = Path("evidence/ops")
 BUDGET_S = 300
 OK, RED, UNMEASURED = "ok", "red", "NOT MEASURED"
 EXIT_CLEAN, EXIT_HARD, EXIT_FINDING, EXIT_USAGE = 0, 1, 2, 3
+
+#: The count a target prints when it already holds reds ("3 red(s)"). An exit code is a summary a
+#: target may have written before it finished judging; the count is the verdict itself.
+REDS_REPORTED = re.compile(r"(\d+)\s+red", re.I)
 
 
 @dataclass
@@ -80,13 +85,25 @@ class Measure:
 
 
 def status_of(step: Step, ran: Ran) -> tuple[str, str]:
-    """Map one child's exit code to a verdict, using the legend the target itself printed."""
+    """Map one child's exit code to a verdict, using the legend the target itself printed.
+
+    One exception, and it is a ruling rather than a heuristic: **a run that already holds a red is
+    red, whatever code carries it** (LAW-QUEUE 41 -- a correct refusal must not mask another
+    refusal). `selftest` proved the shape first: `--allow-dirty` on a dirty tree exits 2 ("I could
+    not vouch") *after* judging 3 instruments red, and mapping that to NOT MEASURED made the hard
+    stop unfireable. `quick` is the second: it exits 2 for a stage that declined while three other
+    stages are red, so the nightly page lost three real reds. The rule lives here, once, for every
+    step -- the target's own printed count outranks its exit code.
+    """
     if ran.missing:
         return UNMEASURED, ran.missing
     if ran.timed_out:
         return RED, f"timeout {step.timeout} s"
     if ran.code == 0:
         return OK, ran.tail(1)
+    reported = REDS_REPORTED.search(ran.tail(4))
+    if reported and int(reported.group(1)) > 0:
+        return RED, f"exit {ran.code} — {reported.group(1)} red(s): {ran.tail(2)}"
     if ran.code in step.unmeasured_codes:
         return UNMEASURED, f"exit {ran.code} — {ran.tail(2)}"
     return RED, f"exit {ran.code} — {ran.tail(2)}"
