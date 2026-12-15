@@ -378,6 +378,20 @@ absence is visible, and `validate_registry` now refuses to let a phantom come ba
 It stays here rather than being deleted: a reader who remembers `make who` should find out why it
 cannot run, not find nothing."""
 
+[[instrument]]
+name = "measure"
+entry = "scripts/measure.py"
+command = "make measure"
+timeout = 25
+invoker = "the lane that has found the prose and now needs the number: `make measure TERM=<noun>` is what two blind lanes spent 25 and 38 minutes reaching the other way, one file at a time"
+# Both probes come from the tree as it stands and need no fixture, because the claim *is* that the
+# answer is derived from the tree: `spreads` must reach the reporter that prints its score
+# (`backend/app/curated/dev/rhythm.py`) and print a table; a noun nothing measures must be a name,
+# an exit 2 and the topics the index does hold -- never an empty table that reads as "nothing to
+# see". A planted fixture would grade a tree this instrument never answers about.
+valid = { args = ["TERM=spreads"], expect = "text" }
+invalid = { args = ["TERM=no-such-noun-anywhere"], expect = "refuses" }
+
 # --- entry points this gate can see and does not judge, one reason per family ---------------
 # An `[[excluded]]` row is a *family* justified once. The page prints every path a glob matches,
 # so a file joining a family is visible without being a red: the defect this gate was fixed for
