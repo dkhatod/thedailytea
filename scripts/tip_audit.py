@@ -66,6 +66,7 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
@@ -74,12 +75,31 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: What each wall *is*, and the files whose change invalidates its certificate. Data, one row per
-#: wall, because "which files can make this number wrong" is a choice a reader must be able to
-#: argue with -- and because a wall that is not in this table is a wall nobody audits.
-WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    (
+
+class Wall(NamedTuple):
+    """One wall: its name, the number it prints, the inputs a human declared, and its command.
+
+    `declared` is the table a reader argues with -- "which files can make this number wrong" is a
+    judgement, not a fact a program can have -- and `command` is the other half, which
+    `tip_inputs.wall_inputs` derives the rest of the set from. Both, never one: the derivation was
+    written against `knob-proofs` and is blind on `parity` and `scenarios`, so substituting it for
+    this table loses five of the fifteen declared inputs and a red wall keeps a green stamp. The
+    measured four-wall table is in `scripts/tip_inputs.py`.
+    """
+
+    name: str
+    number: str
+    declared: tuple[str, ...]
+    command: str
+
+
+#: What each wall *is*, the files that invalidate its certificate, and the command it runs. Data,
+#: one row per wall, because "which files can make this number wrong" is a choice a reader must be
+#: able to argue with -- and because a wall that is not in this table is a wall nobody audits.
+WALLS: tuple[Wall, ...] = (
+    Wall(
         "sabotage",
         "guards that bit",
         (
@@ -90,8 +110,9 @@ WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "scripts/sabotage_selftest.py",
             "harness/selftest.toml",
         ),
+        "make sabotage",
     ),
-    (
+    Wall(
         # Both proof modules and the registry: a stamp that watched only
         # `knob_proofs.py` read older than the tree, because the proofs it runs live one
         # file over and a commit can move a proof without touching the page.
@@ -103,15 +124,17 @@ WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "scripts/knob_inputs_pages.py",
             "harness/knob_proofs.toml",
         ),
+        "make knob-proofs",
     ),
-    (
+    Wall(
         # The corpus *and* the instruments it judges: a change to a counter is a change to
         # the number this wall certifies, so it has to move the stamp.
         "scenarios",
         "cases per instrument",
         ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
+        "make scenarios",
     ),
-    (
+    Wall(
         "parity",
         "make targets · instruments",
         (
@@ -123,6 +146,8 @@ WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "scripts/explain_provenance.py",
             "scripts/explain_non_gates.py",
         ),
+        "uv run pytest harness/tests/test_selftest.py "
+        "harness/tests/test_primitive_duplication.py -q",
     ),
 )
 
@@ -393,14 +418,38 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
     recorded = stamps(root)
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     out = []
-    for name, number, paths in WALLS:
+    for wall in WALLS:
+        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root)
+        name = wall.name
         stamp = recorded.get(name, {})
         sha = str(stamp.get("sha") or "") or (
             git("log", "-1", "--format=%h", "--", *paths, root=root) or head
         )
         fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
-        out.append((name, number, sha, OK if fresh else "STALE"))
+        out.append((name, wall.number, sha, OK if fresh else "STALE"))
     return out
+
+
+def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
+    """Which of a wall's inputs differ between the stamped tree and `HEAD`, or `None` if unknown.
+
+    `git diff` and not a second digest: the refusal has to say *how many* and *which*, because
+    "the files that make its number have moved" cannot tell a reader whether to re-read one wall or
+    all four. A stamp whose sha this checkout does not have returns `None` -- the sentence then
+    reports the input count it does know rather than a count of zero it does not.
+    """
+    if not paths or not git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root):
+        return None
+    listing = git("diff", "--name-only", sha, "HEAD", "--", *paths, root=root)
+    return [one for one in listing.split("\n") if one]
+
+
+def _moved_clause(moved: list[str] | None, paths: tuple[str, ...]) -> str:
+    """`3 of 44 inputs have changed since (a, b, +1 more)` -- the accusation, quantified."""
+    if not moved:
+        return f"its input set is not the one recorded ({len(paths)} input(s) at this tree)"
+    shown = ", ".join(moved[:3]) + (f", +{len(moved) - 3} more" if len(moved) > 3 else "")
+    return f"{len(moved)} of {len(paths)} input(s) have changed since ({shown})"
 
 
 def certs(audit: Audit, root: Path = ROOT) -> None:
@@ -409,16 +458,23 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     This is the metrology rule the page prints, made blocking. It says nothing about whether a
     wall is *green* -- a red wall is `make sabotage`'s own verdict, tonight 23/26 at this tip for
     reasons in other lanes' material -- it says the number being quoted was read somewhere else.
+
+    The refusal names the wall, the sha its reading was taken at, `HEAD`, and **how much moved**:
+    these stamps carry 6 to 119 inputs, so without the count and the first few paths a reader
+    cannot tell a one-file re-read from a re-read of all four.
     """
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     recorded = stamps(root)
+    by_name = {wall.name: wall for wall in WALLS}
     for name, _number, sha, state in audit.walls:
         if state == OK:
             continue
         read = READ.get(name, f"re-read {name}")
+        wall = by_name.get(name)
+        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root) if wall else ()
         why = (
-            f"its certificate was read at {sha} and this tree is {head}: the files that make "
-            f"its number have moved since"
+            f"its certificate was read at {sha} and this tree is {head}: "
+            f"{_moved_clause(_moved(paths, sha, root), paths)}"
             if recorded.get(name)
             else f"no certificate is recorded and this tree is {head}: nobody has read it here"
         )
@@ -450,7 +506,9 @@ def record(root: Path = ROOT) -> int:
     kept = stamps(root)
     rows: dict[str, dict[str, str]] = {}
     moved: list[str] = []
-    for name, _number, paths in WALLS:
+    for wall in WALLS:
+        name = wall.name
+        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root)
         digest = inputs_digest(paths, root)
         if not digest:
             print(
