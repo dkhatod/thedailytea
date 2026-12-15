@@ -11,15 +11,15 @@ did it flag that do not matter.
 ```
 instrument     cases  recall  precision  fallback  floor                  verdict
 doc-gates      18     1.00    1.00       —         c10 r1.00 p0.90        OK
-impact         16     1.00    1.00       1.00      c10 r1.00 p0.90 f1.00  OK
+impact         17     1.00    1.00       1.00      c10 r1.00 p0.90 f1.00  OK
 spawn-counter  14     1.00    —          —         c10 r1.00              OK
-scenarios: 48 cases · 2.0 s · every instrument at or above its floor
+scenarios: 49 cases · 2.4 s · every instrument at or above its floor
 ```
 
 ## Where it runs
 
 `make selftest` (the nightly guards job) runs it as a registered instrument, and `make scenarios` is
-the same command a person types. It is 2.0 s warm for those 48 cases -- fast enough to be a PR gate,
+the same command a person types. It is 2.4 s warm for those 49 cases -- fast enough to be a PR gate,
 and not one yet: the reversal is a Gate entry in `scripts/explain_gates.py`, whose recorded budget is
 948 lines against 861 today, plus one line in `verify-static`. The number is printed rather than
 pretended.
@@ -40,10 +40,13 @@ Each was tested against inputs a lane happened to think of. A labelled corpus ma
   the expected answer is derived from what was written rather than typed beside it.
 - **A labels file per instrument** (`labels/<instrument>.jsonl` under the run's directory): one JSON
   row per case — the mutation, the view of the instrument, the expected answer. Written before the
-  judgement and readable on its own; the runner reads it back from disk.
+  judgement and readable on its own; the runner reads it back from disk. `impact`'s rows may carry
+  a second view, `caller`: what `verify-changed` *decides* about the selection the instrument printed
+  (the shipped `select`, with a green stub runner), so an empty selection is labelled where it
+  matters — the sentence a lane reads *and* the suite the gate runs.
 - **One runner** (`run.py`): generates, judges, prints the table, exits non-zero below the floor.
 
-Cases live in three modules, one per instrument: `cases_impact.py` (15), `cases_docs.py` (18, four
+Cases live in three modules, one per instrument: `cases_impact.py` (17), `cases_docs.py` (18, four
 sweeps and two vocab *views* so "read the page and decided it is report-only" cannot hide as "never
 opened it"), `cases_spawn.py` (14). `observe.py` is the adapter — it calls the shipped entry points
 and reports what they said; it holds no verdict.

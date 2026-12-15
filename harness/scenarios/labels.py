@@ -25,7 +25,11 @@ class Labelled:
     * `items` -- the exact set the instrument must report (tests selected, findings, claims);
       an empty tuple is the assertion "it reports nothing", which is what precision counts;
     * `contains` -- substrings the emitted output must carry, for the answer that is prose;
-    * `fallback` -- the fallback sentence must contain this (`""` means "no fallback");
+    * `caller` -- substrings the instrument's *consumer* must print about the same answer
+      (`verify-changed` answering `impact`), so a case can pin "not a pass" where it is acted on;
+    * `fallback` -- the fallback sentence must contain this. Omitting the key in an `items` case
+      asserts the opposite -- no fallback was printed (`run.judge`'s fallback axis) -- which is how
+      an *attributed* empty selection stays distinguishable from an unattributable one;
     * `count` -- an integer answer, for a counter.
     """
 

@@ -180,6 +180,9 @@ def _checks(expect: dict[str, object], answer: Answer) -> list[str]:
     for phrase in expect.get("contains", ()):
         if str(phrase) not in answer.text:
             problems.append(f"output is missing {phrase!r}")
+    for phrase in expect.get("caller", ()):
+        if str(phrase) not in answer.caller:
+            problems.append(f"the consumer is missing {phrase!r}")
     if "count" in expect and answer.count != expect["count"]:
         problems.append(f"count {answer.count} != {expect['count']}")
     return problems
