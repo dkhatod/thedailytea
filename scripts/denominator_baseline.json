@@ -1,0 +1,15 @@
+{
+  "measured": "2026-12-15",
+  "bare_rate_lines": 7,
+  "note": "ADR 0195 obligation 4. `scripts/denominator.py` walks this tree's python, finds every f-string conversion that formats a percentage, and counts the ones whose own statement prints no count beside the rate. The seven here are today's measurement, not a target: a rise is exit 1, a fall is a win and this number should come down with it. Raise it only with a reason a reader would accept.",
+  "offenders_at_measurement": [
+    "backend/app/composition/look_measure.py:253",
+    "backend/app/curated/flow/room_support.py:36",
+    "backend/app/curated/dev/pool_census.py:78",
+    "harness/bin/claims.py:425",
+    "harness/bin/claims.py:428",
+    "scripts/edition_reel/loop.py:102",
+    "scripts/edition_reel/index.py:148"
+  ],
+  "cannot_see": "A rate whose numerator or denominator is formatted in another statement, or a percentage built by str(round(x)). The audit reads text: it proves a count is printed on the same statement, never that the count is the right population."
+}
