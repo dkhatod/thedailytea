@@ -120,11 +120,8 @@ class Entry:
     create: str = ""  # content of a file the mutation creates; `find`/`replace` unused
 
     def why_incomplete(self) -> str:
-        """What this row is missing, or `""` when it is whole.
-
-        A half-written row is a refusal by name, never a silent pass: an entry with a
-        target and no gate would otherwise report nothing and read as covered.
-        """
+        """What this row is missing, or `""` when it is whole: a half-written row is a refusal
+        by name, never a silent pass that reads as covered."""
         if not self.gate.strip():
             return "no gate: a mutation with nothing to go red proves nothing"
         if not self.expect.strip():
@@ -136,8 +133,33 @@ class Entry:
         return ""
 
 
-#: The file contents each created-file mutation wrote, so the restore can unlink them.
-_CREATED: dict[Path, str] = {}
+#: Each created-file mutation's path and the directories it had to make (deepest last). `git
+#: status` cannot see an empty directory, so the restore removes them and reports a failure.
+_CREATED: dict[Path, tuple[Path, ...]] = {}
+
+
+def _missing_dirs(path: Path) -> tuple[Path, ...]:
+    """The ancestors of `path` that do not exist yet, outermost first."""
+    missing: list[Path] = []
+    for parent in reversed(path.parents):
+        if not parent.exists():
+            missing.append(parent)
+    return tuple(missing)
+
+
+def _drop(path: Path, dirs: tuple[Path, ...]) -> list[str]:
+    """Unlink a created file and the directories it needed. Returns what would not go."""
+    leftovers: list[str] = []
+    with suppress(FileNotFoundError):
+        path.unlink()
+    if path.exists():
+        leftovers.append(str(path))
+    for directory in reversed(dirs):
+        with suppress(OSError):
+            directory.rmdir()
+        if directory.exists():
+            leftovers.append(f"{directory} (not empty, so it was not made for this mutation only)")
+    return leftovers
 
 
 @dataclass
@@ -247,11 +269,7 @@ def restore_all() -> list[str]:
             broken.append(str(path))
         del _ORIGINALS[path]
     for path in list(_CREATED):
-        with suppress(FileNotFoundError):
-            path.unlink()
-        if path.exists():
-            broken.append(str(path))
-        del _CREATED[path]
+        broken.extend(_drop(path, _CREATED.pop(path)))
     return broken
 
 
@@ -263,9 +281,10 @@ def _apply(root: Path, entry: Entry) -> tuple[int, str, str]:
         # mutation writes one. A file already there means the mutation cannot land at all.
         if path.exists():
             return 0, "absent", "present"
+        made = _missing_dirs(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(entry.create, encoding="utf-8")
-        _CREATED[path] = entry.create
+        _CREATED[path] = made
         return 1, "absent", sha256(path)
     original = path.read_bytes()
     before = hashlib.sha256(original).hexdigest()
@@ -283,10 +302,10 @@ def _apply(root: Path, entry: Entry) -> tuple[int, str, str]:
 def _restore(root: Path, entry: Entry, before: str) -> tuple[bool, str]:
     """Write the cached copy back (or unlink the created file) and prove it byte for byte."""
     path = root / entry.target
-    if _CREATED.pop(path, None) is not None:
-        with suppress(FileNotFoundError):
-            path.unlink()
-        return not path.exists(), "absent"
+    made = _CREATED.pop(path, None)
+    if made is not None:
+        leftovers = _drop(path, made)
+        return not leftovers, "absent" if not leftovers else ", ".join(leftovers)
     original = _ORIGINALS.pop(path, None)
     if original is None:
         # Nothing was cached: the mutation never landed, so there is nothing to undo.
