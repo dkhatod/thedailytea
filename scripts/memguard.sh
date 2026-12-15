@@ -182,6 +182,8 @@ LANE_SRC_JSON=$(json_label "$LANE_SRC")
 # ran without the queue, which is already printed and already in the row as its own state.
 CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
 CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
+# The queue's clock, kept by the shell because it is the only party in scope that sees both sides of
+# admission: null when no helper ran, else whole seconds spent watching `capacity=pending`.
 CAP_WAIT=null
 CPU_S=null; LOAD_START=null; LOAD_END=null; CHILDREN_PEAK=null
 PLAN_DIR=${TMPDIR:-/tmp}/tdt-capacity-$$
@@ -195,9 +197,6 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
     case "$(kv_get gate)" in true) CAP_GATE=true ;; esac
     case "$(kv_get bypass)" in true) CAP_BYPASS=true ;; esac
     v=$(kv_get capacity); case "$v" in pending|held|gate|bypass|inert|off|refused) CAP_STATE=$v ;; esac
-    # The queue's own clock, in seconds. Left null when the helper never planned, so an absent
-    # measurement is not read as a fast queue.
-    v=$(kv_get wait_s); case "$v" in ''|*[!0-9.]*) : ;; *) CAP_WAIT=$v ;; esac
     v=$(kv_get njobs); [ -n "$v" ] && CAP_NJOBS=$v
     v=$(kv_get workers); [ -n "$v" ] && CAP_WORKERS=$v
     v=$(kv_get nproc); [ -n "$v" ] && CAP_NPROC=$v
@@ -259,7 +258,18 @@ plan_wait() { # the queue happens before the clock starts: `seconds` is the run,
     sleep 0.1; waited=$((waited + 1))
   done
   cap_read
-  while [ "$CAP_STATE" = pending ] && kill -0 "$PID" 2>/dev/null; do sleep 0.2; cap_read; done
+  # The queue's duration, timed here because this is the one place in scope that sees both sides of
+  # it: the helper writes `capacity=pending` *before* it asks for a slot and rewrites the plan when
+  # admission answers (`held|gate|refused`), so the gap between the two sightings is the wait.
+  # Whole seconds (`date +%s` is the only portable clock a POSIX shell has), so a sub-second wait
+  # reads as 0; `capacity` says whether the run queued at all, and the pair is what `C3` sums.
+  if [ "$CAP_STATE" = pending ]; then
+    QUEUED_AT=$(date +%s)
+    while [ "$CAP_STATE" = pending ] && kill -0 "$PID" 2>/dev/null; do sleep 0.2; cap_read; done
+    CAP_WAIT=$(( $(date +%s) - QUEUED_AT ))
+  else
+    CAP_WAIT=0
+  fi
   return 0
 }
 

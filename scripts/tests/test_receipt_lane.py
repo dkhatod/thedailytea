@@ -9,10 +9,10 @@ which one named the row (`env`, `branch`, `detached`): an explicit id and an inf
 different facts.
 
 The second field this file pins is `wait_s`, the seconds the capacity queue held the run. `C3` was
-unscorable without it -- `harness/core/capacity.py` wrote its state after admission and
-`scripts/memguard.sh` starts its `seconds` clock after the queue -- so a run that waited is
-recorded as having waited, and one that never queued (off, inert, bypass) records a measured `0.0`
-rather than an absent field.
+unscorable without it: `scripts/memguard.sh` starts its `seconds` clock *after* the queue, so the
+wait belonged to no field at all. The shell times it between the helper's `capacity=pending` plan
+and the decided one, in whole seconds; a run that never queued (`off`, `inert`, `bypass`) records a
+measured `0`, and a row written with no helper at all records no field.
 """
 
 from __future__ import annotations
@@ -73,15 +73,15 @@ def test_a_run_that_never_queued_records_a_measured_zero(tmp_path: Path) -> None
     assert rc == 0, written
     row = row_of(receipt)
     assert row["capacity"] == "off", row
-    assert row["wait_s"] == 0.0, row
+    assert row["wait_s"] == 0, row
 
 
 def test_a_queued_run_records_the_seconds_the_queue_held_it(tmp_path: Path) -> None:
-    """The whole chain in one row: the helper times the wait, the plan carries it, the row keeps it.
+    """The whole chain in one row: pending plan -> wait -> decided plan -> row.
 
-    One core budget and a weight of one core, held by this test itself: the guarded `true` must wait
-    for the release, so `wait_s` cannot be a zero that only looks measured. The holder is the real
-    `reserve()` of the tree under test, not a lock file written by hand.
+    One core budget held by this test itself, so the guarded `true` must wait for the release and
+    `wait_s` cannot be a zero that only looks measured. The holder is the real `reserve()` of the
+    tree under test, not a lock file written by hand.
     """
     import subprocess
     import sys
@@ -102,7 +102,7 @@ def test_a_queued_run_records_the_seconds_the_queue_held_it(tmp_path: Path) -> N
                 f"with reserve(1, 'holder', policy=policy, root=Path({str(tmp_path)!r}),"
                 " load1=lambda: 0.0):\n"
                 "    print('held', flush=True)\n"
-                "    time.sleep(2)\n"
+                "    time.sleep(2.5)\n"
             ),
         ],
         stdout=subprocess.PIPE,
@@ -125,7 +125,57 @@ def test_a_queued_run_records_the_seconds_the_queue_held_it(tmp_path: Path) -> N
         assert rc == 0, written
         row = row_of(receipt)
         assert row["capacity"] in ("held", "gate"), row
-        assert row["wait_s"] > 0.2, row
+        assert row["wait_s"] >= 2, row  # whole seconds: a 2.5 s queue reads as 2
+    finally:
+        holder.kill()
+        holder.wait(timeout=20)
+
+
+def test_a_refused_run_records_the_wait_it_spent_before_refusing(tmp_path: Path) -> None:
+    """A refusal is a row too: `capacity=refused`, and the seconds it waited before giving up.
+
+    Nothing ran, so the row may not look like a run (`tool_ok` readers see exit 75), but the wait
+    is the whole reason it exists: a refusal nobody can price against `wait_s` is a refusal nobody
+    can tune.
+    """
+    import subprocess
+
+    from memguard_support import REPO
+
+    holder = subprocess.Popen(  # noqa: S603 - argv, never a shell
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, time\n"
+                f"sys.path.insert(0, {str(REPO)!r})\n"
+                "from pathlib import Path\n"
+                "from harness.core.capacity import Policy, reserve\n"
+                f"policy = Policy(cpu_budget=1, wait_s=60, wait_refresh_s=0.1, load_ceiling=1e9)\n"
+                f"with reserve(1, 'holder', policy=policy, root=Path({str(tmp_path)!r}),"
+                " load1=lambda: 0.0):\n"
+                "    print('held', flush=True)\n"
+                "    time.sleep(3)\n"
+            ),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        holder.stdout.readline() if holder.stdout else ""
+        (tmp_path / "policy.toml").write_text(
+            "[capacity]\ncpu_budget = 1\nwait_s = 1\nmax_njobs = 1\n", encoding="utf-8"
+        )
+        receipt = tmp_path / "receipt.txt"
+        rc, written = run(
+            ["512", "60", "true"],
+            receipt,
+            {"TDT_CAPACITY_POLICY": str(tmp_path / "policy.toml"), "TDT_WEIGHT": "1"},
+        )
+        assert rc == 75, written
+        row = row_of(receipt)
+        assert row["capacity"] == "refused", row
+        assert row["wait_s"] >= 1, row
     finally:
         holder.kill()
         holder.wait(timeout=20)

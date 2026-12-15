@@ -1,24 +1,39 @@
-# STATE — lane/verdict-seven
+# STATE — lane/lane-id
 
-**Base:** `49db40b0c` (`land/final5` when the worktree was cut; that branch has since moved to
-`d7e06a30a`, so `git diff land/final5..HEAD` lists 15 files that are not mine in reverse).
-**HEAD:** `3ee549ac9` — 4 commits, 7 files. **Unpushed.**
+**Base:** `14b391fd3` (`land/final5` when the worktree was cut). **HEAD:** see `git log -1`.
+**Unpushed.**
 
-**Next command:** nothing owed on the code. `make ops` once the tree is green enough to price;
-`--cap` is the one item open and it is owned by `scripts/quick.py`, which this lane was told not to
-touch. `tests: uv run python -m pytest harness/tests/test_ops.py harness/tests/test_ops_verdicts.py`
-→ 51 pass. `law_check` → 0 reds. `check_sizes --changed --base land/final5` → 7 of mine, 0 over.
+**Next command:** the chain is proved; nothing is owed on the code.
 
-**What changed:** every step's verdict is the line its own producer prints (`selftest: exit 1 — 1
-red(s)`, `reds: exit 2 — …`, `claims: exit 0 — register sound`, the recipe's `NAME: exit N — legend`,
-`life: NOT MEASURED (…)`), keyed by the step's name; the detail is that line verbatim; a step that
-prints none and died is `broken`, which halts. The old reader understood `quick:` only and sliced
-`tail(4)[:300]`.
+    make trial-report LANES=lane-id          # 1 session, 17 rows, B6 = 2.5 s (12 of 17 rows carry wait_s)
+
+**What changed.** A receipt row now names its lane without the lane doing anything, says which
+source named it, and carries the seconds the capacity queue held the run:
+
+- `lane` ← `TDT_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
+  branch → its own name, `lane_source: branch`), else `detached:<short-sha>` (`lane_source:
+  detached`), because `HEAD` is not a lane.
+- `wait_s` ← timed by `scripts/memguard.sh` between the helper's `capacity=pending` plan and the
+  plan that answers admission (whole seconds; `0` when the run never queued, absent when no helper
+  ran). `harness/core/*` is out of this lane's scope, so the clock is the shell's, not the queue's.
+- `scripts/trial_report.py` joins sessions and `--lanes` on the row's `lane`, accepts
+  `detached:<prefix>`, and `C3` prints B1 against the measured B6 with the count of rows that
+  predate the field (so B6 is a floor, never a silent zero). `queue_s` joins the JSON totals.
+
+**Measured.** 103 scoped tests pass (receipt lane, memguard, trial report, kit receipts, queue
+seconds, capacity, session report, visibility receipts). `check_sizes --changed --base 14b391fd3`
+→ 0 over budget, 0 over ceiling. `ruff check .` and `ruff format --check .` clean. `sh -n
+scripts/memguard.sh` clean.
 
 **Open questions for the owner.**
-1. `--cap` prints `8.2 s of 5 s` and caps nothing (`scripts/quick.py:677` is its only read) — fix is
-   in the held file: scale `STAGE_BUDGET` by `args.cap` before the stages run, so the denominator
-   is the budget they honour.
-2. `status_of` returns `red` for a timeout; §58 says a timeout is `NOT MEASURED`, never red — not
-   changed here (out of scope), named in the report.
-3. My branch needs a rebase on the moved `land/final5` before it can land.
+1. `harness/core/capacity.py` is at **700/700** lines (unchanged here; nothing left in it): the
+   next edit there reddens the size gate. The split it wants is the flock pool (`_pool`, `_take`,
+   `_meta_of`, `_marker`, `_position`) into `harness/core/capacity_pool.py`.
+2. `wait_s` is whole seconds, so a sub-second queue and "never queued" both read 0; `capacity`
+   tells them apart, and the pair is what C3 sums. A millisecond clock would cost a second
+   interpreter start on every guarded run, or a field in `harness/core` (out of scope).
+3. Nothing in the lake names the *class* of the time a session spends outside a guarded command
+   (B2/B3/B4/B5/B7), so C3's "largest class" is still only half checkable; the queue half is now
+   closed.
+4. `TDT_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
+   silently means "wait". Named, not changed (the brief calls it invalid to `Settings`).

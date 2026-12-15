@@ -24,12 +24,13 @@ failed one.
 
 **What it refuses to score.** A claim whose data is absent is a finding. C3 needs a wall-time
 *class*: the receipt records a command's duration (`seconds`, which is `B1`) and the seconds the
-capacity queue held it (`wait_s`, which is `B6` -- measured by `harness/core/capacity.py`, which is
-the only process that knows when admission was asked and answered; `scripts/memguard.sh` starts its
-`seconds` clock after `plan_wait`, so the two numbers are disjoint). What the lake still cannot
-split is the *remainder*: no row says whether it was a retry (B2), a re-read (B3), a wrong tool
-(B4), the coarse gate (B5) or a review wait (B7). So C3 prints B1 against B6 with their totals, and
-says which half of the claim is now checkable (B6 cannot lead if it is smaller) and which is not
+capacity queue held it (`wait_s`, which is `B6` -- `scripts/memguard.sh` times the gap between the
+helper's `capacity=pending` plan and the plan that answers admission; its `seconds` clock starts
+only after that, so the two numbers are disjoint; both are whole seconds). What the lake still
+cannot split is the *remainder*: no row says whether it was a retry (B2), a re-read (B3), a wrong
+tool (B4), the coarse gate (B5) or a review wait (B7). So C3 prints B1 against B6 with their
+totals, and says which half of the claim is now checkable (B6 cannot lead if it is smaller) and
+which is not
 (B1 being the largest needs the remainder split). Rows recorded before `wait_s` landed carry none
 and are counted, so B6 is a floor and never a silent zero.
 
@@ -466,8 +467,8 @@ def _claim_c3(chosen: Sequence[Session], wall: int, b1: int, b1_pct: str) -> str
     return (
         head
         + f"{verdict}. "
-        + f"B1 is {b1} s of {wall} s session wall ({b1_pct}); B6 (`wait_s`, measured by "
-        "`harness/core/capacity.py` at admission) is "
+        + f"B1 is {b1} s of {wall} s session wall ({b1_pct}); B6 (`wait_s`, the shell's clock "
+        "between the pending plan and the admission answer) is "
         + (f"{queue:.1f} s" if timed else "unrecorded")
         + f" across {len(timed)} of {len(rows)} rows"
         + (

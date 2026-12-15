@@ -341,10 +341,9 @@ class CapacityRefused(SystemExit):
     `unknown`, never 0. The waiting line and the refusal line are already on stderr by then.
     """
 
-    def __init__(self, line: str, wait_s: float = 0.0) -> None:
+    def __init__(self, line: str) -> None:
         super().__init__(EXIT_UNKNOWN)
         self.line = line
-        self.wait_s = wait_s  # seconds spent waiting before giving up (see `Reservation.wait_s`)
 
 
 @dataclass
@@ -358,7 +357,6 @@ class Reservation:
     capacity: str = "held"  # held | gate | bypass | inert | off
     policy: Policy | None = None
     held: tuple[Path, ...] = ()
-    wait_s: float = 0.0  # seconds admission held the run; 0.0 is real, off/inert/bypass never queue
 
     def __str__(self) -> str:  # one shape for a log line, used by the guard's plan file
         return f"{self.capacity} weight={self.weight} gate={self.gate} bypass={self.bypass}"
@@ -633,7 +631,7 @@ def reserve(
                     "or record the bypass with TDT_CAPACITY_NOWAIT=1"
                 )
                 print(line, file=out)
-                raise CapacityRefused(line, wait_s=elapsed)
+                raise CapacityRefused(line)
             if printed < 0 or elapsed - printed >= chosen.wait_refresh_s:
                 position = _position(marker) if marker is not None else 1
                 state.position = position
@@ -656,7 +654,6 @@ def reserve(
             time.sleep(min(POLL_S, max(0.02, chosen.wait_s - elapsed)))
         state.capacity = "gate" if is_gate_run else "held"
         state.held = tuple(path for path, _ in taken)
-        state.wait_s = round(time.monotonic() - started, 3)
         yield state
     finally:
         for _, fd in taken:

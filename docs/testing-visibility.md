@@ -395,9 +395,10 @@ with one that took four cores for the same wall time, and that conflation is how
 recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
 `cpu_s` (`ru_utime + ru_stime` of the child, from `wait4` — the shell's `wait` cannot see it),
 `nproc`, `njobs` (the pytest worker count actually run, `null` for anything else), `load1_start`,
-`load1_end`, `nice`, `wait_s` (the seconds admission held the run, timed inside the helper because
-the shell starts its `seconds` clock after the queue: `0.0` when it never queued, absent when no
-helper ran), and the admission verdict `weight` · `label` · `gate` · `bypass` · `capacity`
+`load1_end`, `nice`, `wait_s` (whole seconds the capacity queue held the run: `scripts/memguard.sh`
+times the gap between the helper's `capacity=pending` plan and the plan that answers admission,
+because its `seconds` clock starts only after the queue -- `0` when the run never queued, absent
+when no helper ran), and the admission verdict `weight` · `label` · `gate` · `bypass` · `capacity`
 (`held` · `gate` · `bypass` · `inert` · `off` · `refused`). The fields are **additive**: the schema
 version does not move for a new key, and every row written before them still parses (`cpu_s` is
 then absent, and the profiler says `tier from ram (no cpu_s in these rows)` rather than treating

@@ -64,8 +64,8 @@ kwargs = dict(policy=policy, root=Path({root!r}), gate={gate!r}, load1=load1)
 if {nowait!r}:
     kwargs["nowait"] = True
 with reserve({weight!r}, {label!r}, **kwargs) as res:
-    print("held weight=%s gate=%s bypass=%s position=%s wait_s=%s"
-          % (res.weight, res.gate, res.bypass, res.position, res.wait_s), flush=True)
+    print("held weight=%s gate=%s bypass=%s position=%s"
+          % (res.weight, res.gate, res.bypass, res.position), flush=True)
     time.sleep({sleep_s})
 print("released", flush=True)
 """
