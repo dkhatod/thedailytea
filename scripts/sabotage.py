@@ -51,16 +51,13 @@ in that window would lose the edit the restore writes back.
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import os
-import re
 import signal
 import subprocess
 import sys
 import time
-import tomllib
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,8 +68,12 @@ GATE_TIMEOUT_S = 180.0
 # `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness
 # is a package: the repo root goes on the path so the one process runner can be imported.
 sys.path.insert(0, str(ROOT))
+# `scripts/` is not a package either: the discovery half and the self-test half are sibling
+# modules, imported by path for the same reason as the harness package above.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from sabotage_discovery import _instruments, guard_ids  # noqa: E402  # a path import
 
 # Verdicts a row can carry. The first four are the ones the selftest pins.
 BITE = "BITE"
@@ -133,6 +134,7 @@ class Entry:
         if not self.find:
             return "no find: a created-file row is the only mutation without an anchor"
         return ""
+
 
 #: The file contents each created-file mutation wrote, so the restore can unlink them.
 _CREATED: dict[Path, str] = {}
@@ -335,80 +337,6 @@ def _reason_line(text: str, needle: str, limit: int = 160) -> str:
 def _last_line(text: str, limit: int = 120) -> str:
     lines = [line for line in text.splitlines() if line.strip()]
     return " ".join(lines[-1].split())[:limit] if lines else ""
-
-
-# ------------------------------------------------------------------- discovery
-def _tests_in(path: Path) -> list[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    return [
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and node.name.startswith("test_")
-    ]
-
-
-def discover(root: Path, patterns: Iterable[str]) -> list[str]:
-    """Every pytest guard in the files the catalogue names (plus any glob).
-
-    The catalogue cannot be the only list: a new `def test_` in a guard file is
-    a new guard, and an unproven guard is a hole. Discovery is what makes that
-    hole loud (`UNCOVERED`) instead of invisible.
-    """
-    found: list[str] = []
-    for pattern in sorted(set(patterns)):
-        path = root / pattern
-        for one in sorted([path] if path.is_file() else list(root.glob(pattern))):
-            for name in _tests_in(one):
-                found.append(f"{one.relative_to(root).as_posix()}::{name}")
-    return found
-
-
-def makefile_guards(root: Path) -> list[str]:
-    """The checks `verify-static-changed` runs, read out of the Makefile.
-
-    `SCOPED_STATIC` is the one owner of the lane's linters (ruff check, ruff
-    format, pyrefly); the target then runs the scoped size gate. Parsing them
-    means a *fifth* command added to that line arrives here as an `UNCOVERED`
-    guard instead of passing unproven.
-    """
-    makefile = root / "Makefile"
-    if not makefile.is_file():
-        return []
-    text = makefile.read_text(encoding="utf-8")
-    guards: list[str] = []
-    scoped = re.search(r"^SCOPED_STATIC = (.+)$", text, re.MULTILINE)
-    if scoped:
-        for part in scoped.group(1).split("&&"):
-            command = part.strip().split("$(")[0].strip()
-            if command:
-                guards.append(f"Makefile::SCOPED_STATIC::{command}")
-    if re.search(r"^verify-static-changed:", text, re.MULTILINE) and re.search(
-        r"check_sizes\.py --changed", text
-    ):
-        guards.append("Makefile::verify-static-changed::scripts/check_sizes.py --changed")
-    return guards
-
-
-def _instruments(root: Path) -> int:
-    """How many `[[instrument]]` rows the selftest manifest carries: the fourth number's floor.
-
-    Read with `tomllib` rather than by importing `harness.core.selftest`: this is a count,
-    not a decision, and a tool that mutates `harness/selftest.toml` must not hold the
-    registry's validating loader open while it does. A missing or unreadable manifest is
-    `0` -- the line then reads `0/0`, which is true, rather than a traceback.
-    """
-    manifest = root / "harness" / "selftest.toml"
-    try:
-        raw = tomllib.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
-        return 0
-    return len(raw.get("instrument", []))
-
-
-def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
-    """The live inventory: pytest guards plus the Makefile's disclosed checks."""
-    return discover(root, guard_globs) + makefile_guards(root)
 
 
 # ------------------------------------------------------------------ one entry
@@ -632,152 +560,19 @@ def _summary(report: Report) -> str:
     )
 
 
-# ---------------------------------------------------------------- self testing
-@dataclass(frozen=True)
-class Case:
-    name: str
-    expected: str
-    status: str
+def selftest(workdir: Path, verdict: Callable[[Row], str] | None = None) -> list:
+    """The tool's own proof, re-exported: `scripts/tests/test_sabotage.py` drives this name.
 
-    @property
-    def ok(self) -> bool:
-        return self.status == self.expected
-
-
-GATE_SCRIPT = """#!/bin/sh
-if grep -q 'VALUE = 2' guarded.py; then
-  echo "guard: VALUE grew past its budget"
-  exit 3
-fi
-echo "guard: VALUE is 1"
-"""
-
-#: The same mutation, a red for a reason that is not the mutant's: a coincidence.
-WRONG_GATE_SCRIPT = """#!/bin/sh
-if grep -q 'VALUE = 2' guarded.py; then
-  echo "something else broke"
-  exit 3
-fi
-echo "guard: VALUE is 1"
-"""
-
-
-def _case_entry(**overrides: object) -> Entry:
-    fields: dict[str, object] = {
-        "name": "case",
-        "guard": "scripts/sabotage.py::selftest",  # a real pointer: the sweep reads scripts/
-        "target": "guarded.py",
-        "find": "VALUE = 1",
-        "replace": "VALUE = 2",
-        "gate": "sh gate.sh",
-        "expect": "VALUE grew past its budget",
-    }
-    fields.update(overrides)
-    return Entry(**fields)  # type: ignore[arg-type]
-
-
-#: Each way the tool could be wrong, and the verdict that must come back.
-SELFTEST_CASES: tuple[tuple[str, Entry], ...] = (
-    ("bite", _case_entry()),
-    ("ineffective", _case_entry(find="VALUE = 99", replace="VALUE = 98")),
-    ("silent", _case_entry(replace="KEEP = 'silenced'")),
-    (
-        "wrong-reason",
-        _case_entry(gate="sh wrong.sh"),
-    ),
-    ("baseline-red", _case_entry(gate="sh -c 'echo baseline broken; exit 4'")),
-    ("timeout", _case_entry(gate="sleep 5")),
-)
-
-
-def selftest(workdir: Path, verdict: Callable[[Row], str] | None = None) -> list[Case]:
-    """Run the tool against entries built to be wrong, and grade its verdicts.
-
-    Without this, `make sabotage` green means "the tool printed BITE", which is
-    exactly as strong as a flake tool that always returns 0. `verdict` is the
-    seam a caller uses to prove this function itself can fail.
+    The cases live in `sabotage_selftest` (one responsibility per module, and this file was at
+    its size budget); the import is late because that module imports this one.
     """
-    cases: list[Case] = []
-    for name, entry in SELFTEST_CASES:
-        root = Path(workdir) / name
-        (root / "guarded.py").parent.mkdir(parents=True, exist_ok=True)
-        (root / "guarded.py").write_text("VALUE = 1\nKEEP = 'k'\n", encoding="utf-8")
-        (root / "gate.sh").write_text(GATE_SCRIPT, encoding="utf-8")
-        (root / "wrong.sh").write_text(WRONG_GATE_SCRIPT, encoding="utf-8")
-        report = run_catalogue([entry], root, echo=lambda line: None, timeout=0.3)
-        row = report.rows[0]
-        status = verdict(row) if verdict else row.status
-        cases.append(Case(name, _expected(name), status))
-    return cases
+    import sabotage_selftest  # pyrefly: ignore[missing-import]  # a path import
 
-
-#: The one discovered guard the coverage cases are built around: `_tests_in` reads a name, it
-#: does not run anything, so a `def test_` that asserts nothing is the honest fixture.
-GUARD_FILE = "def test_guarded() -> None:\n    assert True\n"
-
-
-@dataclass(frozen=True)
-class CoverageCase:
-    """One way `--strict-coverage` could be wrong, and the exit code that must come back."""
-
-    name: str
-    covered: bool  # a biting mutation covers the single discovered guard
-    strict: bool
-    stub: bool  # an UNPROVABLE row is in the catalogue
-    expected: int
-
-
-#: The four answers the flag has. `named debt` stays green because a gap the reader can argue
-#: with is not a lie; the flag's whole job is to make it a failure when a gate asks for proof.
-COVERAGE_CASES: tuple[CoverageCase, ...] = (
-    CoverageCase("strict-uncovered", covered=False, strict=True, stub=False, expected=EXIT_SILENT),
-    CoverageCase("gap-named", covered=False, strict=False, stub=False, expected=EXIT_OK),
-    CoverageCase("strict-unprovable", covered=True, strict=True, stub=True, expected=EXIT_SILENT),
-    CoverageCase("stub-named", covered=True, strict=False, stub=True, expected=EXIT_OK),
-)
-
-
-def coverage_selftest(workdir: Path) -> list[Case]:
-    """`--strict-coverage` graded on the exit code, because that code is what a gate spends.
-
-    Without this the flag is a claim about itself: it was written, had no caller and no test,
-    and a rule nothing proves is the same debt one level up.
-    """
-    cases: list[Case] = []
-    for case in COVERAGE_CASES:
-        root = Path(workdir) / case.name
-        (root / "scripts").mkdir(parents=True, exist_ok=True)
-        (root / "scripts" / "test_guard.py").write_text(GUARD_FILE, encoding="utf-8")
-        (root / "guarded.py").write_text("VALUE = 1\nKEEP = 'k'\n", encoding="utf-8")
-        (root / "gate.sh").write_text(GATE_SCRIPT, encoding="utf-8")
-        entries = [_case_entry(guard="scripts/test_guard.py::test_guarded")] if case.covered else []
-        report = run_catalogue(
-            entries,
-            root,
-            echo=lambda line: None,
-            timeout=0.3,
-            guard_globs=("scripts/test_guard.py",),
-            unprovable={"scripts/other.py::test_other": "a shape"} if case.stub else {},
-            strict_coverage=case.strict,
-        )
-        cases.append(Case(case.name, str(case.expected), str(report.exit_code)))
-    return cases
-
-
-def _expected(name: str) -> str:
-    return {
-        "bite": BITE,
-        "ineffective": INEFFECTIVE,
-        "silent": SILENT,
-        "wrong-reason": WRONG,
-        "baseline-red": BASELINE,
-        "timeout": TIMEOUT,
-    }[name]
+    return sabotage_selftest.selftest(workdir, verdict=verdict)
 
 
 # ------------------------------------------------------------------------- cli
 def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...], dict[str, str]]:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sabotage_catalogue  # pyrefly: ignore[missing-import]  # a path import
 
     return (
@@ -835,7 +630,10 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         import tempfile
 
         workdir = Path(args.workdir) if args.workdir else Path(tempfile.mkdtemp(prefix="sabotage-"))
-        cases = selftest(workdir, verdict=verdict) + coverage_selftest(workdir)
+        import sabotage_selftest  # pyrefly: ignore[missing-import]  # a path import
+
+        cases = sabotage_selftest.selftest(workdir, verdict=verdict)
+        cases += sabotage_selftest.coverage_selftest(workdir)
         for case in cases:
             mark = "ok" if case.ok else "WRONG"
             print(
