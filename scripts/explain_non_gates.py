@@ -85,6 +85,18 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="card",
+        does=(
+            "prints the toolbelt in ≤ 15 lines, or with `--check` / `CARD_WRITE=1` compares and "
+            "rewrites the generated block in `docs/harness/HEAD.md`"
+        ),
+        because=(
+            "the answer is the page it prints, not the exit code: `--check` exits 1 for a page "
+            "that drifted from `scripts/explain_targets.py`, which is a fact about the docs, "
+            "never about the tree - and the bare form writes nothing"
+        ),
+    ),
+    NonGate(
         target="concepts",
         does=(
             "checks the ledger against the tree it renders (`--check` is the default); "
