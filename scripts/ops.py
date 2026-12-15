@@ -55,9 +55,14 @@ branch's gates are the ones that would have caught its bugs (it runs the two che
 already runs), and whether the owner agreed with the escalation default (it proposes one and dates
 it; silence is not approval).
 
-Exit contract for `make ops` — 0 every step measured and no finding · 1 a hard failure (selftest
-red, or the page cannot be written) · 2 the page was produced but at least one row is red or NOT
-MEASURED, or the budget was exceeded (the tree's state is a fact, not the loop's failure) · 3 usage.
+Exit contract for `make ops` — 0 every step measured and no finding · 1 a hard failure (a red at
+`selftest`, a step whose page says `broken`, or the page cannot be written) · 2 the page was
+produced but at least one row is red or NOT MEASURED, or the budget was exceeded (the tree's state
+is a fact, not the loop's failure) · 3 usage.
+
+The verdict words a step's own page may print are `red`, `unmeasurable`, `broken` (see
+`ops_types.page_verdict`): `make` exits 2 for *any* failed recipe, so the code cannot carry the
+verdict and the words are the contract (LAW-QUEUE 57).
 """
 
 from __future__ import annotations
