@@ -908,6 +908,17 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
+# --- Which command prints a number about this noun (`scripts/measure.py`) ---
+# `make find` answers "does a concept already exist"; this answers the other half of the two blind
+# lanes' failure: the prose is findable in a minute and the *measurement* cost 25 and 38 minutes,
+# because nothing mapped a domain noun to the reporter that prints a number about it. Every row is
+# derived on the run -- a `__main__` module printing a number, a critic rule id, a command in the
+# index, or the test that pins the number -- so there is no hand-written map to rot. An unknown
+# noun exits 2 and names the topics the index does hold, never a green empty table.
+measure:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make measure TERM=<noun> (e.g. spreads)'; exit 2; }
+	uv run python scripts/measure.py "$(TERM)" $(ARGS)
+
 # --- The premise index (`evidence/facts.jsonl`) ---
 # 28 of 30 lanes recorded a false brief premise and 44 of 55 were mechanical (22 a path that was
 # not there, 13 a number that moved, 7 a `make` target that does not exist). Each is answerable by
