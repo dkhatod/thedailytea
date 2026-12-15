@@ -132,8 +132,9 @@ sh scripts/memguard.sh 2000 300 uv run --no-project python3 /tmp/fg-lg6-forge.py
 Appends one `## N · forged: …` rule to `docs/harness/LAW-QUEUE.md`, runs
 `law_check.py --allow-dirty --quiet --head HEAD`, prints the reds, and restores the page in a
 `finally:`. Reds with `§0` in them are the appended-rule artefact (`TL;DR says 44 rules, the page
-has 45`, seen when the filter is removed) and are dropped; the full script is in this lane's second
-commit message body — the text above is the transcript it printed, both trees.
+has 45`, seen when the filter is removed) and are dropped. The script itself lives at
+`/tmp/fg-lg6-forge.py`, uncommitted, like the throwaway worktrees it runs in; what is committed here
+is the transcript it printed on both trees.
 
 ## Counts
 
