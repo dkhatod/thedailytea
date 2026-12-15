@@ -60,6 +60,12 @@ def _dangling_argv_scripts(root: Path = ROOT) -> tuple[str, ...]:
     `scripts/` and `frontend/src/lib/server/fixtures.ts` — which is why `evidence/` is in `TREES`
     above and why that count of eight was the wrong reason for the right suspicion.
 
+    **`docs` is not simply missing from `TREES`; adding it would be a lie.** The walk parses
+    `*.py`, so a `docs` entry would read as coverage and find nothing, which is worse than a stated
+    gap. The same limit applies to the `evidence/` tree that *is* in `TREES`: this covers its
+    Python, not `tier/PROPOSAL.md` or `session/UTILIZATION.md` — the two pages the last deletion
+    actually rotted. A `.md` scanner is a different owner's build, not this list's next element.
+
     What is left in `docs/` is prose, and prose is not argv: a page that *retracts* a deleted
     script ("`scripts/gen_utilization.py` was deleted by `lane/inventory`") and a page that
     *instructs* one read identically to a scan, and 20 `scripts/*.py` paths named in `docs/` are
