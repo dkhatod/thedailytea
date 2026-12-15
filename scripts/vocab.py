@@ -45,6 +45,12 @@ import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:  # read as a script and imported as `scripts.vocab`
+    sys.path.insert(0, str(SCRIPTS))
+
+import reader_floor  # noqa: E402 - after the path insert  # pyrefly: ignore[missing-import]
+
 ROOT = Path(__file__).resolve().parents[1]
 
 #: A rule (`name:`), not an assignment (`name :=`) and not a pattern rule (`%.o: %.c`).
@@ -381,6 +387,13 @@ def _python_targets(line: str) -> list[str]:
     return found
 
 
+#: The floor: how many `make` claims this tree's tooling pages hold, under exactly `_CLAIM`,
+#: `_FENCED`, `_SUBST` and `python_claims` below. A constant, not a recount, so a claim spelled
+#: without its backticked `make` or a page whose suffix left `_pages` drops the count here instead
+#: of a green line that read nothing.
+FLOOR_CLAIMS = 631
+
+
 def read(root: Path) -> tuple[frozenset[str], list[Claim]]:
     """The defined targets and every claim, or `SystemExit(2)` if a side is unreadable."""
     makefile = root / "Makefile"
@@ -470,8 +483,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="one object, for another tool")
     args = parser.parse_args(argv)
-    real, found = read(Path(args.root))
-    return report(Path(args.root), real, found, args.json)
+    root = Path(args.root)
+    real, found = read(root)
+    if root.resolve() == ROOT and (
+        problem := reader_floor.blind(
+            "vocabulary sweep",
+            len(found),
+            FLOOR_CLAIMS,
+            "a claim written without `make` before the backticked target, or a page "
+            "renamed out of `_pages`' suffix",
+        )
+    ):
+        print(problem, file=sys.stderr)
+        return reader_floor.NOT_MEASURED
+    return report(root, real, found, args.json)
 
 
 if __name__ == "__main__":

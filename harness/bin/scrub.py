@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import re
+import sys
+from pathlib import Path
 
 import emails
 import env
 import gitutil
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+if str(SCRIPTS) not in sys.path:  # `harness.py` runs this and puts no `scripts` there
+    sys.path.insert(0, str(SCRIPTS))
+
+import reader_floor  # noqa: E402 - after the path insert  # pyrefly: ignore[missing-import]
 
 # Patterns that must never reach a public branch. Test fixtures with fake hosts
 # (`u:p@h/dailytea`) and reserved names (RFC 2606/6761, emails.py) do not match.
@@ -39,9 +47,15 @@ def _in_url_path(line: str, start: int) -> bool:
     )
 
 
-# The scenario corpus plants defects on purpose: a case whose fixture is clean tests nothing, so its
-# directory (this gate's sample set), not a pattern, is what stays out of the scan.
+# The scenario corpus plants defects on purpose: a case whose fixture is clean tests nothing, so
+# its directory (this gate's sample set), not a pattern, is what stays out of the scan.
 PLANTED = ("harness/scenarios/",)
+
+#: This checkout, and the floor: how many tracked files it really opens, under the exclusions above.
+#: A constant, not a recount, so a path read as `./x` (or an empty index read) leaves every line
+#: unread and the count falls here, not into `scrub clean`. Asked of this checkout, not a fixture.
+TREE = Path(__file__).resolve().parents[2]
+FLOOR_FILES = 3110
 
 
 def cmd_scrub(a) -> int:
@@ -49,6 +63,7 @@ def cmd_scrub(a) -> int:
     if files is None:
         return 0  # not a git checkout; nothing to scan
     findings = []
+    read = 0  # files opened, not paths listed: the floor counts what the pattern list saw
     for rel in files:
         if rel.startswith(PLANTED):
             continue  # a planted fixture, not prose
@@ -63,6 +78,7 @@ def cmd_scrub(a) -> int:
             text = path.read_text(errors="replace")
         except OSError:
             continue
+        read += 1
         for i, line in enumerate(text.splitlines(), 1):
             for label, rx in SCRUB_PATTERNS:
                 m = rx.search(line)
@@ -82,6 +98,16 @@ def cmd_scrub(a) -> int:
                     ):
                         continue
                     findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
+    if env.ROOT.resolve() == TREE and (
+        problem := reader_floor.blind(
+            "scrub sweep",
+            read,
+            FLOOR_FILES,
+            "a tracked path spelled so `is_file()` refuses it, or an empty index read",
+        )
+    ):
+        print(problem, file=sys.stderr)
+        return reader_floor.NOT_MEASURED
     if findings:
         print("scrub: personal identifiers in tracked files:")
         for f in findings:
