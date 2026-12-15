@@ -403,11 +403,13 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
 
 
 def record(root: Path = ROOT) -> int:
-    """Write every wall's input set at this tree, with the sha it was read at.
+    """Write the input set of every wall whose inputs moved, with the sha it was read at.
 
     A dirty tree is a refusal (2): the stamp names a commit, and a checkout mid-edit is not one.
     What the file asserts is that somebody read the wall here -- true or red, `make sabotage`'s
     own verdict stays the wall's -- so the next tree that moves an input has to read it again.
+    A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
+    certificate nobody re-read, which would let one lane's re-read sign for the other three.
     """
     if tree_condition(root) != "clean":
         print(
@@ -417,7 +419,9 @@ def record(root: Path = ROOT) -> int:
         )
         return 2
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    kept = stamps(root)
     rows: dict[str, dict[str, str]] = {}
+    moved: list[str] = []
     for name, _number, paths in WALLS:
         digest = inputs_digest(paths, root)
         if not digest:
@@ -425,11 +429,17 @@ def record(root: Path = ROOT) -> int:
                 f"tip-audit: {name} has no input set at {head} - nothing recorded", file=sys.stderr
             )
             return 2
-        rows[name] = {"sha": head, "inputs": digest}
+        if kept.get(name, {}).get("inputs") == digest:
+            rows[name] = kept[name]
+        else:
+            rows[name] = {"sha": head, "inputs": digest}
+            moved.append(name)
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
-        f"tip-audit: recorded {len(rows)} certificate(s) at {head} in {STAMPS.name} - each says "
-        "its wall was read at this tree, so the next tree that moves an input must read it again"
+        f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
+        "that says each was read at this tree, so the next tree that moves an input must read "
+        "it again; "
+        f"kept {sorted(set(rows) - set(moved)) or 'none'} at their own shas"
     )
     return 0
 

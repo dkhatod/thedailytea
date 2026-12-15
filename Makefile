@@ -635,7 +635,8 @@ sabotage:
 # those defects is visible in the files the walls read.
 #   make tip-audit                               # the four checks and one line per wall
 #   make tip-audit ARGS=--require-tip            # also refuse a certificate older than HEAD
-#   make tip-audit ARGS=--record                 # record this tree as where each wall was read
+#   make tip-audit ARGS=--record                 # stamp the walls whose inputs moved, as read
+#                                                #   here; a wall nobody re-read keeps its own sha
 # Exit 0 the four walls describe one tree · 1 a certificate in somebody's report is not true here
 # (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
 # `--require-tip` is what the merge runs (`.github/workflows/verify.yml`, backend job, first step

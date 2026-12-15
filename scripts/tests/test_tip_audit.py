@@ -196,6 +196,34 @@ def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> 
     assert _verdict(root) == []
 
 
+def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> None:
+    """`--record` upgrades only the walls whose inputs moved; the rest keep their own sha.
+
+    Otherwise one lane re-reading `parity` would stamp the other three at its own `HEAD`, which
+    is the exact claim this lane exists to forbid -- a certificate nobody took.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (
+            ("sabotage", "guards that bit", ("wall_dep.py",)),
+            ("parity", "make targets", ("other.py",)),
+        ),
+    )
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "the other wall's subject")
+    assert tip_audit.record(root) == 0
+    before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
+
+    (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "parity's inputs moved, sabotage's did not")
+    assert tip_audit.record(root) == 0
+    after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
+    assert after["sabotage"] == before["sabotage"], after
+    assert after["parity"]["sha"] != before["parity"]["sha"], after
+
+
 def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
     """Editing the stamp to a sha that *is* `HEAD` buys nothing: the input set never moved."""
     root = _repo(tmp_path, monkeypatch)
