@@ -378,3 +378,36 @@ def test_impact_script_refuses_a_missing_file(tmp_path: Path, path: str, capsys:
     (root / path).unlink()
     assert module.main(["--root", str(root), path]) == 2
     assert "no such file" in capsys.readouterr().err
+
+
+def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsys) -> None:
+    """The three honesty lines are printed on every selection, not only in JSON."""
+    root, _base = _repo(tmp_path)
+    _write(root, "backend/app/comp/deep/e4.py", "from app.comp.deep.c import c_1\n")
+    _write(root, "backend/app/comp/deep/e3.py", "from app.comp.deep.e4 import c_1\n")
+    _write(root, "backend/app/comp/deep/e2.py", "from app.comp.deep.e3 import c_1\n")
+    _write(root, "backend/app/comp/deep/d.py", "from app.comp.deep.e2 import c_1\n")
+    _write(
+        root,
+        CAP_TEST,
+        "from app.comp.deep.d import c_1\n\n\ndef test_cap_chain():\n    assert c_1\n",
+    )
+    base = _commit(root, "chain")
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis"))
+    from tdt_test_visibility import cli, lake
+
+    conn = lake.connect()
+    try:
+        _seed_history(conn)
+    finally:
+        conn.close()
+    head = _head(root, _rewrite_c)
+    monkeypatch.chdir(root)
+
+    assert cli.main(["affected", "--base", base, "--head", head]) == 0
+    captured = capsys.readouterr()
+    assert "graph: 0 source file(s) with edges of" in captured.err
+    assert "recordable (0.0 %) · 0 nodeid(s) of 4 manifest tests" in captured.err
+    assert "escapes: NOT REPORTED (n=0 selections scored)" in captured.err
+    assert "import closure: cap hit at 4 edges" in captured.err
+    assert "graph:" not in captured.out  # stdout stays pipeable nodeids

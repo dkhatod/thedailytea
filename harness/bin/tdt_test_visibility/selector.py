@@ -507,7 +507,9 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     (nodeid, signature) escapes unless its nodeid was selected, the nodeid
     is flaky on prior history, or the signature was seen before the
     selection. ``rate`` is escaped pairs over all not-selected failure
-    pairs. Results are persisted back onto the selection row.
+    pairs. ``persist`` writes the score back onto the selection row; the
+    selection command scores read-only by default because that is how it
+    opens the lake.
     """
     rows = _rows(
         conn,
