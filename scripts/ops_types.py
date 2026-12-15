@@ -33,7 +33,7 @@ VERDICT_LINES = (
     re.compile(r"^quick: exit \d+ — (.+)$"),
 )
 
-#: The three verdicts a page may carry, as the *first word* of the words after the dash. A target's
+#: The three states a page may name, as the *first word* of the words after the dash. A target's
 #: legend (`0 = green; 1 = red; 2 = could not be measured…`) also matches `VERDICT_LINES` when it is
 #: printed as `quick: exit N — …`, so the match must start with one of these, never merely contain
 #: one: the legend starts with a digit and is therefore never a verdict.
