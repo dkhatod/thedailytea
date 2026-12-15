@@ -17,7 +17,6 @@ from pathlib import Path
 
 import ops  # the caller; imported lazily by it, so this module is always loaded after it
 
-
 # --- step 2: the landing queue ----------------------------------------------------------------
 QUEUE_RE = re.compile(r"^origin/land/queue(\d+)$")
 

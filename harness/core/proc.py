@@ -27,11 +27,12 @@ from __future__ import annotations
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 # The value `run` returns lives in its own module (see `ran.py`); re-exported here because every
 # caller -- `ops`, `reap`, the lane ledger -- imports it from the module that runs things.
-from harness.core.ran import MISSING, TIMEOUT, Ran  # noqa: F401 - the public surface
-from typing import Any
+from harness.core.ran import MISSING, TIMEOUT, Ran
+
 
 def run(
     argv: Sequence[str],

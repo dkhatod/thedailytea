@@ -468,9 +468,9 @@ def write_page(
             page_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         except OSError as exc:
-            return Measure(
-                "page", RED, time.monotonic() - started, f"cannot write: {exc}", {}
-            ), (EXIT_HARD)
+            return Measure("page", RED, time.monotonic() - started, f"cannot write: {exc}", {}), (
+                EXIT_HARD
+            )
     # The row's wording is the proof a reader has: a page that was not written must never print
     # the words "written", or `--check` reads like a run that produced tonight's page.
     spoke = f"{path.name} written" if write else f"{path.name} NOT written (--check)"

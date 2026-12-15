@@ -191,7 +191,18 @@ def test_check_still_exits_one_for_a_row_that_stopped_holding(
     ledger: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The refusals above must not swallow the one answer `--check` exists to give."""
-    ledger.write_text(json.dumps({"id": "x", "kind": "path", "claim": "c", "source": "s",
-                                 "verify": "test -e /nonexistent/harness-guard", "verified_at": "0"}) + "\n")
+    ledger.write_text(
+        json.dumps(
+            {
+                "id": "x",
+                "kind": "path",
+                "claim": "c",
+                "source": "s",
+                "verify": "test -e /nonexistent/harness-guard",
+                "verified_at": "0",
+            }
+        )
+        + "\n"
+    )
     assert facts.check() == 1
     capsys.readouterr()

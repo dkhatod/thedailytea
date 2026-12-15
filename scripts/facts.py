@@ -197,8 +197,10 @@ def check() -> int:
         return 2
     rows, refusal = rows_of(OUT)
     if refusal:
-        print(f"facts: {refusal} -- `evidence/facts.jsonl` must be one JSON object per line",
-              file=sys.stderr)
+        print(
+            f"facts: {refusal} -- `evidence/facts.jsonl` must be one JSON object per line",
+            file=sys.stderr,
+        )
         return 2
     if not rows:
         print("facts: no rows -- a green over an empty set is not a measurement", file=sys.stderr)
@@ -220,6 +222,7 @@ def check() -> int:
         print(f"    verify  : {row['verify']}", file=sys.stderr)
         print(f"    written : {row['verified_at']}  now {cut}", file=sys.stderr)
     return 1 if broken else 0
+
 
 def listing() -> int:
     """Every id, one per line, so `make fact ID=` never needs a guess or a grep into JSON."""
