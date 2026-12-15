@@ -44,7 +44,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +54,12 @@ ENV = "TDT_EVIDENCE"
 #: A lane name is a filename and a directory name: no `/`, no dot-lead, nothing that climbs.
 LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 LOG_HEADER = "## LOG"
+#: **The block, not the words.** `worklog_log.py` (the lint's half) requires the heading *alone on
+#: its line* and a fence beneath it. `"## LOG" in text` — the cheap test this replaces — reports
+#: `(kept)` for a log that only mentions the block in a sentence, so the writer would leave a lane
+#: red while telling it nothing was wrong (LAW-QUEUE 72, repeated one layer down).
+LOG_HEADING = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
+FENCE = re.compile(r"^\s*```", re.MULTILINE)
 #: The trial's three rungs (LAW-QUEUE 68): what the lane's *first* move was, read from the LOG.
 RUNGS = (
     ("routed", "the first move was the harness's — a `next  make …` line you quoted and ran"),
@@ -102,7 +108,7 @@ def resolve(raw: str) -> Path:
 
 def _now() -> str:
     """The clock reading this lane will never have to remember: ISO 8601, second precision."""
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(UTC).astimezone().isoformat(timespec="seconds")
 
 
 def _opening_row(stamp: str) -> str:
@@ -114,7 +120,7 @@ def _tip(root: Path) -> str:
     """The sha the lane is working on, or `unknown` — never a plausible fake."""
     try:
         done = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
+            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607 - git is on PATH
             cwd=root,
             capture_output=True,
             text=True,
@@ -124,6 +130,20 @@ def _tip(root: Path) -> str:
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else "unknown"
+
+
+def _log_state(text: str) -> str:
+    """Which of the three states a work log's LOG block is in, measured the way the lint reads it.
+
+    `"ok"` — a heading alone on its line with a fence beneath, so there is nothing to write;
+    `"unfenced"` — the heading exists and the fence does not (the lint's "has no fenced row"), so a
+    fence alone is the fix and a second heading would be a second block; `"missing"` — no heading
+    at all, which is a file that discusses the block, not one that has it.
+    """
+    heading = LOG_HEADING.search(text)
+    if heading is None:
+        return "missing"
+    return "ok" if FENCE.search(text[heading.end() :]) else "unfenced"
 
 
 def _work_log_head(lane: str, stamp: str, tip: str, row: str) -> str:
@@ -199,7 +219,7 @@ def lane_start(lane: str, root: Path | None = None) -> int:
         side_state = "created"
 
     existing = work_log.read_text(errors="replace") if work_log.exists() else None
-    if existing is not None and LOG_HEADER in existing:
+    if existing is not None and (state := _log_state(existing)) == "ok":
         log_state = "kept"
     else:
         work_log.parent.mkdir(parents=True, exist_ok=True)
@@ -207,9 +227,15 @@ def lane_start(lane: str, root: Path | None = None) -> int:
             work_log.write_text(_work_log_head(name, stamp, _tip(checkout), row), encoding="utf-8")
             log_state = "created"
         else:
-            # Written by hand or by an older brief: add the block it is missing, keep its words.
+            # Written by hand, by an older brief, or by a lane that mentioned the block: add the
+            # part it is missing and keep its words. A heading without a fence gets the fence only.
+            missing = (
+                f"{LOG_HEADER}\n\n```jsonl\n{row}\n```\n"
+                if state == "missing"
+                else f"```jsonl\n{row}\n```\n"
+            )
             with work_log.open("a", encoding="utf-8") as handle:
-                handle.write(f"\n{LOG_HEADER}\n\n```jsonl\n{row}\n```\n")
+                handle.write(f"\n{missing}")
             log_state = "repaired"
 
     print(f"work log   {work_log}   ({log_state})")
