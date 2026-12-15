@@ -24,7 +24,10 @@ answers:
 Three at most: a wall of verbs is the failure this exists to fix, not the fix. The verbs are
 `scripts/claim_kit.py`'s `VERBS` table — **data, one row per class of path** — and the guard is
 that table's other half: a verb is printed only if the claimed checkout's `Makefile` declares the
-target, because a hint that names a missing target is worse than no hint.
+target, because a hint that names a missing target is worse than no hint. Two refusals ride on
+the same guard: a target this base does not have yet (`UNLANDED`, retired by `git show
+<base>:Makefile`) prints nothing, and a claimed path this tree does not hold gets
+`no hint: <path> is not in this tree` instead of the verbs its extension would ask for.
 
 Every line is an answer **with its population**, because the three ways this block could lie are
 the three ways the instruments it joins already lie:
@@ -52,7 +55,9 @@ Exit codes: 0 = a block printed (including one that measured nothing); 2 = usage
 from __future__ import annotations
 
 import dataclasses
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -363,16 +368,32 @@ VERBS: tuple[Row, ...] = (
     ),
 )
 
-#: Verbs the mapping names that **this** base does not have. The line is dropped, never faked:
-#: `make fact` is on the unlanded `facts` branch (`ADOPTION.md` lists `facts` among the
-#: instruments with zero uses because no lane's base carries it), so today a `.md` claim prints
-#: `make find` alone, and the `make fact` line appears by itself the day the target lands.
-UNLANDED: dict[str, str] = {
-    "fact": "`make facts` is unlanded; the row prints nothing until the target exists",
-}
+#: Verbs the mapping names that **the base** does not have — a declaration, and it is believed
+#: only until the base carries the target. `next_lines` reads it: a target declared here prints
+#: **no line**, even when the claimed checkout declares it, until `git show <base>:Makefile`
+#: proves the base has it (`LAW-QUEUE.md` §38: prove "not present" against the base, never the
+#: worktree, where a lane may have added the target itself). When the base does carry it the
+#: line appears by itself and the row is **stale** — `test_the_unlanded_list_only_holds_targets_
+#: this_tree_lacks` reds, because a declaration that outlives its truth is how a live verb gets
+#: hidden for a month.
+#:
+#: Empty since 15 Dec: it held `fact` (`make fact` was on the unlanded `facts` branch, so a `.md`
+#: claim printed `make find` alone), and `Makefile` has declared `fact:` on every landing base —
+#: which is the clause above firing, not a defect. `evidence/trial/CONTROL.md` found the same row
+#: red before it was load-bearing; the mechanism stays, proved by injection, so the next
+#: unlanded verb is honoured instead of printed.
+UNLANDED: dict[str, str] = {}
+
+#: The ref a hint must be true of. `make` exports a command-line variable into the recipe, so
+#: `make lanes BASE=origin/land/ready` reaches this; otherwise the same default the Makefile's
+#: `$(BASE)` uses: the remote's default branch, which is what a reader of this work has.
+BASE_ENV = "BASE"
 
 #: Three at most. Past three a lane reads none of them, which is the state this replaces.
 MAX_NEXT = 3
+#: A `git show` that has not answered in this long is not going to: the claim is not a place to
+#: wait on a filesystem (§59 - no single command over 300 s, and this is one line of a hint).
+SUBPROCESS_S = 10
 #: A Makefile target: a name at column zero, then a colon that is not `:=` (an assignment).
 _TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.\- ]*):(?!=)", re.MULTILINE)
 
@@ -391,10 +412,39 @@ def declaring_makefile(root: Path) -> frozenset[str]:
     return targets(text)
 
 
-def next_lines(paths: list[str], *, available: frozenset[str]) -> list[str]:
+def base_makefile(root: Path, *, base: str | None = None) -> frozenset[str]:
+    """The targets the **base** declares: `git show <base>:Makefile`, never the worktree.
+
+    `LAW-QUEUE.md` §38 — "not present" is a claim like any other, and a worktree is the wrong
+    tree to measure one in: a lane that added the target itself would print a verb its readers
+    cannot run, and a lane whose base has it would hide one they can. No git, an unreadable ref
+    or no Makefile there is **no targets**, which keeps a declared-unlanded verb dropped: a
+    conservative silence rather than a hint nothing backs.
+    """
+    ref = base or os.environ.get(BASE_ENV) or "origin/HEAD"
+    try:
+        shown = subprocess.run(  # noqa: S603 - a fixed argv, never a shell
+            ["git", "-C", str(root), "show", f"{ref}:Makefile"],  # noqa: S607 - git is on PATH
+            capture_output=True,
+            text=True,
+            timeout=SUBPROCESS_S,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return frozenset()
+    return targets(shown.stdout)
+
+
+def next_lines(
+    paths: list[str], *, available: frozenset[str], base: frozenset[str] = frozenset()
+) -> list[str]:
     """The lines a claim adds: the table's first verbs for the classes it claimed, at most three.
 
-    Nothing matches, or nothing it names exists on this base: an empty list, never a placeholder.
+    Nothing matches, nothing it names exists, or the target is declared unlanded and the base
+    agrees: an empty list, never a placeholder. `available` is the claimed checkout's Makefile —
+    the commands a lane can run here — and `base` is the base's, which is the **only** thing that
+    retires a declaration in `UNLANDED`. Both are needed: a lane's worktree can carry a target
+    the base does not, and that is exactly the verb that must not be printed.
     """
     if not paths:
         return []
@@ -404,6 +454,8 @@ def next_lines(paths: list[str], *, available: frozenset[str]) -> list[str]:
         if not any(row.takes(path) for path in paths):
             continue
         for verb in row.verbs:
+            if verb.target in UNLANDED and verb.target not in base:
+                continue  # declared unlanded and the base agrees: the row prints nothing
             if verb.target in available and verb.target not in named:
                 named.add(verb.target)
                 out.append(
@@ -414,9 +466,26 @@ def next_lines(paths: list[str], *, available: frozenset[str]) -> list[str]:
     return out
 
 
-def next_hints(paths: list[str], *, root: Path = ROOT) -> list[str]:
-    """`next_lines` against the Makefile of the claimed checkout."""
-    return next_lines(paths, available=declaring_makefile(root))
+def next_hints(paths: list[str], *, root: Path = ROOT, base: str | None = None) -> list[str]:
+    """`next_lines` against the Makefile of the claimed checkout, refusing paths it lacks.
+
+    A class comes from the path's **name** (a prefix or an extension), so `scripts/nope.py` is
+    classed `harness` whether or not anything is there — and a hint for a file that does not
+    exist is advice about something the lane cannot run yet. So a path this tree does not hold
+    gets **no verbs and one line**: `no hint: <path> is not in this tree`. A refusal, not
+    silence (§48): the four answers above it are about nothing yet, and a lane that claimed a
+    page it is about to write must be told that, not left to infer it from a count of zero. The
+    other paths keep their hints, and the claim itself is unaffected — claiming a file you are
+    about to create is the normal case, so this is an answer, not an error.
+    """
+    tree = Path(root)
+    present = [path for path in paths if (tree / path).exists()]
+    refused = [
+        f"no hint: {path} is not in this tree" for path in paths if not (tree / path).exists()
+    ]
+    return refused + next_lines(
+        present, available=declaring_makefile(root), base=base_makefile(root, base=base)
+    )
 
 
 # --- the block --------------------------------------------------------------

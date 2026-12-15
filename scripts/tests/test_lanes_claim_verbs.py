@@ -146,13 +146,18 @@ def test_removing_a_target_from_the_makefile_silences_that_hint() -> None:
 
 
 def test_a_missing_makefile_is_no_hint_rather_than_a_crash(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "one.md").write_text("", encoding="utf-8")
+
     assert claim_kit.next_hints(["docs/one.md"], root=tmp_path) == []
 
 
 def test_a_hint_never_names_a_target_this_makefile_does_not_have() -> None:
     """Changelog 23: a "not present" claim needs a test against the source of truth."""
     real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
-    printed = claim_kit.next_hints(["docs/one.md", "scripts/a.py", "backend/app/x.py"], root=REPO)
+    printed = claim_kit.next_hints(
+        ["docs/harness/HEAD.md", "scripts/claim_kit.py", "backend/app/main.py"], root=REPO
+    )
 
     assert printed, "this tree declares find, explain, verdict and cost"
     named = {target_of(line) for line in printed}
@@ -175,6 +180,99 @@ def test_the_unlanded_list_only_holds_targets_this_tree_lacks() -> None:
     assert not present, (
         f"declared unlanded but the Makefile has it: {sorted(present)} — drop the row"
     )
+
+
+# --- 4b. `UNLANDED` is a declaration the guard reads ------------------------
+
+
+def test_a_declared_unlanded_verb_is_dropped_even_when_this_tree_declares_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The defect, as a test: `UNLANDED` was declared at line 370 and **never read**.
+
+    `TODAY` is the worktree's Makefile and carries `fact`; the base does not, so the line must
+    not print. A lane that adds the target itself — or a worktree that inherits it from a branch
+    — would otherwise be handed a verb its readers cannot run (§38: prove it against the base).
+    """
+    monkeypatch.setattr(claim_kit, "UNLANDED", {"fact": "unlanded until the base carries it"})
+    printed = claim_kit.next_lines(
+        ["scripts/a.py"], available=claim_kit.targets(TODAY), base=claim_kit.targets(ONLY_FIND)
+    )
+
+    assert [target_of(line) for line in printed] == ["explain"], printed
+
+
+def test_a_declared_unlanded_verb_the_base_carries_prints_and_the_row_is_stale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other direction: the base has it, so the line appears and the **row** is the defect.
+
+    A row that outlives its truth hides a verb every lane can run, so it has to red in its own
+    test (`test_the_unlanded_list_only_holds_targets_this_tree_lacks`) instead of keeping the
+    line suppressed for another month. `find` is really declared here, which is the point.
+    """
+    real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
+    monkeypatch.setattr(claim_kit, "UNLANDED", {"find": "a row older than its truth"})
+
+    printed = claim_kit.next_lines(["docs/one.md"], available=real, base=real)
+
+    assert [target_of(line) for line in printed] == ["fact", "find"], printed
+
+
+def test_the_base_is_the_ref_make_was_told_not_a_second_knob(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`make lanes BASE=<ref>` is the knob: make exports a command-line variable into the recipe.
+
+    And an unreadable ref is **no targets**, which keeps every declared-unlanded verb dropped —
+    a conservative silence, never a hint nothing backs (§47: a missing tool is not a crash).
+    """
+    monkeypatch.setenv(claim_kit.BASE_ENV, "HEAD")
+    assert "find" in claim_kit.base_makefile(REPO), "HEAD declares the verbs this tree prints"
+
+    monkeypatch.setenv(claim_kit.BASE_ENV, "no-such-ref-for-this-test")
+    assert claim_kit.base_makefile(REPO) == frozenset()
+
+
+# --- 4c. an absent path gets a refusal, not a hint --------------------------
+
+
+def test_an_absent_path_is_refused_instead_of_hinted() -> None:
+    """`scripts/nope.py` classes as `harness` by its extension. The tree says it is not there."""
+    assert claim_kit.next_hints(["scripts/nope.py"], root=REPO) == [
+        "no hint: scripts/nope.py is not in this tree"
+    ]
+
+
+def test_a_refusal_costs_the_absent_path_and_not_the_claim() -> None:
+    """One absent path does not silence the ones that exist, and does not spend a verb slot.
+
+    The refusal leads: a note that arrives after the payload reads as an afterthought, and the
+    whole point of §48's refusal is that it is not missed.
+    """
+    printed = claim_kit.next_hints(
+        ["docs/harness/HEAD.md", "scripts/claim_kit.py", "scripts/nope.py"], root=REPO
+    )
+
+    assert printed[0] == "no hint: scripts/nope.py is not in this tree", printed
+    named = [target_of(line) for line in printed if line.startswith("  next    ")]
+    assert named == ["explain", "fact", "find"], printed
+
+
+def test_the_dry_run_refuses_an_absent_path_and_names_no_verb(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The CLI half of the defect: `--dry-run scripts/nope.py` printed `make explain` + `make fact`.
+
+    Exit 0, because claiming the file you are about to write is the normal case: the refusal is
+    about the hint, not about the claim (§48 — a refusal, not a silence and not a crash).
+    """
+    code = claim_kit.next_main(
+        ["--dry-run", "--makefile", str(REPO / "Makefile"), "scripts/nope.py"]
+    )
+
+    assert code == 0
+    assert capsys.readouterr().out.strip() == "no hint: scripts/nope.py is not in this tree"
 
 
 # --- 5. on the command every lane runs --------------------------------------
