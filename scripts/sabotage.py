@@ -75,6 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from sabotage_discovery import (  # noqa: E402  # pyrefly: ignore[missing-import]
     UNPROVED_IN_FILE,
+    Unproved,
     _instruments,
     catalogue_patterns,
     coverage_knob_proofs,
@@ -210,7 +211,7 @@ class Coverage:
 @dataclass
 class Report:
     rows: list[Row]
-    uncovered: list[str] = field(default_factory=list)
+    uncovered: list[Unproved] = field(default_factory=list)
     strict_coverage: bool = False  # --strict-coverage: a guard with no mutation fails (exit 1)
     unprovable: dict[str, str] = field(default_factory=dict)
     coverage: Coverage | None = None
@@ -676,8 +677,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
     if args.only:
         wanted = set(args.only)
         entries = [entry for entry in entries if entry.name in wanted]
-        missing = wanted - {entry.name for entry in entries}
-        if missing:
+        if missing := wanted - {entry.name for entry in entries}:
             print(f"sabotage: no such entry: {sorted(missing)}", file=sys.stderr)
             return EXIT_UNPROVEN
 
@@ -693,8 +693,8 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         knob_proofs=coverage_knob_proofs(root),
         unproved_in_file=dict(UNPROVED_IN_FILE),
     )
-    for guard in report.uncovered:
-        print(f"UNCOVERED      {guard}  (a guard with no mutation: write one in the catalogue)")
+    for finding in report.uncovered:
+        print(f"UNCOVERED      {finding.sentence()}")
     for guard, reason in report.unprovable.items():
         print(f"UNPROVABLE     {guard}  ({reason})")
     return report.exit_code
