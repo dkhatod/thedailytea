@@ -130,3 +130,11 @@ command = "make scenarios"
 number = "cases judged, and the instruments below their floor"
 proves = "the case count is the corpus on disk and not a typed 48: one more labelled case is one more judged, and it does not fall below a floor"
 proof = "a_labelled_case_moves_the_scenario_count"
+
+[[instrument]]
+name = "trial-report"
+entry = "scripts/trial_report.py"
+command = "make trial-report"
+number = "sessions it folds the receipts into, and how many of them discovered a scoped tool"
+proves = "per session, not per invocation: one more guarded run inside a session moves no count, one more session moves the session count, and a 20 h gap collapses two sessions back into one"
+proof = "a_new_session_moves_the_discovery_count"

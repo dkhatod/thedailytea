@@ -141,6 +141,21 @@ invoker = "manual: the page a person opens when a gate is red; `make verdict` an
 valid = { args = ["ARGS=--list"], expect = "text" }
 invalid = { args = ["ARGS=no-such-gate"], expect = "refuses" }
 
+[[instrument]]
+name = "trial-report"
+entry = "scripts/trial_report.py"
+command = "make trial-report"
+timeout = 20
+invoker = "gate:selftest - its answer row is graded every page; the person who acts on the two claim lines is the manager dispatching the arm, which is a decision, not a gate"
+valid = { args = [], setup = '''
+mkdir -p "$VISIBILITY_HOME"
+cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'
+{"ts": "2026-12-15T10:00:00Z", "seconds": 12, "exit": 0, "cmd": "make find TERM=card", "branch": "lane/probe"}
+{"ts": "2026-12-15T10:00:40Z", "seconds": 31, "exit": 0, "cmd": "make verify-static-changed BASE=HEAD", "branch": "lane/probe", "bypass": true, "capacity": "bypass"}
+JSON
+''', expect = "row" }
+invalid = { args = [], expect = "refuses" }
+
 # `claims` is graded on `--score`, not `--check`, and that is not a weaker input: an unjudged claim
 # past its `expires` date reddens `--check` (silence is scored failed, by design, `claims.py` line 30),
 # so a `--check` valid probe would turn this row red on the register's calendar rather than on the

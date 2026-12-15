@@ -232,6 +232,21 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="trial-report",
+        does=(
+            "folds the receipts lake into sessions per lane (split on a silence longer than "
+            '"GAP"), prints one row per session -- first legal command, the scoped tool it '
+            "discovered, time to it, bypasses, rows -- then the arm aggregate and the two "
+            "pre-registered claims (`C2`, `C3`) with their denominators"
+        ),
+        because=(
+            "it measures the harness's adoption, not the product: exit 2 means it measured nothing "
+            "(no lake, an unreadable one, or an empty selection) and an empty blind arm prints "
+            "`0 of 0 measured` rather than `0 of 12`, so its exit code is never a fact about the "
+            "code under review and no gate can own it"
+        ),
+    ),
+    NonGate(
         target="reds",
         does=(
             "runs the two suites that can report reds, then reads `evidence/reds.jsonl`: one row "
