@@ -107,6 +107,16 @@ and keep naming the loader in the Limits footer (done: the doc now names `host.p
 **Recommendation: (a)**, as its own small change with a fixture, because the sentence is the
 deletion gate and nine shipped plugins read it every time an operator asks.
 
+**Resolved** (15 Dec 2026, `lane/impact-loader`): (a) landed as **declared data**, not an edge —
+`selector_closure.LOAD_SITES` holds one row per load site (loader, glob, the manifest the loader
+requires beside the folder, the line) and `make impact` prints
+`fan-in 1 (declared load site): backend/app/plugins/host.py — loaded by path (host.py:105
+spec_from_file_location), not by an import` for all 9, with `fan_in` still empty. The row was checked
+against `host.py`'s own `ast`: exactly one `spec_from_file_location`, path
+`folder / manifest.id / "__init__.py"`, folder from `sorted(root.iterdir())` behind a `plugin.toml`
+filter, `exec_module` — and the set the rule opens equals the set the rows claim, 9 to 9. The
+sentence above is now false on this tree: 9 of 9 print the declared line, 0 print the sentence.
+
 ## 5. The `.venv` / `--no-project` check (the review's §6 was right)
 
 ```
