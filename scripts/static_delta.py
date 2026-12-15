@@ -22,7 +22,11 @@ Signature shape per check (stable across the tools' cosmetic output):
 
 Exit codes: 0 when nothing was introduced (pre-existing reds are reported, not
 fatal), 1 when the working tree introduced at least one failure, 2 on a usage
-or environment error (bad ref, git failure) — never a silent pass.
+or environment error (bad ref, git failure, a base side that could not be
+measured) — never a silent pass. The base checkout is measured in its own venv,
+synced from its own lock (`static_delta_env`): the venv it used to borrow
+carried this tree's editable `backend`, which resolved every module under a
+second name and manufactured 14 `bad-argument-type` rows — see that module.
 """
 
 from __future__ import annotations
@@ -47,9 +51,12 @@ if str(_TOOL_DIR) not in sys.path:
     # anything importing `harness.core` in this process (13 Dec).
     sys.path.append(str(_TOOL_DIR))
 
-# The page lives in its own module: this file sat exactly on its size budget, and *measuring* (which
-# tool said what, in which tree) and *saying* (which of it is yours) are two jobs. `static_delta`'s
-# four parsers stay here; the rows, the notes and the whole-tree summary moved out.
+# Two neighbours, one job each. The page lives in its own module: this file sat exactly on its size
+# budget, and *measuring* (which tool said what, in which tree) and *saying* (which of it is yours)
+# are two jobs — the rows, the notes and the whole-tree summary moved out. The environment is the
+# third: `static_delta_env` owns which venv measures which checkout, and it exists because a
+# borrowed venv manufactured 14 phantom rows at the base (see that module).
+from static_delta_env import tool_env, uv_prefix  # noqa: E402  # pyrefly: ignore[missing-import]
 from static_delta_page import (  # noqa: E402  # pyrefly: ignore[missing-import]  # scripts/ is a path import
     MAX_LISTED,
     ONE_SIDED,
@@ -87,7 +94,7 @@ SIZE_LINE = re.compile(r"^size: (?P<path>\S+): \d+ lines, budget \d+")
 
 
 def run(args: Iterable[str], cwd: Path) -> tuple[int, str]:
-    env = {**os.environ, "NO_COLOR": "1"}
+    env = tool_env(cwd, ROOT)
     done = subprocess.run(  # noqa: S603 - fixed argv, no shell
         list(args), cwd=cwd, capture_output=True, text=True, env=env, check=False
     )
@@ -111,11 +118,7 @@ def ruff_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]
     """`path|CODE` per finding, from JSON when the tool provides it."""
     code, out = run(
         [
-            "uv",
-            "run",
-            "--no-sync",
-            "--project",
-            str(ROOT),
+            *uv_prefix(cwd, ROOT),
             "ruff",
             "check",
             ".",
@@ -141,11 +144,7 @@ def ruff_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]
     # Fallback for a ruff without JSON output.
     code, plain = run(
         [
-            "uv",
-            "run",
-            "--no-sync",
-            "--project",
-            str(ROOT),
+            *uv_prefix(cwd, ROOT),
             "ruff",
             "check",
             ".",
@@ -171,9 +170,7 @@ def format_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | Non
     stops matching is a check that passes without measuring, so both shapes are read and the tool's
     own exit code is reported beside the count.
     """
-    code, out = run(
-        ["uv", "run", "--no-sync", "--project", str(ROOT), "ruff", "format", "--check", "."], cwd
-    )
+    code, out = run([*uv_prefix(cwd, ROOT), "ruff", "format", "--check", "."], cwd)
     found: set[str] = set()
     for line in out.splitlines():
         match = RUFF_FORMAT_OLD.match(line.strip()) or LOCATION.match(line)
@@ -185,11 +182,7 @@ def format_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | Non
 def pyrefly_signatures(cwd: Path, _base: str | None) -> tuple[set[str], int | None]:
     code, out = run(
         [
-            "uv",
-            "run",
-            "--no-sync",
-            "--project",
-            str(ROOT),
+            *uv_prefix(cwd, ROOT),
             "pyrefly",
             "check",
             ".",
@@ -231,11 +224,7 @@ def size_signatures(cwd: Path, base: str | None) -> tuple[set[str], int | None]:
     delta = ["--changed", base, "--base", base] if base else []
     code, out = run(
         [
-            "uv",
-            "run",
-            "--no-sync",
-            "--project",
-            str(ROOT),
+            *uv_prefix(cwd, ROOT),
             "python",
             str(script),
             *delta,
@@ -309,6 +298,23 @@ def main(argv: list[str]) -> int:
             check=False,
         )
         shutil.rmtree(worktree, ignore_errors=True)
+
+    # A base checkout is now measured in its own venv, synced from its own lock: that is what makes
+    # the two sides comparable, and it is the one new way the base side can fail to run at all (a
+    # ref whose `uv.lock` is missing or stale wants a resolve, which wants the network). The tools
+    # answer 0 or 1; 2 is `uv` refusing, so nothing was measured and an empty base set would read as
+    # "this tree introduced all twelve of its pre-existing failures". Say what happened instead.
+    unmeasured = sorted(
+        name for name in checks if name not in ONE_SIDED and base.get(name, (set(), None))[1] == 2
+    )
+    if unmeasured:
+        print(
+            f"static_delta: the base side of {', '.join(unmeasured)} at {args.base} could not run"
+            " (its environment failed, uv exit 2) — nothing is attributed, so this is not a"
+            " verdict on the diff",
+            file=sys.stderr,
+        )
+        return 2
 
     introduced_total = 0
     preexisting_total = 0
