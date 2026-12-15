@@ -146,3 +146,63 @@ def test_the_tree_census_is_classified_so_the_index_cannot_be_an_orphan() -> Non
     assert "facts" in targets and "fact" in targets
     assert explain_targets.non_gate("facts") is not None
     assert explain_targets.non_gate("fact") is not None
+
+
+# --- 2b. the check path refuses what it cannot read, and these tests *call* `check()` -------------
+#
+# The four failures below were invisible to this file for exactly one reason: nothing called
+# `check()`. Ten tests exercised `build()` and `render()` and described a path none of them ran,
+# so a `null` line tracebacked (`TypeError`), a syntax error tracebacked (`JSONDecodeError`), and
+# every one of them exited **1** -- the same code as "a fact is stale". A reader of `make facts
+# ARGS=--check` cannot tell a stale row from a ledger it could not parse, which is a check with a
+# writer's ambiguity (LAW-QUEUE 52/DEAD ENDS: a check must refuse, not guess).
+
+LEDGER_SHAPES = {
+    "a null line": "null\n",
+    "a list line": "[]\n",
+    "an object with no verify": "{}\n",
+    "a syntax error": '{"id": "x", "verify": \n',
+}
+
+
+@pytest.fixture()
+def ledger(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """A ledger path `check()` reads, with the two ambient questions answered honestly."""
+    out = tmp_path / "facts.jsonl"
+    monkeypatch.setattr(facts, "OUT", out)
+    monkeypatch.setattr(facts, "dirty", lambda: False)
+    monkeypatch.setattr(facts, "head_sha", lambda: "0123456")
+    return out
+
+
+@pytest.mark.parametrize(("label", "body"), sorted(LEDGER_SHAPES.items()))
+def test_check_refuses_a_row_it_cannot_read_with_exit_two(
+    label: str, body: str, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """2 is "cannot vouch", 1 is "a fact is stale", and a traceback is neither."""
+    ledger.write_text(body)
+    assert facts.check() == 2, f"{label} was not refused"
+    held = capsys.readouterr()
+    assert "facts:" in held.err, f"{label}: the refusal did not name itself"
+    assert "Traceback" not in held.err + held.out
+
+
+def test_check_still_exits_one_for_a_row_that_stopped_holding(
+    ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The refusals above must not swallow the one answer `--check` exists to give."""
+    ledger.write_text(
+        json.dumps(
+            {
+                "id": "x",
+                "kind": "path",
+                "claim": "c",
+                "source": "s",
+                "verify": "test -e /nonexistent/harness-guard",
+                "verified_at": "0",
+            }
+        )
+        + "\n"
+    )
+    assert facts.check() == 1
+    capsys.readouterr()

@@ -69,6 +69,7 @@ from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import] - a 
     as_utc,
     cut,
     events_path,
+    git_present,
     read_events,
 )
 
@@ -406,6 +407,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
     path = Path(args.events).resolve() if args.events else events_path(root)
+    # Before anything is derived: every row below is read from git, so a host without it must
+    # refuse here rather than print a page of zeros that reads as a measured nothing
+    # (LAW-QUEUE 47 -- the defect is invisible on the machine that has the tool).
+    if not git_present():
+        print(
+            "life: NOT MEASURED (no git): every event below is read from git; a page of zeros"
+            " is not a measurement",
+            file=sys.stderr,
+        )
+        return 2
     # Derive every time, append only when allowed: `--no-append` renders the file's own numbers,
     # and the source counts on the page must not read 0 because this pass skipped the read.
     rows, context = derive(root)

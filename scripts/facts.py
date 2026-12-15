@@ -38,7 +38,9 @@ Who reads it (the point of generating it at all):
   `count_stale` and the last one before it costs a lane.
 
 Exit: 0 rows generated / every row still holds; 1 a row stopped holding (named) or a seed could not
-be measured; 2 a dirty tree, so nothing was measured.
+be measured; 2 the check could not vouch -- a dirty tree, a missing ledger, or a ledger line that is
+not a JSON object (`null`, `[]`, `{}`, a syntax error). That last group used to traceback and exit
+**1**, the code for "a fact is stale", which made a parse failure indistinguishable from a finding.
 
 Not `scripts/report_facts.py`: that file is the *readers* behind the report page (one fact, one
 artefact, refused when unmeasured). This one is an index of premises. Same word, different job.
@@ -46,6 +48,7 @@ artefact, refused when unmeasured). This one is an index of premises. Same word,
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -136,10 +139,33 @@ def write(rows: list[dict[str, str]]) -> None:
     OUT.write_text(render(rows), encoding="utf-8")
 
 
+def rows_of(path: Path) -> tuple[list[dict], str]:
+    """The ledger's rows, or a refusal naming the line -- never a traceback.
+
+    Three readers in this tree pass a JSON `null` through where a sibling guards the shape
+    (LAW-QUEUE 64). Here the shape guard is load-bearing twice: a `null`/`[]`/`{}` line used to
+    raise `TypeError`/`KeyError` out of `check()`, and a syntax error raised `JSONDecodeError` --
+    all three exited **1**, which is the code for "a fact is stale". A check that cannot tell
+    "I could not read this" from "this stopped holding" is the ambiguity DEAD ENDS is made of.
+    """
+    rows: list[dict] = []
+    for number, line in enumerate(path.read_text().splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            return [], f"line {number} is not JSON"
+        if not isinstance(row, dict):
+            return [], f"line {number} is a {type(row).__name__}, not an object"
+        if not isinstance(row.get("verify"), str) or not isinstance(row.get("id"), str):
+            return [], f"line {number} has no string `id` and `verify`"
+        rows.append(row)
+    return rows, ""
+
+
 def check() -> int:
     """Re-run every `verify` at HEAD. Red names the row, its source, and the claim it asserted."""
-    import json
-
     if dirty():
         print(
             "facts: dirty tree -- a fact measured on uncommitted code is not a fact about the tree",
@@ -152,7 +178,13 @@ def check() -> int:
             file=sys.stderr,
         )
         return 2
-    rows = [json.loads(line) for line in OUT.read_text().splitlines() if line.strip()]
+    rows, refusal = rows_of(OUT)
+    if refusal:
+        print(
+            f"facts: {refusal} -- `evidence/facts.jsonl` must be one JSON object per line",
+            file=sys.stderr,
+        )
+        return 2
     if not rows:
         print("facts: no rows -- a green over an empty set is not a measurement", file=sys.stderr)
         return 2

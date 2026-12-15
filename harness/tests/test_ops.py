@@ -222,17 +222,21 @@ def test_dry_run_runs_nothing_and_writes_nothing(
 def test_the_plan_order_is_the_contract() -> None:
     keys = [s.key for s in ops.plan("2026-12-14", json_mode=False)]
     assert keys == [
+        "reap",
         "quick",
         "selftest",
         "land",
-        "report",
-        "scorecard",
-        "life",
         "reds",
+        "scorecard",
+        "report",
+        "life",
         "claims",
         "flakes",
         "page",
-    ]
+    ], (
+        "LAW-QUEUE 58: `reds` refuses a dirty tree and every page step below it writes a tracked "
+        "file, so a `reds` after them is structurally NOT MEASURED"
+    )
     assert [s.key for s in ops.plan("2026-12-14", json_mode=False) if s.hard] == [
         "selftest",
         "page",
@@ -247,9 +251,13 @@ def test_a_source_that_cannot_be_measured_is_not_a_failure(
     fake = full(("make report", ops.Ran(code=2, seconds=2.0, out="NOT MEASURED (no lake)\n")))
     monkeypatch.setattr(ops, "run", fake)
 
-    code = ops.main(["--check", "--today", "2026-12-14", "--page-dir", str(page_dir)])
-
-    assert code == ops.EXIT_CLEAN, "a missing source is NOT MEASURED, never exit 1"
+    # Two runs, because the two halves of the claim are answered by different calls: the code by
+    # `--check` (which writes nothing, proved below) and the row's text by the writer.
+    assert ops.main(["--check", "--today", "2026-12-14", "--page-dir", str(page_dir)]) == (
+        ops.EXIT_CLEAN
+    ), "a missing source is NOT MEASURED, never exit 1"
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+    assert outcome.code == ops.EXIT_FINDING, "a row that is not OK is a finding to read, not a stop"
     text = (page_dir / "2026-12-14.md").read_text()
     assert "`report` red" in text or "`report` NOT MEASURED" in text
     assert "no lake" in text, "the reason travels with the row"
@@ -280,6 +288,30 @@ def test_a_missing_target_is_measured_not_guessed(
     assert "`flakes` NOT MEASURED" in text, "no target = could not look, never a red"
     assert "no `flakes:` recipe" in text, "the absence is proved, not a make traceback"
     assert not fake.ran("make flakes"), "an absent recipe is not invoked to find out"
+
+
+def test_check_proves_the_page_without_writing_it(
+    monkeypatch: pytest.MonkeyPatch, page_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """LAW-QUEUE 52, second sighting: `main` read `args.check` *after* `write_page` had run.
+
+    A check with a writer's name is the failure the rule exists for -- `make ops ARGS=--check`
+    dirtied the tree it was checking, and `reds` (which refuses a dirty tree) was the step that
+    then refused. The proof is the directory: `--check` must leave it empty and still say whether
+    the page is producible, because "can this loop still produce its page" is answered by the
+    rendering, not by the file.
+    """
+    monkeypatch.setattr(ops, "run", full())
+
+    code = ops.main(["--check", "--today", "2026-12-14", "--page-dir", str(page_dir)])
+
+    assert code == ops.EXIT_CLEAN
+    assert not list(page_dir.iterdir()) if page_dir.exists() else True, (
+        "--check wrote the page it was only meant to prove"
+    )
+    held = capsys.readouterr().out
+    assert "check: page produced" in held
+    assert "NOT written (--check)" in held, "the row must say the page was not written"
 
 
 def test_check_exits_one_only_when_the_page_cannot_be_produced(
@@ -361,7 +393,7 @@ def test_json_is_the_same_run_with_all_the_rows(
 
     assert code in (ops.EXIT_CLEAN, ops.EXIT_FINDING)
     assert data["head"] == "6de507b4a"
-    assert [s["key"] for s in data["steps"]][:3] == ["quick", "selftest", "land"]
+    assert [s["key"] for s in data["steps"]][:4] == ["reap", "quick", "selftest", "land"]
     assert data["budget"] == ops.BUDGET_S
 
 

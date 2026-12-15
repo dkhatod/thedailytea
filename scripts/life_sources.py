@@ -97,6 +97,15 @@ def git(*args: str, root: Path = ROOT) -> str:
     return result.stdout if result.code == 0 else ""
 
 
+def git_present() -> bool:
+    """Whether this host has `git` at all -- one question, asked once, before a page of zeros.
+
+    Every row `life` prints is read from git, so on a host without it the honest answer is
+    `NOT MEASURED (no git)` and not a page of zeros that reads as a measured nothing.
+    """
+    return not proc_run(["git", "--version"], timeout=GIT_TIMEOUT).missing
+
+
 def read_claims(root: Path = ROOT) -> list[dict[str, Any]]:
     """Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path)."""
     directory = os.environ.get("TDT_LANES_DIR", "").strip()
@@ -108,9 +117,13 @@ def read_claims(root: Path = ROOT) -> list[dict[str, Any]]:
     claims = []
     for path in sorted(holder.glob("*.json")) if holder.is_dir() else []:
         try:
-            claims.append(json.loads(path.read_text(encoding="utf-8")))
+            parsed = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        # The guard `read_events` already has, 250 lines below: a ledger file that is `null` or a
+        # list is not a claim, and passing it on turned into an `AttributeError` in `claim_rows`.
+        if isinstance(parsed, dict):
+            claims.append(parsed)
     return claims
 
 

@@ -137,6 +137,15 @@ answer) and says which. It is a declared non-gate in `make explain`: the answer 
 a missing end is a reading, not a failure — making it red would teach a lane to hide the lane it
 lost.
 
+**No `git` on the host is that second case, and it used to be a traceback.** `proc.run` caught only
+`TimeoutExpired`, so every reader here raised `FileNotFoundError` out of `subprocess` — an absence
+that is invisible on the machine that has the tool (LAW-QUEUE 47). Now `proc.Ran.missing` (127, the
+shell's own convention, and no shell is used here) carries an absence as data, and the page refuses
+first with `life: NOT MEASURED (no git)` and exit 2 — because every event on it is read from git, and
+a page of zeros is a measurement of nothing. The same guard covers a **ledger file that is `null`**:
+`read_claims` skips a row that is not an object, as `read_events` already did 250 lines away, instead
+of passing `None` into `claim_rows`.
+
 ## Giving a landing coverage that lasts
 
 ```

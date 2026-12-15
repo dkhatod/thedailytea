@@ -33,6 +33,7 @@ from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import]
     append,
     cut,
     identity,
+    read_claims,
     read_events,
 )
 from lifefix import event, moment  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -299,3 +300,60 @@ def test_a_malformed_line_is_skipped_and_the_rest_read(tmp_path: Path) -> None:
     path.write_text('{"type": "lane.claimed", "lane": "a"}\n{"broken\n')
 
     assert [row["lane"] for row in read_events(path)] == ["a"]
+
+
+# --- the shape a ledger row must be ---------------------------------------------------------------
+#
+# `read_events` guards `isinstance(parsed, dict)` 250 lines away in the same file, and its sibling
+# `read_claims` did not: one `null` in `<git-common-dir>/tea-lanes/` became a `None` in the list and
+# an `AttributeError` out of `claim_rows` (LAW-QUEUE 48: valid / malformed syntax / malformed
+# shape). The fix is the guard that already existed, one file away -- not a new one.
+
+
+def test_a_claim_file_that_is_not_an_object_is_skipped_not_passed_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = tmp_path / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "a.json").write_text("null")
+    (ledger / "b.json").write_text("[]")
+    (ledger / "c.json").write_text('{"lane": "ok", "paths": ["a.py"]}')
+    monkeypatch.setenv("TDT_LANES_DIR", str(ledger))
+
+    claims = read_claims(tmp_path)
+
+    assert [claim["lane"] for claim in claims] == ["ok"], "a null/[] row was read as a claim"
+
+
+def test_a_null_claim_does_not_reach_the_deriver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The consumer is `claim_rows`, so the guard is proved there and not on the module."""
+    ledger = tmp_path / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "a.json").write_text("null")
+    monkeypatch.setenv("TDT_LANES_DIR", str(ledger))
+
+    assert claim_rows(read_claims(tmp_path)) == []
+
+
+def test_an_absent_git_is_not_measured_and_not_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`proc.run` caught timeouts only, so a missing binary was a `FileNotFoundError` traceback.
+
+    Every row on this page is read from git, so the honest answer with no git is `NOT MEASURED`,
+    exit 2 -- the same vocabulary as "no events". A page of zeros would be a measurement of nothing.
+    """
+    import life
+
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+    code = life.main(["--no-append", "--events", str(tmp_path / "events.jsonl")])
+
+    held = capsys.readouterr()
+    assert code == 2, held.out + held.err
+    assert "NOT MEASURED (no git)" in held.err
+    assert "Traceback" not in held.err

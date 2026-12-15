@@ -1,0 +1,204 @@
+"""The rung is data, the clamp is at the source, and neither widens by saying nothing.
+
+`harness/core/capacity_profile.py` is read by the root `conftest.py` on **every** pytest process,
+so these tests are shaped around the three ways that can go wrong and stay quiet:
+
+1. **A rung that does not name a width must not clamp.** `ci` leaving `pytest -n` alone is the
+   only reason `laptop-shared` can be a default: an absent `max_njobs` is the mechanism, so a
+   regression that falls back to `[capacity] max_njobs` (2 everywhere) has to fail here.
+2. **Widening must be typed.** `laptop-solo` is four workers only when somebody spells it; the
+   default, a CI env var and the owner-hold file each select by a rule a reader can predict.
+3. **The line a clamp prints is the proof.** A clamp that changed a number and said nothing is
+   indistinguishable from a misconfigured xdist, so its spelling is pinned, not described.
+
+The second user is the point of the last test: a profile table that names a key this change does
+not use (`nice`) still reaches the policy, so a future rung is data plus nothing.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:  # the same insert conftest.py makes; importlib mode has no rootdir
+    sys.path.insert(0, str(ROOT))
+
+from harness.core.capacity_profile import (  # noqa: E402 - after the sys.path insert, on purpose
+    DEFAULT_PROFILE,
+    PROFILES,
+    clamp_workers,
+    load_profile,
+    select_profile,
+    workers_line,
+)
+
+#: A policy file with one rung that names a width, one that names none, and one that names a key
+#: this change never reads. Written here rather than read from `harness.toml` so a test failure
+#: names this change instead of the fleet's current numbers.
+POLICY = """
+[capacity]
+max_njobs = 9
+cpu_budget = 4
+nice = 10
+profile = "laptop-shared"
+
+[profile.laptop-shared]
+max_njobs = 2
+nice = 15
+
+[profile.laptop-solo]
+max_njobs = 4
+
+[profile.ci]
+"""
+
+
+@pytest.fixture()
+def policy(tmp_path: Path) -> Path:
+    target = tmp_path / "harness.toml"
+    target.write_text(POLICY, encoding="utf-8")
+    return target
+
+
+def test_the_repositorys_own_rungs_are_the_three_numbers_the_brief_promised() -> None:
+    """The data in `harness/harness.toml`, read through the same call pytest makes."""
+    shared = load_profile("laptop-shared")
+    assert shared.width == 2
+    assert load_profile("laptop-solo").width == 4
+    # `ci` names no width: a runner has no owner whose machine a wide run can ruin.
+    assert load_profile("ci").width is None
+
+
+def test_a_rung_that_names_no_width_does_not_clamp(policy: Path) -> None:
+    """`ci` is the rung that must leave `-n auto` alone -- and `[capacity] max_njobs` must not leak
+    into it, or every runner silently becomes a two-worker runner."""
+    ci = load_profile("ci", policy)
+    assert ci.width is None
+    assert clamp_workers(18, ci) == (18, False)
+
+
+def test_an_explicit_count_above_the_rung_is_clamped_and_says_so(policy: Path) -> None:
+    shared = load_profile("laptop-shared", policy)
+    assert clamp_workers(18, shared) == (2, True)
+    assert clamp_workers(2, shared) == (2, False)
+    # xdist's "all cores minus n" spelling: clamped by magnitude, never by sign.
+    assert clamp_workers(-4, shared) == (2, True)
+
+
+def test_a_serial_run_is_never_made_parallel_by_a_clamp(policy: Path) -> None:
+    shared = load_profile("laptop-shared", policy)
+    assert clamp_workers(None, shared) == (0, False)
+    assert clamp_workers(0, shared) == (0, False)
+
+
+def test_the_clamp_line_names_both_numbers_and_the_rung(policy: Path) -> None:
+    """The line is the evidence a receipt and a log are grepped for; its shape is the contract."""
+    assert (
+        workers_line(load_profile("laptop-shared", policy), 18, 2)
+        == "xdist workers clamped 18 -> 2 by profile laptop-shared"
+    )
+
+
+def test_selection_is_named_then_ci_then_the_hold_file_then_the_default(tmp_path: Path) -> None:
+    hold = tmp_path / "owner-active"
+    # 1. the argument, then TDT_PROFILE, win over everything -- including CI.
+    assert select_profile("laptop-solo", environ={"CI": "1"}, hold=hold) == "laptop-solo"
+    assert select_profile(None, environ={"TDT_PROFILE": "laptop-solo"}, hold=hold) == "laptop-solo"
+    # 2. a CI environment selects the rung that does not clamp.
+    assert select_profile(None, environ={"CI": "true"}, hold=hold) == "ci"
+    # 3. the owner-present hold file (CAPACITY-PROFILES section 3): its existence is the signal.
+    hold.write_text("", encoding="utf-8")
+    assert select_profile(None, environ={"TDT_PROFILE": "laptop-solo"}, hold=hold) == "laptop-solo"
+    assert select_profile(None, environ={}, hold=hold) == "laptop-shared"
+    # 4. nothing said: the `[capacity] profile` key, defaulted to the rung that protects a person.
+    assert select_profile(None, environ={}, hold=tmp_path / "absent") == DEFAULT_PROFILE
+
+
+def test_an_unknown_rung_is_refused_rather_than_defaulted() -> None:
+    """A typo must not select a quiet default: `laptop-shard` is a two-worker run nobody planned."""
+    with pytest.raises(ValueError, match="laptop-shard"):
+        select_profile("laptop-shard", environ={}, hold=Path("/nonexistent/hold"))
+    with pytest.raises(ValueError, match="laptop-shard"):
+        select_profile(None, environ={}, hold=Path("/nonexistent/hold"), declared="laptop-shard")
+
+
+def test_a_rung_may_name_any_policy_key_and_the_policy_carries_it(policy: Path) -> None:
+    """The second user: `nice` is not read by this change, and it still reaches the policy.
+
+    A future rung (`laptop-solo` wanting its own `cpu_budget`) is then a row in the table and no
+    second code path -- which is the whole reason the profile is a `replace` rather than a branch.
+    """
+    shared = load_profile("laptop-shared", policy)
+    assert shared.policy.nice == 15
+    assert shared.policy.max_njobs == 2
+    # The untouched keys still come from `[capacity]`, so a profile is a narrowing, not a copy.
+    assert shared.policy.cpu_budget == 4
+    assert load_profile("laptop-solo", policy).policy.nice == 10
+
+
+def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The wiring, not just the helper: the hook pytest actually calls returns the rung's width."""
+    import conftest  # the root module pytest already imported; this asserts *its* answer
+
+    monkeypatch.setenv("TDT_PROFILE", "laptop-solo")
+    assert conftest.pytest_xdist_auto_num_workers(None) == 4
+    monkeypatch.setenv("TDT_PROFILE", "ci")
+    assert conftest.pytest_xdist_auto_num_workers(None) is None  # None = leave xdist alone
+    assert set(PROFILES) == {"laptop-shared", "laptop-solo", "ci"}
+
+
+# --- a bad rung refuses; it never widens ----------------------------------------------------------
+#
+# §64's sixth defect, measured: `max_njobs = "two"` raised inside `load_profile`, the root
+# `conftest._profile()` swallowed it (`suppress(Exception)`), and the hook answered `None` -- which
+# xdist reads as "leave `-n auto` alone". So a typo in one line of `harness.toml` turned the clamp
+# **off** and printed **nothing**: the machine got 18 workers and no lane saw a reason. A config a
+# guard reads must refuse, because the failure mode of "ignore it" is always the wider run.
+
+MALFORMED = """
+[capacity]
+profile = "laptop-shared"
+max_njobs = 2
+
+[profile.laptop-shared]
+max_njobs = "two"
+"""
+
+
+def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> None:
+    target = tmp_path / "harness.toml"
+    target.write_text(MALFORMED, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="max_njobs"):
+        load_profile(path=target)
+
+    # The owner of "a rung is a whole number" is `Policy.__post_init__`, so a hand-built rung
+    # cannot slip past the loader either -- and its refusal names the key, not `int("two")`.
+    from harness.core.capacity import Policy
+
+    with pytest.raises(ValueError, match="max_njobs"):
+        Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
+
+
+def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hook is where the swallow lived, so the refusal is proved there.
+
+    `pytest.UsageError` is pytest's own "your configuration is wrong" channel: exit 4, the message
+    printed, no collection, no workers. The alternative -- `None` from the hook -- is the 18-worker
+    run nobody notices.
+    """
+    import conftest
+
+    target = tmp_path / "harness.toml"
+    target.write_text(MALFORMED, encoding="utf-8")
+    monkeypatch.setattr(
+        conftest, "_capacity_profile", lambda: load_profile(path=target), raising=True
+    )
+
+    with pytest.raises(pytest.UsageError, match="max_njobs"):
+        conftest.pytest_xdist_auto_num_workers(None)

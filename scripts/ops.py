@@ -8,7 +8,7 @@ page a person reads with coffee.**
     make ops                    # run the loop, write evidence/ops/<date>.md, print the page
     make ops ARGS=--dry-run     # the plan, in order, with what each step writes--runs nothing
     make ops ARGS=--json        # the same facts as data, for another tool
-    make ops ARGS=--check       # prove the page can still be produced; exit 1 when it cannot
+    make ops ARGS=--check       # prove the page can be produced, and WRITE NOTHING (see below)
 
 Why each rule below is a rule and not a taste
 ---------------------------------------------
@@ -23,6 +23,17 @@ other number here be trusted". When an instrument cannot answer and cannot refus
 below it are decoration: `capacity-report` printed `—` in every column and exited 0 for hours with
 nothing in the loop noticing. So the loop does not spend four minutes producing numbers from a
 broken ruler; it stops, names the instrument, and puts "the ruler is broken" first on the page.
+
+**A check never writes.** `make ops ARGS=--check` runs the same steps, renders the same page and
+puts it nowhere: `main` used to read `args.check` *after* `write_page` had run, so the check dirtied
+the tree it was checking -- and then `reds`, which refuses a dirty tree, refused. That is LAW-QUEUE
+52 seen a second time, in the file that quotes it. The row now says `NOT written (--check)`.
+
+**Order is LAW-QUEUE 58.** a step that refuses a dirty tree runs before the steps that dirty it.
+`reap` first (an orphaned suite is work already on the machine), `quick` and `selftest` next, then
+the landing queue, then **`reds` and `scorecard` before the three page writers** -- `reds` refuses a
+dirty tree, and every page step below it regenerates a tracked file, so a `reds` placed after them
+was structurally NOT MEASURED on any night a page changed.
 
 **Every other failure degrades to a line, not to a stop.** Each step prints
 `ok | red | NOT MEASURED (reason)` and its seconds. A page that could not be regenerated is a fact
@@ -152,16 +163,35 @@ def target_absent(target: str) -> str:
 
 
 # --- the plan ---------------------------------------------------------------------------------
-# Order is the contract. `quick` first: it prices the tree shape in ten seconds and `selftest`
-# cannot see past its own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every
-# number after it; the landing queue
-# second because a person's first question in the morning is "what can I land"; the pages third
-# because they are what the queue is read against; the ledgers last because they are the only steps
-# that can be cheaply re-run alone.
+# Order is the contract, and the contract is LAW-QUEUE 58: a step that refuses a dirty tree runs
+# before the steps that dirty it. `reap` first (an orphaned suite is work already on the machine);
+# `quick` next, because it prices the tree shape in ten seconds and `selftest` cannot see past its
+# own dirty-tree refusal (LAW-QUEUE 41); `selftest` next because it prices every number after it;
+# the landing queue after that, because a person's first morning question is "what can I land";
+# **then `reds` and `scorecard`, both before the pages that write** -- `reds` refuses a dirty tree
+# (one line edit -> exit 2 in 0.1 s) and every step below it regenerates a tracked page, so a
+# `reds` placed after them was structurally NOT MEASURED on any night a page changed (§52's second
+# sighting, and this plan was it); then the three page writers; the ledgers last because they are
+# the only steps that can be cheaply re-run alone.
 def plan(today: str, json_mode: bool) -> list[Step]:
     check = ["--check"] if json_mode else []
     del check  # --json is a rendering of the same run, never a different run
     return [
+        Step(
+            key="reap",
+            title="end the test trees whose lane is gone, before anything measures",
+            argv=["make", "reap", "ARGS=--execute"],
+            legend="0 nothing to reap, or the orphans named were ended · 1 a candidate the "
+            "reaper could not end (survived SIGKILL) · 2 usage",
+            # FIRST, and before the ruler, for the mechanism it exists for: a killed agent
+            # reparents its pytest tree to launchd and the tree keeps running (LAW-QUEUE 60), so
+            # every step below would be measured on a machine already carrying work from lanes that
+            # stopped. `--execute` because this loop is the supervisor; the reaper's own guard is
+            # that a process under a LIVE claim is never touched, and a rule-2 row (a quiet
+            # worktree, the weaker witness) is spared for a person to name.
+            timeout=120,
+            target="reap",
+        ),
         Step(
             key="quick",
             title="the tree's shape in ten seconds, before the expensive ruler",
@@ -198,12 +228,13 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             timeout=90,
         ),
         Step(
-            key="report",
-            title="regenerate the product page, then check it",
-            argv=["make", "report"],
-            legend="0 every fact measured · 1 --check found drift · 2 a fact it could not measure",
-            timeout=90,
-            writes="harness/report/report.{html,md}",
+            key="reds",
+            title="refresh the reds ledger and read its open count",
+            argv=["make", "reds"],
+            legend="0 nothing open · 1 an untracked, open or expired red · 2 it could not vouch "
+            "for itself",
+            timeout=200,
+            writes="evidence/reds.jsonl",
         ),
         Step(
             key="scorecard",
@@ -214,6 +245,14 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             writes="harness/scorecard/scorecard.{html,md}",
         ),
         Step(
+            key="report",
+            title="regenerate the product page, then check it",
+            argv=["make", "report"],
+            legend="0 every fact measured · 1 --check found drift · 2 a fact it could not measure",
+            timeout=90,
+            writes="harness/report/report.{html,md}",
+        ),
+        Step(
             key="life",
             title="regenerate the lane-life page, then check it",
             argv=["make", "life", "ARGS=--no-append"],
@@ -222,15 +261,6 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             # `--no-append` on purpose: appending tonight's row is the recording step's decision,
             # not the loop's. A loop that writes its own history cannot be re-run to check itself,
             # and the whole value of step 3 is that the same tree renders the same page twice.
-        ),
-        Step(
-            key="reds",
-            title="refresh the reds ledger and read its open count",
-            argv=["make", "reds"],
-            legend="0 nothing open · 1 an untracked, open or expired red · 2 it could not vouch "
-            "for itself",
-            timeout=200,
-            writes="evidence/reds.jsonl",
         ),
         Step(
             key="claims",
@@ -258,155 +288,21 @@ def plan(today: str, json_mode: bool) -> list[Step]:
     ]
 
 
-# --- step 2: the landing queue ----------------------------------------------------------------
-QUEUE_RE = re.compile(r"^origin/land/queue(\d+)$")
-
-
-def queue_tip() -> tuple[str, str, list[str]]:
-    """The newest `origin/land/queueN` that exists, its sha, and every candidate name.
-
-    Reading the highest number rather than a hardcoded one is the difference between a loop that
-    survives a landing night and one that silently measures a stale tip: queue6 arriving should be
-    a row on the page, not an edit to this file.
-    """
-    code, out = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/land/")
-    if code != 0:
-        return "", "", []
-    refs = sorted(
-        (int(m.group(1)), r.removeprefix("refs/remotes/"))
-        for raw in out.split()
-        if (m := QUEUE_RE.match(raw.removeprefix("refs/remotes/")))
-        for r in [raw]
-    )
-    if not refs:
-        return "", "", []
-    newest = refs[-1][1]
-    sha_code, sha = git("rev-parse", "--short=9", newest)
-    if sha_code != 0:
-        return newest, "", []
-    _ahead_code, names = git("branch", "-r", "--no-merged", newest)
-    candidates = [n.strip() for n in names.splitlines() if n.strip() and n.strip() != "origin/HEAD"]
-    return newest, sha.strip(), candidates
-
-
-def merge_free(tip: str, branch: str) -> tuple[bool | None, str]:
-    """Does `git merge-tree` merge this branch into the tip with no conflict?
-
-    `merge-tree --write-tree` is the scratch merge: it computes the tree in the object store and
-    writes nothing to any working tree. That is the one property that lets the loop answer "would
-    this land cleanly" without creating the state a person has to clean up at 04:00.
-    """
-    code, out = git("merge-tree", "--write-tree", "--name-only", tip, branch)
-    if code == 0:
-        return True, "clean"
-    if code == 1:
-        files = [r for r in out.splitlines()[1:] if r.strip()][:3]
-        return False, "conflict: " + ", ".join(files) if files else "conflict"
-    return None, f"merge-tree exit {code} — {out.strip().splitlines()[:1]}"
-
-
-def worktrees() -> dict[str, Path]:
-    """branch name -> worktree path, so the gates run where the branch actually lives."""
-    _code, out = git("worktree", "list", "--porcelain")
-    found: dict[str, Path] = {}
-    path = ""
-    for line in out.splitlines():
-        if line.startswith("worktree "):
-            path = line[9:]
-        elif line.startswith("branch refs/heads/") and path:
-            found[line[len("branch refs/heads/") :]] = Path(path)
-    return found
-
-
-def branch_gates(branch: str, base: str, where: Path, budget: int) -> tuple[str, str]:
-    """The two cheap gates every lane already runs, on the branch's own worktree.
-
-    Not the full suite, deliberately: a per-branch suite would blow the five-minute budget on the
-    third branch and the loop would report numbers about other people's commits. `check_sizes` and
-    `static_delta` are the two that answer "did *this* branch break something", in seconds, and both
-    are named in the nightly standard. Anything they cannot see is printed as NOT MEASURED rather
-    than implied green.
-    """
-    started = time.monotonic()
-    for label, argv in (
-        ("sizes", ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base, "--quiet"]),
-        ("static", ["uv", "run", "python", "scripts/static_delta.py", "--base", base]),
-    ):
-        left = budget - int(time.monotonic() - started)
-        if left <= 5:
-            return UNMEASURED, "budget spent before " + label
-        ran = run(argv, cwd=where, timeout=left)
-        if ran.missing:
-            return UNMEASURED, f"{label}: {ran.missing}"
-        if ran.timed_out:
-            return UNMEASURED, f"{label}: timeout {left} s"
-        if ran.code != 0:
-            return RED, f"{label}: {ran.tail(1)}"
-    return OK, "sizes + static_delta"
+# --- the loop ---------------------------------------------------------------------------------
 
 
 def landing_queue(budget: int) -> Measure:
-    """Ordered, reasoned, and measured — never landed."""
-    started = time.monotonic()
-    tip, sha, candidates = queue_tip()
-    if not tip:
-        return Measure("land", UNMEASURED, 0.0, "no origin/land/queueN ref", {})
-    rows: list[dict[str, object]] = []
-    trees = worktrees()
-    for name in candidates:
-        ahead_code, ahead = git("rev-list", "--count", f"{tip}..{name}")
-        count = int(ahead) if ahead_code == 0 and ahead.strip().isdigit() else -1
-        free, why = merge_free(tip, name) if count > 0 else (None, "already in the tip")
-        local = name.removeprefix("origin/")
-        where = trees.get(local)
-        gate, gate_why = UNMEASURED, "no worktree for this branch"
-        if free and where is not None:
-            gate, gate_why = branch_gates(local, tip, where, budget)
-        elif free and where is None:
-            gate_why = f"no worktree (looked for {local})"
-        verdict = (
-            "LANDABLE"
-            if free and gate == OK
-            else "MERGEABLE, gates NOT MEASURED"
-            if free and gate == UNMEASURED
-            else "RED gates"
-            if free and gate == RED
-            else "CONFLICT"
-            if free is False
-            else "SKIP"
-        )
-        rows.append(
-            {
-                "branch": name,
-                "ahead": count,
-                "merge": why,
-                "gates": gate,
-                "gates_detail": gate_why,
-                "verdict": verdict,
-            }
-        )
+    """The queue row. The measurement itself lives in `ops_queue` (see that module's header).
 
-    # The order a lander takes them: fewest commits first (the cheapest review to read), then by
-    # name so two runs of the loop print the same order. `ahead` arrives as `object` from a JSON
-    # row, so it is coerced once here rather than trusted to be an int.
-    def commits(row: dict[str, object]) -> int:
-        try:
-            return int(str(row.get("ahead", 0)))
-        except ValueError:
-            return 0
+    Imported here, not at the top of this file, because `ops_queue` reaches back into `ops` for the
+    seam and the status words: a module-level import in both directions is a cycle, and a deferred
+    one is a fact about which module is the caller.
+    """
+    from ops_queue import landing_queue as measure  # pyrefly: ignore[missing-import] - a sibling
 
-    rows.sort(key=lambda r: (9_999 if commits(r) < 0 else commits(r), str(r["branch"])))
-    landable = sum(1 for r in rows if r["verdict"] == "LANDABLE")
-    return Measure(
-        "land",
-        OK,
-        time.monotonic() - started,
-        f"{tip} @ {sha} · {len(rows)} ahead · LANDABLE ({landable})",
-        {"tip": tip, "sha": sha, "rows": rows, "landable": landable, "candidates": len(rows)},
-    )
+    return measure(budget)
 
 
-# --- the loop ---------------------------------------------------------------------------------
 @dataclass
 class Outcome:
     measures: list[Measure]
@@ -422,6 +318,7 @@ def loop(
     page_dir: Path | None = None,
     today: str | None = None,
     keep_going: bool = False,
+    write: bool = True,
 ) -> Outcome:
     """Run the plan in order. The only two hard stops are named in `plan()` and the docstring."""
     today = today or datetime.now(UTC).date().isoformat()
@@ -490,7 +387,7 @@ def loop(
     # which is the direction that keeps the 300 s promise honest.
     seconds = max(time.monotonic() - started, sum(m.seconds for m in measures))
     page_measure, code = write_page(
-        today, measures, queue, seconds, head, page_dir, hard_stop, warnings
+        today, measures, queue, seconds, head, page_dir, hard_stop, warnings, write=write
     )
     measures.append(page_measure)
     if hard_stop:
@@ -527,8 +424,15 @@ def write_page(
     page_dir: Path,
     hard_stop: str,
     warnings: list[str] | None = None,
+    *,
+    write: bool = True,
 ) -> tuple[Measure, int]:
-    """Write the page. Failing to write it is the second and last hard stop."""
+    """Write the page. Failing to write it is the second and last hard stop.
+
+    `write=False` is `--check`: the page is rendered and its row is reported, and nothing reaches
+    the disk. A check with a writer's name dirtied the tree it was checking -- and then `reds`,
+    which refuses a dirty tree, refused -- which is LAW-QUEUE 52 seen a second time.
+    """
     started = time.monotonic()
     if hard_stop:
         # A stopped loop still owes a page: the reason it stopped is the most valuable line of the
@@ -551,24 +455,35 @@ def write_page(
     if warnings:
         note = "\n".join(f"**{w}**" for w in warnings)
         text = text.replace("\n\n## What ran", "\n" + note + "\n\n## What ran", 1)
-    try:
-        page_dir.mkdir(parents=True, exist_ok=True)
-        path = page_dir / f"{today}.md"
-        path.write_text(text, encoding="utf-8")
-    except OSError as exc:
-        return Measure("page", RED, time.monotonic() - started, f"cannot write: {exc}", {}), (
-            EXIT_HARD
-        )
+    path = page_dir / f"{today}.md"
+    if not write and path.parent.exists() and not path.parent.is_dir():
+        # The one way a page is unproducible that `--check` can still see without writing: the
+        # directory that would receive it is not a directory. Rendering succeeded, so this is not a
+        # failure of the run -- it is the shape of the tree tonight's *writer* would fail on.
+        return Measure(
+            "page", RED, time.monotonic() - started, f"cannot write: {path.parent} is not a dir", {}
+        ), (EXIT_HARD)
+    if write:
+        try:
+            page_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            return Measure("page", RED, time.monotonic() - started, f"cannot write: {exc}", {}), (
+                EXIT_HARD
+            )
+    # The row's wording is the proof a reader has: a page that was not written must never print
+    # the words "written", or `--check` reads like a run that produced tonight's page.
+    spoke = f"{path.name} written" if write else f"{path.name} NOT written (--check)"
     if over:
         return (
             Measure(
                 "page",
                 UNMEASURED,
                 time.monotonic() - started,
-                f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest "
+                f"{spoke} · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s — slowest "
                 f"`{slowest.key}` {slowest.seconds:.0f} s"
                 if slowest
-                else f"{path.name} written · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s",
+                else f"{spoke} · OVER BUDGET {seconds:.0f} s > {BUDGET_S} s",
                 {"path": str(path), "lines": text.count(chr(10))},
             ),
             EXIT_FINDING,
@@ -581,8 +496,8 @@ def write_page(
             "page",
             OK,
             time.monotonic() - started,
-            f"{path.name} written · {text.count(chr(10))} lines",
-            {"path": str(path), "lines": text.count(chr(10)), "text": text},
+            f"{spoke} · {text.count(chr(10))} lines",
+            {"path": str(path), "lines": text.count(chr(10)), "text": text, "written": write},
         ),
         verdict,
     )
@@ -629,7 +544,13 @@ def main(argv: list[str] | None = None) -> int:
         print("never: merge, revert, delete — the loop measures, regenerates and reports")
         return EXIT_CLEAN
 
-    outcome = loop(dry_run=False, page_dir=args.page_dir, today=today, keep_going=args.keep_going)
+    outcome = loop(
+        dry_run=False,
+        page_dir=args.page_dir,
+        today=today,
+        keep_going=args.keep_going,
+        write=not args.check,
+    )
     page = outcome.measures[-1]
     if args.json:
         print(

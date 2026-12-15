@@ -26,42 +26,12 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-#: Our own sentinel for a child we killed at its budget. Never a child's own code.
-TIMEOUT = 124
-
-
-@dataclass(frozen=True)
-class Ran:
-    """What one child did: its exit code, its two streams, and the argv that produced them."""
-
-    code: int
-    stdout: str | bytes
-    stderr: str | bytes
-    argv: tuple[str, ...] = ()
-
-    @property
-    def ok(self) -> bool:
-        return self.code == 0
-
-    @property
-    def timed_out(self) -> bool:
-        """Whether *we* ended this child at its budget, not whether it exited with our number."""
-        return self.code == TIMEOUT
-
-    @property
-    def output(self) -> str:
-        """Both streams, stdout first, for a tool that reports what a child said.
-
-        Text runs only: a binary run's streams would reach a printed message as `b'..'`, so it is
-        refused rather than half-answered.
-        """
-        if isinstance(self.stdout, bytes) or isinstance(self.stderr, bytes):
-            raise TypeError("output is for text runs; read .stdout and .stderr")
-        return f"{self.stdout}{self.stderr}"
+# The value `run` returns lives in its own module (see `ran.py`); re-exported here because every
+# caller -- `ops`, `reap`, the lane ledger -- imports it from the module that runs things.
+from harness.core.ran import MISSING, TIMEOUT, Ran
 
 
 def run(
@@ -109,6 +79,8 @@ def run(
         )
     except subprocess.TimeoutExpired:
         return Ran(TIMEOUT, empty, empty, tuple(command))
+    except FileNotFoundError:
+        return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
     finally:
         if handle is not None:
             handle.close()

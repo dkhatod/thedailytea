@@ -151,6 +151,19 @@ def load1() -> float:
 # --- the rung, as data ------------------------------------------------------------------------
 
 
+def whole(key: str, value: object) -> int:
+    """`value` as a positive whole number, or a refusal that **names the key**.
+
+    The name is the fix: `int("two")` raised `invalid literal for int() ...` from a line inside
+    `__post_init__`, which never says *which* rung is wrong. `max_njobs = "two"` then turned the
+    clamp off with no line printed (§64). One spelling, three rungs.
+    """
+    try:
+        return max(1, int(value))  # pyrefly: ignore[bad-argument-type] - int() is the check
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be a whole number, not {value!r}") from None
+
+
 @dataclass
 class Policy:
     """Admission and reporting rungs, defaulted so `Policy()` is a working queue.
@@ -174,9 +187,9 @@ class Policy:
     source: str = ""
 
     def __post_init__(self) -> None:
-        self.cpu_budget = max(1, int(self.cpu_budget))
-        self.gate_slots = max(1, int(self.gate_slots))
-        self.max_njobs = max(1, int(self.max_njobs))
+        self.cpu_budget = whole("cpu_budget", self.cpu_budget)
+        self.gate_slots = whole("gate_slots", self.gate_slots)
+        self.max_njobs = whole("max_njobs", self.max_njobs)
         self.wait_refresh_s = max(0.05, float(self.wait_refresh_s))
         self.gate_priority = tuple(str(name) for name in self.gate_priority)
 
