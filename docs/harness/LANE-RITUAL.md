@@ -4,22 +4,27 @@ Every cost we measured tonight is a cost paid **per lane**, so anything that sho
 lane that follows. The ritual is currently prose a manager follows and lanes ignore; that is why six lanes ran `make
 lanes` and zero ran `make find`. **Make it mechanical.**
 
-## `make lane-start` — open
+## `make lane-start` — open, then `make lanes` — claim
+
+**Two commands, because they are two things.** `lane-start` reads `LANE` only: it writes the `## LOG` header and its
+opening row before the first probe, and it records no claim. The claim is the ledger `make lanes` writes.
 
 ```
-make lane-start LANE=cover-register CLAIM="a b c"          # one command, and the claim is real
+make lane-start LANE=cover-register              # 1. open: the work log, its sidecar, the three rungs
+make lanes CLAIM="a b c" LANE=cover-register     # 2. claim: 1-5 paths, their sha, and the TTL with its expiry
 ```
-prints, in this order, and nothing else:
 
-1. **the claim** — 5 code paths (+ docs and the lane's own test, free), its **sha**, and its **TTL with the expiry
-   time** (`#134` makes this sha the base `verdict` uses);
-2. **the four discovery answers** for those paths — importers, tests that reach them, the gate that owns them, the
+`lane-start` prints the work log, the sidecar, the stamp and the three rungs the trial scores. `make lanes CLAIM=`
+prints the paths, their **sha** and the **TTL with the expiry time** (`#134` makes this sha the base `verdict` uses).
+
+**What the print still has to grow — planned, nothing prints this yet:**
+
+1. **the four discovery answers** for those paths — importers, tests that reach them, the gate that owns them, the
    nearest existing concept (the claim kit, already built);
-3. **the recon topics to read** — routed from the paths, not from memory: a `styles/` path routes to `recon/art.md`,
+2. **the recon topics to read** — routed from the paths, not from memory: a `styles/` path routes to `recon/art.md`,
    a `harness/bin` path to `recon/gates.md`, a test path to `recon/tests.md`;
-4. **the brief skeleton** — HEAD block, the fact table with the *command* column, the six properties, the proof list,
-   the pack fields from `LANDING.md` — written to `briefs/<lane>.md` with the numbers the lane must measure left blank;
-5. **the log file** — `evidence/logs/<lane>.jsonl`, created, with one line saying who opened it and at which sha.
+3. **the brief skeleton** — HEAD block, the fact table with the *command* column, the six properties, the proof list,
+   the pack fields from `LANDING.md` — written to `briefs/<lane>.md` with the numbers the lane must measure left blank.
 
 ## `make lane --close` (planned, not built)
 
