@@ -1,7 +1,7 @@
 # land-law — the guard lands on the unified head, and the union reds come out of hiding
 
 **Where this lane started.** `git coworktree add /tmp/wt-llaw -b land/ready fcae54886` from
-`/Users/dkat/Documents/cs/tea-pgstack`, so the branch starts *at* `origin/land/unified` (verified:
+`~/Documents/cs/tea-pgstack`, so the branch starts *at* `origin/land/unified` (verified:
 `git rev-parse origin/land/unified` → `fcae54886863acdfc483cb620701cf3167764c61`) and the merge is
 the branch's first act. The lane is `lane/law-gate @ 8dba4c0ae`, merge-base `6d503521b`. Every
 command below ran under `perl -e 'alarm shift; exec @ARGV' <cap> …` (§59 as corrected by §66 — the

@@ -1,5 +1,11 @@
 # Are the agents using what we build? A reflexivity audit, and the law behind it
 
+**TL;DR:** mostly no — an instrument is unused for three structural reasons: **presence** (it is not on the lane's base),
+**naming** (no command prints the verb at the moment of need) and **first-move cost**. Engineering quality buys only the
+first. **No receipt can witness the four unguarded verbs** (`find` · `explain` · `cost` · `verdict`), so today's adoption
+number is a lane's self-report, and `make lanes` prints `match: log only — not corroborated` for it. The law is `adoption = presence in the
+base × naming at the moment of need × the lane's first-move cost`; the protocol, the four cells and the ship metric follow.
+
 **The question, asked plainly:** every instrument we built was built *by* an agent, and the agents that come next are supposed to
 use it. Are they? The honest answer tonight is **mostly no — and for three boring, structural reasons** that are the same law every
 product meets.

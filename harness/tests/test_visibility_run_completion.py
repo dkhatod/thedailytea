@@ -257,7 +257,7 @@ def test_unobserved_dir_is_not_refused(tmp_path: Path) -> None:
 
 def test_real_receipt_is_killed_and_prints_its_numbers(tmp_path: Path) -> None:
     """The receipt itself, read-only: the run that was published ok was SIGTERM'd."""
-    receipt = Path("/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/runs") / KILLED
+    receipt = ROOT / ".cache" / "tdt-visibility" / "runs" / KILLED
     if not (receipt / "events.jsonl").is_file():
         pytest.skip("the signal-bearing receipt is not on this machine")
     end = run_completion.run_end(receipt)

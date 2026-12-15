@@ -2,7 +2,7 @@
 
 Lane `trial` · `/tmp/wt-trial` · branch `lane/trial` · base **`origin/land/batch2` @ `771f3ffac`**
 (`git rev-parse HEAD` → `771f3ffac3309fbf29973224d17764938fb1abbb`). Read-only.
-Search binary where searches ran: `command -v rg` → `/Users/dkat/.pi/agent/bin/rg` (15.2.0).
+Search binary where searches ran: `command -v rg` → `~/.pi/agent/bin/rg` (15.2.0).
 
 **Arm on this base: CONFIRMED LIVE** — `8cb82c817 feat(lanes): the claim names up to three verbs` is
 an ancestor of HEAD, `scripts/claim_kit.py` is in the tree, and the behaviour was observed:

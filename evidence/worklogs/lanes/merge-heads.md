@@ -2,7 +2,7 @@
 
 **Where this lane started.** `/tmp/wt-unified`, a `git coworktree` of `tea-pgstack` made with
 `git coworktree add /tmp/wt-unified -b land/unified 7735a8e5b`, so the branch starts *at* `land/reviews` and the merge
-is the branch's first act. `command -v rg` → `/Users/dkat/.pi/agent/bin/rg`; every command below ran under
+is the branch's first act. `command -v rg` → `~/.pi/agent/bin/rg`; every command below ran under
 `perl -e 'alarm shift; exec @ARGV' <cap> …` (§59 as corrected by §66 — the `… 300 <cmd>` spelling runs nothing) and every
 receipt was `wc -c`-checked, because a cap that swallows its command prints a green with nothing behind it.
 

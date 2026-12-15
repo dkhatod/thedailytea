@@ -126,9 +126,9 @@ $ du -sh /tmp/wt-rii/.venv   → 787M          # the review's 766 MB, grown
 $ mkdir -p /tmp/ih/venvprobe && python3 -m venv .venv && cd there
 $ uv run --no-project python -c "import sys;print(sys.prefix)"  → /private/tmp/ih/venvprobe/.venv
 $ env -u VIRTUAL_ENV uv run --no-project python …               → /private/tmp/ih/venvprobe/.venv
-$ cd /tmp/wt-ih (no .venv)   …                                   → /Users/dkat/.local/share/uv/python/cpython-3.13.15-…
+$ cd /tmp/wt-ih (no .venv)   …                                   → ~/.local/share/uv/python/cpython-3.13.15-…
 $ uv run --no-project --with pytest python -c "import pytest;print(pytest.__file__)"
-/Users/dkat/.cache/uv/archive-v0/OXEGJC2jDnnDc8a2/lib/python3.13/site-packages/pytest/__init__.py
+~/.cache/uv/archive-v0/<hash>/lib/python3.13/site-packages/pytest/__init__.py
 ```
 
 So: `--no-project` does **not** stop uv from using a `.venv` in the cwd, `env -u VIRTUAL_ENV` does
@@ -141,7 +141,7 @@ re-runner's numbers match.
 - `harness/tests/test_visibility_impact.py` 18 passed; `+ test_visibility_selector.py,
   test_visibility_honesty.py, test_seam_impact.py` → 63 passed, `-c /dev/null`, peak 118 MB.
 - All `harness/tests/test_visibility*.py`: 472 passed, 10 failed — **the same 10 fail at
-  `1592fa985`** in `/tmp/wt-ih-base` (route/home/progress/lake tests that need the `app` package;
+  `1592fa985`** in `/tmp/wt-ih-base` (route, home, progress and lake tests that need the `app` package;
   a minimal-env red, not this change).
 - `ruff check` + `ruff format --check` clean on the four files.
 - `python3 scripts/check_sizes.py`: 1897 files, 1661 budgets, 1 over budget, 31 over ceiling —

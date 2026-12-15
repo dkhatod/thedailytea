@@ -4,7 +4,7 @@ What the harness costs and whether anyone uses it: one row per question, each re
 
 | fact | measured | source | rules live in |
 |---|---|---|---|
-| guarded runs | 92 runs · 2 008 s wall · 2026-12-14T15:44:54Z → 2026-12-14T19:34:14Z · 41 non-zero exit(s) (measured in a dirty tree at fc147e696 — not that commit's facts) | `/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/runs/receipts.jsonl` | `scripts/memguard.sh` |
+| guarded runs | 92 runs · 2 008 s wall · 2026-12-14T15:44:54Z → 2026-12-14T19:34:14Z · 41 non-zero exit(s) (measured in a dirty tree at fc147e696 — not that commit's facts) | `.cache/tdt-visibility/runs/receipts.jsonl` | `scripts/memguard.sh` |
 | guarded runs | cpu_s 39.6 s (7 of 92 rows carry it) (measured in a dirty tree at fc147e696 — not that commit's facts) | `a receipt's cpu_s field` | `scripts/memguard.sh` |
 | tool mix | pytest 37 (40 %) · pytest_counts 17 (18 %) · static_delta 6 (7 %) · harness 3 (3 %) · make docs-drift 3 (3 %) · make verify-static 3 (3 %) · 23 rows in 16 other band(s) (measured in a dirty tree at fc147e696 — not that commit's facts) | `cmd → tool_of() in this module` | `harness/scorecard/facts.py § tool_of` |
 | lane attribution | **NOT MEASURED** — 84 of 92 rows carry the shared branch `feat/postgres-slices-a-f`; no receipt has a `lane` field, so per-lane adoption is unknown — see #170 | `a receipt's lane field (#170)` | `harness/scorecard/facts.py § lane_attribution` |

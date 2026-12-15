@@ -23,14 +23,14 @@
     },
     "telemetry": {
       "env": "TDT_TELEMETRY",
-      "path": "/Users/dkat/.local/state/tdt/telemetry.jsonl",
+      "path": "~/.local/state/tdt/telemetry.jsonl",
       "reason": "no telemetry source installed",
       "rows": null,
       "sessions": null,
       "status": "not_measured"
     },
     "worklogs": {
-      "dir": "/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/worklogs/lanes",
+      "dir": "~/Documents/cs/tea-pgstack/harness-local/agent-workflow/evidence/worklogs/lanes",
       "lanes": 16,
       "pin": {
         "bytes": 158424,

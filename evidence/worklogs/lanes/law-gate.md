@@ -1,10 +1,10 @@
 # law-gate — the gate that stops the class
 
-**Absolute path of this log:** `/Users/dkat/Documents/cs/tea-pgstack/evidence/worklogs/lanes/law-gate.md`
+**Path of this log** (home elided): `~/…/evidence/worklogs/lanes/law-gate.md`
 **Worktree:** `/tmp/wt-lawgate` (`git coworktree add /tmp/wt-lawgate -b lane/law-gate` off `origin/land/reviews`
 @ `6d503521b`, verified by `git rev-parse` before the first edit). Branch `lane/law-gate`, 4 commits.
 **Lane claim:** 6 paths, two calls (5 + 1 widened), base `6d503521b` recorded by the claim.
-**Search binary:** `command -v rg` → `/Users/dkat/.pi/agent/bin/rg` (ripgrep 15.2.0) — a shim, the §47 trap.
+**Search binary:** `command -v rg` → `~/.pi/agent/bin/rg` (ripgrep 15.2.0) — a shim, the §47 trap.
 
 ## What this lane built, and the one sentence that decided it
 

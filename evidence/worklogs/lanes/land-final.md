@@ -48,7 +48,7 @@ accepted row below. **Which test would fail if this were reverted:** all three, 
   the cap. `static_delta` was the instrument that caught it (it reports `ruff check exit 0` from a
   process that really ran).
 - **`selftest` dies with `FileNotFoundError: 'rg'` under a sandbox PATH** — not a tree defect; the host
-  has `rg` at `/Users/dkat/.pi/agent/bin/rg`. §28/§49's class, and `make law-check` already prints the
+  has `rg` at `~/.pi/agent/bin/rg`. §28/§49's class, and `make law-check` already prints the
   unmerged fallback (`harness/core/search.py … lane/rg-fallback (UNMERGED)`). Cost: two runs, 3 s each.
 - **`make reds`, full: SIGALRM at 295 s (rc 142, log **226 B**)** — the brief's own 280–314 s estimate,
   confirmed. `NOT MEASURED` for the full pair of suites, as the brief allows.
