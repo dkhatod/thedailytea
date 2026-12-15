@@ -12,30 +12,36 @@ expiry, in the one file a reader looks at (`evidence/reds.jsonl`). "Pre-existing
   has a row. The floor is clean *as recorded*.
 * `1` -- an `untracked` red (in the suite, in no row: `UNTRACKED (new)`), an `open` row, an
   acceptance past its expiry (an expired acceptance **is** an open red), a row this reader cannot
-  honour (no reason, no owner, no usable date), or a row marked `fixed` whose test is red in this
-  run (`STILL RED`: the row lied, or the fix was reverted). Each is the same fact: the floor has a
-  red with no living answer.
+  honour (no reason, no owner, no usable date, a `source` that is neither `red` nor `review`, a
+  `red` row with no test, a `review` row that names one), or a row marked `fixed` whose test is red
+  in this run (`STILL RED`: the row lied, or the fix was reverted). Each is the same fact: the
+  floor has a red with no living answer.
 * `2` -- it could not vouch for itself: the tree is dirty (its numbers are a lane's, not the
   branch's, the rule `report --check` and `scorecard --check` already follow), or there was no
   report to read. A run whose report says nothing is a measurement that did not happen, never
   `0 reds`.
 
 **What it cannot see.** A red that no suite reports -- a hanging render killed by CI, a broken
-deploy -- has no row and is not counted here; that is the inventory's job and this is the record.
+deploy -- has no row here and is not counted; a row may also carry a `source: review` finding that
+no test reports yet, which this reader counts as tracked but does not measure. That is the
+inventory's job and this is the record.
 A row fixed with no `closed` date is dated by `opened`, which is the honest reading of a row that
 does not say when it closed; the week series is therefore a floor on the floor's cleanliness, not
 a claim about it.
 
-**Open, and not decided here: must a review-sourced row name a test?** Seven rows (the
-`reds-raw-reasons-*` family) record a defect a blind review found; no suite reports any of them, so
-they carry no `suite`, no `test` and no `cause`, and the summary prints `-::-` for them.
-`scripts/tests/test_reds.py::test_the_committed_ledger_is_itself_well_formed` demands all three of
-every row and therefore reds on all seven. Either that is wrong for a defect whose reporting test
-does not exist yet, or the schema needs a `source: review|red` field and the assertion branches on
-it. The preference here is the second: a `source` field makes an empty `test` a stated kind ("a
-review found this; no suite reports it yet"), where absence today is indistinguishable from a field
-nobody filled in. What is worth neither answer is naming a test that does not exist -- the invented
-data this ledger exists to record.
+**What a row must say: `source`.** Every row declares `source: red` or `source: review`, and the
+field has no default, because defaulting it is how the ambiguity it ends comes back.
+* `source: red` -- a test in a suite reports this. The row names `test`, `suite` and `cause`.
+* `source: review` -- nothing in a suite reports it: a reader, a review or a gate found it. The row
+  names **no test** (a name for a test nobody runs is the invented data this ledger exists to
+  record) and carries `found_by`: the date and which review found it, and whether anything will
+  report it or nothing will. Seven rows carry a review finding whose reporting test does not exist
+  yet; naming a plausible test for them would have been a lie the schema could not detect.
+An unknown or missing `source` is refused (exit 1), never assumed: absence is not a statement --
+the same rule coverage applies to `UNKNOWN`. `scripts/tests/test_reds.py::
+test_the_committed_ledger_is_itself_well_formed` reads the shipped ledger through `shape()` and
+asserts it carries both kinds, so the review branch is exercised by a green run rather than being
+the branch nobody took.
 
 Usage:
 
@@ -72,6 +78,9 @@ SUITES = ("scripts/tests", "harness/tests")
 #: What a `make reds` run costs at the outer bound; a suite that overruns is a red of its own.
 RUN_TIMEOUT = 1800.0
 
+#: The two provenances a row may declare, and the only two. There is **no default**: a missing or
+#: unknown `source` is refused, because defaulting it is how the ambiguity this field ends comes back.
+SOURCES = ("red", "review")
 STATES = frozenset({"open", "fixed", "accepted"})
 
 #: An acceptance expires `EXPIRING_SOON` days from today; inside that window it is "this week".
@@ -127,11 +136,15 @@ class Verdict:
             f"{self.fixed_this_month} fixed this month"
         ]
         if self.accepted or self.open:
-            lines.append(f"  {'id':<{width}} {'state':<11}{'expires':<12}{'owner':<22} test")
+            lines.append(
+                f"  {'id':<{width}} {'state':<11}{'expires':<12}{'owner':<22} "
+                f"{'source':<7} test"
+            )
         for row in (*self.open, *self.accepted):
             lines.append(
                 f"  {row.get('id') or '-'!s:<{width}} {row.get('state') or '-'!s:<11}"
                 f"{_expiry_text(row):<12}{row.get('owner') or '-'!s:<22} "
+                f"{row.get('source') or '-'!s:<7} "
                 f"{row.get('suite') or '-'}::{row.get('test') or '-'}"
             )
         for said in self.refused:
@@ -313,9 +326,18 @@ def evaluate(
     today = today or dt.date.today()
     month = (today.year, today.month)
     verdict = Verdict(code=0, today=today)
-    tracked = {_bare(str(row.get("test"))) for row in rows}
+    tracked = {
+        _bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()
+    }
 
     for row in rows:
+        problem = shape(row)
+        if problem:
+            # A row this reader cannot honour is refused, whatever its state: the run is exit 1
+            # and the row is named. It is not also counted as open or accepted -- an unreadable
+            # row is not a measured one.
+            verdict.refused.append(f"{row.get('id')} ({row.get('_line')}): {problem}")
+            continue
         state = row.get("state")
         if state not in STATES:
             verdict.refused.append(
@@ -338,7 +360,11 @@ def evaluate(
                 verdict.fixed_this_month += 1
 
     verdict.untracked = sorted(red for red in live if red.test not in tracked)
-    fixed = {_bare(str(row.get("test"))): row for row in rows if row.get("state") == "fixed"}
+    fixed = {
+        _bare(str(row["test"])): row
+        for row in rows
+        if row.get("state") == "fixed" and str(row.get("test") or "").strip()
+    }
     verdict.regressed = sorted(
         (fixed[red.test] for red in live if red.test in fixed), key=lambda row: str(row.get("id"))
     )
@@ -348,6 +374,43 @@ def evaluate(
     )
     verdict.code = 1 if problem else 0
     return verdict
+
+
+def shape(row: dict[str, Any]) -> str:
+    """Why this row is not well formed, or `""` when it is: the ledger's own rule, in one place.
+
+    A `red` is reported by a test in a suite, so its row names the test, the suite and the cause.
+    A `review` is reported by nothing in a suite -- a reader, a review or a gate found it -- so its
+    row names no test (a name for a test nobody runs is the invented data this ledger exists to
+    record) and carries `found_by`: the date and which review found it.
+
+    `source` itself has no default. A row that does not say which kind it is gets refused, because
+    a default is exactly how a review row's empty `test` became indistinguishable from a field
+    nobody filled in: absence is not a statement.
+    """
+    source = row.get("source")
+    if source not in SOURCES:
+        return (
+            f"source {source!r} is not one of {list(SOURCES)}: every row says which it is, "
+            "and nothing is assumed -- absence is not a statement"
+        )
+    if source == "red":
+        missing = [one for one in ("test", "suite", "cause") if not str(row.get(one) or "").strip()]
+        if missing:
+            return f"red row with no {', no '.join(missing)}: a test reports a red, so it is named"
+        return ""
+    named = [one for one in ("test", "suite") if str(row.get(one) or "").strip()]
+    if named:
+        return (
+            f"review row names a {' and a '.join(named)}: nothing reports a review, and a name "
+            "for a test nobody runs is the invented data this ledger exists to record"
+        )
+    found_by = str(row.get("found_by") or "").strip()
+    if not found_by:
+        return "review row with no found_by: say the date and which review found it"
+    if _date(found_by[:10]) is None or len(found_by) < 13:
+        return f"review row whose found_by {found_by!r} is not 'YYYY-MM-DD <which review>'"
+    return ""
 
 
 def _refusal(row: dict[str, Any]) -> str:
