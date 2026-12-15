@@ -10,9 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import check_doc_citations
-import reader_floor
-import sabotage_discovery
+from scripts import check_doc_citations, reader_floor, sabotage_discovery
 from scripts.tests.test_static_argv_parity import _suppressions
 
 
