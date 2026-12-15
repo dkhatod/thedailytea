@@ -19,10 +19,12 @@ possible - that every rule says **where** it is true. Four defects, one line eac
    and `MERGED` are terminal statuses the owner writes when a rule stops being one; nothing below
    them is audited.
 2. **a named path that is absent from the tree at HEAD** - unless the rule is `UNMERGED @ <branch>`
-   and the path exists on that branch, in which case that is the correct state and this gate says so.
-3. **a named target (`make foo`) that is in neither `HEAD:Makefile` nor the branch's** - same escape.
+   and the path exists on that branch, in which case that is the correct state and this gate
+   says so.
+3. **a named target (`make foo`) that is in neither `HEAD:Makefile` nor the branch's** - the same
+   escape.
 4. **a `LANDED @ <sha>` that is not an ancestor of HEAD.** A sha on a branch is `UNMERGED`, and a
-   rule that names its own sha must name a true one (§39 measured the same distinction for branches).
+   rule that names its own sha must name a true one (§39 measured that distinction for branches).
 
 and **exit 2 on a dirty tree**, because a path that exists only because *you* just created it is not
 a fact about the tree: the audit would pass on an uncommitted file and fail on the commit.
@@ -37,22 +39,24 @@ Its limit is stated on its own page rather than discovered later.
 
 Two escapes, both printed so a reader sees them used rather than inferring them:
 
-- `UNMERGED @ <branch>` resolves every absent path and target in the rule **against that branch**, so
-  an honest unlanded plan passes and the page says which branch carries it.
-- a **struck** name (`~~scripts/x.py~~`) is the author asserting *this is not in the tree* - the shape
-  a rule about an absence needs (§46 without it could not name the phantom row it deleted). It is
-  printed as `struck`, never silently dropped, so an assertion of absence stays visible.
+- `UNMERGED @ <branch>` resolves every absent path and target in the rule **against that branch**,
+  so an honest unlanded plan passes and the page says which branch carries it.
+- a **struck** name (`~~scripts/x.py~~`) is the author asserting *this is not in the tree* - the
+  shape a rule about an absence needs (§46 without it could not name the phantom row it deleted).
+  It is printed as `struck`, never silently dropped, so an assertion of absence stays visible.
 
 The changelog is audited where it governs
 -----------------------------------------
 `docs/harness/STANDARD-CHANGELOG.md` is the delta a lane must read before its first command, so its
-paths and targets are audited against the same tree. The two dated pages beside it are the **record**
-of what was true then; their paths include artefacts that were never tracked (`evidence/study/…`)
-and auditing them against today's tree would redate the past. The page prints that limit
-(`record: N dated pages not audited`) instead of leaving a reader to assume coverage it does not have.
+paths and targets are audited against the same tree. The two dated pages beside it are the
+**record** of what was true then; their paths include artefacts that were never tracked
+(`evidence/study/…`), and auditing them against today's tree would redate the past. The page
+prints that limit
+(`record: N dated pages not audited`) instead of leaving a reader to assume coverage it does not
+have.
 
-Exit codes: 0 = each rule's command exists and its sha is real, 1 = at least one of the four defects,
-2 = the tree is dirty (nothing measured). The last stderr line repeats the code as
+Exit codes: 0 = each rule's command exists and its sha is real, 1 = at least one of the four
+defects, 2 = the tree is dirty (nothing measured). The last stderr line repeats the code as
 ``law-check: exit <n> - <why>``, because a `make` recipe answers 2 for any failure and the code is
 the contract.
 """
@@ -119,8 +123,12 @@ class Repo:
         self._targets: dict[str, frozenset[str]] = {}
 
     def git(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", *args], cwd=self.root, capture_output=True, text=True, check=False
+        return subprocess.run(  # noqa: S603 - fixed git argv, no shell
+            ["git", *args],  # noqa: S607 - git is on PATH
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     def out(self, *args: str) -> str:
@@ -210,7 +218,8 @@ class Finding:
 
 @dataclass
 class Note:
-    """One `ok` line: an escape used correctly, printed so the reader sees it rather than guesses."""
+    """One `ok` line: an escape used correctly, printed so the reader sees it rather than
+    guesses."""
 
     text: str
 
@@ -255,7 +264,8 @@ def read_status(body: str) -> Status | None:
 
 
 def parse_law(text: str, source: str) -> list[Rule]:
-    """The queue's rules: `## <n> · <title>` then a body, and the body's first line is the status."""
+    """The queue's rules: `## <n> · <title>` then a body, and the body's first line is the
+    status."""
     rules: list[Rule] = []
     current: Rule | None = None
     pending: list[str] = []
@@ -280,7 +290,8 @@ def parse_law(text: str, source: str) -> list[Rule]:
 def parse_changelog(text: str, source: str) -> list[Rule]:
     """The live changelog: numbered entries under a dated block, which is their status header.
 
-    An entry may still carry `UNMERGED @ <branch>` in its own text; that escape is read from the whole
+    An entry may still carry `UNMERGED @ <branch>` in its own text; that escape is read from the
+    whole
     entry rather than from its first line, because a changelog entry is one paragraph and not a rule
     with a header. Its dated block is the status the page has.
     """
@@ -304,7 +315,9 @@ def parse_changelog(text: str, source: str) -> list[Rule]:
                 current.body = "\n".join(pending)
                 current.status = read_status(current.body) or Status("dated", block)
                 rules.append(current)
-            current = Rule(source, int(entry.group(1)), entry.group(2)[:80], "", f"{source}:{index}")
+            current = Rule(
+                source, int(entry.group(1)), entry.group(2)[:80], "", f"{source}:{index}"
+            )
             pending = []
             current.block = block
             continue
@@ -318,7 +331,8 @@ def parse_changelog(text: str, source: str) -> list[Rule]:
 
 
 def strip_struck(text: str) -> tuple[str, list[str]]:
-    """Remove struck names, returning them: they are assertions of absence, so they are not checked."""
+    """Remove struck names, returning them: they are assertions of absence, so they are not
+    checked."""
     struck: list[str] = []
 
     def take(match: re.Match[str]) -> str:
@@ -331,8 +345,10 @@ def strip_struck(text: str) -> tuple[str, list[str]]:
 def path_claims(text: str, tree: frozenset[str]) -> set[str]:
     """Every path this text claims. A bare name counts only when the tree holds exactly one of it.
 
-    A name in two places (`ops.py`, `facts.py`, both real and both live) names no path a reader could
-    open, so treating it as a claim would red a rule that is right. Zero places is a claim that fails;
+    A name in two places (`ops.py`, `facts.py`, both real and both live) names no path a reader
+    could
+    open, so treating it as a claim would red a rule that is right. Zero places is a claim that
+    fails;
     two or more is ambiguity, and this gate does not invent the missing directory for it.
     """
     index = basenames(tree)
@@ -349,7 +365,8 @@ def target_claims(text: str) -> set[str]:
     """`make foo` inside a code span, plus any bare name shaped like a target (a hyphen or `_`).
 
     Bare `make it`, `make one`, `make the` are English and would red every rule that reads well; a
-    name that cannot be prose is unambiguous, and every real claim in this queue is backticked anyway.
+    name that cannot be prose is unambiguous, and every real claim in this queue is backticked
+    anyway.
     """
     claims: set[str] = set()
     for span in CODE_SPAN.findall(text):
@@ -426,7 +443,9 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     # A clone that lacks the branch cannot resolve the escape. That is a fact about the clone, and
     # saying it is the difference between "this rule lies" and "your checkout cannot see the branch"
     # -- the distinction §63 asks for, applied to the gate's own message.
-    unseen = f" (declared branch {branch} is not in this clone)" if branch and not branch_tree else ""
+    unseen = (
+        f" (declared branch {branch} is not in this clone)" if branch and not branch_tree else ""
+    )
 
     claims = path_claims(body, repo.tree(head))
     report.audited_paths += len(claims)
@@ -463,7 +482,8 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
                 where,
                 number,
                 title,
-                f"make target {target} is in neither {head}:Makefile nor a declared branch's{unseen}",
+                f"make target {target} is in neither {head}:Makefile nor a declared "
+                f"branch's{unseen}",
                 f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
             )
         )
@@ -516,9 +536,9 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
     report = Report()
     law_page = root / LAW_PAGE
     if not law_page.exists():
-        # `harness-local/` is gitignored by design (`.worktreeinclude` carries it into a worktree), so
-        # a clean clone has no law page. That is NOT a pass: no page means nothing measured, and a
-        # gate that prints green on nothing is the defect it exists to catch.
+        # `harness-local/` is gitignored by design (`.worktreeinclude` carries it into a
+        # worktree), so a clean clone has no law page. That is NOT a pass: no page means nothing
+        # measured, and a gate that prints green on nothing is the defect it exists to catch.
         report.law_absent = True
         return report
     law_text = law_page.read_text(encoding="utf-8")
@@ -556,7 +576,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="scripts/law_check.py",
         description="Red when a rule of the law names an artefact the tree does not have.",
     )
-    parser.add_argument("--head", default="HEAD", help="the ref the law is read against (default HEAD)")
+    parser.add_argument(
+        "--head", default="HEAD", help="the ref the law is read against (default HEAD)"
+    )
     parser.add_argument(
         "--allow-dirty", action="store_true", help="read a dirty tree (a lane; never a landing)"
     )
@@ -568,7 +590,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.allow_dirty:
         dirty = repo.dirty()
         if dirty:
-            print(f"law-check: exit {EXIT_DIRTY} - tree is dirty, nothing measured", file=sys.stderr)
+            print(
+                f"law-check: exit {EXIT_DIRTY} - tree is dirty, nothing measured", file=sys.stderr
+            )
             for line in dirty[:5]:
                 print(f"  {line}", file=sys.stderr)
             return EXIT_DIRTY
@@ -577,7 +601,8 @@ def main(argv: list[str] | None = None) -> int:
     if report.law_absent:
         print(
             f"law-check: exit {EXIT_DIRTY} - NOT MEASURED: {LAW_PAGE} is not in this checkout "
-            "(harness-local/ is gitignored by design; run in a worktree made by `git coworktree add`)",
+            "(harness-local/ is gitignored by design; run in a worktree made by "
+            "`git coworktree add`)",
             file=sys.stderr,
         )
         return EXIT_DIRTY
@@ -588,7 +613,10 @@ def main(argv: list[str] | None = None) -> int:
         print(finding.line())
     print(summary(report))
     if report.findings:
-        print(f"law-check: exit {EXIT_RED} - {len(report.findings)} defect(s) in rules that name what is not there")
+        print(
+            f"law-check: exit {EXIT_RED} - {len(report.findings)} defect(s) in rules that "
+            "name what is not there"
+        )
         return EXIT_RED
     print(f"law-check: exit {EXIT_OK} - every rule says where it is true, and its artefacts exist")
     return EXIT_OK

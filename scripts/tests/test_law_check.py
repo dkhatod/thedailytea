@@ -2,8 +2,8 @@
 
 The class this guards is not "a rule was wrong" — a rule may be wrong and be corrected. It is that
 §42's `make quick`, §49's resolver, §60/§62's `reap` and §63's three scripts **read exactly like
-§54, which landed**, and nothing could tell them apart. Four defects, so four planted ones here, each
-with the fix line a person would need:
+§54, which landed**, and nothing could tell them apart. Four defects, so four planted ones here,
+each with the fix line a person would need:
 
 1. **no status header** → red, fix "add a status header";
 2. **a path absent from HEAD** → red, and the fix names the branch that carries it when one does;
@@ -22,7 +22,8 @@ it used them, because an escape a reader cannot see is indistinguishable from a 
 - a struck name (`~~scripts/x.py~~`) is an assertion of absence, printed as struck.
 
 Every fixture is a real git repository with a real commit, because the fact under test is the tree's
-and a stub `Repo` would test the stub. The last test reads the repository's own queue: it is the only
+and a stub `Repo` would test the stub. The last test reads the repository's own queue: it is the
+only
 one that can catch a lane that edits the law and leaves it red.
 """
 
@@ -32,8 +33,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -41,12 +40,24 @@ sys.path.insert(0, str(REPO))
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
 
-GIT = ("git", "-c", "user.email=lane@example.invalid", "-c", "user.name=lane", "-c", "commit.gpgsign=false")
+GIT = (
+    "git",
+    "-c",
+    "user.email=lane@example.invalid",
+    "-c",
+    "user.name=lane",
+    "-c",
+    "commit.gpgsign=false",
+)
 
 
 def git(root: Path, *args: str) -> str:
-    return subprocess.run(
-        [*GIT, *args], cwd=root, capture_output=True, text=True, check=True
+    return subprocess.run(  # noqa: S603 - a fixed argv of fixture commands, no shell
+        [*GIT, *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
 
 
@@ -81,7 +92,9 @@ def make_repo(tmp_path: Path, law: str, files: dict[str, str] | None = None) -> 
     commit(tmp_path, base, "base")
     page = tmp_path / LAW
     page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(law.replace("{HEAD}", git(tmp_path, "rev-parse", "HEAD").strip()), encoding="utf-8")
+    page.write_text(
+        law.replace("{HEAD}", git(tmp_path, "rev-parse", "HEAD").strip()), encoding="utf-8"
+    )
     return tmp_path
 
 
@@ -133,9 +146,13 @@ def test_all_three_headers_pass_on_a_tree_that_matches_them(tmp_path: Path) -> N
 # --- 2. a path the tree does not have -------------------------------------------------------------
 
 
-def test_a_planted_path_absent_from_head_reds_and_names_the_branch_that_has_it(tmp_path: Path) -> None:
+def test_a_planted_path_absent_from_head_reds_and_names_the_branch_that_has_it(
+    tmp_path: Path,
+) -> None:
     """The §42 shape: a rule whose artefact is on somebody's branch, or nowhere at all."""
-    repo = make_repo(tmp_path, law_of(rule(49, "Resolver", "**PROSE**\n\nSee `harness/core/search.py`.")))
+    repo = make_repo(
+        tmp_path, law_of(rule(49, "Resolver", "**PROSE**\n\nSee `harness/core/search.py`."))
+    )
     git(repo, "checkout", "-q", "-b", "lane/elsewhere")
     commit(repo, {"harness/core/search.py": "# resolver\n"}, "the resolver, unmerged")
     git(repo, "checkout", "-q", "-")
@@ -148,7 +165,9 @@ def test_a_planted_path_absent_from_head_reds_and_names_the_branch_that_has_it(t
 
 
 def test_a_path_absent_from_every_ref_says_delete_the_rule(tmp_path: Path) -> None:
-    repo = make_repo(tmp_path, law_of(rule(42, "Quick", "**LANDED @ {HEAD}**\n\n`scripts/quick.py` exists.")))
+    repo = make_repo(
+        tmp_path, law_of(rule(42, "Quick", "**LANDED @ {HEAD}**\n\n`scripts/quick.py` exists."))
+    )
 
     reds = findings(repo)
 
@@ -156,10 +175,20 @@ def test_a_path_absent_from_every_ref_says_delete_the_rule(tmp_path: Path) -> No
 
 
 def test_unmerged_escapes_the_absent_path_and_the_page_says_so(tmp_path: Path) -> None:
-    """An honest unlanded plan must pass — and the page must name the branch, or the escape is a lie."""
-    repo = make_repo(tmp_path, law_of(rule(60, "Clamp", "**UNMERGED @ land/protect**\n\n`scripts/reap.py`.")))
+    """An honest unlanded plan must pass — and the page must name the branch, or the escape is a
+    lie."""
+    repo = make_repo(
+        tmp_path, law_of(rule(60, "Clamp", "**UNMERGED @ land/protect**\n\n`scripts/reap.py`."))
+    )
     git(repo, "checkout", "-q", "-b", "land/protect")
-    commit(repo, {"scripts/reap.py": "# reap\n", MAKEFILE: "all:\n\t@true\nreds:\n\t@true\nreap:\n\t@true\n"}, "reap")
+    commit(
+        repo,
+        {
+            "scripts/reap.py": "# reap\n",
+            MAKEFILE: "all:\n\t@true\nreds:\n\t@true\nreap:\n\t@true\n",
+        },
+        "reap",
+    )
     git(repo, "checkout", "-q", "-")
 
     report = law_check.audit(repo, allow_dirty=True)
@@ -171,7 +200,9 @@ def test_unmerged_escapes_the_absent_path_and_the_page_says_so(tmp_path: Path) -
 
 def test_a_declared_branch_this_clone_lacks_is_reported_as_the_clone_s_gap(tmp_path: Path) -> None:
     """A missing branch must not accuse the rule: "cannot see it" is not "it is not there"."""
-    repo = make_repo(tmp_path, law_of(rule(60, "Clamp", "**UNMERGED @ land/absent**\n\n`scripts/reap.py`.")))
+    repo = make_repo(
+        tmp_path, law_of(rule(60, "Clamp", "**UNMERGED @ land/absent**\n\n`scripts/reap.py`."))
+    )
 
     reds = findings(repo)
 
@@ -179,25 +210,42 @@ def test_a_declared_branch_this_clone_lacks_is_reported_as_the_clone_s_gap(tmp_p
     assert "declared branch land/absent is not in this clone" in reds[0].detail, reds[0].detail
 
 
-def test_a_struck_name_is_an_assertion_of_absence_and_is_printed_not_checked(tmp_path: Path) -> None:
+def test_a_struck_name_is_an_assertion_of_absence_and_is_printed_not_checked(
+    tmp_path: Path,
+) -> None:
     """§46 must be able to name the phantom row it deleted; striking it is how it says so."""
     repo = make_repo(
         tmp_path,
-        law_of(rule(46, "Registry", "**PROSE**\n\nA row naming ~~`scripts/who.py`~~ and `scripts/reds.py`.")),
+        law_of(
+            rule(
+                46,
+                "Registry",
+                "**PROSE**\n\nA row naming ~~`scripts/who.py`~~ and `scripts/reds.py`.",
+            )
+        ),
     )
 
     report = law_check.audit(repo, allow_dirty=True)
 
     assert report.findings == [], [red.line() for red in report.findings]
     assert report.struck == 1
-    assert "struck name, asserted absent: `scripts/who.py`" in " ".join(n.text for n in report.notes)
+    assert "struck name, asserted absent: `scripts/who.py`" in " ".join(
+        n.text for n in report.notes
+    )
 
 
 def test_an_ambiguous_bare_name_is_not_a_claim(tmp_path: Path) -> None:
-    """`ops.py` and `facts.py` are two live files each; a rule naming `ops.py` names no path to open."""
+    """`ops.py` and `facts.py` are two live files each; a rule naming `ops.py` names no path to
+    open."""
     repo = make_repo(
         tmp_path,
-        law_of(rule(57, "Verdict", "**PROSE**\n\n`ops.py` classifies by the verdict line, not the exit code.")),
+        law_of(
+            rule(
+                57,
+                "Verdict",
+                "**PROSE**\n\n`ops.py` classifies by the verdict line, not the exit code.",
+            )
+        ),
         {"scripts/ops.py": "# a\n", "harness/ops.py": "# b\n"},
     )
 
@@ -208,7 +256,13 @@ def test_a_unique_bare_name_is_resolved_against_the_tree(tmp_path: Path) -> None
     """The other half: one file with that name is the file the rule means, wherever it lives."""
     repo = make_repo(
         tmp_path,
-        law_of(rule(52, "Check", "**PROSE**\n\n`facts.py` returns before it writes, and `gone.py` never landed.")),
+        law_of(
+            rule(
+                52,
+                "Check",
+                "**PROSE**\n\n`facts.py` returns before it writes, and `gone.py` never landed.",
+            )
+        ),
         {"scripts/facts.py": "# facts\n"},
     )
 
@@ -224,7 +278,11 @@ def test_a_planted_make_target_reds_and_english_is_not_a_target(tmp_path: Path) 
     """`make it` is a sentence; `` `make reap` `` is a claim. Only the code span is checked."""
     repo = make_repo(
         tmp_path,
-        law_of(rule(62, "Width", "**PROSE**\n\nUse `make reap` first, then make it fast and make sure.")),
+        law_of(
+            rule(
+                62, "Width", "**PROSE**\n\nUse `make reap` first, then make it fast and make sure."
+            )
+        ),
     )
 
     reds = findings(repo)
@@ -234,7 +292,10 @@ def test_a_planted_make_target_reds_and_english_is_not_a_target(tmp_path: Path) 
 
 
 def test_unmerged_resolves_the_target_against_that_branch_s_makefile(tmp_path: Path) -> None:
-    repo = make_repo(tmp_path, law_of(rule(60, "Clamp", "**UNMERGED @ land/protect**\n\n`make reap` on that branch.")))
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(60, "Clamp", "**UNMERGED @ land/protect**\n\n`make reap` on that branch.")),
+    )
     git(repo, "checkout", "-q", "-b", "land/protect")
     commit(repo, {MAKEFILE: "all:\n\t@true\nreds:\n\t@true\nreap:\n\t@true\n"}, "the target")
     git(repo, "checkout", "-q", "-")
@@ -250,7 +311,9 @@ def test_unmerged_resolves_the_target_against_that_branch_s_makefile(tmp_path: P
 
 def test_a_landed_sha_that_is_not_an_ancestor_reds_and_says_mark_unmerged(tmp_path: Path) -> None:
     """A sha on a branch is UNMERGED. The rule pinning it as LANDED is the §63 failure."""
-    repo = make_repo(tmp_path, law_of(rule(54, "Merge", "**LANDED @ deadbeef0**\n\n`git merge-tree`.")))
+    repo = make_repo(
+        tmp_path, law_of(rule(54, "Merge", "**LANDED @ deadbeef0**\n\n`git merge-tree`."))
+    )
     git(repo, "checkout", "-q", "-b", "side")
     side = commit(repo, {"scripts/side.py": "# side\n"}, "a commit only this branch has")
     git(repo, "checkout", "-q", "-")
@@ -267,7 +330,9 @@ def test_a_landed_sha_that_is_not_an_ancestor_reds_and_says_mark_unmerged(tmp_pa
 
 def test_an_invented_sha_says_it_is_not_a_commit_and_to_delete_the_rule(tmp_path: Path) -> None:
     """§35's distinction: a stale pin and a rumour get different fixes."""
-    repo = make_repo(tmp_path, law_of(rule(59, "Cap", "**LANDED @ deadbeef0**\n\nNo command over 300 s.")))
+    repo = make_repo(
+        tmp_path, law_of(rule(59, "Cap", "**LANDED @ deadbeef0**\n\nNo command over 300 s."))
+    )
 
     reds = findings(repo)
 
@@ -310,7 +375,8 @@ def test_a_clone_with_no_law_page_is_not_measured_and_never_green(tmp_path: Path
 
 
 def test_changelog_entries_are_parsed_and_their_dated_block_is_the_status(tmp_path: Path) -> None:
-    """The live page is the delta a lane must read, so its paths are audited; the block is its date."""
+    """The live page is the delta a lane must read, so its paths are audited; the block is its
+    date."""
     text = (
         "# Changelog\n\n## 15 Dec — a block\n\n32. **A ruling.** `scripts/reds.py` is named here.\n"
         "    And `scripts/gone.py` is not.\n\n## 14 Dec — older\n\n31. **Older.** Also fine.\n"

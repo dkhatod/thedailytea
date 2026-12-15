@@ -287,7 +287,9 @@ GATES: tuple[Gate, ...] = (
     Gate(
         id="law-check",
         kind="make",
-        decision="spend an hour on a rule's artefact, or send the rule back to say where it is true",
+        decision=(
+            "spend an hour on a rule's artefact, or send the rule back to say where it is true"
+        ),
         proves=(
             "every rule of the law states where it is true (a LANDED sha, an UNMERGED branch, or "
             "PROSE), and every path and `make` target it names exists at HEAD or on the branch the "
@@ -298,8 +300,8 @@ GATES: tuple[Gate, ...] = (
         sha="a0804f5dd",
         prevents=(
             "the queue a reader treats as law asserted artefacts the tree did not have - §42's "
-            "`make quick`, §49's resolver, §60/§62's `reap`, §63's three scripts - and nothing could "
-            "tell those rules from the twelve that landed: 1 of 28 was enforced, 25 were prose"
+            "`make quick`, §49's resolver, §60/§62's `reap`, §63's three scripts - and nothing "
+            "could tell those rules from the twelve that landed: 1 of 28 was enforced, 25 prose"
         ),
         causes=(
             "a rule quoting an unlanded artefact: strike it (`~~scripts/x.py~~`) or declare "
@@ -310,17 +312,22 @@ GATES: tuple[Gate, ...] = (
             "about the tree",
         ),
         fix=(
-            "add the status header, strike the name the rule asserts absent, or delete a rule whose "
-            "artefact exists on no branch"
+            "add the status header, strike the name the rule asserts absent, or delete a rule "
+            "whose artefact exists on no branch"
         ),
         reproduce="make law-check",
         exits=(
-            ("1", "a rule with no status header, a path or target absent from the tree, or a LANDED sha that is not an ancestor"),
+            (
+                "1",
+                "a rule with no status header, a path or target absent from the tree, or a "
+                "LANDED sha that is not an ancestor",
+            ),
             ("2", "dirty tree, or no law page in this checkout: NOT MEASURED, never green"),
         ),
     ),
     Gate(
-        id="check-sizes-changed",        kind="make",
+        id="check-sizes-changed",
+        kind="make",
         decision="wait for a green tree, or take the size answer for your files now",
         proves="the size answer for this branch's files, green while the rest of the tree is red",
         cost="about a second",
