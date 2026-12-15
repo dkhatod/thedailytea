@@ -81,3 +81,12 @@ price of doing it the other way. Not filed as an ADR: one sighting, and the brie
 "law-gate would have been a no-op commit" is `evidenced` — `FILES_CHANGED=0`. The report
 re-derivation cost (~40 s including the two runs) is `evidenced`. That a landing lane should never
 merge a generated page is `unevidenced` beyond this one sighting.
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is
+stamped derived from the first commit, which is a real anchor and not a remembered clock.
+
+```jsonl
+{"t": "2026-12-14T22:48:48-05:00", "stamp": "derived", "why": "lane start"}
+```

@@ -7,7 +7,7 @@ an invisible one was absent from half the corpus and, where present, hand-tallie
 invented values (`not_used`, `not_run`, `not_present`) inside one night, which grew the enum from
 four to seven: an invented value is a report that the vocabulary was too small, not sloppiness.
 
-**The rule this checks** (`briefs/WORKLOG.md` §10): a lane work log carries a `## 10` / `§10` /
+**The rule this checks** (the work-log page's §10): a lane work log carries a `## 10` / `§10` /
 `Tools I did not use` block, and every row in it names **one kit verb** and **one value from the
 seven**. Red when the block is missing (it names the file), when a value is outside the enum (it
 prints the allowed set), when a row names no verb, and when one of the five kit verbs has no row at
@@ -107,7 +107,7 @@ ENUM = (
 )
 ENUM_LINE = " | ".join(ENUM)
 
-#: The five kit verbs (`briefs/HEAD.md`, kept at five by `test_tool_inventory`). §10 owes a row for
+#: The five kit verbs (the standard's HEAD.md, kept at five by `test_tool_inventory`). §10 owes a row for
 #: each, because a verb a lane *used* still has a value: `not_used`, or the shape it did not fit.
 KIT = {
     "make find": re.compile(r"\bmake\s+find\b"),
@@ -145,7 +145,7 @@ _NOT_A_TARGET = {
     "you",
 }
 
-#: The three spellings `briefs/WORKLOG.md` §10 allows, plus the numbering the corpus actually uses.
+#: The three spellings the work-log page's §10 allows, plus the numbering the corpus actually uses.
 #: A heading that merely mentions the word "tools" or sits at number 10 is not the block: 1 log
 #: writes `## 10. What I could not establish`, and calling that §10 is the misleading match.
 _S10_HEADING = re.compile(

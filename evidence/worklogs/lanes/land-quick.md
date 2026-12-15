@@ -110,10 +110,11 @@ which scan failed", which is the whole premise of a 10-second gate.
 
 ## 10. Tools I did not use, and why
 
-| verb | verdict | why |
-|---|---|---|
-| `make find TERM=…` | not_needed | the target named itself (`Makefile:783` → `quick:`), so there was nothing to discover |
-| `make explain ARGS=quick` | used | routed the row; the bare form printed `35 gates catalogued … 0 unclassified` |
-| `make cost CMD=…` | not_needed | every child ran under `perl -e 'alarm shift; exec @ARGV' N`, so the cap answered the cost question by construction |
-| `make verdict` | not_needed | the green-base ruling retired "is this red mine"; attribution here came from re-running the same input at `4db88d4aa` |
-| `make lanes CLAIM=…` | used | the claim `check_sizes --changed` needs (it refuses more than 5 code paths) |
+Recorded in the page's bullet shape: the parser reads a row that begins with a backticked verb.
+
+- `make find TERM=…` — `not_needed`: the target named itself (`Makefile:783` → `quick:`), so there was nothing to discover
+- `make explain` — `not_used`: it ran once for the routed row, and the numbers I needed came from its bare form's tail line (`35 gates catalogued … 0 unclassified`), not from a per-gate answer
+- `make cost CMD=…` — `not_needed`: every child ran under `perl -e 'alarm shift; exec @ARGV' N`, so the cap answered the cost question by construction
+- `make verdict` — `not_needed`: the green-base ruling retired "is this red mine"; attribution here came from re-running the same input at `4db88d4aa`
+- `make lanes CLAIM=…` — `used`: the claim `check_sizes --changed` needs (it refuses more than 5 code paths)
+- `make lanes` — `not_used`: the claim was taken through the ledger, and the sheet it prints answered no question this lane had

@@ -13,7 +13,11 @@ already said the fix: **classify by the page's verdict line, not the process exi
 
 ## LOG
 
+The opening row is `derived`: the lane wrote its rows but never stamped a start, and the
+first commit is a real anchor. Nothing else is altered.
+
 ```jsonl
+{"t": "2026-12-15T02:42:22-05:00", "stamp": "derived", "why": "lane start"}
 {"t": "2026-12-15T01:35:00-05:00", "cmd": "make quick BASE=cdeefdeb0 (memguard 3000 150)", "rc": 2, "bytes": 2694, "stamp": "observed", "why": "the real page: 24 lines, footer 263 bytes, verdict 'quick: exit 1 — red, 2 red(s), 22.3 s of 60 s'; ops read red with 8 characters of margin, NOT MEASURED once the footer grows 9"}
 {"t": "2026-12-15T01:50:00-05:00", "cmd": "pytest harness/tests/test_ops.py -q -k 'real_quick or footer_that_grew or crash or broken_instrument'", "rc": 1, "bytes": 2000, "stamp": "observed", "why": "red first: footer+40 → NOT MEASURED; crash line → AttributeError; loop halt → code 2 not 1. The real-page test passed before the fix, which is a finding, not a mistake"}
 {"t": "2026-12-15T02:25:00-05:00", "cmd": "pytest harness/tests/test_ops.py scripts/tests/test_quick{,_row}.py scripts/tests/test_concepts.py -q", "rc": 0, "bytes": 300, "stamp": "observed", "why": "green: 108 passed"}
@@ -94,3 +98,14 @@ margin, and a test that only reds at +40 would still be green when the footer gr
 2. `broken` halts `ops` — if you add a step that can crash, print the word, not a traceback.
 3. `scripts/quick.py` is 692/700: the next growth splits `stage_shape` into `scripts/quick_shape.py`,
    the seam `quick_affected.py` already proves.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
