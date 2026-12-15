@@ -76,14 +76,15 @@ PROMOTED: dict[str, str] = {
     "STUDIES": "",
     "PLACEMENT": "",
     "ADOPTION": "",
-    "VALUE": "",
     "REVIEW": "",
     "BETA": "",
     "INCREMENTAL": "",
     "FLAKES": "",
-    "SELFHOSTING": "",
-    "GAMEPLAN": "",
 }
+#: Three rows left this map on 15 Dec with the pages themselves (`GAMEPLAN`, `SELFHOSTING`,
+#: `VALUE`, pruned by e6b7a216c): a deleted page is not a *moved* page, and the row kept for it
+#: redded `check_absence` on every dev tree -- "canonical page for GAMEPLAN is missing" -- so a
+#: decision the owner made read as drift. `test_every_promoted_page_still_exists` holds the line.
 
 CANONICAL = Path("docs/harness")
 PRIVATE = Path("harness-local/agent-workflow")
