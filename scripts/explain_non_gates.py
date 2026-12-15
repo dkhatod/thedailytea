@@ -203,6 +203,18 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="dead-names",
+        does=(
+            "prints the composition tree's names that nothing calls, with the register row for "
+            "each, and exits 1 on one with none (scripts/check_dead_names.py, ADR-0077)"
+        ),
+        because=(
+            "the verdict is the table, not the code: the same sweep already gates inside "
+            "`verify-fast` as backend/tests/test_composition_dead_names.py, and this target is "
+            "the reader a lane opens when that test is red in a file it does not own"
+        ),
+    ),
+    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
@@ -491,6 +503,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="reel-loop",
+        does=(
+            "watches `styles/magazine/*.json` and, on each save, recomposes the named corpus "
+            "days, shoots them through the reel's own shooter and rewrites one served page "
+            "(scripts/edition_reel/loop.py, docs/style-authoring.md)"
+        ),
+        because=(
+            "it never returns until the designer stops it, and its answer is the page a human "
+            "looks at: a style error prints a typed card beside the spread it broke instead of "
+            "an exit code, and the gate over this code is `make reel-tests`"
+        ),
+    ),
+    NonGate(
         target="reel-serve",
         does="serves the reel's verdict server",
         because="a server: it answers requests until you stop it",
@@ -509,6 +534,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="schema-doc",
+        does=(
+            "regenerates the DDL block of docs/schema.md from the live database, or compares it "
+            "with `ARGS=--check` (scripts/gen_schema_doc.py, ADR-0004)"
+        ),
+        because=(
+            "it needs a migrated database, and its answer is a fact about the machine's "
+            "migration head as much as about the tree: on 2026-12-15 a shared dev database at "
+            "another branch's head reported drift this branch does not have. A verdict that "
+            "depends on which lane migrated last cannot be a gate"
+        ),
+    ),
+    NonGate(
         target="setup-browsers",
         does="installs the Playwright browsers the browser layer drives",
         because="provisioning for `make verify-full` and ci-e2e: it downloads, it decides nothing",
@@ -519,6 +557,19 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it checks the machine, not the repository: its red names a missing tool and "
             "`make setup` is the fix"
+        ),
+    ),
+    NonGate(
+        target="showcase-png",
+        does=(
+            "pours one showcase definition through the composer's own functions and shoots it "
+            "through the real reader, one PNG per frame (scripts/showcase_png.py, "
+            "docs/drawing-vocabulary.md step 3)"
+        ),
+        because=(
+            "a drawing: a plate is judged by a human at 100 % beside a reference, so nothing "
+            "reads the exit code for a look, and a missing picture is drawn as a named absence "
+            "rather than a red"
         ),
     ),
     NonGate(
