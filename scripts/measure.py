@@ -120,13 +120,19 @@ class Row:
 
 
 def singular(word: str) -> str:
-    """`spreads` -> `spread`, `varieties` -> `variety`: a person types the plural, code does not."""
+    """`spreads` -> `spread`, `varieties` -> `variety`: a person types the plural, code does not.
+
+    A word that already ends in `-us`, `-is` or `-ss` is not a plural: `corpus`, `analysis` and
+    `press` lose no letter, which is how the first version printed `corpu` as a topic.
+    """
     word = word.lower()
+    if word.endswith(("us", "is", "ss")):
+        return word
     if word.endswith("ies") and len(word) > 4:
         return word[:-3] + "y"
     if word.endswith(("ses", "xes", "ches", "shes")) and len(word) > 4:
         return word[:-2]
-    if word.endswith("s") and not word.endswith("ss") and len(word) > 3:
+    if word.endswith("s") and len(word) > 3:
         return word[:-1]
     return word
 
