@@ -1,4 +1,4 @@
-"""Which python files this lane changed, and against what - the set `make verify-static-changed` lints.
+"""Which python files this lane changed, and against what: the set the scoped gate lints.
 
 `git diff HEAD` answers "what have I not committed yet?", which is not the gate's question ("what
 did this lane change?"). The two diverge exactly where the protocol bites: a lane commits every
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not files:
         print(
-            f"static-changed: 0 python file(s) differ from {ref} - the linters have nothing to check",
+            f"static-changed: 0 python file(s) differ from {ref} - no linter has anything to check",
             file=sys.stderr,
         )
         return 0

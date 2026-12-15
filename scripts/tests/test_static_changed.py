@@ -72,7 +72,7 @@ def test_a_committed_python_change_on_a_clean_tree_is_selected(
 def test_an_uncommitted_edit_and_an_untracked_file_both_arrive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The other half of the same selection: the file created five minutes ago is not in `git diff`."""
+    """The other half of the selection: the file created five minutes ago is not in `git diff`."""
     repo = make_repo(tmp_path, monkeypatch)
     (repo / "scripts" / "clean.py").write_text("x = 1\n")
     commit(repo, "scripts/clean.py")
