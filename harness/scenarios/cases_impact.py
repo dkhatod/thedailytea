@@ -5,7 +5,13 @@ the graph reads that table and a tree that declares nothing gets an empty graph.
 its target module and its consumer from the same variables, so the label is the consumer it wrote --
 not a sentence typed next to the plot. The cases are the ones that actually bit on 15 Dec: a plain
 import chain, a conftest, a deletion, a dynamic import, a module loaded by path, a module nothing
-imports, and a consumer more than ``MAX_TEST_DEPTH`` edges from a hub.
+imports, an empty selection, and a consumer more than ``MAX_TEST_DEPTH`` edges from a hub.
+
+**An answer is half a contract; its consumer is the other half.** `empty-selection-is-not-a-pass`
+labels both renderings of one selection: the sentence ``report_base`` prints (``contains``) and the
+fallback ``verify-changed`` takes instead of running nothing (``caller``, read by
+``observe._caller`` with a green stub runner, so only the decision can vary). A label that pinned
+only the sentence would be green on a page whose gate treated emptiness as a pass.
 
 **Three of these label the ladder, so read the label's date, not the code's.** Until the evening of
 15 Dec a `conftest.py` and a deletion each forced a whole-suite fallback (`conftest: conftest.py`,
@@ -56,6 +62,12 @@ DEEP_TEST = "tests/test_depth.py"
 FACTORY = "app/factory.py"
 HELPER = "tests/factories.py"
 HELPER_TEST = "tests/test_factories.py"
+#: The empty-selection pair: `UNREACHED` has one importer, that importer has none, and no test
+#: reaches either -- so a change here is *attributed* and reaches nothing. `app/y.py`'s consumer
+#: must be in the baseline, not the mutation: a mutation that added the importer would add *two*
+#: changed files, and the new one would be blind (`no importer:`), which is the fallback case.
+UNREACHED = "app/unreached.py"
+UNREACHED_USER = "app/unreached_user.py"
 
 #: The loader declared in LOAD_SITES, and one concrete plugin package built from that row: the
 #: glob's `*` segments become one desk, and the row's `needs` file sits beside the folder.
@@ -92,6 +104,8 @@ def _baseline() -> dict[str, str]:
         HUB: "H = 1\n",
         FACTORY: "def build():\n    return 1\n",
         HELPER: _imports(FACTORY, "build"),
+        UNREACHED: "U = 1\n",
+        UNREACHED_USER: _imports(UNREACHED, "U"),
         # The bare name is the point: `sys.path[0]` is the test's own directory, so python and
         # pytest both resolve `factories` to `tests/factories.py` -- and a resolver that did not
         # know that rule would miss the edge that makes FACTORY attributable.
@@ -121,6 +135,7 @@ def _select(
     *,
     items: tuple[str, ...] | None = None,
     contains: tuple[str, ...] = (),
+    caller: tuple[str, ...] = (),
     fallback: str | None = None,
 ) -> Case:
     """A `--base` case: the selection, or the fallback that says why there is not one."""
@@ -129,6 +144,8 @@ def _select(
         expect["items"] = items
     if contains:
         expect["contains"] = contains
+    if caller:
+        expect["caller"] = caller
     if fallback is not None:
         expect["fallback"] = fallback
     return Case(name, mutation, files, {"sweep": "impact", "mode": "select"}, expect)
@@ -281,6 +298,34 @@ def _nothing_imports() -> Case:
     )
 
 
+def _empty_selection() -> Case:
+    """The one shape that reaches `report_base`'s last sentence, and the caller that acts on it.
+
+    `app/unreached.py` is imported by `app/unreached_user.py` and nothing imports the user: every
+    changed file is attributed (`by imports`), so no fallback is printed -- and no test reaches
+    either file, so the selection is empty. That is the only path to "an empty selection is not a
+    pass", and it had no case: the *safety* was proven downstream (`verify_changed.py` falls back
+    on `not tests`, `scripts/tests/test_verify_changed.py`), while the *sentence* was not, so a page
+    that printed a green for an empty selection would have passed every label here.
+
+    Both halves are labelled, because either alone is the wrong claim: `contains` pins the line a
+    lane reads, and `caller` pins what the gate does with it -- the whole suite, never a short
+    green. `items: ()` is the third: a selection that named a test here would be a red, and so
+    would a fallback line (`fallback` is omitted, which `run.judge` counts as "no fallback").
+    """
+    return _select(
+        "empty-selection-is-not-a-pass",
+        f"{UNREACHED} is imported by {UNREACHED_USER}; no test reaches either one",
+        {UNREACHED: "U = 2\n"},
+        items=(),
+        contains=("by imports", "nothing is left unattributed", "an empty selection is not a pass"),
+        caller=(
+            "fell back to the whole suite",
+            "empty selection: no test reaches these files through an import",
+        ),
+    )
+
+
 def _depth_cap() -> Case:
     return _select(
         "depth-cap-is-reported",
@@ -404,6 +449,7 @@ CASES: tuple[Case, ...] = (
     _loaded_by_path_select(),
     _loaded_by_path_report(),
     _nothing_imports(),
+    _empty_selection(),
     _depth_cap(),
     _package_init(),
     _package_init_report(),

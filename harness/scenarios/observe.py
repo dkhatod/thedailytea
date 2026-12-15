@@ -24,7 +24,7 @@ for entry in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "harness" / "bin")):
 
 import env  # noqa: E402  # pyrefly: ignore[missing-import] - `harness/bin` is a path root
 import scrub  # noqa: E402  # pyrefly: ignore[missing-import]
-from scripts import check_doc_citations, harness_docs, impact, vocab  # noqa: E402
+from scripts import check_doc_citations, harness_docs, impact, verify_changed, vocab  # noqa: E402
 
 from harness.scenarios.labels import Labelled  # noqa: E402
 
@@ -46,6 +46,9 @@ class Answer:
     items: tuple[str, ...] = ()
     count: int | None = None
     fallback: str = ""
+    #: What the instrument's *consumer* decided about the same answer (`verify-changed` for
+    #: `impact`): an answer is only half a contract, and the other half is what runs.
+    caller: str = ""
     #: Why a run could not answer at all (an exception, a refusal). A crash is a red case.
     broke: str = ""
     warnings: list[str] = field(default_factory=list)
@@ -64,6 +67,36 @@ def _capture(answer: Answer, call) -> None:
     answer.text = out.getvalue() + err.getvalue()
 
 
+class _Green:
+    """A green child's answer: `verify_changed` reads the return code and nothing else."""
+
+    returncode = 0
+
+
+def _green(*_args: object, **_kwargs: object) -> _Green:
+    return _Green()
+
+
+def _caller(tree: Path) -> str:
+    """What `verify-changed` decides about the selection this tree produces -- the consumer.
+
+    The instrument's answer is half a contract: an empty selection is safe because *this* caller
+    falls back to the whole suite, not because the line says so. The runner is a stub answering
+    green, so the only variable is the decision (fall back, or run a selection) -- never what make
+    printed. `select` is the shipped `impact.select`, so the two renderings are one selection.
+    """
+    answer = Answer()
+    _capture(
+        answer,
+        lambda: verify_changed.main(
+            ["--base", "HEAD"],
+            run=_green,
+            select=lambda _root, base: impact.select(tree, base),
+        ),
+    )
+    return answer.text
+
+
 def _impact(row: Labelled, tree: Path) -> Answer:
     answer = Answer()
     if row.observe.get("mode") == "file":
@@ -77,6 +110,7 @@ def _impact(row: Labelled, tree: Path) -> Answer:
     for line in answer.text.splitlines():
         if line.startswith(FALLBACK_MARK):
             answer.fallback = line[len(FALLBACK_MARK) :].strip()
+    answer.caller = _caller(tree)
     return answer
 
 

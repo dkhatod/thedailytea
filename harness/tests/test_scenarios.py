@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from harness.scenarios import run
+from harness.scenarios.cases_impact import CASES as IMPACT_CASES
 from harness.scenarios.cases_spawn import CASES as SPAWN_CASES
 from harness.scenarios.labels import Labelled, read_labels, write_labels
 from harness.scenarios.observe import Answer
@@ -60,12 +61,29 @@ def test_a_wrong_answer_is_a_named_red_and_a_below_floor_run_names_its_case() ->
     assert run._checks({"items": ()}, Answer(items=("tests/extra.py",))) == [
         "items not expected ['tests/extra.py']"
     ]
+    # A consumer that treated the same answer as a pass is a red of its own: the sentence and what
+    # runs are two renderings of one selection, so a green on one is not a green on the pair.
+    assert run._checks({"caller": ("fell back",)}, Answer(caller="selected 0 of 9")) == [
+        "the consumer is missing 'fell back'"
+    ]
     outcome = run.Outcome("spawn-counter", 14, 0.86, None, None, [("completedprocess", ["1 != 0"])])
     floor = run.FLOORS["spawn-counter"]
     assert outcome.problems(floor), "a 0.86 recall met a 1.00 floor and called it green"
     table = "\n".join(run.render([outcome]))
     assert "BELOW FLOOR" in table
     assert "RED spawn-counter/completedprocess: 1 != 0" in table
+
+
+def test_the_empty_selection_label_names_both_renderings() -> None:
+    """One selection, two renderings: the sentence a lane reads and the suite the gate runs.
+
+    A label that dropped either half would go green on the defect it was written for -- a page
+    saying "nothing to run" while the gate ran nothing, or the opposite -- so the halves are
+    pinned here, where a diff has to argue with them.
+    """
+    case = next(one for one in IMPACT_CASES if one.name == "empty-selection-is-not-a-pass")
+    assert "an empty selection is not a pass" in case.expect["contains"]
+    assert "fell back to the whole suite" in case.expect["caller"]
 
 
 def test_the_runner_exits_non_zero_when_a_floor_cannot_be_met(monkeypatch, capsys) -> None:
