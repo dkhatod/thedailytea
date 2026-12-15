@@ -85,6 +85,26 @@ there, verified with `cat-file --batch-check` over 528 refs).
 
 Runtime of the gate itself: **~1.9 s** (38 rules, 528 refs read once each, one `ls-tree` per declared branch).
 
+
+## The merge that mattered: the queue is untracked, and another lane was editing it
+
+`harness-local/` is gitignored, so this worktree holds a **copy** of the queue, not a branch of it. While I worked,
+`land-protect2` / `rev-data-2` landed **§66** (the same cap-idiom correction, better sourced: it names the xdist clamp it
+"proved" three times against 0-byte logs) and **§67** (every published figure re-derived, corrections one way: worse) in
+the **canonical** copy at the main clone — 25 663 B, `0` status headers. Overwriting it would have deleted their work; merging
+only my statuses in would have lost the five owner decisions.
+
+So the second pass ran on **their** text with my transformations, and one file went to both paths (byte-identical, `cmp`
+clean). Their §66 and §67 now carry `PROSE` headers, and §67's own claim — "~~`make value`~~ and ~~`evidence/value.jsonl`~~
+do not exist" — is struck, which is the rule asserting absence and the gate printing it. Their §59 source is the broken
+idiom; my §59 edit fixes it and points at their §66 rather than duplicating it. **My own §66 was dropped**: theirs is the
+one with the evidence.
+
+Final page: **39 rule(s) · 11 LANDED · 2 UNMERGED · 12 PROSE · 9 dated · 5 withdrawn/merged · 31 paths · 18 targets · 13
+struck · 0 reds**, in 1.9 s. A consequence worth stating: the canonical clone now holds a law with status headers and **no
+`make law-check`** until this branch merges — the gate arrives with the branch, the statuses are already where the next lane
+reads them.
+
 ## Lessons
 
 1. **A gate is only worth its lines if its own failure mode is red.** Two ways this one could have lied — a dirty tree
