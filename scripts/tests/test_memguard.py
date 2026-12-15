@@ -32,6 +32,7 @@ def run(
     receipt: Path,
     timeout_env: dict[str, str] | None = None,
     rows: Path | None = None,
+    cwd: Path | None = None,
 ) -> tuple[int, str]:
     env = {
         "MEMGUARD_RECEIPT": str(receipt),
@@ -45,6 +46,7 @@ def run(
     done = proc.run(
         ["sh", str(GUARD), *guard_args],
         env=env,
+        cwd=cwd,
         timeout=60,
     )
     written = receipt.read_text() if receipt.exists() else ""
@@ -158,6 +160,91 @@ def test_a_kill_records_the_exit_that_killed_it(tmp_path: Path) -> None:
     rc, written = run(["64", "60", "python3", "-c", hog], receipt, rows=rows)
     assert rc == 137, (rc, written)
     assert json.loads(rows.read_text().splitlines()[-1])["exit"] == 137
+
+
+def git_repo(tmp_path: Path, branch: str) -> Path:
+    """A throwaway repository on `branch`: the guard reads the lane from its own tree."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    env = {
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "GIT_AUTHOR_NAME": "probe",
+        "GIT_AUTHOR_EMAIL": "probe@example.invalid",
+        "GIT_COMMITTER_NAME": "probe",
+        "GIT_COMMITTER_EMAIL": "probe@example.invalid",
+    }
+    (repo / "one.txt").write_text("one\n", encoding="utf-8")
+    for argv in (["init", "-q", "-b", branch], ["add", "one.txt"], ["commit", "-qm", "one"]):
+        done = proc.run(["git", *argv], cwd=repo, env=env, timeout=60)
+        assert done.code == 0, (argv, done.stderr)
+    return repo
+
+
+def row_of(receipt: Path) -> dict:
+    rows = receipt.with_suffix(".jsonl").read_text(encoding="utf-8").splitlines()
+    assert rows, "the guard wrote no run row"
+    return json.loads(rows[-1])
+
+
+def test_a_lane_branch_is_the_lane_and_the_row_says_where_it_came_from(tmp_path: Path) -> None:
+    """The trial's denominator died because a lane had to *remember* to name itself.
+
+    `make trial-report LANES=blind-01` printed `0 of 0 measured` over 671 rows the night the first
+    blind lane did real work: the row's `lane` is filled from `TDT_LANE`, and no brief mentioned it.
+    The branch is the one thing a lane always has, so it is the second source -- and the row must
+    say *which* source named it, or a reader cannot tell an explicit id from an inferred one.
+    """
+    receipt = tmp_path / "receipt.txt"
+    repo = git_repo(tmp_path, "lane/probe-id")
+    rc, written = run(["256", "30", "true"], receipt, cwd=repo)
+    assert rc == 0, written
+    row = row_of(receipt)
+    assert (row["lane"], row["lane_source"]) == ("probe-id", "branch"), row
+
+
+def test_the_env_wins_and_the_row_says_so(tmp_path: Path) -> None:
+    """`TDT_LANE` is the explicit spelling; a reader must be able to tell it from a guess."""
+    receipt = tmp_path / "receipt.txt"
+    repo = git_repo(tmp_path, "lane/probe-id")
+    rc, written = run(["256", "30", "true"], receipt, {"TDT_LANE": "named-by-hand"}, cwd=repo)
+    assert rc == 0, written
+    row = row_of(receipt)
+    assert (row["lane"], row["lane_source"]) == ("named-by-hand", "env"), row
+
+
+def test_a_detached_head_names_the_commit_rather_than_inventing_a_lane(tmp_path: Path) -> None:
+    """`HEAD` is not a lane. 57 rows in tonight's lake say `branch:HEAD` and none says which commit."""
+    receipt = tmp_path / "receipt.txt"
+    repo = git_repo(tmp_path, "lane/probe-id")
+    done = proc.run(
+        ["git", "checkout", "-q", "--detach"],
+        cwd=repo,
+        env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+        timeout=60,
+    )
+    assert done.code == 0, done.stderr
+    sha = proc.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+        timeout=60,
+    ).stdout.strip()
+    rc, written = run(["256", "30", "true"], receipt, cwd=repo)
+    assert rc == 0, written
+    row = row_of(receipt)
+    assert row["lane"] == f"detached:{sha[:7]}", (row["lane"], sha)
+    assert row["lane_source"] == "detached", row
+
+
+def test_the_row_carries_the_queue_seconds_or_says_there_were_none(tmp_path: Path) -> None:
+    """`wait_s`: the second field the trial named. C3 is unscorable while no row carries one."""
+    receipt = tmp_path / "receipt.txt"
+    rc, written = run(["256", "30", "sh", "-c", "sleep 0.2"], receipt, {"TDT_CAPACITY": "0"})
+    assert rc == 0, written
+    row = row_of(receipt)
+    assert "wait_s" in row, row
+    # `TDT_CAPACITY=0` never queues, so the honest number is a measured zero, not absent.
+    assert row["wait_s"] == 0.0, row
 
 
 def test_no_command_is_usage_not_ok(tmp_path: Path) -> None:

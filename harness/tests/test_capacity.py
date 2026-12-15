@@ -64,8 +64,8 @@ kwargs = dict(policy=policy, root=Path({root!r}), gate={gate!r}, load1=load1)
 if {nowait!r}:
     kwargs["nowait"] = True
 with reserve({weight!r}, {label!r}, **kwargs) as res:
-    print("held weight=%s gate=%s bypass=%s position=%s"
-          % (res.weight, res.gate, res.bypass, res.position), flush=True)
+    print("held weight=%s gate=%s bypass=%s position=%s wait_s=%s"
+          % (res.weight, res.gate, res.bypass, res.position, res.wait_s), flush=True)
     time.sleep({sleep_s})
 print("released", flush=True)
 """
@@ -301,6 +301,37 @@ def test_a_killed_holder_frees_its_core_because_the_kernel_owns_the_lock(tmp_pat
         assert time.monotonic() - stamp < 5, "a stale lock would have waited wait_s"
     finally:
         _close(first)
+
+
+def test_a_queued_reservation_records_how_long_the_queue_held_it(tmp_path: Path) -> None:
+    """C3's missing number: the state was written after admission and the clock started after it.
+
+    `harness/core/capacity.py` admitted and only then wrote `held|gate|bypass|inert|off`, and
+    `scripts/memguard.sh` starts `seconds` after `plan_wait`, so the lake held 671 rows and not one
+    of them could say how long a core was refused. The queue is the only process that can time it.
+    """
+    holders = [_holder(tmp_path, weight=4, sleep_s=1.5, cpu_budget=4)]
+    late = _holder(tmp_path, weight=4, sleep_s=0.0, cpu_budget=4, wait_s=30)
+    try:
+        _held(holders[0])
+        line = _held(late)
+        assert float(line.rsplit("wait_s=", 1)[1]) > 0.5, line
+    finally:
+        _close(*holders, late)
+
+
+def test_a_refused_run_carries_the_wait_it_spent_before_refusing(tmp_path: Path) -> None:
+    """A refusal that reports no wait is a refusal a reader cannot price against `wait_s`."""
+    holder = _holder(tmp_path, weight=4, sleep_s=1.0, cpu_budget=4)
+    policy = capacity.Policy(cpu_budget=4, wait_s=0.3, wait_refresh_s=0.1, load_ceiling=1e9)
+    try:
+        _held(holder)
+        with pytest.raises(capacity.CapacityRefused) as refused:
+            with capacity.reserve(4, "probe", policy=policy, root=tmp_path, load1=lambda: 0.0):
+                pass
+        assert refused.value.wait_s > 0.2
+    finally:
+        _close(holder)
 
 
 def test_the_rung_is_data_it_comes_from_harness_toml_and_the_page_says_which_file(
