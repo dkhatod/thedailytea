@@ -26,6 +26,7 @@ RESERVED_ADDRESSES = (
     "a@docs.example",
     "b@fixture.test",
     "c@host.invalid",
+    "d@host.localhost",
     "impact@not-test.invalid",
 )
 # One reserved *label* inside a real domain, or a domain that merely looks like
