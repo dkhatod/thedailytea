@@ -32,7 +32,11 @@ import argparse
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+
+#: A child's own exit code, `subprocess.run`'s shape: a test injects a fake, a real run does not.
+Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -42,22 +46,24 @@ sys.path.insert(0, str(ROOT))
 from scripts.impact import MAX_LIST, select, selector_closure  # noqa: E402
 
 
-def _run(argv: list[str]) -> tuple[int, float]:
+def _run(argv: list[str], run: Runner) -> tuple[int, float]:
     """Run a child in this tree, return its own exit code and the seconds it took.
 
     No shell and no pipe: the exit code is the child's, unchanged, which is the lesson
-    `scripts/tests_cmd.py` records -- `| tail -5` made a red suite read green.
+    `scripts/tests_cmd.py` records -- `| tail -5` made a red suite read green. The child inherits
+    this process's stdio on purpose: a gate's output is the reader's evidence, and capturing a
+    whole suite to re-print it would hold megabytes for nothing.
+
+    `run` is a parameter with `subprocess.run` as its default, which is the shape
+    `scripts/verify_stages.py` already uses: a reference, not a spawn call site, so the raw-runner
+    fence counts nothing here -- and a test can pass a fake.
     """
     started = time.monotonic()
-    done = subprocess.run(  # noqa: S603 - fixed make argv, no shell
-        ("make", *argv),  # noqa: S607 - make is on PATH
-        cwd=ROOT,
-        check=False,
-    )
+    done = run(("make", *argv), cwd=ROOT, check=False)
     return done.returncode, time.monotonic() - started
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, run: Runner = subprocess.run) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--base", default="origin/main", metavar="REV", help="the ref this branch is against"
@@ -68,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     started = time.monotonic()
 
-    static_code, static_seconds = _run(["verify-static-changed", f"BASE={args.base}"])
+    static_code, static_seconds = _run(["verify-static-changed", f"BASE={args.base}"], run)
     if static_code != 0:
         print(
             f"verify-changed: static red after {static_seconds:.1f} s — "
@@ -90,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"  cap hit: {len(found.cap_hit)} file(s) sit more than {cap} import edges away"
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
-        suite_code, suite_seconds = _run(["verify-fast"])
+        suite_code, suite_seconds = _run(["verify-fast"], run)
         print(
             f"verify-changed: whole suite {'green' if suite_code == 0 else f'red ({suite_code})'}"
             f" · static {static_seconds:.1f} s + suite {suite_seconds:.1f} s"
@@ -103,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         f"verify-changed: selected {len(found.tests)} of {found.universe} test file(s);"
         f" {missed} not selected, none of them reached by an import from the change"
     )
-    code, tests_seconds = _run(["tests", "FILES=" + " ".join(found.tests)])
+    code, tests_seconds = _run(["tests", "FILES=" + " ".join(found.tests)], run)
     print(
         f"verify-changed: {'green' if code == 0 else f'red ({code})'}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"

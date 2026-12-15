@@ -31,16 +31,17 @@ unreadable graph).
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "harness" / "bin"
-if str(BIN) not in sys.path:
-    sys.path.insert(0, str(BIN))
+for entry in (str(BIN), str(ROOT)):
+    if entry not in sys.path:
+        sys.path.insert(0, entry)
 
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 from tdt_test_visibility import selector, selector_closure  # noqa: E402
 from tdt_test_visibility.selector_imports import _module_of  # noqa: E402
 
@@ -150,16 +151,10 @@ def report(root: Path, rel: str) -> int:
 def _git(root: Path, *args: str) -> str:
     """One git command's stdout, or `""` -- a tree with no git is a tree with no changed files."""
     try:
-        done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ("git", *args),  # noqa: S607 - git is on PATH
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        done = proc.run(("git", *args), cwd=root)
     except OSError:
         return ""
-    return done.stdout if done.returncode == 0 else ""
+    return done.stdout if done.code == 0 else ""
 
 
 def changed(root: Path, base: str) -> list[str]:

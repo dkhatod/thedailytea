@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
+from harness.core import proc
 from scripts import vocab
 
 MAKEFILE = """\
@@ -400,17 +401,14 @@ def test_a_target_the_gate_calls_defined_is_one_make_resolves() -> None:
     Both directions cost a lane a turn: a name with no rule (the phantom) and a rule make cannot
     expand. `make -n` prints the recipe without running it, so the expansion is the fact under test.
     """
-    subprocess = __import__("subprocess")
     makefile = (vocab.ROOT / "Makefile").read_text(encoding="utf-8")
     real = vocab.defined(makefile)
     for target in ("impact", "impact-base", "vocabulary", "selftest"):
         assert target in real, f"`make {target}` is named by a docstring or a page and not defined"
-        dry = subprocess.run(
+        dry = proc.run(
             ["make", "-n", target, "FILE=harness/bin/tdt_test_visibility/impact_numbers.py"],
             cwd=vocab.ROOT,
-            capture_output=True,
-            text=True,
         )
-        assert dry.returncode == 0 and "No rule to make target" not in dry.stderr, (
+        assert dry.code == 0 and "No rule to make target" not in dry.stderr, (
             f"`make -n {target}` does not resolve: {dry.stderr.strip()}"
         )
