@@ -20,7 +20,6 @@ does — a `sessions` row keyed on the token digest. The login/logout PR
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -30,39 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.core.auth import tokens
-from app.db import Database
-from app.main import create_app
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
 COOKIE = "tdt_session"
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
-async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-        yield c
-    await app.state.engine.dispose()
-    # Sweep what the API created (users are tracked through `cleanup` where
-    # possible; the API-enqueued jobs and editions follow their profiles).
-    await session.execute(
-        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
-    )
-    await session.commit()
 
 
 async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> str:

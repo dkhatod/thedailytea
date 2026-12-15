@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from functools import lru_cache
 
 # --- 1. Grid confinement ---------------------------------------------------
 
@@ -50,7 +51,30 @@ FOOT_ROWS = 2
 # single edition prints at most this many pages. It is a safety valve against a
 # corrupt or enormous item, not a design tool; only at the ceiling is a story
 # cut, and only there does the foot line print.
-EDITION_PAGES_MAX = 24
+#
+# The bound itself is an operator knob (`Settings.edition_pages_max`, default
+# 100): EDITION_PAGES_MAX is the contract's stated default, and
+# `edition_pages_max()` resolves the configured value for the running process.
+# The import is lazy so this pure-vocabulary module stays importable without
+# dragging configuration into every consumer at import time.
+EDITION_PAGES_MAX = 100
+
+
+@lru_cache(maxsize=1)
+def edition_pages_max() -> int:
+    """The configured edition page ceiling (default: EDITION_PAGES_MAX).
+
+    Cached: settings are boot-time configuration, and the sheet asks on
+    nearly every page turn. Tests that need another ceiling patch the
+    consumer module's `edition_pages_max` reference, not the environment.
+    """
+    try:
+        from app.config import load_settings
+
+        return int(load_settings().edition_pages_max)
+    except Exception:
+        return EDITION_PAGES_MAX
+
 
 # A page may end this many rows short of the bottom edge and still be finished
 # (the soft bottom, docs/composer-design.md §5.1). A page that ends shorter is
@@ -86,20 +110,13 @@ LINE_MAX_LINES = 2
 
 # A `row` entry is a thumbnail beside a title of at most two lines and a meta
 # line of at most one (design §5.4). The summary prints only at span 8+.
-ROW_TITLE_LINES = 2
-ROW_META_LINES = 1
-ROW_SUMMARY_LINES = 1
 
 # A `tile` is a picture at the block's one aspect, then a caption: a title of
 # at most two lines and a subtitle of one (design §5.5).
-TILE_TITLE_LINES = 2
-TILE_SUBTITLE_LINES = 1
 
 # An `agenda` entry is a time stub beside a title of at most two lines and a
 # meta line of one, under a day header that costs a row on each day change
 # (design §5.6).
-AGENDA_TITLE_LINES = 2
-AGENDA_META_LINES = 1
 DAY_HEADER_ROWS = 1
 
 # --- 5. Measure and type ---------------------------------------------------

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The harness&#x27;s own bill</title>
+<style>
+:root { --ink:#1a1a1a; --dim:#5b5b5b; --rule:#d8d4cc; --paper:#fbfaf7; --miss:#8a4b00;
+        --missbg:#fdf3e3; --live:#2f6b45; }
+html { background:#efede7; }
+body { margin:0 auto; max-width:64rem; padding:4rem 2rem 6rem; background:var(--paper);
+        color:var(--ink); font:16px/1.55 ui-serif, Georgia, "Times New Roman", serif; }
+h1 { font-size:2.1rem; line-height:1.15; margin:0 0 .8rem; letter-spacing:-.01em; }
+.intro { color:var(--dim); font-size:1.02rem; margin:0 0 2.5rem; max-width:46rem; }
+table { width:100%; border-collapse:collapse; }
+thead th { text-align:left; font:600 .72rem/1 ui-sans-serif, system-ui, sans-serif;
+            letter-spacing:.09em; text-transform:uppercase; color:var(--dim);
+            padding:0 .9rem .6rem 0; border-bottom:2px solid var(--ink); }
+<tr>
+tbody { font-variant-numeric:tabular-nums; }
+tr.cell { border-bottom:1px solid var(--rule); }
+tr.cell th { text-align:left; vertical-align:top; font:600 .95rem/1.4 ui-sans-serif, system-ui,
+              sans-serif; padding:1rem .9rem 1rem 0; width:11rem; }
+tr.cell td { vertical-align:top; padding:1rem .9rem 1rem 0; }
+td.value { font-size:1.05rem; }
+td.src, td.owner { font:.79rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+                    color:var(--dim); word-break:break-word; }
+td.owner { width:12rem; }
+tr.miss td.value { color:var(--miss); font-weight:600; background:var(--missbg); }
+tr.miss td.value .why { display:block; margin-top:.35rem; font-weight:400;
+                         font-family:ui-sans-serif, system-ui, sans-serif; font-size:.85rem; }
+code { background:none; }
+footer { margin-top:3rem; padding-top:1.4rem; border-top:1px solid var(--rule);
+          color:var(--dim); font:.82rem/1.5 ui-sans-serif, system-ui, sans-serif; }
+</style></head>
+<body>
+<h1>The harness&#x27;s own bill</h1>
+<p class="intro">What the harness costs and whether anyone uses it: one row per question, each read from the artefact that owns it — the guarded runs&#x27; receipts, git, the lane logs, the study table. A row that could not be measured says so and names why. Reproduce any row with the command in its source column. The product&#x27;s own facts are on `make report`; this page never restates them.</p>
+<table>
+<thead><tr><th>fact</th><th>measured</th><th>source</th><th>rules live in</th></tr></thead>
+<tbody>
+<tr class="cell" data-row="guarded runs"><th scope="row">guarded runs</th><td class="value">92 runs · 2 008 s wall · 2026-12-14T15:44:54Z → 2026-12-14T19:34:14Z · 41 non-zero exit(s) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/runs/receipts.jsonl</code></td><td class="owner"><code>scripts/memguard.sh</code></td></tr>
+<tr class="cell" data-row="guarded runs"><th scope="row">guarded runs</th><td class="value">cpu_s 39.6 s (7 of 92 rows carry it) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>a receipt&#x27;s cpu_s field</code></td><td class="owner"><code>scripts/memguard.sh</code></td></tr>
+<tr class="cell" data-row="tool mix"><th scope="row">tool mix</th><td class="value">pytest 37 (40 %) · pytest_counts 17 (18 %) · static_delta 6 (7 %) · harness 3 (3 %) · make docs-drift 3 (3 %) · make verify-static 3 (3 %) · 23 rows in 16 other band(s) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>cmd → tool_of() in this module</code></td><td class="owner"><code>harness/scorecard/facts.py § tool_of</code></td></tr>
+<tr class="cell miss" data-row="lane attribution"><th scope="row">lane attribution</th><td class="value">NOT MEASURED<span class="why">84 of 92 rows carry the shared branch `feat/postgres-slices-a-f`; no receipt has a `lane` field, so per-lane adoption is unknown — see #170</span></td><td class="src"><code>a receipt&#x27;s lane field (#170)</code></td><td class="owner"><code>harness/scorecard/facts.py § lane_attribution</code></td></tr>
+<tr class="cell" data-row="gate cost p50/p95"><th scope="row">gate cost p50/p95</th><td class="value">static_delta n=6 p50 2 s p95 3 s (nearest rank) · verdict n=2 p50/p95 n&lt;5, not reported (largest 10 s) · verify-docs n=0 (never guarded) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>cmd → gate; seconds nearest-rank p50/p95</code></td><td class="owner"><code>harness/scorecard/facts.py § percentile</code></td></tr>
+<tr class="cell" data-row="suite peaks"><th scope="row">suite peaks</th><td class="value">max 2 053 MB · p95 462 MB · families (max MB): verify_commit 2 053, static_delta 592, verdict 440 · 0 of 92 killed (0 %) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>peak_mb, exit, seconds vs timeout_s</code></td><td class="owner"><code>harness/scorecard/facts.py § killed</code></td></tr>
+<tr class="cell miss" data-row="landing latency"><th scope="row">landing latency</th><td class="value">NOT MEASURED<span class="why">0 of 196 lane logs stamp their end</span></td><td class="src"><code>end: + landed: in a lane log; git log -1 --format=%H %ct &lt;sha&gt;</code></td><td class="owner"><code>harness/scorecard/worktree.py § landing_latency</code></td></tr>
+<tr class="cell" data-row="unlanded patches"><th scope="row">unlanded patches</th><td class="value">206 worktrees · 185 branches ahead of origin/main (lane/absence +292, lane/session-adapters +330, lane/age-sweep +535, lane/interior-air +283, +181 more) · 19 detached (no branch to be ahead) · 81 dirty trees (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>git worktree list, rev-list --count, status --porcelain (live)</code></td><td class="owner"><code>scripts/lanes.py owns claims; this row owns what did not land</code></td></tr>
+<tr class="cell" data-row="adoption"><th scope="row">adoption</th><td class="value">find 2 of 92 runs (2 %) · cover 0 (never used) · judge 0 (never used) · verdict 2 of 92 runs (2 %) · verify-commit 0 (never used) · verify-docs 0 (never used) · pairs with a run on both sides: verdict 2 vs a suite run 37 runs — different inputs, so no speedup is claimed here (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>cmd → tool_of(), over every guarded run</code></td><td class="owner"><code>harness/scorecard/facts.py § adoption</code></td></tr>
+<tr class="cell" data-row="trust · S1 sensitivity"><th scope="row">trust · S1 sensitivity</th><td class="value">14 / 19 / 78 = 74 %, CI 51–88 %, 5 blind spots named · kill: below 60 % on held-out defects ⇒ the suite&#x27;s claim is withdrawn from the PR body · docs/harness/STUDIES.md §S1 sensitivity</td><td class="src"><code>docs/harness/STUDIES.md §S1 sensitivity</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="trust · S2 specificity"><th scope="row">trust · S2 specificity</th><td class="value">FIXED AND RE-MEASURED — S2b: 13/20 blocked, 6 real false alarms, 0 SAFE; · kill: promotion needs ≤5 % on clean changes and the two strata (20 clean + ≥5 with a real run) · harness-local/agent-workflow/evidence/studies/s2b-specificity/RESULT.md</td><td class="src"><code>harness-local/agent-workflow/evidence/studies/s2b-specificity/RESULT.md</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell miss" data-row="trust · S3 cause"><th scope="row">trust · S3 cause</th><td class="value">NOT MEASURED<span class="why">study has a protocol, no result</span></td><td class="src"><code>docs/harness/STUDIES.md §S3 cause</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="trust · S4 discovery"><th scope="row">trust · S4 discovery</th><td class="value">4 rows known, 1 reproducible, 2 UNSCORABLE · kill: 0/3 on a scenario ⇒ a task-level fix, never a doc · docs/harness/STUDIES.md §S4 discovery</td><td class="src"><code>docs/harness/STUDIES.md §S4 discovery</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="trust · S5 cost"><th scope="row">trust · S5 cost</th><td class="value">single file 1 818 MB; · kill: a tier-A gate over 60 s ⇒ demote it · docs/harness/STUDIES.md §S5 cost</td><td class="src"><code>docs/harness/STUDIES.md §S5 cost</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="trust · S6 extension"><th scope="row">trust · S6 extension</th><td class="value">45 make targets classified; · kill: needing a code change for a data-shaped choice, or a second experiment that forks the first instead of configuring it, ⇒ the seam is wrong · docs/harness/STUDIES.md §S6 extension</td><td class="src"><code>docs/harness/STUDIES.md §S6 extension</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="trust · S7 lean"><th scope="row">trust · S7 lean</th><td class="value">`reach` deleted (1 720 lines); · kill: a module whose fan-in grows without a test ⇒ split or delete · docs/harness/STUDIES.md §S7 lean</td><td class="src"><code>docs/harness/STUDIES.md §S7 lean</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="interviews"><th scope="row">interviews</th><td class="value">4 rows · 1 evidenced · 3 unevidenced (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>harness-local/agent-workflow/evidence/worklogs/interviews.jsonl</code></td><td class="owner"><code>harness-local/agent-workflow/evidence/worklogs/interviews.jsonl</code></td></tr>
+<tr class="cell" data-row="work logs"><th scope="row">work logs</th><td class="value">47 lane logs · 38 with an unevidenced estimate (capacity.md, ci-coverage.md, claim-kit-verbs.md, claim-prune.md, claims.md, devx-synthesis.md, doc-etude.md, facts-preempt.md, flake-guard.md, friction-fixes.md, gate-refusal.md, green-base.md, impact-gate.md, landing-2.md, landing-3.md, landing-4.md, landing-queue.md, lane-identity.md, lean-repo.md, lifecycle.md, log-miner.md, no-compat.md, no-reexport.md, recovery-2.md, reviews.md, scorecard.md, selftest-wire.md, selftest.md, session-miner.md, settings-prefix.md, suite-stratum.md, tables-port.md, tables-split.md, tables-verify.md, upkeep.md, value-ledger.md, worklog-lint.md, worktree-truth.md) (measured in a dirty tree at fc147e696 — not that commit&#x27;s facts)</td><td class="src"><code>harness-local/agent-workflow/evidence/worklogs/lanes/*.md</code></td><td class="owner"><code>harness-local/agent-workflow/evidence/worklogs/lanes/</code></td></tr>
+</tbody>
+</table>
+<footer>Volatile rows — the receipts, git, the lane logs and the interviews — change with use, so `make scorecard ARGS=--check` never compares them: it compares the study row captured into `harness/scorecard/sources/`. Regenerate: `make scorecard` · re-take the captured row: `make scorecard ARGS=--capture` · guard: `make scorecard ARGS=--check`. 3 fact(s) could not be measured — each row says why. The product&#x27;s facts: `make report`.</footer>
+</body></html>

@@ -235,6 +235,9 @@ async def test_a_preview_draws_the_page_the_compose_prints(
     assert body["geometry"] == printed.json()["geometry"]
     assert body["quiet_sections"] == printed.json()["quiet_sections"]
     assert body["status"] == "preview"
+    # A legacy paper's page is the layout it drafted, so no plan travels inline: the field
+    # is the curated engine's (ADR-0089 §6) and stays null here.
+    assert body["page_plans"] is None
     # A small paper must preview inside a second, or the page feels broken. The
     # full 24-section budget belongs to the solver task; this is the tripwire.
     assert 0 <= body["ms"] < 1000

@@ -16,7 +16,6 @@ from collections.abc import Mapping, Sequence
 
 from app.composition.page_bounds import (
     BRIEF_ROWS_MAX,
-    EDITION_PAGES_MAX,
     ENTRY_MAX_PER_PAGE,
     FURNITURE_ROWS_MAX,
     MIN_MEASURE_CHARS,
@@ -28,6 +27,7 @@ from app.composition.page_bounds import (
     STRIP_ROWS,
     TYPE_LADDER,
     TYPE_SIZES_PER_PAGE_MAX,
+    edition_pages_max,
 )
 from app.composition.page_measure import (
     measure_of,
@@ -114,12 +114,13 @@ def _check_page_budget(
     snapshot: PageSnapshot, by_page: Mapping[str, Sequence[PlacementRow]], out: list[Violation]
 ) -> None:
     """3. The paper is finite, the sections are not (ADR-0019)."""
-    if len(by_page) > EDITION_PAGES_MAX:
+    ceiling = edition_pages_max()
+    if len(by_page) > ceiling:
         out.append(
             Violation(
                 "edition_page_ceiling",
                 ", ".join(sorted(by_page)),
-                f"the paper prints {len(by_page)} pages; the ceiling is {EDITION_PAGES_MAX}",
+                f"the paper prints {len(by_page)} pages; the ceiling is {ceiling}",
             )
         )
     if snapshot.page_count != len(by_page):

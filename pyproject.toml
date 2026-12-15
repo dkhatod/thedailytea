@@ -64,11 +64,25 @@ dev = [
   # `docker compose up postgres` with a separate test database also works.
   "pytest>=9.1,<10",
   "pytest-asyncio>=1.4,<2",
+  # Nightly per-test coverage for the visibility lake (opt-in at runtime).
+  "coverage>=7.18,<8",
+  # Live stack sampling for hangs and hot paths (drills/diagnosis); dev-only.
+  "py-spy>=0.4,<1",
   "testcontainers>=4.13,<5",
   # --- fonts, dev time only (ADR-0088 rule 1) ----------------------------------
   # The cuts and their tables are made by `make faces`. fonttools and brotli also ship in
   # the product image: the per-edition native face is cut at compose time.
   "pytest-xdist>=3.6,<4",
+  "mutmut>=3,<4",
+  "hypothesis>=6,<7",
+  "schemathesis>=4,<5",
+  "vulture>=2,<3",
+  "pyinstrument>=5,<6",
+  "syrupy>=5,<6",
+  "pytest-timeout>=2.4.0",
+  "pytest-socket>=0.8.1",
+  "deptry>=0.25.1",
+  "pip-audit>=2.10.1",
 ]
 
 [build-system]
@@ -95,11 +109,42 @@ markers = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# A non-strict `xfail` that starts passing is invisible: remove the marker, or
+# nothing says so. An explicit `strict=False` beats this default, so
+# `test_the_suite_can_fail.py` also rejects that marker in source.
+xfail_strict = true
 # importlib import mode: `backend/tests` and `harness/tests` are both `tests`
 # packages, so the default prepend mode collides on the package name.
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
-# A stuck test dumps every thread's stack after 60 s; the root conftest hook fails it.
-faulthandler_timeout = 60
+# A stuck test names itself twice, and neither dump is a duplicate:
+#   60 s   the root conftest's watchdog: `nodeid · phase · elapsed`, then all stacks, repeated
+#          every 60 s within the phase. It prints; it never kills.
+#   120 s  this one, as the C-level backstop: it also dumps while a C call holds the GIL, where a
+#          Python thread cannot run, and `exit = true` ends that process. It names no test, so the
+#          60 s line above is the one that identifies the step.
+# The root conftest hook fails the SIGALRM arm at 300 s (`slow` exempt, and the session line at
+# the end says which nodes were exempt - see conftest.py).
+faulthandler_timeout = 600
+faulthandler_exit_on_timeout = true
+# pytest-timeout is the coarser, second guard: a timer THREAD stops the whole test
+# after 120 s, which is the only thing that reaches a test blocked in a C call or on
+# a worker thread - the root conftest's SIGALRM alarm raises inside the test and
+# names it, but only on the main thread, in Python code. It is a HANG GUARD, not a
+# performance budget: nothing about it makes a slow test faster, and dropping the
+# number to "speed the suite up" fails honest work.
+# `timeout_func_only` keeps the deadline on the test body, where a hang actually
+# happens. Fixtures are work, not hangs - `backend/tests/test_curated_variety.py`
+# spent 300 s in setup composing the corpus - and a stuck setup keeps its owner:
+# the SIGALRM alarm above, which names the node id it stopped.
+#
+# 300 s, not 120: the deadline must be far above what load can do to an honest test.
+# Measured 13 December: the same corpus node took 26 s at load 9 and 63 s at load
+# 11-12, and the older 300 s SIGALRM guard turned two PASSING corpus tests into
+# failures on a busy machine. A hang guard that fires on load is measuring the
+# machine, and a false red costs more than the minutes it saves.
+timeout = 300
+timeout_method = "thread"
+timeout_func_only = true
 # Keep tool output out of the repository root. Everything lands under .cache/,
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
@@ -158,6 +203,11 @@ ignore = [
 "scripts/mutation_check.py" = ["S603", "S607"]
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
+# `harness/devx/` is the tracked home LAW-QUEUE 71 gave the work-log instruments: a print-and-exit
+# CLI whose page *is* its output (`make log-lint` is the one runner) and pytest tests that assert.
+# The same two reasons as `harness/bin/**` and `harness/tests/**`, not two new ones.
+"harness/devx/worklog_lint.py" = ["T20"]
+"harness/devx/tests/**" = ["S101"]
 # The harness CLI is a print-and-exit tool: stdout IS its interface, and every
 # subprocess call is a literal `git`/`make` argv it constructs itself. T20 and
 # S6xx are inherent to that shape, not defects. S602 comes from running the
@@ -166,6 +216,26 @@ ignore = [
 # The whole harness binary, not just the entry point: the split into fourteen modules did not
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
+# The capacity modules are also CLIs, and for the same reason: `scripts/memguard.sh` runs
+# `python -m harness.core.capacity guard` (the reserving process) and `make capacity-report` runs
+# `... report` (the profiler's page and its `--json`). stdout/stderr *are* that interface, and the
+# alternative -- moving the entry point into `harness/bin/` -- would put the module the receipt
+# schema names somewhere other than `harness/core/capacity.py`. No subprocess call is silenced
+# here: `S606` on `os.execvp` is a `noqa` at the one call, where the argv is the reason it exists.
+"harness/core/capacity.py" = ["T20"]
+"harness/core/capacity_guard.py" = ["T20"]
+"harness/core/capacity_report.py" = ["T20"]
+# `harness/core/selftest.py` is the same shape for the same reason: `make selftest` prints a
+# states table that *is* its output, and it runs each registered instrument as a subprocess from
+# a literal argv it composes from `harness/selftest.toml` — no user input, no shell. T20 and
+# S6xx are inherent to a runner, not defects, so they are silenced once here with the reason
+# instead of at six call sites.
+"harness/core/selftest.py" = ["T20", "S603", "S607"]
+# The session report is the same shape: `make session-report` runs
+# `python -m harness.session.report`, whose page and `--json` aggregate are stdout by
+# definition. It is the only module in `harness/session/` that prints -- the contract,
+# the reader and the receipts adapter return values and are tested without stdout.
+"harness/session/report.py" = ["T20"]
 "scripts/**" = ["T20"]
 # The edition reel is a CLI with embedded HTML/CSS templates and fixed local argv
 # lists (`git`, `node`, `capture.py`). Long template lines and literal commands are
@@ -182,6 +252,35 @@ ignore = [
 known-first-party = ["app"]
 
 
+[tool.deptry]
+# Does the declared dependency set still match the imports? Run over what this
+# repo SHIPS (`deptry backend/app plugins`): scripts/ and harness/bin/ import
+# siblings by bare name by design, which DEP001 would read as "missing" a
+# thousand times. Tests are deptry's own default exclusion.
+#
+# `per_rule_ignores` here is a ratchet, not a hiding place: each entry names a
+# module, so any NEW module hitting a rule still turns the night red.
+#
+# DEP001 `compose_days` - `backend/app/curated/dev/real_cache.py` appends
+# scripts/edition_reel to sys.path and imports it lazily; it is this repo's own
+# file, not a distribution.
+# DEP002 `psycopg` - the SQLAlchemy driver is chosen by URL scheme
+# (`postgresql+psycopg://`), never imported. `trafilatura` - loaded lazily by
+# name via `importlib.import_module` in app/plugins/feedparse.py. `brotli` -
+# used by fontTools when it writes woff2 at compose time. None is dead.
+# DEP003 `starlette`, `dotenv`, `numpy` - REAL findings, recorded rather than
+# fixed because declaring a dependency is the owner's call: backend/app imports
+# each directly while it arrives only through FastAPI, pydantic-settings and
+# onnxruntime, so a parent upgrade may take it away. The fix is one line per
+# package in [project].dependencies; deleting its entry below is the proof.
+known_first_party = ["app"]
+
+[tool.deptry.per_rule_ignores]
+DEP001 = ["compose_days"]
+DEP002 = ["psycopg", "trafilatura", "brotli"]
+DEP003 = ["starlette", "dotenv", "numpy"]
+
+
 [tool.pyright]
 # The editor/LSP needs to be told about uv's virtualenv, or every third-party
 # import shows as unresolved. Pyrefly (the CI gate) resolves `uv sync` already.
@@ -189,7 +288,7 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pyrefly]
-project-includes = ["backend", "harness/bin", "scripts/edition_reel"]
+project-includes = ["backend", "harness/bin", "scripts/edition_reel", "scripts/run_drills.py"]
 # The harness and reel modules import siblings by name, which is not a package,
 # so both directories have to be on the search path or sibling imports are unresolved.
 search-path = ["harness/bin", "scripts/edition_reel"]

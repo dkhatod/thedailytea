@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The harness, on one page</title>
+<style>
+:root { --ink:#1a1a1a; --dim:#5b5b5b; --rule:#d8d4cc; --paper:#fbfaf7; --miss:#8a4b00;
+        --missbg:#fdf3e3; --live:#2f6b45; }
+html { background:#efede7; }
+body { margin:0 auto; max-width:64rem; padding:4rem 2rem 6rem; background:var(--paper);
+        color:var(--ink); font:16px/1.55 ui-serif, Georgia, "Times New Roman", serif; }
+h1 { font-size:2.1rem; line-height:1.15; margin:0 0 .8rem; letter-spacing:-.01em; }
+.intro { color:var(--dim); font-size:1.02rem; margin:0 0 2.5rem; max-width:46rem; }
+table { width:100%; border-collapse:collapse; }
+thead th { text-align:left; font:600 .72rem/1 ui-sans-serif, system-ui, sans-serif;
+            letter-spacing:.09em; text-transform:uppercase; color:var(--dim);
+            padding:0 .9rem .6rem 0; border-bottom:2px solid var(--ink); }
+<tr>
+tbody { font-variant-numeric:tabular-nums; }
+tr.cell { border-bottom:1px solid var(--rule); }
+tr.cell th { text-align:left; vertical-align:top; font:600 .95rem/1.4 ui-sans-serif, system-ui,
+              sans-serif; padding:1rem .9rem 1rem 0; width:11rem; }
+tr.cell td { vertical-align:top; padding:1rem .9rem 1rem 0; }
+td.value { font-size:1.05rem; }
+td.src, td.owner { font:.79rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+                    color:var(--dim); word-break:break-word; }
+td.owner { width:12rem; }
+tr.miss td.value { color:var(--miss); font-weight:600; background:var(--missbg); }
+tr.miss td.value .why { display:block; margin-top:.35rem; font-weight:400;
+                         font-family:ui-sans-serif, system-ui, sans-serif; font-size:.85rem; }
+code { background:none; }
+footer { margin-top:3rem; padding-top:1.4rem; border-top:1px solid var(--rule);
+          color:var(--dim); font:.82rem/1.5 ui-sans-serif, system-ui, sans-serif; }
+</style></head>
+<body>
+<h1>The harness, on one page</h1>
+<p class="intro">One row per fact. Every value below was read from a file a tool owns, or from that tool&#x27;s own output in this run — none is typed into this page. A row that could not be measured says so and names why. Reproduce any row with the command in its source column.</p>
+<table>
+<thead><tr><th>fact</th><th>measured</th><th>source</th><th>rules live in</th></tr></thead>
+<tbody>
+<tr class="cell" data-row="defect replay"><th scope="row">defect replay</th><td class="value">14 caught of 19 replayable (74 %) · 5 missed · 5 could not replay, of 24 attempts · 78 defects mined from 172 commits</td><td class="src"><code>scripts/defect_corpus.json (taken 2026-12-13)</code></td><td class="owner"><code>scripts/defect_replay.py</code></td></tr>
+<tr class="cell" data-row="mutation floor"><th scope="row">mutation floor</th><td class="value">backend/app/core/matte.py — 9 of 10 judged mutants killed (90 %) · 1 survived · taken 2026-12-14T14:35:13+00:00</td><td class="src"><code>harness/report/sources/kill-map/matte.json (`--keep-kills`)</code></td><td class="owner"><code>scripts/README-mutation-check.md</code></td></tr>
+<tr class="cell" data-row="static delta"><th scope="row">static delta</th><td class="value">12 introduced (ruff 0 · format 0 · pyrefly 11 · sizes 1) · 33 fixed by this tree (measured at d0998d02a on a clean tree)</td><td class="src"><code>uv run python scripts/static_delta.py --base origin/main</code></td><td class="owner"><code>make explain ARGS=verify-static-delta</code></td></tr>
+<tr class="cell" data-row="sizes"><th scope="row">sizes</th><td class="value">1877 files · 1661 with a recorded budget · 1 over budget · 31 over the hard ceiling (named debt, not growth) (measured at d0998d02a on a clean tree)</td><td class="src"><code>uv run python scripts/check_sizes.py --quiet</code></td><td class="owner"><code>make explain ARGS=check-sizes</code></td></tr>
+<tr class="cell" data-row="examples"><th scope="row">examples</th><td class="value">178 examples · 52 ran · 126 skipped · 3 disagreed (2 make-masked) · 59.7 s</td><td class="src"><code>harness/report/sources/examples.json — `uv run python scripts/check_examples.py --json` at 0023fa76e (2026-12-14)</code></td><td class="owner"><code>scripts/check_examples.py</code></td></tr>
+<tr class="cell" data-row="gates with a decision"><th scope="row">gates with a decision</th><td class="value">32 of 34 gates name the decision they change · 75 make targets, 0 unclassified (measured at d0998d02a on a clean tree)</td><td class="src"><code>uv run python scripts/explain.py</code></td><td class="owner"><code>make explain ARGS=&lt;gate&gt;</code></td></tr>
+<tr class="cell" data-row="unscored channels"><th scope="row">unscored channels</th><td class="value">**Takeaway:** MTTC UNKNOWN — insufficient history: 121 runs, 2 resolved episodes. A median needs 5 resolved episodes over 10 runs; this lake has 8 reds, 6 never attributed. (measured at d0998d02a on a clean tree)</td><td class="src"><code>uv run python harness/bin/observe mttc</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="unscored channels"><th scope="row">unscored channels</th><td class="value">Following the protocol exactly therefore produced 20 identical `UNKNOWN`s for one structural reason, and the study is UNSCORABLE, not safe.</td><td class="src"><code>harness/report/sources/s2-specificity.txt — `harness-local/agent-workflow/evidence/studies/s2-specificity/RESULT.md` at 0023fa76e (2026-12-14)</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+<tr class="cell" data-row="unscored channels"><th scope="row">unscored channels</th><td class="value">4 rows known, 1 reproducible, 2 UNSCORABLE Partial</td><td class="src"><code>harness/report/sources/s4-discovery.txt — `docs/harness/STUDIES.md` at 0023fa76e (2026-12-14)</code></td><td class="owner"><code>docs/harness/STUDIES.md</code></td></tr>
+</tbody>
+</table>
+<footer>Reproduce: `make report` (fast facts live) · `make report ARGS=--capture` (re-take the slow artefacts) · `make report ARGS=--check` (fail if this page has drifted). Every fact on this page was measured. What all of this cost the harness — runs, seconds, peaks, kills, adoption — is `make scorecard`. Reds: `make reds` — fixed, or accepted with an expiry.</footer>
+</body></html>

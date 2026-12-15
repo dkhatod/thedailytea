@@ -22,8 +22,8 @@ unrelated places:
   the day's shape;
 - the page template per desk is chosen at `flow/deskflow.py:342` (`_composer`), leaving
   `page.template` on the section;
-- the accent is a static property of a Look (`contracts/style.py:473` `Look.accent`,
-  `:474` `accent_paper`), resolved once per style at `flow/plan.py:208` (`palette`);
+- the accent is a static property of a Look (`contracts/looks.py::Look` `accent`,
+  `accent_paper`), resolved once per style at `flow/plan.py:208` (`palette`);
 - the rhythm is measured after composition, on pages that already exist
   (`critic/rhythm.py:381` `rhythm`).
 

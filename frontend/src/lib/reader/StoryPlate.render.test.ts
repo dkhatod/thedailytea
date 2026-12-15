@@ -5,7 +5,7 @@ import StoryPlate from './StoryPlate.svelte';
 /**
  * The plate's box comes from the picture, not from a ratio chosen before the picture arrived.
  *
- * Measured on the real reader (`docs/studies/image-and-masthead-evidence.md` §8): a 1456x1929
+ * Measured on the real reader (2026-11-11 evidence review): a 1456x1929
  * portrait in the plate's `aspect-video` box drew 657 x 370 and painted 84% of the box as white;
  * the same plate in the box the plan charged for it (365.4 x 484.4) fills both dimensions and
  * crops nothing.

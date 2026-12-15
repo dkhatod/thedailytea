@@ -1,16 +1,19 @@
+---
+governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
+verified: 2026-12-14
+---
+
 # Extension seams
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: §1 the seam rows that reserve
-> `DecisionProvider` stages and layout feeds. See `docs/curated-edition-design.md` §13.
-
-> Source of truth for: reserved seams except the retired rows above, the
+> Source of truth for: reserved seams except the historical rows in §1, the
 > retention registry, the core/features split.
 
 Principle: make the right things additive, and reserve now only what is cheap
 now and painful to retrofit.
 
 ## 1. Seam table
+
+The rows reserving `DecisionProvider` stages and layout feeds are historical: they describe the previous composition direction, retired on 13 November 2026 (`docs/curated-edition-design.md` §13). The rest are live.
 
 | Idea | Where it lives | What it needs later (additive) |
 |---|---|---|

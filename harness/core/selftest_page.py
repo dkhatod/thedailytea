@@ -1,0 +1,123 @@
+"""The page `selftest` prints, and the exit code that goes with it. One responsibility, one file.
+
+`harness/core/selftest.py` runs and grades instruments; this module says what a run **found**, in
+the words a lane pastes. It moved here when the merge of the widened scan (`scripts/` counted as
+commands) with the `home.HOME_ENV` rename took the runner past its 700-line budget: a merge keeps
+both paragraphs, so the file gave up the half that can be read without running anything.
+
+Two rules survive the move because they are the reason this half exists at all:
+
+* `exit_code` is 2 before it is anything else — a gate cannot vouch for a tree it did not measure.
+* the page names every absence (`NOT ON THIS TREE`, `EXCLUDED` with its matched paths,
+  `UNREGISTERED (new)`) rather than counting it: a reader who remembers `make who` finds out why it
+  cannot run, not nothing.
+
+Runtime imports point the other way, like `registry.py`: `selftest.py` imports this module, this
+module imports nothing back except types, under `TYPE_CHECKING`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from harness.core.selftest import Manifest, Outcome
+
+
+class Report:
+    """The page and the exit code. `dirty` short-circuits to 2: no run vouches for a dirty tree."""
+
+    def __init__(
+        self,
+        manifest: Manifest,
+        rows: list[Outcome],
+        unregistered: tuple[str, ...],
+        dirty: tuple[str, ...] = (),
+        seconds: float = 0.0,
+        note: str = "",
+        phantom: tuple[str, ...] = (),
+        excluded_matched: tuple[str, ...] = (),
+    ) -> None:
+        self.manifest = manifest
+        self.rows = rows
+        self.unregistered = unregistered
+        self.dirty = dirty
+        self.seconds = seconds
+        self.note = note
+        self.phantom = phantom
+        self.excluded_matched = excluded_matched
+
+    def exit_code(self) -> int:
+        if self.dirty:
+            return 2
+        if self.unregistered or self.phantom or any(not r.green for r in self.rows):
+            return 1
+        return 0
+
+
+def render(report: Report) -> str:
+    if report.dirty:
+        named = "\n".join(f"  {path}" for path in report.dirty[:10])
+        more = "" if len(report.dirty) <= 10 else f"\n  (+{len(report.dirty) - 10} more)"
+        return (
+            f"selftest: DIRTY TREE, {len(report.dirty)} path(s) modified — nothing measured\n"
+            f"{named}{more}\nselftest: exit 2 — a gate cannot vouch for a tree it did not measure"
+        )
+    rows = report.rows
+    answered = sum(1 for r in rows if r.answer)
+    refused = sum(1 for r in rows if r.refuse)
+    invoked = sum(1 for r in rows if r.invoked)
+    manual = sum(1 for r in rows if r.accepted)
+    plural = "" if len(rows) == 1 else "s"
+    head = (
+        f"selftest: {len(rows)} instrument{plural} · {answered} answer · {refused} refuse"
+        + (f" ({manual} manual, reasons printed)" if manual else "")
+        + f" · {invoked} invoked · {report.seconds:.1f} s"
+        + (
+            f" · {len(report.manifest.registered)} registered, not judged"
+            if report.manifest.registered
+            else ""
+        )
+    )
+    lines = [head]
+    for outcome in rows:
+        flag = "" if outcome.green else "  <-- " + outcome.reds[0][:150]
+        slow = " slow:" if outcome.seconds > 20 else ""
+        invoker = f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
+        refused = "accepted" if outcome.row.invalid.triggered else ("✓" if outcome.refuse else "✗")
+        lines.append(
+            f"  {outcome.row.name:<18}{outcome.seconds:>5.1f} s{slow}  "
+            f"answer {'✓' if outcome.answer else '✗'}  "
+            f"refuse {refused}  invoked: {invoker}{flag}"
+        )
+        for red in outcome.reds[1:]:
+            lines.append(f"  {'':<18}{'':>7}  {red}")
+        if outcome.refuse_note:
+            lines.append(
+                f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
+            )
+    if report.manifest.unlanded:
+        lines.append(f"  NOT ON THIS TREE ({len(report.manifest.unlanded)}):")
+        for absent in report.manifest.unlanded:
+            first, *rest = absent.where.splitlines() or [""]
+            lines.append(f"    {absent.name} — {first.strip()}")
+            lines.extend(f"      {line.strip()}" for line in rest if line.strip())
+    for problem in report.phantom:
+        lines.append(f"  PHANTOM: {problem}")
+    for exclusion in report.manifest.excluded:
+        hits = [p for p in report.excluded_matched if Path(p).match(exclusion.glob)]
+        named = ", ".join(hits) if hits else "no path (stale row)"
+        lines.append(f"  EXCLUDED ({len(hits)}): {exclusion.glob} — {named}")
+    for path in report.unregistered:
+        lines.append(f"  UNREGISTERED (new): {path} (entry point found, no manifest row)")
+    if report.note:
+        lines.append(f"  {report.note}")
+    verdict = (
+        "all green"
+        if report.exit_code() == 0
+        else f"{len(report.unregistered) + len(report.phantom) + sum(len(r.reds) for r in rows)}"
+        " red(s)"
+    )
+    lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
+    return "\n".join(lines)

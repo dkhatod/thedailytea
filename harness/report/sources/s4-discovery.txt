@@ -1,0 +1,4 @@
+# via: docs/harness/STUDIES.md
+# sha: 0023fa76e
+# at: 2026-12-14
+4 rows known, 1 reproducible, 2 UNSCORABLE Partial

@@ -111,6 +111,9 @@ export interface EditionDetailDto {
 	 * absent on an older API: the sheet then counts the rows itself.
 	 */
 	plan_index_rows?: number | null;
+	/** The reader's clearing generations when this detail was read (slice D fence). */
+	read_generation?: number;
+	paper_generation?: number;
 	geometry?: Record<string, unknown> | null;
 	type_spec?: Record<string, unknown> | null;
 	composer_version?: string | null;

@@ -1,0 +1,11 @@
+{
+ "examples": 178,
+ "ran": 52,
+ "skipped": 126,
+ "unrunnable": 0,
+ "disagreed": 3,
+ "make-masked": 2,
+ "seconds": 59.7,
+ "at": "2026-12-14",
+ "sha": "0023fa76e"
+}

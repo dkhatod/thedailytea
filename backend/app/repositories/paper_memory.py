@@ -78,8 +78,23 @@ class PaperMemoryRepository(BaseRepository):
         return MemoryReport(placed=row["placed"], opened=row["opened"], editions=row["editions"])
 
     async def forget(self, *, profile_id: uuid.UUID) -> int:
-        """Clear this reader's opens in this paper; keep dismissals and print history."""
+        """Clear this reader's opens in this paper; keep dismissals and print history.
+
+        Bumps this paper's clearing generation in the same transaction
+        (slice D): in-flight writes issued before this forget for this
+        paper cannot recreate what was just cleared, and other papers'
+        in-flight acts are untouched (their scopes did not move).
+        """
         params = {"user_id": self.user_id, "profile_id": profile_id}
         emptied = rowcount(await self.session.execute(_FORGET_EMPTY, params))
         cleared = rowcount(await self.session.execute(_FORGET_READING, params))
+        await self.session.execute(
+            text(
+                "INSERT INTO read_clearings (user_id, scope_key, generation, cleared_at)"
+                " VALUES (:user_id, 'paper:' || CAST(:profile_id AS text), 1, now())"
+                " ON CONFLICT (user_id, scope_key) DO UPDATE SET"
+                " generation = read_clearings.generation + 1, cleared_at = now()"
+            ),
+            {"user_id": self.user_id, "profile_id": profile_id},
+        )
         return emptied + cleared

@@ -40,6 +40,49 @@ warn_paths = [
 dir      = "docs/adr"
 template = "docs/adr/TEMPLATE.md"
 
+[capacity]
+# CPU admission for heavy runs: `harness/core/capacity.py`, wired into `scripts/memguard.sh` (the
+# one place every suite, compose and `observe run` already passes through). The scarce resource is
+# CPU, not RAM -- on 13-14 Dec eight or nine lanes put load 31-33 on 18 cores and slowed the
+# owner's own work, while the 2.3 GB peaks never hurt anyone -- so `ram_mb` stays a per-run guard
+# and these numbers govern admission. Every one is a rung the owner turns; none is a constant in
+# the code, and `make capacity-report` prices the command classes these rungs are set against.
+cpu_budget    = 4      # cores the fleet may hold at once; 2 while the owner works interactively
+wait_s        = 900    # queue rather than refuse, then name the holders and exit unknown (75)
+max_njobs     = 2      # `pytest -n` above this is capped, printed, and recorded as what ran
+nice          = 10     # a suite never outranks the owner's editor or build
+gate_slots    = 1      # a merge gate's own rung, so it never queues behind a lane's suite
+gate_priority = ["verdict", "static_delta", "verify-docs"]
+ram_mb        = 6000   # one run's hard cap (memguard kills at it)
+reserve_mb    = 2000   # never allocated: the owner's own work and the OS
+# load_ceiling = 6.3   # 0.35 x nproc. SHIPPED OFF, and that is a measurement: on 14 Dec this
+#                      machine ran load1 31.13 at 18 cores, so an absolute ceiling would have
+#                      refused every guarded run, and a queue that refuses everything is deleted
+#                      by its own kill criterion. Turn it on when the fleet you run is the load
+#                      you see; the line it prints names both blockers when it does.
+#
+# The rung this machine is on when nothing else says otherwise. `harness/core/capacity_profile.py`
+# selects `TDT_PROFILE` > `CI` > the owner-hold file (`~/.tdt/owner-active`) > this key, and the
+# root `conftest.py` clamps `pytest -n` (auto, logical or an explicit 18) at the chosen profile's
+# `max_njobs` -- printed once, width only. Defaulted to the rung that protects a person at the
+# keyboard: a rebooted machine or a relaunched lane must not widen the fleet by saying nothing.
+profile       = "laptop-shared"
+
+[profile.laptop-shared]
+# A human is using this machine. One lane, two workers, and the clamp is the *source* rather than
+# `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 2, not one per core.
+max_njobs = 2
+
+[profile.laptop-solo]
+# The owner is away and the machine is a workshop. Reached by naming it (`TDT_PROFILE=laptop-solo`).
+max_njobs = 4
+
+[profile.ci]
+# A runner with no owner to protect: this table names NO width, and that is how `ci` says "leave
+# `pytest -n` alone". An absent key is the mechanism, not an omission -- spelling `max_njobs = 2`
+# here would turn the one rung that must not clamp into a clamp, and the receipt would be right
+# about a run that CI does not want.
+
 [doc_triggers]
 [[doc_triggers.rule]]
 paths = ["backend/app/api/", "openapi.json"]

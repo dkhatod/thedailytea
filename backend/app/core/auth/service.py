@@ -88,7 +88,6 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     now = now_utc()
     if is_expired(
         expires_at=record["expires_at"],
-        last_seen_at=record["last_seen_at"],
         created_at=record["created_at"],
         now=now,
     ):

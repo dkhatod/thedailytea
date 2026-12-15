@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>engine comparison — one day, two engines, page by page</title>
+<style>
+:root { --ink:#12141a; --muted:#5d6472; --hair:#d8dbe2; --accent:#b8542a; --tint:#fbf3ee; }
+body { font: 15px/1.5 -apple-system, "Iowan Old Style", Georgia, serif; color: var(--ink);
+  margin: 0 auto; max-width: 1400px; padding: 32px 28px 96px; background: #fff; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+h2 { font-size: 19px; margin: 40px 0 8px; border-bottom: 1px solid var(--hair);
+  padding-bottom: 4px; }
+p { margin: 8px 0; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.headline { font-size: 17px; border-left: 3px solid var(--accent); padding: 8px 14px;
+  background: var(--tint); }
+.control { background: #f6f7f9; border: 1px solid var(--hair); padding: 4px 16px 12px;
+  margin: 24px 0; }
+.warn { color: #a3221a; font-weight: 600; }
+.verdict { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; }
+table.kinds, table.cost table { width: auto; margin: 12px 0 20px; }
+th, td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--hair);
+  vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.pages { table-layout: fixed; }
+table.pages th { font-size: 13px; color: var(--muted); font-weight: 500; }
+table.pages td.page { width: 42px; font-variant-numeric: tabular-nums; color: var(--muted); }
+table.pages td.sheet { width: 300px; }
+table.pages img { width: 100%; border: 1px solid var(--hair); display: block; }
+table.pages tr.changed { background: var(--tint); }
+table.pages tr.changed td.page { border-left: 3px solid var(--accent); font-weight: 700;
+  color: var(--ink); }
+table.pages tr.same td.what span { color: var(--muted); }
+table.pages td.what { width: 340px; font-size: 13px; }
+table.pages td.space, table.pages th.space { width: 160px; font: 12px/1.4 ui-monospace, Menlo,
+  monospace; font-variant-numeric: tabular-nums; color: var(--muted); }
+table.pages th { white-space: normal; }
+.scale { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ruling table { width: 100%; margin: 12px 0 8px; font-size: 13px; }
+.muted { color: var(--muted); font-size: 13px; }
+.chip { display: inline-block; font: 600 11px/1.6 ui-monospace, Menlo, monospace; color: #fff;
+  background: var(--accent); padding: 0 6px; margin-right: 8px; border-radius: 2px;
+  letter-spacing: .02em; }
+.chip.identical { background: #9aa1ad; }
+.notes { color: var(--muted); font-size: 14px; }
+.claim { font: 600 15px/1.5 ui-monospace, Menlo, monospace; padding: 8px 14px; margin: 0 0 12px; }
+.claim.good { background: #eef7ef; border-left: 3px solid #2e7d4f; }
+.claim.bad { background: #fdeeec; border-left: 3px solid #a3221a; }
+.bar { display: flex; gap: 18px; align-items: baseline; color: var(--muted); font-size: 13px;
+  border-bottom: 1px solid var(--hair); padding-bottom: 8px; margin-bottom: 8px; }
+.bar .jump a { margin-right: 6px; }
+.bar .hint { margin-left: auto; }
+body.only-changed table.pages tr.same { display: none; }
+table.pages a { display: block; }
+table.pages a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style></head><body>
+{{body}}
+<script>
+// One control, one job: a reviewer of a 42-page pair wants the pages that moved, not 42 rows.
+// The state persists, so paging between pairs does not re-hide the same rows each time.
+(() => {
+  const box = document.getElementById('only-changed');
+  if (!box) return;
+  const apply = () => document.body.classList.toggle('only-changed', box.checked);
+  box.checked = localStorage.getItem('engine-ab-only-changed') === '1';
+  box.addEventListener('change', () => {
+    localStorage.setItem('engine-ab-only-changed', box.checked ? '1' : '0');
+    apply();
+  });
+  apply();
+})();
+</script>
+</body></html>

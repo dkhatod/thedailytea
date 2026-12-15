@@ -64,7 +64,12 @@ async def mark_read(
 ) -> None:
     request.state.audit_user = str(user.id)
     marked = await mark_item_read(
-        session, user_id=user.id, edition_id=edition_id, item_id=payload.item_id
+        session,
+        user_id=user.id,
+        edition_id=edition_id,
+        item_id=payload.item_id,
+        generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not marked:
         raise NotFoundError()
@@ -91,6 +96,8 @@ async def record_read_act(
         passed=payload.passed,
         depth_bp=payload.depth_bp,
         dismissed=payload.dismissed,
+        generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not on_edition:
         raise NotFoundError()

@@ -76,3 +76,17 @@ def test_edition_detail_exposes_the_frozen_page() -> None:
     props = spec["components"]["schemas"]["EditionDetailResponse"]["properties"]
     for field in EDITION_PLACEMENT_FIELDS:
         assert field in props, f"EditionDetailResponse lost the {field!r} field"
+
+
+def test_edition_list_declares_its_response_model() -> None:
+    # The handler hand-builds its JSON (ETag + cache headers); without a
+    # response_model the spec's 200 schema is {} and contract fuzzing
+    # (nightly schemathesis) cannot check the list body at all. The model
+    # must name exactly the wire shape the handler already sends.
+    app = create_app(make_settings())
+    spec = app.openapi()
+    operation = spec["paths"]["/v1/profiles/{profile_id}/editions"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/EditionListResponse"}
+    props = spec["components"]["schemas"]["EditionListResponse"]["properties"]
+    assert set(props) == {"items", "next_cursor"}

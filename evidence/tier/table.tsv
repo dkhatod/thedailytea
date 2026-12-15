@@ -1,0 +1,596 @@
+universe	path	tier	tie_break
+script	scripts/__init__.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/adr_index.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_dead_names.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_doc_citations.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_doc_freshness.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_doc_headings.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_examples.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_page_contract.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_sizes.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/check_sizes_delta.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/claim_kit.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/concept_scan.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/concepts.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/corpus_guard.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/corpus_measure.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/cost.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/cover.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/curated_store.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/cutout_sheet.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/defect_replay.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/compose_days.py	repo	readers decide: imported by cover/page_png/showcase_png (repo) and reel/loop/engine_ab_compose
+script	scripts/edition_reel/grab_watching.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/index.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/loop.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/edition_reel/pages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/plan_diff.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/reel.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/edition_reel/release_checks.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/routes_fired.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/scenarios.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/edition_reel/served.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/sheet_geometry.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/stages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_compose_timings.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_grab_watching.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_loop.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_marquee_days.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_page_png.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_page_shots.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_pages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_plan_diff.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_release_checks.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_routes_fired.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_scenarios.py	harness	tests a harness instrument
+script	scripts/edition_reel/tests/test_sheet_geometry.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_showcase_vocabulary.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_stages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_unserved_pictures.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/edition_reel/tests/test_verdict_draft.py	harness	tests a harness instrument
+script	scripts/edition_reel/verdict_draft.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/edition_reel/verdict_server.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/engine_ab.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/engine_ab_compose.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/engine_ab_index.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/engine_ab_page.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/engine_ab_space.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/evidence.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/evidence_plate.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/explain.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/explain_gates.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/explain_shapes.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/explain_targets.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/export_faces.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/export_tokens.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/fetch_core_models.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/fetch_models.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/fit_policies.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/fit_showcase.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/flake_hunt.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/flake_report.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/found_nothing.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/gen_font_metrics.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/gen_page_roles.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/gen_schema_doc.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/gen_utilization.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/harness_docs.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/instance_curated_fonts.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/judge.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/kill_map.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/lanes.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/lanes_claims.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/lanes_content.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/lanes_ledger.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/lanes_stale.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/makefile_census.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/measure_printed.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/mem_profile.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/migrate.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/morning_review/build.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/findings.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/gallery.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/marks.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/nightly.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/reason_words.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/morning_review/serve.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/mutation_catalogue.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/mutation_check.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/mutation_probe.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/mutation_residue.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/mutation_select.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/nightly_export.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/page_end.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/page_hashes.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/page_png.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/peak.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/picture_kit/overlays.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/picture_kit/picture_sheet.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/plan_reader.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/pr_stack.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/pytest_counts.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/quarantine.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/reds.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/refetch_predating.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/report.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/report_facts.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/run_drills.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/sabotage.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/sabotage_catalogue.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/seam_impact.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/setup.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/shape_sheet.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/showcase_png.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/static_delta.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/test_health.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/test_health_signals.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/test_value.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/lanes_harness.py	harness	tests a harness instrument
+script	scripts/tests/test_check_dead_names.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_doc_citations.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_doc_freshness.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_doc_headings.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_examples.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_sizes.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_check_sizes_delta.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_claim_kit.py	harness	tests a harness instrument
+script	scripts/tests/test_compose_overlay.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_concepts.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_cost.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_defect_corpus.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_defect_replay.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_engine_ab.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_engine_ab_evidence_dir.py	harness	tests a harness instrument
+script	scripts/tests/test_engine_ab_space.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_explain.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_explain_targets.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_fetch_core_models.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_flake_hunt.py	harness	tests a harness instrument
+script	scripts/tests/test_found_nothing.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_harness_docs.py	harness	tests a harness instrument
+script	scripts/tests/test_kill_map.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_lanes.py	harness	tests a harness instrument
+script	scripts/tests/test_lanes_check.py	harness	tests a harness instrument
+script	scripts/tests/test_lanes_content.py	harness	tests a harness instrument
+script	scripts/tests/test_lanes_prune.py	harness	tests a harness instrument
+script	scripts/tests/test_lanes_refuse.py	harness	tests a harness instrument
+script	scripts/tests/test_lanes_release.py	harness	tests a harness instrument
+script	scripts/tests/test_measure_printed.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_mem_profile.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_memguard.py	harness	tests a harness instrument
+script	scripts/tests/test_morning_review_findings.py	harness	tests a harness instrument
+script	scripts/tests/test_morning_review_marks.py	harness	tests a harness instrument
+script	scripts/tests/test_morning_review_nightly.py	harness	tests a harness instrument
+script	scripts/tests/test_mutation_probe.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_mutation_residue.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_nightly_export.py	harness	tests a harness instrument
+script	scripts/tests/test_page_end.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_page_pictures.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_plan_reader.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_pr_stack.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_quarantine.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_reds.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_reel_warm.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_refetch_predating.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_report.py	harness	tests a harness instrument
+script	scripts/tests/test_run_drills_watchdog.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_sabotage.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_scripts_package.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_size_near_budget.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_static_delta.py	harness	tests a harness instrument
+script	scripts/tests/test_test_health.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_test_value.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_tests_cmd.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_tool_inventory.py	harness	tests a harness instrument
+script	scripts/tests/test_tree_source.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verdict.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verdict_base.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verdict_end_to_end.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verdict_join.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verdict_sources.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verify_commit.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verify_shard.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verify_stages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_verify_tally.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests/test_who.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tests_cmd.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/tree_source.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/unclaimed.py	harness	entry: lane/tracked-instrument, reader is a lane
+script	scripts/value_report.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/value_signals.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verdict.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verdict_answer.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verdict_base.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verdict_lake.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verdict_sources.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verify_commit.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verify_shard.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verify_stages.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/verify_tally.py	repo	entry: product instrument/gate; agentless reader
+script	scripts/who.py	repo	entry: product instrument/gate; agentless reader
+target	make setup	repo	recipe runs a product gate, test or dev command
+target	make setup-check	repo	recipe runs a product gate, test or dev command
+target	make dev-api	repo	recipe runs a product gate, test or dev command
+target	make dev-web	repo	recipe runs a product gate, test or dev command
+target	make dev-worker	repo	recipe runs a product gate, test or dev command
+target	make faces	repo	recipe runs a product gate, test or dev command
+target	make faces-check	repo	recipe runs a product gate, test or dev command
+target	make setup-browsers	repo	recipe runs a product gate, test or dev command
+target	make check-sizes	repo	recipe runs a product gate, test or dev command
+target	make check-sizes-changed	repo	recipe runs a product gate, test or dev command
+target	make check-sizes-delta	repo	recipe runs a product gate, test or dev command
+target	make verify-docs	repo	recipe runs a product gate, test or dev command
+target	make warm-compose	repo	recipe runs a product gate, test or dev command
+target	make verify-static	repo	recipe runs a product gate, test or dev command
+target	make verify-static-delta	repo	recipe runs a product gate, test or dev command
+target	make verify-static-changed	repo	recipe runs a product gate, test or dev command
+target	make verify-fast	repo	recipe runs a product gate, test or dev command
+target	make engine-ab	harness	recipe drives a lane ritual or tracks agent motion
+target	make judge	repo	recipe runs a product gate, test or dev command
+target	make cover	repo	recipe runs a product gate, test or dev command
+target	make page-end	repo	recipe runs a product gate, test or dev command
+target	make reel	harness	recipe drives a lane ritual or tracks agent motion
+target	make reel-warm	harness	recipe drives a lane ritual or tracks agent motion
+target	make reel-serve	harness	recipe drives a lane ritual or tracks agent motion
+target	make reel-tests	harness	recipe drives a lane ritual or tracks agent motion
+target	make verify-tally	repo	recipe runs a product gate, test or dev command
+target	make verify-full	repo	recipe runs a product gate, test or dev command
+target	make verify-commit	repo	recipe runs a product gate, test or dev command
+target	make test-visible	repo	recipe runs a product gate, test or dev command
+target	make tests	repo	recipe runs a product gate, test or dev command
+target	make flake-test	harness	recipe drives a lane ritual or tracks agent motion
+target	make flake-quarantine	harness	recipe drives a lane ritual or tracks agent motion
+target	make test-env-stripped	repo	recipe runs a product gate, test or dev command
+target	make visibility-ingest	repo	recipe runs a product gate, test or dev command
+target	make visibility-report	repo	recipe runs a product gate, test or dev command
+target	make mttc	repo	recipe runs a product gate, test or dev command
+target	make drills	repo	recipe runs a product gate, test or dev command
+target	make docs-openapi	repo	recipe runs a product gate, test or dev command
+target	make docs-validate	repo	recipe runs a product gate, test or dev command
+target	make docs	repo	recipe runs a product gate, test or dev command
+target	make docs-drift	repo	recipe runs a product gate, test or dev command
+target	make sabotage	repo	recipe runs a product gate, test or dev command
+target	make mutation-score	repo	recipe runs a product gate, test or dev command
+target	make test-value	repo	recipe runs a product gate, test or dev command
+target	make test-health	repo	recipe runs a product gate, test or dev command
+target	make report	harness	recipe drives a lane ritual or tracks agent motion
+target	make scorecard	harness	recipe drives a lane ritual or tracks agent motion
+target	make reds	repo	recipe runs a product gate, test or dev command
+target	make explain	repo	recipe runs a product gate, test or dev command
+target	make friction	harness	recipe drives a lane ritual or tracks agent motion
+target	make concepts	repo	recipe runs a product gate, test or dev command
+target	make find	repo	recipe runs a product gate, test or dev command
+target	make who	repo	recipe runs a product gate, test or dev command
+target	make mem-map	repo	recipe runs a product gate, test or dev command
+target	make verdict	repo	recipe runs a product gate, test or dev command
+target	make selftest	repo	recipe runs a product gate, test or dev command
+target	make defect-replay	repo	recipe runs a product gate, test or dev command
+target	make cost	repo	recipe runs a product gate, test or dev command
+target	make capacity-report	harness	recipe drives a lane ritual or tracks agent motion
+target	make session-report	harness	recipe drives a lane ritual or tracks agent motion
+target	make lanes	harness	recipe drives a lane ritual or tracks agent motion
+target	make evidence	harness	recipe drives a lane ritual or tracks agent motion
+target	make harness-docs	harness	recipe drives a lane ritual or tracks agent motion
+target	make briefs-lint	harness	recipe drives a lane ritual or tracks agent motion
+target	make pr-stack	harness	recipe drives a lane ritual or tracks agent motion
+doc	docs/ARCHITECTURE.md	repo	product/design/ADR page; agentless reader
+doc	docs/KNOWN-ISSUES.md	repo	product/design/ADR page; agentless reader
+doc	docs/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0001-username-primary-identifier.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0002-repository-scoping.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0003-schema-ownership-scoping-dedupe.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0004-schema-single-source-of-truth.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0005-baseline-squash-and-invariant-fixes.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0006-signup-endpoint.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0007-login-logout.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0008-persistence-core-expressions.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0009-substack-sources-ingest-and-refresh.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0010-amendment-01-link-evidence-is-version-significant.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0010-amendment-02-a-figure-keeps-its-caption.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0010-full-text-articles-body-blocks.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0011-pages-are-the-unit-of-layout.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0012-pagination-and-pointer-resolution-are-composer-stages.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0013-composer-engine.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0013-rss-extraction-settings-and-config-identity.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0014-reader-state.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0014-source-settings-and-secrets.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0015-reader-rebuild.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0016-measured-uncropped-paper-placements.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0017-columnar-page-and-media-panels.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0018-sheets-are-shared.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0019-a-section-finishes-its-stories.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0020-a-front-page-teaser-points-inside.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0021-a-picture-prints-at-its-own-size.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0022-username-no-max-length.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0023-onboarding-default-first-paper.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0024-the-in-brief-rail-prints-at-the-thirteen-pixel-step.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0025-a-note-is-identified-by-its-id.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0025-wheel-gesture-rearming.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0026-notebook-account-preferences-and-device-layout.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0026-private-account-profile.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0027-notebook-source-inspection-preserves-version-identity.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0028-account-scoped-saved-reading-discovery.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0029-edition-detail-item-identity.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0030-note-set-aside-persisted.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0031-notebook-mutation-reconciliation.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0032-the-composers-page-is-one-cursor.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0033-a-sections-pages-are-a-budget.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0034-e2e-smoke-gate-and-nightly.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0035-saved-reading-search-defaults-to-printed-reading.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0036-stealth-render-capability.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0037-item-time-axis.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0038-authoring-vocabulary-and-layout-editor.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0039-looks-and-facets.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0040-measurement-registry.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0041-spare-space-holdovers-and-filler.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0042-density-and-arrangement-are-looks.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0043-substack-plugin-and-paid-posts.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0043-the-paper-settings-surface.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0044-a-blocks-height-is-a-share-of-the-page.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0044-paper-status-reasons.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0044-substack-login-for-paid-posts.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0045-a-contents-block-points-at-later-sections.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0045-anilist-plugin.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0046-tags-replace-item-kinds.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0046-youtube-plugin.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0047-a-quiet-section-says-so.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0048-the-paper-prints-an-index-line.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0049-paginated-paper-settings-search.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0050-block-source-selection-and-section-caps.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0051-section-openings-and-page-limit-failures.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0052-placement-aware-claims.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0053-invariant-space-for-a-contents-block.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0054-split-the-compose-service.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0055-reconcile-edition-migration-history.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0057-split-the-walk-at-its-strategies.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0058-hash-rendered-item-content.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0060-no-filler-and-holdovers-stay-a-design-note.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0061-a-refused-request-is-not-unreachable.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0062-account-weather-preferences.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0062-reader-page-limit-and-complete-stories.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0063-account-appearance-preference.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0063-preserve-body-indices-when-removing-a-plate.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0064-a-page-may-end-short-and-a-voice-is-judged-by-its-reasons.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0065-summary-placements-are-pointers.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0066-a-look-may-vary-type-and-plate-within-the-page-contract.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0067-a-device-is-a-page-shape-with-measured-rows.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0068-source-chrome-is-not-editorial-voice.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0069-recipes-for-users-code-for-operators.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0070-a-body-prints-only-when-it-is-whole.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0071-a-composition-stance-proposal.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0071-amendment-01-the-ambition-stands-the-prescription-becomes-experiments.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0072-amendment-01-vocabulary.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0072-amendment-02-justified-image-promotion.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0072-amendment-03-non-consuming-devices.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0072-amendment-04-the-grid-is-the-boxes.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0072-composition-architecture-draft.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0073-the-printed-page-is-the-witness.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0074-the-picture-pays-and-the-cue-names-its-block.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0075-a-repeat-prints-unless-it-proves-itself-a-divider.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0075-amendment-03-image-repeats.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0076-block-settings-describe-intent.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0077-a-name-nothing-calls-is-a-gate.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0077-amendment-01-what-the-sweep-can-prove.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0077-session-bound-weather-writes.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0077-substack-links-a-reader-copies.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0078-google-news-sources.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0080-a-repeat-states-the-block-it-repeats.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0081-a-voice-is-a-face-and-an-alignment.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0084-a-page-states-its-head-once.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0086-the-pin-is-this-paper.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0087-a-page-holds-placements-not-an-item.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-03-type-words-can-be-small-caps.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-04-the-look-is-the-palette.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-05-the-crowned-cast.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-06-the-staged-grammar.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-07-source-chrome-version.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-08-exhibit-refusal.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-09-curated-only-cutover.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-10-the-edited-paper.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-11-art-direction.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-12-what-the-paper-printed.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-13-one-honest-cut.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-14-what-an-event-carries.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-15-one-form-authority.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-16-one-judge-of-the-editions-shape.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-17-pictures-state-their-scale.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-18-the-anime-ground-and-one-franchise.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-19-a-form-contributes-pages.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-20-role-cut-windows.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-22-one-picture-fact-family.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-23-one-form-route-seam.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-24-the-block-language-has-a-layer.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-25-release-batches.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-26-the-page-picks-among-the-editors-endings.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-27-one-front-one-lead.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-29-the-main-article.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-30-one-row-language-for-claims.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-31-the-faces-and-the-mood.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-32-the-art-directors-eye.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-33-the-editions-own-mincho.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-34-watching-prints-what-aired.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-35-desk-character-is-a-row.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-36-the-pages-words-and-the-publishers-name.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-37-a-room-past-the-floor-owes-an-account.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-amendment-37-two-quotations-large.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0088-the-curated-engine.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0089-a-curated-edition-stores-its-page-plans.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0089-amendment-21-the-palette-ground.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0089-amendment-22-oklch-picture-palette.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0090-pictures-are-resized-for-the-page.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0091-a-feed-fetches-the-full-story.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0091-amendment-01-an-entry-kept-for-its-story.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0091-amendment-02-a-fetched-page-trusts-its-extraction.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0092-an-edition-is-a-sequence-of-desks.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0093-an-item-is-a-kind-over-facets.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-a-picture-states-what-its-pixels-are.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-02-a-picture-says-what-it-is-and-why-not.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-03-a-picture-states-where-its-subject-is.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-04-a-picture-may-be-enlarged-and-still-earn-its-size.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-05-the-posters-facts.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-06-the-posters-credits.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0094-amendment-07-a-picture-offers-a-cut-out.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0095-a-source-has-one-name.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0096-amendment-1-what-the-memory-counts.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0096-the-paper-remembers-in-ids.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0097-non-article-facts-and-forms.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0100-amendment-01-a-section-is-a-row-with-its-price.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0100-sections-are-records.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0101-the-back-names-the-leftovers-and-the-paper-records-itself.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0102-a-long-read-paces-itself-from-inside.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0107-one-token-sheet-is-the-house-style.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0108-cadence-is-computed-once-per-edit.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0109-the-flatplan-is-one-scored-ledger.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0110-a-source-declares-its-behaviour.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0111-columns-are-data.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0112-the-news-shapes-are-seven-primitives.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0113-pictures-and-rhythm-are-shared-foundations.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0114-a-count-band-holds-several-forms.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0115-amendment-01-a-type-front-sets-the-display-step.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0115-the-front-matter-has-one-author-and-the-cover-rank-binds.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0116-a-crop-is-a-shot.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0116-amendment-01-a-picture-states-its-renditions.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0116-amendment-02-the-shot-is-a-fact.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0117-edition-invariants-are-checked-once-last.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0118-connected-accounts-and-the-spotify-plugin.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0119-a-chart-is-a-primitive-drawn-from-data.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0119-amendment-01-a-chart-is-a-series-of-shapes.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0120-a-desk-states-its-page-cap.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0121-the-page-negotiates-with-its-material.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0122-amendment-01-the-drawing-vocabulary.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0122-the-page-can-draw-anything.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0123-importance-has-three-questions.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0124-a-fact-is-present-or-absent-with-a-reason.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0125-a-cut-out-is-served-only-where-the-server-proves-its-original.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0126-paper-settings-is-the-v5-surface.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0127-a-picture-fact-belongs-to-its-address.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0128-instance-app-credentials-live-in-the-database.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0129-the-page-prints-an-address-the-item-states.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0130-the-settle-bound-counts-every-body.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0131-a-preview-is-not-a-feature.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0132-a-wall-cannot-fit-an-unreadable-strip.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0133-body-figures-have-picture-scope.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0134-a-stated-topic-claims-a-section-and-breadth-prices-a-story.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0135-article-cards-and-extracted-repeats.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0136-a-pictures-measurement-is-enrichment.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0137-a-shape-may-fill-with-a-gradient.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0138-a-reader-states-a-sections-room-hiding-and-order.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0139-a-followed-topic-gets-its-own-section.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0140-sources-belong-to-a-paper.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0141-contents-must-describe-the-settled-paper.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0142-a-page-end-measures-its-remaining-air.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0143-a-section-can-claim-the-sources-platform.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0144-a-source-can-name-the-story-destination.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0145-one-stated-story-address-is-one-editorial-placement.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0146-the-comment-gutter-places-cards-from-measured-geometry.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0147-a-title-opens-the-story-it-prints.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0148-a-route-states-its-material.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0149-recognize-a-source-without-sharing-editorial-choices.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0150-separate-source-lifecycle-from-paper-membership.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0187-a-private-garden-with-reusable-public-work.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0188-preserve-evidence-at-the-decision-boundary.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0189-the-harness-is-a-package-discovered-by-data.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0190-concepts-have-homes.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0191-the-merge-gate-asks-for-evidence-not-a-suite-run.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0192-evidence-qualifies-by-content-not-by-sha.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0193-a-shot-must-prove-it-rendered-the-plan-that-was-measured.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/0194-absence-is-unknown-and-vacuity-is-not-a-block.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/adr/TEMPLATE.md	repo	product/design/ADR page; agentless reader
+doc	docs/agent-context/TEMPLATE.md	harness	describes or measures how agents work
+doc	docs/archive/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/e2-probe.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/edition-build-2026-11-30-to-12-02.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/editorial-direction.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/paper-engine.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/paper-north-star.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/paper-pages.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/paper-stance-build.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/review-scope.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/uncropped-paper-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/archive/workbench-reuse.md	repo	product/design/ADR page; agentless reader
+doc	docs/art-direction.md	repo	product/design/ADR page; agentless reader
+doc	docs/auth-and-api.md	repo	product/design/ADR page; agentless reader
+doc	docs/baseline-provenance.md	repo	product/design/ADR page; agentless reader
+doc	docs/composer-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/composer-extensibility.md	repo	product/design/ADR page; agentless reader
+doc	docs/composition-engine-decisions.md	repo	product/design/ADR page; agentless reader
+doc	docs/composition-engine-gaps.md	repo	product/design/ADR page; agentless reader
+doc	docs/composition-engine-operating.md	repo	product/design/ADR page; agentless reader
+doc	docs/composition-engine.md	repo	product/design/ADR page; agentless reader
+doc	docs/composition.md	repo	product/design/ADR page; agentless reader
+doc	docs/concepts.md	repo	product/design/ADR page; agentless reader
+doc	docs/connect-spotify.md	repo	product/design/ADR page; agentless reader
+doc	docs/curated-edition-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/curated-edition-implementation-plan.md	repo	product/design/ADR page; agentless reader
+doc	docs/curated-edition-page-kit.md	repo	product/design/ADR page; agentless reader
+doc	docs/data-model.md	repo	product/design/ADR page; agentless reader
+doc	docs/decision-guide.md	repo	product/design/ADR page; agentless reader
+doc	docs/decisions-log.md	repo	product/design/ADR page; agentless reader
+doc	docs/decisions.md	repo	product/design/ADR page; agentless reader
+doc	docs/development-setup.md	repo	product/design/ADR page; agentless reader
+doc	docs/drawing-vocabulary.md	repo	product/design/ADR page; agentless reader
+doc	docs/extension-seams.md	repo	product/design/ADR page; agentless reader
+doc	docs/first-edition-performance-telemetry-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/harness/ANSWERING.md	harness	describes or measures how agents work
+doc	docs/harness/CAPACITY.md	harness	describes or measures how agents work
+doc	docs/harness/CONTEXT-PLAN.md	harness	describes or measures how agents work
+doc	docs/harness/DEVX-PLAN.md	harness	describes or measures how agents work
+doc	docs/harness/EXEMPLARS.md	harness	describes or measures how agents work
+doc	docs/harness/FRAMEWORK.md	repo	answers test-1 for a stranger (verify/green/blindness)
+doc	docs/harness/HEAD.md	harness	describes or measures how agents work
+doc	docs/harness/HOWTO-change.md	harness	describes or measures how agents work
+doc	docs/harness/HOWTO-report.md	harness	describes or measures how agents work
+doc	docs/harness/HOWTO-tooling.md	repo	answers test-1 for a stranger (verify/green/blindness)
+doc	docs/harness/LANDING.md	harness	describes or measures how agents work
+doc	docs/harness/LANE-RITUAL.md	harness	describes or measures how agents work
+doc	docs/harness/MANAGER.md	harness	describes or measures how agents work
+doc	docs/harness/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/harness/STUDIES.md	harness	describes or measures how agents work
+doc	docs/harness/TEMPLATE.md	harness	describes or measures how agents work
+doc	docs/harness/TOOLBELT.md	repo	answers test-1 for a stranger (verify/green/blindness)
+doc	docs/harness/WORKLOG.md	harness	describes or measures how agents work
+doc	docs/harness/WRITING.md	harness	describes or measures how agents work
+doc	docs/homepage-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/in-brief-rail-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/job-failure-observability-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/lanes.md	harness	describes or measures how agents work
+doc	docs/layout-and-rendering.md	repo	product/design/ADR page; agentless reader
+doc	docs/looks-and-arrangement-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/mockups/curated-edition/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/mockups/curated-edition/edition-1/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/mockups/curated-edition/references/README.md	repo	product/design/ADR page; agentless reader
+doc	docs/notebook-source-discovery-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/onboarding.md	repo	product/design/ADR page; agentless reader
+doc	docs/onboarding/db-overview.md	repo	product/design/ADR page; agentless reader
+doc	docs/page-contract.md	repo	product/design/ADR page; agentless reader
+doc	docs/paper-flow-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/paper-page-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/paper-settings-v5-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/picture-facts.md	repo	product/design/ADR page; agentless reader
+doc	docs/plugins.md	repo	product/design/ADR page; agentless reader
+doc	docs/postgres-architecture.md	repo	product/design/ADR page; agentless reader
+doc	docs/postgres-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/postgres-implementation-brief.md	repo	product/design/ADR page; agentless reader
+doc	docs/product-architecture.md	repo	product/design/ADR page; agentless reader
+doc	docs/product-direction.md	repo	product/design/ADR page; agentless reader
+doc	docs/reader-rebuild-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/reading-notebook-design.md	repo	product/design/ADR page; agentless reader
+doc	docs/schema.md	repo	product/design/ADR page; agentless reader
+doc	docs/style-authoring.md	repo	product/design/ADR page; agentless reader
+doc	docs/test-value.md	repo	product/design/ADR page; agentless reader
+doc	docs/testing-and-deployment.md	repo	product/design/ADR page; agentless reader
+doc	docs/testing-visibility.md	repo	product/design/ADR page; agentless reader
+doc	docs/third-party-assets.md	repo	product/design/ADR page; agentless reader
+doc	docs/user-flows.md	repo	product/design/ADR page; agentless reader

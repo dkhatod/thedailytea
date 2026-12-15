@@ -528,6 +528,34 @@ async def record_sizes(
     return updated, filled
 
 
+def _stored_size(url: str) -> tuple[int, int] | None:
+    """The size this address's stored facts already measured, or None (slice F9).
+
+    A headline-only change appends a version whose payload omits sizes;
+    without this, every such ingest re-probes the header and the larger
+    forms even though a background pass already decoded the address.
+    Only a current-shape record answers — a stale one is re-measured.
+    """
+    from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
+
+    try:
+        stored = PictureFactsStore.at().read(url)
+    except OSError:
+        return None
+    if stored is None or stored.facts_version != FACTS_VERSION:
+        return None
+    facts = stored.facts
+    width: Any = facts.get("width")
+    height: Any = facts.get("height")
+    capacity = facts.get("capacity")
+    if isinstance(capacity, Mapping):
+        width = width if _positive(width) else capacity.get("px_w")
+        height = height if _positive(height) else capacity.get("px_h")
+    if _positive(width) and _positive(height):
+        return (int(width), int(height))
+    return None
+
+
 async def _sized(
     picture: dict[str, Any], fetch: HeaderFetch, *, allowed: int
 ) -> tuple[dict[str, Any], bool]:
@@ -544,14 +572,23 @@ async def _sized(
     if not isinstance(url, str) or not url.strip():
         return picture, False
     filled = False
+    from_store = False
     if not _stated(picture.get("width"), picture.get("height")):
-        header = await fetch(url)
-        size = size_of(header) if header is not None else None
-        if size is not None:
-            picture["width"], picture["height"] = size
-            picture["px_source"] = "header"
+        stored_size = _stored_size(url)
+        if stored_size is not None:
+            picture["width"], picture["height"] = stored_size
+            picture["px_source"] = "decoded"
             filled = True
-    await _larger_forms(picture, fetch)
+            from_store = True
+        else:
+            header = await fetch(url)
+            size = size_of(header) if header is not None else None
+            if size is not None:
+                picture["width"], picture["height"] = size
+                picture["px_source"] = "header"
+                filled = True
+    if not from_store:
+        await _larger_forms(picture, fetch)
     return picture, filled
 
 

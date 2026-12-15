@@ -51,6 +51,7 @@ from .picture_moves import apply_treatment
 from .pictures import picture_aspect as picture_aspect
 from .pictures import pictures_of as pictures_of
 from .pictures import src_key as src_key
+from .table_part import table_items
 from .templates import BRIEF_BLOCK
 from .write import _pixel
 
@@ -71,7 +72,7 @@ COLUMN_ITEM = {
 #: structured finding, never refused: a real paper may carry a block nobody planned for
 #: (`fit.block_kind_not_poured`).
 POURED: frozenset[BlockKind] = frozenset(
-    {"paragraph", "heading", "quote", "image", "list", "code", "divider"}
+    {"paragraph", "heading", "quote", "image", "list", "code", "divider", "table"}
 )
 
 
@@ -90,6 +91,7 @@ def body_items(
     pull: PullQuote | None = None,
     drop_cap: bool = False,
     start_block: int = 0,
+    inline_quotes: tuple[int, ...] = (),
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3).
 
@@ -105,6 +107,10 @@ def body_items(
     `quote-block` item like any other, so the pour needs no new rule to place it — and the
     block it quotes still prints where the source set it (the print precedent for a
     pull-quote). An `in_place` pull-quote prints where it already stands, and nothing repeats.
+
+    `inline_quotes` is the block indices the editor decided print in the reading measure
+    instead of as display quotes (`contracts.quote_display`). Empty on every other caller: a
+    plan that states no decision prints every quote block the way this paper always did.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
     # The initial opens the story or prints nowhere: only the first body paragraph may take
@@ -167,6 +173,26 @@ def body_items(
         elif block.kind in ("heading", "quote"):
             if block.kind == "heading" and block.text and title_key(block.text) == headline:
                 continue
+            if block.kind == "quote" and index in inline_quotes:
+                # Owner ruling, 14 December 2026: a story sets at most the knob's number of its
+                # own quotations large. The rest is still the author's words, at the reading
+                # measure, under a paragraph's gap, with no rule and no display size.
+                if items:
+                    items.append(gap(before))
+                items.extend(
+                    _lines(
+                        style,
+                        index,
+                        facts,
+                        cuts,
+                        measure_px,
+                        block.text,
+                        "paragraph",
+                        type_scale,
+                        block_kind="quote",
+                    )
+                )
+                continue
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else before))
             items.append(_block_item(style, block, index, facts, cuts, measure_px, type_scale))
@@ -221,6 +247,12 @@ def body_items(
             if items:
                 items.append(gap(twenty_four))
             items.append(_divider_item(style, index, facts, cuts, measure_px, type_scale))
+        elif block.kind == "table":
+            # A ruled table: its own measure, its own chunks when it runs past
+            # a chunk height (header repeated). Never its words as prose.
+            if items:
+                items.append(gap(before))
+            items.extend(table_items(style, block, index, facts, cuts, measure_px, type_scale))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that

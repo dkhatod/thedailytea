@@ -5,8 +5,8 @@ import Masthead from './Masthead.svelte';
 /**
  * The nameplate and the dateline, from the DOM the server prints.
  *
- * Two declarations decided here, both measured in
- * `docs/studies/image-and-masthead-evidence.md`:
+ * Two declarations decided here, both measured on the real reader
+ * (2026-11-11 evidence review):
  *
  *  - the nameplate's size. `--reader-leading` is a line-height *multiplier* (`1.5`), so
  *    `calc(var(--reader-leading, 22.5px) * 2)` was an invalid length and the browser's 16px won;

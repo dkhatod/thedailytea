@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from app.services.picture_facts_store import PictureFactsStore
+from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
 
 #: The payload paths that state a picture this engine can print (`cutouts.picture_urls` reads
 #: the same three; a source that adds a fourth adds it in both places).
@@ -42,7 +42,10 @@ def _filled(picture: Any, store: PictureFactsStore) -> dict[str, Any] | None:
         return None
     for address in _addresses(picture):
         stored = store.read(address)
-        if stored is not None:
+        # A record in an older facts shape is re-measured, never filled in
+        # as if current (slice F10): bumping FACTS_VERSION must change
+        # behaviour, which it cannot if readers ignore the stamp.
+        if stored is not None and stored.facts_version == FACTS_VERSION:
             return {**picture, "picture_facts": stored.facts}
     return None
 

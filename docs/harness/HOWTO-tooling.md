@@ -1,0 +1,93 @@
+# HOWTO-tooling — the commands, the reds, the reads
+
+Moved verbatim from `HEAD.md` on 2026-12-14 (the 8.8 KB split). `HEAD.md` is still the
+law; this is the detail it points at.
+
+**A throwaway worktree is `git coworktree add --detach`.** `AGENTS.md` mandates the wrapper for every
+worktree; a brief that says plain `git worktree add` costs 200 MB of copy and contradicts the house rule.
+The wrapper takes the same options.
+
+**`check_sizes --changed HEAD` is vacuously green - never quote it as proof.** It compares the tree to
+itself, prints `green (vacuous: nothing changed)`, and certifies nothing. The meaningful form is
+`--changed <integration-ref>` (e.g. `origin/main`). The same trap in other tools: any check whose base
+defaults to `HEAD`.
+
+## `make quick` - the four stages a lane may run before a commit
+
+`make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*
+break something" ran neither. Changelog 34 is the receipt: every scoped gate green and **two cheap
+tree-shape gates red on the commit**. `make quick` is the seconds answer - 9.7 / 10.6 / 11.5 s warm on this tree, best of 3 - and it prints its own four lines with seconds, so an overrun is visible rather
+than felt.
+
+| stage | promise | what it runs |
+|---|---|---|
+| `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
+| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
+| `sizes` | 8 s | `check_sizes --changed <your claim's sha>` |
+| `affected` | 15 s | the tests the lake says your change can reach |
+
+**`--discover` re-measures the candidate table.** A shape candidate is in the daily set only because
+a measured run of it was under 5 s; the excluded two are printed on every run with the seconds that
+excluded them (`instrument-set` cannot answer on a host without `rg`; `docs-gate` costs 5.23 s). A
+recorded measurement is evidence about the sha it was taken at and about nothing else, which is what
+`--discover` is for.
+
+**`affected` is a content join, not a filename.** `test_coverage` says a run *executed* a file,
+`run_blobs` (or, for a file that was clean at run time, `git_snapshots.sha` -> `git ls-tree`) says
+which content it saw, and `test_results.file` says which test owns the node. A run is an edge when it
+measured **the bytes this change starts from** or **the bytes the file now has** - the two ways a run
+can vouch for a diff. Three absences, three words, none of them a zero:
+
+    affected: unknown (<file> - no run executed it)      nothing measured this file
+    affected: stale (<file> - N run(s) covered an older blob)   measured, but not this content
+    affected: from the manifest (N), not from the lake (0 covered)   no edge anywhere: the fast
+                                                                   gate's own list, labelled
+
+**What it cannot see, and this is the whole point of the footer.** A logic bug no whole-tree scan
+looks at; a cross-cutting change whose damage lands in a module the lake never covered; **anything
+under `scripts/` or `harness/`** - `coverage_collect._SOURCE_PREFIXES` is `backend/app/` +
+`frontend/src/`, so those files can never carry an edge and `unknown` is structural there, not a
+testing gap you can close by waiting; the frontend type gate; and a red that was already on your base
+(stage 1 names a red and never attributes it).
+
+**Exit codes** are `0` green, `1` a stage red, `2` a stage that could not measure (the shape budget
+ran out, or the lake and the manifest were both empty). **A dirty tree is reported, not fatal** - a
+lane is dirty in the only state it ever asks this question, so `exit 2 on dirty` would make the fast
+gate refuse exactly when it is needed; what dirt costs is the strength of the claim, and the page says
+so. Check it with `make explain ARGS=quick`, and its own tests are
+`uv run pytest scripts/tests/test_quick.py`.
+
+**Price a run before you start it.** **will this run kill the machine?** `make cost CMD='pytest …' ARGS='--cap <MB>'` answers fits / “would be killed at N MB” / unknown, before you pay it. `make explain` prints this line first for
+the same reason: a killed run is a lost run, and the peak memory of every file is already in the lake.
+
+**A baseline capture is not a failure.** A command you *expect* to red must be run as
+`cmd || echo "BASELINE_RED exit=$?"` so its exit code lands in the log as a datum. A background job that
+reports "failed (exit 2)" for the red you are quoting costs a triage pass and looks like a lane failure.
+
+**A red you meet is yours until you prove it is not.** Attribute it with a base worktree (one command),
+and if it is pre-existing *and* cheap, fix it — a branch that leaves the base red is a branch the next
+person pays for. Say which it was: introduced, pre-existing, or fixed.
+
+**Every search excludes `.venv`, `node_modules`, `.git` and `.cache`.** One lane was killed by a
+watchdog after a repo-wide command ran 45 minutes: a search that takes minutes is a harness defect,
+not diligence. `git grep` first — tracked files only, and the fastest of them.
+
+## Searching without hanging the machine — the invariant, not the tool
+
+**The invariant, whatever your harness is:** never walk the machine's bulk to answer a code question, never depend on a
+search that silently skips ignored paths, and never wait more than a few seconds on a query without telling someone. The
+*how* is yours — a fuzzy search, an agentic search, `rg`, `git grep`, an LSP, or a language model over the tree are all
+legitimate answers to the same problem. Be considerate of the next reader, not loyal to a command.
+
+**Why the rule exists** (measured 14 Dec, so you can recognise the accident): a `grep -ril` across six lane worktrees hung
+a lane for minutes — each worktree carries `harness-local/` (32 GB of evidence), `.venv` (806 MB) and `node_modules`
+(478 MB). Meanwhile `harness-local/` is gitignored, so a *root-level* `rg` returned **nothing in 0.2 s** for a phrase that
+lives in `docs/harness/HEAD.md`: a silent miss, which is worse than a slow hit. The repo now ships a `.ignore` that re-includes
+`briefs/`, `recon/` and the workflow's own `*.md` while excluding `evidence/`, `scratch/`, `runs/`, `*.jsonl`,
+`node_modules`, `.venv`, `.svelte-kit` and binaries; measured after: **0.42 s, law found, evidence untouched.**
+
+**What to do in practice, in order of preference:** (1) a named path — anything you name is searched, ignore rules or not;
+(2) fuzzy/semantic search if your harness has one, because for "where is this idea handled" it beats exact matching and
+costs one call; (3) `rg` with the repo's `.ignore`, adding `--max-filesize 2M -j 8` for exploratory queries; (4) `git grep`
+when you only want tracked content. **If a search runs long, kill it and record it** in your work log §5 — a slow query is
+a fact about the tree, and "the tool I wanted did not exist" is exactly the input the next brief needs.

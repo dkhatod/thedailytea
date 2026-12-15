@@ -58,6 +58,7 @@ from .common import (  # noqa: F401 - Dpi, HexColour, JsonScalar, Px, TypePx re-
 from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec
 from .edition_shape import EditionShape  # noqa: F401 - re-exported for existing callers
+from .editorial import QUOTE_DISPLAY_SHOWN
 from .effect_recipe import EffectRecipe, EffectRecipeSheet
 from .eligibility import EligibilityRules
 from .faces import Faces, Font, check_faces
@@ -102,6 +103,7 @@ from .sections import ColumnItem, Notices, SectionDef, SectionRule
 from .shots import ShotRules
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
+from .table_rules import TableRules
 from .type_spec import TypeSpec
 
 
@@ -148,10 +150,25 @@ class Style(CuratedModel):
     #: The sharpness floors per kind and the size ladder (§5). Optional: a style without the rows
     #: keeps loading, and a consumer that finds no row refuses nothing.
     picture_floors: PictureFloors | None = None
+    #: The table rows (`contracts/table_rules`): how a table block is ruled,
+    #: aligned and, when too wide, stacked. Absent means the law's defaults.
+    table_rules: TableRules = Field(default_factory=TableRules)
     fit: Fit
     #: The style's reading speed and its one cut rule. The ledger costs what these
     #: print; the fit search cannot change either number.
     words_per_minute: int = Field(default=238, ge=1)
+    #: How many of one story's own quote blocks print as display quotes (owner ruling, 14 December
+    #: 2026). The rest print in the reading measure: still the author's words, no rule, no air
+    #: beyond a paragraph's. The number is the contract's (`QUOTE_DISPLAY_SHOWN`) and this row is a
+    #: paper's own answer to it.
+    quotes_displayed: int = Field(
+        default=QUOTE_DISPLAY_SHOWN,
+        ge=0,
+        description=(
+            "How many of one story's own quote blocks print as display quotes; the rest print "
+            "in the reading measure, still in the author's words (owner ruling, 14 Dec 2026)."
+        ),
+    )
     body_cut: CutRule = Field(description="The one style key that prices a cut.")
     #: Ordered opener rows. The first row whose predicates hold opens a main.
     main_openers: tuple[MainOpener, ...] = Field(default_factory=tuple)

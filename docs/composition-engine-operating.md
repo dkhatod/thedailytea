@@ -17,6 +17,7 @@ what to run, what it tells you, and what it cannot tell you.
 | `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page of one night, composed by **this worktree's** engine, shot at the frame's own pixels through the real SvelteKit reader. | The page a reader would see from this code, and which pictures are missing by name. | The whole edition, the reader's chrome, or a night not in the corpus. |
 | `uv run python scripts/edition_reel/reel.py warm` | The **network** tier: fills the picture cache from the nights' real picture addresses. | The cache can serve every printed picture offline. | Nothing about the paper: `warm` does not compose. |
 | `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
+| `uv run python scripts/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style knob), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
 | `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
 | `GET /v1/editions/{id}/plan?frame=a4` (via `/api/editions/{id}/plan/a4`) | The plan API: the stored artifact, unchanged. | What was stored, and that another reader gets 404. | That it draws: the route serves the bytes, the reader draws them. |
 | `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
@@ -38,6 +39,99 @@ A picture that did not draw is **counted, named and printed**, and the run exits
 caller tolerates it: `pictures N/N drawn` is the page's own authority
 (`scripts/page_png.py:341-352`; `scripts/edition_reel/pictures.mjs:88-96`). A CSS mask is not in that
 count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+
+### `engine_ab.py` — the same day, twice
+
+```bash
+make engine-ab                                    # the pin at the step the ladder chose
+make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes, and the step it did not choose
+make engine-ab ARGS="--expect identical"           # an identity claim: red if a compared page moves
+make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"
+make engine-ab ARGS="--render-only"             # rebuild the row from costs.json + changes.json
+```
+
+It composes the day as the tree ships it (**A**), composes it again with one thing changed (**B**),
+shoots every page of both through `page_png`'s own path, and writes `index.html` (pairs, highlighted
+rows, the change named with its numbers), `costs.json`, `changes.json` and `README.md` beside the
+sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder itself chose) and any
+**style knob** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
+the shared style). Both day classes are in play because one corpus day composes into two different
+papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-free 42 pages at +1 — so
+no pair ever compares across them and every label states both axes.
+
+Two independent readings, deliberately: each row's **kind** is read from the plan (`classify`, ordered
+rules: page added, stories changed, order, type, text boxes, picture boxes, printed figures, identical) and the
+reel's `pixel_changed` row is read from the **PNG bytes**, so a page the classifier calls identical is
+checked against what the reader actually drew. The run shoots the same paper twice (the shipped
+cache, then a throwaway one) and calls it a **control**: unless those two are byte-identical, "0 pages
+differ" says only that the shooter is self-consistent. `--expect control` (the default) fails the run
+if it is not, `--expect identical` fails it when any compared page moves, and `--expect none` records
+evidence with no verdict. A picture missing from the warm cache is named with its page and fails the
+run unless `--allow-missing-pictures`: a page is never silently holed.
+
+What it does not decide: whether a moved page is *worse*. It prices a change and shows it; the
+judgement is the reader's (see [`composition-engine-decisions.md`](composition-engine-decisions.md)).
+
+**The row states a saving only with the pages it kept.** The pin at the step the ladder chose is
+64 composes / 26.6 s against the fresh shot's 196 / 62.5 s, and it moved 0 of 30 pages; a wrong pin
+costs the same 65 and moves seven, so *the saving is the walk, not the step*. A ratio without
+`pages differ` beside it is not evidence, and the index prints both in one row.
+
+**A page's space is three numbers, never foot slack alone.** `engine_ab_space.py` reads the
+critic's own geometry and states, per page and per paper: **foot** (the empty page under the last
+flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column, with the
+gap at a column's top and the page's foot both excluded) and **hole** (the largest such gap, with
+the two primitives it stands between). The owner's ruling turned on exactly this distinction, and
+[the table below](#set-11-reconciled) is the row it is made of. `--render-only` rebuilds the
+index and the README from `costs.json` and `changes.json` alone — no composition, no shooting, no
+measurement — and prints each pair's `foot · air · hole` row beside its `pages differ`, so a lane
+quotes that line instead of re-deriving the geometry:
+
+```
+pair    desks honoured · 30 pages at step -0.5 vs a ladder pinned to +1 (a step it did not choose): 7 of 30 pages differ
+space   A 1800 · 10324 · 492   B 1819 · 10287 · 492   (foot · air · hole px)
+```
+
+`--out` defaults to **the checkout the owner reads**, not the directory the script happens to sit
+in: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
+because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
+lands. `AB_OUT=<dir>` moves it.
+
+### Set 11, reconciled
+
+The owner judged set 11, which is `changes.json` **pair index 2** (the index numbers it **3**),
+`desks-ladder → desks-pin+1`: **7 of 30 pages differ**. Pair 0 is the accepted pin,
+`desks-ladder → desks-pin-0.5`, where the two panes must be identical — that identity is the
+point of the pair, not a property of the paper.
+
+| pair | panes | foot · air · hole (A) | foot · air · hole (B) | pages differ |
+|---|---|---|---|---|
+| 0 · the step the ladder chose | identical by construction | 1800 · 10324 · 492 | 1800 · 10324 · 492 | 0 of 30 |
+| **2 · the step it did not choose (set 11)** | **the judged pair** | **1800 · 10324 · 492** | **1819 · 10287 · 492** | **7 of 30** |
+| 2 · page 11 of that pair | the two panes, one page | 12 · 91 · 19 | 1 · 108 · 36 | moved |
+
+The rejected pane leaves **less** foot (1 px against 12) and **more** air and a **bigger hole**
+(108 against 91; 36 against 19, the gap between `3? No, +, ++` and the body under it). That is the
+ruling's own shape — foot slack alone recommends the page the owner refused — at the size it
+actually has.
+
+**Which of the two earlier readings was wrong.** The first report's *foot* pair (12 px against
+1 px) is pair 2's page 11 and reproduces exactly; its air and hole (128 against 187; 15 against 83)
+reproduce in **no** stored plan — 0 of the 1,148 cached plans of this corpus carry (foot 12, air
+128) or (foot 1, air 187), under either the pairwise measure here or the earlier merged-ink one
+(`evidence/slack/air.py`). Those two numbers were therefore never this page's. The landing report
+was wrong differently: it measured the pin pairs, where both panes are the same bytes, and quoted
+their `1800 · 10324 · 492` as the set-11 row — true of pair 0, false of pair 2, whose B pane is
+`1819 · 10287 · 492`. Both readings are one mistake wearing two coats: **a row was quoted without
+saying which pair it came from.** Every row above names its pair and its page, and
+`--render-only` prints the pair line.
+
+Reproduce it from the stored plans alone (`--render-only` needs no compose; the page row is in
+`changes.json` under `pairs[2].rows`, `n: 11`):
+
+```bash
+make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole beside pages differ
+```
 
 ### The reel
 
@@ -120,7 +214,7 @@ The contracts that gate a style are in `backend/app/curated/contracts/` (the `St
 
 `make verify-fast` runs ruff, pyrefly, import-linter, the backend and harness fast tests and
 svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `make verify-docs` runs
-the harness seam check, `scrub` and the harness tests (`Makefile:49-52,67-78,104-107`). CI runs the
+the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
 Playwright `@smoke` subset, so the full local suite is not covered by that job.
 
 On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the

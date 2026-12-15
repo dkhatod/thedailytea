@@ -1,6 +1,9 @@
 """What a composed edition says about its sections (split out of `compose.py`).
 
-Two records, both read off the solve after it ran:
+Three answers, all about sections rather than about the run:
+
+- `probe_pages` — the draft a preview is asked to draw, with the asked-about
+  section given one page when it has no length of its own.
 
 - `section_fill` — per section: the pages it may spend, the pages it spent, what
   it placed and what its sources held (docs/paper-flow-design.md §5). The
@@ -18,7 +21,7 @@ existing compose tests are the oracle that says so.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from app.composition.layout import LayoutPlan, pages_of
 from app.composition.paywall import HeldBack
@@ -119,3 +122,43 @@ def quiet_notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping
             }
         )
     return tuple(out)
+
+
+PROBE_PAGES = 1
+"""The pages a preview draws for a section that has no length.
+
+One page is the smallest unit that still shows a shape: a rule, a headline and
+the columns under it. Four would show more, but four pages of invented type is a
+paper nobody asked to read, so the preview states the number it used and invites
+a length instead of guessing big.
+"""
+
+
+def probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mapping[str, object]:
+    """The draft, with the asked-about section given a page if it has no length.
+
+    Only the subject is probed: a section the reader cannot see the question for
+    keeps the length it authored, because a proof must not quietly re-shape the
+    paper around it.
+    """
+    if subject is None:
+        return layout
+    sections = layout.get("sections")
+    if not isinstance(sections, Sequence):
+        return layout
+    schema = layout.get("schema", 1)
+    schema = schema if isinstance(schema, int) else 1
+    probed: list[object] = []
+    changed = False
+    for section in sections:
+        if (
+            isinstance(section, Mapping)
+            and section.get("key") == subject
+            and pages_of(section, schema) is None
+        ):
+            section = {**section, "pages": PROBE_PAGES}
+            changed = True
+        probed.append(section)
+    if not changed:
+        return layout
+    return {**layout, "sections": probed}

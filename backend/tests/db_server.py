@@ -20,11 +20,12 @@ import sys
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
 from pydantic import PostgresDsn
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import OperationalError
 
@@ -67,7 +68,13 @@ def db_url() -> str:
     url = configured_test_url()
     if not url:
         pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
-    return str(PostgresDsn(url))
+    resolved = str(PostgresDsn(url))
+    # The pre-existing-database path: whoever asks for this URL is about to run
+    # database tests against it, so it must prove it is at head first. Cached
+    # per database (see `require_database_at_head`), so this is one SELECT per
+    # session, and unit tests that never call `db_url` never pay it.
+    require_database_at_head(make_url(to_sync_url(resolved)))
+    return resolved
 
 
 def sync_test_url() -> URL:
@@ -163,6 +170,197 @@ def schema_version(url: URL) -> str:
         engine.dispose()
 
 
+# --- The head-revision guard ---------------------------------------------------
+#
+# A test database that silently drifts from this checkout's Alembic head
+# (observed locally: revision 048 against a code head of 041) makes database
+# tests exercise a schema nobody migrated to, and the failures that follow
+# point at the wrong thing. The guard below costs one `SELECT` per database
+# per process plus an in-process ScriptDirectory walk (cached); the happy
+# path never spawns Alembic.
+
+
+class TestDatabaseDriftError(RuntimeError):
+    """The test database is not at this checkout's Alembic head.
+
+    The message names the database (never its password), the revision it is
+    actually at, the expected head, and the exact remedy for that case.
+    """
+
+
+# The `Test` prefix makes pytest try to collect it as a test class.
+TestDatabaseDriftError.__test__ = False  # type: ignore[attr-defined]
+
+#: The remedy shared by the behind/never-migrated cases. It points Alembic at
+#: the same disposable database the tests use, via the env var, from the repo
+#: root (where `alembic.ini` and `.env` live).
+_UPGRADE_HEAD_COMMAND = (
+    'DATABASE_URL="$TEST_DATABASE_URL" DATABASE_DIRECT_URL="$TEST_DATABASE_URL" '
+    "uv run alembic upgrade head"
+)
+
+
+@lru_cache(maxsize=1)
+def _script_directory():
+    """The Alembic script directory, resolved from the repo layout not the cwd."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config()
+    config.set_main_option("script_location", str(REPO_ROOT / "backend" / "migrations"))
+    return ScriptDirectory.from_config(config)
+
+
+def code_heads() -> tuple[str, ...]:
+    """Every Alembic head in this checkout (exactly one, when healthy)."""
+    return tuple(_script_directory().get_heads())
+
+
+def known_revisions() -> frozenset[str]:
+    """Every revision id this checkout's migrations know about."""
+    return frozenset(revision.revision for revision in _script_directory().walk_revisions())
+
+
+def code_head() -> str:
+    """The single Alembic head of this checkout."""
+    heads = code_heads()
+    if len(heads) != 1:
+        raise TestDatabaseDriftError(
+            f"this checkout has {len(heads)} Alembic heads ({', '.join(heads) or 'none'});"
+            " merge them into one head before running database tests"
+        )
+    return heads[0]
+
+
+def _drift_label(url: URL) -> str:
+    """Which database, without credentials: password never reaches a message."""
+    where = url.host or "?"
+    if url.port:
+        where = f"{where}:{url.port}"
+    return f'"{url.database}" on {where}'
+
+
+def describe_drift(
+    url: URL,
+    actual: str | None,
+    *,
+    heads: tuple[str, ...] | None = None,
+    known_revisions: frozenset[str] | None = None,
+) -> str | None:
+    """Why `actual` is not usable, or None when it is this checkout's head.
+
+    Pure given `heads`/`known_revisions`, so every drift shape (behind,
+    ahead of this checkout, never migrated, broken code heads) is testable
+    without a database.
+    """
+    heads = code_heads() if heads is None else heads
+    # (the parameter shadows `known_revisions()` here, hence the direct walk)
+    known = (
+        known_revisions
+        if known_revisions is not None
+        else frozenset(revision.revision for revision in _script_directory().walk_revisions())
+    )
+    label = _drift_label(url)
+    if len(heads) != 1:
+        return (
+            f"test database guard: this checkout has multiple Alembic heads "
+            f"({', '.join(heads)}); merge them into one head before running database tests"
+        )
+    head = heads[0]
+    if actual == head:
+        return None
+    if actual is None:
+        return (
+            f"test database {label} has no Alembic revision (empty or never migrated), "
+            f"not this checkout's head {head}; database tests would run against the "
+            f"wrong schema, so the session stops here. Fix it from the repo root: "
+            f"{_UPGRADE_HEAD_COMMAND} (or point TEST_DATABASE_URL at a fresh database "
+            f"and run the same command)."
+        )
+    if actual in known:
+        return (
+            f"test database {label} is at Alembic revision {actual}, behind this "
+            f"checkout's head {head}; database tests would run against the wrong "
+            f"schema, so the session stops here. Fix it from the repo root: "
+            f"{_UPGRADE_HEAD_COMMAND}."
+        )
+    return (
+        f"test database {label} is at Alembic revision {actual}, which is ahead of "
+        f"this checkout (its head is {head}) and unknown to these migrations; it was "
+        f"migrated by other code, and `alembic upgrade head` cannot fix that. Check "
+        f"out the code that migrated it, or recreate the disposable database fresh "
+        f"and migrate it from the repo root: {_UPGRADE_HEAD_COMMAND}."
+    )
+
+
+def check_revision_at_head(
+    url: URL,
+    actual: str | None,
+    *,
+    heads: tuple[str, ...] | None = None,
+    known_revisions: frozenset[str] | None = None,
+) -> str:
+    """Return the head when `actual` is at it; raise `TestDatabaseDriftError` otherwise."""
+    message = describe_drift(url, actual, heads=heads, known_revisions=known_revisions)
+    if message is not None:
+        raise TestDatabaseDriftError(f"test database drift: {message}")
+    resolved = code_heads() if heads is None else heads
+    return resolved[0]
+
+
+def database_revision(url: URL) -> str | None:
+    """The revision recorded at `url`, or None when never migrated.
+
+    A missing or empty `alembic_version` is drift, not an exception type the
+    caller should have to know about. More than one row is likewise drift:
+    the joined value matches no head and is reported as-is.
+    """
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            if not inspect(connection).has_table("alembic_version"):
+                return None
+            rows = (
+                connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+            )
+    finally:
+        engine.dispose()
+    if len(rows) == 1:
+        return rows[0]
+    return ", ".join(rows) if rows else None
+
+
+#: One head verdict per database per process. Successes are cached (the happy
+#: path pays one SELECT per session, not one per test); failures are not, so a
+#: database migrated mid-session — or fixed in another shell — is re-proved on
+#: the next attempt instead of failing it forever.
+_head_verdicts: dict[str, str] = {}
+
+
+def require_database_at_head(url: URL) -> str:
+    """Prove the database at `url` is at this checkout's Alembic head.
+
+    Returns the head. Raises `TestDatabaseDriftError` — with the remedy — when
+    the database is behind, ahead, never migrated, or unreachable. A success
+    is cached per database for the process; a failure is re-proved next time.
+    """
+    key = url.render_as_string(hide_password=True)
+    cached = _head_verdicts.get(key)
+    if cached is not None:
+        return cached
+    try:
+        head = check_revision_at_head(url, database_revision(url))
+    except OperationalError as error:
+        reason = str(error.orig).splitlines()[0] if error.orig else str(error)
+        raise TestDatabaseDriftError(
+            f"test database drift: cannot verify {_drift_label(url)} is at "
+            f"head {code_head()} ({reason}); is local Postgres running and "
+            "TEST_DATABASE_URL pointing at it?"
+        ) from error
+    _head_verdicts[key] = head
+    return head
+
+
 def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
     """Run `alembic <arguments>` against `url`, as the container start does.
 
@@ -240,7 +438,24 @@ class MigrationTemplates:
                     f"\n{migrated.stderr}",
                     returncode=pytest.ExitCode.USAGE_ERROR,
                 )
-            self.versions[revision] = schema_version(self.server.set(database=name))
+            migrated_url = self.server.set(database=name)
+            actual = schema_version(migrated_url)
+            expected = code_head() if revision == "head" else revision
+            if actual != expected:
+                # A template at the wrong revision would clone that wrongness
+                # into every test database built from it.
+                drop_database(self.server, name)
+                del self.names[revision]
+                detail = (
+                    describe_drift(migrated_url, actual)
+                    if revision == "head"
+                    else f"expected {expected}, got {actual}"
+                )
+                pytest.exit(
+                    f"could not prepare migration template {name} at {revision}: {detail}",
+                    returncode=pytest.ExitCode.USAGE_ERROR,
+                )
+            self.versions[revision] = actual
         return name
 
     def close(self) -> None:
@@ -350,4 +565,15 @@ def provision_worker_database(worker: str, warn: Callable[[str], None]) -> tuple
             f"could not migrate {worker}'s test database {name}:\n{migrated.stderr}",
             returncode=pytest.ExitCode.USAGE_ERROR,
         )
+    # The fresh-database path is not trusted on the subprocess's say-so: prove
+    # the revision that actually landed before any test connects to it.
+    worker_url_obj = server.set(database=name)
+    drift = describe_drift(worker_url_obj, schema_version(worker_url_obj))
+    if drift is not None:
+        drop_database(server, name)
+        pytest.exit(
+            f"could not migrate {worker}'s test database {name} to head: {drift}",
+            returncode=pytest.ExitCode.USAGE_ERROR,
+        )
+    _head_verdicts[worker_url_obj.render_as_string(hide_password=True)] = code_head()
     return server, name

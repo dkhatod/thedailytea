@@ -64,7 +64,7 @@ def _select_desks(
     desk_meta: Mapping[str, tuple[str, str]],
     reading_desks: tuple[str, ...],
     bids: Sequence[BidTerm],
-    lead_override: str | None = None,
+    lead_override: Placement | None = None,
     eligibility: EligibilityRules | None = None,
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
@@ -88,27 +88,27 @@ def _select_desks(
     choices = eligible_leads(all_features, eligibility)
     lead_id = choices[0].item_id
     if lead_override is not None:
-        # A judge's lead must be a feature this desk selection can print. The cap in
-        # `eligible_leads` ranks the default opening; it is not a ceiling on a choice
-        # the editor already emitted for the judge.
-        lead_id = lead_override
+        # A judge's lead is a placement this day emitted, so the paper seats that placement: a
+        # desk's selection ranks a story against its desk, and it may have given room to a story
+        # the whole day's selection ranks below its feature cap. Re-deriving such a story from a
+        # one-item pool measures every reason against a pool that states none — no source
+        # cadence, no freshness, no stated length — so the alternate could refuse the very
+        # placement it was built for and lose the edition (press-speed, 10 December 2026: a
+        # reader's 157-source paper did exactly that after 26 minutes, three times).
+        lead_id = lead_override.item.item_id
         if not any(p.item.item_id == lead_id for p in all_features):
             item = next((one for one in edition.pool if one.item_id == lead_id), None)
-            forced = (
-                select(
-                    replace(edition, pool=[item]),
-                    coverage=coverage,
-                    cut_rule=cut_rule,
-                    eligibility=eligibility,
-                    bids=bids,
-                    words_per_minute=words_per_minute,
-                )
-                if item is not None
-                else []
+            if item is None:
+                raise EditError(f"lead override {lead_id!r} is not in this edition's pool")
+            forced = select(
+                replace(edition, pool=[item]),
+                coverage=coverage,
+                cut_rule=cut_rule,
+                eligibility=eligibility,
+                bids=bids,
+                words_per_minute=words_per_minute,
             )
-            if not forced:
-                raise EditError(f"lead override {lead_override!r} is not eligible in this edition")
-            all_features = [forced[0], *all_features]
+            all_features = [forced[0] if forced else lead_override, *all_features]
     lead = next(p for p in all_features if p.item.item_id == lead_id)
     lead_desk = membership[lead_id]
     weights = {desk: room_weights(edition.desk_rooms.get(desk, "usual")) for desk in reading_desks}
@@ -280,7 +280,7 @@ def make_desk_plan(
     cut_rule: CutRule,
     style: Style,
     words_per_minute: int = 238,
-    lead_override: str | None = None,
+    lead_override: Placement | None = None,
     eligibility: EligibilityRules | None = None,
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""

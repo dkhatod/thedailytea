@@ -26,8 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -36,21 +36,10 @@ DEFAULTS = {"pace": "paper", "pages": 2, "text_size_px": 17.0, "turn": "slide", 
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    # Local, not `api`: sweeps the `t…` readers `_reader` commits.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     await session.execute(
         text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
     )

@@ -97,20 +97,29 @@ def test_an_always_feature_source_is_picked_before_a_fresher_item() -> None:
 def test_an_always_feature_item_never_goes_past_the_sitting() -> None:
     """Negative control: the instruction is a preference, not a bigger sitting.
 
-    The reader asked for full articles, so a sixty-minute item would spend the whole
-    five-minute sitting: it is a row, however much they want it featured.
+    Since ADR-0088 amendment 13 (one honest cut) a long article prints as an edited
+    cut, priced at what it shows (`editor/modes.read_cost`, owner ruling 30 November),
+    never at its whole stated length. So the sixty-minute always-feature item is the
+    first candidate and does feature — cut at a break to the featured window, a few
+    minutes — and the five-minute sitting still holds what it prints. It never spends
+    the sitting whole, however much the reader wants it featured. The fixture states
+    the words its minutes claim (60 min at the house reading speed), so the stated
+    length and the printed body agree as they do in real facts.
     """
     plan = edit(
         edition(
-            facts("long", minutes=60, source="src2"),
+            facts("long", minutes=60, words=60 * 238, source="src2"),
             facts("plain", minutes=4, source="src4", creator="Di"),
             preset=Preset(time="short", lean="read", articles="full", medium="screen"),
             source_treatment={"src2": "always_feature"},
         )
     )
-    assert featured(plan) == ["plain"]
-    paired = [item_id for pairing in plan.pairings for item_id in pairing.item_ids]
-    assert "long" in rows(plan) + paired
+    assert featured(plan)[0] == "long"
+    assert "treatment.always_feature" in codes(plan, "long")
+    long_feature = next(feature for feature in plan.features if feature.item_id == "long")
+    assert long_feature.cut is not None and long_feature.cut.kind == "at_break"
+    # The priced print fits the five-minute (`short`) sitting, with room to spare.
+    assert long_feature.cut.body_words <= 5 * 238
 
 
 def test_a_source_with_no_treatment_keeps_the_ordinary_order() -> None:
@@ -188,13 +197,15 @@ async def test_compose_passes_the_paper_treatment_to_the_editor(
         {"p": profile},
     )
     source_id = result.scalar_one()
-    real_edit = curated_compose.edit
+    # As in test_curated_desk_source_db: the service hands the Edition to
+    # `make_plan_set` via `editorial_set` (ADR-0088 amendment 16), the current seam.
+    real_edit = curated_compose.make_plan_set
     received = []
 
     def observe(edition, **kwargs):
         received.append(dict(edition.source_treatment))
         return real_edit(edition, **kwargs)
 
-    monkeypatch.setattr(curated_compose, "edit", observe)
+    monkeypatch.setattr(curated_compose, "make_plan_set", observe)
     await compose(session, profile)
     assert received == [{str(source_id): "list_only"}]

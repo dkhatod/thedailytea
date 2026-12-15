@@ -91,41 +91,6 @@ def scored(
     return replace(candidate, score=record.model_copy(update={"binding": candidate.identity()}))
 
 
-def choose(
-    *,
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    steps: Sequence[float],
-    compose_at: ComposeAt,
-    cost: Callable[[PagePlan, float, Style, Frame], float],
-    judge: Judge | None = None,
-    variants: tuple[Variant, ...] = (),
-    sequence_reason: SequenceReason | None = None,
-) -> PagePlan:
-    """Compose the candidates that fit and keep the one the judge prefers.
-
-    The first three axes keep their strict rank order. A new axis wins only under D3: no
-    first-tier key worsens, its own key strictly improves and the edition's cost stays within
-    +10%. `layout.judge_comparison` names the runner-up and the deciding key.
-    """
-    return walked(
-        style=style,
-        plan=plan,
-        facts=facts,
-        cuts=cuts,
-        frame=frame,
-        steps=steps,
-        compose_at=compose_at,
-        cost=cost,
-        judge=judge,
-        variants=variants,
-        sequence_reason=sequence_reason,
-    ).paper
-
-
 def walked(
     *,
     style: Style,
@@ -140,7 +105,7 @@ def walked(
     variants: tuple[Variant, ...] = (),
     sequence_reason: SequenceReason | None = None,
 ) -> Composed:
-    """`choose`, keeping the choice it made and the reasons it printed.
+    """Compose, keeping the choice it made and the reasons it printed.
 
     The ledger settles by composing the *same* paper again with the figures it printed, so the
     caller needs the candidate and its step, not only the pages: a second search would decide

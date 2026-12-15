@@ -7,6 +7,7 @@ a broken source.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -374,6 +375,12 @@ async def test_an_ingest_run_records_the_size_and_decodes_nothing() -> None:
         async def latest_hashes(self, item_ids):
             return {}
 
+        async def lock_items(self, item_ids):
+            return None
+
+        async def head_revisions(self, item_ids):
+            return {}
+
         async def insert_versions(self, rows):
             self.written.extend(rows)
 
@@ -631,3 +638,28 @@ async def test_a_decode_pass_states_a_subject_and_a_cut_out_answer(tmp_path, mon
     assert facts["capacity"]["subject"] is not None, "the run spent no subject pass"
     stated = facts.get("cutout") or facts.get("cutout_absent")
     assert stated is not None, "a picture states a cut-out or why it has none, never neither"
+
+
+async def test_stored_size_skips_header_and_form_probes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Slice F9: a headline-only change whose picture the store already
+    measured re-probes nothing — no header read, no larger-form probes."""
+    from app.services.picture_facts_store import PictureFactsStore
+    from app.services.picture_sizes import _sized
+
+    monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path))
+    url = "https://img.test/photo?w=320"
+    PictureFactsStore.at().write(url, {"capacity": {"px_w": 640, "px_h": 480}})
+
+    asked: list[str] = []
+
+    async def fetch(u: str) -> bytes | None:
+        asked.append(u)
+        return None
+
+    picture, filled = await _sized({"url": url}, fetch, allowed=1)
+    assert (picture["width"], picture["height"]) == (640, 480)
+    assert picture["px_source"] == "decoded"
+    assert filled is True
+    assert asked == []

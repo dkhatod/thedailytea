@@ -41,7 +41,7 @@ async def _source(
     session: AsyncSession, user_id: uuid.UUID, *, url: str, tags: list[str], plugin_id: str = "rss"
 ) -> uuid.UUID:
     config = {"url": url, "full_text": False}
-    source_id, _ = await SourceRepository(session, user_id=user_id).create_or_unarchive(
+    source_id, *_ = await SourceRepository(session, user_id=user_id).create_or_unarchive(
         plugin_id=plugin_id,
         name=url,
         config=config,

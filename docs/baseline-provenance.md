@@ -1,15 +1,12 @@
 # Baseline provenance: which experiment am I running?
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: "The two artifacts" and "The third
-> artifact, and why it keeps being mistaken for the first". See
-> `docs/curated-edition-design.md` §13.
-
 > **Status:** method note, January 2027. Written because "run the frozen snapshot through
 > the app and the reader" describes two materially different experiments, and the
 > difference decides what any comparison can claim.
 
 ## The two artifacts
+
+**Historical (retired as direction on 13 November 2026, `docs/curated-edition-design.md` §13).** A and B below are the artifacts of the previous composition direction; the record every comparison must carry (§"The record every comparison must carry") is still the contract.
 
 | | **A · Published-edition render** | **B · Full input replay** |
 |---|---|---|
@@ -38,7 +35,7 @@ If any of these is missing, the run is a **partial replay** and must be named as
 
 ## What `export_edition.py` actually gives
 
-`scripts/composition_workbench/export_edition.py` exports items from **`edition_items`** —
+The since-deleted `scripts/composition_workbench/export_edition.py` exported items from **`edition_items`** —
 that is, items **already selected** for a published edition, with the blocks that printed.
 It is excellent material for layout and page experiments (A′: *selected material, new
 layout*). It is **not** a candidate pool and does not reconstruct the selection context, so
@@ -46,8 +43,10 @@ it cannot support claim B.
 
 ## The third artifact, and why it keeps being mistaken for the first
 
-**A′ · Workbench plan render.** The Spread composer in
-`scripts/composition_workbench/plan_render.py` draws a complete, measurable, accountable
+**Historical** (same date and reason): A′ is the workbench render; the distinction it records is still worth knowing.
+
+**A′ · Workbench plan render.** The Spread composer in the since-deleted
+`scripts/composition_workbench/plan_render.py` drew a complete, measurable, accountable
 paper from selected material. Its own title is "Spread composition". It runs the real
 layout solve only in the production-solver mode, and never runs production selection or
 ranking. It is drawn by the workbench, not the reader.

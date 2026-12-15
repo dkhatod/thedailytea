@@ -115,11 +115,9 @@ def test_session_expiry_is_idle_plus_absolute() -> None:
     now = sessions.now_utc()
     created = now - sessions.IDLE_TTL - dt.timedelta(seconds=1)
     expires_at = created + sessions.IDLE_TTL
-    last_seen = created + dt.timedelta(seconds=1)
     assert (
         sessions.is_expired(
             expires_at=expires_at,
-            last_seen_at=last_seen,
             created_at=created,
             now=now,
         )
@@ -133,7 +131,6 @@ def test_session_within_idle_window_is_live() -> None:
     assert (
         sessions.is_expired(
             expires_at=now + dt.timedelta(hours=1),
-            last_seen_at=now,
             created_at=created,
             now=now,
         )
@@ -148,7 +145,6 @@ def test_session_is_expired_past_the_absolute_maximum() -> None:
     assert (
         sessions.is_expired(
             expires_at=now + dt.timedelta(days=365),
-            last_seen_at=now,
             created_at=created,
             now=now,
         )

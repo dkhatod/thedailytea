@@ -50,7 +50,6 @@ def now_utc() -> dt.datetime:
 def is_expired(
     *,
     expires_at: dt.datetime,
-    last_seen_at: dt.datetime,
     created_at: dt.datetime,
     now: dt.datetime,
 ) -> bool:

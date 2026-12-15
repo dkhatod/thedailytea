@@ -377,7 +377,22 @@ class LibraryRepository(BaseRepository):
         return rowcount(await self._session.execute(text(_UPDATE_LINKS), params))
 
     async def remove_links(self, *, profile_id: uuid.UUID, source_ids: list[uuid.UUID]) -> int:
-        """Remove these sources from one paper; the sources stay in the account."""
+        """Remove these sources from one paper; the sources stay in the account.
+
+        Closes the open follow episodes in the same transaction (slice B2):
+        after commit, the paper's following history still answers who it
+        followed when, even though the links themselves are gone.
+        """
+        await self.lock_profile(profile_id)
+        if source_ids:
+            await self._session.execute(
+                text(
+                    "UPDATE follow_episodes SET closed_at = now()"
+                    " WHERE user_id = :user_id AND profile_id = :profile_id"
+                    " AND source_id = ANY(CAST(:ids AS uuid[])) AND closed_at IS NULL"
+                ),
+                {"user_id": self.user_id, "profile_id": profile_id, "ids": source_ids},
+            )
         return rowcount(
             await self._session.execute(
                 text(_DELETE_LINKS),

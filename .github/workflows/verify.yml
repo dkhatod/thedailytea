@@ -5,7 +5,9 @@
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check and Vitest.
+#   frontend     svelte-check, then Vitest through `observe run` so the run
+#                lands in the visibility lake (deferred verdict: tests failing
+#                or observation untrustworthy both fail the job).
 #   e2e          the `@smoke` Playwright subset: one flow per surface, for a
 #                fail-fast signal. The rest of the CI-eligible browser suite
 #                runs nightly (nightly.yml); the whole 358 run in
@@ -18,15 +20,19 @@ name: verify
 on:
   pull_request:
   push:
-    branches: [main]
+    # A lane and a land branch get the real gate. Before this, the only CI signal on a
+    # lane push was a zero-job `nightly` run that GitHub could not plan — a red that no
+    # change could cause, which is the same defect as a green that no test measured.
+    branches: [main, "lane/**", "land/**"]
 
 # Re-runs supersede older ones on the same branch/PR.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Least privilege: no job needs write access. The only token in play is the
-# auto-generated read-only GITHUB_TOKEN; no repository secrets are used.
+# Least privilege: the only write access is the backend job's scoped
+# `pull-requests: write` for its visibility comment step. Everywhere else
+# the token stays read-only; no repository secrets are used.
 permissions:
   contents: read
 
@@ -55,6 +61,11 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Scoped to this job only: the visibility PR-comment step updates one
+    # marked comment. All other jobs keep the top-level read-only token.
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:17
@@ -138,6 +149,7 @@ jobs:
       # also installs the frontend tree and runs svelte-check, which this job has
       # no Node for and the frontend job already does. One gate, one owner.
       - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
+        id: backend-fast
         run: |
           uv run ruff check .
           # The two excludes are the Makefile's: harness-local/ is gitignored scratch
@@ -147,7 +159,35 @@ jobs:
           # so the list must stay identical to verify-fast or CI drifts from it.
           uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
           uv run lint-imports
-          uv run pytest backend/tests harness/tests -x -q -m "not slow"
+          # Observed gate run: the observer preserves a failing child's rc,
+          # and returns rc=2 when tests passed but observation is
+          # untrustworthy. Capture the rc and defer the verdict to the final
+          # gate step so ingestion and artifact upload still happen.
+          ci_fast_rc=0
+          uv run python harness/bin/observe run ci-backend -- uv run pytest backend/tests harness/tests -x -q -m "not slow" || ci_fast_rc=$?
+          echo "CI_BACKEND_FAST_RC=$ci_fast_rc" >> "$GITHUB_ENV"
+          if [ "$ci_fast_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # Fault drills (D1/D2/D4): prove the stated fallbacks -- absent
+      # corpus, absent models, drifted test DB -- that the regular suite
+      # cannot distinguish on a corpus-present dev machine, where the
+      # absence/drift paths never execute. D3's ceiling trio is redundant
+      # in the PR suite, and D3/D5 remain nightly/full (`make drills`).
+      # D4 fits this job with no extra provisioning: it derives its
+      # server from the workflow-level TEST_DATABASE_URL above
+      # (localhost, inside its is-local guard) and creates/drops a
+      # scratch database as the service superuser, the same shape the
+      # nightly drills job runs against. Direct-fail, unlike the
+      # observed steps: this step writes no CI_BACKEND_*_RC and carries
+      # no continue-on-error, so a drill failure fails the job here
+      # (the always() ingest/upload/gate steps still run; the seam gate
+      # and slow suite are skipped instead of spending their minutes on
+      # an env-class regression). Placed after the fast step, whose rc
+      # is already captured, and before the seam gate for that reason.
+      - name: Fault drills (absent corpus/models, drifted DB)
+        timeout-minutes: 10
+        run: uv run python scripts/run_drills.py --only D1,D2,D4
       # The seam gate the job description promises: a diff that touches a
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
@@ -160,7 +200,126 @@ jobs:
           SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       - name: Run slow tests (fast tests already ran inside verify-fast)
-        run: uv run pytest backend/tests harness/tests -q -m slow
+        id: backend-slow
+        run: |
+          ci_slow_rc=0
+          uv run python harness/bin/observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow || ci_slow_rc=$?
+          echo "CI_BACKEND_SLOW_RC=$ci_slow_rc" >> "$GITHUB_ENV"
+          if [ "$ci_slow_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # Ingest and comment must never mask the test verdict, hence
+      # continue-on-error; they run even when tests failed so the evidence
+      # (and, on PRs, the diff comment) explains the failure. The observe
+      # wrapper auto-ingests each run, so this explicit ingest is normally
+      # a no-op -- kept anyway to guarantee spans sync + prune even if a
+      # future runner bypasses the wrapper.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe ingest
+      # Record what the selector would have run for this PR as
+      # shadow-only measurement (selection_runs in the lake), beside
+      # the full suite above. Never gates, never skips a test:
+      # continue-on-error and no $GITHUB_ENV writes, like the
+      # error-budget warn step below, so
+      # the final gate reads only CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC.
+      # The uploaded lake's selection_runs are the dataset for the
+      # enforcement decision (~2 weeks of escapes vs thresholds: warn at
+      # >=1 per 30 PRs or >2%, hold at >5%). Runs after the explicit
+      # ingest so the lake it reads is fresh, and before the artifact
+      # upload so the recorded selection is packaged with it. PR-only:
+      # a push event has no base SHA to diff against. The checkout above
+      # already fetches full history (fetch-depth: 0) for the seam gate,
+      # so the base..head diff needs no second fetch.
+      - name: Record selector shadow selection
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: uv run python harness/bin/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
+      # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
+      # but budgets are shadow data until they earn gating trust, so this
+      # step must never fail the job. continue-on-error keeps its rc out of
+      # the verdict, and it writes nothing to $GITHUB_ENV -- the final gate
+      # below reads only the recorded test/observer rcs
+      # (CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC), so a BREACH here is a loud
+      # log line, not a red job. Runs after the explicit ingest above so the
+      # lake it reports on is fresh. Deliberately not in the PR comment:
+      # digest/agent-loop already surface budgets contextually.
+      - name: Error budget (warn-only)
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
+      - name: Post visibility PR comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run python harness/bin/observe pr-comment --post
+      # Federation step 3: the per-run set is digest-complete -- raw_digest
+      # binds events + manifest + native/pytest.xml + logs/*.log, and the
+      # observer scrubs the native/log files at finalize before publish,
+      # so a downloaded run dir re-ingests to the published verdict (the
+      # lake file below remains the primary federation unit; run dirs are
+      # the fallback when no lake file is present).
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # Verdict: fail iff tests failed OR observation was untrustworthy
+      # (observer rc=2) -- a blind gate is worse than a red one, so an
+      # untrustworthy observation fails the job even if tests passed.
+      # A step that already failed (ruff/pyrefly/lint/seam) keeps the job
+      # red regardless of this step's exit code.
+      - name: Test gate verdict (observed rc)
+        if: always()
+        env:
+          # The measurement step's own outcome, so a skipped step can be told apart from a
+          # gate that had nothing to read. Run 49331920870: the docs-drift step failed, so the
+          # verify-fast step never ran and this gate blamed itself for the silence.
+          FAST_STEP_OUTCOME: ${{ steps.backend-fast.outcome }}
+          SLOW_STEP_OUTCOME: ${{ steps.backend-slow.outcome }}
+        run: |
+          # A MISSING rc is not a pass. `:-0` made a skipped, renamed or partially re-run
+          # step — the case where nothing measured anything — indistinguishable from green
+          # (red team, 13 Dec). Require both to be present and numeric; otherwise the gate
+          # cannot vouch for the run and fails.
+          gate_rc=0
+          for var in CI_BACKEND_FAST_RC CI_BACKEND_SLOW_RC; do
+            rc=$(printenv "$var" || true)
+            case "$rc" in
+              ''|*[!0-9]*)
+                if [ "$var" = "CI_BACKEND_FAST_RC" ]; then
+                  outcome="$FAST_STEP_OUTCOME"
+                  step="verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)"
+                else
+                  outcome="$SLOW_STEP_OUTCOME"
+                  step="Run slow tests (fast tests already ran inside verify-fast)"
+                fi
+                if [ "$outcome" = "skipped" ]; then
+                  echo "::error title=visibility gate did not run::$var is unset because the '$step' step was skipped (a prior step failed and named the failure above); this gate did not fail, that step did."
+                  gate_rc=2; break
+                fi
+                echo "::error title=visibility gate did not run::$var is unset or non-numeric ('${rc}'), so this job cannot vouch for the backend tests. A missing measurement is not a pass."
+                gate_rc=2; break;;
+            esac
+            if [ "$rc" != "0" ]; then gate_rc="$rc"; break; fi
+          done
+          if [ "$gate_rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          fi
+          exit "$gate_rc"
 
   frontend:
     runs-on: ubuntu-latest
@@ -185,8 +344,83 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: svelte-check
         run: npm run check
-      - name: Vitest
-        run: npm run test:unit -- --run
+      # The observer is Python, so this job now carries the Python toolchain
+      # too (the backend job's setup, same pins and cache). `npx vitest --run`
+      # is exactly what `npm run test:unit -- --run` resolves; the adapter
+      # needs a literal `vitest` token, which the npm spelling hides.
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install (Python toolchain for the observer)
+        run: uv sync --locked
+      # Observed gate run, deferred verdict exactly as in the backend job: the
+      # observer preserves a failing child's rc and returns rc=2 only when
+      # tests passed but observation was untrustworthy, so capture the rc and
+      # let the final gate step decide -- ingestion and the artifact upload
+      # still happen on red. A green Vitest run the observer could not vouch
+      # for is therefore never mistakable for a green gate.
+      - name: Vitest (observed)
+        run: |
+          ci_frontend_rc=0
+          uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
+          echo "CI_FRONTEND_RC=$ci_frontend_rc" >> "$GITHUB_ENV"
+          if [ "$ci_frontend_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The observe wrapper auto-ingests its run; this explicit ingest is the
+      # same belt as the backend job (spans sync + prune even if a future
+      # runner bypasses the wrapper). Never masks the verdict.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run --locked python ../harness/bin/observe ingest
+      # The run dir is digest-complete (manifest binds events + native reports
+      # + logs), but only the scrubbed-safe half is uploaded:
+      # `scrub_run_evidence` runs for pytest today, so a vitest run's
+      # `native/vitest.json`, `native/vitest.junit.xml` and `logs/*.log` still
+      # carry raw failure text (paths, tokens, item body). The lake is the
+      # primary federation unit and holds the scrubbed samples; the titles in
+      # `vitest-list.json`/`vitest-observer.json` are node identifiers, like
+      # the backend's pytest.xml. Paths are workspace-relative: `uses:` steps
+      # ignore defaults.run, and narrowing to this lane's files keeps a
+      # backend report out of frontend evidence.
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-fe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/vitest-list.json
+            .cache/tdt-visibility/runs/*/native/vitest-observer.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # Verdict: fail iff tests failed OR observation was untrustworthy
+      # (observer rc=2) -- the backend job's rule, because a blind gate is
+      # worse than a red one. A step that already failed (install /
+      # svelte-check) keeps the job red regardless of this step's exit code.
+      - name: Test gate verdict (observed rc)
+        if: always()
+        run: |
+          # Missing is not green: an unset rc means the observed step never reported a
+          # verdict (skipped, renamed, partial re-run) and nothing measured the suite.
+          gate_rc=$(printenv CI_FRONTEND_RC || true)
+          case "$gate_rc" in
+            ''|*[!0-9]*)
+              echo "::error title=visibility gate did not run::CI_FRONTEND_RC is unset or non-numeric ('${gate_rc}'), so this job cannot vouch for the frontend tests. A missing measurement is not a pass."
+              gate_rc=2;;
+          esac
+          if [ "$gate_rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          fi
+          exit "$gate_rc"
 
   # The browser layer's post-push signal: ten `@smoke` flows, one per surface
   # (docs/testing-and-deployment.md §1) — entry, login, onboarding, the front
@@ -286,3 +520,26 @@ jobs:
       - name: Stack logs (on failure)
         if: failure()
         run: docker compose --profile app logs || true
+
+  # Env-stripped lane: the matte/picture subset under `env -i` (only PATH and
+  # HOME survive; see `make test-env-stripped`). Proves env-reading code
+  # (MATTE_MODEL_DIR, MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) behaves
+  # identically with no inherited environment, and that corpus- and
+  # model-gated tests skip cleanly instead of erroring. DB-free by
+  # construction, so no Postgres service: the workflow-level DATABASE_URL /
+  # SECRETS_KEY are scrubbed by the Makefile's `env -i` inside the run.
+  env-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Env-stripped subset (no inherited environment)
+        run: make test-env-stripped

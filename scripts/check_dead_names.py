@@ -2,7 +2,7 @@
 
 A rule that exists and is never consulted is indistinguishable, in a green suite, from a rule that
 does not exist: `allowed_looks` was defined, exported and called by nobody
-(`docs/studies/composition-decisions.md` § 7). This is the check for that class, and
+(ADR-0077). This is the check for that class, and
 `backend/tests/test_composition_dead_names.py` is the gate over it.
 
     uv run python scripts/check_dead_names.py            # the triage table; exit 1 on a new name
@@ -68,6 +68,8 @@ import sys
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
+
+from found_nothing import found_nothing  # pyrefly: ignore[missing-import] - a sibling script
 
 ROOT = Path(__file__).resolve().parent.parent
 TREE = ROOT / "backend/app/composition"
@@ -518,6 +520,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{len(unregistered)} name(s) no consumer can reach, and no row saying why:")
         for definition in unregistered:
             print(f"  {definition.module}:{definition.line}  {definition.name}")
+    if not report and not REGISTER:
+        print(found_nothing("dead names in backend/app/composition"))
     return 1 if unregistered else 0
 
 

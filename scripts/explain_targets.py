@@ -1,0 +1,336 @@
+"""Every `make` target, classified exactly once: a gate, an alias, or a decided non-gate.
+
+`make explain` is the page a stranger reads to learn what turns red and what to do about it. It
+held 27 entries and only 16 of the Makefile's 46 targets, so 28 targets a person can type were in
+no document at all - `mttc`, `verdict`, `cost`, `lanes`, `mutation-score`, the whole `reel-*`
+family - and nothing said whether each was a gate somebody forgot or a recipe that decides
+nothing. That gap is the failure this module and its test exist to close:
+
+- a **gate** (one thing that can turn red) has a `Gate` entry in `scripts/explain_gates.py`: what
+  it proves, what it costs, the failure it prevents, the smallest honest fix;
+- an **alias** composes gates and has no verdict of its own; its one line names the parts, and
+  each part's own entry is the answer;
+- a **non-gate** is a declared decision, not an omission: a dev server, a setup step, a render, a
+  report, or an oracle whose exit code is not the answer. Its line says what it does instead and
+  the fact that settled it, so the census can tell "classified" from "forgotten".
+
+The census is data, never a red gate: `make explain` prints
+`46 make targets · 23 with an entry · 1 alias · 22 declared non-gate · 0 unclassified` and the
+number that must stay 0 is the last one. `scripts/tests/test_explain_targets.py` keeps it there,
+in both directions: an unclassified target is red, and a classification for a target somebody
+deleted is red too.
+
+The rule that draws that line, and every row that keeps a recipe out of `GATES`, are in
+`scripts/explain_non_gates.py`; this module owns the mechanism and the aliases.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import makefile_census  # pyrefly: ignore[missing-import]
+from explain_non_gates import NON_GATES  # pyrefly: ignore[missing-import]
+from makefile_census import (  # pyrefly: ignore[missing-import]
+    ALIAS,
+    NON_GATE,
+    Alias,
+    Census,
+    NonGate,
+    makefile_targets,
+)
+
+MAKEFILE = Path(__file__).resolve().parents[1] / "Makefile"
+
+
+def census(targets: Iterable[str], catalogued: Iterable[str]) -> Census:
+    """`makefile_census.census` with this repository's table: the only thing this module adds."""
+    return makefile_census.census(targets, catalogued, aliases=ALIASES, non_gates=NON_GATES)
+
+
+def tree_census(catalogued: Iterable[str]) -> Census:
+    """The census of this repository's Makefile, for the line `make explain` prints."""
+    return census(makefile_targets(MAKEFILE.read_text()), catalogued)
+
+
+def alias(target: str) -> Alias | None:
+    """The alias row for a target, if it has one."""
+    row = makefile_census.named(ALIASES, target)
+    return row if isinstance(row, Alias) else None
+
+
+def non_gate(target: str) -> NonGate | None:
+    """The declared non-gate row for a target, if it has one."""
+    row = makefile_census.named(NON_GATES, target)
+    return row if isinstance(row, NonGate) else None
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """The bar's three facts about one target: what it records, who reads it, what runs it."""
+
+    target: str
+    record: str  # the file, ledger or run row a run leaves behind, or "none"
+    readers: int  # code that consumes its record or answer; its own module and tests never count
+    invoker: str  # "ci:<workflow>" | "gate:<target>" | "alias:<targets>" | "manual"
+    declared: str = ""  # why a cell here is declared and not re-derivable from the tree
+    unaudited: str = ""  # why nobody has filled this row in yet; empty means the row was audited
+
+
+#: The bar, one row per target: `record` is what a run leaves behind, `readers` counts the code
+#: that consumes that record or answer (its own module and its own tests never count), and
+#: `invoker` names what runs it -- `ci:<workflow>`, `gate:<target>`, `manual`, or `alias:<target>`.
+#: A row where `invoker` is `manual` and `readers` is 0 is the deletion queue: nothing runs it and
+#: nothing reads it, so tomorrow's maintainer pays for it and no decision is improved. The numbers
+#: are declared here and re-derived by `scripts/tests/test_explain_provenance.py`, because a
+#: declared 6 that the tree cannot show is the same lie as a gate nobody runs.
+#:
+#: A row that nobody has audited yet carries `unaudited="<why>"` and is legal: a target other lanes
+#: land after this table was cut is "not audited yet", not "the tree is wrong" (STANDARD-CHANGELOG
+#: 19), and `make explain` prints the count. What is never legal is a target with no row at all -
+#: that is a target nobody decided about, which is the defect this table exists to name.
+PROVENANCE: tuple[Provenance, ...] = (
+    Provenance("briefs-lint", "none", 0, "manual"),
+    Provenance(
+        "capacity-report",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs "
+        "`make capacity-report` and requires a line carrying a number (valid) and a refusal "
+        "(invalid); `make selftest` is the invoker, wired into `nightly.yml`'s guards job. "
+        "Before that row was counted this read 0/manual and the report was only ever read by "
+        "the owner",
+    ),
+    Provenance("check-sizes", "none", 3, "gate:verify-static"),
+    Provenance("check-sizes-changed", "none", 2, "gate:verify-static"),
+    Provenance("check-sizes-delta", "none", 1, "manual"),
+    Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance(
+        "claims",
+        "claims.jsonl",
+        0,
+        "manual",
+        declared="the register's only reader in code is the tool that writes it (`--check` "
+        "compares the file with itself, `--score` with the commits its rows name); the readers "
+        "that matter are a lane at its close (changelog 19 quotes `--score --lane`) and the "
+        "manager, "
+        "which are not code - so the row is manual with 0 and shows in the deletion queue until a "
+        "gate reads it",
+    ),
+    Provenance("cost", "none", 2, "ci:nightly.yml"),
+    Provenance("cover", "evidence/page-coverage", 1, "manual"),
+    Provenance("defect-replay", "none", 0, "manual"),
+    Provenance("dev-api", "none", 0, "manual"),
+    Provenance("dev-web", "none", 0, "manual"),
+    Provenance("dev-worker", "none", 0, "manual"),
+    Provenance("docs", "openapi.json + frontend client", 0, "alias:docs-openapi,docs-validate"),
+    Provenance("docs-drift", "none", 1, "ci:verify.yml"),
+    Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
+    Provenance("docs-validate", "none", 1, "gate:docs"),
+    Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
+    Provenance(
+        "evidence",
+        "none",
+        0,
+        "manual",
+        declared="it prints a path for a lane to paste, and nothing reads that path: the parents "
+        "it creates are the record, and no code consumes them",
+    ),
+    Provenance(
+        "explain",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row: `make selftest` runs "
+        "`make explain` and requires a catalogue page carrying a count and a refusal on an unknown "
+        "id. The same row's own `invoker` still says no recipe runs it, which was true until that "
+        "row became a reader - the census counts the consumer, not the prose about the consumer",
+    ),
+    Provenance("faces", "frontend assets", 0, "manual"),
+    Provenance("faces-check", "none", 1, "gate:verify-fast"),
+    Provenance("find", "none", 1, "manual"),
+    Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
+    Provenance("flake-test", "none", 1, "ci:nightly.yml"),
+    Provenance("friction", "the shared inbox record", 0, "manual"),
+    Provenance(
+        "harness-docs",
+        "none",
+        0,
+        "gate:verify-docs",
+        declared="no `make` call names the target: the fifth stage of `make verify-docs` runs the "
+        "same script, and that gate's exit code is the answer",
+    ),
+    Provenance("instruments", "none", 1, "ci:nightly.yml"),
+    Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
+    Provenance("lanes", "the lane ledger (git-common-dir/tea-lanes)", 3, "ci:nightly.yml"),
+    Provenance(
+        "life",
+        "<shared checkout>/.cache/tdt-visibility/events.jsonl",
+        0,
+        "manual",
+        declared="landed by queue4's lane/lifecycle after this table was cut, and measured here "
+        "the same way: no gate and no workflow runs `make life`, and no code reads the log - its "
+        "own module and its own test are not readers, and `--json` is a hook nobody has wired "
+        "yet, so the row is manual with 0 and shows in the deletion queue",
+    ),
+    Provenance("mttc", "none", 1, "manual"),
+    Provenance("mutation-score", "evidence/mutation", 0, "manual"),
+    Provenance("page-end", "none", 0, "manual"),
+    Provenance(
+        "quick",
+        "none",
+        0,
+        "manual",
+        declared="the reader of its page is a lane deciding whether to commit, and a lane is not "
+        "code, so 0 readers is the honest count and the row shows in the deletion queue until a "
+        "gate reads it - the same shape as `selftest` and `claims`. Its invoker is a lane "
+        "too; `make verdict` looks at the lake, not at this page",
+    ),
+    Provenance("pr-stack", "the three review branches", 0, "manual"),
+    Provenance(
+        "reds",
+        "evidence/reds.jsonl",
+        0,
+        "manual",
+        declared="no code consumes the ledger: its reader is the landing pass's rule (MANAGER.md "
+        "refuses a landing on a non-zero exit), which is a decision, not a reader - so the row is "
+        "manual with 0 and shows in the deletion queue until a tool reads it",
+    ),
+    Provenance("reel", "evidence/reel", 0, "manual"),
+    Provenance("reel-serve", "none", 0, "manual"),
+    Provenance("reel-tests", "none", 0, "gate:verify-fast"),
+    Provenance("reel-warm", "none", 0, "manual"),
+    Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
+    Provenance("sabotage", "none", 0, "ci:nightly.yml"),
+    Provenance(
+        "scorecard",
+        "harness/scorecard/scorecard.md + .html",
+        0,
+        "manual",
+        declared="nothing installed reads the committed page: `--check` compares it with a fresh "
+        "run inside its own module, and its human readers are the manager's briefs, so a declared "
+        "reader count here would be an invented one",
+    ),
+    Provenance("setup", "none", 0, "ci:verify.yml"),
+    Provenance(
+        "selftest",
+        "none",
+        0,
+        "ci:nightly.yml",
+        declared="wired into `nightly.yml`'s guards job beside `make instruments`: the gate that "
+        "proves every instrument answers, refuses and is registered was itself run by nobody, so "
+        "its own `UNREGISTERED (new)` and its stale `who` row went red for four days unnoticed. "
+        "readers stays 0: it consumes other instruments' answers and prints its own page, and no "
+        "code reads that page - its invoker is what keeps it, not a reader",
+    ),
+    Provenance(
+        "session-report",
+        "evidence/session/aggregate.json",
+        0,
+        "manual",
+        declared="the committed aggregate is compared only by its own `--check`; "
+        "scripts/gen_utilization.py cites the same cut in prose and reads no field of it",
+    ),
+    Provenance("setup-browsers", "none", 0, "manual"),
+    Provenance("setup-check", "none", 1, "gate:setup"),
+    Provenance("test-env-stripped", "none", 1, "ci:verify.yml"),
+    Provenance("test-health", "none", 0, "manual"),
+    Provenance("test-value", "evidence/test-value", 1, "manual"),
+    Provenance("test-visible", "none", 1, "manual"),
+    Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
+    Provenance(
+        "upkeep",
+        "none",
+        0,
+        "manual",
+        declared="a page and nothing else: `--json` is the same table for a caller nobody has "
+        "written, no gate and no workflow runs it, and the receipt it folds is the lake's, not its "
+        "own - so it is manual with 0 readers and enters the deletion queue, which is the honest "
+        "answer for a ranker read only by a person (measured on the tree that landed it)",
+    ),
+    Provenance("verdict", "none", 2, "ci:verify.yml"),
+    Provenance("verify-commit", "none", 1, "gate:verify-full"),
+    Provenance("verify-docs", "receipt", 1, "ci:verify.yml"),
+    Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
+    Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
+    Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
+    Provenance("verify-static-changed", "none", 2, "manual"),
+    Provenance("verify-static-delta", "none", 2, "manual"),
+    Provenance("verify-tally", "none", 1, "manual"),
+    Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
+    Provenance("visibility-report", "none", 0, "manual"),
+    Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+)
+
+
+def deletion_queue(rows: Sequence[Provenance] = PROVENANCE) -> tuple[Provenance, ...]:
+    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec)."""
+    return tuple(row for row in rows if row.invoker == "manual" and row.readers == 0)
+
+
+def census_tail_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
+    """What the census prints after its counts: the deletion queue, then the unaudited rows."""
+    return deletion_queue_lines(rows) + unaudited_lines(rows)
+
+
+def unaudited_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
+    """The rows nobody has audited yet, as a counted census line: a state, not a failure."""
+    pending = [row for row in rows if row.unaudited]
+    return [
+        f"# NOT YET AUDITED ({len(pending)}): a row exists and its audit does not - not a red, "
+        "not a silence:",
+        "#   " + (", ".join(row.target for row in pending) or "none"),
+    ]
+
+
+def deletion_queue_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
+    """The queue as census lines: a list nobody prints is a list nobody retires."""
+    queue = deletion_queue(rows)
+    return [
+        f"# DELETION QUEUE ({len(queue)}): manual + readers 0 — retire with a one-line "
+        "replacement, or name the reader and the invoker that keep it:",
+        "#   " + ", ".join(row.target for row in queue),
+    ]
+
+
+__all__ = [
+    "ALIAS",
+    "NON_GATE",
+    "NON_GATES",
+    "PROVENANCE",
+    "Alias",
+    "Census",
+    "NonGate",
+    "Provenance",
+    "alias",
+    "census",
+    "census_tail_lines",
+    "deletion_queue",
+    "deletion_queue_lines",
+    "makefile_targets",
+    "non_gate",
+    "tree_census",
+    "unaudited_lines",
+]
+
+
+# One line each: what it runs, in order, and each part's own entry is the answer to "what does a
+# green prove". A composition with a verdict of its own is a gate and belongs in GATES instead.
+ALIASES: tuple[Alias, ...] = (
+    Alias(
+        target="docs",
+        composes=("docs-openapi", "docs-validate"),
+        proves=(
+            "nothing of its own: it regenerates openapi.json and the TypeScript client, then "
+            "runs the two preset tests - each part's entry says what its green means"
+        ),
+        cost="the npx download of openapi-typescript on a cold cache, then about a second of tests",
+        when=(
+            "after a route or a paper preset changes; `make docs-drift` is the gate that checks "
+            "the regenerated files were committed"
+        ),
+    ),
+)

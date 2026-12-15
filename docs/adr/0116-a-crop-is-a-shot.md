@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Deciders:** owner ("crops as a dynamic way to showcase images … with the upscaler … jaw-dropping"), art director
 - **Related:** `docs/art-direction.md` §9 (camera shots from one picture), ADR-0113 (treatments are entries), ADR-0114 (forms
-  are candidates), ADR-0094 amendment 04 (the upscaler), `facts/pictures.py::safe_crop`, `flow/pick_and_crop.py`, `core/upscale.py`.
+  are candidates), ADR-0094 amendment 04 (the upscaler), `facts/picture_crop.py::safe_crop`, `flow/pick_and_crop.py`, `core/upscale.py`.
 
 ## Context
 

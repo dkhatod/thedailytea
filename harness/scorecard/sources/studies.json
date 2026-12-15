@@ -1,0 +1,56 @@
+{
+ "via": "docs/harness/STUDIES.md",
+ "sha": "d461a2351740f41ff96a5011aed74c1f1fb4b881",
+ "at": "2026-12-14T19:50:19Z",
+ "studies": [
+  {
+   "id": "S1 sensitivity",
+   "status": "Observed",
+   "today": "14 / 19 / 78 = 74 %, CI 51\u201388 %, 5 blind spots named",
+   "kill": "below 60 % on held-out defects \u21d2 the suite's claim is withdrawn from the PR body",
+   "path": "docs/harness/STUDIES.md \u00a7S1 sensitivity"
+  },
+  {
+   "id": "S2 specificity",
+   "status": "Observed",
+   "today": "FIXED AND RE-MEASURED \u2014 S2b: 13/20 blocked, 6 real false alarms, 0 SAFE;",
+   "kill": "promotion needs \u22645 % on clean changes and the two strata (20 clean + \u22655 with a real run)",
+   "path": "harness-local/agent-workflow/evidence/studies/s2b-specificity/RESULT.md"
+  },
+  {
+   "id": "S3 cause",
+   "status": "Unstarted",
+   "today": "proposed, no arm run",
+   "kill": "no \u22652\u00d7 difference \u21d2 the mttc claim is not published",
+   "path": "docs/harness/STUDIES.md \u00a7S3 cause"
+  },
+  {
+   "id": "S4 discovery",
+   "status": "Partial",
+   "today": "4 rows known, 1 reproducible, 2 UNSCORABLE",
+   "kill": "0/3 on a scenario \u21d2 a task-level fix, never a doc",
+   "path": "docs/harness/STUDIES.md \u00a7S4 discovery"
+  },
+  {
+   "id": "S5 cost",
+   "status": "Partial",
+   "today": "single file 1 818 MB;",
+   "kill": "a tier-A gate over 60 s \u21d2 demote it",
+   "path": "docs/harness/STUDIES.md \u00a7S5 cost"
+  },
+  {
+   "id": "S6 extension",
+   "status": "Partial",
+   "today": "45 make targets classified;",
+   "kill": "needing a code change for a data-shaped choice, or a second experiment that forks the first instead of configuring it, \u21d2 the seam is wrong",
+   "path": "docs/harness/STUDIES.md \u00a7S6 extension"
+  },
+  {
+   "id": "S7 lean",
+   "status": "Partial",
+   "today": "`reach` deleted (1 720 lines);",
+   "kill": "a module whose fan-in grows without a test \u21d2 split or delete",
+   "path": "docs/harness/STUDIES.md \u00a7S7 lean"
+  }
+ ]
+}

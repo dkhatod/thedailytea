@@ -48,7 +48,7 @@ from app.curated.editor import (
     PreviewPresetRefused,
     edit,
 )
-from app.curated.editor.desks import stated_rooms
+from app.curated.editor.desks import desk_items, stated_rooms
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
@@ -84,6 +84,7 @@ __all__ = [
     "CuratedComposeService",
     "CuratedFailure",
     "CuratedPlans",
+    "CuratedQuestionRefused",
     "CuratedRun",
     "cap_source_pool",
     "compose_plans",
@@ -143,6 +144,28 @@ def cap_source_pool(
             for item in overflow
         )
     return [item for item in candidates if item.ref.item_id in kept_ids], excluded
+
+
+class CuratedQuestionRefused(ValueError):
+    """A preview question the curated engine cannot answer without giving the wrong answer.
+
+    `fullest` is answered one desk at a time — that desk's own history is dropped and every
+    other desk prints what it prints today — so a question that names no desk has no answer:
+    drawing today's paper under the fullest name is the one thing a preview must never do.
+    `sketch` is deferred (step 2): this engine composes the reader's own supply, and a shape
+    made of copies is the legacy engine's promise, not this one's.
+    """
+
+    code = "curated-question-refused"
+
+    def __init__(self, question: str) -> None:
+        self.question = question
+        super().__init__(f"the curated engine cannot answer the `{question}` question")
+
+    @property
+    def reason(self) -> dict[str, object]:
+        """The refusal in the shape every reason takes (`{kind, code, params}`)."""
+        return {"kind": REASON_KIND, "code": self.code, "params": {"question": self.question}}
 
 
 class CuratedFailure(ValueError):
@@ -420,8 +443,15 @@ class CuratedComposeService:
         self._desks = ProfileDeskRepository(session, user_id=user_id)
         self._style_name = style_name
 
-    async def run(self, profile: Profile, *, now: datetime) -> CuratedRun:
-        """Decide one curated edition: its header, its facts, its plan, its pages."""
+    async def run(
+        self, profile: Profile, *, now: datetime, fullest_desk: str | None = None
+    ) -> CuratedRun:
+        """Decide one curated edition: its header, its facts, its plan, its pages.
+
+        `fullest_desk` is the preview's second question (ADR-0047): one desk shown without
+        the paper's memory of it. It is the only desk whose history is dropped; every other
+        desk, and the 7-day carry-over rule itself, print what they print today.
+        """
         sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
         loaded = await self._reads.load_pool(
             profile_id=profile.id,
@@ -463,6 +493,7 @@ class CuratedComposeService:
             words_per_minute=style.words_per_minute,
             cut_rule=style.body_cut,
             style=style,
+            fullest_desk=fullest_desk,
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -539,23 +570,49 @@ class CuratedComposeService:
         facts: Mapping[str, ItemFacts],
         sources: Sequence[Source],
         capped: Mapping[str, int] | None = None,
+        fullest_desk: str | None = None,
+        cut_rule: CutRule | None = None,
+        style: Style | None = None,
     ) -> Edition:
-        """The editor's input: default preset, no favourites, one week of history."""
+        """The editor's input: default preset, no favourites, one week of history.
+
+        `fullest_desk` is the preview's second question: that desk's own items lose the
+        paper's memory of them, and every other desk keeps it. Only `featured` and `opened`
+        are dropped, so the carry-over rule still applies — history off is not a window
+        opened.
+        """
         memory = await self._history.read(
             profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
         )
         source_names = {str(source.source_id): source.name for source in sources}
         source_desks = {str(source.source_id): source.desk for source in sources}
         chosen = editor_choices(await self._desks.list(profile.id))
+        rooms = {**stated_rooms(source_desks), **chosen.rooms}
+        history = History(featured=memory.featured, opened=memory.opened)
+        if fullest_desk is not None:
+            forgotten = desk_items(
+                facts.values(),
+                desk=fullest_desk,
+                source_desks=source_desks,
+                cut_rule=cut_rule,
+                style=style,
+                rooms=rooms,
+                hidden=chosen.hidden,
+                order=chosen.order,
+            )
+            history = History(
+                featured={k: v for k, v in memory.featured.items() if k not in forgotten},
+                opened=frozenset(one for one in memory.opened if one not in forgotten),
+            )
         return Edition(
             edition_id=str(edition_id),
             date=day,
             pool=list(facts.values()),
             reader_name=profile.name,
             facts_version=SCHEMA_VERSION,
-            history=History(featured=memory.featured, opened=memory.opened),
+            history=history,
             source_desks=source_desks,
-            desk_rooms={**stated_rooms(source_desks), **chosen.rooms},
+            desk_rooms=rooms,
             desk_hidden=chosen.hidden,
             desk_order=chosen.order,
             source_treatment={str(source.source_id): source.treatment for source in sources},
@@ -609,6 +666,7 @@ class CuratedComposeService:
         words_per_minute: int = 238,
         cut_rule: CutRule,
         style: Style | None = None,
+        fullest_desk: str | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
@@ -619,6 +677,9 @@ class CuratedComposeService:
             facts=facts,
             sources=sources,
             capped=capped,
+            fullest_desk=fullest_desk,
+            cut_rule=cut_rule,
+            style=style,
         )
         with _refused_at("edit"):
             return make_plan_set(

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
+from tests.fixtures_app import app_client
 from tests.support import TEST_PASSWORD, app_settings
 
 pytestmark = pytest.mark.slow
@@ -30,11 +31,9 @@ def _name() -> str:
 
 @pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    # Local, not `api`: sweeps the `t…` users, `signup_mode` and the throttle rows.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     # Users made through the API are not tracked by `cleanup`; sweep by prefix.
     await session.execute(
         text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")

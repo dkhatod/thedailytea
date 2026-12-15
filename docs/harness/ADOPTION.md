@@ -1,0 +1,83 @@
+# Are the agents using what we build? A reflexivity audit, and the law behind it
+
+**The question, asked plainly:** every instrument we built was built *by* an agent, and the agents that come next are supposed to
+use it. Are they? The honest answer tonight is **mostly no — and for three boring, structural reasons** that are the same law every
+product meets.
+
+## What the record says (work log §10, 107 rows in 22 of 41 logs)
+
+| verb | `not_known` | `not_needed` | `blocked` | `wrong_shape` | reading |
+|---|---|---|---|---|---|
+`make find` | 4 | 9 | – | 2 | mostly **not needed**; the 4 `not_known` are **briefing** defects |
+`make explain` | 3 | 7 | – | 1 | same shape |
+`make cost` | 4 | 13 | – | – | the CPU question's tool, the most-skipped verb |
+`make verdict` | 1 | 11 | – | **5** | a **specialist used wrong** (`wrong_shape` 5 = interface) |
+`make lanes` | – | – | **3** | 2 | the one verb with real **blockers** — and still the most used |
+
+**And the newest instruments have *zero* uses**, not because they are bad: `facts`, `deadends`, `upkeep`, `life`, `value`, `reviews`
+are all **unlanded or hours old**, so a lane starting from a base does not have them.
+
+## The three mechanisms (in order of how much they explain)
+
+1. **Presence** — a tool that is not on a lane's base **cannot** be used by that base. With **193 unlanded branches** and five
+   landing passes still behind, this is the dominant term. *Unlanded work has zero adoption by construction* — the rule we wrote for
+   branches applies equally to tools.
+2. **Naming** — `not_known` is 4+3+4 across `find`/`explain`/`cost`: lanes did not know the verb existed. The **claim kit** is the one
+   command **4 of 4** lanes run, and it still does not print the verbs.
+3. **Inertia** — even knowing, a lane greps because grep is the habit. `not_needed` is often *correct* (a specialist does not fit
+   every job), so we must not read it as failure: **`not_needed` is the healthy value; `not_known` and `wrong_shape` are the defects.**
+
+## The abstract law
+
+**A harness instrument is a product, and its users are agents — so it obeys product adoption law, not engineering law:**
+
+> adoption = presence in the base × naming at the moment of need × the lane's first-move cost
+
+We have been building as if engineering quality were sufficient (and it *is* sufficient for **presence** — a landed tool is used:
+`explain`, `sizes`, `static_delta`, `lanes` are used every hour). The gap is **naming at the moment of need** and **the first move**.
+
+## The reflexivity test we have never run
+
+**Do the builders use a prior instrument to verify their own work?** Three times tonight the answer was *no, and they paid it*:
+- the `facts` lane wrote a brief citing **five paths that did not exist** — the exact `path_absent` class it was fixing;
+- the `deadends` lane discovered its own **stale rows** only because its tool had a `STALE` refusal;
+- `selftest-wire`'s enforcement test was **green on its own comment** until it ran the falsifier.
+
+**That is the reflexivity deficit, stated precisely:** the builder validates with the tool it is building, not with the tool that
+already exists. The fix is a rule, not a culture: **before reporting, run one prior instrument against your own output** — `make fact`
+on every path you cite, `make find` on the problem you solved, `make reviews --check` on the review you wrote.
+
+## The protocol (cheap, measurable, three parts)
+
+1. **Dogfood gate** — a new instrument is landed with a **named outside lane** that will use it on real work within 24 h. Not the
+   builder. The builder's use proves it runs; an outsider's use proves it is *usable*.
+2. **Name it at the moment of need** — the **claim kit** prints the verbs for the lane's class (it is the one command every lane
+   runs). One line, three verbs, chosen by what the lane claimed.
+3. **Ship metric = `adoption within 3 lanes`** — of the next three lanes after a landing, how many used the new instrument at least
+   once? `0 of 3` is not a failure of the instrument; it is a failure of naming or presence, and the record says which.
+
+**And the honest target:** we are not trying to raise `make find` from 4 to 40. We are trying to make sure that when a lane needs
+*the answer `find` holds*, it does not pay 53 KB to re-derive it. **Adoption of the right verb at the right moment** — that is the
+number, and it is measurable per lane class.
+
+## The four cells, not two (owner's refinement): unused is a defect only in one of them
+
+|  | **needed** | **not needed** |
+|---|---|---|
+**used** | **efficient** — the target state | **vagueness** — the agent did not know what the product is for; it used a verb to look busy or because a checklist said so |
+**not used** | **defect** — `not_known` (naming) or `blocked` (interface) | **fine** — `not_needed`, the healthy majority (54 of 107 rows) |
+
+**So the ordering of the metrics is: efficiency first, quantity second.** Quantity (how many lanes use a verb) is the *workflow*
+number; efficiency (the verb was used **when** it was needed, and not otherwise) is the *product* number. A harness can win on
+quantity while losing on efficiency — 40 uses of `make cost` on trivial commands is worse than 4 correct ones.
+
+**How `vagueness` becomes measurable without asking anyone:**
+1. **Unreferenced use** — a verb ran and its output is never cited again in the lane's report, work log or next command. Cheap to
+   compute from the `LOG` block + the report: `invoked: 3 · referenced: 1` → 2 vagueness candidates.
+2. **Empty-result use** — the query returned nothing (`0 concepts`, `no fact with that id`) and the lane re-derived the answer by hand
+   anyway. That is a **naming** failure wearing an efficiency costume.
+3. **Checklist use** — the verb appears in `§10` as `not_needed` **and** in the `LOG` as run. The lane said it did not need it and ran
+   it. That contradiction is the cleanest single signal, and it is already in the record.
+
+**Ship metric, restated:** not “N lanes used it”, but **`efficient uses ÷ (efficient + vagueness)`** per verb. A verb whose uses are
+mostly unreferenced is a worse product than one nobody runs, because it spends attention without changing a decision.

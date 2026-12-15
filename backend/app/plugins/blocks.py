@@ -5,7 +5,14 @@ module: XML/feed parsing, extraction and the ad policy stay there; the block set
 the HTML walk are here). `feedparse` imports `html_to_blocks` back, so the plugin SDK
 surface is unchanged (`docs/plugins.md` §2).
 
-The block set is closed (ADR-0010): paragraph, heading, image, list, quote, code.
+The block set is closed (ADR-0010): paragraph, heading, image, list, quote, code, table.
+A table is a compound block (rows + header + caption), in the same system as a list:
+its cells' words travel under `header`/`rows`, never flattened into a paragraph. Its own
+state machine and grid live in `app.plugins.tables`; this module walks prose and hands
+the table the three callbacks. Two things are handed off the same way and live beside
+themselves: an anchor's state machine (`app.plugins.links`) and the reading-words
+traversal of a finished block (`app.plugins.words`, re-exported below as
+`block_word_texts`).
 Inline formatting flattens to text, except that an anchor's target is kept beside the
 text as evidence: `links: [{text, href, standalone, at}]` (ADR-0010 amendment 01). A
 link is not a verdict, so nothing here scores or excludes a block.
@@ -24,6 +31,10 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
+from app.plugins.links import LinkParse
+from app.plugins.tables import TableParse
+from app.plugins.words import block_word_texts as block_word_texts  # re-export: SDK name
+
 _HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
 
 #: The elements that end one piece of prose and start the next. A page that writes its
@@ -37,8 +48,13 @@ _SUBHEAD_MAX_CHARS = 90
 _SUBHEAD_LEVEL = 3
 
 
-class _BlockBuilder(HTMLParser):
-    """Walks feed-body HTML and emits structured blocks in document order."""
+class _BlockBuilder(TableParse, LinkParse, HTMLParser):
+    """Walks feed-body HTML and emits structured blocks in document order.
+
+    A table is the one kind this walk hands off: `TableParse` owns its state machine
+    and answers for every callback while a table is open. An anchor is handed off the
+    same way (`LinkParse`), because a link is evidence for a block, not a kind.
+    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -58,10 +74,7 @@ class _BlockBuilder(HTMLParser):
         self._bold_chars = 0
         # Anchors seen since the last flush, the one still open, and the text it
         # wraps. The link text is already in `_text`; the target is kept beside it.
-        self._links: list[dict[str, object]] = []
-        self._href: str | None = None
-        self._link_text: list[str] = []
-        self._list_links: list[dict[str, object]] = []
+        self._reset_links()
         # A figure keeps its own picture and its own words: the first image inside it and the
         # first figcaption's text. The text is the figure's caption, not the burned-in band a
         # decode measures (`caption` on a picture), so it travels under its own name. A page
@@ -71,9 +84,12 @@ class _BlockBuilder(HTMLParser):
         self._caption: list[str] | None = None
         self._caption_block: dict[str, object] | None = None
         self._cite: list[str] | None = None
+        self._reset_tables()
 
     def handle_data(self, data: str) -> None:
         if self._skip:
+            return
+        if self._table_data(data):
             return
         if self._caption is not None:
             self._caption.append(data)
@@ -90,64 +106,6 @@ class _BlockBuilder(HTMLParser):
             self._link_text.append(data)
         if self._bold:
             self._bold_chars += len(data)
-
-    def _close_anchor(self) -> None:
-        """Record the open anchor, if any, as evidence for the block being built.
-
-        An anchor that a `<br>` or a picture splits mid-way is recorded on both
-        sides of the split: each block keeps the part of the link it carried.
-        """
-        if self._href is None:
-            return
-        wrapped = " ".join("".join(self._link_text).split())
-        self._link_text = []
-        if wrapped:
-            self._links.append({"text": wrapped, "href": self._href})
-
-    def _anchor(self, text: str) -> list[dict[str, object]]:
-        """The anchors seen since the last flush, as evidence beside the text.
-
-        One record per anchor: `text` is the text it wrapped, `href` is the target
-        **as captured** (no query string is stripped, no target is rewritten),
-        `standalone` is true when the text the link sits in — the block's own text,
-        or the one list item it sits in — is nothing but that link, and `at` is the
-        anchor's character offset in that text (`None` when the anchor was split by
-        a picture or a line break, so its text is not contiguous here).
-
-        This is an observation, not a judgment, and `standalone` is not a verdict
-        either: a citation at the end of a sentence, a link to another article and a
-        sponsor's link line can all print `standalone: true`, because at this layer
-        they *are* the same fact. Only a reader of the block can tell them apart, so
-        nothing here scores, excludes or labels a block.
-
-        Two omissions are deliberate: an anchor wrapping nothing but a picture has
-        no text to compare, and an anchor inside a `<script>` is not a link on the
-        page.
-        """
-        self._close_anchor()
-        links: list[dict[str, object]] = []
-        cursor = 0
-        for link in self._links:
-            wrapped = str(link["text"])
-            at = text.find(wrapped, cursor)
-            if at >= 0:
-                cursor = at + len(wrapped)
-            links.append(
-                {
-                    **link,
-                    "standalone": wrapped == text,
-                    "at": at if at >= 0 else None,
-                }
-            )
-        self._links = []
-        return links
-
-    def _linked(self, block: dict[str, object]) -> dict[str, object]:
-        """The block with the anchors it carried; unchanged when it carried none."""
-        links = self._anchor(str(block["text"]))
-        if links:
-            block["links"] = links
-        return block
 
     def _flush(self) -> None:
         raw = "".join(self._text)
@@ -227,6 +185,19 @@ class _BlockBuilder(HTMLParser):
             image["figcaption"] = caption
             self._caption_block = image
 
+    def _close_list_now(self) -> None:
+        if self._list is None:
+            return
+        self._flush()
+        if self._list["items"]:
+            if self._list_links:
+                self._list["links"] = self._list_links
+            self.blocks.append(self._list)
+        self._list = None
+        self._list_depth = 0
+        self._in_item = False
+        self._list_links = []
+
     @staticmethod
     def _is_subhead(text: str, bold_chars: int) -> bool:
         """Whether a paragraph is really a section title.
@@ -246,6 +217,10 @@ class _BlockBuilder(HTMLParser):
             self._skip += 1
             return
         if self._skip:
+            return
+        if self._table_start(tag, attrs):
+            return
+        if self._link_start(tag, attrs):
             return
         if tag == "figure":
             self._flush()
@@ -304,12 +279,6 @@ class _BlockBuilder(HTMLParser):
         if tag in ("strong", "b"):
             self._bold += 1
             return
-        if tag == "a":
-            self._close_anchor()  # an unclosed anchor is recorded, not nested
-            href = dict(attrs).get("href")
-            self._href = href.strip() if href and href.strip() else None
-            self._link_text = []
-            return
         if tag in ("p", "br"):
             self._flush()
         # div, section, article, span, ... are transparent.
@@ -319,6 +288,10 @@ class _BlockBuilder(HTMLParser):
             self._skip = max(0, self._skip - 1)
             return
         if self._skip:
+            return
+        if self._table_end(tag):
+            return
+        if self._link_end(tag):
             return
         if tag == "figcaption":
             self._close_caption()
@@ -350,9 +323,6 @@ class _BlockBuilder(HTMLParser):
             self._flush()
         elif tag in ("strong", "b"):
             self._bold = max(0, self._bold - 1)
-        elif tag == "a":
-            self._close_anchor()  # the flush decides `standalone` and `at`
-            self._href = None
         elif tag == "p" or (tag in _BLOCK_TAGS and not self._in_item):
             self._flush()
 
@@ -385,5 +355,7 @@ def html_to_blocks(html: str) -> list[dict[str, object]]:
     builder = _BlockBuilder()
     builder.feed(html)
     builder.close()
+    if builder._table is not None:  # unclosed table: its rows still print
+        builder._close_table()
     builder._flush()
     return builder.blocks

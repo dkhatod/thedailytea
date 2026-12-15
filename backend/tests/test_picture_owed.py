@@ -128,3 +128,32 @@ async def test_the_larger_form_is_measured_when_the_payload_states_one(
     assert picture is not None
     assert (picture.facts.capacity.px_w, picture.facts.capacity.px_h) == (1600, 1067)
     assert (picture.url or "").endswith("skipped-lead-1600.jpg")
+
+
+def test_older_measurement_never_overwrites_newer(store: PictureFactsStore) -> None:
+    """Slice F5: out-of-order delivery cannot regress measured facts."""
+    store.write(ADDRESS, {"v": 2}, measured_at=200.0)
+    store.write(ADDRESS, {"v": 1}, measured_at=100.0)
+    stored = store.read(ADDRESS)
+    assert stored is not None and stored.facts == {"v": 2}
+    store.write(ADDRESS, {"v": 3}, measured_at=300.0)
+    stored = store.read(ADDRESS)
+    assert stored is not None and stored.facts == {"v": 3}
+
+
+def test_stale_facts_shape_is_not_filled_in(store: PictureFactsStore) -> None:
+    """Slice F10: a record in an older facts shape is re-measured, not
+    filled into payloads as if current — bumping FACTS_VERSION must bite."""
+    import json
+
+    record = {
+        "address": ADDRESS,
+        "facts": {"capacity": {"px_w": 10, "px_h": 10}},
+        "facts_version": "0",
+        "content_digest": None,
+        "measured_at": 100.0,
+    }
+    store.path(ADDRESS).write_text(json.dumps(record))
+    assert store.read(ADDRESS) is not None  # the record exists...
+    filled = with_stored_facts(skipped_payload(), store)
+    assert "picture_facts" not in filled["image"]  # ...but never fills

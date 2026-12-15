@@ -76,7 +76,7 @@ append-only record of privileged actions.""",
 schedule, a layout, and a set of linked sources. `profiles` holds the
 configuration and `profile_sources` the links, which is why a source can serve
 several papers at once. `profile_desks` records section choices per paper.""",
-        ["profiles", "profile_sources", "profile_desks", "profile_item_seen"],
+        ["profiles", "profile_sources", "follow_episodes", "profile_desks", "profile_item_seen"],
     ),
     (
         "3.3 Sources and the pool",
@@ -91,7 +91,15 @@ what that item said.""",
         """An edition preserves the published result. Curated pages live in
 `edition_page_plans`; `edition_items` records membership. Legacy editions
 store placement on the membership rows. Cuts are subject to retention.""",
-        ["editions", "edition_items", "edition_cuts", "edition_page_plans"],
+        [
+            "editions",
+            "edition_items",
+            "edition_cuts",
+            "edition_page_plans",
+            "publication_requests",
+            "qualifications",
+            "qualification_matches",
+        ],
     ),
     (
         "3.5 Instance-level",

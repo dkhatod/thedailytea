@@ -16,8 +16,15 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.notes import Kept, Note
+from app.core.notes import Kept, Note, NoteTextError
+from app.core.nul import has_nul
 from app.repositories.notes import NoteRepository
+
+
+def _reject_nul(*pairs: tuple[str, object]) -> None:
+    for field, value in pairs:
+        if value is not None and has_nul(value):
+            raise NoteTextError(field)
 
 
 async def list_notes(session: AsyncSession, *, user_id: uuid.UUID) -> list[Note]:
@@ -36,6 +43,7 @@ async def create_note(
     body: str = "",
     properties: list[dict[str, Any]] | None = None,
 ) -> Note:
+    _reject_nul(("title", title), ("body", body), ("properties", properties))
     return await NoteRepository(session, user_id=user_id).create(
         title=title, body=body, properties=properties or []
     )
@@ -50,6 +58,7 @@ async def edit_note(
     body: str | None = None,
     properties: list[dict[str, Any]] | None = None,
 ) -> Note:
+    _reject_nul(("title", title), ("body", body), ("properties", properties))
     return await NoteRepository(session, user_id=user_id).edit(
         note_id, title=title, body=body, properties=properties
     )

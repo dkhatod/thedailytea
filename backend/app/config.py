@@ -67,6 +67,8 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         dotenv_filtering="only_existing",
         # Invalid values raise here, at construction, rather than at use.
         validate_default=True,
+        # A model round-trips its own dump; an env alias (`TDT_...`) is not a field name.
+        validate_by_name=True,
     )
 
     # Environment variables starting with these prefixes belong to us. Anything
@@ -156,7 +158,26 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
     performance_dir: str = Field(
         default="",
         validation_alias=AliasChoices("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"),
-        description="Private directory for worker performance telemetry; empty disables it.",
+        description="Private directory for API and worker telemetry; empty disables it.",
+    )
+
+    # Curated-corpus locations for the dev station (app.curated.dev reads these env vars at
+    # import): declared so the TDT_ names are configuration, and a lane can point them at an
+    # absent directory (the CI world).
+    corpus_dir: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_CORPUS_DIR"),
+        description="TDT_CORPUS_DIR override.",
+    )
+    refetched_corpus: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_REFETCHED_CORPUS"),
+        description="TDT_REFETCHED_CORPUS override.",
+    )
+    measured_corpus: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_MEASURED_CORPUS"),
+        description="TDT_MEASURED_CORPUS override.",
     )
 
     avatars_dir: Path = Field(
@@ -172,6 +193,17 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         description=(
             "Global per-edition item ceiling, so an edition is always finite "
             "(§8). A section without a cap is still bounded by this."
+        ),
+    )
+    edition_pages_max: int = Field(
+        default=100,
+        ge=1,
+        le=1000,
+        description=(
+            "Hard page ceiling for one edition (page contract §3): compose "
+            "refuses material that would pass it rather than quietly "
+            "truncating (ADR-0051). The operator knob behind "
+            "composition.page_bounds.edition_pages_max()."
         ),
     )
     ingest_lead_time_minutes: int = Field(

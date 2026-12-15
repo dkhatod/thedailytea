@@ -23,7 +23,7 @@ from app.plugins.sdk import PluginManifest
 from app.repositories.pool import PoolRepository
 from app.services.ingest import run_ingest
 from tests.compose_fixtures import seed_source
-from tests.support import make_user
+from tests.support import app_settings, make_user
 
 pytestmark = pytest.mark.slow
 
@@ -212,3 +212,149 @@ async def test_latest_hashes_reports_the_newest_and_omits_absent(
     hashes = await repo.latest_hashes([item_id])
     assert hashes == {item_id: b"\x02" * 32}
     assert await repo.latest_hashes([]) == {}
+
+
+async def _revisions(session: AsyncSession, user_id: uuid.UUID) -> list[tuple[int, str]]:
+    rows = await session.execute(
+        text(
+            "SELECT revision, title FROM item_versions WHERE user_id = :u"
+            " ORDER BY item_id, revision"
+        ),
+        {"u": user_id},
+    )
+    return [(int(r[0]), str(r[1])) for r in rows]
+
+
+async def test_revisions_follow_observation_order_including_reversion(
+    session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    """Slice B: revisions are assigned in observation order (1:A, 2:B, 3:A
+    again) and `latest` is revision order — never fetched_at/uuid ties."""
+    user_id = await make_user(session)
+    cleanup.append(user_id)
+    source_id = await _source(session, user_id)
+
+    await _run(session, user_id, source_id, [_item("a", "A-first", "first")])
+    await _run(session, user_id, source_id, [_item("a", "B-second", "second")])
+    await _run(session, user_id, source_id, [_item("a", "A-first", "first")])
+
+    assert await _revisions(session, user_id) == [
+        (1, "A-first"),
+        (2, "B-second"),
+        (3, "A-first"),
+    ]
+    repo = PoolRepository(session, user_id=user_id)
+    item_ids = await repo.resolve_item_ids(source_id, ["a"])
+    only_id = next(iter(item_ids.values()))
+    assert await repo.latest_hashes([only_id]) == {only_id: await repo.latest_hash(only_id)}
+
+
+async def test_concurrent_identical_batches_append_once(
+    session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    """Slice B: two sessions storing the same batch concurrently append one
+    version; the loser re-reads under the item lock and inserts nothing."""
+    import asyncio
+
+    from app.db import Database
+
+    user_id = await make_user(session)
+    cleanup.append(user_id)
+    source_id = await _source(session, user_id)
+    await _run(session, user_id, source_id, [_item("a", "A-first", "first")])
+
+    entered = 0
+    both_fetching = asyncio.Event()
+    items = [_item("a", "B-second", "second")]
+
+    def gated_plugin() -> LoadedPlugin:
+        module = types.ModuleType("batchdemo")
+
+        async def fetch(ctx: object, config: object) -> object:
+            nonlocal entered
+            entered += 1
+            if entered >= 2:
+                both_fetching.set()
+            await asyncio.wait_for(both_fetching.wait(), timeout=10)
+            return items
+
+        module.fetch = fetch  # type: ignore[attr-defined]
+        return LoadedPlugin(
+            manifest=PluginManifest(
+                id="batchdemo",
+                name="Batch Demo",
+                version="1",
+                sdk=">=1",
+                produces=("article@1", "event@1"),
+            ),
+            module=module,
+            source="builtin",
+            path=Path("batchdemo"),
+        )
+
+    async def store_once(database: Database) -> None:
+        async with database.session_factory() as s, httpx.AsyncClient() as http:
+            await run_ingest(
+                s,
+                user_id=user_id,
+                source_id=source_id,
+                plugins={"batchdemo": gated_plugin()},
+                http=http,
+            )
+            await s.commit()
+
+    database = Database(app_settings())
+    try:
+        await asyncio.gather(store_once(database), store_once(database))
+    finally:
+        await database.dispose()
+
+    assert await _revisions(session, user_id) == [(1, "A-first"), (2, "B-second")]
+
+
+async def test_stale_job_attempt_stores_nothing(
+    session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    """Slice B fence: a delayed duplicate delivered by a stale job attempt
+    (reaped and reclaimed by another worker) inserts nothing; the current
+    attempt stores normally."""
+    user_id = await make_user(session)
+    cleanup.append(user_id)
+    source_id = await _source(session, user_id)
+    await _run(session, user_id, source_id, [_item("a", "A-first", "first")])
+
+    job_id = await session.execute(
+        text(
+            "INSERT INTO jobs (kind, payload, state, user_id, locked_by, attempts)"
+            " VALUES ('ingest', '{}'::jsonb, 'running', :u, 'worker-1', 1) RETURNING id"
+        ),
+        {"u": user_id},
+    )
+    job_id = int(job_id.scalar_one())
+    await session.commit()
+
+    async def run_with(fence: tuple[int, str, int]) -> None:
+        async with httpx.AsyncClient() as http:
+            await run_ingest(
+                session,
+                user_id=user_id,
+                source_id=source_id,
+                plugins={"batchdemo": _plugin([_item("a", "B-second", "second")])},
+                http=http,
+                fence=fence,
+            )
+        await session.commit()
+
+    await run_with((job_id, "worker-2", 1))  # reclaimed by another worker: stale
+    assert await _titles(session, user_id) == ["A-first"]
+    await run_with((job_id, "worker-1", 2))  # superseded attempt: stale
+    assert await _titles(session, user_id) == ["A-first"]
+    await run_with((job_id, "worker-1", 1))  # the current attempt stores
+    assert await _titles(session, user_id) == ["A-first", "B-second"]
+    assert await _revisions(session, user_id) == [(1, "A-first"), (2, "B-second")]
+    # The storing run is provenance for the version it delivered.
+    runs = await session.execute(
+        text("SELECT source_run_id FROM item_versions WHERE user_id = :u ORDER BY revision"),
+        {"u": user_id},
+    )
+    assert [r[0] is not None for r in runs] == [True, True]

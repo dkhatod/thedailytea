@@ -187,6 +187,7 @@ async def run_ingest(
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
     on_stage: Callable[[str, int, str], None] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
@@ -306,7 +307,9 @@ async def run_ingest(
                 stated_name = _stated_name(raw)
         store_started = time.monotonic()
         try:
-            new = await store_batch(pool, source_id, rows, fetched_at, pictures)
+            new = await store_batch(
+                pool, source_id, rows, fetched_at, pictures, fence=fence, source_run_id=run_id
+            )
         except BaseException as exc:
             report(
                 "store",

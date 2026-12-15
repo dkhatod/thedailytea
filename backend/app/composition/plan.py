@@ -101,22 +101,26 @@ def _number_parts(
         seen[key] = position
         numbered.append(replace(placement, part=position, parts=totals[key]))
 
+    # Parts of one unit link by unit sequence, not adjacency: a block tail
+    # drained at section end continues after a neighbouring block has
+    # printed, and the jump pointer must still name the unit's next page.
+    next_page: dict[int, str | None] = {}
+    ahead: dict[tuple[uuid.UUID, str], str] = {}
+    for index in range(len(numbered) - 1, -1, -1):
+        next_page[index] = ahead.get(unit_key(numbered[index]))
+        ahead[unit_key(numbered[index])] = numbered[index].page
+    behind: dict[tuple[uuid.UUID, str], str] = {}
     linked: list[Placement] = []
     for index, placement in enumerate(numbered):
-        following = numbered[index + 1] if index + 1 < len(numbered) else None
-        previous = numbered[index - 1] if index > 0 else None
-        continues = (
-            following.page
-            if following is not None and unit_key(following) == unit_key(placement)
-            else None
-        )
-        continued = (
-            previous.page
-            if previous is not None and unit_key(previous) == unit_key(placement)
-            else None
-        )
+        key = unit_key(placement)
+        continued = behind.get(key)
+        behind[key] = placement.page
         linked.append(
-            replace(placement, continues_on_page=continues, continued_from_page=continued)
+            replace(
+                placement,
+                continues_on_page=next_page[index],
+                continued_from_page=continued,
+            )
         )
 
     # A unit whose tail stopped at the ceiling says so on its last part, so the

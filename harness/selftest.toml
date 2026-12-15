@@ -1,0 +1,418 @@
+# The instrument registry — `make selftest` runs this file and nothing else.
+#
+# Registration is part of building. A gate is not done until it has a row here with a **valid**
+# input (it must answer), an **invalid** one (it must refuse), a `timeout` and an `invoker`;
+# `make selftest` reads those four facts and turns each into a judgement (harness/core/selftest.py).
+# The three defects this gate exists for were all live for hours because nothing ran the
+# instruments: `capacity-report` printed `—` with exit 0, bare `make reds` did not run, and
+# `scorecard` crashed where `studies: []` was refused.
+#
+# Every field is required; a missing field is a config error, not a default.
+#
+#   name     what the page prints
+#   entry    the file this row registers. Every `harness/*/**.py` command must appear here or in
+#            `[[registered]]` below, or it is `UNREGISTERED (new)` — a red. That is how the eighth
+#            instrument cannot hide.
+#   command  the exact command, as a person types it (`args` from the two inputs are appended)
+#   timeout  seconds one input may take. Over it is a finding, never a skip
+#   invoker  who runs it, in words. `manual: <reason>` is allowed only with the reason, because
+#            "nobody calls this" printed as a reason is the bug this file reports. Anything else
+#            is a claim the run checks: the command's token is searched for in the `Makefile`,
+#            `harness/harness.toml` and `.github/workflows/`, and a miss is a red.
+#   valid    { args, expect }  — `row` needs a line carrying a number; `text` needs any line
+#   invalid  { args, expect }  — `refuses` means exit != 0 with a line naming the absence, or
+#            `NOT MEASURED`. `exit 0` with `—` is the sin; a traceback is a crash, not a refusal.
+#            Two optional fields: `setup` (a shell line that provisions the input — the row gets
+#            its own `$VISIBILITY_HOME`, the name `home.HOME_ENV` reads, so this never writes the
+#            tree) and `note` (a refusal
+#            nobody can trigger cheaply: printed as `accepted`, never silent).
+#
+# What this file cannot see: whether the invoker *matters* (a target nothing calls counts as
+# invoked), whether an answer is *right* (only that it carries a value), and how long a real
+# workload takes — the cap is 90 s, so a slow instrument is priced by the timeout, not measured.
+
+[[instrument]]
+name = "capacity-report"
+entry = "harness/core/capacity.py"
+command = "make capacity-report"
+timeout = 20
+invoker = "the owner's read of `[capacity]` in harness/harness.toml: the CPU rung is set from this table"
+# The fixture must be a **guard receipt**, and there are exactly two ways to get it wrong -- both
+# were wrong here, and the row only looked green because the lake env var had a second spelling, so
+# every row's `setup` wrote into the SHARED runs dir and the report priced a stranger's receipts.
+# Once `LAKE_ENV` is one name, the lake is this fixture and nothing else:
+#   1. the key is `cmd`, the one `scripts/memguard.sh` writes and `capacity_report.command_class`
+#      reads. `command` classifies as `other` and no class then answers the rung.
+#   2. it needs `P95_MIN_N` = 5 rows. Two rows are not a percentile, so `cpu_priced()` is False and
+#      the instrument answers `NOT MEASURED` with exit 2 -- correctly. The threshold is a design
+#      rule ("five rows is the smallest n where p95 is not the maximum wearing a statistical
+#      name"), so the fixture grew to five; the gate was not relaxed to accept two.
+valid = { args = [], setup = '''
+mkdir -p "$VISIBILITY_HOME"
+cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.2, "peak_mb": 120.0, "cpu_s": 2.9, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 2.8, "peak_mb": 118.0, "cpu_s": 2.6, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.0, "peak_mb": 121.0, "cpu_s": 2.7, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 3.1, "peak_mb": 119.0, "cpu_s": 2.8, "exit": 0}
+{"cmd": "pytest harness/tests/test_capacity.py -q", "seconds": 2.9, "peak_mb": 117.0, "cpu_s": 2.5, "exit": 0}
+JSON
+''', expect = "row" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
+name = "find"
+entry = "scripts/concepts.py"
+command = "make find"
+timeout = 20
+invoker = "manual: the first of the five commands every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
+valid = { args = ["TERM=capacity"], expect = "text" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
+name = "explain"
+entry = "scripts/explain.py"
+command = "make explain"
+timeout = 20
+invoker = "manual: the page a person opens when a gate is red; `make verdict` and the briefs cite it, no recipe runs it"
+valid = { args = ["ARGS=--list"], expect = "text" }
+invalid = { args = ["ARGS=no-such-gate"], expect = "refuses" }
+
+# `claims` is graded on `--score`, not `--check`, and that is not a weaker input: an unjudged claim
+# past its `expires` date reddens `--check` (silence is scored failed, by design, `claims.py` line 30),
+# so a `--check` valid probe would turn this row red on the register's calendar rather than on the
+# tree's. `--score` is the number a report pastes and it exits 0 whatever the register says.
+[[instrument]]
+name = "claims"
+entry = "harness/bin/claims.py"
+command = "make claims"
+timeout = 20
+invoker = "make ops runs it as its `claims` step (`scripts/ops.py`: `make claims ARGS=--check --score`), and a lane runs it at close per `docs/lanes.md`"
+valid = { args = ["ARGS=--score"], expect = "row" }
+invalid = { args = ["ARGS=--lane no-such-lane --check"], expect = "refuses" }
+
+[[instrument]]
+name = "reviews"
+entry = "scripts/reviews.py"
+command = "make reviews"
+timeout = 25
+invoker = "the owner's read of a ledger whose rows expire: `make crit` writes it and `make verdict` cites it"
+valid = { args = ["ARGS=--due"], expect = "text" }
+invalid = { args = ["ARGS=crit /nope/x.html"], expect = "refuses" }
+
+[[instrument]]
+name = "facts"
+entry = "scripts/facts.py"
+command = "make facts"
+timeout = 25
+invoker = "the briefs: `make fact ID=...` is what a lane pastes instead of a paragraph, and `make facts --check` re-runs every row at HEAD"
+valid = { args = ["ARGS=--list"], expect = "text" }
+invalid = { args = ["ARGS=--id no-such-fact"], expect = "refuses" }
+
+[[instrument]]
+name = "life"
+entry = "scripts/life.py"
+command = "make life"
+timeout = 25
+invoker = "the owner's read of how long work takes: lead time and change-failure, derived from the lake"
+valid = { args = ["ARGS=--json"], expect = "text" }
+invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
+
+# --- entry points that are not gates: named once, with why they are not a row ------------------
+
+[[registered]]
+entry = "harness/bin/harness.py"
+why = """`check` is advisory (exit 0 whatever it finds) and `friction` writes the private inbox, so a
+row would file a record on every green run. Its one refusal shape is `[error] …` exit 1 from the
+`except` at the bottom, which is not a measured absence. The four subcommands are exercised by
+harness/tests/test_public_cli.py, which is where a gate belongs — selftest runs instruments, not
+tests."""
+
+[[registered]]
+entry = "harness/core/selftest.py"
+why = """the gate itself: `make selftest` runs it. A row that runs the gate is a recursion, and its
+refusal (exit 1 CONFIG on a manifest that cannot be run, exit 2 on a dirty tree) is the page's own
+first line, not a row. Registering it here is what keeps the scan honest about it."""
+
+# --- entry points that landed after this branch was cut, and are not yet instruments -----------
+# Discovered on this tree the moment pass two and pass three landed: two instruments arrived while
+# this branch was in the queue. They get a `[[registered]]` row and not an `[[instrument]]` row
+# because the row needs `valid` and `invalid` probes, and the shape of a correct refusal is the
+# instrument owner's knowledge, not the lander's. A registered row is the honest state: present,
+# not judged, and named here rather than left to hide as `UNREGISTERED (new)`.
+
+[[registered]]
+entry = "harness/scorecard/__init__.py"
+why = """`make scorecard` (`python -m harness.scorecard`) landed from lane/scorecard in pass two, after
+this branch was cut. It wants a row: its valid probe is a priced table from a non-empty lake and its
+invalid probe is the refusal for an empty one, and the second is exactly what the empty-lake fixture
+this branch built a defect over can supply. That row is the scorecard lane's to write."""
+
+[[registered]]
+entry = "harness/session/report.py"
+why = """`make session-report` (`python -m harness.session.report`) landed from lane/session-adapters in
+pass two, after this branch was cut. It is deliberately exit-0 on an absent source ("an absent source
+is a state of the world, not a failure"), so its refusal shape is a state, not a verdict - the row
+needs its owner's call on which of the two states counts as `valid`."""
+
+# --- entry points the tracking move created: named here, not left to hide as UNREGISTERED ------
+# `land/final5` (landing lane `land-devx`) merged `lane/devx-home`, which moved the work-log lint
+# out of the gitignored `harness-local/agent-workflow/tools/` into a tracked `harness/devx/`. That
+# move is what surfaced the first of these two: the scan never saw the file because it was where no
+# gate looks (LAW-QUEUE 71), and the moment it became tracked it became `UNREGISTERED (new)` — the
+# gate working, one step after the move rather than before it.
+#
+# Both are `[[registered]]` and not `[[instrument]]` for a reason the manifest itself states: a row
+# needs a `valid` probe and an `invalid` one, and `run_row` builds the child from `shlex.split`, so
+# an `args` entry cannot interpolate the per-row `$VISIBILITY_HOME` that `setup` writes. A fixture
+# directory under that home is therefore unreachable from `args`, and the alternative — probing the
+# live tree — cannot answer, because `evidence/worklogs/lanes/land-final.md` is still red at this
+# head (one pre-existing log with no `## LOG` block). Naming the probes is the honest state; the
+# owner writes the row when the fixture can be reached.
+
+[[registered]]
+entry = "harness/devx/worklog_lint.py"
+why = """`make log-lint` (`harness/devx/worklog_lint.py`) — the rung LAW-QUEUE 72 holds: the `## LOG`
+block and the §10 kit-verb rows over **tracked** lane logs, with the gitignored corpus counted
+report-only (LAW-QUEUE 74). Its 35 tests are `harness/devx/tests/test_worklog_lint.py`, where its
+grading is judged today. The row it wants: `valid` is a `--repo` fixture whose one log carries the
+heading alone on its line and a fenced block beneath it, expecting `enforced: 1 tracked log(s), 0
+red`; `invalid` is the same fixture with the heading only in prose — the shape `grep -c` scores 2
+on — expecting exit 1 that names the file. Both need `args` to reach a fixture directory, which is
+the `shlex.split` limit above. Declared non-gate in the census (`make explain log-lint`): it reports
+on lane logs, not on the product, and no `verify-*` chain calls it."""
+
+[[registered]]
+entry = "scripts/quick.py"
+why = """`make quick` (`scripts/quick.py`) landed from `lane/quick-gate` on `land/final4` @ `e9517d8a1`
+and was already `UNREGISTERED (new)` on that base — measured, not inferred: `make selftest` in a
+detached worktree at `e9517d8a1` prints **1 red** and it is this one (`/tmp/wt-ldevx-base`, receipt in
+`evidence/worklogs/lanes/land-devx.md`). Registered rather than judged because its `valid` probe is
+a four-stage run over a **seeded lake** (23 s in this lane's measurement, and stage 4 needs an edge
+that really selects tests) and its `invalid` probe is `affected: unknown (<file> — no run executed
+it)`, which is a printed state and not a refusal. `scripts/tests/test_quick.py` (17 tests over both
+`quick.py` and `quick_affected.py`) is where it is judged today. That row is the quick-gate lane's
+to write."""
+
+# --- gates the standard names that this tree does not carry -----------------------------------
+# Printed on every page, never silently skipped. Measured on 14 Dec against 60 local branch tips:
+# `git grep -l '^<name>:' <ref> -- Makefile`. Drop a row here when the gate lands with its own
+# `[[instrument]]` row; a row here is not a substitute for a row there.
+
+
+
+[[unlanded]]
+name = "census"
+where = "no make target on any of 60 local branch tips"
+
+[[unlanded]]
+name = "who"
+where = """**retired, not unlanded** — the row here used to be an `[[instrument]]` naming `scripts/who.py`
+and `make who`; neither is on this tree, and nothing compared the two, so `make selftest` ran a
+registry row for a script that did not exist. `git show 330aa53fd:Makefile` keeps the retirement
+note at `# --- Who owns this fact: DEMOTED to one line (audit 14 Dec)` and `scripts/who.py` has no
+blob there: the target mapped one fact across six indexes, nothing invoked it, nothing consumed it,
+and its 519-line test was maintained for a habit rather than a reader. The one line it stood for is
+`git grep -n '<fact>'` plus `make find TERM=<fact>`. This row prints as NOT ON THIS TREE so the
+absence is visible, and `validate_registry` now refuses to let a phantom come back as an instrument.
+It stays here rather than being deleted: a reader who remembers `make who` should find out why it
+cannot run, not find nothing."""
+
+# --- entry points this gate can see and does not judge, one reason per family ---------------
+# An `[[excluded]]` row is a *family* justified once. The page prints every path a glob matches,
+# so a file joining a family is visible without being a red: the defect this gate was fixed for
+# was invisibility, not the absence of a verdict. A glob matching nothing is a PHANTOM red, so an
+# exclusion cannot outlive the files it describes.
+
+[[excluded]]
+glob = "scripts/check_doc_*.py"
+why = """the doc lints (`check_doc_citations`, `check_doc_freshness`, `check_doc_headings`): one input,
+the documentation tree, and no interesting refusal — an unreadable citation is a red, not an
+absence. `make verify-docs` is the chain that judges them and is itself invoked by `make
+verify-fast`; a row per lint would re-run the same tree three times under one gate."""
+
+[[excluded]]
+glob = "scripts/check_sizes*.py"
+why = """the size budgets (`check_sizes`, `check_sizes_delta`): their valid input is the tree and their
+refusal is a ceiling a file crossed, which is `make check-sizes` and `make verify-fast`'s to
+assert. A probe here would need a fixture tree over budget, and `check_sizes_delta` already owns
+that falsifier against a base."""
+
+[[excluded]]
+glob = "scripts/verify_*.py"
+why = """the verify stages (`verify_commit`, `verify_stages`, `verify_tally`): steps of `make
+verify-full`, which aggregates their exit codes. Each needs the whole suite or the lake to answer,
+which is the slowness `selftest` exists to stay clear of."""
+
+[[excluded]]
+glob = "scripts/test*.py"
+why = """the suite instruments (`test_health`, `test_value`, `tests_cmd`): they answer only against a
+database and a real pytest run, and this gate runs instruments only — no tests, no composes, no
+renders. `make test-health` and `make test-value` are the readers, both inside `make verify-full`."""
+
+# --- one named tool each: present, not judged -------------------------------------------------
+# Not one shared sentence, because the honest reason differs per tool and a template would be the
+# rubber stamp this registry exists to avoid. Each names its make target and what a probe would
+# need. The count is the debt: `make selftest` prints it on the head line.
+
+[[registered]]
+entry = "scripts/adr_index.py"
+why = """`make verify-docs` — the ADR index `make verify-docs` rebuilds and compares. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/cost.py"
+why = """`make cost` — costs a pytest selection before you pay it. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/cover.py"
+why = """`make cover` — reads a plan already on disk and says what it covers. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/defect_replay.py"
+why = """`make defect-replay` — replays a recorded defect to prove a fix holds. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/engine_ab.py"
+why = """`make engine-ab` — the A/B of two engines over the same material. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/evidence.py"
+why = """`make evidence` — routes evidence to the clone's copy, never the worktree's. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/export_faces.py"
+why = """`make faces` — exports a face set for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/flake_hunt.py"
+why = """`make flake-test` — hunts flakes by re-running a selection. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/harness_docs.py"
+why = """`make verify-docs` — rebuilds the harness documentation `make verify-docs` compares. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/instance_curated_fonts.py"
+why = """`make faces` — instances the curated fonts the renderer reads. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/instruments.py"
+why = """`make instruments` — the instrument-health page, which asks every declared instrument to refuse a malformed input. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/judge.py"
+why = """`make judge` — reads a plan already on disk and judges it. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/land_gate.py"
+why = """`make land-gate` — re-runs the integration gate at a landing's merge sha. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/lanes.py"
+why = """`make lanes` — the lane registry: who is editing what, right now. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/law_check.py"
+why = """`make law-check` — the law gate: every rule states where it is true, and every path and `make`
+target it names exists at HEAD or on the branch the rule declares. Registered rather than judged: its
+refusals are already the cases in `test_law_check.py` (a planted path, a sha that is not an ancestor,
+a dirty tree, an absent page), so a `valid`/`invalid` pair in this manifest would be a second opinion
+about the same contract — and each probe here costs a subprocess plus a git read of every branch a
+rule declares. Found by this merge and by neither head: `scripts/law_check.py` arrives with
+`lane/law-gate`, the widened scan that demands a row for every entry point under `scripts/` arrives
+with the base; the lane's own head read `exit 0 — all green` and the base's `32 registered, not
+judged`, and only the union read `UNREGISTERED (new): scripts/law_check.py`."""
+
+[[registered]]
+entry = "scripts/mutation_probe.py"
+why = """`make mutation-score` — scores one mutation probe against the suite. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/ops.py"
+why = """`make ops` — the unattended night: the ordered landing queue, then `reds`/`claims`/`flakes`, then
+`evidence/ops/<date>.md`. Registered rather than judged because a row that runs it would run the whole
+night inside a 90 s gate — the suite this gate exists to avoid, not an instrument. Its cheap probe, if
+a later lane writes the pair, is `ARGS=--dry-run`: prints the plan and runs nothing. Found by this
+branch's widened scan on its first run (scripts/ has no recipe-free blind spot any more)."""
+
+[[registered]]
+entry = "scripts/page_end.py"
+why = """`make page-end` — renders the page end the composition asks for. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/pr_stack.py"
+why = """`make pr-stack` — routes one PR through three questions. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/quarantine.py"
+why = """`make flake-quarantine` — quarantines a flaking test with an expiry. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/reap.py"
+why = """`make reap` — kills the pytest trees a dead lane left behind. Registered rather than judged: its
+listing is a function of the ambient machine, so a `valid`/`invalid` pair would be the coin §56 warns
+about, and its `--execute` arm kills processes — nothing a gate may do (§52: a check must not write).
+Its output shape is already pinned where it belongs, by `test_reap.py`'s eight cases and by
+`test_receipt_width.py`. Found by this merge and by neither head: `scripts/reap.py` is new on
+`972ed590a` (added with `make reap`), the widened scan that demands a row for it is new on
+`7735a8e5b` — each branch alone was green and the union was red."""
+
+[[registered]]
+entry = "scripts/reds.py"
+why = """`make reds` — the reds ledger: fixed, or accepted with a reason and an expiry. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/report.py"
+why = """`make report` — one page a stranger can read. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/run_drills.py"
+why = """`make drills` — runs the recorded drills. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/sabotage.py"
+why = """`make sabotage` — the mutation guard set behind `make verdict --slow`. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/static_delta.py"
+why = """`make verify-static-delta` — the static delta against a base, and what it does not cover. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/upkeep.py"
+why = """`make upkeep` — the upkeep list: what has no reader left. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/verdict.py"
+why = """`make verdict` — the merge verdict: SAFE, NOT SAFE, or UNKNOWN with the basis printed. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "harness/bin/claims.py"
+why = """the claim CLI (`claim`/`release`/`list` over claims.jsonl): a lane runs it to take and drop a
+path claim. Registered rather than judged because it was `UNREGISTERED (new)` on the base this
+branch grew from — the scan found it and the registry did not, so `make selftest` was already exit 1
+before this branch touched the file. Its valid probe is `list` over an empty claim set; its invalid
+probe is a release naming no path, and whether that refuses or no-ops is that tool's owner's call."""

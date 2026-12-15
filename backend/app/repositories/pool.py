@@ -1,8 +1,10 @@
-"""User-scoped pool writes: source runs, items, item versions (docs/schema.md §3.3).
+"""User-scoped pool writes: items and item versions (docs/schema.md §3.3).
 
 `item_versions` is append-only (AGENTS.md invariant): this module inserts
 versions and never updates or deletes one. Reading the pool for composition
-belongs to the compose service (TASK-DK0003).
+belongs to the compose service (TASK-DK0003). The shell of one ingest attempt —
+the run row it opens and the job fence it must hold — is
+`app.repositories.ingest_attempts`, which this class inherits.
 """
 
 from __future__ import annotations
@@ -15,57 +17,10 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.repositories.base import BaseRepository
+from app.repositories.ingest_attempts import IngestAttemptRepository
 
 
-class PoolRepository(BaseRepository):
-    # --- source_runs -------------------------------------------------------
-
-    async def start_run(self, source_id: uuid.UUID, *, started_at: dt.datetime) -> int:
-        row = await self._session.execute(
-            text(
-                "INSERT INTO source_runs (source_id, user_id, started_at, status)"
-                " VALUES (:source_id, :user_id, :started_at, 'running') RETURNING id"
-            ),
-            {"source_id": source_id, "user_id": self.user_id, "started_at": started_at},
-        )
-        return row.scalar_one()
-
-    async def finish_run(
-        self,
-        run_id: int,
-        *,
-        status: str,
-        finished_at: dt.datetime,
-        duration_ms: int,
-        items_seen: int = 0,
-        items_new: int = 0,
-        items_invalid: int = 0,
-        error_code: str | None = None,
-        error_detail: str | None = None,
-    ) -> None:
-        await self._session.execute(
-            text(
-                "UPDATE source_runs SET status = :status, finished_at = :finished_at,"
-                " duration_ms = :duration_ms, items_seen = :seen, items_new = :new,"
-                " items_invalid = :invalid, error_code = :error_code,"
-                " error_detail = :error_detail"
-                " WHERE id = :id AND user_id = :user_id"
-            ),
-            {
-                "id": run_id,
-                "user_id": self.user_id,
-                "status": status,
-                "finished_at": finished_at,
-                "duration_ms": duration_ms,
-                "seen": items_seen,
-                "new": items_new,
-                "invalid": items_invalid,
-                "error_code": error_code,
-                "error_detail": error_detail,
-            },
-        )
-
+class PoolRepository(IngestAttemptRepository):
     # --- items and versions -----------------------------------------------
 
     async def item_id(self, source_id: uuid.UUID, external_id: str) -> uuid.UUID:
@@ -96,7 +51,7 @@ class PoolRepository(BaseRepository):
             text(
                 "SELECT content_hash FROM item_versions"
                 " WHERE item_id = :item_id AND user_id = :user_id"
-                " ORDER BY fetched_at DESC, id DESC LIMIT 1"
+                " ORDER BY revision DESC LIMIT 1"
             ),
             {"item_id": item_id, "user_id": self.user_id},
         )
@@ -152,11 +107,48 @@ class PoolRepository(BaseRepository):
                 "SELECT DISTINCT ON (item_id) item_id, content_hash"
                 " FROM item_versions"
                 " WHERE item_id = ANY(:ids) AND user_id = :user_id"
-                " ORDER BY item_id, fetched_at DESC, id DESC"
+                " ORDER BY item_id, revision DESC"
             ),
             {"ids": list(item_ids), "user_id": self.user_id},
         )
         return {m["item_id"]: bytes(m["content_hash"]) for m in rows.mappings()}
+
+    async def lock_items(self, item_ids: Sequence[uuid.UUID]) -> None:
+        """Lock item rows in stable id order (slice B store serialization).
+
+        Concurrent batch stores for the same items queue here; the second
+        re-reads heads under the lock and inserts nothing the winner wrote.
+        Locking is per batch, in id order, so two batches cannot deadlock
+        by taking items in opposite orders. No network happens under it.
+        """
+        if not item_ids:
+            return
+        await self._session.execute(
+            text(
+                "SELECT id FROM items WHERE id = ANY(:ids) AND user_id = :user_id"
+                " ORDER BY id FOR UPDATE"
+            ),
+            {"ids": list(item_ids), "user_id": self.user_id},
+        )
+
+    async def head_revisions(
+        self, item_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, tuple[bytes, int]]:
+        """Latest (content_hash, revision) per item, for the locked recheck."""
+        if not item_ids:
+            return {}
+        rows = await self._session.execute(
+            text(
+                "SELECT DISTINCT ON (item_id) item_id, content_hash, revision"
+                " FROM item_versions"
+                " WHERE item_id = ANY(:ids) AND user_id = :user_id"
+                " ORDER BY item_id, revision DESC"
+            ),
+            {"ids": list(item_ids), "user_id": self.user_id},
+        )
+        return {
+            m["item_id"]: (bytes(m["content_hash"]), int(m["revision"])) for m in rows.mappings()
+        }
 
     async def insert_version(
         self,
@@ -173,15 +165,19 @@ class PoolRepository(BaseRepository):
         content_hash: bytes,
         content_hash_version: int,
         fetched_at: dt.datetime,
+        source_run_id: int | None = None,
     ) -> uuid.UUID:
         row = await self._session.execute(
             text(
                 "INSERT INTO item_versions (item_id, user_id, type, schema_version, title, url,"
                 " canonical_url, canonical_url_version, published_at, payload,"
-                " content_hash, content_hash_version, fetched_at)"
+                " content_hash, content_hash_version, fetched_at, source_run_id, revision)"
                 " VALUES (:item_id, :user_id, :type, :schema_version, :title, :url,"
                 " :canonical_url, :canonical_url_version, :published_at,"
-                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at)"
+                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at,"
+                " :source_run_id,"
+                " (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
+                "  WHERE item_id = :item_id AND user_id = :user_id))"
                 " RETURNING id"
             ),
             {
@@ -198,6 +194,7 @@ class PoolRepository(BaseRepository):
                 "content_hash": content_hash,
                 "content_hash_version": content_hash_version,
                 "fetched_at": fetched_at,
+                "source_run_id": source_run_id,
             },
         )
         return row.scalar_one()
@@ -215,10 +212,11 @@ class PoolRepository(BaseRepository):
             text(
                 "INSERT INTO item_versions (item_id, user_id, type, schema_version, title, url,"
                 " canonical_url, canonical_url_version, published_at, payload,"
-                " content_hash, content_hash_version, fetched_at)"
+                " content_hash, content_hash_version, fetched_at, source_run_id, revision)"
                 " VALUES (:item_id, :user_id, :type, :schema_version, :title, :url,"
                 " :canonical_url, :canonical_url_version, :published_at,"
-                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at)"
+                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at,"
+                " :source_run_id, :revision)"
             ),
             [
                 {**row, "user_id": self.user_id, "payload": json.dumps(row["payload"], default=str)}

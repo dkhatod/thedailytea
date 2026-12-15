@@ -7,7 +7,7 @@ gate.
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import os
 import shutil
@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -167,7 +168,7 @@ def run(
 
 def observer_env(tmp_path: Path) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env.pop("TDT_RUN_DIR", None)
     return env
 
@@ -435,7 +436,15 @@ def test_summary_redacts_environment_values_and_item_bodies(tmp_path: Path) -> N
         assert secret not in summary_text
         assert secret not in human_text
     assert SENTINEL in (path / "events.jsonl").read_text(encoding="utf-8")
-    assert SENTINEL in (path / "native" / "pytest.xml").read_text(encoding="utf-8")
+    # Federation step 3 premise change: native/pytest.xml is scrubbed at
+    # finalize before digest/publish (it is now uploaded), so the raw
+    # traceback surface is gone -- failure message/text are bounded.
+    # The parametrized node id still names the sentinel in the testcase
+    # name attribute, exactly as it does in events.jsonl nodeids.
+    native_root = ET.parse(path / "native" / "pytest.xml").getroot()  # noqa: S314 - locally generated JUnit
+    for failure in native_root.iter("failure"):
+        assert len(failure.attrib.get("message", "")) <= 120
+        assert len(failure.text or "") <= 120
 
     assert "failure=" in human_text
     summary = json.loads(summary_text)
@@ -615,7 +624,7 @@ def test_child_gets_observer_namespace_handshake_without_observer_owned_tdt_vars
     env = {
         key: value
         for key, value in observer_env(tmp_path).items()
-        if key == "TDT_VISIBILITY_HOME" or not key.startswith(("TDT", "TDTOBS"))
+        if not key.startswith(("TDT", "TDTOBS"))
     }
     env["ENV_PROBE_PATH"] = str(tmp_path / "child-env.json")
     env["TDT_OBSERVER"] = str(OBSERVE)
@@ -657,14 +666,10 @@ def test_child_gets_observer_namespace_handshake_without_observer_owned_tdt_vars
 
 
 def _common_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "tdt_visibility_retention_common",
-        TOOL_DIR / "tdt_test_visibility" / "common.py",
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """`common` as a package member: its `from .home import ...` needs a parent package."""
+    if str(TOOL_DIR) not in sys.path:
+        sys.path.insert(0, str(TOOL_DIR))
+    return importlib.import_module("tdt_test_visibility.common")
 
 
 def _fake_run_names() -> list[str]:

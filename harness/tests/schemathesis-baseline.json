@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "schemathesis_version": "4.35.3",
+  "entries": [
+    {
+      "id": "58b8a1",
+      "operation": "GET /v1/profiles/{profile_id}/editions",
+      "check": "status_code_conformance",
+      "failure": "UndefinedStatusCode",
+      "signature": "404",
+      "first_seen": "2026-12-13",
+      "last_seen": "2026-12-13"
+    },
+    {
+      "id": "f38512",
+      "operation": "POST /v1/profiles",
+      "check": "positive_data_acceptance",
+      "failure": "RejectedPositiveData",
+      "signature": "422",
+      "first_seen": "2026-12-13",
+      "last_seen": "2026-12-13"
+    },
+    {
+      "id": "a390c9",
+      "operation": "POST /v1/profiles",
+      "check": "status_code_conformance",
+      "failure": "UndefinedStatusCode",
+      "signature": "400",
+      "first_seen": "2026-12-13",
+      "last_seen": "2026-12-13"
+    }
+  ]
+}
