@@ -19,21 +19,25 @@ Three limits, said here rather than discovered later:
   invent the missing directory for it.
 - the words a body uses to assert absence are a **list** (§75): the next spelling re-opens the
   class.
-- the list is **vocabulary, not tense**, so `TIMESCOPE` is what makes a history sentence safe: a
-  sentence that names a date, a sha, `until` or `before` is about *then* and is not a claim about
-  today. The price is stated where the gate prints it: a false **historical** absence is never
-  caught by this module.
+- the list is **vocabulary, not tense**, so a time scope is what makes a history sentence safe: a
+  sentence placed at a **sha** or a **date** is about *then*. A sha is resolved, so it excuses only
+  the names that commit's tree does **not** have — keying the exemption on the words `was`,
+  `until` or `before` instead silenced `` `law_check.py` was not in this tree at `4b98efb9e` ``,
+  which that commit's tree contradicts. A date is not resolved (date → commit is a second reader of
+  `git log`), so it excuses the whole sentence, and the price is stated where the gate prints it: a
+  false **dated** absence is not caught by this module.
 - an absence asserted about a **pronoun** ("It does not exist at HEAD") is unreachable: the phrase
   is in one sentence and the name in the previous one, no window reaches it, and the widest window
-  that would reach it reds the honest form as well. **The page does not use the shape** — §76 was
-  rewritten to "nothing builds it yet" — and a rule that wants the pronoun form must name the
-  artefact or say `PROSE` (§80).
+  that would reach it reds the honest form as well. This is the gate's stated gap, not a rule it
+  enforces: the docstring says so, and `test_law_absence` proves the **live page** cannot
+  reintroduce the shape without a test naming it.
 """
 
 from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 
 #: A path claim: a directory we own, then anything, ending in a name or a slash.
 PATH_CLAIM = re.compile(
@@ -53,6 +57,10 @@ ROOT_FILES = frozenset(
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 MAKE_IN_SPAN = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9-]*)")
 MAKE_UNSPACED = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9]*[-_][a-z0-9-]*)")
+#: Inside a **strike** the name is already marked as a name, so the guard that keeps `make it`
+#: English is unnecessary: `~~make who~~` is the claim, and it printed "a strike names no path or
+#: target" — a red for the tree it was asking about. The backticked form is the page's own.
+MAKE_IN_STRIKE = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9-]*)")
 #: A struck name is an assertion of absence, not a claim of presence.
 STRUCK = re.compile(r"~~([^~\n]+)~~")
 
@@ -71,19 +79,32 @@ ABSENCE = (
 #: A sentence: the phrase and the name have to be one claim, and a wrapped page splits one sentence
 #: over three lines (§81's `does not` / `exist`), so the body is flowed before it is split.
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
-#: Words that place a sentence in the **past**, so its absence is a claim about *then*: a date, a
-#: sha, `until`, `before`, `as of`. Without this the list above is a rule about vocabulary and reds
-#: honest history — `` `scripts/law_claims.py` was not in this tree at `4b98efb9e`, and is now ``
-#: was true and was red. A bare hex token needs a digit so an English word cannot be mistaken for a
-#: sha. The cost is printed with the window: a false *historical* absence is not caught here.
-TIMESCOPE = re.compile(
-    r"\b(?:until|before|as of|prior to|on that head|at that head|at the time)\b"
-    r"|`[0-9a-f]{7,40}`"
-    r"|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b"
-    r"|\b20\d\d-\d\d-\d\d\b"
-    r"|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
+#: Words that place a sentence in the **past**: a **sha** or a **date**. Without a scope the list
+#: above is a rule about vocabulary and reds honest history — `` `scripts/law_claims.py` was not in
+#: this tree at `4b98efb9e`, and is now `` was true and was red.
+#:
+#: A sha is a **place this module can resolve**: it names a commit, and whether that commit's tree
+#: has a path is the question `Repo.has_path` already answers for `NOT PRESENT AT`. The bare form
+#: needs a digit (`(?=[0-9a-f]*\d)`) so an English word drawn from `a`-`f` — `acceded`,
+#: `effaced` — cannot be mistaken for one.
+SHA_SCOPE = re.compile(r"`([0-9a-f]{7,40})`|\b(?=[0-9a-f]*\d)([0-9a-f]{7,40})\b", re.IGNORECASE)
+#: A **date**, which this module cannot resolve, so it scopes the whole sentence: date → commit is a
+#: second reader of `git log` and belongs in its own module, not in the absence falsifier.
+DATE_SCOPE = re.compile(
+    r"\b20\d\d-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
     re.IGNORECASE,
 )
+#: "Does this sentence carry a scope at all", and the alternatives are **joined**, never
+#: concatenated. A rewritten pattern that leaves a leading `|` matches the **empty string** at
+#: every position, so every absence sentence is silently exempt while the counter keeps rising and
+#: the gate stays green — the shape of the bug this class exists to catch, living in the class.
+#: Joining makes
+#: that edit impossible rather than tested; `test_law_absence` also asserts it cannot match a word.
+#:
+#: Words are deliberately **not** an alternative: `until`, `before`, `as of` are vocabulary, not
+#: tense — "as of today X does not exist" is a claim about *now* — and keying the exemption on them
+#: silenced five false claims in one review.
+TIMESCOPE = re.compile("|".join((SHA_SCOPE.pattern, DATE_SCOPE.pattern)), re.IGNORECASE)
 #: How far from the phrase its subject is read — back to catch `` `x.py` did not land `` and forward
 #: to catch "does not exist … `x.py`". A whole-sentence window reds the paths in the *other* clause
 #: (`facts.py` returns …, and `gone.py` never landed), which is a rule the gate would be inventing.
@@ -160,16 +181,20 @@ def path_claims(text: str, tree: frozenset[str]) -> set[str]:
     return {claim for claim in claims if claim}
 
 
-def target_claims(text: str) -> set[str]:
+def target_claims(text: str, *, struck: bool = False) -> set[str]:
     """`make foo` inside a code span, plus any bare name shaped like a target (a hyphen or `_`).
 
     Bare `make it`, `make one`, `make the` are English and would red every rule that reads well; a
     name that cannot be prose is unambiguous, and every real claim in this queue is backticked.
+    `struck=True` is the exception the strike already marks: there the span **is** the name, so a
+    bare struck `make <target>` is read and asked about the Makefile like the backticked one.
     """
     claims: set[str] = set()
     for span in CODE_SPAN.findall(text):
         claims |= set(MAKE_IN_SPAN.findall(span))
     claims |= set(MAKE_UNSPACED.findall(text))
+    if struck:
+        claims |= set(MAKE_IN_STRIKE.findall(text))
     return claims
 
 
@@ -188,7 +213,27 @@ def missing_paths(claims: set[str], tree: frozenset[str]) -> list[str]:
     return missing
 
 
-def false_absences(text: str, tree: frozenset[str]) -> tuple[list[str], int]:
+def time_scoped(sentence: str, real: str, has_path: Callable[[str, str], bool]) -> bool:
+    """Is `sentence` about *then*, **for this path**?
+
+    A date places the whole sentence in the past. A sha places it in the past only for the names
+    that commit's tree does **not** have: `` `law_claims.py` was not in this tree at `4b98efb9e` ``
+    is history, while the same words about `scripts/law_check.py` are false — that commit has the
+    file — and were green at `67937bbe5` because the exemption was keyed on the word *was* rather
+    than on the sha it names. One `cat-file -e` per (sha, path), and no sentence on today's page
+    asks for one.
+    """
+    if not TIMESCOPE.search(sentence):
+        return False
+    if DATE_SCOPE.search(sentence):
+        return True
+    shas = [quoted or bare for quoted, bare in SHA_SCOPE.findall(sentence)]
+    return bool(shas) and not any(has_path(sha, real) for sha in shas)
+
+
+def false_absences(
+    text: str, tree: frozenset[str], has_path: Callable[[str, str], bool]
+) -> tuple[list[str], int]:
     """Paths a body sentence calls absent while the tree has them, and how many sentences it read.
 
     The live case, one commit after a status flip to `LANDED`: "the file does not exist and `grep -c
@@ -214,12 +259,13 @@ def false_absences(text: str, tree: frozenset[str]) -> tuple[list[str], int]:
         if not phrases:
             continue
         checked += 1
-        if TIMESCOPE.search(sentence):
-            continue
         for at in phrases:
             window = sentence[max(0, at - NEAR[0]) : at + NEAR[1]]
             for claim in path_claims(window, tree):
                 real = unique_path(claim, tree)
-                if real not in found and not missing_paths({claim}, tree):
-                    found.append(real)
+                if real in found or missing_paths({claim}, tree):
+                    continue
+                if time_scoped(sentence, real, has_path):
+                    continue
+                found.append(real)
     return found, checked

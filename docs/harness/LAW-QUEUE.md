@@ -27,9 +27,13 @@ a commit through a lane, never by hand in a gitignored copy.
 exist. A retirement is **declared, not mentioned**: the gate reads the word only when it opens a line **at the true left margin**, or when it sits on the
 status line outside quotation marks — never from mid-sentence prose (§69's "on the merged head" is a rule about a head, not a retirement) and
 never from a quotation (changelog entry 39 reports that `git branch -d` refused "not fully merged", and a keyword match retired that live
-entry). **Indented, fenced or quoted is refused, not read:** a `MERGED` four spaces in, or inside a code fence, retired a live `LANDED` rule and
+entry). **Indented, bulleted, tabled, quoted or behind a nested quote is refused, not read:** a `MERGED` four spaces in — or behind `-`, `|` or a
+second `>`, where the gate used to retire nothing **and** red nothing — retired a live `LANDED` rule and
 took its sha check with it (§107, one commit after §108 red), so the word now retires nothing there — and the gate **reds it out loud** rather
-than ignoring it, because a status that hides is worse than one that is refused. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
+than ignoring it, because a status that hides is worse than one that is refused. **Two places are exempt, and both are places where the word
+buys nothing:** a `PROSE` rule and the dated changelog have no sha or branch to retire, so an indented or fenced **illustration of the syntax**
+there is prose about the syntax, not a retirement that hides. A fenced line is skipped everywhere: a quotation of some page is not this page's
+status, and the rule whose marker sits in a fence stays `LANDED` with its sha asked either way. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
 body keeps still is** — a body deleted by halves reds instead of passing as history, and the gate prints that cost beside the count, because
 `5 terminal` read as a status is the free pass §63 exists to close. A **merged** rule keeps its heading and loses its body — content that
 moved must not read as fact where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a
@@ -51,10 +55,14 @@ a struck name the tree has. Comparing the exact string alone is what certified a
 > choice, not a measurement, and both are printed here and in the gate's own legend so the reach is not a secret; they are asymmetric because
 > a claim's subject usually comes before its predicate, and the forward reach has to clear a command and an arrow. Right at the edge a false
 > absence **two characters** out of reach passes (one did), so the next spelling **and** the next distance re-open the class (§75). A **time-scoped history**
-> sentence — one that names a date or a sha, or says `until`/`before`/`as of` (“on that head the count was 0”, “`scripts/law_claims.py` was
-> not in this tree at `4b98efb9e`”) — is about *then*, so it is **not read as a claim about today**; the price is stated with it: a false
-> *historical* absence is never caught here. And an absence asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
-> name is in the sentence before, no window reaches it — so §76 names its artefact's target instead of pointing at it.
+> sentence is one placed at a **date** or at a **sha** (“`scripts/law_claims.py` was not in this tree at `4b98efb9e`”): it is about *then* and is
+> **not read as a claim about today**. A sha is a place the gate can ask, so it excuses only the names that commit's tree does **not** carry —
+> `` `law_check.py` was not in this tree at `4b98efb9e` `` is a red, because that commit has it. A date is not resolved (date → commit is a second
+> reader of `git log`), so it excuses the whole sentence and the price is stated with it: a false *dated* absence is never caught here. The
+> words `until`, `before`, `as of` are **not** a scope: “as of today X does not exist” is a claim about now, and keying the exemption on them
+> silenced five false claims. And an absence asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
+> name is in the sentence before, no window reaches it — so §76 names its artefact's target instead of pointing at it, and a test fails if a
+> rule body ever writes the shape again.
 
 
 **Why a queue, where it lives, and how a rule arrives (15 Dec, owner decision (A)).** The queue lived inside the gitignored

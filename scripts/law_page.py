@@ -51,16 +51,20 @@ UNMERGED = re.compile(r"\bUNMERGED\s*@\s*([A-Za-z0-9._][A-Za-z0-9._/-]*)")
 PROSE = re.compile(r"\bPROSE\b")
 #: Case-insensitive, and tested **before** `LANDED` (§42's `LANDED ... withdrawn` first line).
 TERMINAL = re.compile(r"\b(WITHDRAWN|MERGED)\b", re.IGNORECASE)
-#: The decoration a status line wears before the word: a blockquote, then bold. Nothing else — a
-#: `\s*` here would eat the indentation back and make the margin claim false again.
-_LEAD = r"(?:>\s*)?(?:\*{1,2}\s*)?"
+#: The decoration a status line wears before the word: a blockquote, then **bold**. Nothing else —
+#: a `\s*` here would eat the indentation back and make the margin claim false again, and `\*{1,2}`
+#: let `* MERGED` **declare**, because `*` is both bold and a list bullet: one list, two verdicts,
+#: and the one that declared also bought back the sha check. A single star is a bullet, not bold.
+_LEAD = r"(?:>\s*)?(?:\*\*\s*)?"
 #: A **declared** retirement: the word opens the line at the true left margin, behind that
 #: decoration. `[ \t]*` used to sit where `_LEAD` now stands and accepted any indentation, so four
 #: spaces of quotation retired a live rule and took its sha check with it (§107).
 MARKER = re.compile(rf"(?m)^{_LEAD}(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
-#: A retirement word that **opens a line** but cannot declare it: indented, fenced, or wrapped in a
-#: quote. Reported (`refused`) instead of read: refusing it silently would be the same hiding.
-REFUSED = re.compile(rf"(?m)^[ \t]*{_LEAD}['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: What a line can wear before the word and still **not** declare it: a bullet, a table pipe, a
+#: nested quote, a quote mark. `^[ \t]*` then `_LEAD` alone could not cross `-`, `|` or a second
+#: `>`, so `- MERGED`, `| MERGED |` and `> > MERGED` retired nothing **and** red nothing — the one
+#: outcome this module calls worse than a refusal.
+REFUSED = re.compile(r"(?m)^[ \t]*(?:[-*|>]+\s*)*['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
 #: A code fence: a retirement inside one is a quotation of some page, not this page's own status.
 FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
 #: What a line quotes is reported, not claimed: `"not fully merged"` is about someone else's branch.
@@ -99,13 +103,18 @@ def refused(body: str) -> str | None:
 
     None when the rule declares a retirement (that one is read) or carries no line-opening word at
     all (that one is a mention, like §69's). Anything else is refused and `law_check` reds it,
-    because a word four spaces in — or in a fence, or in a quote that opens the line — buys back the
-    sha check while reading as history.
+    because a word four spaces in — behind a bullet, or in a quote that opens the line — buys back
+    the sha check while reading as history.
+
+    A **fence** is skipped, not refused: a fenced line is a quotation of some page, and the word
+    there already retires nothing (`retirement` would not read it either), so refusing it bought
+    loudness and cost the page the right to illustrate its own syntax. §132 shows the marker inside
+    a fence stays `LANDED` and has its sha asked either way — the refusal was never the safety.
     """
     if retirement(body):
         return None
-    for line, _fenced in _lines(body):
-        if REFUSED.match(line):
+    for line, fenced in _lines(body):
+        if not fenced and REFUSED.match(line):
             return line.strip()
     return None
 

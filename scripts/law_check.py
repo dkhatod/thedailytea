@@ -237,7 +237,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
         # about: both are reds now. A struck `make <target>` is the same claim about the Makefile,
         # and it was printed `ok` without ever being asked.
         names = path_claims(span, tree)
-        targets = target_claims(span)
+        targets = target_claims(span, struck=True)
         if not names and not targets:
             report.findings.append(
                 Finding(
@@ -282,8 +282,17 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     # A retirement word that opens a line anywhere but the left margin retires **nothing** — §107
     # (four spaces of quotation under a `LANDED` header) was counted terminal and its sha was never
     # asked, while §108, the same rule without the indentation, red. Reading it would be a free
-    # pass; ignoring it silently would be the same hiding. It is refused, out loud.
-    if hidden := refused(rule.body):
+    # pass; ignoring it silently would be the same hiding. It is refused, out loud — but only where
+    # the word could have **bought** something: a `LANDED`/`UNMERGED` rule's sha or branch check, or
+    # a rule stating no status at all. A `PROSE` rule has neither to lose, so an indented example of
+    # the syntax under it is prose about the syntax, not a retirement that hides; and the dated
+    # changelog is "the record of what was true then, not audited against today" in the page's own
+    # words, so its formatting is not what this gate reads.
+    status = rule.status
+    refutable = rule.source == LAW_PAGE and (
+        status is None or status.kind in {"landed", "unmerged"}
+    )
+    if refutable and (hidden := refused(rule.body)):
         report.findings.append(
             Finding(
                 where,
@@ -300,7 +309,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     # written as prose, and nothing read prose until the blind review at `184b510e3` forged a
     # fabricated path past a green gate with one. The rules already name paths, so the falsifier
     # needs no model: a body sentence that names a path the tree has, and calls it absent.
-    absent, read = false_absences(rule.body, tree)
+    absent, read = false_absences(rule.body, tree, repo.has_path)
     report.absence_checks += read
     for path in absent:
         report.findings.append(
@@ -313,7 +322,6 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
             )
         )
 
-    status = rule.status
     if status is None:
         # Keep auditing: the header is one defect, and the path it would have excused is another.
         # A page that stopped at the first defect per rule would hide §42's absent target behind the
@@ -606,14 +614,16 @@ LEGEND = (
     "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
     "does not carry what the rule names, a struck name the tree has (by path, directory, basename "
     "or case), a strike that names no path or target, a retirement word that opens a line but "
-    "not at the left margin, a body sentence calling a present path absent, or an unused "
+    "not at the left margin under a status it could have retired, a body sentence calling a "
+    "present path absent, or an unused "
     "UNMERGED · "
     "2 dirty tree, or no law page in this checkout: nothing measured. A terminal rule "
     "(withdrawn/merged) is a record: its status and sha are not audited, its names still are. An "
     f"absence sentence is read only within {NEAR[0]} characters back and {NEAR[1]} forward of the "
     "phrase - a choice, not a measurement, printed so the reach is not a secret - and not at all "
-    "when it names a date or a sha, or says `until`/`before`: that is history, and a false "
-    "*historical* absence is the price"
+    "when it names a date, or a sha whose tree does not carry the path: a sha is asked, a date is "
+    "not, so a false *dated* absence is the price. A `PROSE` rule and the dated record may "
+    "illustrate the syntax: their word retires nothing, so nothing is refused there"
 )
 
 

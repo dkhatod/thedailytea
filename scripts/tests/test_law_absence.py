@@ -29,6 +29,8 @@ false positive the 16 Dec review found, kept as a test in both spellings.
 
 from __future__ import annotations
 
+import itertools
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +40,8 @@ sys.path.insert(0, str(SCRIPTS.parent))
 sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import law_claims  # noqa: E402  # pyrefly: ignore[missing-import]
+from law_claims import SENTENCE  # noqa: E402  # pyrefly: ignore[missing-import]
 from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
     MAKEFILE,
     commit,
@@ -245,7 +249,13 @@ def test_a_time_scoped_history_sentence_is_not_a_present_tense_absence_claim(
 
 #: The blind review's §106 sentence at `0d3b4680e`, verbatim: **true** history ("was not in this
 #: tree at <sha>") that uses a listed absence phrase, so the gate read it as a claim about today.
-HISTORY_106 = "`scripts/law_claims.py` was not in this tree at `4b98efb9e`, and is now.\n"
+#: `{HEAD}` is the fixture's first commit, which the test makes sure does **not** yet carry
+#: `law_claims.py` — a hardcoded sha absent from the fixture repo proved only that the gate never
+#: resolved it.
+HISTORY_106 = "`scripts/law_claims.py` was not in this tree at `{HEAD}`, and is now.\n"
+#: §128 of the review: the **same words** about a path the named sha's tree **has**. Green at
+#: `67937bbe5` where it red at `0d3b4680e`, because the exemption was keyed on "was".
+FALSE_HISTORY_128 = "`scripts/law_check.py` was not in this tree at `{HEAD}`, and it is now.\n"
 
 #: §107's shape: `LANDED @ <sha>` plus a retirement word that does **not** open the line.
 LANDED_THEN_QUOTED = (
@@ -256,6 +266,7 @@ LANDED_THEN_QUOTED = (
 
 def landed_then(tmp_path: Path, marker: str) -> Path:
     """A rule whose sha is the base commit and whose body names a file that commit lacks."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
     repo = make_repo(
         tmp_path,
         law_of(rule(107, "Retired by a quotation", LANDED_THEN_QUOTED.replace("{marker}", marker))),
@@ -267,17 +278,80 @@ def landed_then(tmp_path: Path, marker: str) -> Path:
 def test_a_time_scoped_history_sentence_does_not_red(tmp_path: Path) -> None:
     """The false positive the review found: honest history that uses a listed phrase reds.
 
-    `git cat-file -e 4b98efb9e:scripts/law_claims.py` → absent, `… HEAD:…` → present, so the
-    sentence is true. `NEAR` and the phrase list are about **vocabulary**, not tense, and the page
-    says history "is not read at all" — a sentence that says which head it measured is about *then*.
+    The sha is a **real commit in this fixture** and the gate resolves it: the first commit does
+    not carry `scripts/law_claims.py`, HEAD does, so the sentence is true — and true for a reason
+    the gate can check, not because `TIMESCOPE` matched a string it never asked about.
+    """
+    repo = make_repo(tmp_path, law_of(rule(106, "History", f"**PROSE**\n\n{HISTORY_106}")))
+    commit(repo, {"scripts/law_claims.py": "# the claims module\n"}, "the claims module")
+
+    report = audit(repo)
+
+    assert report.findings == [], [red.line() for red in report.findings]
+    assert report.absence_checks == 1, "the sentence was read, not skipped by a word"
+    gate = law_check.Repo(repo)
+    before = gate.resolve("HEAD~1")
+    assert before and gate.has_path(before, "scripts/law_claims.py") is False, before
+    assert gate.has_path("HEAD", "scripts/law_claims.py") is True
+
+
+def test_a_false_history_sentence_about_a_path_the_named_sha_has_reds(tmp_path: Path) -> None:
+    """§128: the regression the review blocked this lane on.
+
+    The words are §106's, the phrase is listed, and the sha is one the fixture really has — whose
+    tree carries `scripts/law_check.py`. So the sentence is false about the place it names, and an
+    exemption keyed on "was not" made it green one commit after it red.
     """
     repo = make_repo(
         tmp_path,
-        law_of(rule(106, "History", f"**PROSE**\n\n{HISTORY_106}")),
-        {"scripts/law_claims.py": "# the claims module\n"},
+        law_of(rule(128, "False history", f"**PROSE**\n\n{FALSE_HISTORY_128}")),
+        {"scripts/law_check.py": "# the gate\n"},
     )
 
-    assert findings(repo) == [], [red.line() for red in findings(repo)]
+    assert [red.detail for red in findings(repo)] == [
+        "the body calls scripts/law_check.py absent, and HEAD has it"
+    ], [red.line() for red in findings(repo)]
+
+
+def test_a_past_word_alone_no_longer_scopes_a_present_tense_absence(tmp_path: Path) -> None:
+    """`until`, `before` and `as of` were the exemption's alternatives and are **vocabulary**.
+
+    "As of today X does not exist" is a claim about now. Each sentence names a different present
+    file, so each is proved separately instead of collapsing into one deduplicated red.
+    """
+    body = "**PROSE**\n\n" + " ".join(
+        (
+            "`scripts/law_check.py` does not exist before this lane opened it.",
+            "As of today, `scripts/law_page.py` does not exist in this tree.",
+            "`scripts/law_claims.py` does not exist until the first lane runs it.",
+        )
+    )
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(129, "Present", body)),
+        {f"scripts/{name}": "# x\n" for name in ("law_check.py", "law_page.py", "law_claims.py")},
+    )
+
+    report = audit(repo)
+
+    assert report.absence_checks == 3, report.absence_checks
+    assert [red.detail for red in report.findings] == [
+        f"the body calls scripts/{name} absent, and HEAD has it"
+        for name in ("law_check.py", "law_page.py", "law_claims.py")  # sentence order
+    ], [red.line() for red in report.findings]
+
+
+def test_the_time_scope_cannot_match_an_empty_string_or_an_ordinary_word() -> None:
+    """The concatenation hazard: an alternative left without its `|` matches the **empty string**.
+
+    Then every absence sentence is silently exempt, the counter keeps rising and the gate stays
+    green — the shape of the bug this class exists to catch, living in the class. The pattern is
+    built by joining, so the edit is impossible; this test is what says so on the page.
+    """
+    for text in ("", " ", "\n", "hello", "effaced", "acceded", "the night gate"):
+        assert law_claims.TIMESCOPE.search(text) is None, repr(text)
+    for text in ("4b98efb9e", "`4b98efb9e`", "15 Dec", "2026-12-14"):
+        assert law_claims.TIMESCOPE.search(text) is not None, repr(text)
 
 
 def test_the_brief_s_own_history_sentence_is_read_as_history(tmp_path: Path) -> None:
@@ -288,14 +362,11 @@ def test_the_brief_s_own_history_sentence_is_read_as_history(tmp_path: Path) -> 
     the head, read as the history it is.
     """
     body = (
-        "**PROSE**\n\n`scripts/law_claims.py` was absent at `4b98efb9e` and present at HEAD, and\n"
-        "`scripts/law_claims.py` was absent from the tree at `4b98efb9e`, and present at HEAD.\n"
+        "**PROSE**\n\n`scripts/law_claims.py` was absent at `{HEAD}` and present at HEAD, and\n"
+        "`scripts/law_claims.py` was absent from the tree at `{HEAD}`, and present at HEAD.\n"
     )
-    repo = make_repo(
-        tmp_path,
-        law_of(rule(107, "History, two spellings", body)),
-        {"scripts/law_claims.py": "# the claims module\n"},
-    )
+    repo = make_repo(tmp_path, law_of(rule(107, "History, two spellings", body)))
+    commit(repo, {"scripts/law_claims.py": "# the claims module\n"}, "the claims module")
 
     assert findings(repo) == [], [red.line() for red in findings(repo)]
 
@@ -334,14 +405,68 @@ def test_a_retirement_word_indented_is_refused_and_reds(tmp_path: Path) -> None:
     assert details[1].endswith(": scripts/later.py") and "NOT PRESENT AT " in details[1], details
 
 
-def test_a_retirement_word_inside_a_fence_is_refused_and_reds(tmp_path: Path) -> None:
-    """The same free pass one decoration further: a fenced block at column 0 also retired it."""
+def test_a_retirement_word_inside_a_fence_retires_nothing_and_is_not_refused(
+    tmp_path: Path,
+) -> None:
+    """A fence is a **quotation**, so refusing it bought loudness and cost the page its own syntax.
+
+    It was refused, and the red told a page author illustrating the syntax to "declare it at the
+    left margin" — advice that is wrong for a quotation, with no escape. The refusal was never the
+    safety: the rule stays `LANDED` and its sha is asked either way, which is what this asserts.
+    """
     repo = landed_then(tmp_path, "```\nMERGED into §60\n```")
 
     report = audit(repo)
 
     assert (report.landed, report.terminal) == (1, 0), (report.landed, report.terminal)
-    assert report.findings[0].detail.startswith("the retirement word does not open the line"), [
+    assert not any("retirement word" in red.detail for red in report.findings), [
+        red.line() for red in report.findings
+    ]
+    assert report.findings[0].detail.startswith("NOT PRESENT AT ")
+
+
+def test_a_fenced_illustration_of_the_syntax_does_not_red(tmp_path: Path) -> None:
+    """§150: a `PROSE` rule showing the retirement syntax in a fence is prose about the syntax."""
+    body = (
+        "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n"
+        "```\nMERGED into §60 (owner, 15 Dec)\n```\nand it must open the line.\n"
+    )
+    repo = make_repo(tmp_path, law_of(rule(150, "Syntax", body)))
+
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_an_indented_illustration_of_the_syntax_does_not_red(tmp_path: Path) -> None:
+    """§151: the same illustration four spaces in. A `PROSE` rule has no sha for the word to buy
+    back, so refusing it was a red about formatting with no claim behind it."""
+    body = (
+        "**PROSE**\n\nA retirement is declared, never mentioned. The syntax is:\n\n"
+        "    MERGED into §60 (owner, 15 Dec)\n\nand it must open the line.\n"
+    )
+    repo = make_repo(tmp_path, law_of(rule(151, "Syntax, indented", body)))
+
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_a_dated_changelog_entry_recording_a_retirement_shape_is_not_refused(
+    tmp_path: Path,
+) -> None:
+    """§40: the dated changelog is "the record of what was true then, not audited against today",
+    and the refusal audited its formatting anyway."""
+    changelog = (
+        "# Changelog\n\n## 16 Dec · the probe retired\n\n"
+        "40. **16 Dec — a probe retired.** It measured nothing, so it went.\n"
+        "    Withdrawn: the probe measured nothing, and `scripts/reds.py` still gates.\n"
+    )
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(40, "Live", "**PROSE**\n\nNothing here to audit.\n")),
+        {law_check.CHANGELOG_PAGE: changelog},
+    )
+
+    report = audit(repo)
+
+    assert not any("retirement word" in red.detail for red in report.findings), [
         red.line() for red in report.findings
     ]
 
@@ -365,13 +490,46 @@ def test_a_single_quoted_retirement_does_not_retire_a_landed_rule(tmp_path: Path
 
 
 def test_a_retirement_word_at_the_true_left_margin_still_retires(tmp_path: Path) -> None:
-    """The control for the three shapes above: declared at the margin, the rule is a record."""
-    repo = landed_then(tmp_path, "**MERGED into §60 (owner, 15 Dec)**")
+    """The control for the three shapes above: declared at the margin, the rule is a record.
 
-    report = audit(repo)
+    Two decorations declare — plain and bold — and one more is the blockquote a status line wears.
+    """
+    for index, marker in enumerate(
+        ("**MERGED into §60 (owner, 15 Dec)**", "> **MERGED into §60 (owner, 15 Dec)**")
+    ):
+        repo = landed_then(tmp_path / f"declared{index}", marker)
 
-    assert (report.landed, report.terminal) == (0, 1), (report.landed, report.terminal)
-    assert findings(repo) == [], [red.line() for red in findings(repo)]
+        report = audit(repo)
+
+        assert (report.landed, report.terminal) == (0, 1), (marker, report.landed, report.terminal)
+        assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_a_retirement_behind_a_bullet_a_pipe_or_a_nested_quote_is_refused(tmp_path: Path) -> None:
+    """Three shapes retired nothing **and** red nothing — the outcome the page calls worse than a
+    refusal.
+
+    `REFUSED`'s lead could not cross `-`, `|` or a second `>`, so a page author writing a
+    retirement in a list, a table or a nested quotation got neither a retirement nor a red. And
+    `* MERGED` **declared**, because `*` is both bold and a list bullet: the same list, two
+    verdicts, and the one that declared also bought back the sha check.
+    """
+    for index, marker in enumerate(
+        (
+            "- MERGED into §60 (owner, 15 Dec)",
+            "* MERGED into §60 (owner, 15 Dec)",
+            "| MERGED into §60 | owner, 15 Dec |",
+            "> > MERGED into §60 (owner, 15 Dec)",
+        )
+    ):
+        repo = landed_then(tmp_path / f"hidden{index}", marker)
+
+        report = audit(repo)
+
+        assert (report.landed, report.terminal) == (1, 0), (marker, report.landed, report.terminal)
+        assert report.findings[0].detail.startswith("the retirement word does not open the line"), [
+            red.line() for red in report.findings
+        ]
 
 
 def test_one_strike_over_two_present_names_reds_both(tmp_path: Path) -> None:
@@ -402,3 +560,69 @@ def test_a_strike_that_names_no_path_is_a_red(tmp_path: Path) -> None:
     assert [red.detail for red in findings(repo)] == [
         "a strike names no path or target: scripts/*.py"
     ], [red.line() for red in findings(repo)]
+
+
+def test_a_bare_struck_make_target_is_asked_about_the_makefile(tmp_path: Path) -> None:
+    """§165: `~~make who~~` — no backticks, the way a person writes it — printed "a strike names no
+    path or target", a red for the tree it was asking about and not for a claim.
+
+    Inside a strike the span **is** the name, so the guard that keeps bare `make it` English is
+    unnecessary there: the target is read and asked about the Makefile like the backticked one.
+    """
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(165, "Instrument", "**PROSE**\n\nThe row (~~make who~~) never landed.\n")),
+    )
+
+    report = audit(repo)
+
+    assert report.findings == [], [red.line() for red in report.findings]
+    assert "struck target, asserted absent: make who" in " ".join(n.text for n in report.notes)
+
+
+def test_a_bare_struck_make_target_the_makefile_declares_is_a_red(tmp_path: Path) -> None:
+    """The other direction, and the branch that had no test at all: the fixture's `Makefile`
+    declares `reds`, so a bare struck claim about it is an absence the tree contradicts."""
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(160, "Receipt", "**PROSE**\n\nThe row (~~make reds~~) never landed.\n")),
+    )
+
+    assert [red.detail for red in findings(repo)] == ["struck target is at HEAD: make reds"], [
+        red.line() for red in findings(repo)
+    ]
+
+
+#: A pronoun opening a sentence whose absence phrase names nothing — the shape §170 proved the gate
+#: cannot see. The page must not write it, because nothing else would say so.
+PRONOUN = re.compile(r"^(?:It|This|That|They|These|Those)\b")
+
+
+def test_the_live_page_does_not_write_the_pronoun_shape_the_gate_cannot_see() -> None:
+    """§170's gap, made a **page** rule: "`probe-absent` … / It does not exist at HEAD" → 0 reds.
+
+    `false_absences` resolves a name only inside the absence phrase's own sentence, so a sentence
+    that denies an absence it never names is unreachable, and the widest window that would reach it
+    reds the honest "the file was deleted in `abc123`. It is gone." The gate states the gap; this
+    is the check that the page cannot quietly walk back into it.
+    """
+    page = (law_check.ROOT / law_check.LAW_PAGE).read_text(encoding="utf-8")
+    offenders: list[str] = []
+    for parsed in law_check.parse_law(page, law_check.LAW_PAGE):
+        sentences = [" ".join(s.split()) for s in SENTENCE.split(" ".join(parsed.body.split()))]
+        for before, sentence in itertools.pairwise(sentences):
+            if not any(phrase in sentence.casefold() for phrase in law_claims.ABSENCE):
+                continue
+            at = min(
+                sentence.casefold().find(phrase)
+                for phrase in law_claims.ABSENCE
+                if phrase in sentence.casefold()
+            )
+            names = law_claims.path_claims(
+                sentence[max(0, at - law_claims.NEAR[0]) : at + law_claims.NEAR[1]], frozenset()
+            )
+            if names or not PRONOUN.search(sentence):
+                continue
+            if law_claims.path_claims(before, frozenset()):
+                offenders.append(f"§{parsed.number}: {sentence}")
+    assert offenders == [], offenders
