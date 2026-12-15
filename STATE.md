@@ -1,6 +1,6 @@
 # STATE — lane/denominator-build
 
-**Next command:** `make denominator` — the registry prints 7 rows from the real stores; add
+**Next command:** `make selftest ARGS=--only denominator` on a clean tree, then `uv run python scripts/check_sizes.py --changed --base 4451c1f8a`.
 `docs` for the new command and a `harness/selftest.toml` row, then `check_sizes --changed`.
 
 **Open question:** none for this lane. `docs/harness/LAW-QUEUE.md` is not on this tree (UNMERGED at

@@ -145,3 +145,30 @@ def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.startswith("denominator: 7 instrument(s) · "), done.stdout[:400]
     assert "UNREGISTERED" in done.stdout
+
+
+def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
+    """`--only` with a name nothing registers is exit 2: a filter that prints nothing is green for
+    the wrong reason, and `make selftest` needs this refusal to prove the instrument can refuse."""
+    done = subprocess.run(
+        ["uv", "run", "python", "scripts/denominator.py", "--only", "no-such-instrument"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "no instrument named 'no-such-instrument'" in done.stderr
+    assert "claims, reviews, receipts, law, trial, quick, lake" in done.stderr
+
+
+def test_only_prints_the_one_row_asked_for() -> None:
+    done = subprocess.run(
+        ["uv", "run", "python", "scripts/denominator.py", "--only", "claims"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith("denominator: 1 instrument(s) · "), done.stdout

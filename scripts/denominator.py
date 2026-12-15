@@ -16,11 +16,15 @@ Three verdicts, and the middle one is the point:
   ratchet: the row count may not rise without a row.
 
 `exit 0` when every registered row prints a denominator or an UNKNOWN with a reason; `exit 1` on an
-UNREGISTERED row or a CONTRADICTION (an instrument counting more items than the population holds).
+UNREGISTERED row or a CONTRADICTION (an instrument counting more items than the population holds);
+`exit 2` on ``--only`` naming no registered instrument.
+
+Usage: ``uv run python scripts/denominator.py [--root PATH] [--only NAME]`` — or ``make denominator``.
 """
 
 from __future__ import annotations
 
+import argparse
 import datetime
 import json
 import sys
@@ -304,8 +308,25 @@ def render(instruments: Sequence[Instrument], root: Path) -> tuple[list[str], in
 
 
 def main(argv: list[str] | None = None) -> int:
-    root = Path(argv[0]).resolve() if argv else ROOT
-    lines, code = render(INSTRUMENTS, root)
+    """``--only`` is one row for a builder's check; a name nothing registers is exit 2.
+
+    Not a quiet empty page: a filter that matches nothing must not look like a clean registry, the
+    same rule `claims --lane` follows for a lane that does not exist.
+    """
+    parser = argparse.ArgumentParser(prog="denominator", description=__doc__.splitlines()[0])
+    parser.add_argument("--root", default=str(ROOT), help=f"the tree to measure (default {ROOT})")
+    parser.add_argument("--only", metavar="NAME", help="one row by name, for a builder's own check")
+    args = parser.parse_args(argv)
+    rows = INSTRUMENTS
+    if args.only is not None:
+        rows = tuple(row for row in INSTRUMENTS if row.name == args.only)
+        if not rows:
+            known = ", ".join(row.name for row in INSTRUMENTS)
+            sys.stderr.write(
+                f"denominator: exit 2 — no instrument named '{args.only}'; the registry names: {known}\n"
+            )
+            return 2
+    lines, code = render(rows, Path(args.root).resolve())
     print("\n".join(lines))
     return code
 
