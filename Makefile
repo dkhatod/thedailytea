@@ -1109,6 +1109,29 @@ cost:
 CAPACITY_LEGEND ?= 0 priced, at least one class reports cpu_s; 2 NOT MEASURED: no receipt row, or no row carries cpu_s
 capacity-report:
 	uv run python -m harness.core.capacity report $(ARGS); rc=$$?; echo "capacity-report: exit $$rc — $(CAPACITY_LEGEND)" >&2; exit $$rc
+
+# --- Adoption: did this session reach for the newer form, per lane and not per invocation (scripts/adoption.py) ---
+# On the night of 15 Dec the harness built a better form of three commands and the lake shows lanes
+# typing the old one: bare `uv run pytest` instead of `make tests` (it exits with `| tail`'s code and
+# leaves no receipt naming the selection), whole-tree `make verify-static` instead of
+# `make verify-static-changed`, `make verify-fast` instead of `make verify-changed`. Nothing told
+# them. This is the page that does, and its unit is the **session**, never the invocation: one lane
+# running bare pytest forty times is ONE bypassing session, because the manager's question is "did
+# my brief route anyone to the better command" and forty cannot answer it. Columns: commands (lake
+# rows) · scoped (the newer form) · receipts (a `kit` the guard corroborated, the only thing
+# `harness/session/receipts_rows.py` lets anything call adoption) · bypasses (which old forms) ·
+# first command -- the form, never its arguments, since a `cmd` can carry a path or a token. The
+# denominator is printed: sessions in the lake · with any command · with a receipt, because
+# `0 of 0 measured` (nobody worked) and `0 of N` (nobody bypassed) are the same green number on a
+# page that omits it. Exits 2 when the lake is absent or unreadable, and 2 when it holds no session
+# -- absence is not a pass, the rule `make cost` and `make capacity-report` already follow. The lake
+# is resolved through its owner (`lake_receipts.receipts_path`, i.e. `home.run_root`), so a linked
+# worktree reads the shared lake and never a path typed into this recipe. ARGS=--path FILE reads
+# another lake. Registered as an `[[instrument]]` in harness/selftest.toml.
+.PHONY: adoption
+ADOPTION_LEGEND ?= 0 the rate is printed; 2 NOT MEASURED: no readable lake, or no session in it
+adoption:
+	uv run python scripts/adoption.py $(ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two

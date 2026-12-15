@@ -1,0 +1,256 @@
+"""`make adoption` bites: per session, on a lake built here, and `0 of 0` is never `0 of N`.
+
+Every test writes its own lake -- the real one is another lane's evidence and it grows while this
+file runs. The two shapes that must never be confused are the reason the instrument exists: a lake
+where **nobody bypassed because nobody worked** and a lake where **nobody bypassed** are the same
+green `0` on a page that does not print its denominator, and the numbers below are the ones the
+brief quoted from the night of 15 Dec, replayed rather than restated.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import adoption  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def _receipt(cmd: str, **extra: object) -> dict[str, object]:
+    """One guard receipt: the fields the page reads, and nothing it does not."""
+    return {"ts": "2026-12-15T14:00:00Z", "cmd": cmd, "seconds": 1, "exit": 0, **extra}
+
+
+def lake(tmp_path: Path, *sessions: list[dict[str, object]]) -> Path:
+    """A `receipts.jsonl` holding one list of receipts per session, in order."""
+    path = tmp_path / "receipts.jsonl"
+    rows = [row for session in sessions for row in session]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
+def answer(path: Path) -> adoption.Answer:
+    """The page's data, or a failed assertion when the lake a test just wrote cannot be read."""
+    got = adoption.read(path)
+    assert got is not None, f"the lake this test wrote at {path} did not read"
+    return got
+
+
+# --- the unit is a session, never an invocation -----------------------------------------------
+
+
+def test_forty_bare_pytest_runs_are_one_bypassing_session_not_forty(tmp_path: Path) -> None:
+    """The rule the column is named after: a page that printed forty would say the harness is
+    unloved when it means one brief routed one agent wrong."""
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest harness/tests -q", lane="a-lane") for _ in range(40)],
+    )
+    got = answer(path)
+    assert got.named == 1, got.named
+    assert len(got.bypassing) == 1, "one lane, one bypassing session"
+    assert got.counted("pytest") == 40, "and the forty is counted in the commands column"
+    assert "0 of 1" in adoption.rate_line(got), adoption.rate_line(got)
+
+
+def test_three_sessions_two_bypassing_one_scoped_is_one_of_three(tmp_path: Path) -> None:
+    """The brief's own fixture: the rate is a fraction of *sessions*, so 2 bypasses over 3 is 1/3."""
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest a -q", lane="bare-1"), _receipt("python3 -m pytest b", lane="bare-1")],
+        [_receipt("make verify-static", lane="bare-2")],
+        [_receipt("make tests FILES=a.py", lane="scoped")],
+    )
+    got = answer(path)
+    assert (got.named, got.using_scoped, len(got.bypassing)) == (3, 1, 2)
+    line = adoption.rate_line(got)
+    assert "1 of 3" in line, line
+    assert "33%" in line, line
+
+
+# --- the denominator, which is the whole instrument ---------------------------------------------
+
+
+def test_a_lake_with_no_session_says_zero_of_zero_and_never_zero_of_n(tmp_path: Path) -> None:
+    """An empty lake is not a clean record: the wording carries that, and the exit code repeats it."""
+    path = lake(tmp_path)
+    got = answer(path)
+    line = adoption.rate_line(got)
+    assert "0 of 0 measured" in line, line
+    assert "0 of " not in line.replace("0 of 0", ""), f"a `0 of N` over no sessions: {line}"
+    assert adoption.main(["--path", str(path)]) == 2, "measured nothing is exit 2, not a green 0"
+
+
+def test_a_lake_it_cannot_read_exits_two_and_names_the_path(tmp_path: Path) -> None:
+    """Absence is not a pass: the repo's rule everywhere else, and the one a status report breaks."""
+    missing = tmp_path / "not-there" / "receipts.jsonl"
+    assert adoption.main(["--path", str(missing)]) == 2
+    assert adoption.read(missing) is None
+
+
+def test_the_denominator_separates_the_lake_from_the_receipts(tmp_path: Path) -> None:
+    """`17 of 44` and `44 of 44` are different pages: a run is not a receipt until a kit names it."""
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest a -q", lane="one")],
+        [_receipt("uv run python -m harness.core.selftest", lane="two", kit="selftest")],
+        [_receipt("true", lane="three", kit="selftest")],
+    )
+    got = answer(path)
+    assert (got.named, got.commanded, got.with_receipt) == (3, 3, 1), (
+        "a `kit` beside a `cmd` that does not invoke it is a label, not a receipt"
+    )
+    text = "\n".join(adoption.denominators(got))
+    assert "3 in the lake" in text and "1 with a receipt" in text, text
+
+
+# --- what counts as the old form, which is where this page can lie ------------------------------
+
+
+def test_a_test_file_whose_name_contains_the_script_is_not_the_script(tmp_path: Path) -> None:
+    """`scripts/tests/test_tests_cmd.py` is a test *of* the tool. A substring rule called it the
+    tool, which would have counted the bare run as adoption -- the false positive that makes the
+    rate read better than the night was."""
+    path = lake(
+        tmp_path,
+        [
+            _receipt("uv run pytest scripts/tests/test_tests_cmd.py -q", lane="bare"),
+            _receipt("uv run python scripts/tests_cmd.py", lane="scoped"),
+        ],
+    )
+    got = answer(path)
+    assert [one.name for one in got.bypassing] == ["bare"], [one.name for one in got.bypassing]
+    assert got.using_scoped == 1, "the one real scoped run is the only scoped run"
+
+
+def test_the_whole_tree_static_form_is_the_one_with_no_selection(tmp_path: Path) -> None:
+    """`make verify-static FILES=a.py` is the scoped recipe under its other name: 1 row in
+    tonight's lake spells it that way, and counting it as the whole tree would be wrong."""
+    path = lake(
+        tmp_path,
+        [
+            _receipt("make verify-static", lane="whole"),
+            _receipt("make verify-static FILES=scripts/x.py", lane="files"),
+            _receipt("make verify-static-changed BASE=HEAD", lane="changed"),
+        ],
+    )
+    got = answer(path)
+    assert [one.name for one in got.bypassing] == ["whole"], [
+        one.name for one in got.bypassing
+    ]
+    assert got.counted("static") == 1
+
+
+def test_the_whole_gate_is_read_from_its_own_stage_receipt(tmp_path: Path) -> None:
+    """A lane that types `make verify-fast` leaves the *suite stage's* guarded row behind, so the
+    word `verify-fast` in the line is the witness -- not the target, which is gone by then."""
+    path = lake(
+        tmp_path,
+        [
+            _receipt(
+                "uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests",
+                lane="gate",
+            )
+        ],
+    )
+    assert [one.name for one in answer(path).bypassing] == ["gate"]
+
+
+def test_a_launcher_is_not_the_command(tmp_path: Path) -> None:
+    """`perl -e 'alarm N; exec @ARGV' <cmd>` and `uv run --with <pkg>` are wrappers this fleet uses:
+    a reader that stopped at the launcher would file a real bare pytest as neither form."""
+    path = lake(
+        tmp_path,
+        [
+            _receipt("perl -e 'alarm 600; exec @ARGV' make verify-static", lane="wrapped"),
+            _receipt("uv run --no-project --with pytest python -m pytest x -q", lane="withs"),
+        ],
+    )
+    got = answer(path)
+    assert {one.name for one in got.bypassing} == {"wrapped", "withs"}
+    assert got.counted("static") == 1 and got.counted("pytest") == 1
+
+
+# --- the page a lane reads ----------------------------------------------------------------------
+
+
+def test_the_top_line_names_the_next_command_a_lane_should_type(tmp_path: Path) -> None:
+    """A diagnosis with no next command is a complaint. The most common old form picks the one."""
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest a -q", lane="one"), _receipt("make verify-static", lane="two")],
+    )
+    line = adoption.rate_line(answer(path))
+    assert "Next:" in line and "make tests" in line, line
+
+
+def test_an_argument_nobody_audited_is_a_refusal(tmp_path: Path) -> None:
+    """A mode that does not exist must not exit 0 with a page on it."""
+    path = lake(tmp_path, [_receipt("uv run pytest a", lane="one")])
+    assert adoption.main(["--path", str(path), "--json"]) == 2
+
+
+def test_the_lake_is_read_through_its_owner_and_never_a_hardcoded_home() -> None:
+    """The one rule a future edit breaks by accident: the path is `receipts_path()`, not `~/.cache`.
+
+    Read off the source, because the defect is a literal nobody can trigger on a machine that has
+    the lake -- the owner is `harness/bin/tdt_test_visibility/lake_receipts.py::receipts_path`,
+    which is `home.run_root()`, and a worktree's lake is wherever that resolves.
+    """
+    source = (SCRIPTS / "adoption.py").read_text(encoding="utf-8")
+    assert "receipts_path" in source, "the owner of the path must be the imported name"
+    assert "expanduser" not in source, "`~` in the path is the hardcode this rule forbids"
+    assert ".cache" not in source, "the lake's location is the owner's fact, not this module's"
+
+
+def test_a_torn_line_is_counted_and_never_fatal(tmp_path: Path) -> None:
+    """The guard appends while other guards append, so a half-written last line is expected."""
+    path = tmp_path / "receipts.jsonl"
+    path.write_text(
+        json.dumps(_receipt("uv run pytest a -q", lane="one")) + "\n" + '{"cmd": "make te',
+        encoding="utf-8",
+    )
+    got = answer(path)
+    assert (got.rows, got.unreadable, got.named) == (1, 1, 1)
+    assert "not JSON" in "\n".join(adoption.caveats(got))
+
+
+def test_a_session_with_no_lane_and_a_head_branch_is_one_named_bucket(tmp_path: Path) -> None:
+    """Inventing an identity is a second guess on a missing field; one named bucket is the honest
+    answer, and the page says how many rows went into it."""
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest a -q"), _receipt("uv run pytest b -q", branch="HEAD")],
+    )
+    got = answer(path)
+    assert [one.name for one in got.sessions] == [adoption.DETACHED]
+    assert got.sessions[0].unattributed_rows == 2
+    assert adoption.DETACHED in "\n".join(adoption.caveats(got))
+
+
+@pytest.mark.parametrize(
+    ("cmd", "old", "scoped"),
+    [
+        ("uv run pytest x -q", {"pytest"}, False),
+        ("uv run python scripts/tests_cmd.py", set(), True),
+        ("make tests FILES=a.py", set(), True),
+        ("make verify-static", {"static"}, False),
+        ("make verify-static-changed", set(), True),
+        ("make verify-fast", {"gate"}, False),
+        ("make selftest", set(), False),
+        ("uv run python -m harness.core.selftest", set(), False),
+        ("", set(), False),
+    ],
+)
+def test_the_three_pairs_classify_the_spellings_the_lake_actually_holds(
+    cmd: str, old: set[str], scoped: bool
+) -> None:
+    """The table under the page, as a table that can fail: `make selftest` is not an old `make tests`."""
+    got_scoped, got_old = adoption.verdict(cmd)
+    assert (set(got_old), got_scoped) == (old, scoped), (cmd, got_old, got_scoped)

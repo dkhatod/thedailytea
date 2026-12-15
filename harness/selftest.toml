@@ -60,6 +60,32 @@ JSON
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "adoption"
+entry = "scripts/adoption.py"
+command = "make adoption"
+timeout = 20
+invoker = "`make selftest` through this row, and a lane the moment it is about to type a fourth `uv run pytest`: the page's own subject is that nothing told it which form to reach for"
+# The fixture is three sessions, because the unit the row grades is the session: two bypassing
+# (bare `uv run pytest`, and the whole-tree `make verify-static`) and one that used the newer `make
+# tests`. A one-session lake would pass with the per-invocation rule still in place, so this is the
+# smallest fixture that tells the two rules apart -- the rate must read `1 of 3`. Only
+# `cmd`/`lane`/`branch`/`kit`/`ts` are read; the other fields are what a real guard row carries, so
+# the fixture cannot pass on a shape the lake never writes.
+valid = { args = ["ARGS=--path $VISIBILITY_HOME/fixture.jsonl"], setup = '''
+mkdir -p "$VISIBILITY_HOME"
+cat > "$VISIBILITY_HOME/fixture.jsonl" <<'JSON'
+{"ts": "2026-12-15T14:00:00Z", "lane": "bare-pytest", "branch": "lane/bare-pytest", "kit": null, "seconds": 4, "exit": 1, "cmd": "uv run pytest harness/tests -q | tail -5"}
+{"ts": "2026-12-15T14:05:00Z", "lane": "bare-pytest", "branch": "lane/bare-pytest", "kit": null, "seconds": 3, "exit": 0, "cmd": "uv run pytest scripts/tests/test_reds.py -q"}
+{"ts": "2026-12-15T14:06:00Z", "lane": "whole-static", "branch": "lane/whole-static", "kit": null, "seconds": 9, "exit": 0, "cmd": "make verify-static"}
+{"ts": "2026-12-15T14:09:00Z", "lane": "scoped", "branch": "lane/scoped", "kit": "selftest", "seconds": 2, "exit": 0, "cmd": "uv run python -m harness.core.selftest"}
+JSON
+''', expect = "row" }
+# The refusal is the whole reason the page exists: a lake nobody can open must exit 2, so the probe
+# names a file the setup never writes. The *other* refusal -- a lake that opens and holds no session
+# -- is graded by `scripts/tests/test_adoption.py`, because one fixture cannot be two absences.
+invalid = { args = ["ARGS=--path $VISIBILITY_HOME/no-such-lake.jsonl"], expect = "refuses" }
+
+[[instrument]]
 name = "find"
 entry = "scripts/concepts.py"
 command = "make find"
