@@ -10,9 +10,7 @@ than computing it again:
   and forwards (fan-out: what I import), plus the tests that reach it;
 * **a branch** -- the python files this tree changes against `<ref>`, the union of
   their reverse closures, and the tests that reach any of them, printed as the
-  command that runs exactly those. When the graph cannot attribute a change (a
-  deletion, a `conftest.py`, a declared load site, a file nothing imports) it says
-  so: the selection is then not the answer, and `verify-changed` runs the suite.
+  command that runs exactly those.
 
 `scripts/seam_impact.py` answers a third thing -- "what did this *branch* touch,
 which seams, and which tests *mention* them" -- a diff receipt over the seam
@@ -21,27 +19,50 @@ the graph, not the input: this one reads the import closure
 (``tdt_test_visibility.selector_closure``), shared with `selector.py` rather than
 grown again, and prints no verdict. Nothing here runs a test.
 
-The sentence worth the script: when nothing static imports the module, a
-change there cannot reach a consumer -- and the same reading is what makes a
-deletion safe. Four cases print instead of that sentence: a ``conftest.py``
-(pytest loads it for every test under it, and no import statement does), a
-module a test loads from its own directory (``sys.path.insert(0, str(HERE));
-from helper import x``: python puts a script's directory first on
-``sys.path``, so the sibling **is** the module the import names), a file whose
-only importers are ``if TYPE_CHECKING:`` imports (a real edge at import time,
-no runtime consumer), and a file a declared load site opens by path
-(``selector_closure.LOAD_SITES`` -- the plugin host executes a package no
-import statement names). The last one is **declared, not inferred**: the graph
-answers static imports only, so an import-shaped edge would be a guess, while
-a row naming the loader file, the glob it opens and the line that does it can
-be checked in one look.
+The sentence worth the script: when nothing static imports the module and no rule
+below places it, a change there cannot reach a consumer. Its other half is the
+empty selection -- a change the graph reaches with no test -- and that is never a
+pass: ``report_base`` prints "an empty selection is not a pass" and
+``verify_changed.py`` reads the same emptiness as a fallback and runs the suite.
 
-The branch shape is a ladder and every rung names itself in ``Selection.rule``:
-imports, then pytest (a conftest, a changed test file, a test-directory
-helper), then a deletion's importers. The receipt carries the depth cap's cost
-too -- a bound printed beside a selection is a measurement, one hidden behind
-it is a proof nobody made -- and a tree that declares no layout says so
-instead of blaming the changed file.
+The **file** shape prints a sentence instead of that one in four cases, and each
+names why the import graph cannot answer alone: a ``conftest.py`` (pytest loads
+it for every test under it, and no import statement does), a module a test loads
+from its own directory (``sys.path.insert(0, str(HERE)); from helper import x``:
+python puts a script's directory first on ``sys.path``, so the sibling **is** the
+module the import names), a file whose only importers are ``if TYPE_CHECKING:``
+imports (a real edge at import time, no runtime consumer), and a file a declared
+load site opens by path (``selector_closure.LOAD_SITES`` -- the plugin host
+executes a package no import statement names). The last one is **declared, not
+inferred**: the graph answers static imports only, so an import-shaped edge would
+be a guess, while a row naming the loader file, the glob it opens and the line
+that does it can be checked in one look.
+
+The **branch** shape is a ladder, and every rung names itself in
+``Selection.rule``, which the verdict line prints after ``by`` -- so this page and
+the output cannot disagree:
+
+1. ``imports`` -- the reverse closure of the changed files. A deletion is not a
+   rung of its own: the statements that still name the removed path seed the same
+   closure, and the rung reads ``deletion (N importer(s) named it)``;
+2. ``pytest`` -- the change is loaded rather than imported: ``conftest covers N
+   test file(s) under it``, ``N changed test file(s) run themselves``, a test
+   helper in a test directory ``covers N test file(s) there``.
+
+The rungs stack: one verdict line can read ``by deletion (1 importer(s) named
+it) + imports + pytest (conftest covers 4 test file(s) under it)``.
+
+A change the ladder cannot place is a **fallback** -- ``→ cannot attribute this
+change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
+selection. Four limits remain, and they are the graph's, not the rung's: a tree
+that declares no ``[visibility] path_roots`` (``no layout:``), a file a declared
+load site opens (``load site:``), a deleted path no remaining import names
+(``deletion:``), and a file nothing static reaches, whose only consumer may be a
+subprocess, a fixture or nobody (``no importer:``).
+
+The receipt carries the depth cap's cost too -- a bound printed beside a
+selection is a measurement, one hidden behind it is a proof nobody made -- and a
+tree that declares no layout says so instead of blaming the changed file.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
