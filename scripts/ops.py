@@ -288,155 +288,21 @@ def plan(today: str, json_mode: bool) -> list[Step]:
     ]
 
 
-# --- step 2: the landing queue ----------------------------------------------------------------
-QUEUE_RE = re.compile(r"^origin/land/queue(\d+)$")
-
-
-def queue_tip() -> tuple[str, str, list[str]]:
-    """The newest `origin/land/queueN` that exists, its sha, and every candidate name.
-
-    Reading the highest number rather than a hardcoded one is the difference between a loop that
-    survives a landing night and one that silently measures a stale tip: queue6 arriving should be
-    a row on the page, not an edit to this file.
-    """
-    code, out = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/land/")
-    if code != 0:
-        return "", "", []
-    refs = sorted(
-        (int(m.group(1)), r.removeprefix("refs/remotes/"))
-        for raw in out.split()
-        if (m := QUEUE_RE.match(raw.removeprefix("refs/remotes/")))
-        for r in [raw]
-    )
-    if not refs:
-        return "", "", []
-    newest = refs[-1][1]
-    sha_code, sha = git("rev-parse", "--short=9", newest)
-    if sha_code != 0:
-        return newest, "", []
-    _ahead_code, names = git("branch", "-r", "--no-merged", newest)
-    candidates = [n.strip() for n in names.splitlines() if n.strip() and n.strip() != "origin/HEAD"]
-    return newest, sha.strip(), candidates
-
-
-def merge_free(tip: str, branch: str) -> tuple[bool | None, str]:
-    """Does `git merge-tree` merge this branch into the tip with no conflict?
-
-    `merge-tree --write-tree` is the scratch merge: it computes the tree in the object store and
-    writes nothing to any working tree. That is the one property that lets the loop answer "would
-    this land cleanly" without creating the state a person has to clean up at 04:00.
-    """
-    code, out = git("merge-tree", "--write-tree", "--name-only", tip, branch)
-    if code == 0:
-        return True, "clean"
-    if code == 1:
-        files = [r for r in out.splitlines()[1:] if r.strip()][:3]
-        return False, "conflict: " + ", ".join(files) if files else "conflict"
-    return None, f"merge-tree exit {code} — {out.strip().splitlines()[:1]}"
-
-
-def worktrees() -> dict[str, Path]:
-    """branch name -> worktree path, so the gates run where the branch actually lives."""
-    _code, out = git("worktree", "list", "--porcelain")
-    found: dict[str, Path] = {}
-    path = ""
-    for line in out.splitlines():
-        if line.startswith("worktree "):
-            path = line[9:]
-        elif line.startswith("branch refs/heads/") and path:
-            found[line[len("branch refs/heads/") :]] = Path(path)
-    return found
-
-
-def branch_gates(branch: str, base: str, where: Path, budget: int) -> tuple[str, str]:
-    """The two cheap gates every lane already runs, on the branch's own worktree.
-
-    Not the full suite, deliberately: a per-branch suite would blow the five-minute budget on the
-    third branch and the loop would report numbers about other people's commits. `check_sizes` and
-    `static_delta` are the two that answer "did *this* branch break something", in seconds, and both
-    are named in the nightly standard. Anything they cannot see is printed as NOT MEASURED rather
-    than implied green.
-    """
-    started = time.monotonic()
-    for label, argv in (
-        ("sizes", ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base, "--quiet"]),
-        ("static", ["uv", "run", "python", "scripts/static_delta.py", "--base", base]),
-    ):
-        left = budget - int(time.monotonic() - started)
-        if left <= 5:
-            return UNMEASURED, "budget spent before " + label
-        ran = run(argv, cwd=where, timeout=left)
-        if ran.missing:
-            return UNMEASURED, f"{label}: {ran.missing}"
-        if ran.timed_out:
-            return UNMEASURED, f"{label}: timeout {left} s"
-        if ran.code != 0:
-            return RED, f"{label}: {ran.tail(1)}"
-    return OK, "sizes + static_delta"
+# --- the loop ---------------------------------------------------------------------------------
 
 
 def landing_queue(budget: int) -> Measure:
-    """Ordered, reasoned, and measured — never landed."""
-    started = time.monotonic()
-    tip, sha, candidates = queue_tip()
-    if not tip:
-        return Measure("land", UNMEASURED, 0.0, "no origin/land/queueN ref", {})
-    rows: list[dict[str, object]] = []
-    trees = worktrees()
-    for name in candidates:
-        ahead_code, ahead = git("rev-list", "--count", f"{tip}..{name}")
-        count = int(ahead) if ahead_code == 0 and ahead.strip().isdigit() else -1
-        free, why = merge_free(tip, name) if count > 0 else (None, "already in the tip")
-        local = name.removeprefix("origin/")
-        where = trees.get(local)
-        gate, gate_why = UNMEASURED, "no worktree for this branch"
-        if free and where is not None:
-            gate, gate_why = branch_gates(local, tip, where, budget)
-        elif free and where is None:
-            gate_why = f"no worktree (looked for {local})"
-        verdict = (
-            "LANDABLE"
-            if free and gate == OK
-            else "MERGEABLE, gates NOT MEASURED"
-            if free and gate == UNMEASURED
-            else "RED gates"
-            if free and gate == RED
-            else "CONFLICT"
-            if free is False
-            else "SKIP"
-        )
-        rows.append(
-            {
-                "branch": name,
-                "ahead": count,
-                "merge": why,
-                "gates": gate,
-                "gates_detail": gate_why,
-                "verdict": verdict,
-            }
-        )
+    """The queue row. The measurement itself lives in `ops_queue` (see that module's header).
 
-    # The order a lander takes them: fewest commits first (the cheapest review to read), then by
-    # name so two runs of the loop print the same order. `ahead` arrives as `object` from a JSON
-    # row, so it is coerced once here rather than trusted to be an int.
-    def commits(row: dict[str, object]) -> int:
-        try:
-            return int(str(row.get("ahead", 0)))
-        except ValueError:
-            return 0
+    Imported here, not at the top of this file, because `ops_queue` reaches back into `ops` for the
+    seam and the status words: a module-level import in both directions is a cycle, and a deferred
+    one is a fact about which module is the caller.
+    """
+    from ops_queue import landing_queue as measure  # pyrefly: ignore[missing-import] - a sibling
 
-    rows.sort(key=lambda r: (9_999 if commits(r) < 0 else commits(r), str(r["branch"])))
-    landable = sum(1 for r in rows if r["verdict"] == "LANDABLE")
-    return Measure(
-        "land",
-        OK,
-        time.monotonic() - started,
-        f"{tip} @ {sha} · {len(rows)} ahead · LANDABLE ({landable})",
-        {"tip": tip, "sha": sha, "rows": rows, "landable": landable, "candidates": len(rows)},
-    )
+    return measure(budget)
 
 
-# --- the loop ---------------------------------------------------------------------------------
 @dataclass
 class Outcome:
     measures: list[Measure]

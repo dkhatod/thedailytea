@@ -26,57 +26,12 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
+
+# The value `run` returns lives in its own module (see `ran.py`); re-exported here because every
+# caller -- `ops`, `reap`, the lane ledger -- imports it from the module that runs things.
+from harness.core.ran import MISSING, TIMEOUT, Ran  # noqa: F401 - the public surface
 from typing import Any
-
-#: Our own sentinel for a child we killed at its budget. Never a child's own code.
-TIMEOUT = 124
-#: Our own sentinel for a tool this host does not have. The shell's convention (127) is exactly what
-#: a missing command means, and there is no shell here, so no child can report it on our behalf.
-MISSING = 127
-
-
-@dataclass(frozen=True)
-class Ran:
-    """What one child did: its exit code, its two streams, and the argv that produced them."""
-
-    code: int
-    stdout: str | bytes
-    stderr: str | bytes
-    argv: tuple[str, ...] = ()
-
-    @property
-    def ok(self) -> bool:
-        return self.code == 0
-
-    @property
-    def timed_out(self) -> bool:
-        """Whether *we* ended this child at its budget, not whether it exited with our number."""
-        return self.code == TIMEOUT
-
-    @property
-    def missing(self) -> bool:
-        """Whether the tool was not on `PATH` at all -- an absence, not a refusal.
-
-        `except subprocess.TimeoutExpired` was the only guard here, so a host with no `git` (or no
-        `lsof`, or no `rg`) raised `FileNotFoundError` out of the caller -- a traceback where the
-        contract is `NOT MEASURED`, which is LAW-QUEUE 47's defect: invisible on the machine that
-        has the tool, and a crash on the machine that does not.
-        """
-        return self.code == MISSING
-
-    @property
-    def output(self) -> str:
-        """Both streams, stdout first, for a tool that reports what a child said.
-
-        Text runs only: a binary run's streams would reach a printed message as `b'..'`, so it is
-        refused rather than half-answered.
-        """
-        if isinstance(self.stdout, bytes) or isinstance(self.stderr, bytes):
-            raise TypeError("output is for text runs; read .stdout and .stderr")
-        return f"{self.stdout}{self.stderr}"
-
 
 def run(
     argv: Sequence[str],

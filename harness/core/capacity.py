@@ -154,11 +154,9 @@ def load1() -> float:
 def whole(key: str, value: object) -> int:
     """`value` as a positive whole number, or a refusal that **names the key**.
 
-    The name matters more than the number: `int("two")` used to raise `invalid literal for int()
-    with base 10: 'two'` from a line inside `__post_init__`, which tells a reader nothing about
-    which rung of which table is wrong. `max_njobs = "two"` in `[profile.laptop-shared]` then
-    either crashed an unrelated reader or -- once the crash was swallowed -- turned the clamp off
-    with no line printed (§64). One spelling, three rungs, and the message is the fix.
+    The name is the fix: `int("two")` raised `invalid literal for int() ...` from a line inside
+    `__post_init__`, which never says *which* rung is wrong. `max_njobs = "two"` then turned the
+    clamp off with no line printed (§64). One spelling, three rungs.
     """
     try:
         return max(1, int(value))  # pyrefly: ignore[bad-argument-type] - int() is the check
