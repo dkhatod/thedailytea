@@ -22,12 +22,15 @@ stop. It does not judge which of them is a gate (that is the census's job, in
 `scripts/tests/test_explain_targets.py`).
 
 The card's own two guards — a fresh render, and every row resolving under `make -n` — are
-`test_toolbelt_card.py`, because they are about the *card*. This file asks only the inventory
-question: is every target in one of the three sources?
+`test_toolbelt_card.py`, because they are about the *card*. This file asks the inventory question —
+is every target in one of the three sources? — and one question the three cannot ask either:
+`test_first_minute`, whether the door a cold export opens onto (`make help`) prints the card, one
+pointer and nothing that does not resolve. Resolution is `test_toolbelt_card._resolves`, imported
+rather than copied, so the door and the card cannot disagree about what resolving means.
 
 Reverting this file leaves the tree unchanged; reverting the card (or a declaration) makes
-`test_the_union_covers_every_target` or `test_the_card_is_runnable_rows` red, and a hand edit to
-the generated block makes the currency test red.
+`test_the_union_covers_every_target` red, and a hand edit to the generated block makes the
+currency test red. A `make help` that stops printing the card reds `test_first_minute` by name.
 """
 
 from __future__ import annotations
