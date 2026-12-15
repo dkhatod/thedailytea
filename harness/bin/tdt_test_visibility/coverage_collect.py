@@ -27,6 +27,21 @@ from .common import digest_file
 
 COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
 
+#: The spelling the **observed child** reads. `backend/app/config.py` refuses any unknown
+#: `TDT_`-prefixed name (`_reject_typoed_env_vars`), and the FastAPI app is built inside those
+#: children: hand it `COVERAGE_ENV` and every module that constructs `Settings` dies importing.
+#: On 15 Dec that was 18 collection errors in the nightly feed, `not_run: 6569`, 0 tests
+#: executed, for 4 minutes — the loop that should fill the lake could not collect, and said
+#: nothing. The observer hands the child this name instead (`run_core.run_command`), so the
+#: harness keeps its knob and the app keeps its contract.
+CHILD_COVERAGE_ENV = "TDTOBS_COVERAGE_NIGHTLY"
+
+
+def coverage_requested() -> bool:
+    """Is coverage on for this process? Either spelling, one fact, decided once."""
+    return any(os.environ.get(name) == "1" for name in (CHILD_COVERAGE_ENV, COVERAGE_ENV))
+
+
 # Only repository source files are recorded in the lake. Test files, stdlib
 # and site-packages executions are measurement noise for smart selection.
 _SOURCE_PREFIXES = ("backend/app/", "frontend/src/")

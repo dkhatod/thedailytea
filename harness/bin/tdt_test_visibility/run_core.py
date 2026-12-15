@@ -26,6 +26,7 @@ from .binding import (
     inspect_command,
     parse_inputs,
 )
+from .collection import not_measured_line
 from .common import (
     HEARTBEAT_SECONDS,
     RUN_DIR_NAME,
@@ -39,6 +40,7 @@ from .common import (
     utc_now,
     write_json,
 )
+from .coverage_collect import CHILD_COVERAGE_ENV, COVERAGE_ENV
 from .evidence_scrub import scrub_run_evidence
 from .home import run_root
 from .killer import for_child
@@ -374,6 +376,11 @@ def run_command(args: list[str]) -> int:
         env = dict(os.environ)
         for name in OBSERVER_OWNED_TDT_ENV:
             env.pop(name, None)
+        # The child *is* the app: `Settings` refuses an unknown `TDT_` name at construction, and
+        # 18 modules build it at import. The knob crosses under the harness spelling instead.
+        coverage = env.pop(COVERAGE_ENV, None)
+        if coverage is not None:
+            env[CHILD_COVERAGE_ENV] = coverage
         env.update(
             {
                 "TDTOBS_RUN_DIR": str(run_path),
@@ -530,6 +537,10 @@ def run_command(args: list[str]) -> int:
             observer_code = code
             if summary["verdict"] == "unknown":
                 summary["observer_error"] = "observation_unverified"
+        collection = summary.get("collection_errors")
+        if collection:
+            print(not_measured_line(collection), file=sys.stderr, flush=True)
+            observer_code = 2
         write_json(run_path / "summary.json", summary)
         atomic_write_text(run_path / "summary.md", render_for_run(summary, run_path))
         write_last_pointer(

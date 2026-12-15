@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .binding import candidate_hash, git_sha
+from .collection import facts
 from .common import canonical, digest_bytes, digest_file, raw_digest, read_json
 from .killer import for_run
 from .killer import line as killer_line
@@ -218,6 +219,11 @@ def _native_report(
     return report
 
 
+def facts_for_page(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """`collection.facts`, under the name the page reads (one import, no second parser)."""
+    return facts(events)
+
+
 def _discovered(
     events: list[dict[str, Any]], report: NativeReport | None
 ) -> dict[str, dict[str, Any]]:
@@ -256,6 +262,11 @@ def build_summary(
     events, issues = load_events(run_path / "events.jsonl")
     open_phases, phase_issues = phase_state(events)
     issues.extend(phase_issues)
+    # A file that could not be imported made this run measure nothing: say `unknown`, never
+    # count the missing tests as absent work.
+    collection = facts_for_page(events)
+    if collection:
+        issues.append("collection_error")
     report = _native_report(manifest, run_path, issues)
 
     digest_now = raw_digest(run_path)
@@ -510,6 +521,7 @@ def build_summary(
             "not_run": not_run,
         },
         "first_failure": first_failure,
+        "collection_errors": collection,
         "last_open": last_open,
         "critical_path": [],
         "critical_path_status": "unknown",

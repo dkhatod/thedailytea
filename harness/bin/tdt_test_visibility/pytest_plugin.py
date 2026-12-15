@@ -12,8 +12,9 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any, Protocol
 
+from .collection import payload as collection_payload
 from .common import EventWriter
-from .coverage_collect import COVERAGE_ENV, CoverageCollector
+from .coverage_collect import CoverageCollector, coverage_requested
 from .evidence_scrub import _redact_secrets, _scrub_paths
 
 
@@ -80,6 +81,13 @@ class VisibilityPlugin:
                 "collection.finish",
                 payload={"nodeid": item.nodeid, "file": file_name, "line": line},
             )
+
+    def pytest_collectreport(self, report: Any) -> None:
+        """A file that could not be collected is NOT MEASURED — 15 Dec: 18 workers died
+        importing `backend/app/config.py` and the page read `not_run: 6569`, `passed: 0`.
+        `collection.py` owns the wording; this hook says only *that* it happened."""
+        if report.failed:
+            self.writer.emit("collection.error", payload=collection_payload(report))
 
     def _begin(self, nodeid: str, phase: str, file_name: str, line: int | None) -> None:
         event = self.writer.emit(
@@ -280,7 +288,7 @@ def pytest_configure(config: Any) -> None:
         source="pytest-plugin",
     )
     collector = None
-    if os.environ.get(COVERAGE_ENV) == "1":
+    if coverage_requested():
         workerinput = getattr(config, "workerinput", None)
         # The xdist master receives logstart hooks for remote reports but
         # executes no test code; collecting there would trace the
