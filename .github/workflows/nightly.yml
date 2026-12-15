@@ -776,6 +776,60 @@ jobs:
             --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
             -r /tmp/tdt-reqs.txt
 
+  # --- The harness suite that ran in no workflow (nightly-reds) ---------------
+  # `git grep -n scripts/tests .github/workflows/` printed nothing until this job,
+  # so `scripts/tests` -- the tests of the gates that make every other claim in
+  # this workflow true (sabotage, sizes, docs, the tools themselves) -- ran only
+  # when a lane typed it by hand. On 15 Dec 21 of those tests were red at the tip
+  # and twelve of them (`test_sabotage.py`, the suite of the wall that protects
+  # sabotage) had been red for a day: the lane that ran them attributed all 21 in
+  # a report and nothing ran them again.
+  #
+  # So the suite runs here, and the night is red in exactly one place: the frozen
+  # list in `scripts/tests/known_reds.toml`, one row per red with the reason it is
+  # red. `scripts/known_reds.py` refuses BOTH directions of drift -- a red the
+  # list does not name (a list that can grow silently) and a listed row whose red
+  # went green (a list that absorbs a fix, which leaves no way to tell which rows
+  # are still true). Its exit code is the job's: 0 agree, 1 finding, 3 measured
+  # nothing. Fixing a frozen red means deleting its row in the same commit.
+  scripts-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The report is written where the artifact can reach it, and the console log
+      # is the same bytes: GitHub's default bash shell is `bash -e` without
+      # pipefail, so the pipe would otherwise report `tee`'s exit code and hand a
+      # red night a green step. `tee`, never `tail`: two truncated logs cost the
+      # lane that found this three extra runs of the 214 s suite.
+      - name: Run scripts/tests under the frozen red list
+        run: |
+          set -o pipefail
+          uv run python scripts/known_reds.py \
+            --junit-xml "$RUNNER_TEMP/scripts-tests.xml" 2>&1 | tee scripts-tests.log
+      # `if: always()`: the run this job keeps is the evidence for its own red.
+      # An artifact uploaded only on success is a log nobody has when they need it.
+      - name: Keep the run's output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-scripts-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            scripts-tests.log
+            ${{ runner.temp }}/scripts-tests.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   # Weekly retention GC for the accumulated-lake chain: scheduled runs
   # only, and only on Mondays (ISO weekday 1, UTC -- the step checks,
   # so widening the cron alone never widens this). Deletes every

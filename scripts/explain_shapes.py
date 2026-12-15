@@ -140,6 +140,7 @@ STEP_RULES: tuple[StepRule, ...] = (
         "not a fact about the code under review (the census declares `selftest` a non-gate)",
     ),
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
+    StepRule(r"scripts/known_reds\.py", "ci-scripts-tests", "the frozen-red suite, run from CI"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
     StepRule(

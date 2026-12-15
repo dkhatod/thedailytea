@@ -546,6 +546,43 @@ GATES: tuple[Gate, ...] = (
         ),
         reproduce="uv run deptry backend/app plugins",
     ),
+    Gate(
+        id="ci-scripts-tests",
+        kind="ci",
+        decision="read tonight's harness-suite reds, or learn that nobody ran them",
+        proves=(
+            "`scripts/tests` ran, and the set of red tests is exactly the frozen list in "
+            "`scripts/tests/known_reds.toml`: no red the list does not name, and no listed row "
+            "whose red went green"
+        ),
+        cost="~215 s: the whole harness suite, 1264 tests on this tree",
+        when="nightly job `scripts-tests`",
+        sha="6bc281c03",
+        prevents=(
+            "this commit is the floor fix that turned twelve `test_sabotage.py` reds green after a "
+            "day: scripts/tests ran in no workflow, so the suite of the wall that protects "
+            "sabotage was red with nobody to tell - the same silence that lets a red arrive unseen"
+        ),
+        causes=(
+            "a NEW RED line names a test that went red and is not frozen: fix it, or add a row "
+            "with the reason - never widen the list without reading the test",
+            "a FIXED line names a frozen row whose test now passes: delete the row in the same "
+            "commit, or the list stops being a list of true statements",
+            "exit 3 is NOT MEASURED, not green: pytest could not collect, or the report held no "
+            "testcase - read that before believing the count",
+        ),
+        fix=(
+            "fix the test, or add one `[[red]]` row naming why it cannot be fixed yet; delete the "
+            "row when it goes green"
+        ),
+        reproduce="uv run python scripts/known_reds.py",
+        exits=(
+            ("0", "the reds are exactly the frozen list"),
+            ("1", "a red is not on the list, or a listed row went green"),
+            ("2", "the list itself is unreadable: a row without a reason, or a duplicate id"),
+            ("3", "nothing measured: no report, no testcase, or pytest could not collect"),
+        ),
+    ),
     *INSTRUMENT_GATES,
     Gate(
         id="ci-e2e",

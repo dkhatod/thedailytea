@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from scripts import run_drills
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
@@ -112,3 +113,18 @@ def known_reds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             (run, node, node.split("::", 1)[0]),
         )
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def _drill_logs_under_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`run_drills.run_check` writes its log into `/tmp/drills/logs`, created by `make drills`.
+
+    Four tests in `test_run_drills_watchdog.py` drive `run_check` directly, so without this they
+    passed on a machine that had run the drill and red on every fresh one with
+    `FileNotFoundError: /tmp/drills/logs/watchdog-*.log` -- a test reading the ambient machine,
+    which LAW-QUEUE 56 names as a coin. The runner reads `LOGDIR` at call time, so pointing it at
+    the test's own directory is the whole fix and the drill keeps its real evidence path. It lives
+    here, not in that file, because that file sits on its size budget exactly and the budget is not
+    the thing to raise.
+    """
+    monkeypatch.setattr(run_drills, "LOGDIR", tmp_path)
