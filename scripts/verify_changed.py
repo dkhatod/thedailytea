@@ -91,7 +91,10 @@ def main(
         return static_code
 
     found = select(ROOT, args.base)
-    if not found.fallback and not found.changed:
+    # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
+    # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
+    # printed a green -- the one shape of this gate that reports a pass it did not earn.
+    if not found.fallback and not found.changed and not found.removed:
         # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
         # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target
         # exists to name. Said out loud, so the emptiness is a measurement and not an accident.
