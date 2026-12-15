@@ -108,8 +108,26 @@ def replace(text: str, rendered: str) -> str:
     return text[:start] + rendered + text[end:]
 
 
+USAGE = "usage: toolbelt_card.py [--check | --write]   (bare prints the card)"
+
+
 def main(argv: list[str]) -> int:
-    """Print the card; `--check` compares it with the page; `--write` rewrites the block."""
+    """Print the card; `--check` compares it with the page; `--write` rewrites the block.
+
+    An unknown flag is a refusal, not a shrug: a typo'd `--chek` that printed the card and exited 0
+    would read as "the block is current" to whoever ran it, which is the one lie this page cannot
+    afford. `--check` is what a lane and the CI prose gate run.
+    """
+    unknown = [arg for arg in argv if arg not in ("--check", "--write")]
+    if unknown:
+        print(
+            f"toolbelt_card: no such flag {unknown} - nothing measured, nothing written\n{USAGE}",
+            file=sys.stderr,
+        )
+        return 2
+    if "--write" in argv and "--check" in argv:
+        print(f"toolbelt_card: --write and --check cannot both be asked\n{USAGE}", file=sys.stderr)
+        return 2
     rendered = block()
     lines = len(rendered.splitlines())
     if lines > MAX_LINES:

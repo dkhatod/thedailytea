@@ -86,6 +86,21 @@ invoker = "the lane asking the inverse question before it deletes something: `ma
 valid = { args = ["FILE=harness/bin/tdt_test_visibility/impact_numbers.py"], expect = "text" }
 invalid = { args = ["FILE=backend/app/curated"], expect = "refuses" }
 
+# The card is graded on the bare form, not `--check`: `--check` writes its verdict to stderr so a
+# `make card ARGS=--check` in a pipeline cannot be mistaken for the card itself, and the answer a
+# reader wants is the block. Its refusal is the flag it cannot honour — a typo'd `--chek` that
+# printed the card and exited 0 would read as "the block is current", the one lie this page cannot
+# afford. `make card ARGS=--check` is the currency call, and `scripts/tests/test_tool_inventory.py`
+# runs it with `make -n` on every row.
+[[instrument]]
+name = "card"
+entry = "scripts/toolbelt_card.py"
+command = "make card"
+timeout = 20
+invoker = "manual: the block in docs/harness/HEAD.md every brief opens with is its output; nothing runs it on a schedule, and `make card ARGS=--check` is what a lane runs when the page and scripts/explain_targets.py disagree"
+valid = { args = [], expect = "text" }
+invalid = { args = ["ARGS=--no-such-flag"], expect = "refuses" }
+
 [[instrument]]
 name = "explain"
 entry = "scripts/explain.py"
