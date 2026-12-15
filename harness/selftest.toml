@@ -329,7 +329,8 @@ entry = "scripts/law_check.py"
 why = """`make law-check` — the law gate: every rule states where it is true, and every path and `make`
 target it names exists at HEAD or on the branch the rule declares. Registered rather than judged: its
 refusals are already the cases in `test_law_check.py` (a planted path, a sha that is not an ancestor,
-a dirty tree, an absent page), so a `valid`/`invalid` pair in this manifest would be a second opinion
+a sha whose tree lacks a path the rule names, a struck name the tree has, an unused `UNMERGED`, a dirty
+tree, an absent page), so a `valid`/`invalid` pair in this manifest would be a second opinion
 about the same contract — and each probe here costs a subprocess plus a git read of every branch a
 rule declares. Found by this merge and by neither head: `scripts/law_check.py` arrives with
 `lane/law-gate`, the widened scan that demands a row for every entry point under `scripts/` arrives
