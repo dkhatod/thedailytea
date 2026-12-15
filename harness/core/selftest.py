@@ -74,6 +74,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -140,6 +141,19 @@ ABSENCE = ("not measured", "measured nothing", "no report", "nothing to", "refus
 
 class ConfigError(ValueError):
     """A manifest that cannot be run. Never defaulted: a missing field silently becomes a bug."""
+
+
+class SearchUnavailable(RuntimeError):
+    """No search tool on this machine: the invoker question is *unmeasured*, not answered."""
+
+
+#: The tools that can answer "does anything on this tree name this token?", best first.
+#: `rg` is fast and absent on the owner's machine (and in CI's slim images); `grep -rF` is POSIX.
+#: A tool that is not installed is **named as an absence** (§76), never raised as a crash.
+SEARCH_TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("rg", ("-F", "-l", "--no-messages")),
+    ("grep", ("-rF", "-l", "-s", "--null")),
+)
 
 
 # --- the manifest -----------------------------------------------------------------------------
@@ -417,6 +431,10 @@ class Outcome:
     accepted: str | None = None
     refuse_note: str | None = None
     reds: list[str] = field(default_factory=list)
+    #: Checks that did not run because this machine lacks what they need. Never reds: a missing
+    #: tool is not a fact about the tree (§47). They still reach the exit code, because a gate
+    #: that did not look cannot vouch for what it did not look at.
+    unmeasured: list[str] = field(default_factory=list)
 
     @property
     def green(self) -> bool:
@@ -461,16 +479,34 @@ def _lake(name: str) -> Path:
     return path / "lake"
 
 
+def _search_tool() -> tuple[str, tuple[str, ...]]:
+    """The command and flags of the first search tool installed here, or `SearchUnavailable`.
+
+    `shutil.which` rather than catching `FileNotFoundError`: the absence is decided *before* the
+    call, so the same fact (the tool is missing) cannot arrive as an exception in one place and
+    as a `None` in another.
+    """
+    for tool, flags in SEARCH_TOOLS:
+        command = shutil.which(tool)
+        if command:
+            return command, flags
+    raise SearchUnavailable(f"neither {SEARCH_TOOLS[0][0]} nor {SEARCH_TOOLS[1][0]} is available")
+
+
 def _grep(needle: str, root: Path) -> str | None:
-    """The first search path that names the token: an invoker, or nothing at all."""
+    """The first search path that names the token: an invoker, or nothing at all.
+
+    Raises `SearchUnavailable` when a path exists but no search tool is installed. Until 15 Dec
+    this ran a bare `rg`, so a machine without ripgrep got `FileNotFoundError: [Errno 2] ...
+    'rg'` out of the gate that guards the gates — exit 2, no row, no verdicts (§76's probe).
+    """
     for candidate in SEARCH_PATHS:
         target = root / candidate
         if not target.exists():
             continue
+        command, flags = _search_tool()
         found = subprocess.run(
-            ["rg", "-F", "-l", "--no-messages", needle, str(target)],
-            capture_output=True,
-            text=True,
+            (command, *flags, needle, str(target)), capture_output=True, text=True
         )
         if found.returncode == 0 and found.stdout.strip():
             return candidate.rstrip("/")
@@ -526,11 +562,17 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
     if row.manual:
         outcome.accepted = row.manual
     else:
-        outcome.invoked = _grep(row.needle, root)
-        if outcome.invoked is None:
-            outcome.reds.append(
-                f"no invoker: '{row.needle}' is in none of {', '.join(SEARCH_PATHS)}"
-            )
+        try:
+            outcome.invoked = _grep(row.needle, root)
+        except SearchUnavailable as absent:
+            # Not a red about the tree and not a skip: the *check* did not run, and it says so in
+            # its own class, so the page cannot read it as `answer ✗`.
+            outcome.unmeasured.append(str(absent))
+        else:
+            if outcome.invoked is None:
+                outcome.reds.append(
+                    f"no invoker: '{row.needle}' is in none of {', '.join(SEARCH_PATHS)}"
+                )
     return outcome
 
 

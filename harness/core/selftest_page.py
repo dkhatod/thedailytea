@@ -51,7 +51,7 @@ class Report:
     def exit_code(self) -> int:
         if self.dirty:
             return 2
-        if self.unregistered or self.phantom or any(not r.green for r in self.rows):
+        if self.unregistered or self.phantom or any(r.reds or r.unmeasured for r in self.rows):
             return 1
         return 0
 
@@ -82,7 +82,13 @@ def render(report: Report) -> str:
     )
     lines = [head]
     for outcome in rows:
-        flag = "" if outcome.green else "  <-- " + outcome.reds[0][:150]
+        flag = ""
+        if outcome.reds:
+            flag = "  <-- " + outcome.reds[0][:150]
+        elif outcome.unmeasured:
+            # Its own class, in its own words: this row did not find a broken tree, it could not
+            # look. Painted as a red it read exactly like `answer ✗` (the review's finding).
+            flag = "  <-- NOT MEASURED (not a red): " + outcome.unmeasured[0][:130]
         slow = " slow:" if outcome.seconds > 20 else ""
         invoker = f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
         refused = "accepted" if outcome.row.invalid.triggered else ("✓" if outcome.refuse else "✗")
@@ -93,6 +99,8 @@ def render(report: Report) -> str:
         )
         for red in outcome.reds[1:]:
             lines.append(f"  {'':<18}{'':>7}  {red}")
+        for gap in outcome.unmeasured[1:]:
+            lines.append(f"  {'':<18}{'':>7}  NOT MEASURED: {gap}")
         if outcome.refuse_note:
             lines.append(
                 f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
@@ -113,11 +121,12 @@ def render(report: Report) -> str:
         lines.append(f"  UNREGISTERED (new): {path} (entry point found, no manifest row)")
     if report.note:
         lines.append(f"  {report.note}")
+    gaps = sum(len(r.unmeasured) for r in rows)
     verdict = (
         "all green"
         if report.exit_code() == 0
         else f"{len(report.unregistered) + len(report.phantom) + sum(len(r.reds) for r in rows)}"
-        " red(s)"
+        " red(s)" + (f" · {gaps} NOT MEASURED (not a red)" if gaps else "")
     )
     lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
     return "\n".join(lines)

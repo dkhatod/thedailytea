@@ -15,6 +15,7 @@ from .home import run_root
 from .provenance import dirty_tree_warning, lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
+from .run_completion import source_line, stale_ok_line
 from .run_core import USAGE
 from .run_core import run_command as core_run_command
 from .summary import build_summary, with_staleness
@@ -324,12 +325,16 @@ def _ingest_command(args: list[str]) -> int:
                 receipts = ingest_receipts(conn)
                 spans = sync_spans(conn)
                 pruned = prune_lake(conn)
+                # Counted, never rewritten: rows ingested before this fix keep their stored
+                # `ok`, and the lake says how many of them its run record contradicts.
+                stale = stale_ok_line(conn)
             finally:
                 conn.close()
         except Exception as exc:  # observer must stay fail-soft and honest
             print(f"observer error: ingest failed: {exc}", file=sys.stderr)
             return 2
         print(f"ingested={len(run_ids)} receipts={receipts} spans={spans} pruned={pruned}")
+        print(stale)
         print(f"_Source: {lake_path_text()}.")
         _churn_best_effort()
         return 0
@@ -464,17 +469,10 @@ def _affected_command(args: list[str]) -> int:
             )
         )
     else:
-        # Plain mode stays pipeable on stdout; the honesty line goes to
-        # stderr so a degraded (fallback/stale) selection cannot pass as
-        # coverage-backed when piped.
-        stale = "true" if selection.stats.get("stale_coverage") else "false"
-        usable = "true" if selection.stats.get("coverage_usable") else "false"
-        # One `_Source:` line, on stderr: stdout stays pipeable nodeids.
-        print(
-            f"_Source: {lake_path_text()} — mode={selection.mode}"
-            f" stale={stale} coverage_usable={usable}.",
-            file=sys.stderr,
-        )
+        # Plain mode stays pipeable on stdout; the honesty line goes to stderr so a
+        # degraded (fallback/stale) selection cannot pass as coverage-backed when piped.
+        # `run_completion.source_line` owns it: one fact, one printer.
+        print(source_line(lake_path_text(), selection), file=sys.stderr)
         for nid in selection.nodeids():
             print(nid)
     _record_usage("affected", "affected")

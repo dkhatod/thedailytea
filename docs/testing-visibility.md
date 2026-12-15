@@ -612,6 +612,26 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
   $OBS sql "SELECT run_id, ok, runner, collected_at FROM coverage_runs ORDER BY collected_at DESC LIMIT 5"
   ```
 
+  **The knob is renamed on the way to the child** (`TDTOBS_COVERAGE_NIGHTLY`, 15 Dec). The
+  child is the app too: `backend/app/config.py` refuses any unknown `TDT_`-prefixed name, so
+  every module that builds `Settings` at import died with `unknown environment variable(s):
+  TDT_COVERAGE_NIGHTLY` — 18 collection errors, 0 tests executed, `not_run: 6569`, and a lake
+  that never filled. Type `TDT_COVERAGE_NIGHTLY=1` as before (`coverage_collect.coverage_requested`
+  reads either spelling); the backend contract is unchanged, and a `TDT_`-prefixed knob cannot
+  reach an app-building child again without failing loudly (below).
+
+- **A collection error is `NOT MEASURED`, not a red and not a zero.** A file pytest could not
+  import made the run measure nothing; the page used to read `failed: 18`, `passed: 0`,
+  `not_run: 6569` with no sentence, which is indistinguishable from an empty selection. Now
+  `pytest_collectreport` emits `collection.error`, the summary publishes `collection_errors:
+  {count, first}`, and the runner prints
+  `NOT MEASURED: k collection error(s), first: <file>: <reason>` with **exit 2**. Check it before
+  trusting a `covered k/n` number:
+
+  ```sh
+  $OBS show current --json | jq .collection_errors,.issues
+  ```
+
 - Pytest rows = per-test nodeids; vitest nightly = file-level. The selector consumes only the latest ok **pytest** run (mixing would select file paths as nodeids) — verify via §4 `stats`. Nightly serializes per-ref lake accumulation (concurrency, no cancel) and merges the previous artifact — retention/GC mechanics live in `nightly.yml`.
 - **Churn** rides the same ingest: `$OBS ingest` (and the post-run auto-ingest, throttled to once a day) rebuilds `file_churn` from one `git log` over the `CHURN_SINCE` window — delete-then-insert, because it is a materialised view of the window and not history, and only for paths that still exist so a deleted file cannot top `risk-heatmap`. No git is a skip, never an error.
 
