@@ -24,10 +24,18 @@ import reader_floor  # pyrefly: ignore[missing-import]
 #: This checkout: the tree the floor was measured on; the tests pass a sandbox.
 ROOT = Path(__file__).resolve().parents[1]
 
-#: The floor: how many guards the live inventory holds on this tree, measured through `guard_ids`
-#: itself. A constant, not a recount, so a spelling that empties `discover` reds here instead of a
-#: catalogue that looks complete because nothing was found to be uncovered.
-FLOOR_GUARDS = 17
+#: The floor, per source: how many guards the catalogue's own files hold and how many checks the
+#: Makefile discloses, measured through `discover` and `makefile_guards` themselves. Constants, not
+#: a recount, so a spelling that empties one source reds here instead of a catalogue that looks
+#: complete because nothing was found to be uncovered.
+#:
+#: Measured 15 Dec over `catalogue_patterns`: `{'pytest': 139, 'Makefile': 7}`. Two floors rather
+#: than one 146, because one class of blindness is local to each: `_tests_in` reads module-level
+#: `def test_` only, so a test moved into a `class Test...` lowers `pytest` by exactly one, and a
+#: `SCOPED_STATIC` line rewritten lowers `Makefile` alone. One sum would let either sit inside
+#: growth in the other. Slack zero in both: one guard is the whole blindness each floor exists for,
+#: so a tolerance of one would pass it.
+FLOOR_GUARDS = {"pytest": 139, "Makefile": 7}
 
 
 # ------------------------------------------------------------------- discovery
@@ -107,14 +115,16 @@ def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
     functions only), and a guard glob rewritten under `SCOPED_STATIC` empties `discover` -- either
     way discovery would report `UNCOVERED` for nothing and look like a clean catalogue.
     """
-    ids = discover(root, guard_globs) + makefile_guards(root)
+    found = discover(root, guard_globs)
+    made = makefile_guards(root)
+    ids = found + made
     # The floor is this checkout's number, so it applies to this checkout only: the tests hand it a
-    # sandbox holding one guard, and applying 17 there refused every scratch tree (measured 15 Dec:
+    # sandbox holding one guard, and applying it there refused every scratch tree (measured 15 Dec:
     # twelve `test_sabotage` tests red for a day, inside the suite of the wall the floor protects).
     if root.resolve() == ROOT:
         problem = reader_floor.blind(
             "sabotage discovery",
-            len(ids),
+            {"pytest": len(found), "Makefile": len(made)},
             FLOOR_GUARDS,
             "a `def test_` moved into a `class`, or a guard glob that no longer matches",
         )

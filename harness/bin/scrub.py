@@ -51,11 +51,20 @@ def _in_url_path(line: str, start: int) -> bool:
 # its directory (this gate's sample set), not a pattern, is what stays out of the scan.
 PLANTED = ("harness/scenarios/",)
 
-#: This checkout, and the floor: how many tracked files it really opens, under the exclusions above.
-#: A constant, not a recount, so a path read as `./x` (or an empty index read) leaves every line
-#: unread and the count falls here, not into `scrub clean`. Asked of this checkout, not a fixture.
+#: This checkout, and the floor, per population: how many files git lists under the exclusions
+#: above (`tracked`) and how many of them the sweep actually opened (`read`). Constants, not a
+#: recount, so a path read as `./x` (or an empty index read) leaves every line unread and the count
+#: falls here, not into `scrub clean`. Asked of this checkout, not a fixture.
+#:
+#: Measured 15 Dec: `{'tracked': 3231, 'read': 3119}`. Two floors because the two halves fail
+#: apart: an index read that lists nothing empties `tracked`, an `is_file()` that refuses every
+#: path empties `read` while `tracked` still counts the index. One sum would let a dead half hide
+#: inside a live one. Slack 2 %, because the blindness each floor catches is *total* -- a broken
+#: walk reads zero, not two -- so a share this size still reds on it while an ordinary commit's
+#: added or deleted files stay green, which is the honest-edit cost `reader_floor.POLICY` refuses
+#: to pay on a count floor whose blindness is one item.
 TREE = Path(__file__).resolve().parents[2]
-FLOOR_FILES = 3110
+FLOOR_FILES = {"tracked": 3160, "read": 3050}
 
 
 def cmd_scrub(a) -> int:
@@ -63,6 +72,7 @@ def cmd_scrub(a) -> int:
     if files is None:
         return 0  # not a git checkout; nothing to scan
     findings = []
+    tracked = sum(1 for rel in files if not rel.startswith(PLANTED))  # listed, before `is_file()`
     read = 0  # files opened, not paths listed: the floor counts what the pattern list saw
     for rel in files:
         if rel.startswith(PLANTED):
@@ -98,7 +108,7 @@ def cmd_scrub(a) -> int:
                     ):
                         continue
                     findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
-    if refused_code := scrub_floor.refused(read, FLOOR_FILES, TREE):
+    if refused_code := scrub_floor.refused({"tracked": tracked, "read": read}, FLOOR_FILES, TREE):
         return refused_code
     if findings:
         print("scrub: personal identifiers in tracked files:")

@@ -132,13 +132,18 @@ HOUSE_PATTERN_KIND = "missing-import"
 #: there; the same ignore in `backend/` or `plugins/` would be a real broken import, so it is not
 #: free — which is why this is a directory list and not a blanket kind exemption.
 HOUSE_PATTERN_DIRS = ("harness", "scripts")
-#: The floor: how many `# pyrefly: ignore` comments this tree holds, under exactly `_SUPPRESSION`
-#: below and its `noqa`-prefixed spelling. A constant, not a recount: the first version of this
-#: walk anchored at the `#` and read 11 of 466 house sites while passing every refusal, so a
-#: spelling that leaves the walk (the ruff pragma then the directive, in one comment, read as a
-#: suffix) drops the count here by name instead of green. Measured 21 Dec: `python -c 'print(len(
-#: test_static_argv_parity._suppressions(Path(".").resolve())))'`.
-FLOOR_SUPPRESSIONS = 483
+#: The floor, per population: how many `# pyrefly: ignore` comments this tree holds under exactly
+#: `_SUPPRESSION` below and its `noqa`-prefixed spelling, split by the tree that holds them.
+#: Constants, not a recount: the first version of this walk anchored at the `#` and read 11 of 466
+#: house sites while passing every refusal, so a spelling that leaves the walk (the ruff pragma then
+#: the directive, in one comment, read as a suffix) drops the count here by name instead of green.
+#:
+#: Measured 15 Dec: `{'scripts/': 440, 'harness/': 70}`. Two floors because the house spelling is
+#: two trees: the `noqa: E402` rig lines live in `scripts/`, and a walk that stopped reading them
+#: would lose 440 sites while `harness/`'s 70 kept the total looking healthy. Slack 1 %, because the
+#: blindness is total (the anchored mistake read 11 of 466) and paying a suppression down is an
+#: ordinary honest edit.
+FLOOR_SUPPRESSIONS = {"scripts/": 436, "harness/": 69}
 SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
 
 _SUPPRESSION = re.compile(r"(?<![`\w])#\s*pyrefly:\s*ignore")
@@ -505,9 +510,18 @@ def test_the_suppression_count_is_tokenized_not_grepped(tmp_path: Path) -> None:
     )
 
 
+def _suppression_populations(rows: list[Suppression]) -> dict[str, int]:
+    """How many suppressions each top-level tree holds, keyed as `FLOOR_SUPPRESSIONS` is."""
+    counts = dict.fromkeys(FLOOR_SUPPRESSIONS, 0)
+    for row in rows:
+        top = row.file.split("/", 1)[0] + "/"
+        counts[top] = counts.get(top, 0) + 1
+    return counts
+
+
 def test_the_walk_reads_at_least_the_suppressions_this_tree_holds() -> None:
     """The floor: a walk that goes blind reads nothing and refuses nothing, so it says so here."""
-    read = len(_suppressions(ROOT))
+    read = _suppression_populations(_suppressions(ROOT))
     assert not reader_floor.blind(
         "suppression walk",
         read,

@@ -57,6 +57,18 @@ def test_every_citation_in_the_tree_points_at_code_that_is_there(check: Any) -> 
     assert not findings, "\n".join(check.format(findings))
 
 
+def test_the_gate_itself_is_green_on_this_tree(check: Any) -> None:
+    """`main()`, not `scan()`: the entry point a lane and `make quick` actually run.
+
+    The floor lives in `main()`, so a blinded sweep whose `scan` still returns no findings made
+    `make quick` print green on the tree where `make doc-citations` refused: quick ran `scan` and
+    the gate ran `main`. This test runs the gate, so quick cannot be green where the gate is red.
+    `main()` is asked for its exit code, not its prose: 0 is the only pass, and both `2` (below a
+    floor) and `1` (a finding) fail here.
+    """
+    assert check.main() == 0
+
+
 def test_the_sweep_reads_the_tree(check: Any) -> None:
     """Positive control: a collector that finds nothing is green forever, and worthless.
 

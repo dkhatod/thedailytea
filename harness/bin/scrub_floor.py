@@ -8,6 +8,7 @@ against a budget of 118, so the split is the honest shape rather than a compress
 from __future__ import annotations
 
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import env
@@ -18,8 +19,12 @@ import reader_floor
 PLANTED = ("harness/scenarios/",)
 
 
-def refused(read: int, floor: int, tree: Path) -> int | None:
+def refused(seen: Mapping[str, int], floors: Mapping[str, int], tree: Path) -> int | None:
     """The floor's answer for one sweep, or `None` when this checkout is not the measured one.
+
+    `seen` is keyed by population (`tracked`, `read`): each is compared on its own, so an index
+    read that lists nothing and an `is_file()` that refuses every path are two refusals, not one
+    number that averages them.
 
     The floor belongs to THIS checkout: the rig copies `harness/bin` into a scratch repo, where
     the tree is the same path and the file count is 3. The project marker says which tree the
@@ -29,8 +34,8 @@ def refused(read: int, floor: int, tree: Path) -> int | None:
         return None
     if problem := reader_floor.blind(
         "scrub sweep",
-        read,
-        floor,
+        seen,
+        floors,
         "a tracked path spelled so `is_file()` refuses it, or an empty index read",
     ):
         print(problem, file=sys.stderr)

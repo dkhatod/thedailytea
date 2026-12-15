@@ -59,8 +59,11 @@ FOOTER = (
 
 #: The floor: how many rows the card holds, from the same `rows()` the block is rendered from. A
 #: constant, not a recount, so a table row whose `question` went empty drops the count here instead
-#: of rendering a header-only card that `--check` calls current.
-FLOOR_ROWS = 11
+#: of rendering a header-only card that `--check` calls current. One population, not two: the card
+#: has no second source a row can go blind apart from -- a row is a `question` on the one table, and
+#: every way it can leave lowers this same number. Measured 15 Dec: 12 rows, so the floor is 12 and
+#: the eleventh row going empty -- the blindness the old floor of 11 called current -- now reds.
+FLOOR_ROWS = {"rows": 12}
 
 
 def rows(table: tuple[Provenance, ...] = explain_targets.PROVENANCE) -> tuple[Provenance, ...]:
@@ -159,7 +162,7 @@ def main(argv: list[str]) -> int:
     read = len(rows())
     if problem := reader_floor.blind(
         "toolbelt card",
-        read,
+        {"rows": read},
         FLOOR_ROWS,
         "a row whose `question` went empty, or a table renamed away from `explain_targets`",
     ):
