@@ -26,7 +26,11 @@ are all **unlanded or hours old**, so a lane starting from a base does not have 
 ## What a receipt can prove today — and it is not this table
 
 `scripts/memguard.sh` records one row per **guarded** run, and the Makefile's `KIT_GUARD` guards
-seven verbs: `law-check · quick · selftest · lanes · lane-start · log-lint · harness-docs`. The table
+eight verbs: `law-check · quick · selftest · lanes · lane-start · log-lint · harness-docs ·
+verify-fast`. The eighth is the **gate**, not a kit verb, and it was the biggest hole in this page's
+denominator: `make verify-fast` wrote run dirs into the lake and **no row**, so a census over
+`receipts.jsonl` read the gate as "nothing ran" (measured 15 Dec: 6 run dirs whose stage is
+`verify-fast`, 0 rows naming it). The table
 above is a different set — `find · explain · cost · verdict · lanes` — so the overlap is **one verb**.
 The four this page argues about most answer in milliseconds and run under no guard, which means **no
 receipt can ever witness them**: `TDT_KIT=find … sh scripts/memguard.sh … true` writes a row whose

@@ -53,9 +53,13 @@ KIT_WITNESS: dict[str, tuple[str, ...]] = {
     "law-check": ("scripts/law_check.py",),
     "log-lint": ("harness/devx/worklog_lint.py",),
     "harness-docs": ("scripts/harness_docs.py",),
+    # The gate, and not a kit verb: `make verify-fast` is the one row that witnesses the gate ran.
+    # Its payload is the stage runner, so the witness is the observer the suite stage calls -- the
+    # suite inside it belongs to the observer's own record, not to this one.
+    "verify-fast": ("harness/bin/observe",),
 }
 
-#: The verbs a receipt can witness at all: the seven above, and nothing else.
+#: The verbs a receipt can witness at all: the eight above, and nothing else.
 GUARDED = frozenset(KIT_WITNESS)
 
 #: A run the guard killed at its cap. `exit` rides on the row because `tool_ok: false` cannot tell a

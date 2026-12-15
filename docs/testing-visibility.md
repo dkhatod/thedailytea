@@ -403,12 +403,15 @@ instead of measuring, so the run happens and the row says which kind of unguarde
 
 **The receipt says which kit verb ran, and which lane.** `<runs>/receipts.jsonl` held **92 rows
 and 0 named a kit target**, so "are lanes using the toolbelt, and when" was an attestation read
-by hand. The seven kit targets (`quick`, `selftest`, `lane-start`, `law-check`, `log-lint`,
-`harness-docs`, `lanes`) now run under this same guard: one `KIT_GUARD` in the Makefile sets
-`TDT_KIT=$@`, so the row carries **`kit`** — the target make actually ran, `null` for a plain
-guarded command — and **`lane`** (`TDT_LANE`, else the branch's `lane/<name>`, else `null`;
-`harness/session/receipts_rows.py` already read that field with that fallback). Both are additive,
-like `cpu_s`. The default lake is `home.run_root()`, the resolver every reader uses: the old
+by hand. The eight guarded targets (`quick`, `selftest`, `lane-start`, `law-check`, `log-lint`,
+`harness-docs`, `lanes`, and `verify-fast`) now run under this same guard: one `KIT_GUARD` in the
+Makefile sets `TDT_KIT=$@`, so the row carries **`kit`** — the target make actually ran, `null` for
+a plain guarded command — and **`lane`** (`TDT_LANE`, else the branch's `lane/<name>`, else `null`;
+`harness/session/receipts_rows.py` already read that field with that fallback). `verify-fast` is the
+gate rather than a kit verb, and it is the one guarded target whose own cost passes the kit's caps
+(a measured suite peaks at 2 053 MB), so it raises `KIT_CAP`/`KIT_TIMEOUT` **target-locally**: the
+row proves the gate ran, and the guard may not become the gate's new way to fail. Both fields are
+additive, like `cpu_s`. The default lake is `home.run_root()`, the resolver every reader uses: the old
 `${top}/.cache` was the **worktree's** file, so a lane that ran where lanes run recorded rows that
 died with the worktree (measured 15 Dec). What the row still cannot see: a lane that types
 `uv run python scripts/quick.py` directly (no recipe, so no `TDT_KIT`), a run whose

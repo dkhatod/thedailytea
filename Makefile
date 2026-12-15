@@ -7,10 +7,16 @@
 # or a copy-paste that makes two verbs report one name.
 # The caps are the kit's own budgets, not a suite's: `quick` is <= 60 s, `selftest` 90 s, and the
 # rest answer in seconds. The timeout is a backstop for a hung tool, not a measurement.
+# The eighth guarded verb is the **gate**, and it is the one whose own cost passes these caps: a
+# measured suite peaks at 2 053 MB and runs for minutes, so `verify-fast` raises both for its recipe
+# alone. Target-specific, because a shared bump would put the suite's 6 GB in front of `make quick`
+# -- and a guard that kills a green gate at 137 is worse than the row it was added to write.
 # `test_kit_receipts.py` reds if a recipe loses the guard; `test_memguard.py` proves the row.
 KIT_CAP ?= 2048
 KIT_TIMEOUT ?= 300
 KIT_GUARD = TDT_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
+verify-fast: KIT_CAP := 6144
+verify-fast: KIT_TIMEOUT := 2400
 
 # --- Setup (README.md, Setup) ---
 # setup.sh bootstraps uv if missing, then runs scripts/setup.py.
@@ -229,7 +235,7 @@ verify-fast:
 	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
 	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
-	  --stage "suite=uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "suite=$(KIT_GUARD) uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
