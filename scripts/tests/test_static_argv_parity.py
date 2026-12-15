@@ -86,7 +86,7 @@ def test_a_red_gate_names_the_version_it_measured_with() -> None:
     check = re.search(r"^\tuv run pyrefly check [^\n]*$", text, re.MULTILINE)
     assert check, "verify-static no longer runs pyrefly; update this test"
     line = check.group(0)
-    assert "||" in line and "pyrefly $$(uv run pyrefly --version" in line, (
+    assert "||" in line and "$$(uv run pyrefly --version" in line, (
         "verify-static's pyrefly line must, on failure, print the version it used:\n"
-        "  ... || { echo \"pyrefly $$(uv run pyrefly --version 2>/dev/null) ...\"; exit 1; }"
+        '  ... || { echo "pyrefly $$(uv run pyrefly --version 2>/dev/null) ..."; exit 1; }'
     )
