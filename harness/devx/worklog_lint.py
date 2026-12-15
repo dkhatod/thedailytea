@@ -585,10 +585,13 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     log_reds = 0
     opened = 0
     observed = 0
+    opening_only = 0
     for name, text in every.items():
         located = log_body(text)
         if located is not None:
             opened += 1
+            if len(log_rows(located[0])) == 1:
+                opening_only += 1
         body, _ = located if located is not None else ("", 0)
         if any(
             isinstance(row, dict) and row.get("stamp") == "observed" and row.get("t")
@@ -607,6 +610,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
             )
     print(
         f"LOG: {opened} of {len(every)} logs have the block · {observed} carry a clock reading · "
+        f"{opening_only} of {opened} blocks carry only the opening row · "
         f"history: {len(log_protected)} report-only · corpus: {len(logs)} report-only · "
         f"enforced: {len(log_enforced)} tracked log(s), {log_reds} red"
     )
