@@ -1,8 +1,8 @@
 """One page of one night, always at this worktree's engine: `--day`, `--pages`, PNGs.
 
 Every visual lane needs the same thing: "show me page N of night D, A4 and phone, as the reader
-draws it, from the code in this worktree". The nightly export answers it in seven minutes and
-shoots contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
+draws it, from the code in this worktree". The nightly export answered it in seven minutes and
+shot contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
 sighting), and lanes crop pages out of reel sheets. This command composes one day with THIS
 worktree's engine, writes the page plans the dev route draws, and saves each asked page at the
 frame's own pixels through the real SvelteKit reader.
