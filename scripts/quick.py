@@ -82,6 +82,13 @@ DEFAULT_BASE = "1084f1eaa"
 #: The promise, per stage. Their sum is the ≤ 60 s claim; a stage that overruns prints it.
 STAGE_BUDGET = {"shape": 20.0, "static": 15.0, "sizes": 8.0, "affected": 15.0}
 
+#: What `uv run pytest` costs before its first test runs — measured, and in no `total_ms`: the
+#: lake times a test, not the interpreter that imports conftest. Three files on 15 Dec at
+#: `cdeefdeb0`, `uv run pytest <file> -q -p no:randomly` against pytest's own figure:
+#: 1.19-0.12, 1.97-0.52 and 54.58-53.12 → 1.07, 1.45, 1.46 s. The largest is the constant, because
+#: an optimistic startup is what turns a predicted sample into a killed one.
+STARTUP_S = 1.5
+
 #: A tree-shape candidate joins the daily set only when a measured run was under this.
 SHAPE_BUDGET = 5.0
 
@@ -190,6 +197,11 @@ class Stage:
     detail: list[str] = field(default_factory=list)
     reds: list[str] = field(default_factory=list)
     unmeasurable: str = ""
+    #: How much of a selection this stage ran: `partial 40/345`, `full 345/345`,
+    #: `partial 12/40 (time)`. Empty for a stage with no sample (shape, static, sizes).
+    sample: str = ""
+    #: The rule the sample was ordered by, in one word: `recent-red` or `alphabetical`.
+    rule: str = ""
 
 
 def sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
@@ -399,25 +411,105 @@ def stage_affected(*, base: str, files: list[str], cap: float) -> Stage:
     started = time.perf_counter()
     read = quick_affected.select(ROOT, base=base, changed=files)
     stage.detail.extend(read.lines)
+    stage.rule = read.rule if read.total else ""
+    capped = len(read.nodeids)
     if read.nodeids:
         spent = time.perf_counter() - started
+        sample = time_prefix(read.nodeids, read.seconds, budget=cap - spent - STARTUP_S)
+        stage.sample = sample_facet(selected=read.total, capped=capped, ran=len(sample))
+        if not sample:
+            # The clock, not the cap, is what stopped this stage. LAW-QUEUE 59's rule -- `ops`
+            # already treats a timeout as `NOT MEASURED`, never red -- applied where it bites:
+            # a sample the lake says cannot fit would otherwise spend the whole budget to prove a
+            # blank, and count as a red against a tree that has no defect.
+            stage.detail.append(
+                f"affected: time — the cap took {capped} of {read.total} node(s) and the head of "
+                f"the order costs {_cost_note(read, read.nodeids[0])}, which the "
+                f"{cap - spent - STARTUP_S:.1f} s left after pytest's {STARTUP_S:.1f} s start-up "
+                "cannot finish; a killed child keeps no output at all, so running it would prove "
+                "nothing. `make test-visible` owns the long path"
+            )
+            stage.seconds = time.perf_counter() - started
+            stage.unmeasurable = (
+                f"affected: {_cost_note(read, read.nodeids[0])} vs "
+                f"{cap - spent - STARTUP_S:.1f} s left — the clock, not the cap, is what "
+                "stopped this sample"
+            )
+            return stage
+        if len(sample) < capped:
+            stage.detail.append(
+                f"affected: time — {len(sample)} of {capped} node(s) fit the "
+                f"{cap - spent - STARTUP_S:.1f} s left at their lake-measured cost "
+                f"({len(read.seconds)} of {capped} carry a row); the rest are one "
+                "`make test-visible` away"
+            )
         _code, out = sh(
-            ["uv", "run", "pytest", *read.nodeids, "-q", "-p", "no:randomly"],
+            ["uv", "run", "pytest", *sample, "-q", "-p", "no:randomly"],
             timeout=max(cap - spent, 1.0),
         )
-        stage.detail.append(f"ran {len(read.nodeids)} selected test(s) — {last_line(out)}")
+        said = last_line(out)
+        if said:
+            stage.detail.append(f"ran {len(sample)} selected test(s) — {said}")
         if _code != 0:
-            stage.reds.append(
-                "affected — "
-                + affected_cause(
-                    _code,
-                    out,
-                    selected=len(read.nodeids),
-                    budget=max(cap - spent, 1.0),
-                )
-            )
+            reason = affected_cause(_code, out, selected=capped, budget=max(cap - spent, 1.0))
+            killed = f"affected — {reason}"
+            if _code == proc.TIMEOUT:
+                # A kill discards every stream, so the count is **not measurable** after the
+                # fact -- which is exactly why the sample is decided before the run. The facet
+                # says so rather than printing a number the page does not have.
+                stage.sample = f"partial NOT MEASURED/{capped} (time)"
+                stage.unmeasurable = killed.split(" — ", 1)[1]
+            else:
+                stage.reds.append(killed)
+    elif read.total:
+        stage.sample = sample_facet(selected=read.total, capped=0, ran=0)
     stage.seconds = time.perf_counter() - started
     return stage
+
+
+def _cost_note(read: quick_affected.Read, node: str) -> str:
+    """One node's lake-measured cost, named as a measurement or as the absence it is."""
+    seconds = read.seconds.get(node)
+    return "no measured cost in the lake" if seconds is None else f"{seconds:.1f} s in the lake"
+
+
+def sample_facet(*, selected: int, capped: int, ran: int) -> str:
+    """How much of the selection this stage ran, in the form a row can carry.
+
+    Two denominators on purpose, because they are two different facts: `partial 12/40 (time)` says
+    the clock stopped the sample 12 into the 40 the cap allowed, and `partial 40/345` says the cap
+    stopped it 40 into the 345 the lake selected. Empty when nothing was selected — a stage that
+    found no test has no sample to report, and `affected: unknown (…)` above owns that.
+    """
+    if not selected:
+        return ""
+    if ran < capped:
+        return f"partial {ran}/{capped} (time)"
+    if capped < selected:
+        return f"partial {capped}/{selected}"
+    return f"full {selected}/{selected}"
+
+
+def time_prefix(nodes: list[str], seconds: dict[str, float], *, budget: float) -> list[str]:
+    """The longest head of the order whose **measured** cost fits `budget` seconds.
+
+    The head and never a cheaper node further down: the order *is* the likelihood, so skipping an
+    expensive head to reach a cheap tail would spend the budget on the least likely test. Two
+    absences mean no estimate and therefore no cut — a node with no lake row, and a sample where
+    fewer than half the nodes carry one, because an estimate over a minority is not an estimate.
+    `[]` is a measurement too: it says the head alone outruns the clock.
+    """
+    if not seconds or sum(1 for node in nodes if node in seconds) * 2 < len(nodes):
+        return list(nodes)
+    spent = 0.0
+    kept = 0
+    for node in nodes:
+        cost = seconds.get(node, 0.0)
+        if spent + cost > budget:
+            break
+        spent += cost
+        kept += 1
+    return nodes[:kept]
 
 
 def affected_cause(code: int, output: str, *, selected: int, budget: float) -> str:
@@ -450,15 +542,24 @@ def last_line(output: str) -> str:
 def render(stages: list[Stage], *, base: str, seconds: float) -> str:
     lines = [f"quick: base {base} · {len(stages)} stages · {seconds:.1f} s"]
     for stage in stages:
+        # The row is the altitude a lane reads, so it may not say `green` for a stage the run
+        # exits 2 on: `unmeasurable` is its own word, and it outranks the silence of a skip.
         state = (
-            "skipped"
-            if stage.skipped and not stage.detail and not stage.reds
-            else ("RED" if stage.reds else "green")
+            "RED"
+            if stage.reds
+            else "NOT MEASURED"
+            if stage.unmeasurable
+            else "skipped"
+            if stage.skipped and not stage.detail
+            else "green"
         )
         over = " over-promise" if stage.seconds > stage.promise else ""
+        # Only the stages with a sample carry a facet, so shape/static/sizes stay byte-identical.
+        rule = f"ordered: {stage.rule}" if stage.rule else ""
+        facet = "  ".join(one for one in (stage.sample, rule) if one)
         lines.append(
             f"  {stage.name:<8}{stage.seconds:>6.1f} s  of {stage.promise:>4.0f} s{over:<14} "
-            f"{state}"
+            f"{state}{f'  {facet}' if facet else ''}"
         )
         for one in stage.skipped:
             lines.append(f"    skipped: {one}")
