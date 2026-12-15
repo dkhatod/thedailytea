@@ -73,7 +73,6 @@ def non_gate(target: str) -> NonGate | None:
     return row if isinstance(row, NonGate) else None
 
 
-
 def census_tail_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
     """What the census prints after its counts: the queue, the stale cells, the unaudited rows."""
     return deletion_queue_lines(rows) + kept_by_tree_lines(rows) + unaudited_lines(rows)

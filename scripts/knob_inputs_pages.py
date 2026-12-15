@@ -289,6 +289,7 @@ def a_register_row_moves_the_denominator() -> str:
         raise ProofFailed(f"one resolved row printed {after_row!r}, not `1/1`")
     if back_row != before_row:
         raise ProofFailed(f"removing the register printed {back_row!r}, not {before_row!r}")
+
     def census(line: str) -> str:
         """The `PARTIAL` cell of the header, by position: the ratchet's number, not a re-parse."""
         return line.split("·")[2].strip()
@@ -313,11 +314,7 @@ def _tier_line(proposal: Path) -> tuple[str, int]:
     with contextlib.redirect_stdout(page), contextlib.redirect_stderr(quiet):
         code = module.main([f"--proposal={proposal}"])
     line = next(
-        (
-            one
-            for one in page.getvalue().splitlines()
-            if one.startswith("tier: repo ")
-        ),
+        (one for one in page.getvalue().splitlines() if one.startswith("tier: repo ")),
         "",
     )
     if not line:

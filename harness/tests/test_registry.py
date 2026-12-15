@@ -69,8 +69,6 @@ def test_a_deleted_script_beside_a_deleted_test_is_the_only_phantom(tmp_path: Pa
     """
     root = _tree(
         tmp_path,
-        "gate:\n"
-        "\tuv run python scripts/gone.py\n"
-        "\tuv run pytest scripts/tests/test_gone.py -q\n",
+        "gate:\n\tuv run python scripts/gone.py\n\tuv run pytest scripts/tests/test_gone.py -q\n",
     )
     assert dead_recipe_scripts(root) == ("gate:2 scripts/gone.py",), dead_recipe_scripts(root)

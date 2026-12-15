@@ -88,9 +88,7 @@ def script_commands(root: Path = ROOT) -> tuple[str, ...]:
     """Every `scripts/x.py` a real recipe line runs **as a command**, and that is on this tree."""
     recipes = [line for line in _read(root / "Makefile").splitlines() if RECIPE_LINE.match(line)]
     named = {f"scripts/{name}.py" for name in SCRIPT_CALL.findall("\n".join(recipes))}
-    return tuple(
-        sorted(path for path in named if not _is_test(path) and (root / path).is_file())
-    )
+    return tuple(sorted(path for path in named if not _is_test(path) and (root / path).is_file()))
 
 
 def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:

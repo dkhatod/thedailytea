@@ -678,4 +678,3 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     # about this file's coverage, not an axis of well formedness, so it lives here and not in
     # `faults`: a repo whose floor is honestly all red is not malformed.
     assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
-
