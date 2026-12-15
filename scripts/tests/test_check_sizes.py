@@ -105,10 +105,12 @@ def test_changed_honours_an_explicit_base(
     write(repo, "backend/tests/grown.py", CEILING + 1)
     commit(repo, "grown past budget")
 
-    assert check_sizes.main(["--changed"]) == 0
+    # The committed growth is invisible to HEAD, so this form refused instead of reading green:
+    # the exit code is the verdict a lane reads, and it must not say "checked" about nothing.
+    assert check_sizes.main(["--changed"]) == 2
     out = capsys.readouterr().out
-    assert "size: green (vacuous: nothing changed, so nothing was checked)" in out
-    assert "changed file(s) checked" not in out
+    assert "size: refused" in out, out
+    assert "changed file(s) checked" not in out, out
 
     assert check_sizes.main(["--changed", "HEAD~1"]) == 1
     assert f"grown.py: {CEILING + 1} lines" in capsys.readouterr().out
@@ -328,10 +330,40 @@ def test_it_says_it_cannot_split_instead_of_guessing(
     assert "changed file(s) of yours" not in out, out
 
 
+def test_changed_with_an_empty_change_set_and_no_base_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Measured hole: a clean tree and no base exited 0 saying "green". A lane read that.
+
+    `--changed` alone only ever sees the working tree, so a lane that had committed its growth
+    was told nothing while its commits were never measured, and the exit code it read as its
+    verdict was a green about nothing. `make check-sizes-changed` with no BASE is that form.
+    The refusal names the remedy; the neighbour test below is the case that must stay green
+    (ADR-0194: something changed and none of it is in scope is a complete answer, not a pass
+    nobody made).
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/grown.py", CEILING + 1)
+    commit(repo, "over budget, committed")
+
+    assert check_sizes.main(["--changed"]) == 2
+    out = capsys.readouterr().out
+
+    assert "size: refused" in out, out
+    assert "nothing was checked" in out, out
+    assert "vacuous" not in out, out
+    assert "changed file(s) checked" not in out, out
+
+
 def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Nothing was asked, so nothing was checked; the line must not read as a pass."""
+    """Something changed and none of it is in scope: a complete answer, so still exit 0.
+
+    ADR-0194 ruled this must not block: docs and config are the most frequent change class in
+    this repository, and a gate that calls them unmeasurable is one every doc author routes
+    around. It is the neighbour the refusal above must not swallow.
+    """
     repo = make_repo(tmp_path, monkeypatch)
     write(repo, "docs/note.md", 2)
 
