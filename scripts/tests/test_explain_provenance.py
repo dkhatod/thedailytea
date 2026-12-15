@@ -129,11 +129,53 @@ def test_a_named_workflow_exists() -> None:
 def test_the_queue_is_exactly_manual_with_no_reader() -> None:
     queue = {row.target for row in et.deletion_queue()}
     assert queue == {
-        row.target for row in et.PROVENANCE if row.invoker == "manual" and not row.readers
+        row.target
+        for row in et.PROVENANCE
+        if row.invoker == "manual" and not row.readers and row.target not in et.derived_invokers()
     }
     assert queue, (
         "an empty deletion queue on a 58-target Makefile would mean every target has a reader: "
         "measure that claim before asserting it"
+    )
+
+
+def test_a_row_the_tree_runs_is_never_in_the_queue() -> None:
+    """The queue's membership is **derived**: an `[[instrument]]` row keeps a row out of it.
+
+    `harness/selftest.toml` has a row whose `command` is `make denominator`, so `make selftest`
+    executes it (`harness/core/selftest.py:540`) - and the same row's own `invoker` field reads
+    `manual: ...`, which is a statement about a *claim*, not about execution. A declaration can
+    therefore queue a target the tree runs, which is why the exclusion is re-derived and not read
+    off `Provenance.invoker`. The input is synthetic on purpose: the real table is corrected, so a
+    guard that only bites on today's data would pass on a tree that had the defect back.
+    """
+    rigged = et.Provenance("denominator", "none", 0, "manual")
+    assert "denominator" not in {row.target for row in et.deletion_queue((rigged,))}, (
+        "`make selftest` runs `make denominator`; the queue may not offer to retire it"
+    )
+    assert et.kept_by_tree((rigged,)) == (rigged,), (
+        "the disagreement is reported, never silently dropped: a row whose declaration queues it "
+        "and whose tree runs it is the finding, not a footnote"
+    )
+
+
+def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
+    """`.github` and the registry, from the files themselves - the two the brief names."""
+    derived = et.derived_invokers()
+    assert {"denominator", "claims", "life", "facts", "reviews"} <= derived, (
+        "harness/selftest.toml's [[instrument]] commands are the first half: `make facts` is a "
+        "different target from `make fact`, and only the registered one is executed"
+    )
+    assert {"impact-base", "card", "find", "impact", "vocabulary"} <= derived, (
+        "the five rows listed in `Provenance`'s docstring as disagreeing: the derivation is what "
+        "makes that list checkable instead of prose"
+    )
+    assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (
+        ".github/workflows/nightly.yml's `run:` lines are the second half"
+    )
+    assert not {row.target for row in et.deletion_queue()} & derived, (
+        "today's tree: nothing the tree runs is in the queue, so the guards above bite only on a "
+        "future declaration"
     )
 
 
