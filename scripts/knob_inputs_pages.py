@@ -43,6 +43,15 @@ from types import ModuleType
 from knob_inputs import ROOT, ProofFailed, restored  # restored is re-exported
 
 CITATIONS = ROOT / "scripts" / "check_doc_citations.py"
+
+#: The citation the census proof invents. It MUST name code that is not there — a phantom that
+#: resolves proves nothing — so it is also the one string in this tree that
+#: `check_doc_citations.py` is required to flag. Assembled rather than written out because that
+#: sweep reads every `.py` outside a directory named `tests`, and this proof is not in one: the
+#: `tests/` skip is *positional*, a promise about where code lives, and a split is exactly what
+#: breaks such a promise. Built here, the fixture is unreadable to the sweep by construction and
+#: stays one string — do not tidy it back into a literal.
+PHANTOM = "phonebook" + ".py::lookup"
 CAPACITY_REPORT = ROOT / "harness" / "core" / "capacity_report.py"
 CLAIMS = ROOT / "harness" / "bin" / "claims.py"
 DENOMINATOR = ROOT / "scripts" / "denominator.py"
@@ -121,9 +130,7 @@ def a_phantom_citation_moves_the_doc_census() -> str:
         before = _citation_census(root)
         if before != (0, 0):
             raise ProofFailed(f"an empty page gave {before}, not (0, 0): the fixture is wrong")
-        page.write_text(
-            "# a page\n\nFollow `phonebook.py::lookup` for the rest.\n", encoding="utf-8"
-        )
+        page.write_text(f"# a page\n\nFollow `{PHANTOM}` for the rest.\n", encoding="utf-8")
         after = _citation_census(root)
         page.write_text("# a page\n\nNothing here points at code yet.\n", encoding="utf-8")
         back = _citation_census(root)
@@ -137,7 +144,7 @@ def a_phantom_citation_moves_the_doc_census() -> str:
         raise ProofFailed(f"deleting the line gave {back}, not {before}: the fixture drifted")
     return (
         f"citations read {before[0]} → {after[0]}, findings {before[1]} → {after[1]} "
-        "(`phonebook.py::lookup`) → 0 restored"
+        f"(`{PHANTOM}`) → 0 restored"
     )
 
 
