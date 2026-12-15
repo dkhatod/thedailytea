@@ -499,7 +499,7 @@ def quick_ran(*, footer_pad: int = 0, out: str | None = None) -> ops.Ran:
     `make`'s own banner plus recipe-failure line on stderr -- the shape that made `tail(4)` cut the
     count off at 300 characters.
     """
-    import quick  # scripts/ is on sys.path, so the page is built by the real renderer
+    import quick  # pyrefly: ignore[missing-import] - scripts/ is on sys.path
 
     stages = [
         quick.Stage(
