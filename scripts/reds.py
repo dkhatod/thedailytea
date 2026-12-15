@@ -34,14 +34,17 @@ field has no default, because defaulting it is how the ambiguity it ends comes b
 * `source: red` -- a test in a suite reports this. The row names `test`, `suite` and `cause`.
 * `source: review` -- nothing in a suite reports it: a reader, a review or a gate found it. The row
   names **no test** (a name for a test nobody runs is the invented data this ledger exists to
-  record) and carries `found_by`: the date and which review found it, and whether anything will
-  report it or nothing will. Seven rows carry a review finding whose reporting test does not exist
-  yet; naming a plausible test for them would have been a lie the schema could not detect.
-An unknown or missing `source` is refused (exit 1), never assumed: absence is not a statement --
-the same rule coverage applies to `UNKNOWN`. `scripts/tests/test_reds.py::
-test_the_committed_ledger_is_itself_well_formed` reads the shipped ledger through `shape()` and
-asserts it carries both kinds, so the review branch is exercised by a green run rather than being
-the branch nobody took.
+  record) and carries `found_by`: the date, which review found it, and what reports it -- a gate
+  where a gate does, and "no test reports it" where nothing will.
+
+Why a field rather than a non-empty check: seven rows carried `test: ""` on 15 Dec, thirteen more
+carried `test: "review code-2: <id>"` with `suite: "static"`, and eight hid the same absence behind
+a word (`test: "none"`, `test: "make verdict"`). Every one of them passed "test and suite and cause
+are non-empty", because absence with a fig leaf is still absence. Naming a plausible test would
+have been a lie the schema could not detect; the field states the kind instead, and an unknown or
+missing `source` is refused (exit 1), never assumed -- the same rule coverage applies to `UNKNOWN`.
+`scripts/tests/test_reds.py` reads the shipped ledger through `shape()` and asserts it carries both
+kinds, so the review branch is proved by a green run rather than being the branch nobody took.
 
 Usage:
 
@@ -78,8 +81,8 @@ SUITES = ("scripts/tests", "harness/tests")
 #: What a `make reds` run costs at the outer bound; a suite that overruns is a red of its own.
 RUN_TIMEOUT = 1800.0
 
-#: The two provenances a row may declare, and the only two. There is **no default**: a missing or
-#: unknown `source` is refused, because defaulting it is how the ambiguity this field ends comes back.
+#: The two provenances a row may declare, and the only two. There is **no default**: a missing
+#: or unknown `source` is refused, because defaulting it is how the ambiguity it ends comes back.
 SOURCES = ("red", "review")
 STATES = frozenset({"open", "fixed", "accepted"})
 
@@ -137,8 +140,7 @@ class Verdict:
         ]
         if self.accepted or self.open:
             lines.append(
-                f"  {'id':<{width}} {'state':<11}{'expires':<12}{'owner':<22} "
-                f"{'source':<7} test"
+                f"  {'id':<{width}} {'state':<11}{'expires':<12}{'owner':<22} {'source':<7} test"
             )
         for row in (*self.open, *self.accepted):
             lines.append(
@@ -326,9 +328,7 @@ def evaluate(
     today = today or dt.date.today()
     month = (today.year, today.month)
     verdict = Verdict(code=0, today=today)
-    tracked = {
-        _bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()
-    }
+    tracked = {_bare(str(row["test"])) for row in rows if str(row.get("test") or "").strip()}
 
     for row in rows:
         problem = shape(row)
