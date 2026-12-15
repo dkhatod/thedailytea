@@ -269,6 +269,7 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     # Landed after this table was cut, and the census redded it by design: `trial-report` prints a
     # row of numbers (sessions, discovered, ttc, bypasses) and names itself in the manifest.
     ("trial-report", "row", "harness/selftest.toml", ""),
+    ("adoption", "row", "harness/selftest.toml", ""),
 )
 
 

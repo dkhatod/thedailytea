@@ -81,6 +81,19 @@ PROVENANCE: tuple[Provenance, ...] = (
         "the owner",
     ),
     Provenance(
+        "adoption",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs "
+        "`make adoption --path <fixture lake>` on three sessions and requires a line carrying "
+        "the rate (valid) and an exit 2 when there is no lake (invalid), so `make selftest` is "
+        "the invoker and its grading is the code reader. Every reader that matters is a lane "
+        "reading the top line before its next command, which is not code this tree can count. "
+        "No card row: the card is the day-one questions, and 'did I reach for the old form' is "
+        "asked after the first grep, not before",
+    ),
+    Provenance(
         "card",
         "docs/harness/HEAD.md's TOOLBELT-CARD block",
         2,

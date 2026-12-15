@@ -35,6 +35,21 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 # arrive from the census or from a red somebody blamed on the wrong thing.
 NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="adoption",
+        does=(
+            "folds <runs>/receipts.jsonl into one row per lane/session - commands, scoped runs, "
+            "corroborated receipts, which old forms it reached for, its first command - under a "
+            "printed denominator (sessions in the lake / with any command / with a receipt); "
+            "`ADOPTION_ARGS=--path FILE` reads another lake"
+        ),
+        because=(
+            "the answer is the rate, not the exit code: a night where every lane bypassed still "
+            "exits 0, and exit 2 means only that there was no lake to measure a rate in - the "
+            "same shape `capacity-report` has, and calling it a gate would promise a red on a "
+            "number nobody has agreed a floor for. No CI workflow runs it: a runner has no lake"
+        ),
+    ),
+    NonGate(
         target="claims",
         does=(
             "lists the open predictions soonest-expiry first; `--score` is the calibration (hit "
