@@ -42,7 +42,7 @@ exists, the cheap proxy is the same test failing on the same blobs across two ru
 5. **The gate prints the count** — `flakes: 1 quarantined (expires 2026-12-19, owner: verify-shard)` — so the number is visible
    where the decision is made.
 
-## `flake-lint` (cheap, static, in `make gate`)
+## `flake-lint` (cheap, static, in `make land-gate`)
 
 Scan test files for the tells above (`sleep(`, `datetime.now(`, `time.time(`, unseeded `random.`, `os.environ[`, bare `requests`,
 `httpx`), and for a `# flake-ok: <reason>` marker that must name a fixture or a measurement. **A finding is not a failure** — the

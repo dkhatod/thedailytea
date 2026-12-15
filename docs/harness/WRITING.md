@@ -15,7 +15,7 @@
 5. **The hedge test.** `may`, `might`, `could`, `generally`, `should consider` are legal **only** where the sentence also says
    what would settle it. Otherwise delete the hedge and the claim.
 
-## `make writing-lint` (declared non-gate; runs on changed docs in `verify-docs`)
+## `make writing-lint` (planned, not built; declared non-gate; runs on changed docs in `verify-docs`)
 
 Mechanical checks, each with a line number:
 

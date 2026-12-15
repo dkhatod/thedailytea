@@ -17,7 +17,7 @@ Fields, all required: **`makes_cheap`** (one sentence, the decision it speeds) �
 **`review_at`**. A land that cannot fill `metric` gets `metric: null` and **that is the finding** — it is the land most likely to be
 bloat.
 
-## `make value` — the honest scoreboard, three buckets
+## `make value` (planned, not built) — the honest scoreboard, three buckets
 
 ```
 value: 15 lands · 5 with a measured delta · 4 with a predicted delta (review 2027-01-15) · 6 with no metric
@@ -41,7 +41,7 @@ value: 15 lands · 5 with a measured delta · 4 with a predicted delta (review 2
 
 ## The review rule (this is what stops bloat)
 
-Four weeks after `review_at`, `make value --due` lists every predicted row and asks one question: **did the metric move?** Three
+Four weeks after `review_at`, `make value --due` (planned) lists every predicted row and asks one question: **did the metric move?** Three
 outcomes, each written back as a new row (append-only): `held` (keep) · `failed` (**revert or retire — the line the kill criteria
 already allow**) · `expired` (nobody measured it: that is a red, because an unmeasured prediction is a story).
 

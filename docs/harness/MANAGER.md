@@ -79,7 +79,7 @@ what makes a merge take an evening instead of ten minutes.
 
 ## The board (one command, and its numbers)
 
-`make board` should print, in one screen and with no interpretation:
+`make board` (planned) should print, in one screen and with no interpretation:
 
 ```
 lanes        7 running · 5 code · 2 study        (limit 5 code)
@@ -202,7 +202,7 @@ Resolve is not the fix; a ritual with a check is.
 5. **Every brief's numbers are commands I ran in the last hour**, or the number is labelled *the lane must
    measure this*.
 
-**The checks that make it not a promise:** `make routine` (owed logs, unlanded age, slot budget, last
+**The checks that make it not a promise:** `make routine` (planned; owed logs, unlanded age, slot budget, last
 landing latency — non-zero exit when the routine is broken) and the owner's own view of the transcript,
 where a launch without a board line is visible.
 

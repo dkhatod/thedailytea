@@ -48,7 +48,7 @@ more than 8 KB of prose before its first command**. The third one is the actiona
 
 Work logs already contain the answer in §5 (*what I could not find*) and §4 (*dead ends with their price*). Nobody
 aggregates them. `evidence/worklogs/blockers.jsonl`, one line per blocker, extracted from the logs (and, once
-`make interview` exists, from the interview's `tool_not_found` and `command_that_wasted_most`):
+`make interview` (planned, not built) exists, from the interview's `tool_not_found` and `command_that_wasted_most`):
 
 ```json
 {"lane":"suite-stratum","blocker":"lake has no meta.json","class":"stale brief premise","cost_s":420,
@@ -91,7 +91,7 @@ class. **This is the "roadblocks agents are facing" answer, in the form the next
 - **Supersession front-matter**: every doc/ADR/brief declares `status: live | superseded-by: <path> | archive`. A reader
   (and the search index) skips archives by default; `make find` still returns them with a tag, because history should be
   findable and not read by accident.
-- **Shingle check** (`make docs-dupes`, in `verify-docs`): tokenise pages into 5-grams, fail when **> 40 % of a page's
+- **Shingle check** (`make docs-dupes`, planned, in `verify-docs`): tokenise pages into 5-grams, fail when **> 40 % of a page's
   shingles also appear on another page**, listing the pair and the overlap. That is how six duplicated metrics were caught by
   humans tonight; a script catches the seventh before it lands.
 - **The three archives** (780 KB) move to `evidence/archive/` with a pointer each — searchable by path, excluded from
@@ -109,8 +109,8 @@ for a line: *delete it — does any decision change?* If not, it is culture, and
 | phase | work | what becomes measurable |
 |---|---|---|
 **P0 (today, ~30 min, no code)** | doc étude on five real questions (files opened + bytes before the first correct command); blockers.jsonl seeded from the ten existing work logs; the three archives tagged and moved | **TFA**, blocker classes, and how much of the 780 KB nobody needed |
-**P1 (a lane)** | `HARNESS.md` + `facts.jsonl` + `question-index.md`, all generated with `--check`; `make docs-dupes` in `verify-docs` | answers per KB; duplication ratio; a routed first read ≤ 2 KB |
-**P2 (platform)** | `tokens` on `lane.closed`; `make context-report` beside the scorecard | token spend per lane class, cache hit rate, cost per landed commit |
+**P1 (a lane)** | `HARNESS.md` + `facts.jsonl` + `question-index.md`, all generated with `--check`; `make docs-dupes` (planned) in `verify-docs` | answers per KB; duplication ratio; a routed first read ≤ 2 KB |
+**P2 (platform)** | `tokens` on `lane.closed`; `make context-report` (planned) beside the scorecard | token spend per lane class, cache hit rate, cost per landed commit |
 **Rungs** | brief max bytes (6 KB), recon file max (8 KB, enforced today), archive exclusion on/off, docs-dupe threshold 40 % → 25 % | each one a number the owner moves and sees |
 
 ## 7. What would falsify this plan

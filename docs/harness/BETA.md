@@ -33,7 +33,7 @@ missing is *attribution*, *lifecycle* and *cadence*.
 
 ## The weekly beta report — five questions, one page
 
-`make beta` (built once gaps 1–2 land), every Monday:
+`make beta` (planned: built once gaps 1–2 land), every Monday:
 
 1. **Adoption**: verbs per lane class, and the `not_known / not_needed / blocked / wrong_shape` split — *doc defect, interface
    defect, or correct choice?*

@@ -4,10 +4,10 @@ Every cost we measured tonight is a cost paid **per lane**, so anything that sho
 lane that follows. The ritual is currently prose a manager follows and lanes ignore; that is why six lanes ran `make
 lanes` and zero ran `make find`. **Make it mechanical.**
 
-## `make lane` — open
+## `make lane-start` — open
 
 ```
-make lane LANE=cover-register FILES="a b c"          # one command, and the claim is real
+make lane-start LANE=cover-register CLAIM="a b c"          # one command, and the claim is real
 ```
 prints, in this order, and nothing else:
 
@@ -21,10 +21,10 @@ prints, in this order, and nothing else:
    the pack fields from `LANDING.md` — written to `briefs/<lane>.md` with the numbers the lane must measure left blank;
 5. **the log file** — `evidence/logs/<lane>.jsonl`, created, with one line saying who opened it and at which sha.
 
-## `make lane --close`
+## `make lane --close` (planned, not built)
 
 ```
-make lane --close LANE=cover-register
+# make lane --close LANE=… is planned, not built: git branch -d is the close today
 ```
 - runs the **proof set** the brief named, in a detached tree at the commit (`make verify-commit` does the table);
 - **scores the lane from artefacts** into `worklogs/<lane>/score.md` (claim, commits, runs, reds) before any narrative;
@@ -47,7 +47,7 @@ make lane --close LANE=cover-register
 **The compounding claim, stated honestly:** these are **step changes per class of question**, not exponentials. The
 exponent comes from the recon and the ritual: a fact proved once is *never re-derived*, and a lane that follows the
 ritual costs its work plus one command, not its work plus rediscovery. Two artefacts make that measurable rather than
-rhetorical — **`make board`** (unlanded age, landing latency, slot budget) and the **scorecard** (`#36`: the harness's
+rhetorical — **`make board`** (planned; unlanded age, landing latency, slot budget) and the **scorecard** (`#36`: the harness's
 own run cost, weekly).
 
 ## What would prove it, and when

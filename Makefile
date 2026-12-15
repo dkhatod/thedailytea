@@ -86,6 +86,7 @@ verify-docs:
 	uv run python scripts/check_doc_citations.py
 	uv run python scripts/adr_index.py --check
 	uv run python scripts/harness_docs.py
+	uv run python scripts/vocab.py
 	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
@@ -782,6 +783,17 @@ verdict:
 .PHONY: quick
 quick:
 	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
+
+# --- Vocabulary: a page may not name a verb the tree does not have -------------------------------
+# 21 make targets were named in tooling pages and defined nowhere (`make board`, `make impact`,
+# `make interview`, `make routine`, `make worktrees`): the page said "use this", the tool said
+# "there is no this", and the agent either invented a substitute or spent a turn guessing.
+# Enforced on what a lane reads NOW (`docs/harness/`, `AGENTS.md`, `briefs/HEAD.md`); a prompt for
+# a finished lane is history and only printed. Backticks are the heuristic -- `make the page valid`
+# is English, `` `make selftest` `` is an instruction -- so prose cannot red this gate.
+.PHONY: vocabulary
+vocabulary:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/vocab.py
 
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input
