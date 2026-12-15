@@ -424,7 +424,7 @@ def base_makefile(root: Path, *, base: str | None = None) -> frozenset[str]:
     ref = base or os.environ.get(BASE_ENV) or "origin/HEAD"
     try:
         shown = subprocess.run(  # noqa: S603 - a fixed argv, never a shell
-            ["git", "-C", str(root), "show", f"{ref}:Makefile"],
+            ["git", "-C", str(root), "show", f"{ref}:Makefile"],  # noqa: S607 - git is on PATH
             capture_output=True,
             text=True,
             timeout=SUBPROCESS_S,

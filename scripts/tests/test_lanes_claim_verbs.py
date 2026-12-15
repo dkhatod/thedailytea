@@ -219,14 +219,6 @@ def test_a_declared_unlanded_verb_the_base_carries_prints_and_the_row_is_stale(
     assert [target_of(line) for line in printed] == ["fact", "find"], printed
 
 
-def test_the_unlanded_list_only_holds_targets_this_tree_lacks() -> None:
-    """Restated beside the two directions, so the guard and its staleness test sit together."""
-    real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
-    stale = {target for target in claim_kit.UNLANDED if target in real}
-
-    assert not stale, f"declared unlanded but the Makefile has it: {sorted(stale)} — drop the row"
-
-
 # --- 4c. an absent path gets a refusal, not a hint --------------------------
 
 
@@ -260,7 +252,9 @@ def test_the_dry_run_refuses_an_absent_path_and_names_no_verb(
     Exit 0, because claiming the file you are about to write is the normal case: the refusal is
     about the hint, not about the claim (§48 — a refusal, not a silence and not a crash).
     """
-    code = claim_kit.next_main(["--dry-run", "--makefile", str(REPO / "Makefile"), "scripts/nope.py"])
+    code = claim_kit.next_main(
+        ["--dry-run", "--makefile", str(REPO / "Makefile"), "scripts/nope.py"]
+    )
 
     assert code == 0
     assert capsys.readouterr().out.strip() == "no hint: scripts/nope.py is not in this tree"
