@@ -29,7 +29,6 @@ one that can catch a lane that edits the law and leaves it red.
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -383,17 +382,16 @@ def test_the_law_page_is_tracked_and_its_path_comes_from_the_resolver() -> None:
     """
     import harness_docs
 
-    assert law_check.LAW_PAGE == str(harness_docs.CANONICAL / "LAW-QUEUE.md"), law_check.LAW_PAGE
+    assert str(harness_docs.CANONICAL / "LAW-QUEUE.md") == law_check.LAW_PAGE, law_check.LAW_PAGE
     assert "harness-local" not in law_check.LAW_PAGE
     page = law_check.ROOT / law_check.LAW_PAGE
     assert page.is_file(), f"{law_check.LAW_PAGE} is not in the tree"
-    tracked = subprocess.run(
-        ["git", "ls-files", "--error-unmatch", law_check.LAW_PAGE],
+    tracked = proc.run(
+        ("git", "ls-files", "--error-unmatch", law_check.LAW_PAGE),
         cwd=law_check.ROOT,
-        capture_output=True,
-        text=True,
+        timeout=30,
     )
-    assert tracked.returncode == 0, f"{law_check.LAW_PAGE} is not tracked: {tracked.stderr}"
+    assert tracked.ok, f"{law_check.LAW_PAGE} is not tracked: {tracked.stderr}"
 
 
 # --- the changelog is audited where it governs ----------------------------------------------------
