@@ -146,9 +146,7 @@ def test_every_page_in_the_repository_root_is_read_by_the_sweep() -> None:
     """
     listed = proc.run(["git", "ls-files", "*.md"], cwd=vocab.ROOT)
     doors = {
-        name
-        for name in listed.stdout.split()
-        if "/" not in name and not vocab.is_record(name)
+        name for name in listed.stdout.split() if "/" not in name and not vocab.is_record(name)
     }
     assert doors, "no markdown in the repository root: the git call, not the tree, is wrong"
     unread = sorted(doors - set(vocab._pages(vocab.ROOT)))

@@ -69,7 +69,7 @@ def test_the_sweep_reads_the_tree(check: Any) -> None:
 def test_a_citation_on_a_root_page_is_read_and_a_phantom_there_is_a_finding(
     check: Any, tmp_path: Path
 ) -> None:
-    """The root is where a door lives, so a citation there is read: `README.md` and the two beside it.
+    """The root is where a door lives, so a citation there is read: `README.md` and the two beside.
 
     The sweep read `docs/` and `scripts/` only, so a `Makefile::<target>` on a root page was a link
     a reader copies and nobody compares -- the same blind spot the mention gate had, one syntax

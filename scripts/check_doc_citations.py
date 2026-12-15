@@ -158,7 +158,10 @@ def _documents(root: Path) -> list[Path]:
     """
     folders = ((root / "docs", DOC_SUFFIXES), (root / "scripts", SCRIPT_SUFFIXES))
     candidates = [
-        path for folder, suffixes in folders for path in folder.rglob("*") if path.suffix in suffixes
+        path
+        for folder, suffixes in folders
+        for path in folder.rglob("*")
+        if path.suffix in suffixes
     ]
     candidates += list(root.glob("*.md"))
     return [

@@ -33,6 +33,7 @@ the generated block makes the currency test red.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -138,8 +139,10 @@ def test_first_minute() -> None:
     from `test_toolbelt_card`'s helper: one owner for "does this line run", so the door and the
     card cannot disagree about what resolving means.
     """
+    make = shutil.which("make")
+    assert make, "make is not on PATH: the door cannot be opened, which is the finding"
     done = subprocess.run(  # noqa: S603  # a fixed argv, never a caller's: the door is ours
-        ["make", "help"], cwd=REPO, capture_output=True, text=True, timeout=120
+        [make, "help"], cwd=REPO, capture_output=True, text=True, timeout=120
     )
     assert done.returncode == 0, (
         f"`make help` exits {done.returncode}, so the first minute is a refusal:\n"
@@ -151,8 +154,7 @@ def test_first_minute() -> None:
     )
     assert len(lines) <= toolbelt_card.MAX_LINES + 1, (
         f"the door is {len(lines)} lines: the card ({toolbelt_card.MAX_LINES} at most) plus one "
-        f"pointer is the ceiling, and past it this is the page that failed\n"
-        + "\n".join(lines)
+        f"pointer is the ceiling, and past it this is the page that failed\n" + "\n".join(lines)
     )
     commands = re.findall(r"`(make [^`]+)`", done.stdout)
     resolved = {command: _resolves(command) for command in commands}
