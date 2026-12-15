@@ -29,7 +29,12 @@ ROOT = HERE.parents[1]
 TOOL_DIR = ROOT / "harness" / "bin"
 sys.path.insert(0, str(TOOL_DIR))
 
-from tdt_test_visibility import impact_numbers, selector, selector_closure  # noqa: E402
+from tdt_test_visibility import (  # noqa: E402
+    impact_numbers,
+    selector,
+    selector_closure,
+    selector_imports,
+)
 
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
 assert _seed_spec is not None and _seed_spec.loader is not None
@@ -51,6 +56,8 @@ CAP_NODEID = f"{CAP_TEST}::test_cap_chain"
 SERVICE = "backend/app/comp/service.py"
 SERVICE_TEST = "backend/tests/test_package_reaches.py"
 SERVICE_NODEID = f"{SERVICE_TEST}::test_via_package"
+#: A test that imports a *module inside* the package, never the package.
+SUB_TEST = "backend/tests/test_module_reaches.py"
 
 FILLER_FILES = (
     "backend/tests/test_api_users.py",
@@ -138,6 +145,33 @@ def _add_package_reexport(root: Path) -> None:
         SERVICE_TEST,
         "from app.comp.service import c_1\n\n\ndef test_via_package():\n    assert c_1 == 1\n",
     )
+
+
+def _add_submodule_only(root: Path) -> None:
+    """A module imported by its *own* name under a package, plus a subpackage.
+
+    The shape every first-party package in this repository has and no fixture
+    had: ``from app.comp.sub import sub_1`` and ``from app.comp.deep.c import
+    c_1`` name a module, never ``app.comp`` -- yet python executes
+    ``app/comp/__init__.py`` before either, so the package has a consumer
+    while its own name is written nowhere in the tree.
+    """
+    _write(root, "backend/app/comp/__init__.py", "")
+    _write(root, "backend/app/comp/sub.py", _module("sub"))
+    _write(
+        root,
+        SUB_TEST,
+        "from app.comp.sub import sub_1\n\n\ndef test_via_submodule():\n    assert sub_1 == 1\n",
+    )
+
+
+def _impact_module() -> Any:
+    """``scripts/impact.py`` loaded as its own module (it is a script, not a package)."""
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+    return module
 
 
 def _head(root: Path, mutate: Any) -> str:
@@ -238,7 +272,14 @@ def test_graph_fan_in_and_fan_out_are_the_same_graph_read_backwards(tmp_path: Pa
     graph = selector_closure.ModuleGraph(root)
 
     assert graph.fan_in("backend/app/comp/deep/c.py") == ["backend/app/comp/deep/b.py"]
-    assert graph.fan_out("backend/app/comp/deep/b.py") == ["backend/app/comp/deep/c.py"]
+    # Loading ``app.comp.deep.b`` runs ``app/comp/deep/__init__.py`` first, so
+    # that package is one of the files ``b.py`` reaches. The graph is one set
+    # of files read both ways -- fan-in of the package is what makes a change
+    # to it safe to judge, and it is the same edges.
+    assert graph.fan_out("backend/app/comp/deep/b.py") == [
+        "backend/app/comp/deep/__init__.py",
+        "backend/app/comp/deep/c.py",
+    ]
     # The test file is a file too, and it is what imports the outermost hop.
     assert graph.fan_in("backend/app/comp/deep/a.py") == [DEEP_TEST]
     # Nothing imports the lonely module: a change there cannot reach a
@@ -265,15 +306,17 @@ def test_package_init_edge_survives_the_importer_prefilter(tmp_path: Path) -> No
     head = _head(root, _rewrite_c)
 
     graph = selector_closure.ModuleGraph(root)
-    assert graph.fan_in("backend/app/comp/__init__.py") == [SERVICE]
+    assert SERVICE in graph.fan_in("backend/app/comp/__init__.py")
     assert graph.fan_in(SERVICE) == [SERVICE_TEST]
 
     sel = selector.select_tests(conn, base, head_sha=head, root=root)
     assert SERVICE_NODEID in sel.selected, sel.selected
     # Through the package, not by any other channel: the reason names the
-    # closure and its depth.
-    assert "import:app.comp.deep.c (depth 3)" in sel.selected[SERVICE_NODEID]
-    assert sel.stats["import_closure_depth"] == 3
+    # closure and its depth. Two edges, not three: importing
+    # `app.comp.service` runs `comp/__init__.py` too, so the test reaches the
+    # package in one hop and the changed module in two.
+    assert "import:app.comp.deep.c (depth 2)" in sel.selected[SERVICE_NODEID]
+    assert sel.stats["import_closure_depth"] == 2
 
 
 def test_impact_script_prints_fan_in_fan_out_and_tests(tmp_path: Path, capsys: Any) -> None:
@@ -443,6 +486,101 @@ def test_impact_on_a_conftest_is_not_a_permission_to_delete(tmp_path: Path, caps
     printed = capsys.readouterr().out
     assert "nothing imports this; a change here cannot reach a consumer" not in printed
     assert "loaded implicitly by pytest for every test under backend/tests" in printed
+
+
+def test_a_submodule_import_is_an_importer_of_the_package_init(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """``from app.comp.sub import x`` executes ``app/comp/__init__.py``.
+
+    Nothing writes the package's name, so a name-resolved graph has no edge to
+    it and ``make impact`` printed "nothing imports this; a change here cannot
+    reach a consumer" for ``backend/app/schemas/__init__.py`` (19 importers)
+    and ``backend/app/onboarding/__init__.py`` (6) -- and ``tests 0`` under it.
+    Importing a submodule *is* importing the package, one hoisted link: the
+    edge belongs to the importer, so the closure reaches the package's tests.
+    """
+    root, _base = _repo(tmp_path)
+    _add_submodule_only(root)
+    _commit(root, "submodule")
+
+    graph = selector_closure.ModuleGraph(root)
+    assert SUB_TEST in graph.fan_in("backend/app/comp/__init__.py")
+    # Every importer of a submodule is also an importer of the package above it:
+    # the deep chain reaches `comp/__init__.py` although it names `comp.deep`.
+    assert "backend/app/comp/deep/b.py" in graph.fan_in("backend/app/comp/__init__.py")
+    # The nested package too: ``app.comp.deep.c`` runs ``deep/__init__.py``.
+    assert "backend/app/comp/deep/b.py" in graph.fan_in("backend/app/comp/deep/__init__.py")
+
+    module = _impact_module()
+    assert module.main(["--root", str(root), "backend/app/comp/__init__.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "fan-in 0:" not in printed
+    assert SUB_TEST in printed
+    assert "nothing imports this; a change here cannot reach a consumer" not in printed
+    # Both importers reach the package at one edge: the module importer and the
+    # deep chain that only ever names `app.comp.deep`.
+    assert f"  - {SUB_TEST} (depth 1)" in printed
+    assert f"  - {DEEP_TEST} (depth 1)" in printed
+
+
+def test_a_module_imported_only_by_a_test_is_named_not_called_unimported(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """A test is a consumer: fan-in 1, the test named, no "nothing imports this".
+
+    The sentence makes a deletion safe, so it must stay reserved for the file
+    that really has no importer -- which is why the package above and this
+    module are checked together.
+    """
+    root, _base = _repo(tmp_path)
+    _write(root, "backend/tests/connect_support.py", _module("support"))
+    _write(
+        root,
+        "backend/tests/test_connections_db.py",
+        "from tests.connect_support import support_1\n\n\ndef placeholder():\n    pass\n",
+    )
+    graph = selector_closure.ModuleGraph(root)
+    assert "backend/tests/test_connections_db.py" in graph.fan_in(
+        "backend/tests/connect_support.py"
+    )
+
+    module = _impact_module()
+    assert module.main(["--root", str(root), "backend/tests/connect_support.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "fan-in 1: backend/tests/test_connections_db.py" in printed
+    assert "nothing imports this" not in printed
+    assert "tests 1 reached" in printed
+
+
+def test_a_package_that_is_itself_a_sys_path_root_has_a_module_name(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """``harness/__init__.py`` is ``harness``, not "not a python module".
+
+    ``_module_of`` strips the ``harness/`` sys.path root and was left with
+    nothing, so ``make impact harness/__init__.py`` printed "module: none --
+    not a python module, so the import graph cannot answer fan-in for it" for a
+    file with 95 static importers. One word, one wrong answer.
+    """
+    root, _base = _repo(tmp_path)
+    _write(root, "harness/__init__.py", "")
+    _write(root, "harness/core/__init__.py", "")
+    _write(root, "harness/core/capacity.py", _module("capacity"))
+    _write(
+        root,
+        "backend/tests/test_harness_root.py",
+        "from harness.core.capacity import capacity_1\n\n\ndef placeholder():\n    pass\n",
+    )
+    graph = selector_closure.ModuleGraph(root)
+    assert graph.fan_in("harness/__init__.py") == ["backend/tests/test_harness_root.py"]
+    assert selector_imports._module_of("harness/__init__.py") == "harness"
+
+    module = _impact_module()
+    assert module.main(["--root", str(root), "harness/__init__.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "module: harness" in printed
+    assert "not a python module" not in printed
 
 
 def test_impact_script_says_a_directory_is_a_directory(tmp_path: Path, capsys: Any) -> None:

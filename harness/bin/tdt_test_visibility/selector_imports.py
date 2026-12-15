@@ -23,13 +23,19 @@ def _module_of(path: str) -> str:
     ``backend/`` and ``harness/bin/`` are the roots tests import from
     (``app.composition.walk``, ``tdt_test_visibility.selector``);
     ``__init__.py`` maps to its package. Non-python files have no module.
+
+    A root that is itself a package keeps its name: ``harness/__init__.py`` is
+    ``harness``, and stripping the root left nothing, so ``make impact`` said
+    "not a python module" about a file with 95 static importers.
     """
     if not path.endswith(".py"):
         return ""
     parts = path[: -len(".py")].split("/")
     if parts[-1] == "__init__":
         parts.pop()
-    if parts[:1] == ["backend"] or parts[:1] == ["harness"]:
+    if parts[:1] and parts[0] in ("backend", "harness"):
+        if len(parts) == 1:
+            return parts[0]
         parts = parts[1:]
         if parts[:1] == ["bin"]:
             parts = parts[1:]

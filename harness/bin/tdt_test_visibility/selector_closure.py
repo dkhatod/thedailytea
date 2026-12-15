@@ -279,6 +279,28 @@ class ModuleGraph:
         """Names imported only under ``if TYPE_CHECKING:`` (memoised)."""
         return self._split_imports(rel_file)[1]
 
+    def _package_ancestors(self, rel_file: str) -> list[str]:
+        """The package ``__init__.py`` files that loading ``rel_file`` executes.
+
+        ``from app.schemas.editions import FacetView`` names a module, never the
+        package -- but python runs ``app/schemas/__init__.py`` (and every
+        package above it) first, so those files have a consumer while their own
+        names appear in no import statement. Resolving only the names it was
+        given lost that edge and two first-party packages read fan-in 0, with
+        ``make impact`` printing "nothing imports this; a change here cannot
+        reach a consumer" above ``tests 0``. The repo is a namespace tree, so a
+        level without an ``__init__.py`` is skipped rather than ending the walk.
+        """
+        known = set(self.files())
+        found: list[str] = []
+        parent = Path(rel_file).parent
+        while str(parent) not in (".", ""):
+            init = f"{parent.as_posix()}/__init__.py"
+            if init in known and init != rel_file:
+                found.append(init)
+            parent = parent.parent
+        return found
+
     def _resolve(self, rel_file: str, typing_only: bool) -> set[str]:
         """Repo files the named imports resolve to: one file's edges, by file."""
         cache = self._typing_edges if typing_only else self._edges
@@ -296,6 +318,14 @@ class ModuleGraph:
                 for candidate in module_file_candidates(name)
                 if candidate in known
             }
+            if not typing_only:
+                # An import of `p.q.r` executes `p/q/__init__.py` too. Runtime
+                # edges only: under `if TYPE_CHECKING:` nothing executes.
+                cached |= {
+                    ancestor
+                    for target in cached
+                    for ancestor in self._package_ancestors(target)
+                }
             cache[rel_file] = cached
         return cached
 
