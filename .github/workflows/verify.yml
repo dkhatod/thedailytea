@@ -100,6 +100,16 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
+      # A merge may not carry a wall certificate older than the tree it lands on. `--require-tip`
+      # compares each validation wall's input set (`scripts/tip_stamps.json`) with this tree's and
+      # refuses, naming the wall, the sha its certificate was read at and HEAD, when they differ.
+      # First step after Install because it is the cheapest thing this job can say: 2.2 s warm,
+      # measured over five runs (2.21-2.35 s) against the 44 s `make sabotage` whose *green* it
+      # refuses to let anyone quote second-hand, and a 20 min job budget. It runs no proof, so it
+      # is not a suite substitute and its inputs are the Makefile plus four catalogues; a lane
+      # that moves one of those re-reads that wall and commits the new stamp (a visible diff).
+      - name: Wall certificates are not older than this tree (tip-audit)
+        run: uv run python scripts/tip_audit.py --require-tip
       # Node exists here only for `make docs-drift`, which shells out to
       # `npx -y openapi-typescript@7.13.0`. That version cannot be a
       # devDependency: it peer-requires typescript@^5 and this project is on

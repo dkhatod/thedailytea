@@ -8,6 +8,7 @@ a temporary tree and asserts the check names it -- red first, on the same input 
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -117,8 +118,142 @@ def test_one_number_read_by_three_walls_reds_when_the_owner_disagrees(tmp_path) 
 
 
 def test_an_argument_is_a_refusal() -> None:
-    """A mode nobody audited must not print a green: the tool has one page and no flags."""
+    """A mode nobody audited must not print a green: the tool has one page and its two modes."""
     assert tip_audit.main(["--only", "anchors"]) == 2
+
+
+@pytest.mark.parametrize("argv", [["--require-tip", "--require-tip"], ["--record", "extra"]])
+def test_a_repeated_or_mixed_mode_is_a_refusal(argv: list[str]) -> None:
+    """Two modes in one run would be a page that measured one thing and printed another."""
+    assert tip_audit.main(argv) == 2
+
+
+# --- the refusal: a certificate is not older than the tree it is carried onto --------------
+def _repo(tmp_path: Path, monkeypatch) -> Path:
+    """A one-file git repo whose single wall depends on that file, and nothing else.
+
+    The wall table and the stamp file are monkeypatched onto it, so the tree is the *whole* input
+    to the verdict: no second checkout, no fixtures from this repo, nothing to read by accident.
+    """
+    root = tmp_path / "repo"
+    root.mkdir()
+    for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
+        tip_audit.git(*args, root=root)
+    (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
+    _commit(root, "the wall's subject")
+    monkeypatch.setattr(tip_audit, "WALLS", (("sabotage", "guards that bit", ("wall_dep.py",)),))
+    monkeypatch.setattr(tip_audit, "STAMPS", root / "tip_stamps.json")
+    return root
+
+
+def _commit(root: Path, message: str) -> None:
+    """Stage everything and commit: the temp tree's whole history is these calls."""
+    for args in (("add", "-A"), ("commit", "-qm", message)):
+        assert tip_audit.git(*args, root=root) is not None
+
+
+def _verdict(root: Path) -> list[str]:
+    """What the merge step says: the refusal lines only, `wall: why`."""
+    audit = tip_audit.Audit()
+    audit.walls = tip_audit.walls(root)
+    tip_audit.certs(audit, root)
+    return [f"{one.subject}: {one.why}" for one in audit.failures]
+
+
+def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monkeypatch) -> None:
+    """Item 3 of the brief, unforgeably: commit a file the wall depends on, run nothing, refuse.
+
+    The certificate is read at one tree; the tree moves; the next merge must not carry it. The
+    line names the wall, the sha the reading was taken at and `HEAD`, because a red that says
+    only `STALE` is what got scrolled past for three hours.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    assert _verdict(root) == [], "a recorded certificate must pass on the tree it was read at"
+    read_at = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"][
+        "sabotage"
+    ]["sha"]
+
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor, and no re-read of the wall")
+    head = tip_audit.git("rev-parse", "--short", "HEAD", root=root)
+    red = _verdict(root)
+    assert len(red) == 1, red
+    assert red[0].startswith("sabotage:"), red[0]
+    assert read_at in red[0], f"the refusal must name the sha its certificate was read at: {red[0]}"
+    assert head in red[0], f"the refusal must name HEAD: {red[0]}"
+    assert "--record" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
+
+
+def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> None:
+    """The neighbour on the same tree: `--record` at the moved tree clears it, and only there."""
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    assert _verdict(root), "precondition: the moved tree refuses"
+    assert tip_audit.record(root) == 0
+    assert _verdict(root) == []
+
+
+def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> None:
+    """`--record` upgrades only the walls whose inputs moved; the rest keep their own sha.
+
+    Otherwise one lane re-reading `parity` would stamp the other three at its own `HEAD`, which
+    is the exact claim this lane exists to forbid -- a certificate nobody took.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (
+            ("sabotage", "guards that bit", ("wall_dep.py",)),
+            ("parity", "make targets", ("other.py",)),
+        ),
+    )
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "the other wall's subject")
+    assert tip_audit.record(root) == 0
+    before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
+
+    (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "parity's inputs moved, sabotage's did not")
+    assert tip_audit.record(root) == 0
+    after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
+    assert after["sabotage"] == before["sabotage"], after
+    assert after["parity"]["sha"] != before["parity"]["sha"], after
+
+
+def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
+    """Editing the stamp to a sha that *is* `HEAD` buys nothing: the input set never moved."""
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    head = tip_audit.git("rev-parse", "--short", "HEAD", root=root)
+    (root / "tip_stamps.json").write_text(
+        json.dumps({"wall": {"sabotage": {"sha": head, "inputs": "0" * 16}}}), encoding="utf-8"
+    )
+    assert _verdict(root), "a stamp that names HEAD but not this tree's inputs is still a lie"
+
+
+def test_a_revert_to_the_same_bytes_is_green(tmp_path, monkeypatch) -> None:
+    """A content certificate, not a history one: a revert puts the input set back, so it holds."""
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
+    _commit(root, "reverted")
+    assert _verdict(root) == []
+
+
+def test_recording_on_a_dirty_tree_is_a_refusal(tmp_path, monkeypatch) -> None:
+    """A stamp names a commit; a checkout mid-edit is not one, so it cannot mint a certificate."""
+    root = _repo(tmp_path, monkeypatch)
+    (root / "wall_dep.py").write_text("X = 3\n", encoding="utf-8")
+    assert tip_audit.record(root) == 2
+    assert not (root / "tip_stamps.json").exists()
 
 
 @pytest.mark.parametrize("wall", ["sabotage", "knob-proofs", "scenarios", "parity"])
@@ -127,7 +262,20 @@ def test_every_wall_is_stamped_with_a_sha(wall: str) -> None:
     stamped = {name: (number, sha, state) for name, number, sha, state in tip_audit.walls()}
     assert wall in stamped, sorted(stamped)
     number, sha, state = stamped[wall]
-    assert number and sha and state in {"ok", "HEAD", "STALE"}
+    assert number and sha and state in {tip_audit.OK, "STALE"}
+
+
+def test_the_real_tree_carries_no_stale_certificate() -> None:
+    """The guarantee this lane lands, at the tip it lands on: no wall is quoted from elsewhere.
+
+    This is the test that reds when a lane moves a wall's inputs and does not re-read it, on the
+    real tree -- the merge step runs the same comparison (`--require-tip`), so a green here and a
+    green there cannot disagree about what `STALE` means.
+    """
+    audit = tip_audit.Audit()
+    audit.walls = tip_audit.walls()
+    tip_audit.certs(audit)
+    assert not audit.failures, [one.why for one in audit.failures]
 
 
 def test_the_real_tree_has_no_stale_anchor() -> None:

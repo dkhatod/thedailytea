@@ -650,8 +650,19 @@ sabotage:
 # needed a comparison. This runs no proof (0.2 s against sabotage's 44 s) because every one of
 # those defects is visible in the files the walls read.
 #   make tip-audit                               # the four checks and one line per wall
+#   make tip-audit ARGS=--require-tip            # also refuse a certificate older than HEAD
+#   make tip-audit ARGS=--record                 # stamp the walls whose inputs moved, as read
+#                                                #   here; a wall nobody re-read keeps its own sha
 # Exit 0 the four walls describe one tree · 1 a certificate in somebody's report is not true here
 # (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
+# `--require-tip` is what the merge runs (`.github/workflows/verify.yml`, backend job, first step
+# after Install): it reads `scripts/tip_stamps.json` and fails naming the wall, the sha its
+# certificate was read at and `HEAD` when that wall's input set has moved since. Measured 2.2 s
+# warm over five runs (2.21-2.35 s) here -- the page claimed 0.2 s until this lane measured it,
+# and even at 2.2 s it is 0.2 % of the backend job's 20 min budget, against the 44 s
+# `make sabotage` whose green nobody may now quote second-hand. A lane that moves a wall's inputs
+# re-reads that wall and runs `make tip-audit ARGS=--record`: a diff a reviewer sees, which a run
+# nobody re-read was not.
 .PHONY: tip-audit
 tip-audit:
 	uv run python scripts/tip_audit.py $(ARGS)

@@ -33,16 +33,29 @@ Four checks, one verdict each -- red means a certificate in somebody's report is
 
 **One line per wall: `wall · number · sha`** -- the metrology point of the review, and the shape
 the repo already has (`expires` in `evidence/reds.jsonl`, the claim base in
-`scripts/static_changed.py`). `sha` is the revision the wall's *inputs* last moved at, not the
-revision somebody ran it at, so a reader can see that the last green claimed in a report predates a
-change to the thing the wall measures. A wall whose inputs moved at `HEAD` is `STALE`: whatever its
-last green said, it was true at its own sha.
+`scripts/static_changed.py`). `sha` is the tree the reading was taken at, not the revision
+somebody ran it at, so a reader can see that the last green claimed in a report predates a change
+to the thing the wall measures. A wall whose input set has moved since that reading is `STALE`:
+whatever its last green said, it was true at its own sha.
 
-Exit 1 on any red, 0 when the four walls describe one tree.
+**The certificate is data, and the merge refuses it (`--require-tip`).** A wall's input set is a
+number -- `git ls-tree` of the wall's own paths -- and `--record` writes it, with the sha it was
+read at, to `scripts/tip_stamps.json`. The comparison is then two numbers, not two runs. Why a
+file: the audit could always *print* `STALE`, and a printed warning is what a manager scrolls
+past; on the night of 15 Dec four walls were quoted as current for three hours while each was
+green at its own sha. Why `--record` and not a run stamp: nothing in this tree records when a
+wall last ran, so the only honest certificate is one a reader signs after reading -- and a signed
+one is a diff a reviewer sees, unlike a run nobody re-read. The refusal names the wall, the sha
+its reading was taken at, and `HEAD`.
+
+Exit 1 on any red, 0 when the four walls describe one tree (and, with `--require-tip`, when no
+certificate is older than `HEAD`).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -120,6 +133,18 @@ SHARED: tuple[tuple[str, str, str, str, tuple[str, ...]], ...] = (
 
 RED = "RED"
 OK = "ok"
+
+#: Where each wall's certificate lives: `{wall: {sha, inputs}}`. Data, beside the catalogues it
+#: names, because a certificate a reviewer cannot read in a diff is not a claim anyone can audit.
+STAMPS = ROOT / "scripts" / "tip_stamps.json"
+
+#: How to re-read a wall, so the refusal prints the command that clears it.
+READ = {
+    "sabotage": "make sabotage",
+    "knob-proofs": "make knob-proofs",
+    "scenarios": "make scenarios",
+    "parity": "make verify-fast",
+}
 
 
 @dataclass
@@ -306,32 +331,117 @@ def shared(audit: Audit, root: Path = ROOT) -> None:
 
 
 # --- the sha a wall's number is true at -------------------------------------------------
-def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
-    """`wall · number · sha` per wall: the revision that wall's inputs last moved at.
+def inputs_digest(paths: tuple[str, ...], root: Path = ROOT) -> str:
+    """The wall's input set as one number: `git ls-tree` of exactly those paths at `HEAD`.
 
-    `sha` is a claim base, not a run stamp: a report quoting a number is only good while the files
-    that make the number are the files it was read from. `HEAD` in the same list means the
-    certificate predates a change to its own subject, which is exactly how a wall reads green in a
-    report and red at the tip.
+    Tree objects, not history: it answers in a depth-1 clone, and a revert to the same bytes is
+    honestly the same input. Empty when those paths are not in this tree at all, which is never
+    a certificate -- a wall whose subject has gone cannot be `ok`.
     """
+    listing = git("ls-tree", "-r", "--full-tree", "HEAD", "--", *paths, root=root)
+    return hashlib.sha256(listing.encode()).hexdigest()[:16] if listing else ""
+
+
+def stamps(root: Path = ROOT) -> dict[str, dict[str, str]]:
+    """The recorded certificates, `{wall: {sha, inputs}}`; empty when the file is unreadable."""
+    try:
+        raw = json.loads(STAMPS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    walls = raw.get("wall") if isinstance(raw, dict) else None
+    return (
+        {k: v for k, v in walls.items() if isinstance(v, dict)} if isinstance(walls, dict) else {}
+    )
+
+
+def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
+    """`wall · number · sha` per wall: where its certificate was read, and whether it still holds.
+
+    `sha` is the stamp's sha, the tree the reading was taken at -- not `HEAD`. A number is quoted
+    with the tree it was true at, and `ok` means this tree is that tree for the files that make
+    the number. Anything else is `STALE`, the state the merge step refuses: the certificate is
+    older than the tree it is being carried onto.
+    """
+    recorded = stamps(root)
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
-    moved = set(git("diff", "--name-only", "HEAD~1", "HEAD", root=root).splitlines())
     out = []
     for name, number, paths in WALLS:
-        sha = git("log", "-1", "--format=%h", "--", *paths, root=root) or head
-        # Every path, not just the first: a wall whose *second* input moved at HEAD is exactly
-        # as stale as one whose first did, and checking `paths[0]` alone made this check
-        # under-report -- the wall that proves numbers read `ok` while its registry had just
-        # been rewritten under it.
-        boundary = sorted(one for one in moved if any(_under(one, path) for path in paths))
-        state = "STALE" if boundary else ("HEAD" if sha == head else "ok")
-        out.append((name, number, sha, state))
+        stamp = recorded.get(name, {})
+        sha = str(stamp.get("sha") or "") or (
+            git("log", "-1", "--format=%h", "--", *paths, root=root) or head
+        )
+        fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
+        out.append((name, number, sha, OK if fresh else "STALE"))
     return out
 
 
-def _under(changed: str, path: str) -> bool:
-    """Is `changed` the path, or a file inside it when the path names a directory?"""
-    return changed == path or (path.endswith("/") and changed.startswith(path))
+def certs(audit: Audit, root: Path = ROOT) -> None:
+    """A certificate older than this tree is a red: the wall, its stamp sha, and `HEAD`.
+
+    This is the metrology rule the page prints, made blocking. It says nothing about whether a
+    wall is *green* -- a red wall is `make sabotage`'s own verdict, tonight 23/26 at this tip for
+    reasons in other lanes' material -- it says the number being quoted was read somewhere else.
+    """
+    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    recorded = stamps(root)
+    for name, _number, sha, state in audit.walls:
+        if state == OK:
+            continue
+        read = READ.get(name, f"re-read {name}")
+        why = (
+            f"its certificate was read at {sha} and this tree is {head}: the files that make "
+            f"its number have moved since"
+            if recorded.get(name)
+            else f"no certificate is recorded and this tree is {head}: nobody has read it here"
+        )
+        audit.red(
+            "sha",
+            name,
+            f"{why} -- run `{read}` at this tree, then `make tip-audit ARGS=--record` and "
+            "commit scripts/tip_stamps.json",
+        )
+
+
+def record(root: Path = ROOT) -> int:
+    """Write the input set of every wall whose inputs moved, with the sha it was read at.
+
+    A dirty tree is a refusal (2): the stamp names a commit, and a checkout mid-edit is not one.
+    What the file asserts is that somebody read the wall here -- true or red, `make sabotage`'s
+    own verdict stays the wall's -- so the next tree that moves an input has to read it again.
+    A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
+    certificate nobody re-read, which would let one lane's re-read sign for the other three.
+    """
+    if tree_condition(root) != "clean":
+        print(
+            "tip-audit: refusing to record on a dirty tree - a stamp names a commit, and this "
+            "checkout is not one",
+            file=sys.stderr,
+        )
+        return 2
+    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    kept = stamps(root)
+    rows: dict[str, dict[str, str]] = {}
+    moved: list[str] = []
+    for name, _number, paths in WALLS:
+        digest = inputs_digest(paths, root)
+        if not digest:
+            print(
+                f"tip-audit: {name} has no input set at {head} - nothing recorded", file=sys.stderr
+            )
+            return 2
+        if kept.get(name, {}).get("inputs") == digest:
+            rows[name] = kept[name]
+        else:
+            rows[name] = {"sha": head, "inputs": digest}
+            moved.append(name)
+    STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(
+        f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
+        "that says each was read at this tree, so the next tree that moves an input must read "
+        "it again; "
+        f"kept {sorted(set(rows) - set(moved)) or 'none'} at their own shas"
+    )
+    return 0
 
 
 def render(audit: Audit) -> str:
@@ -354,20 +464,36 @@ def render(audit: Audit) -> str:
     return "\n".join(lines)
 
 
-USAGE = "usage: tip_audit.py  (no arguments: the audit is the whole page)"
+USAGE = (
+    "usage: tip_audit.py  (no arguments: the audit is the whole page)\n"
+    "       tip_audit.py --require-tip  (the page, and a refusal when a certificate is older "
+    "than HEAD)\n"
+    "       tip_audit.py --record  (record this tree as where each wall was read; clean tree only)"
+)
+
+
+MODES = frozenset({"--require-tip", "--record"})
 
 
 def main(argv: list[str]) -> int:
     """Run the four checks. An argument is a refusal: a mode nobody audited must not read green."""
-    if argv:
-        print(f"tip-audit: no such argument {argv} - nothing audited\n{USAGE}", file=sys.stderr)
+    unknown = [one for one in argv if one not in MODES]
+    if unknown or len(set(argv)) != len(argv):
+        print(
+            f"tip-audit: no such argument {unknown or argv} - nothing audited\n{USAGE}",
+            file=sys.stderr,
+        )
         return 2
+    if "--record" in argv:
+        return record()
     audit = Audit()
     anchors(audit)
     census(audit)
     agree(audit)
     shared(audit)
     audit.walls = walls()
+    if "--require-tip" in argv:
+        certs(audit)
     print(render(audit))
     return 1 if audit.failures else 0
 
