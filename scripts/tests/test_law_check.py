@@ -44,6 +44,7 @@ sys.path.insert(0, str(SCRIPTS.parent))
 sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import law_page  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from law_claims import NEAR  # noqa: E402  # pyrefly: ignore[missing-import]
 from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -614,4 +615,23 @@ def test_the_page_s_stated_limits_are_the_ones_the_code_implements() -> None:
 
     assert "not read at all" not in page, "the banner calls history unread; `TIMESCOPE` reads it"
     assert "at the true left margin" in page, page.count("left margin")
-    assert "refused, not read" in page
+    # The blocker of the 5th review: this assertion pinned the words "refused, not read", the page
+    # was rewritten to "the gate refuses it rather than reading it", and the lane shipped **1
+    # failed, 58 passed**. The page is right and the old words were the ambiguous half of it — the
+    # gate does read the line, to refuse it, and what it does not read is the **status**. So the
+    # assertion names the shape that ships, and the two calls below are the proof that the shape is
+    # true of the code rather than a sentence nobody checked.
+    assert "refuses it rather than reading it as the rule's status" in page, page.count("refuses it")
+    hidden = "- MERGED into §60 (owner, 15 Dec)"
+    assert law_page.retirement(hidden) is None, "a hidden word is not read as the rule's status"
+    assert law_page.refused(hidden) == hidden, "and the gate refuses it out loud"
+
+    # §4 of the review: the page says a bullet is refused **whatever the status is**, and the class
+    # was `[-*|>]` — so `+`, `1.`, `1)` and `- [x]` retired nothing and red nothing. The page now
+    # names the class, and every form it names has to be refused by the code.
+    for named in ("(`-`", "`+`", "`1.`", "`1)`", "`- [x]`"):
+        assert named in page, named
+    # A single `>` at the margin **declares** (the page dresses every status line that way), so the
+    # nested form is the one that hides; `> >` is in the class for the same reason `+` is.
+    for form in ("- ", "* ", "+ ", "1. ", "1) ", "- [x] ", "> > ", "| "):
+        assert law_page.refused(f"{form}MERGED into §60") is not None, form

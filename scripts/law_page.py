@@ -60,15 +60,19 @@ _LEAD = r"(?:>\s*)?(?:\*\*\s*)?"
 #: decoration. `[ \t]*` used to sit where `_LEAD` now stands and accepted any indentation, so four
 #: spaces of quotation retired a live rule and took its sha check with it (§107).
 MARKER = re.compile(rf"(?m)^{_LEAD}(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
-#: What a line can wear before the word and still **not** declare it: a bullet, a table pipe, a
-#: nested quote, a quote mark. `^[ \t]*` then `_LEAD` alone could not cross `-`, `|` or a second
-#: `>`, so `- MERGED`, `| MERGED |` and `> > MERGED` retired nothing **and** red nothing — the one
-#: outcome this module calls worse than a refusal.
-REFUSED = re.compile(r"(?m)^[ \t]*(?:[-*|>]+\s*)*['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
-#: A line with a bullet, a pipe or a nested quote **between** the margin and the word. None of them
-#: can declare whatever the rule's status is, so a retirement written there is refused whatever the
-#: status is: the page's reader sees a retirement, and the gate saw nothing.
-_HIDDEN = re.compile(r"(?m)^[ \t]*[-*|>]+")
+#: What a line can wear before the word and still **not** declare it: a markdown list marker, a
+#: table pipe, a nested quote, a quote mark. `^[ \t]*` then `_LEAD` alone could not cross `-`, `|`
+#: or a second `>`, so `- MERGED`, `| MERGED |` and `> > MERGED` retired nothing **and** red
+#: nothing — the one outcome this module calls worse than a refusal. The class is the list forms a
+#: person actually writes, because the narrow one was a hole one spelling over: `+`, an ordered
+#: `1.`/`1)` and a checkbox `- [x]` are bullets too, and each retired nothing and red nothing while
+#: the page said a bullet is refused whatever the status is.
+_LIST = r"(?:[-*+|>]+\s*|\d+[.)]\s*|\[[ xX]\]\s*)"
+REFUSED = re.compile(rf"(?m)^[ \t]*(?:{_LIST})*['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: A line with one of those markers **between** the margin and the word. None of them can declare
+#: whatever the rule's status is, so a retirement written there is refused whatever the status is:
+#: the page's reader sees a retirement, and the gate saw nothing.
+_HIDDEN = re.compile(rf"(?m)^[ \t]*(?:{_LIST})+")
 #: A code fence: a retirement inside one is a quotation of some page, not this page's own status.
 FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
 #: What a line quotes is reported, not claimed: `"not fully merged"` is about someone else's branch.

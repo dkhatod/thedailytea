@@ -27,11 +27,11 @@ a commit through a lane, never by hand in a gitignored copy.
 exist. A retirement is **declared, not mentioned**: the gate reads the word only when it opens a line **at the true left margin**, or when it sits on the
 status line outside quotation marks — never from mid-sentence prose (§69's "on the merged head" is a rule about a head, not a retirement) and
 never from a quotation (changelog entry 39 reports that `git branch -d` refused "not fully merged", and a keyword match retired that live
-entry). **Indented, bulleted, tabled, quoted or behind a nested quote, the word retires nothing — and the gate refuses it rather than reading it:** a `MERGED` four spaces in — or behind `-`, `|` or a
+entry). **Indented, bulleted, tabled, quoted or behind a nested quote, the word retires nothing — and the gate refuses it rather than reading it as the rule's status:** a `MERGED` four spaces in — or behind `-`, `|` or a
 second `>`, where the gate used to retire nothing **and** red nothing — retired a live `LANDED` rule and
 took its sha check with it (§107, one commit after §108 red), so the word now retires nothing there — and the gate **reds it out loud** rather
-than ignoring it, because a status that hides is worse than one that is refused. A bullet, table pipe or nested quote is refused **whatever the
-status**: nothing can declare behind them, so the reader sees a retirement the gate does not. Two shapes are not a hiding: a **fenced** line is a
+than ignoring it, because a status that hides is worse than one that is refused. A bullet (`-`, `*`, `+`), an ordered marker (`1.`, `1)`) or a task item (`- [x]`), a table
+pipe or a nested quote is refused **whatever the status**: nothing can declare behind them, so the reader sees a retirement the gate does not. Two shapes are not a hiding: a **fenced** line is a
 quotation and is never refused (the rule whose marker sits in a fence stays `LANDED` with its sha asked either way), and pure **indentation** is not
 refused on a rule with no sha or branch to retire — a `PROSE` rule illustrating the syntax, or the dated record — because there the word buys nothing
 back and the refusal would be a red about formatting with no claim behind it. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
@@ -58,10 +58,17 @@ a struck name the tree has. Comparing the exact string alone is what certified a
 > absence **two characters** out of reach passes (one did), so the next spelling **and** the next distance re-open the class (§75). A **time-scoped history**
 > sentence is one placed at a **date** or at a **sha** (“`scripts/law_claims.py` was not in this tree at `4b98efb9e`”): it is about *then* and is
 > **not read as a claim about today**. A sha is a place the gate can ask, so it excuses only the names that commit's tree does **not** carry —
-> `` `law_check.py` was not in this tree at `4b98efb9e` `` is a red, because that commit has it. A date is not resolved (date → commit is a second
-> reader of `git log`), so it excuses the whole sentence and the price is stated with it: a false *dated* absence is never caught here. The
-> words `until`, `before`, `as of` are **not** a scope: “as of today X does not exist” is a claim about now, and keying the exemption on them
-> silenced five false claims. And an absence asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
+> `` `law_check.py` was not in this tree at `4b98efb9e` `` is a red, because that commit has it. A **ref** the gate can resolve
+> (`HEAD~12`, `origin/main`) names the same kind of place and is resolved to the commit it names first, so the same fact reads
+> the same either way; bare `HEAD` is not a scope, because it is the tree the claim is checked against. A scope that does **not**
+> resolve is not a scope: `abcdef1`, `1234567` and `20261215` matched the hex pattern and excused a sentence the tree contradicts,
+> because `has_path` on a failing `cat-file` is `False` — a typo, a count or a date written without dashes buys no silence. A date
+> is not resolved (date → commit is a second reader of `git log`), so it excuses the whole sentence and the price is stated with
+> it: a false *dated* absence is never caught here. Each path a sentence names is asked **separately** against that place, because
+> the question is (place, path) and not (sentence): one sentence can be false about one name and true about the next, and it reds
+> for the one it is false about. The words `until`, `before`, `as of` are **not** a scope: “as of today X
+> does not exist” is a claim about now, and keying the exemption on them silenced five false claims. And an absence
+> asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
 > name is in the sentence before, no window reaches it — so §76 names its artefact's target instead of pointing at it, and a test fails if a
 > rule body ever writes the shape again.
 

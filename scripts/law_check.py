@@ -306,7 +306,7 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     # written as prose, and nothing read prose until the blind review at `184b510e3` forged a
     # fabricated path past a green gate with one. The rules already name paths, so the falsifier
     # needs no model: a body sentence that names a path the tree has, and calls it absent.
-    absent, read = false_absences(rule.body, tree, repo.has_path)
+    absent, read = false_absences(rule.body, tree, repo.has_path, repo.resolve)
     report.absence_checks += read
     for path in absent:
         report.findings.append(
@@ -611,15 +611,19 @@ LEGEND = (
     "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
     "does not carry what the rule names, a struck name the tree has (by path, directory, basename "
     "or case), a strike that names no path or target, a retirement word that opens a line but "
-    "not at the left margin, a body sentence calling a "
+    "not at the left margin (behind a markdown list marker `-`, `*`, `+`, `1.`, `1)`, a task item "
+    "`- [x]`, a table pipe or a nested quote), a body sentence calling a "
     "present path absent, or an unused "
     "UNMERGED · "
     "2 dirty tree, or no law page in this checkout: nothing measured. A terminal rule "
     "(withdrawn/merged) is a record: its status and sha are not audited, its names still are. An "
     f"absence sentence is read only within {NEAR[0]} characters back and {NEAR[1]} forward of the "
-    "phrase - a choice, not a measurement, printed so the reach is not a secret - and not at all "
-    "when it names a date, or a sha whose tree does not carry the path: a sha is asked, a date is "
-    "not, so a false *dated* absence is the price. A fenced line is never a retirement and is "
+    "phrase - a choice, not a measurement, printed so the reach is not a secret - and each path it "
+    "names is asked separately against the place it names. It is not read at all when it names a "
+    "date, or a sha or ref (HEAD~N, HEAD^, origin/<branch>; not bare HEAD or a tag) that "
+    "**resolves** to a commit whose tree does not carry the path: a scope that does not resolve is "
+    "a typo, a count or an undashed date and buys no silence, while a date is resolved by nothing, "
+    "so a false *dated* absence is the price. A fenced line is never a retirement and is "
     "never refused, and pure indentation is not refused on a rule with no sha or branch to retire"
 )
 

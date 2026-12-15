@@ -23,9 +23,13 @@ Three limits, said here rather than discovered later:
   sentence placed at a **sha** or a **date** is about *then*. A sha is resolved, so it excuses only
   the names that commit's tree does **not** have — keying the exemption on the words `was`,
   `until` or `before` instead silenced `` `law_check.py` was not in this tree at `4b98efb9e` ``,
-  which that commit's tree contradicts. A date is not resolved (date → commit is a second reader of
-  `git log`), so it excuses the whole sentence, and the price is stated where the gate prints it: a
-  false **dated** absence is not caught by this module.
+  which that commit's tree contradicts. A **ref** the gate can resolve (`HEAD~12`,
+  `origin/main`) is the same place and is resolved to the commit it names; bare `HEAD` is not a
+  scope, because it is the tree the claim is checked against. A scope that does **not** resolve is not a place — `abcdef1`, `1234567` and `20261215` matched the hex pattern and
+  exempted a sentence the tree contradicts, because `has_path` on a failing `cat-file` is `False` —
+  so a typo, a count or a dashed-out date buys no silence. A date is not resolved (date → commit is
+  a second reader of `git log`), so it excuses the whole sentence, and the price is stated where
+  the gate prints it: a false **dated** absence is not caught by this module.
 - an absence asserted about a **pronoun** ("It does not exist at HEAD") is unreachable: the phrase
   is in one sentence and the name in the previous one, no window reaches it, and the widest window
   that would reach it reds the honest form as well. This is the gate's stated gap, not a rule it
@@ -88,6 +92,18 @@ SENTENCE = re.compile(r"(?<=[.!?])\s+")
 #: needs a digit (`(?=[0-9a-f]*\d)`) so an English word drawn from `a`-`f` — `acceded`,
 #: `effaced` — cannot be mistaken for one.
 SHA_SCOPE = re.compile(r"`([0-9a-f]{7,40})`|\b(?=[0-9a-f]*\d)([0-9a-f]{7,40})\b", re.IGNORECASE)
+#: A **ref** names the same kind of place a sha names, and the gate already resolves refs
+#: (`Repo.resolve`, `Repo.name`), so it is resolved to the commit it names before the excuse is
+#: decided: `` `scripts/law_claims.py` was not in this tree at `HEAD~12` `` is the same true fact as
+#: the sha `HEAD~12` resolves to, and it was a red solely because `SHA_SCOPE` is hex-shaped.
+#:
+#: Only the two spellings the gate really resolves, and only when they point **away** from the
+#: tree being audited: `HEAD~N`/`HEAD^` (bare `HEAD` *is* the tree an absence is checked against, so
+#: it cannot place a sentence in the past — it is the present) and `origin/<branch>` (the form
+#: `Repo.name` already reaches for). A bare branch name or a tag matches nothing here — an `a/b`
+#: pattern would also match `docs/README.md` — so those stay red as honest history, and
+#: `law_check.LEGEND` says so rather than leaving it to be discovered.
+REF_SCOPE = re.compile(r"\bHEAD(?:[~^]\d*)+|\borigin/[A-Za-z0-9._/-]+")
 #: A **date**, which this module cannot resolve, so it scopes the whole sentence: date → commit is a
 #: second reader of `git log` and belongs in its own module, not in the absence falsifier.
 DATE_SCOPE = re.compile(
@@ -104,7 +120,9 @@ DATE_SCOPE = re.compile(
 #: Words are deliberately **not** an alternative: `until`, `before`, `as of` are vocabulary, not
 #: tense — "as of today X does not exist" is a claim about *now* — and keying the exemption on them
 #: silenced five false claims in one review.
-TIMESCOPE = re.compile("|".join((SHA_SCOPE.pattern, DATE_SCOPE.pattern)), re.IGNORECASE)
+TIMESCOPE = re.compile(
+    "|".join((SHA_SCOPE.pattern, DATE_SCOPE.pattern, REF_SCOPE.pattern)), re.IGNORECASE
+)
 #: How far from the phrase its subject is read — back to catch `` `x.py` did not land `` and forward
 #: to catch "does not exist … `x.py`". A whole-sentence window reds the paths in the *other* clause
 #: (`facts.py` returns …, and `gone.py` never landed), which is a rule the gate would be inventing.
@@ -213,26 +231,45 @@ def missing_paths(claims: set[str], tree: frozenset[str]) -> list[str]:
     return missing
 
 
-def time_scoped(sentence: str, real: str, has_path: Callable[[str, str], bool]) -> bool:
+def time_scoped(
+    sentence: str,
+    real: str,
+    has_path: Callable[[str, str], bool],
+    resolve: Callable[[str], str | None],
+) -> bool:
     """Is `sentence` about *then*, **for this path**?
 
     A date places the whole sentence in the past. A sha places it in the past only for the names
     that commit's tree does **not** have: `` `law_claims.py` was not in this tree at `4b98efb9e` ``
     is history, while the same words about `scripts/law_check.py` are false — that commit has the
     file — and were green at `67937bbe5` because the exemption was keyed on the word *was* rather
-    than on the sha it names. One `cat-file -e` per (sha, path), and no sentence on today's page
+    than on the sha it names. One `cat-file -e` per (place, path), and no sentence on today's page
     asks for one.
+
+    A scope must **resolve**. `has_path` on a failing `cat-file` is `False`, so
+    `not any(has_path(...))` was `True` for every hex run — `abcdef1`, `1234567`, `20261215` — and a
+    typo, a count or a date written without dashes bought silence for a sentence the tree
+    contradicts. A hex run that is not a commit is not a place, and a typo must not buy silence, so
+    only the scopes `resolve` turns into a commit are places; a ref is resolved here for the same
+    reason, so `HEAD~12` and the sha it names are one place and not two. A bare `HEAD` is not a
+    scope: it *is* the tree the absence is checked against, so naming it cannot move a sentence into
+    the past.
     """
     if not TIMESCOPE.search(sentence):
         return False
     if DATE_SCOPE.search(sentence):
         return True
-    shas = [quoted or bare for quoted, bare in SHA_SCOPE.findall(sentence)]
-    return bool(shas) and not any(has_path(sha, real) for sha in shas)
+    named = [quoted or bare for quoted, bare in SHA_SCOPE.findall(sentence)]
+    named += REF_SCOPE.findall(sentence)
+    places = [place for place in named if resolve(place) is not None]
+    return bool(places) and not any(has_path(place, real) for place in places)
 
 
 def false_absences(
-    text: str, tree: frozenset[str], has_path: Callable[[str, str], bool]
+    text: str,
+    tree: frozenset[str],
+    has_path: Callable[[str, str], bool],
+    resolve: Callable[[str], str | None],
 ) -> tuple[list[str], int]:
     """Paths a body sentence calls absent while the tree has them, and how many sentences it read.
 
@@ -265,7 +302,7 @@ def false_absences(
                 real = unique_path(claim, tree)
                 if real in found or missing_paths({claim}, tree):
                     continue
-                if time_scoped(sentence, real, has_path):
+                if time_scoped(sentence, real, has_path, resolve):
                     continue
                 found.append(real)
     return found, checked
