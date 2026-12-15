@@ -102,6 +102,15 @@ valid = { args = [], expect = "text" }
 invalid = { args = ["ARGS=--no-such-flag"], expect = "refuses" }
 
 [[instrument]]
+name = "impact-base"
+entry = "scripts/impact.py"
+command = "make impact-base"
+timeout = 30
+invoker = "the lane that asks the owner's question before it starts: `make impact-base BASE=<ref>` turns this branch's changed files into the tests an import closure reaches and prints the command to run them. `make verify-changed` runs the same selection; this is the one that shows it"
+valid = { args = ["BASE=HEAD~1"], expect = "text" }
+invalid = { args = ["BASE=no-such-ref"], expect = "refuses" }
+
+[[instrument]]
 name = "explain"
 entry = "scripts/explain.py"
 command = "make explain"
