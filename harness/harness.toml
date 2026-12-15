@@ -60,6 +60,28 @@ reserve_mb    = 2000   # never allocated: the owner's own work and the OS
 #                      refused every guarded run, and a queue that refuses everything is deleted
 #                      by its own kill criterion. Turn it on when the fleet you run is the load
 #                      you see; the line it prints names both blockers when it does.
+#
+# The rung this machine is on when nothing else says otherwise. `harness/core/capacity_profile.py`
+# selects `TDT_PROFILE` > `CI` > the owner-hold file (`~/.tdt/owner-active`) > this key, and the
+# root `conftest.py` clamps `pytest -n` (auto, logical or an explicit 18) at the chosen profile's
+# `max_njobs` -- printed once, width only. Defaulted to the rung that protects a person at the
+# keyboard: a rebooted machine or a relaunched lane must not widen the fleet by saying nothing.
+profile       = "laptop-shared"
+
+[profile.laptop-shared]
+# A human is using this machine. One lane, two workers, and the clamp is the *source* rather than
+# `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 2, not one per core.
+max_njobs = 2
+
+[profile.laptop-solo]
+# The owner is away and the machine is a workshop. Reached by naming it (`TDT_PROFILE=laptop-solo`).
+max_njobs = 4
+
+[profile.ci]
+# A runner with no owner to protect: this table names NO width, and that is how `ci` says "leave
+# `pytest -n` alone". An absent key is the mechanism, not an omission -- spelling `max_njobs = 2`
+# here would turn the one rung that must not clamp into a clamp, and the receipt would be right
+# about a run that CI does not want.
 
 [doc_triggers]
 [[doc_triggers.rule]]
