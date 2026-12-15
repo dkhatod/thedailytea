@@ -351,7 +351,9 @@ def static_cause(output: str) -> str:
         if where is None:
             continue
         for back in range(index - 1, max(index - 6, -1), -1):
-            if _STATIC_DIAGNOSTIC.match(lines[back]):
+            # pyrefly states its rule in prose (`ERROR Returned type …`), ruff in a code
+            # (`F401 …`); both are the line a lane needs, so both are accepted.
+            if _STATIC_DIAGNOSTIC.match(lines[back]) or _STATIC_NAMED.match(lines[back]):
                 return f"{lines[back]} -> {where.group(1)}:{where.group(2)}"[:200]
         return f"{where.group(1)}:{where.group(2)}"[:200]
     for line in lines:

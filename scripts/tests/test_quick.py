@@ -333,6 +333,14 @@ def test_a_static_red_with_no_location_is_never_a_blank_line() -> None:
         "Would reformat: scripts/x.py"
     )
     assert quick.static_cause("") == ""
+    # pyrefly: the rule is prose on the line above the location, and prose is the answer
+    pyrefly = (
+        "ERROR Returned type `str` is not assignable to declared return type\n"
+        "   --> backend/app/curated/contracts/facts.py:574:12\n"
+    )
+    assert quick.static_cause(pyrefly).startswith("ERROR Returned type"), quick.static_cause(
+        pyrefly
+    )
 
 
 def test_the_manifest_fallback_is_not_handed_a_deleted_test_file(
