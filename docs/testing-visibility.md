@@ -551,7 +551,9 @@ The repo-wide static gate is honestly red for reasons that predate your change. 
 ```sh
 make verify-static-delta                      # ruff, format, pyrefly, sizes: origin/main vs here
 make verify-static-delta BASE=origin/dev      # any other base; never rely on the old HEAD default
-make verify-static-changed                    # scoped checks over the python files this branch touched
+make verify-static-changed                    # scoped over the python files this branch touched
+make verify-static-changed BASE=origin/main   # ... against any base; default is this checkout's claim
+make verify-static-changed BASE=HEAD          # uncommitted edits only (the form it used to always use)
 make verify-static FILES="a.py b.py"          # scoped by hand
 ```
 
