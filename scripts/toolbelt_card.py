@@ -16,7 +16,7 @@ adding a row means editing data, never this renderer.
 **Why it is generated.** A hand-written card rots silently: `scripts/impact.py`'s docstring
 promised `make impact` from the day the target was missing, and that one line is why lanes never
 reached the tool. So the block lives in `docs/harness/HEAD.md` between two markers, `--write` is
-the only writer, and `scripts/tests/test_tool_inventory.py` fails when the committed block differs
+the only writer, and `scripts/tests/test_toolbelt_card.py` fails when the committed block differs
 from a fresh render *or* when any command in it does not resolve under `make -n`. A row is not
 allowed to name a target that does not exist.
 

@@ -269,7 +269,7 @@ def docs_examples(text: str, name: str) -> list[Example]:
 
 
 def kit_examples(text: str, name: str) -> list[Example]:
-    """The `HEAD.md` five-command kit — the same shape `test_tool_inventory.py` reads."""
+    """The `HEAD.md` five-command kit — the same shape `toolbelt_card.parsed` reads."""
     return [
         _example(f"{name}:{number}", match.group(2))
         for number, line in enumerate(text.split("\n"), start=1)
