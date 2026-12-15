@@ -14,13 +14,17 @@ is the tree it was rendered on, §69); the branch's live open question is kept v
 `git push origin land/final5`, then the proofs re-run in `/tmp/wt-ldevx-clean` (a plain
 `git worktree add --detach`, **no** `harness-local/`) to show the enforced set is the same there.
 
-**Open question:** `harness-local/agent-workflow/LAW-QUEUE.md` is **gitignored** (`.gitignore:12`),
-so §42's `LANDED @ 9304307f9` flip and the status headers on §59–§74 exist only in working-tree
-copies — `git clone` brings none of them, and `make law-check` on a fresh checkout is **9 reds /
-exit 2** where this worktree is **0 reds / exit 0**. Two options, costed in `evidence/worklogs/lanes/land-devx.md` §5:
-(A) track it at `docs/harness/LAW-QUEUE.md` and delete the untracked copy; (B) gitignore-proof it by
-generating the status block. **Recommendation: (A)** — a law page is the one file whose *history* is
-the artefact, and only a tracked file has history. Owner decision.
+**Owner decision taken (15 Dec): option (A).** The law page is **tracked** — `docs/harness/LAW-QUEUE.md`,
+committed by `lane/law-track` — and `scripts/law_check.py` resolves it through the one root
+`scripts/harness_docs.py` owns (`CANONICAL`), so no gate reads a path `git` cannot carry. The untracked
+copies are **deleted** (35 of them, in 13 distinct versions, archived at `/tmp/law-copies-2026-12-15`);
+that deletion is **not committable** (`harness-local/` is gitignored, `.gitignore:12`), so `harness-docs`
+reds on any tree that still has one instead of trusting a habit.
+
+**Next command:** `make law-check` in a plain `git worktree add --detach <path> lane/law-track` (no
+`harness-local/`): the gate must be **exit 0 with the counts line** there, which is the proof the law
+travels. Then read `docs/harness/MANAGER.md` sec the cap idiom — the `perl` form there now execs `@ARGV`
+via `shift` and refuses a missing binary with `or die`.
 
 **Last thing that worked:** `make selftest` → exit 0, `7 instruments · 7 answer · 7 refuse · 35
 registered` and **0 `UNREGISTERED`**, after two `[[registered]]` rows (`harness/devx/worklog_lint.py`,

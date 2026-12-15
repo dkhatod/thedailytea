@@ -338,3 +338,22 @@ def test_checking_without_a_path_is_a_usage_error(
     code, _, err = run(capsys, "--check")
 
     assert code == 2 and "--check" in err
+
+
+def test_a_comma_separated_claim_claims_each_path_not_one_path_named_with_commas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`CLAIM="a,b,c"` used to claim **one** path literally named `a,b,c`, at exit 0.
+
+    A pipeline writes a list both ways, so the ledger recorded a promise about a file no editor
+    can create and `--check a` said the path was free while this lane was editing it. The split is
+    on whitespace *and* comma, and the row a reader sees is the same either way.
+    """
+    root = repo(tmp_path, monkeypatch)
+
+    code, out, _ = run(capsys, "--claim", f"{X},{Y}", "--lane", "lane-a")
+
+    assert code == 0
+    assert "claimed 2 path(s) as lane-a" in out
+    record = json.loads((ledger_dir(root) / "lane-a.json").read_text())
+    assert record["paths"] == [X, Y], "a comma was claimed as one path, not as a separator"
