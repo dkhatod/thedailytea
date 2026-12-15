@@ -1,3 +1,33 @@
+# STATE — lane/lake-feed (off `lane/quick-honest` @ `21d9bc448`)
+
+**Base:** claim sha `21d9bc448`, worktree `/tmp/wt-lakefeed`, branch `lane/lake-feed`.
+**Goal:** `coverage_collect._SOURCE_PREFIXES` is a *product* horizon (`backend/app/` +
+`frontend/src/`), so no change under `scripts/` or `harness/` can ever have a lake edge and
+`make quick` answers `covered 0/n` + exit 2 on the repo's own tooling.
+
+**Approach (one paragraph).** Widen the filter to every repository source root *and* make the
+second half of its comment mechanical: the evidence run (`git ls-files scripts harness`) says
+prefix-widening alone would admit **144 test files** (`harness/tests/**`, `scripts/tests/**`,
+`harness/devx/tests/**`), because `harness/` contains its own test tree — the brief's literal
+tuple would trade one wrong filter for another. So the roots go in data (`_SOURCE_PREFIXES`) and
+the noise goes in a named predicate (`_is_test_path`) with a test on each half. Then feed this
+worktree's lake once (`TDT_COVERAGE_NIGHTLY=1 make test-visible`) and measure the same seeded
+harness change before (0 covered, exit 2) and after. **Second user:** the nightly `coverage` job
+(`.github/workflows/nightly.yml`, `pytest backend/tests`), whose ingest now carries harness rows.
+**Refuting command:** `make quick` on a seeded `harness/bin/tdt_test_visibility/coverage_collect.py`
+change — `affected: from the manifest (…), not from the lake (0 covered)`.
+
+**Next command:** the red test for the widening (`.venv/bin/python -m pytest
+harness/tests/test_visibility_coverage.py -q`), then `TDT_COVERAGE_NIGHTLY=1 make test-visible`.
+
+**Open question (owner):** the fed selection is `backend/tests harness/tests` — `scripts/tests`
+is not in it, so a `scripts/` change gets an edge only if a *backend/harness* test imports the
+module. Widening the filter cannot fix that; only adding `scripts/tests` to the observed run can.
+In scope here: report the number. Out of scope: the brief's "making `scripts/` coverage
+night-only".
+
+---
+
 # STATE — lane/quick-honest (off `land/final5` @ `cdeefdeb0`)
 
 **Base:** `land/final5` @ `cdeefdeb0`, worktree `/tmp/wt-qh`, branch `lane/quick-honest`.
