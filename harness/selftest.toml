@@ -154,6 +154,45 @@ pass two, after this branch was cut. It is deliberately exit-0 on an absent sour
 is a state of the world, not a failure"), so its refusal shape is a state, not a verdict - the row
 needs its owner's call on which of the two states counts as `valid`."""
 
+# --- entry points the tracking move created: named here, not left to hide as UNREGISTERED ------
+# `land/final5` (landing lane `land-devx`) merged `lane/devx-home`, which moved the work-log lint
+# out of the gitignored `harness-local/agent-workflow/tools/` into a tracked `harness/devx/`. That
+# move is what surfaced the first of these two: the scan never saw the file because it was where no
+# gate looks (LAW-QUEUE 71), and the moment it became tracked it became `UNREGISTERED (new)` — the
+# gate working, one step after the move rather than before it.
+#
+# Both are `[[registered]]` and not `[[instrument]]` for a reason the manifest itself states: a row
+# needs a `valid` probe and an `invalid` one, and `run_row` builds the child from `shlex.split`, so
+# an `args` entry cannot interpolate the per-row `$VISIBILITY_HOME` that `setup` writes. A fixture
+# directory under that home is therefore unreachable from `args`, and the alternative — probing the
+# live tree — cannot answer, because `evidence/worklogs/lanes/land-final.md` is still red at this
+# head (one pre-existing log with no `## LOG` block). Naming the probes is the honest state; the
+# owner writes the row when the fixture can be reached.
+
+[[registered]]
+entry = "harness/devx/worklog_lint.py"
+why = """`make log-lint` (`harness/devx/worklog_lint.py`) — the rung LAW-QUEUE 72 holds: the `## LOG`
+block and the §10 kit-verb rows over **tracked** lane logs, with the gitignored corpus counted
+report-only (LAW-QUEUE 74). Its 35 tests are `harness/devx/tests/test_worklog_lint.py`, where its
+grading is judged today. The row it wants: `valid` is a `--repo` fixture whose one log carries the
+heading alone on its line and a fenced block beneath it, expecting `enforced: 1 tracked log(s), 0
+red`; `invalid` is the same fixture with the heading only in prose — the shape `grep -c` scores 2
+on — expecting exit 1 that names the file. Both need `args` to reach a fixture directory, which is
+the `shlex.split` limit above. Declared non-gate in the census (`make explain log-lint`): it reports
+on lane logs, not on the product, and no `verify-*` chain calls it."""
+
+[[registered]]
+entry = "scripts/quick.py"
+why = """`make quick` (`scripts/quick.py`) landed from `lane/quick-gate` on `land/final4` @ `e9517d8a1`
+and was already `UNREGISTERED (new)` on that base — measured, not inferred: `make selftest` in a
+detached worktree at `e9517d8a1` prints **1 red** and it is this one (`/tmp/wt-ldevx-base`, receipt in
+`evidence/worklogs/lanes/land-devx.md`). Registered rather than judged because its `valid` probe is
+a four-stage run over a **seeded lake** (23 s in this lane's measurement, and stage 4 needs an edge
+that really selects tests) and its `invalid` probe is `affected: unknown (<file> — no run executed
+it)`, which is a printed state and not a refusal. `scripts/tests/test_quick.py` (17 tests over both
+`quick.py` and `quick_affected.py`) is where it is judged today. That row is the quick-gate lane's
+to write."""
+
 # --- gates the standard names that this tree does not carry -----------------------------------
 # Printed on every page, never silently skipped. Measured on 14 Dec against 60 local branch tips:
 # `git grep -l '^<name>:' <ref> -- Makefile`. Drop a row here when the gate lands with its own
