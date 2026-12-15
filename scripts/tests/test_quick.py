@@ -409,6 +409,7 @@ def test_the_declined_stage_still_says_so_on_its_own_row(
     assert quick.main(["--base", "HEAD"]) == 1
     page = capsys.readouterr().out
     assert "quick: exit 1" in page, page
+    assert "1 stage(s) NOT MEASURED" in page, "the summary carries the declined stage too"
     affected_row = next(one for one in page.splitlines() if one.startswith("  affected"))
     assert "NOT MEASURED" in affected_row, affected_row
 
@@ -537,6 +538,7 @@ def test_the_json_page_carries_the_sample_and_the_rule(
     affected = next(one for one in page["stages"] if one["stage"] == "affected")
     assert affected["sample"] == "partial 0/346 (time)", affected
     assert affected["rule"] == "recent-red", affected
+    assert affected["measured"] is True, "why a stage reads `skipped` must be in the data too"
 
 
 # ------------------------------- the docstring's exit codes enumerate both sources of 2 (§75)
