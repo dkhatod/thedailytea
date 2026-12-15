@@ -1,6 +1,6 @@
 # Rules waiting for the tracked changelog
 
-**TL;DR:** 43 rules, each opening `LANDED @ <sha>`, `UNMERGED @ <branch>` or `PROSE`; `make law-check` enforces the header, the paths, the
+**TL;DR:** 44 rules, each opening `LANDED @ <sha>`, `UNMERGED @ <branch>` or `PROSE`; `make law-check` enforces the header, the paths, the
 `make` targets and the sha. **Tracked at `docs/harness/LAW-QUEUE.md` since 15 Dec** — this page has history, so it is committed rather than kept in a
 lane's private tree, and a fresh clone reads the same law as the tree it was branched from. **Rules now arrive by a lane:** a new rule lands here in
 a commit through a lane, never by hand in a gitignored copy.
@@ -28,8 +28,11 @@ is struck (`~~scripts/x.py~~`): `make law-check` prints it as a struck name rath
 row it deleted without asserting it again.
 
 > **`make law-check`** (`scripts/law_check.py`) reds a rule with **no status header**, a **path or `make` target absent from the tree at
-> HEAD** (unless the rule says `UNMERGED @ <branch>` and the branch carries it — then the page says so), or a **`LANDED @ <sha>` that is not
-> an ancestor of HEAD**; exit 2 on a dirty tree or when the law page is absent (NOT MEASURED, never green). It parses this file and the live
+> HEAD** (unless the rule says `UNMERGED @ <branch>` and the branch carries it — then the page says so), a **`LANDED @ <sha>` that is not an
+> ancestor of HEAD**, a **`LANDED @ <sha>` whose own tree does not carry a path the rule names** (`NOT PRESENT AT <sha>: <path>` — the 16 Dec
+> review found `6d503521b` certified 11 rules and held no `scripts/law_check.py`), a **struck name the tree does have**, an **`UNMERGED`
+> whose every path is already at HEAD** (an escape used for nothing), or a **TL;DR count that disagrees with the headings**; exit 2 on a
+> dirty tree or when the law page is absent (NOT MEASURED, never green). It parses this file and the live
 > `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true then, not audited against today.
 
 
@@ -72,8 +75,9 @@ that refusal: the page cannot read its own failure. **A refusal must not mask an
 must say `NOT MEASURED`, never a traceback (its own `grade_refusal` says so).
 
 ## 42 · `make quick` exists and costs ~10 s
-**LANDED @ 9304307f9** — withdrawn 15 Dec because the artefact was not on the tree; `land/final4` carries it, and the
-measurements below are the merged head's, not the branch's
+**LANDED @ 9304307f9** — the owner's 15 Dec DELETE assumed the artefact was on no tree; `9304307f9` then added `make quick` and
+`scripts/quick.py`, so the rule is true at that commit. This line is a correction of §42's status, not a new claim: the measurements
+below are re-derived at `9304307f9`, which is what the DELETE asked for
 
 `make quick` = **6.5 s** on the merged tree with one lake edge (shape 5.6, static 0.1, sizes 0.2, affected 0.4), **7.8–8.1 s**
 when stage 4 falls back to the manifest, and **21.9–23.9 s** when the lake's edge really selects tests (345 selected, capped at
@@ -258,7 +262,7 @@ was itself the source of, and one that needs longer is
 - a lane that finds itself waiting > 5 min on one command **stops it, records why, and reports** — *the clock is part of the contract*.
 
 ## 60 · Direct `pytest` bypasses the capacity guard — and a dead lane's children keep running
-**UNMERGED @ land/protect** — the clamp and `reap` are on that branch, not in the tree at HEAD
+**LANDED @ f55025664** — the clamp and `make reap` are on the tree since this commit (`land/protect` was the branch that carried them)
 
 Two mechanisms explain a machine that dies while CPU/RAM look "fine" at a glance:
 1. **`-n auto` × lanes**: the per-run clamp (`max_njobs`, weights) lives in `scripts/memguard.sh`; a lane that types `uv run pytest` **directly**
@@ -272,13 +276,13 @@ exceed the rung; (b) `make reap` finds processes whose parent is gone or whose o
 (c) `make ops` runs `reap` first and reports what it killed; (d) receipts gain `workers` and `children_peak`, so the next capacity table prices
 the fleet's real width.
 
-**What `cap-children` built, and where it is (merged here from §62, 15 Dec).** The mechanism exists on `land/protect` and **not** in this tree:
+**What `cap-children` built (merged here from §62, 15 Dec).** The mechanism landed at `f55025664`:
 a `pytest` hook clamps xdist **by profile** (`ci` 18 · `laptop-shared` **2** · `laptop-solo` 4), hooking `pytest_xdist_auto_num_workers` **and** a
 `pytest_configure` backstop so an explicit `-n 18` is clamped too (`xdist workers clamped 18 -> 2 by profile laptop-shared`), and `make reap`
 ends test trees whose **parent is gone** (`ppid 1`), keeping any process under a **live claim** (`1 process(es) under a live claim, kept`), with
 `--execute` required and a receipt line. Receipts there carry `workers`, `njobs`, `children_peak`, and `capacity-report` prints `kids p95` with a
 footnote that a row predating the field **measured no width** — `0` would read as a run that held nothing. **§62 stated all of this as
-accomplished; it was a plan.** That is why this rule is `UNMERGED @ land/protect` and §62 is withdrawn into it.
+accomplished; it was a plan.** It is at HEAD since `f55025664`, so this rule is `LANDED @ f55025664` and §62 is merged into it.
 
 **The design rule this earns:** a guard must clamp at the point of *creation* (the hook), not at the point of *launch* (the wrapper), because a
 lane can always bypass a wrapper and never knows it did.
@@ -297,16 +301,17 @@ worktree at the base** before it is called anyone's.
 state §60 must not assert, and a merged stub that still reads as fact is the failure §63 exists to stop.
 (Withdrawn rules keep their body — content retired is a record; content moved is a pointer.)
 ## 63 · A rule about code carries the sha where it is TRUE — or it is not yet a rule
-**LANDED @ 6d503521b**
+**LANDED @ da600705a**
 
-`rev-code` checked §62 (*"the fleet's width is now guarded at the source"*) against the head: **~~`scripts/reap.py`~~, ~~`harness/core/capacity_profile.py`~~
-and ~~`scripts/quick.py`~~ do not exist at `771f3ffac`.** (Struck: the rule asserts their absence, and `make law-check` prints a struck name
-as an assertion rather than calling the rule that makes it a fiction.) They live on `fcf6fdd28` / `f55025664` / `c8d2b572c`, and **no remote contains them** — so the
-law asserted a landed state the tree does not have, which is the exact failure a versioned rule exists to prevent.
+`rev-code` checked §62 (*"the fleet's width is now guarded at the source"*) against `771f3ffac`: the `reap` and `capacity_profile` scripts and
+the `quick` stage **did not exist there** — they arrived on `fcf6fdd28` / `f55025664` / `c8d2b572c`, now all ancestors of HEAD, and at the time
+no remote carried them. So the law asserted a landed state the tree did not have, which is the exact failure a versioned rule exists to
+prevent. The first repair (striking the three names) was itself false once they landed: a struck name asserts an **absence**, and this gate
+now reds one the tree has — which is how the sixteen names above were audited instead of printed.
 
 **Rule:** every entry in this queue states **`LANDED @ <sha>`** or **`UNMERGED @ <branch>`**, and a rule whose code is unmerged says so in its first
 line. **Enforced since 15 Dec** by `make law-check` (`scripts/law_check.py`): the header must be the rule's first line, a `LANDED @ <sha>` must be an
-ancestor of HEAD, and every path and `make` target the rule names must exist — at HEAD, or on the branch the rule declares. A reader must be able to tell what is true *now* from what is true *on a branch* — the same distinction `life` makes between
+ancestor of HEAD **whose own tree carries every path the rule names** (`git cat-file -e <sha>:<path>`; the red reads `NOT PRESENT AT <sha>: <path>`), and every path and `make` target the rule names must exist — at HEAD, or on the branch the rule declares. A reader must be able to tell what is true *now* from what is true *on a branch* — the same distinction `life` makes between
 `covered_by_gate` and `covered_by_lake`.
 
 ## 64 · Six defects the code review found, with owners
@@ -391,7 +396,7 @@ LOG only — `prose` is a separate, labelled column, never merged.
 
 ## 69 · A generated page is merge-hostile — re-derive it at your head, never take the branch's copy
 **PROSE**
-`land-final` measured it: `lane/reds-close` *fixes* staleness by re-rendering the generated page (`~~harness/report/report.md~~` — rendered, never tracked) and `docs/concepts.md` — and on a
+`land-final` measured it: `lane/reds-close` *fixes* staleness by re-rendering the generated page (`harness/report/report.md` — generated, and tracked since 14 Dec) and `docs/concepts.md` — and on a
 newer base those renders are stale **by construction**. Taking them as content turned `reds`' own `STILL RED` line from **1 → 2** on the merged
 head while the branch reported `1 → 0`. The page's truth is the tree it was rendered on, so **the landing lane runs the generator** (`make report`,
 `concepts.py --write`) and keeps only the *data* the branch brought (ledger rows, code, docs). Two independent instruments then agree: `make lanes`
@@ -461,10 +466,10 @@ without naming the absence. **It does not exist at HEAD** — that absence is wh
 nobody built.
 
 ## 77 · `PROSE` is a self-certification — make it require a check id
-**PROSE**
+**UNMERGED @ lane/law-check-ids** — no branch carries the parser yet, so the `PROSE` word still certifies itself
 `rev2-law` measured the coverage: **6 of 37 rules are backed by a test or a gate (16 %)**; 14 true · 7 stale · 3 unmerged · **9 `PROSE`** · 4 terminal.
 Worse, a lane satisfies `law-check` by writing the **word**: 9 of 37 rules and 8 changelog entries pass by self-declaration, and `9 dated` entries
-excuse themselves with a date that **audits nothing** (the live changelog still says `explain_targets.py` is 535/537; `git show HEAD:… | wc -l` → **336**).
+excuse themselves with a date that **audits nothing** (the live changelog still says the explain-targets script is 535/537; `git show HEAD:… | wc -l` → **336**).
 
 **Rule:** `PROSE` and `dated` must carry `check: <id>` — a make target or a test id; the gate reds when that id is absent from the tree. A rule nobody can
 run is a sentence, and a sentence should not be able to certify itself.
@@ -479,8 +484,9 @@ it checks. A row count is a decision count; it is not a health measure.
 
 ## 79 · `UNMERGED` is one-directional — it forgives absence and never reds an under-claim
 **PROSE**
-§60 still reads `UNMERGED @ land/protect` while the clamp is at `conftest.py:152`, `capacity_profile.py`, `scripts/reap.py` and 8 tests are **on the
-head** — an **under-claim**, which `law-check` passes because the escape only removes a red. And §48 reads `LANDED` while
+§60 read `UNMERGED @ land/protect` while the clamp is at `conftest.py:152`, `capacity_profile.py`, `scripts/reap.py` and 8 tests were **on the
+head** — an **under-claim**, which `law-check` passed because the escape only removed a red; since 16 Dec it reds an `UNMERGED` whose every
+path is already at HEAD, and §60 is `LANDED @ f55025664`. And §48 reads `LANDED` while
 `reviews.read(null)` still raises `AttributeError` — **a LANDED sha on a defect-report rule makes a live defect read as fixed.**
 
 **Rule:** the status check runs **both ways** — `UNMERGED` reds when the named code is on the head, and `LANDED @ sha` reds when the rule's own
@@ -489,15 +495,18 @@ head** — an **under-claim**, which `law-check` passes because the escape only 
 
 ## 80 · A "fixed" line names the artefact that enforces it — or says PROSE
 **PROSE**
-`rev2-process` audited the handoff's own nine fixes: **1 mechanical · 3 partial · 5 prose**, and **`MANAGER.md:296` teaches the broken cap form**
-(`'alarm 30; exec @ARGV' 30 git …` — perl execs a program named `30`). The handoff claimed nine fixes; the tree has one.
+`rev2-process` audited the handoff's own nine fixes: **1 mechanical · 3 partial · 5 prose**, and **`MANAGER.md` taught the broken cap form**
+(`'alarm 30; exec @ARGV' 30 git …` — perl execs a program named `30`) until `c3e23295a` replaced it with the spelling that runs, one this lane
+measured (`command -v timeout` → rc 1, so the `perl` form is the only cap). The handoff claimed nine fixes; the tree had one.
 
 **Rules:** (a) every "fixed"/"mechanical" claim names the **artefact** (`file:line`, a test id, a config) or is labelled **PROSE**; (b) **no page
-may teach a command that does not run** — delete `MANAGER.md:296`'s example first, it is the only page lanes are routed to; (c) a fix whose
+may teach a command that does not run** — `MANAGER.md`'s example was the first of them, because it is the only page lanes are routed to, and it
+now spells `perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' <n> <cmd>`; (c) a fix whose
 *invoker is a habit* (`make reap` at loop start) is not enforced by its test — the habit needs a caller, not a test.
 
 ## 81 · A cap must print its number at the altitude a lane reads — and a rule word must discriminate
-**PROSE**
+**UNMERGED @ lane/quick-fixes** — the renderer that prints `partial k/n`, `NOT MEASURED` and the sort's own word, and its test file
+`scripts/tests/test_quick_row.py`, are on that branch and not in the tree at HEAD
 `rev2-quick` found the selector's sample row reading `affected 15.0 s of 15 s` **green** while the stage had killed its child and taken 40 of 346
 nodes; the reader had no way to tell a full run from a capped one, or a cap cut by *count* from one cut by the *clock*. Two more sightings in the
 same row: the state ladder printed `green` for a stage carrying `unmeasurable`, and a stage that ran **nothing** still counted a red against a tree
@@ -509,7 +518,9 @@ cost is named; (c) the state ladder is **`RED` → `NOT MEASURED` → `skipped` 
 (d) an ordering claim names its rule **and the rule's word must discriminate** — `recent-red` only when a key actually reordered the sample,
 `alphabetical` otherwise — because a stronger word for a weaker sort is the same lie one level up.
 
-**Check:** `scripts/tests/test_quick.py::test_the_affected_row_says_how_much_of_the_selection_it_ran` and
-`::test_the_sample_is_ordered_recent_red_then_owning_file_then_alphabetical`; the renderer's ladder at `scripts/quick.py` (`unmeasurable` outranks
-`skipped`). Status flips to `LANDED` when `lane/quick-fixes` merges — until then this rule is **cited by three documents and enforced by none**,
-which is itself §80 applied to a rule.
+**Check, on `lane/quick-fixes` only:** `scripts/tests/test_quick_row.py::test_the_affected_row_says_how_much_of_the_selection_it_ran` and
+`::test_the_sample_is_ordered_recent_red_then_owning_file_then_alphabetical`; the renderer's ladder there (`unmeasurable` outranks `skipped`) and
+its word (`ordered: recent-red` only when a key reordered the sample). **At HEAD the four clauses are aspiration, not fact** — the file does not
+exist and `grep -c 'partial\|recent-red' scripts/quick.py` → **0**, so this rule is `UNMERGED`, not `PROSE`: it names artefacts that exist on a
+branch, which is the escape §63 defines. It flips to `LANDED @ <sha>` when `lane/quick-fixes` merges; until then it is **cited by three documents
+and enforced by none** on this tree, which is §80 applied to a rule.

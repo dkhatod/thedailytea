@@ -60,8 +60,10 @@ Two sentences of thinking is cheaper than 159 seconds of the wrong build.
 
 **If a brief names a target that is not on your tree, say so and use the path.** Two measured cases tonight: `make evidence REL=…`
 exists only on an **unlanded** branch (write to `<clone>/harness-local/agent-workflow/evidence/<lane>/` directly and note it),
-and `timeout` is not on every machine (`command -v timeout || use perl alarm`). A missing target is a
-finding, not a reason to stop.
+and `timeout` is not on every machine here (`command -v timeout` → rc 1), so the cap is
+`perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' <n> <cmd>` with the child's rc echoed —
+the old `'alarm 30; exec @ARGV' 30 git …` form execs a program named `30` and reports success
+(`docs/harness/MANAGER.md` has the measured line). A missing target is a finding, not a reason to stop.
 
 **The work log, before the report.** Every lane writes `evidence/worklogs/lanes/<lane>.md` — the *path*, not the result:
 where you started, the recon that paid and the recon that did not, each dead end with its price, what you could not find,

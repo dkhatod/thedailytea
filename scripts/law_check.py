@@ -69,13 +69,18 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
 sys.path.insert(0, str(ROOT / "scripts"))  # sibling scripts are imported by name, not as a package
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-from harness_docs import CANONICAL  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness_docs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+    CANONICAL,
+    PROMOTED,
+)
+from law_page import Rule, parse_changelog, parse_law  # noqa: E402
 
 #: The law page, resolved through the same `docs/harness` root `scripts/harness_docs.py` owns.
 #: It is **tracked** since 15 Dec (owner decision (A)): the old home was `LAW-QUEUE.md` inside the
@@ -88,18 +93,6 @@ CHANGELOG_PAGE = str(CANONICAL / "STANDARD-CHANGELOG.md")
 ARCHIVE_GLOB = str(CANONICAL / "STANDARD-CHANGELOG-*.md")
 
 EXIT_OK, EXIT_RED, EXIT_DIRTY = 0, 1, 2
-
-#: `## 42 - title` and `## 42 - title`. The queue uses a middle dot; a hyphen is accepted too.
-RULE_HEAD = re.compile(r"^##\s+(\d+)\s*[·-]\s*(.+?)\s*$")
-#: A numbered changelog entry: `35. **...` at the left margin (no indent).
-ENTRY_HEAD = re.compile(r"^(\d+)[.)]\s+(.*\S)\s*$")
-#: A changelog block heading carries the date an entry was true: `## 15 Dec - ...`.
-BLOCK_HEAD = re.compile(r"^##\s+(.+?)\s*$")
-
-LANDED = re.compile(r"\bLANDED\s*@\s*([0-9a-f]{7,40})\b")
-UNMERGED = re.compile(r"\bUNMERGED\s*@\s*([A-Za-z0-9._][A-Za-z0-9._/-]*)")
-PROSE = re.compile(r"\bPROSE\b")
-TERMINAL = re.compile(r"\b(WITHDRAWN|MERGED)\b")
 
 #: A path claim: a directory we own, then anything, ending in a name or a slash.
 PATH_CLAIM = re.compile(
@@ -175,6 +168,12 @@ class Repo:
     def is_ancestor(self, sha: str, head: str) -> bool:
         return self.git("merge-base", "--is-ancestor", sha, head).code == 0
 
+    def has_path(self, sha: str, path: str) -> bool:
+        """Does `sha`'s **tree** carry `path`? §63: the sha must carry what the rule names, not
+        merely be an ancestor of it - `6d503521b` had no `scripts/law_check.py` and certified 11
+        rules at once."""
+        return self.git("cat-file", "-e", f"{sha}:{path}").code == 0
+
     def dirty(self) -> list[str]:
         """Tracked or untracked changes, either of which makes the audit a claim about a hybrid."""
         answer = self.git("status", "--porcelain")
@@ -188,25 +187,10 @@ def basenames(tree: frozenset[str]) -> dict[str, list[str]]:
     return index
 
 
-@dataclass(frozen=True)
-class Status:
-    """Where a rule is true: `kind` is one of landed / unmerged / prose / withdrawn / merged."""
-
-    kind: str
-    value: str = ""
-
-
-@dataclass
-class Rule:
-    """One unit of law: a queue rule or a changelog entry. `where` is the line a reader jumps to."""
-
-    source: str
-    number: int
-    title: str
-    body: str
-    where: str
-    status: Status | None = None
-    block: str = ""
+def unique_path(claim: str, tree: frozenset[str]) -> str:
+    """The path a bare name denotes in `tree`: the one file with that name, or the name itself."""
+    found = basenames(tree).get(claim, [])
+    return found[0] if "/" not in claim and len(found) == 1 else claim
 
 
 @dataclass
@@ -245,96 +229,13 @@ class Report:
     dated: int = 0
     terminal: int = 0
     archives: int = 0
+    page_rules: int = 0
+    changelog: int = 0
+    page_bytes: int = 0
+    page_rank: int = 0
+    promoted: int = 0
+    median_bytes: int = 0
     law_absent: bool = False
-
-
-def read_status(body: str) -> Status | None:
-    """The status header is the rule's **first non-empty line** - §63's "in its first line".
-
-    A reader who has to scan a paragraph for the status has the same problem as no status: the
-    distinction between "true now" and "true on a branch" must be where the eye lands first.
-    """
-    for raw in body.splitlines():
-        line = raw.strip().strip("*").strip()
-        if not line:
-            continue
-        if m := LANDED.search(line):
-            return Status("landed", m.group(1))
-        if m := UNMERGED.search(line):
-            return Status("unmerged", m.group(1))
-        if TERMINAL.search(line):
-            return Status("terminal", line)
-        if PROSE.search(line):
-            return Status("prose")
-        return None
-    return None
-
-
-def parse_law(text: str, source: str) -> list[Rule]:
-    """The queue's rules: `## <n> · <title>` then a body, and the body's first line is the
-    status."""
-    rules: list[Rule] = []
-    current: Rule | None = None
-    pending: list[str] = []
-    for index, line in enumerate(text.splitlines(), start=1):
-        if head := RULE_HEAD.match(line):
-            if current is not None:
-                current.body = "\n".join(pending)
-                current.status = read_status(current.body)
-                rules.append(current)
-            current = Rule(source, int(head.group(1)), head.group(2), "", f"{source}:{index + 1}")
-            pending = []
-            continue
-        if current is not None:
-            pending.append(line)
-    if current is not None:
-        current.body = "\n".join(pending)
-        current.status = read_status(current.body)
-        rules.append(current)
-    return rules
-
-
-def parse_changelog(text: str, source: str) -> list[Rule]:
-    """The live changelog: numbered entries under a dated block, which is their status header.
-
-    An entry may still carry `UNMERGED @ <branch>` in its own text; that escape is read from the
-    whole
-    entry rather than from its first line, because a changelog entry is one paragraph and not a rule
-    with a header. Its dated block is the status the page has.
-    """
-    rules: list[Rule] = []
-    current: Rule | None = None
-    pending: list[str] = []
-    block = ""
-    for index, line in enumerate(text.splitlines(), start=1):
-        head = BLOCK_HEAD.match(line)
-        if head and not line.startswith("###"):
-            if current is not None:
-                current.body = "\n".join(pending)
-                current.status = read_status(current.body) or Status("dated", block)
-                rules.append(current)
-                current = None
-            block = head.group(1)
-            continue
-        entry = None if line.startswith(("    ", "\t")) else ENTRY_HEAD.match(line)
-        if entry:
-            if current is not None:
-                current.body = "\n".join(pending)
-                current.status = read_status(current.body) or Status("dated", block)
-                rules.append(current)
-            current = Rule(
-                source, int(entry.group(1)), entry.group(2)[:80], "", f"{source}:{index}"
-            )
-            pending = []
-            current.block = block
-            continue
-        if current is not None:
-            pending.append(line)
-    if current is not None:
-        current.body = "\n".join(pending)
-        current.status = read_status(current.body) or Status("dated", block)
-        rules.append(current)
-    return rules
 
 
 def strip_struck(text: str) -> tuple[str, list[str]]:
@@ -401,7 +302,20 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     where, number, title = rule.where, rule.number, rule.title
     body, struck = strip_struck(rule.body)
     report.struck += len(struck)
+    tree = repo.tree(head)
     for name in struck:
+        probe = name.strip().strip("`").strip().rstrip("/")
+        if probe in tree or any(path.startswith(f"{probe}/") for path in tree):
+            report.findings.append(
+                Finding(
+                    where,
+                    number,
+                    title,
+                    f"struck name is at {head}: {probe}",
+                    "un-strike it: the rule asserts an absence the tree contradicts",
+                )
+            )
+            continue
         report.notes.append(Note(f"  ok   {where:<46} struck name, asserted absent: {name}"))
 
     status = rule.status
@@ -454,9 +368,26 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
         f" (declared branch {branch} is not in this clone)" if branch and not branch_tree else ""
     )
 
-    claims = path_claims(body, repo.tree(head))
+    claims = path_claims(body, tree)
     report.audited_paths += len(claims)
-    for path in missing_paths(claims, repo.tree(head)):
+    missing = set(missing_paths(claims, tree))
+    if status is not None and status.kind == "landed":
+        # §63 both ways: an ancestor is not enough, the sha's **tree** must carry the path, or a
+        # rule can name an artefact that did not exist when it claims to have been true.
+        for path in sorted(claims - missing):
+            real = unique_path(path, tree)
+            if not repo.has_path(status.value, real):
+                report.findings.append(
+                    Finding(
+                        where,
+                        number,
+                        title,
+                        f"NOT PRESENT AT {status.value}: {real}",
+                        "move the pin to the commit that added it: "
+                        f"`git log --diff-filter=A --format=%h -- {real}`",
+                    )
+                )
+    for path in sorted(missing):
         if branch and not missing_paths({path}, branch_tree):
             report.notes.append(
                 Note(f"  ok   {where:<46} {path} absent at {head}, present on {branch} (UNMERGED)")
@@ -492,6 +423,25 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
                 f"make target {target} is in neither {head}:Makefile nor a declared "
                 f"branch's{unseen}",
                 f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
+            )
+        )
+
+    # §79's other direction: the escape only ever forgives an absence, so a branch status over a
+    # rule whose every named path and target is already at HEAD is a claim weaker than the tree.
+    if (
+        branch
+        and branch_tree
+        and claims
+        and not missing
+        and all(target in repo.targets(head) for target in targets)
+    ):
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"UNMERGED @ {branch} is an under-claim: every path it names is at {head}",
+                "mark LANDED @ the commit that added the last of them",
             )
         )
 
@@ -551,9 +501,37 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
         return report
     law_text = law_page.read_text(encoding="utf-8")
     rules = parse_law(law_text, LAW_PAGE)
+    report.page_rules = len(rules)
+    # The TL;DR's number is a claim like the status header: `43 rules` over 44 headings is the page
+    # certifying itself by a word (the same failure §77 names about `PROSE`).
+    declared = re.search(r"(?m)^\*\*TL;DR:\*\*\s*(\d+)\s+rules", law_text)
+    if declared and int(declared.group(1)) != len(rules):
+        count = len(rules)
+        report.findings.append(
+            Finding(
+                LAW_PAGE,
+                0,
+                "TL;DR",
+                f"TL;DR says {declared.group(1)} rules, the page has {count}",
+                f"change the TL;DR to {count} rule{'s' if count != 1 else ''}",
+            )
+        )
+    # §81 at the page's own altitude: its size, its rank among the promoted pages, and their median,
+    # so a reader sees the growth instead of being told to keep it down. No ceiling: that is a law.
+    weight = sorted(
+        (root / CANONICAL / f"{name}.md").stat().st_size
+        for name in PROMOTED
+        if (root / CANONICAL / f"{name}.md").is_file()
+    )
+    report.page_bytes, report.promoted = len(law_text.encode()), len(weight)
+    stated = report.page_bytes in weight
+    report.page_rank = len(weight) - weight.index(report.page_bytes) if stated else 0
+    report.median_bytes = int(median(weight)) if weight else 0
     page = root / CHANGELOG_PAGE
     if page.exists():
-        rules += parse_changelog(page.read_text(encoding="utf-8"), CHANGELOG_PAGE)
+        changelog = parse_changelog(page.read_text(encoding="utf-8"), CHANGELOG_PAGE)
+        report.changelog = len(changelog)
+        rules += changelog
     report.archives = len(list(root.glob(ARCHIVE_GLOB)))
     for rule in rules:
         check_rule(rule, repo, head, report)
@@ -561,20 +539,29 @@ def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
     return report
 
 
+def _k(number: int) -> str:
+    """A byte count a reader can compare at a glance: `43 593`, never `43593`."""
+    return f"{number:,}".replace(",", " ")
+
+
 def summary(report: Report) -> str:
     """The one line a reader keeps: what was audited, and the tally a report can be held to."""
     return (
-        f"{report.rules} rule(s) · {report.landed} LANDED · {report.unmerged} UNMERGED · "
-        f"{report.prose} PROSE · {report.dated} dated · {report.terminal} withdrawn/merged · "
+        f"{report.page_rules} rules here · {report.changelog} dated changelog · "
+        f"{report.rules} audited · {report.landed} LANDED · {report.unmerged} UNMERGED · "
+        f"{report.prose} PROSE · {report.terminal} terminal · "
         f"{report.audited_paths} path(s) · {report.audited_targets} target(s) · "
         f"{report.struck} struck · {len(report.findings)} red(s) · "
+        f"page {_k(report.page_bytes)} B, rank {report.page_rank} of {report.promoted} promoted "
+        f"pages, median {_k(report.median_bytes)} B · "
         f"record: {report.archives} dated page(s) not audited"
     )
 
 
 LEGEND = (
     "0 every rule states where it is true and names artefacts that exist · "
-    "1 a rule with no status header, an absent path or target, or a sha that is not an ancestor · "
+    "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
+    "does not carry what the rule names, a struck name the tree has, or an unused UNMERGED · "
     "2 dirty tree, or no law page in this checkout: nothing measured"
 )
 
