@@ -28,8 +28,6 @@ from .binding import (
 )
 from .collection import not_measured_line
 from .common import (
-    CHILD_COVERAGE_ENV,
-    COVERAGE_ENV,
     HEARTBEAT_SECONDS,
     RUN_DIR_NAME,
     TOOL_DIR,
@@ -42,6 +40,7 @@ from .common import (
     utc_now,
     write_json,
 )
+from .env_names import CHILD_COVERAGE_ENV, COVERAGE_ENV
 from .evidence_scrub import scrub_run_evidence
 from .home import run_root
 from .killer import for_child

@@ -19,22 +19,6 @@ TOOL_DIR = Path(__file__).resolve().parents[1]
 HEARTBEAT_SECONDS = 2.0
 RUN_DIR_NAME = re.compile(r"\d{8}T\d{6}-[0-9a-f]{10}")
 
-#: The coverage knob the harness sets on itself.
-COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
-
-#: The spelling the **observed child** reads. `backend/app/config.py` refuses any unknown
-#: `TDT_`-prefixed name (`_reject_typoed_env_vars`), and the FastAPI app is built inside those
-#: children: hand it `COVERAGE_ENV` and every module that constructs `Settings` dies importing.
-#: On 15 Dec that was 18 collection errors in the nightly feed, `not_run: 6569`, 0 tests
-#: executed, for 4 minutes - the loop that should fill the lake could not collect, and said
-#: nothing. The observer hands the child this name instead (`run_core.run_command`), so the
-#: harness keeps its knob and the app keeps its contract.
-#:
-#: These two names live here, not in `coverage_collect`, because they are names and nothing
-#: else: `run_core` hands them across the parent/child boundary, and the collector is an
-#: adapter (`cli` must not load one to build a child's environment) -- 20 Dec.
-CHILD_COVERAGE_ENV = "TDTOBS_COVERAGE_NIGHTLY"
-
 
 def utc_now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")

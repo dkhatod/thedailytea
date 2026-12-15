@@ -26,9 +26,9 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-# The knob names live in `.common` (a name is not an adapter); re-exported so a caller that
+# The knob names live in `.env_names` (a name is not an adapter); re-exported so a caller that
 # already talks to the collector keeps one import path.
-from .common import CHILD_COVERAGE_ENV, COVERAGE_ENV
+from .env_names import CHILD_COVERAGE_ENV, COVERAGE_ENV
 
 
 def coverage_requested() -> bool:
