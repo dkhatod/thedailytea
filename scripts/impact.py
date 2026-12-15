@@ -119,6 +119,17 @@ def report(root: Path, rel: str) -> int:
             f"→ loaded implicitly by pytest for every test under {Path(rel).parent}:"
             " pytest imports it itself, so a fan-in cannot exist."
         )
+    elif not fan_in and Path(rel).parent.as_posix() in _test_directories(
+        [path for path in graph.files() if selector._is_test_file(path)]
+    ):
+        # The branch-shaped answer selects the directory's tests for exactly this file
+        # (`select`, the pytest rung), so the single-file answer says the same thing: a file a
+        # test loads by where it sits has consumers, and the sentence is not printed about it.
+        print(
+            f"→ no import statement names this, and it sits in a test directory"
+            f" ({Path(rel).parent.as_posix()}): pytest loads the tests there, so a change here"
+            " reaches them — run the tests under it."
+        )
     elif not fan_in:
         print("→ nothing imports this; a change here cannot reach a consumer.")
     elif len(typing_only) == len(fan_in):
@@ -360,7 +371,8 @@ def select(root: Path, base: str) -> Selection:
     conftest = [path for path in touched if Path(path).name == _CONFTEST]
     if conftest:
         covered = tuple(
-            path for directory in sorted({Path(one).parent.as_posix() for one in conftest})
+            path
+            for directory in sorted({Path(one).parent.as_posix() for one in conftest})
             for path in _tests_under(candidates, directory)
         )
         tests = tuple(sorted(set(tests) | set(covered)))
@@ -378,7 +390,8 @@ def select(root: Path, base: str) -> Selection:
     ]
     if helpers:
         covered = tuple(
-            path for directory in sorted({Path(one).parent.as_posix() for one in helpers})
+            path
+            for directory in sorted({Path(one).parent.as_posix() for one in helpers})
             for path in _tests_under(candidates, directory)
         )
         tests = tuple(sorted(set(tests) | set(covered)))

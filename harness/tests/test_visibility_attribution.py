@@ -29,12 +29,12 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 sys.path.insert(0, str(HERE))
 
-from harness.core import proc  # noqa: E402
 from impact_fixture import _commit, _impact_module, _repo, _write  # noqa: E402
 
+from harness.core import proc  # noqa: E402
+
 TOML = (
-    '[visibility]\npath_roots = ["backend/", "harness/", ""]\n'
-    'scan_roots = ["backend", "harness"]\n'
+    '[visibility]\npath_roots = ["backend/", "harness/", ""]\nscan_roots = ["backend", "harness"]\n'
 )
 CONFTEST = "harness/tests/conftest.py"
 TEST_A = "harness/tests/test_alpha.py"
@@ -131,8 +131,9 @@ def test_the_real_fixture_module_has_its_two_importers(
     assert module.main(["harness/tests/impact_fixture.py"]) == 0
     out = capsys.readouterr().out
     assert "nothing imports this" not in out, out
-    assert "fan-in 2: harness/tests/test_visibility_impact.py" in out, out
-    assert "tests 2 reached" in out, out
+    fan_in = next(line for line in out.splitlines() if line.startswith("fan-in "))
+    assert "harness/tests/test_visibility_impact.py" in fan_in, fan_in
+    assert "harness/tests/test_visibility_load_sites.py" in fan_in, fan_in
 
 
 def test_a_changed_test_file_is_its_own_selection(tmp_path: Path) -> None:
@@ -207,7 +208,9 @@ def test_the_depth_cap_cost_is_in_the_verdict_line(
     verdict = next(line for line in out.splitlines() if line.startswith("tests "))
     assert "depth ≤ 4" in verdict, verdict
     assert "dropped 1" in verdict, verdict
-    assert "backend/tests/test_pipeline_cap.py" not in out.split("run: ")[0], out
+    selected = [line for line in out.splitlines() if line.startswith("  - ")]
+    assert not any("test_pipeline_cap" in line for line in selected), selected
+    assert "backend/tests/test_pipeline_cap.py" in out, "the dropped file must still be named"
 
 
 def test_a_tree_that_declares_no_layout_is_not_reported_as_unimported(tmp_path: Path) -> None:
@@ -216,9 +219,7 @@ def test_a_tree_that_declares_no_layout_is_not_reported_as_unimported(tmp_path: 
     Twenty of the thirty commits this lane measured predate the `[visibility]` table; the graph
     cannot see a single file in those trees, and the printed cause was the file's own fault.
     """
-    root = _checkout(
-        tmp_path / "repo", **{"harness/tests/test_alpha.py": PLAIN_TEST}
-    )
+    root = _checkout(tmp_path / "repo", **{"harness/tests/test_alpha.py": PLAIN_TEST})
     _write(root, "harness/tests/test_alpha.py", PLAIN_TEST + "\nX = 1\n")
     found = _select(root)
     assert found.fallback.startswith("no layout:"), found.fallback
