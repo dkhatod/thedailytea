@@ -73,7 +73,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
-from sabotage_discovery import (  # noqa: E402  # a path import
+from sabotage_discovery import (  # noqa: E402  # pyrefly: ignore[missing-import]
     UNPROVED_IN_FILE,
     _instruments,
     catalogue_patterns,
@@ -597,7 +597,7 @@ def selftest(workdir: Path, verdict: Callable[[Row], str] | None = None) -> list
 
 
 # ------------------------------------------------------------------------- cli
-def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...], dict[str, str]]:
+def _catalogue() -> tuple[list[Entry], dict[str, str], tuple[str, ...]]:
     import sabotage_catalogue  # pyrefly: ignore[missing-import]  # a path import
 
     return (

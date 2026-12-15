@@ -253,7 +253,7 @@ ENTRIES: tuple[Entry, ...] = (
     ),
 )
 
-from sabotage_catalogue_gates import GATE_ENTRIES  # noqa: E402  # a path import
+from sabotage_catalogue_gates import GATE_ENTRIES  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ENTRIES: tuple[Entry, ...] = (*ENTRIES, *GATE_ENTRIES)
 

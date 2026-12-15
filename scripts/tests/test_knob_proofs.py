@@ -44,7 +44,10 @@ def _registry_counts_today() -> tuple[int, str]:
 
 #: One entry per proof that reads its fixture through a helper: the attribute, and the answer a
 #: frozen knob would give (the value the fixture has *before* the input changes).
-FROZEN: tuple[tuple[str, object], ...] = (
+#: `(proof, reader attribute, the answer a frozen knob gives)`. Three elements: the annotation
+#: said two, and pyrefly only said so once the last element stopped being a literal tuple and
+#: became a call -- a wrong type that widening had been hiding.
+FROZEN: tuple[tuple[str, str, object], ...] = (
     ("a_phantom_citation_moves_the_doc_census", "_citation_census", (0, 0)),
     ("a_receipt_moves_the_capacity_price", "_capacity_numbers", (1, 1)),
     ("a_judged_row_moves_the_claim_score", "_claim_score", (0, "OVERALL 0 0% 0.0000")),

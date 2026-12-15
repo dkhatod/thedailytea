@@ -348,7 +348,10 @@ def a_table_row_moves_the_tier_census() -> str:
             raise ProofFailed(
                 f"a missing page exited {before_code}, not the 2 `counts.py` refuses with"
             )
-        repo_before = int(re.search(r"tier: repo (\d+)", before_line).group(1))
+        repo_before_match = re.search(r"tier: repo (\d+)", before_line)
+        if repo_before_match is None:
+            raise ProofFailed("the tier line printed no `tier: repo N`: this proof cannot read it")
+        repo_before = int(repo_before_match.group(1))
         proposal.write_text(f"the pinned line: {before_line}\n", encoding="utf-8")
         pinned_line, pinned_code = _tier_line(proposal)
         if pinned_line != before_line or pinned_code != 0:
@@ -364,7 +367,10 @@ def a_table_row_moves_the_tier_census() -> str:
                 encoding="utf-8",
             )
             after_line, after_code = _tier_line(proposal)
-    repo_after = int(re.search(r"tier: repo (\d+)", after_line).group(1))
+            after_match = re.search(r"tier: repo (\d+)", after_line)
+            if after_match is None:
+                raise ProofFailed("the tier line printed no `tier: repo N` here either")
+            repo_after = int(after_match.group(1))
     if repo_after != repo_before + 1:
         raise ProofFailed(f"repo counted {repo_before} → {repo_after}, not one more")
     if after_code != 1:
