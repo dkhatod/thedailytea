@@ -127,7 +127,7 @@ def test_the_scoreboard_reads_all_seven_guarded_verbs_from_the_makefile() -> Non
     receipt. The seven are asserted by name because an eighth is a decision, not a parse.
     """
     sys.path.insert(0, str(REPO / "scripts"))
-    import lanes_claims  # noqa: PLC0415 - a sibling script, on sys.path at call time
+    import lanes_claims
 
     assert lanes_claims.guarded_verbs() == {
         "quick",
