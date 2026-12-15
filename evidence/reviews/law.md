@@ -13,7 +13,7 @@ in a worktree of that sha; `rg` = `/Users/dkat/.pi/agent/bin/rg`. Review-only.
 | **UNVERIFIABLE** — needs an artefact not in this tree | **6** | 40 44 50 51 55 56 |
 
 (§58 counts **stale**: premise holds (`reds` refuses dirt) but `ops` violates its instruction — the
-§64.5 finding, unfixed. §64 is partial: 2 of 6 fixed, 1 open, 3 outside the cap. 12+10+6 = 28.)
+§64.5 finding, unfixed. §64: 2 of 6 fixed, 3 open, 1 half. 12+10+6 = 28.)
 
 **The brief's four named suspicions:** **2 confirmed** (§35's stale count, and branch-only code),
 **2 refuted** (the properties list and the `merge-tree` citation are *correct at this head*).
