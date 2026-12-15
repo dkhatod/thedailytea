@@ -80,6 +80,10 @@ _CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error\s*:")
 #: move. The reasons themselves live with the list (one owner per fact); this table only says
 #: which one applies. `harness.*` is cause 1 (search-path replaces the import root), the bare
 #: names are cause 2 (runtime `sys.path.insert`, which no static checker sees).
+#:
+#: What the freeze is for, measured on this base: a probe reading `from ops import
+#: definitely_not_there` reports `0 errors` with `ops` listed, and `1 error` once the entry is
+#: deleted — so an added name really is `Any` for every consumer, and a typo in one is invisible.
 FROZEN_MISSING_IMPORTS: dict[str, int] = {
     "harness.core": 1,
     "harness.core.capacity": 1,
