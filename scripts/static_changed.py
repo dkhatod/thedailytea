@@ -81,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
         help="print the resolved ref instead of the file list",
     )
     args = parser.parse_args(argv)
+    import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+
     ref, why, source = base_for(args.base)
     if args.print_base:
         print(ref)
@@ -111,6 +113,24 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 0
+    if (
+        source == "merge-base"
+        and (behind := verdict_base.distance(ref)) > verdict_base.STALE_COMMITS
+    ):
+        # The widening that made this the wrong tree: measured 15 Dec on this feature line, the
+        # bare target selected 734 python files of other lanes' work and tripped 34 latent pyrefly
+        # errors their own nearer bases never reach, so a lane could not tell its own red from the
+        # line's. A base this far behind HEAD stopped describing where a lane started - the same
+        # line `verdict_base` already draws for a stale claim - so refuse instead of grading it.
+        print(
+            f"static-changed: refused, nothing was measured - no claim here and the only base git "
+            f"can name is {behind} commits behind HEAD, so those {len(files)} file(s) are every "
+            f"lane's work since {verdict_base.UPSTREAM}, not this lane's; pass "
+            "BASE=<the commit this lane started from> once, or `make claim`, and it selects only "
+            "its own",
+            file=sys.stderr,
+        )
+        return 2
     print(" ".join(files))
     return 0
 

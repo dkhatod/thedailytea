@@ -21,7 +21,9 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402 - after SCRIPTS
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
@@ -143,7 +145,11 @@ def test_no_claim_says_the_set_is_the_whole_branch_and_what_narrows_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Measured here 15 Dec: with no claim the set was 709 files and 4 pyrefly errors of other
-    lanes' work, which a lane cannot tell from its own red. The clause names the fix, BASE=."""
+    lanes' work, which a lane cannot tell from its own red. The clause names the fix, BASE=.
+
+    The base here is HEAD itself: no claim, but git names a base this branch is not far past, so
+    there is nothing to widen and only the advisory is owed (the refusal is the test below).
+    """
     make_repo(tmp_path, monkeypatch)
     monkeypatch.setattr(
         static_changed,
@@ -154,6 +160,102 @@ def test_no_claim_says_the_set_is_the_whole_branch_and_what_narrows_it(
     assert static_changed.main([]) == 0
     _, err = capsys.readouterr()
     assert "pass BASE=<the commit this lane started from>" in err, err
+
+
+def head(repo: Path) -> str:
+    """The commit a fixture is standing on, so a test can name the ref it asserts about."""
+    ran = proc.run(("git", "rev-parse", "HEAD"), cwd=repo)
+    assert ran.ok, ran.stderr
+    return ran.stdout.strip()
+
+
+def far_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str]:
+    """A clone with no claim where git's only base, main's tip, is `STALE_COMMITS+1` commits back.
+
+    The shape of this feature line, in miniature: origin/main *is* the fork point, so `merge-base`
+    answers main itself and the diff is the whole line's work, none of it the lane's own.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
+    fork = head(repo)
+    git(repo, "update-ref", "refs/remotes/origin/main", fork)
+    for n in range(verdict_base.STALE_COMMITS + 1):
+        (repo / "scripts" / f"work{n}.py").write_text(f"x = {n}\n")
+        commit(repo, f"scripts/work{n}.py")
+    return repo, fork
+
+
+def test_no_claim_and_a_far_base_refuses_instead_of_widening(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The defect, at its root: no claim, git's only base is main's tip, and the tree is far
+    past it.
+
+    Red before the fix: measured 15 Dec on this feature line, the bare target selected 734 python
+    files of other lanes' work and tripped 34 latent pyrefly errors the lanes' own nearer bases
+    never reach, so the gate certified a tree other than the one it was judging. Now it refuses and
+    names the one thing that narrows it, instead of widening from 12 files to 734 in silence.
+    """
+    far_repo(tmp_path, monkeypatch)
+    past = verdict_base.STALE_COMMITS + 1
+
+    assert static_changed.main([]) == 2
+    out, err = capsys.readouterr()
+    assert out == "", out
+    assert "refused, nothing was measured" in err, err
+    assert f"{past} commits behind HEAD" in err, err
+    assert "BASE=<the commit this lane started from>" in err, err
+
+
+def test_a_recorded_claim_is_trusted_at_the_same_distance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The counterexample that keeps the refusal honest: it judges a *guessed* base, not distance.
+
+    Same far base as the test above, but a claim recorded it, so the set is this lane's by a fact
+    rather than by git's inference - and `make verdict` already prints that stance for a stale
+    claim instead of refusing it. A refusal here would be a wall on the protocol's normal path.
+    """
+    repo, fork = far_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        static_changed,
+        "base_for",
+        lambda _explicit: (fork, 'recorded when lane "t" claimed these paths', "claim"),
+    )
+
+    assert static_changed.main([]) == 0
+    out, _ = capsys.readouterr()
+    assert len(out.split()) == verdict_base.STALE_COMMITS + 1, out
+    assert (repo / "scripts" / "work0.py").is_file()
+
+
+def test_a_nearer_merge_base_is_used_and_keeps_main_off_the_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lane forked from main before main moved on: git's merge base is nearer, and it is right.
+
+    main gained 30 commits after this lane started. The refusal must not fire here - the base is a
+    real fork point one commit back - and the selection must hold this lane's one file and none of
+    the 30 main added, which is the difference between a scoped gate and origin/main.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
+    fork = head(repo)
+    git(repo, "update-ref", "refs/remotes/origin/main", fork)
+    (repo / "scripts" / "mine.py").write_text("x = 1\n")
+    commit(repo, "scripts/mine.py")
+    git(repo, "checkout", "-q", "-b", "mainline", fork)
+    (repo / "scripts").mkdir(exist_ok=True)  # git does not carry an empty directory across a switch
+    for n in range(30):
+        (repo / "scripts" / f"others{n}.py").write_text(f"y = {n}\n")
+        commit(repo, f"scripts/others{n}.py")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "-q", "-")
+
+    assert static_changed.main([]) == 0
+    out, err = capsys.readouterr()
+    assert out.split() == ["scripts/mine.py"], (out, err)
+    assert fork in err, err
 
 
 def test_the_target_selects_against_a_base_not_against_head_alone() -> None:
