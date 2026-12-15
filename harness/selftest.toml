@@ -325,6 +325,17 @@ why = """`make lanes` — the lane registry: who is editing what, right now. Reg
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
+entry = "scripts/lane_cost.py"
+why = """`make lane-cost` — one row per `lane/*` branch from `git log` alone: commits, files/commit,
+churn, rework, reverts, span, landed, and `nm` (never `0`) for the six cells only an event-log
+adapter can fill. Registered rather than judged: its refusals are already the cases in
+`test_lane_cost.py` (an unknown branch, a directory that is not a repo, an unreadable `--since`, an
+empty lane set, each exiting 2 and naming the absence), so a `valid`/`invalid` pair here would be a
+second opinion about the same contract. It is not a gate and not in a `verify-*` chain: the subject
+is a lane that already ran, not the tree, and an unmeasured cell is a printed `nm` rather than a red
+nobody can fix."""
+
+[[registered]]
 entry = "scripts/law_check.py"
 why = """`make law-check` — the law gate: every rule states where it is true, and every path and `make`
 target it names exists at HEAD or on the branch the rule declares. Registered rather than judged: its

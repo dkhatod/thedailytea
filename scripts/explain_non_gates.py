@@ -376,6 +376,21 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="lane-cost",
+        does=(
+            "prints one row per `lane/*` branch from `git log` alone -- commits, files/commit,"
+            " churn, rework, reverts, span, landed -- and `nm` for the six cells only an"
+            " event-log adapter can fill; `ARGS=--json` is the same sheet, `ARGS='--repo DIR"
+            " --base main'` reads somebody else's clone"
+        ),
+        because=(
+            "its subject is a lane that already ran, not a fact about the tree: exit 2 says the"
+            " arguments, the base or the refs could not answer (and it names which), and an"
+            " unmeasured cell prints `nm`, so the failure it prevents - a row that reads like a"
+            " verdict - is a printed absence rather than a red nobody can fix"
+        ),
+    ),
+    NonGate(
         target="life",
         does=(
             "derives the four lifecycle events from the claim ledger, the lake and"

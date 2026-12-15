@@ -834,6 +834,19 @@ cost:
 	@test -n "$(strip $(CMD))" || { echo 'usage: make cost CMD="pytest backend/tests/test_x.py" [ARGS="--cap 2000|--record"]'; exit 2; }
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
 
+# --- What each lane branch cost, in the numbers git keeps (harness/cost/) ---
+# A lane's effort is a story with no figures: commits, and not the attempts. Half of that is in a
+# plain repository, on any machine, so `lane-cost` prints one row per `lane/*` branch -- commits,
+# paths per commit, churn, rework, reverts, span, landed -- from `git log` alone, and `nm` for the
+# six cells only an event-log adapter can fill (commands, failures, retries, read-first, edits, MB).
+# **Not `make cost`**: that target prices a pytest command you have not run, this one prices a lane
+# that already ran, and one exit code must not mean two things. Read-only; not a gate (0 answered,
+# 2 could not answer, never 1). ARGS=--json for a machine, ARGS='--repo DIR --base main' for
+# somebody else's clone. The adapter boundary is proved by `harness/tests/test_lane_cost.py`.
+.PHONY: lane-cost
+lane-cost:
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/lane_cost.py $(ARGS)
+
 # --- Capacity: what each command class costs, then the rung the queue books (docs/testing-visibility.md) ---
 # The design of record is `docs/harness/CAPACITY.md`, and the correction that
 # governs it is the owner's: the scarce resource is **CPU, not RAM**. Tests were saturating the
