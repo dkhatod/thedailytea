@@ -34,6 +34,7 @@ import pytest
 from harness.core.selftest import (  # pyrefly: ignore[missing-import]
     MANIFEST,
     ConfigError,
+    Manifest,
     audit,
     classify_tree,
     discover_entry_points,
@@ -48,6 +49,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
 from tdt_test_visibility import home  # noqa: E402
+
+from harness.core.registry import dead_recipe_scripts, script_commands  # noqa: E402
 
 
 def _run(code: int, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
@@ -440,6 +443,94 @@ def test_every_entry_point_on_disk_is_registered_in_the_manifest() -> None:
     manifest = load_manifest(ROOT / "harness" / "selftest.toml")
     report = audit(manifest, root=ROOT, allow_dirty=True, rows=False)
     assert report.unregistered == (), render(report)
+
+
+# --- the same question in reverse, twice: reachable-but-unrowed, and rowed-but-unreachable ---
+
+
+def test_no_make_recipe_runs_a_script_this_tree_does_not_carry() -> None:
+    """The blind review's case A (2026-12-15), on the real tree: the direction both gates missed.
+
+    `script_commands` keeps only files that are on disk, so a recipe running a script deleted out
+    from under it produced neither an `unrouted` script (there is no file to report) nor a
+    dangling path (`dead-names` sweeps source, not the `Makefile`). The recipe kept working on
+    every other machine and reported nothing here.
+    """
+    dangling = dead_recipe_scripts()
+    assert dangling == (), (
+        f"a make recipe runs a script this tree does not have, as `target:line path`: {dangling}"
+        f" — re-point the recipe or delete it; nothing else reads a Makefile recipe"
+    )
+
+
+def test_a_forged_recipe_naming_a_missing_script_names_its_target_and_line(
+    tmp_path: Path,
+) -> None:
+    """The red path: the target a reader must grep for, and the line they must edit.
+
+    A bare path would send them looking; `gate:2` is the pair they can open. The commented-out
+    line is here because `RECIPE_LINE` already refuses tab-led comments — a deletion note that
+    names the retired script is a citation, and this scan must not turn retractions into reds.
+    """
+    root = _sandbox(tmp_path)
+    _with_script(
+        root,
+        "gate:\n"
+        "\t# this used to run scripts/gone_long_ago.py\n"
+        "\tuv run python scripts/gate.py\n"
+        "\t@uv run python scripts/does_not_exist.py --flag\n",
+    )
+    assert dead_recipe_scripts(root) == ("gate:4 scripts/does_not_exist.py",)
+
+
+def _script_gaps(
+    manifest: Manifest, root: Path = ROOT
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(scripts a recipe runs with no row, script rows no recipe reaches) — both directions.
+
+    Two owners, read once each: `script_commands` reads the recipe lines out of the `Makefile`,
+    `Manifest` is the registry. Nothing here parses either file a second time, so a row and a target
+    cannot drift apart behind a scanner that only knows one of them.
+    """
+    reached = set(script_commands(root))
+    declared = {entry for entry in manifest.entries if entry.startswith("scripts/")}
+    accounted = declared | set(manifest.excluded_paths(sorted(reached)))
+    return tuple(sorted(reached - accounted)), tuple(sorted(declared - reached))
+
+
+def test_a_make_recipe_and_the_manifest_reach_the_same_scripts() -> None:
+    """Both directions, because each rots alone and each is the same lie.
+
+    A target that runs a script with no row is the blocker this branch shipped (three of its four,
+    2026-12-15); a row for a script no recipe reaches is that defect one edit later — `who` was the
+    first instance, kept alive by a row nothing compared to a target. Each assertion names its own
+    side, so the red says which file to add and which to retire.
+    """
+    manifest = load_manifest(MANIFEST)
+    unrouted, orphan = _script_gaps(manifest)
+    # The third direction, and the reason the other two are not enough on their own: a row whose
+    # `entry` is not a file, or whose `command` names no target, is computed by `validate_registry`
+    # on every page and was asserted by nothing, so `PHANTOM` could print and no test mind.
+    phantom = audit(manifest, root=ROOT, allow_dirty=True, rows=False).phantom
+    assert phantom == (), f"a row describes something this tree does not have: {phantom}"
+    assert unrouted == (), (
+        f"a real make recipe runs a script with no selftest.toml row: {unrouted} — add an"
+        f" [[instrument]] row, or one [[excluded]] row saying why the family cannot be judged"
+    )
+    assert orphan == (), (
+        f"selftest.toml declares a scripts/ entry no make recipe reaches: {orphan} — give it a"
+        f" target, or move the row to [[unlanded]] with the reason it is gone"
+    )
+
+
+def test_the_two_registry_directions_red_with_both_names(tmp_path: Path) -> None:
+    """The forged tree: one recipe with no row, one row with no recipe, both named in one read."""
+    root = _sandbox(tmp_path)
+    _with_script(root, "gate:\n\tuv run python scripts/gate.py\n")
+    body = _body(root) + '\n[[registered]]\nentry = "scripts/row_only.py"\nwhy = "forged"\n'
+    unrouted, orphan = _script_gaps(load_manifest(_manifest(root, body)), root)
+    assert unrouted == ("scripts/gate.py",), unrouted
+    assert orphan == ("scripts/row_only.py",), orphan
 
 
 # --- three inputs for the registry: a valid file, bad syntax, and a bad shape -----------------

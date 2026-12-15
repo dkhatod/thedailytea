@@ -11,7 +11,10 @@ The engine half of the A/B instrument (`scripts/engine_ab.py` is the command; th
   `compose_one(restyle=…)`, which takes no cache directory.
   `test_pinned_run_never_touches_the_shared_cache` fails if a pin is routed through the cache.
 - **the meter** — compositions (`book._compose_at` calls, the fit lane's own unit), seconds and
-  sampled peak RSS, so two engines are comparable with `fit_showcase`'s 265 -> 53.
+  sampled peak RSS, so two engines are comparable on `book._compose_at` calls, not a
+  stopwatch. (`fit_showcase`'s 265 -> 53 was the fit lane's reference reading; that tool was
+  deleted by `lane/inventory` on 2026-12-15, so the number is a reading of a script that is
+  only in git history — quote the current measurement, not this one.)
 - **the sheets and the pictures** — `page_png.shoot` on the engine's own bundles, and one
   `warm.mjs` run for every picture the plans print, which states its own ceilings and names every
   address it could not reach.
@@ -169,8 +172,8 @@ def restyle_style(path: str, value: Any) -> Callable[[Style], Style]:
 class Counter:
     """What one composition asked the engine for, in the fit lane's own units.
 
-    `comp` is `book._compose_at` calls, plus wall and sampled peak RSS, so a pin's saving is
-    comparable with `fit_showcase`'s 265 -> 53 and not a stopwatch reading of a different machine.
+    `comp` is `book._compose_at` calls, plus wall and sampled peak RSS, so a pin's saving is a
+    comparable count and not a stopwatch reading of a different machine.
     """
 
     def __init__(self) -> None:

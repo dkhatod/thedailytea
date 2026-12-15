@@ -33,7 +33,7 @@ answers to, and what that tradition would refuse — refused here too.
 2. State it in a block (`styles/<style>/blocks.json`) or a plate definition
    (`harness-local/agent-workflow/evidence/foundation/showcases/<name>.json`).
 3. Compose it through the composer's own functions:
-   `uv run python scripts/showcase_png.py --showcase <name> --frames a4,phone`.
+   `make showcase-png ARGS="--showcase <name> --frames a4,phone"`.
 4. Shoot at 100 % beside the reference, write the critique, change the row. No engine file.
 
 ## Gaps, named (never hidden)

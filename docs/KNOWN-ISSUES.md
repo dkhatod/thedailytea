@@ -153,7 +153,9 @@ DDL was not regenerated.
 prose — sections 1, 2, 4 and 5, plus the per-section introductions — is still
 hand-written and safe to edit; only the block between the `GENERATED-DDL`
 markers is machine-produced. `scripts/gen_schema_doc.py --check` exits 1 when
-the file is stale, which is the CI gate (ADR-0004 step 1).
+the file is stale. Nothing runs it automatically: `make schema-doc ARGS=--check`
+is the target, and no CI step calls it (ADR-0004 step 1 says the same since
+2026-12-14).
 
 Regenerating also corrected a class of error the hand-maintenance had hidden:
 the old file listed redundant `*_pkey` indexes that are already implied by the

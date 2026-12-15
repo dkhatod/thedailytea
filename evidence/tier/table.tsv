@@ -17,7 +17,6 @@ script	scripts/corpus_measure.py	harness	entry: lane/tracked-instrument, reader 
 script	scripts/cost.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/cover.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/curated_store.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/cutout_sheet.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/defect_replay.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/edition_reel/compose_days.py	repo	readers decide: imported by cover/page_png/showcase_png (repo) and reel/loop/engine_ab_compose
 script	scripts/edition_reel/grab_watching.py	repo	entry: product instrument/gate; agentless reader
@@ -56,7 +55,6 @@ script	scripts/engine_ab_index.py	harness	entry: lane/tracked-instrument, reader
 script	scripts/engine_ab_page.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/engine_ab_space.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/evidence.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/evidence_plate.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/explain.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/explain_gates.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/explain_shapes.py	repo	entry: product instrument/gate; agentless reader
@@ -65,15 +63,12 @@ script	scripts/export_faces.py	repo	entry: product instrument/gate; agentless re
 script	scripts/export_tokens.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/fetch_core_models.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/fetch_models.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/fit_policies.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/fit_showcase.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/flake_hunt.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/flake_report.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/found_nothing.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/gen_font_metrics.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/gen_page_roles.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/gen_schema_doc.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/gen_utilization.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/harness_docs.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/instance_curated_fonts.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/judge.py	repo	entry: product instrument/gate; agentless reader
@@ -95,7 +90,6 @@ script	scripts/morning_review/nightly.py	harness	entry: lane/tracked-instrument,
 script	scripts/morning_review/reason_words.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/morning_review/serve.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/mutation_catalogue.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/mutation_check.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_probe.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_residue.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/mutation_select.py	repo	entry: product instrument/gate; agentless reader
@@ -104,8 +98,6 @@ script	scripts/page_end.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/page_hashes.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/page_png.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/peak.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/picture_kit/overlays.py	harness	entry: lane/tracked-instrument, reader is a lane
-script	scripts/picture_kit/picture_sheet.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/plan_reader.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/pr_stack.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/pytest_counts.py	repo	entry: product instrument/gate; agentless reader
@@ -119,7 +111,6 @@ script	scripts/sabotage.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/sabotage_catalogue.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/seam_impact.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/setup.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/shape_sheet.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/showcase_png.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/static_delta.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/test_health.py	repo	entry: product instrument/gate; agentless reader

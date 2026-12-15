@@ -117,6 +117,24 @@ invoker = "the owner's read of how long work takes: lead time and change-failure
 valid = { args = ["ARGS=--json"], expect = "text" }
 invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
 
+# --- registry rows this lane adds: the census that had no invoker ---------------------------------
+# `evidence/tier/counts.py` re-derives `PROPOSAL.md`'s pinned line from `table.tsv` and exits 1 when
+# the page does not carry it. It did that on a tree whose every gate was green (measured 2026-12-15:
+# exit 0 at `ee53aa273`, exit 1 at `21a4d1553`, which deleted nine stale rows and left the pin at
+# `500 · 95`), because nothing ran it — no target, no workflow, no row. The row below is the
+# invoker; `make tier-census` is the target it names. Its refusal is a page it cannot read rather
+# than the mismatch, because a mismatch has to *fail* the valid probe: that is the whole point, and
+# a second row proving the red would be a second owner of the same comparison.
+
+[[instrument]]
+name = "tier-census"
+entry = "evidence/tier/counts.py"
+command = "make tier-census"
+timeout = 20
+invoker = "`make selftest` (the nightly workflow's instrument step) runs this row; `make verify-docs` reads the same proposal, so a stale pin is one red in two places"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--proposal=/nope/PROPOSAL.md"], expect = "refuses" }
+
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
 [[registered]]
@@ -199,10 +217,6 @@ to write."""
 # `[[instrument]]` row; a row here is not a substitute for a row there.
 
 
-
-[[unlanded]]
-name = "census"
-where = "no make target on any of 60 local branch tips"
 
 [[unlanded]]
 name = "who"
@@ -417,3 +431,49 @@ path claim. Registered rather than judged because it was `UNREGISTERED (new)` on
 branch grew from — the scan found it and the registry did not, so `make selftest` was already exit 1
 before this branch touched the file. Its valid probe is `list` over an empty claim set; its invalid
 probe is a release naming no path, and whether that refuses or no-ops is that tool's owner's call."""
+
+# --- The lane's four new targets: three rows the first pass missed ---------------------------
+#
+# `lane/inventory` gave four scripts a `make` target and classified all four in the catalogue
+# (`explain_targets.py` / `explain_non_gates.py`), so `test_tool_inventory` was green — while this
+# registry, the second of the two, went red: `UNREGISTERED (new)` ×3 and `harness/tests/test_selftest.py`
+# 1 failed where the base was 41 passed. A row here is the second half of "a name nothing calls is a
+# gate", and `reel-loop` escaped only because its script is nested (`scripts/edition_reel/loop.py`)
+# and the scan was flat; that hole is closed in `harness/core/registry.py` and the two nested files
+# are declared once in `[[excluded]]` below.
+
+[[registered]]
+entry = "scripts/check_dead_names.py"
+why = """`make dead-names` — the sweep for composition-tree names nothing calls. Registered rather than
+judged: its only refusal is a dead name that exists, and a row's `setup` runs inside the row's own
+lake, never in the tree, so no fixture can plant one without writing `backend/app/composition`.
+What it would answer is one line, `found nothing (searched dead names in backend/app/composition,
+at <sha>)`; what it must never do is say that while the sweep failed to read the tree, which is the
+refusal this row cannot buy and `scripts/check_dead_names.py`'s own parser errors are the proof of."""
+
+[[registered]]
+entry = "scripts/gen_schema_doc.py"
+why = """`make schema-doc` — the DDL page, read from the live database. Registered rather than judged
+because both of its inputs are outside this tree: a reachable dev database, and a database some other
+lane's migration has not moved since `docs/schema.md` was written. Measured 2026-12-15 on the lane
+tip and on the base: `make schema-doc ARGS=--check` exits 2/1 on both with the same stale message, so
+a row would price the shared database's last migration as this branch's finding. Nothing in CI runs
+it (measured: no hit under `.github/`), which is what the three corrected pages now say."""
+
+[[registered]]
+entry = "scripts/showcase_png.py"
+why = """`make showcase-png` — one showcase page poured from a definition and shot by the real reader.
+Registered rather than judged because the answer is a PNG taken through a browser: a row would pay
+Chromium startup and a vp port inside a 90 s budget, and its documented failure mode is a *named
+absence* rather than a red (measured at the review: 83 597 bytes written, `missing picture <hash>`
+printed five times, exit 0). That is the `NonGate` row this branch added to `explain_non_gates.py`,
+which is where its promise is stated; grading it here would ask a non-gate to be a gate."""
+
+[[excluded]]
+glob = "scripts/edition_reel/*.py"
+why = """the art director's loop (`scripts/edition_reel/loop.py`, `reel.py`): a recipe runs both, so the
+scan finds them, and neither can be graded this way — `loop.py` needs `ARGS="--days <corpus stems>"`
+and composes a real day (76.8 s at the review, before the shot), and `reel.py` serves. Justified once
+here rather than twice, and printed by name on every page, so a third file in the family is visible
+without being a red. Declared at 2026-12-15 because the flat scan never saw them: the review's note
+that `loop.py` "already had a row" is why the lane believed three rows were four."""

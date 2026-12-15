@@ -11,9 +11,11 @@ the blind spot. The rules it implements:
 
 * `harness/<dir>/**.py` is a command when it carries an entry marker (`if __name__ == "__main__"`
   or an `argparse` import). `harness/tests/` runs tests, not gates.
-* `scripts/*.py` is a command **only** when a real recipe line in the root `Makefile` runs it. Of
+* `scripts/**.py` is a command **only** when a real recipe line in the root `Makefile` runs it. Of
   226 files there, 83 carry an `argparse` import and most are libraries; a row per library would be
-  a register nobody reads.
+  a register nobody reads. `**.` and not `*.`: the first scan was flat, so `make reel-loop` ran
+  `scripts/edition_reel/loop.py` while the registry could not see it — the same blind spot, one
+  directory down (closed 2026-12-15, `SCRIPT_CALL`).
 * Matching is on **recipe** lines, never on file text. A path a comment names is not a command:
   `scripts/validate_catalog.py` is named on a tab-indented recipe *comment* and has never existed,
   and `scripts/who.py` is named in the note that retired it. Both would scan as live.
@@ -46,7 +48,9 @@ ENTRY_POINT = re.compile(
 #: on tab-indented comment lines, so matching `^\t` alone reports phantoms as live.
 RECIPE_LINE = re.compile(r"^\t(?!\s*#)")
 #: The two facts read out of the Makefile: what a recipe runs, and which targets exist at all.
-SCRIPT_CALL = re.compile(r"scripts/([A-Za-z0-9_]+)\.py")
+#: `/` is in the class on purpose: a flat `[A-Za-z0-9_]` made every nested script invisible, which
+#: is how `make reel-loop` ran an unregistered entry point and the scan stayed silent.
+SCRIPT_CALL = re.compile(r"scripts/([A-Za-z0-9_/]+)\.py")
 TARGET_LINE = re.compile(r"^([A-Za-z0-9_.-]+):", re.MULTILINE)
 
 
@@ -71,6 +75,33 @@ def script_commands(root: Path = ROOT) -> tuple[str, ...]:
     recipes = [line for line in _read(root / "Makefile").splitlines() if RECIPE_LINE.match(line)]
     named = {f"scripts/{name}.py" for name in SCRIPT_CALL.findall("\n".join(recipes))}
     return tuple(sorted(path for path in named if (root / path).is_file()))
+
+
+def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:
+    """Every `scripts/x.py` a real recipe line runs that is **not** a file, as `target:line path`.
+
+    The direction `script_commands` cannot see, because it keeps only paths that exist: a recipe
+    naming a script deleted out from under it is invisible to the registry cross-check (no file to
+    report) and to the dangling-path sweep (it reads source, not the `Makefile`). Measured on the
+    tree the day the ten deletions landed: 0 live, so this is a latent hole rather than a red.
+
+    The target is carried, not discarded — `gate:4` is the pair a reader can open, and the line
+    number is the one fact the scan knows and a bare path withholds. Recipe comments are already
+    refused by `RECIPE_LINE`, so a deletion note naming the retired script stays a citation.
+    """
+    found: list[str] = []
+    target = ""
+    for number, line in enumerate(_read(root / "Makefile").splitlines(), 1):
+        defined = TARGET_LINE.match(line)
+        if defined:
+            target = defined.group(1)
+        if not RECIPE_LINE.match(line):
+            continue
+        for name in SCRIPT_CALL.findall(line):
+            path = f"scripts/{name}.py"
+            if not (root / path).is_file():
+                found.append(f"{target}:{number} {path}")
+    return tuple(found)
 
 
 def discover_entry_points(root: Path = ROOT) -> tuple[str, ...]:

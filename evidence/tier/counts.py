@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """Re-derive the counts line from the audit's own table, and refuse to agree with a rounding.
 
-    python3 evidence/tier/counts.py            # the line; exit 0 iff PROPOSAL.md carries it
-    python3 evidence/tier/counts.py --table    # per-universe counts
+    make tier-census                            # the line; exit 0 iff PROPOSAL.md carries it
+    make tier-census ARGS=--table               # per-universe counts
+
+That `make` target is not decoration: a row in `harness/selftest.toml` runs it on every
+`make selftest` (nightly, `.github/workflows/nightly.yml`), which is the only reason a lane that
+edits `table.tsv` finds the pinned line it forgot. Before that row existed this file exited 1 on a
+tree whose every gate was green, because nothing ran it — an instrument with no invoker is not an
+instrument. It answers with a row and refuses with `NOT MEASURED` (exit 2) when the page it must
+agree with is not there, so the refusal is a state of the tree rather than a traceback.
 
 The table is `table.tsv` beside this file: one row per tracked candidate
 (`universe · path · tier · tie-break`). Nothing here reads git, so the arithmetic can be
@@ -18,6 +25,20 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TIERS = ("repo", "harness", "host")
+PAGE = HERE / "PROPOSAL.md"
+
+
+def page_file(argv):
+    """The page the line must appear in: `PROPOSAL.md` beside this file, or `--proposal=<path>`.
+
+    A parameter rather than a constant so the row in `selftest.toml` can reach the refusal at all:
+    `run_row` builds its child from `shlex.split`, so an argument is the only thing a probe can
+    pass, and a refusal nobody can trigger is the `accepted` the manifest refuses to print.
+    """
+    for argument in argv:
+        if argument.startswith("--proposal="):
+            return pathlib.Path(argument.split("=", 1)[1])
+    return PAGE
 
 
 def load():
@@ -47,9 +68,15 @@ def main(argv):
             print(f"{universe:7} {len(sub):4} {per}")
         print(f"{'total':7} {len(rows):4} {counts}")
     print(line)
-    proposal = (HERE / "PROPOSAL.md").read_text()
-    if line not in proposal:
-        print("MISMATCH: PROPOSAL.md does not carry this line", file=sys.stderr)
+    where = page_file(argv)
+    if not where.is_file():
+        print(
+            f"NOT MEASURED: no page at {where} — nothing to check the line against",
+            file=sys.stderr,
+        )
+        return 2
+    if line not in where.read_text():
+        print(f"MISMATCH: {where.name} does not carry this line", file=sys.stderr)
         return 1
     return 0
 

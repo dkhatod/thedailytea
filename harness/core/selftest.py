@@ -41,10 +41,12 @@ invisible to it: the scan read `harness/*/*.py` and nothing else.
 * `harness/<dir>/**.py` — every file except `harness/tests/` (that runs tests, not gates) and
   `__pycache__`. The marker (`if __name__ == "__main__"` or an `argparse` import) makes it a
   command.
-* `scripts/*.py` — **only** a file a real recipe line in the root `Makefile` runs. `scripts/` holds
-  226 Python files and 83 with an `argparse` import; most are libraries and called steps, and a row
-  per library would be a register nobody reads. A file a person can type (`make <target>` → that
-  recipe → that script) is a command; a file nobody can type is a step.
+* `scripts/**.py` — **only** a file a real recipe line in the root `Makefile` runs, at any depth
+  under `scripts/`. `scripts/` holds 226 Python files and 83 with an `argparse` import; most are
+  libraries and called steps, and a row per library would be a register nobody reads. A file a
+  person can type (`make <target>` → that recipe → that script) is a command; a file nobody can type
+  is a step. Depth matters: a flat scan left `make reel-loop`'s `scripts/edition_reel/loop.py`
+  unregistered and silent (2026-12-15).
 * Matching is on **recipe** lines, never on file text. A path named in a comment is not a command:
   `scripts/validate_catalog.py` is named in a recipe *comment* and has never existed, and
   `scripts/who.py` is named in the note that retired it. Both would scan as live.

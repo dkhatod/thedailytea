@@ -121,6 +121,17 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("cost", "none", 2, "ci:nightly.yml"),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
+    Provenance(
+        "dead-names",
+        "the triage table on stdout (exit 1 on a dead name)",
+        0,
+        "manual",
+        declared="ADR-0077 names this sweep *the gate* and nothing invoked it until the target "
+        "landed (2026-12-15). readers stays 0 because the same sweep already gates inside "
+        "`verify-fast` as backend/tests/test_composition_dead_names.py, and a target's own test is "
+        "not a reader: this target is the table a lane reads when that test is red in someone "
+        "else's file",
+    ),
     Provenance("defect-replay", "none", 0, "manual"),
     Provenance("dev-api", "none", 0, "manual"),
     Provenance("dev-web", "none", 0, "manual"),
@@ -200,6 +211,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "manual with 0 and shows in the deletion queue until a tool reads it",
     ),
     Provenance("reel", "evidence/reel", 0, "manual"),
+    Provenance(
+        "reel-loop",
+        "harness-local/evidence/house-frame/loop/index.html",
+        0,
+        "manual",
+        declared="the reader is a designer editing styles/magazine/*.json and watching the served "
+        "page; no code consumes it. docs/style-authoring.md instructed `loop.py` with no `--days` "
+        "and argparse refused it, so the page and the target landed together (2026-12-15)",
+    ),
     Provenance("reel-serve", "none", 0, "manual"),
     Provenance("reel-tests", "none", 0, "gate:verify-fast"),
     Provenance("reel-warm", "none", 0, "manual"),
@@ -216,6 +236,17 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("setup", "none", 0, "ci:verify.yml"),
     Provenance(
+        "schema-doc",
+        "docs/schema.md §3, between the GENERATED-DDL markers",
+        0,
+        "manual",
+        declared="three pages (ADR-0004 step 1, docs/KNOWN-ISSUES.md, "
+        "docs/onboarding/db-overview.md) claimed a CI step ran `--check`; none did, and all three "
+        "now say the target is manual (2026-12-15). Never in `verify-fast`: its answer depends on "
+        "the database being at *this* branch's head, and a shared dev database at another "
+        "branch's head reports drift that is not in the tree",
+    ),
+    Provenance(
         "selftest",
         "none",
         0,
@@ -231,11 +262,20 @@ PROVENANCE: tuple[Provenance, ...] = (
         "evidence/session/aggregate.json",
         0,
         "manual",
-        declared="the committed aggregate is compared only by its own `--check`; "
-        "scripts/gen_utilization.py cites the same cut in prose and reads no field of it",
+        declared="the committed aggregate is compared only by its own `--check`; the "
+        "deleted scripts/gen_utilization.py cited the same cut in prose and read no field of it "
+        "(harness/session/utilization.py is the rule now)",
     ),
     Provenance("setup-browsers", "none", 0, "manual"),
     Provenance("setup-check", "none", 1, "gate:setup"),
+    Provenance(
+        "showcase-png",
+        "harness-local/review/fd1-showcases/<name>/<frame>/page-NN.png",
+        0,
+        "manual",
+        declared="docs/drawing-vocabulary.md step 3 is the instruction: a showcase is judged by a "
+        "human at 100 % beside a reference, so no code reads the plates (target landed 2026-12-15)",
+    ),
     Provenance("test-env-stripped", "none", 1, "ci:verify.yml"),
     Provenance("test-health", "none", 0, "manual"),
     Provenance("test-value", "evidence/test-value", 1, "manual"),
