@@ -257,7 +257,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         1,
         "gate:selftest",
-        declared="`impact-base` has its own recipe (Makefile:531) and its own [[instrument]] "
+        declared="`impact-base` has its own recipe (Makefile::impact-base) and its own [[instrument]] "
         "row, so `make selftest` runs it; the ALIASES row says it *composes* impact's selection, "
         "which is what the answer shares, not what runs it",
     ),
@@ -526,7 +526,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         1,
         "gate:selftest",
-        declared="`make verify-static` runs the *script* (Makefile:175) rather than the "
+        declared="`make verify-static` runs the *script* (Makefile::verify-static) rather than the "
         "target; the [[instrument]] row runs `make vocabulary`, so selftest is its invoker",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
