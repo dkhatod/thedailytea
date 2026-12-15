@@ -507,8 +507,8 @@ now spells `perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' <n> <cm
 *invoker is a habit* (`make reap` at loop start) is not enforced by its test — the habit needs a caller, not a test.
 
 ## 81 · A cap must print its number at the altitude a lane reads — and a rule word must discriminate
-**UNMERGED @ lane/quick-fixes** — the renderer that prints `partial k/n`, `NOT MEASURED` and the sort's own word, and its test file
-`scripts/tests/test_quick_row.py`, are on that branch and not in the tree at HEAD
+**LANDED @ 972098f6d** — the renderer that prints `partial k/n`, `NOT MEASURED` and the sort's own word, and its test file
+`scripts/tests/test_quick_row.py`, are in the tree at HEAD since that merge; the rule was written on `lane/quick-fixes` and landed with it
 `rev2-quick` found the selector's sample row reading `affected 15.0 s of 15 s` **green** while the stage had killed its child and taken 40 of 346
 nodes; the reader had no way to tell a full run from a capped one, or a cap cut by *count* from one cut by the *clock*. Two more sightings in the
 same row: the state ladder printed `green` for a stage carrying `unmeasurable`, and a stage that ran **nothing** still counted a red against a tree
