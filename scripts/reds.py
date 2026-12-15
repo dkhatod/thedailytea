@@ -34,8 +34,12 @@ field has no default, because defaulting it is how the ambiguity it ends comes b
 * `source: red` -- a test in a suite reports this. The row names `test`, `suite` and `cause`.
 * `source: review` -- nothing in a suite reports it: a reader, a review or a gate found it. The row
   names **no test** (a name for a test nobody runs is the invented data this ledger exists to
-  record) and carries `found_by`: the date, which review found it, and what reports it -- a gate
-  where a gate does, and "no test reports it" where nothing will.
+  record) and carries `found_by`: the date, which review found it, and -- in backticks or
+  parentheses -- a citation that **resolves**: a review row (`evidence/reviews.jsonl#<id>`), a
+  numbered section of one (`evidence/reviews/<file>.md §<n>`), the gate that reports it
+  (`make <target>`), or the script that gate runs (`scripts/<name>.py`). A date says when and
+  cannot say what, so a citation that names nothing this repo has is a refusal (exit 1), not a
+  warning -- otherwise `review` is a door out of `red` that costs one word.
 
 Why a field rather than a non-empty check: seven rows carried `test: ""` on 15 Dec, thirteen more
 carried `test: "review code-2: <id>"` with `suite: "static"`, and eight hid the same absence behind
@@ -43,8 +47,13 @@ a word (`test: "none"`, `test: "make verdict"`). Every one of them passed "test 
 are non-empty", because absence with a fig leaf is still absence. Naming a plausible test would
 have been a lie the schema could not detect; the field states the kind instead, and an unknown or
 missing `source` is refused (exit 1), never assumed -- the same rule coverage applies to `UNKNOWN`.
-`scripts/tests/test_reds.py` reads the shipped ledger through `shape()` and asserts it carries both
+`scripts/tests/test_reds.py` reads the shipped ledger through `faults()` and asserts it carries both
 kinds, so the review branch is proved by a green run rather than being the branch nobody took.
+
+The rule is `faults()`, and the printer and that test both call it, so an axis added there reds both
+readers. What it cannot see: a review row is a **promise that its citation is the finding**. This
+checks that the row, section or gate named exists; it does not check that the review found what the
+prose says, which is a reviewer's job and not a schema's.
 
 Usage:
 
@@ -58,6 +67,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -88,6 +98,28 @@ STATES = frozenset({"open", "fixed", "accepted"})
 
 #: An acceptance expires `EXPIRING_SOON` days from today; inside that window it is "this week".
 EXPIRING_SOON = 7
+
+#: Where a `found_by` may carry its citation: in backticks or in parentheses, and both, because
+#: two rows in this ledger name the gate that reports them as `` `make verdict` ``. A rule that
+#: insisted on one punctuation would refuse a *correct* citation -- a false positive is a hole of
+#: its own, so the spelling is free and the *reference* is what must resolve.
+CITATION = re.compile(r"`([^`]+)`|\(([^()]+)\)")
+REVIEW_ROW_REF = re.compile(r"^(?P<path>[^\s()#`]+\.jsonl)#(?P<id>[^\s()]+)$")
+REVIEW_SECTION_REF = re.compile(r"^(?P<path>[^\s()#`]+\.md)\s*§\s*(?P<number>\d+)$")
+GATE_REF = re.compile(r"^make\s+(?P<target>[\w][\w.-]*)$")
+COMMAND_SCRIPT = re.compile(r"^(?P<name>[\w][\w-]*)(?:\s|$)")
+SECTION_HEADING = re.compile(r"^#{1,6}\s*(?P<number>\d+)\.\s")
+
+#: The makefile a gate reference is checked against: a `found_by` may cite the command that
+#: reports it, and a target that does not exist is not that command.
+MAKEFILE = ROOT / "Makefile"
+
+#: The four readings of a citation, said once so a refusal names all of them.
+CITATION_FORMS = (
+    "a review row (evidence/reviews.jsonl#<id>), a section of one "
+    "(evidence/reviews/<file>.md §<n>), or the gate (make <target>) or script "
+    "(scripts/<name>.py) that reports it"
+)
 
 
 @dataclass(frozen=True, order=True)
@@ -337,7 +369,11 @@ def _history(
 
 
 def evaluate(
-    rows: Sequence[dict[str, Any]], live: set[Red], *, today: dt.date | None = None
+    rows: Sequence[dict[str, Any]],
+    live: set[Red],
+    *,
+    today: dt.date | None = None,
+    root: Path = ROOT,
 ) -> Verdict:
     """The ledger against the suite: which rows need a reader, which reds need a row."""
     today = today or dt.date.today()
@@ -348,7 +384,7 @@ def evaluate(
     # One rule, two readers: the same `faults` the ledger test calls. A fault about a row is
     # refused (or, when the acceptance has lapsed, counted as the open red it is) and the row is
     # not also classified: an unreadable row is not a measured one.
-    found = faults(rows, today=today)
+    found = faults(rows, today=today, root=root)
     spoken = {id(fault.row) for fault in found if fault.row is not None}
     for fault in found:
         if fault.row is not None and fault.expired:
@@ -391,7 +427,74 @@ def _said(row: dict[str, Any], problem: str) -> str:
     return f"{row.get('id')} ({row.get('_line')}): {problem}"
 
 
-def shape(row: dict[str, Any]) -> str:
+def _text_at(path: Path) -> str:
+    """The file's text, or `""`: citing a file this repo does not have resolves to nothing."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _names_a_row(text: str, wanted: str) -> bool:
+    """Whether a JSONL record carries a row with this id; a record we cannot parse carries none."""
+    for line in text.splitlines():
+        said = line.strip()
+        if not said or said.startswith("#"):
+            continue
+        try:
+            row = json.loads(said)
+        except json.JSONDecodeError:
+            return False
+        if str(row.get("id")) == wanted:
+            return True
+    return False
+
+
+def _resolves(reference: str, root: Path) -> bool:
+    """Whether one `found_by` citation names something this repo has **today**.
+
+    Four readings, and no fifth: a review row (`evidence/reviews.jsonl#<id>`), a numbered section
+    of a review file (`evidence/reviews/<file>.md §<n>`), a make target (`make <target>`), or the
+    script a gate runs (`static_delta --base …` is `scripts/static_delta.py`). Prose is not a
+    citation, which is the whole point: a reader can tell at a glance whether the thing named
+    exists.
+    """
+    said = reference.strip()
+    if found := REVIEW_ROW_REF.match(said):
+        return _names_a_row(_text_at(root / found["path"]), found["id"])
+    if found := REVIEW_SECTION_REF.match(said):
+        for line in _text_at(root / found["path"]).splitlines():
+            heading = SECTION_HEADING.match(line)
+            if heading and heading["number"] == found["number"]:
+                return True
+        return False
+    if found := GATE_REF.match(said):
+        target = rf"^{re.escape(found['target'])}:"
+        return re.search(target, _text_at(root / MAKEFILE.name), re.MULTILINE) is not None
+    if found := COMMAND_SCRIPT.match(said):
+        return (root / "scripts" / f"{found['name']}.py").is_file()
+    return False
+
+
+def _found_by_problem(found_by: str, root: Path) -> str:
+    """Why a `found_by` cites nothing this repo can check, or `""` when one citation resolves."""
+    if _date(found_by[:10]) is None:
+        return (
+            f"review row whose found_by {found_by!r} does not open with the date it was found: "
+            "say 'YYYY-MM-DD <which review> (<citation>)'"
+        )
+    citations = [one or two for one, two in CITATION.findall(found_by)]
+    if not citations:
+        return f"review row whose found_by {found_by!r} cites nothing: name {CITATION_FORMS}"
+    if not any(_resolves(one, root) for one in citations):
+        return (
+            f"review row whose found_by {found_by!r} cites nothing that resolves: none of"
+            f" {citations} is {CITATION_FORMS}"
+        )
+    return ""
+
+
+def shape(row: dict[str, Any], *, root: Path = ROOT) -> str:
     """Why this row is not well formed, or `""` when it is: **every** axis of one row, one rule.
 
     The axes are the ones two readers used to hold apart -- `source` and the fields it implies,
@@ -419,7 +522,10 @@ def shape(row: dict[str, Any]) -> str:
     if not str(row.get("id") or "").strip():
         return "row with no id: an id names one red, and the same rule refuses a repeated one"
     if _date(row.get("opened")) is None:
-        return f"row whose opened {row.get('opened')!r} is not a YYYY-MM-DD date: the week series is read from it"
+        return (
+            f"row whose opened {row.get('opened')!r} is not a YYYY-MM-DD date: the week series is "
+            "read from it"
+        )
     state = row.get("state")
     if state not in STATES:
         return f"state {state!r} is not one of {sorted(STATES)}: a row is open, fixed or accepted"
@@ -437,8 +543,9 @@ def shape(row: dict[str, Any]) -> str:
         found_by = str(row.get("found_by") or "").strip()
         if not found_by:
             return "review row with no found_by: say the date and which review found it"
-        if _date(found_by[:10]) is None or len(found_by) < 13:
-            return f"review row whose found_by {found_by!r} is not 'YYYY-MM-DD <which review>'"
+        problem = _found_by_problem(found_by, root)
+        if problem:
+            return problem
     if state == "accepted":
         accepted = row.get("accepted") or {}
         missing = [one for one in ("reason", "expiry") if not accepted.get(one)]
@@ -452,7 +559,7 @@ def shape(row: dict[str, Any]) -> str:
 
 
 def faults(
-    rows: Sequence[dict[str, Any]], *, today: dt.date | None = None
+    rows: Sequence[dict[str, Any]], *, today: dt.date | None = None, root: Path = ROOT
 ) -> list[Fault]:
     """Every way this record is not well formed: `shape` on each row, plus the list's own axes.
 
@@ -467,7 +574,7 @@ def faults(
     out: list[Fault] = []
     named: dict[str, dict[str, Any]] = {}
     for row in rows:
-        problem = shape(row)
+        problem = shape(row, root=root)
         if problem:
             out.append(Fault(said=_said(row, problem), row=row))
             continue
@@ -475,7 +582,9 @@ def faults(
         if name in named:
             first = named[name].get("_line")
             out.append(
-                Fault(said=_said(row, f"id {name!r} names two reds: the first is at {first}"), row=row)
+                Fault(
+                    said=_said(row, f"id {name!r} names two reds: the first is at {first}"), row=row
+                )
             )
             continue
         named[name] = row

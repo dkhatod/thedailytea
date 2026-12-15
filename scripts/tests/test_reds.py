@@ -17,6 +17,7 @@ state: an acceptance is a debt with a date, never a place to put a red.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -72,8 +73,15 @@ def a_row(**over: object) -> dict[str, object]:
 
 
 def a_review_row(**over: object) -> dict[str, object]:
-    """A row no test reports: it names no test, and `found_by` says the date and the review."""
-    row = a_row(source="review", found_by="2026-12-15 blind review of the raw-reasons table")
+    """A row no test reports: it names no test, and `found_by` cites the review that found it.
+
+    The citation is real -- `evidence/reviews/raw-reasons.md §1` is a heading in this repo -- so
+    the fixture is a row the rule can honour. A test about a *bad* citation passes its own.
+    """
+    row = a_row(
+        source="review",
+        found_by="2026-12-15 blind review of the reason table (evidence/reviews/raw-reasons.md §1)",
+    )
     for absent in ("test", "suite", "cause"):
         del row[absent]
     row.update(over)
@@ -490,6 +498,157 @@ def test_a_review_row_is_a_tracked_row_and_greens_the_floor(tmp_path: Path) -> N
 
     assert verdict.code == 0, verdict.text()
     assert "UNTRACKED" not in verdict.text(), verdict.text()
+
+
+def test_found_by_must_cite_a_review_row_a_section_or_a_gate(tmp_path: Path) -> None:
+    """Four citations resolve and nothing else does: the field names a thing a reader can open.
+
+    `2026-12-15 no` was the reviewer's probe: a date prefix and thirteen characters were the whole
+    check, so a `red` row reclassified as `review` gave `shape() == ""`, code 0 and `refused 0`.
+    """
+    (tmp_path / "evidence" / "reviews").mkdir(parents=True)
+    (tmp_path / "evidence" / "reviews.jsonl").write_text(
+        json.dumps({"id": "rev-1"}) + "\n", encoding="utf-8"
+    )
+    (tmp_path / "evidence" / "reviews" / "raw-reasons.md").write_text(
+        "# Review\n\n## 1. One\n\n## 2. Two\n", encoding="utf-8"
+    )
+    (tmp_path / "Makefile").write_text("reds:\n\t@echo reds\n", encoding="utf-8")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "static_delta.py").write_text("", encoding="utf-8")
+
+    for citation in (
+        "evidence/reviews.jsonl#rev-1",
+        "evidence/reviews/raw-reasons.md §2",
+        "make reds",
+        "static_delta --base 1084f1eaa",
+    ):
+        row = a_review_row(found_by=f"2026-12-15 blind review ({citation})")
+        assert reds.shape(row, root=tmp_path) == "", citation
+
+    # The gate in backticks, outside the parentheses: two shipped rows cite their gate this way,
+    # so the citation is read wherever it is written and the punctuation is free.
+    backticked = a_review_row(found_by="2026-12-14 a `make reds` run, the gate reports it")
+    assert reds.shape(backticked, root=tmp_path) == ""
+
+    for citation in (
+        "evidence/reviews.jsonl#rev-2",
+        "evidence/reviews/raw-reasons.md §9",
+        "make not-a-gate",
+        "no_such_script --flag",
+        "some prose in brackets",
+        "2026-12-15 no",
+    ):
+        row = a_review_row(found_by=f"2026-12-15 blind review ({citation})")
+        problem = reds.shape(row, root=tmp_path)
+        assert problem and "found_by" in problem, (citation, problem)
+        # And the printer refuses it, because it is the same rule: one function, two readers.
+        verdict = reds.evaluate([row], set(), today=dt.date(2026, 12, 15), root=tmp_path)
+        assert verdict.code == 1, (citation, verdict.text())
+        assert "REFUSED" in verdict.text() and "found_by" in verdict.text(), verdict.text()
+
+
+def test_a_found_by_with_no_date_is_refused_by_name(tmp_path: Path) -> None:
+    """The date says *when*; it is still required, and still the first thing the field says."""
+    row = a_review_row(found_by="blind review, no date (evidence/reviews.jsonl#rev-1)")
+
+    problem = reds.shape(row, root=tmp_path)
+
+    assert problem and "found_by" in problem and "date" in problem, problem
+
+
+def test_a_red_row_reclassified_as_a_review_must_cite_the_review(tmp_path: Path) -> None:
+    """The reviewer's own probe, on a scratch copy of the shipped row it was run against.
+
+    `edition-reel-page-shots` is an accepted `red`. Reclassifying it as `review` -- dropping
+    `test`, `suite` and `cause`, adding `found_by: "2026-12-15 no"` -- used to give code 0 and
+    `refused 0`: the door out of `red` cost one word. It now refuses and names the field. What it
+    does not do is forbid the reclassification: some findings no suite reports, so the row may be
+    a review -- it must cite the review, the section or the gate that found it.
+    """
+    shipped = next(row for row in reds.read(reds.LEDGER) if row["id"] == "edition-reel-page-shots")
+    reclassified = {
+        key: value for key, value in shipped.items() if key not in ("test", "suite", "cause")
+    }
+    reclassified["source"] = "review"
+    future = {"reason": shipped["accepted"]["reason"], "expiry": "2027-01-15"}
+    reclassified["accepted"] = future
+
+    no_citation = {**reclassified, "found_by": "2026-12-15 no"}
+    verdict = reds.evaluate([no_citation], set(), today=dt.date(2026, 12, 15))
+    assert verdict.code == 1, verdict.text()
+    assert "REFUSED" in verdict.text(), verdict.text()
+    assert "found_by" in verdict.text(), verdict.text()
+    assert "edition-reel-page-shots" in verdict.text(), verdict.text()
+
+    cited = {
+        **reclassified,
+        "found_by": (
+            "2026-12-15 blind review of the page shots "
+            "(evidence/reviews.jsonl#2026-12-15-code2-facts)"
+        ),
+    }
+    quoted = reds.evaluate([cited], set(), today=dt.date(2026, 12, 15))
+    assert quoted.code == 0, quoted.text()
+
+
+def test_every_axis_reds_the_rule_and_the_printer(tmp_path: Path) -> None:
+    """A blind review's four probes, as four assertions on the one function both readers call.
+
+    Before this rule the two definitions disagreed on all four: the printer held the owner and the
+    expiry, the ledger test held the repeated id and `opened`, and `shape()` held neither. Each
+    case below is checked on `faults` (what the ledger test calls) and on `evaluate` (the printer).
+    """
+    accepted = {"reason": "a render under a runner is its own design", "expiry": "2026-12-21"}
+    yesterday = {**accepted, "expiry": "2026-12-13"}
+    opened = a_row()
+    del opened["opened"]
+    cases: dict[str, tuple[list[dict[str, object]], str]] = {
+        "owner deleted": (
+            [a_row(state="accepted", fix_commit=None, accepted=accepted, owner="")],
+            "owner",
+        ),
+        "expiry gone by": (
+            [a_row(state="accepted", fix_commit=None, accepted=yesterday)],
+            "expired",
+        ),
+        "id names two reds": ([a_row(), a_row()], "names two reds"),
+        "no opened": ([opened], "opened"),
+    }
+
+    for axis, (rows, field) in cases.items():
+        found = reds.faults(rows, today=dt.date(2026, 12, 15))
+        assert found, axis
+        assert field in found[0].said, (axis, [fault.said for fault in found])
+        verdict = reds.evaluate(rows, {PAGE}, today=dt.date(2026, 12, 15))
+        assert verdict.code == 1, (axis, verdict.text())
+        assert field in verdict.text().lower(), (axis, verdict.text())
+
+
+def test_the_printer_refuses_exactly_what_the_rule_refuses(tmp_path: Path) -> None:
+    """The drift guard: the printer's REFUSED lines are the rule's faults, one for one."""
+    accepted = {"reason": "r", "expiry": "2026-12-21"}
+    rows = [
+        a_row(id="no-owner", state="accepted", fix_commit=None, accepted=accepted, owner=""),
+        a_row(id="no-opened", opened=""),
+        a_row(id="twice", test="test_twice"),
+        a_row(id="twice", test="test_twice"),
+        a_row(
+            id="lapsed",
+            state="accepted",
+            fix_commit=None,
+            accepted={"reason": "r", "expiry": "2026-12-13"},
+        ),
+        a_row(id="fine", test="test_a_fixed_one"),
+    ]
+
+    verdict = reds.evaluate(rows, {PAGE, reds.Red(suite="scripts/tests", test="test_a_fixed_one")})
+
+    today = dt.date.today()
+    expected = [fault.said for fault in reds.faults(rows, today=today) if not fault.expired]
+    assert verdict.refused == expected, verdict.text()
+    assert [row["id"] for row in verdict.expired] == ["lapsed"], verdict.text()
+    assert "EXPIRED" in verdict.text(), verdict.text()
 
 
 def test_the_committed_ledger_is_itself_well_formed() -> None:
