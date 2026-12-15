@@ -339,10 +339,32 @@ def test_no_search_tool_at_all_is_not_measured_not_a_traceback(
     row = report.rows[0]
     assert row.answer is True and row.refuse is True, render(report)
     page = render(report)
-    assert "NOT MEASURED: neither rg nor grep is available" in page, page
+    assert "NOT MEASURED (not a red): neither rg nor grep is available" in page, page
     assert "no invoker" not in page, page
     assert "FileNotFoundError" not in page, page
     # Never a green for a check that did not run: the page is a finding, not a skip.
+    assert report.exit_code() == 1, page
+
+
+def test_a_missing_search_tool_is_its_own_class_in_the_row_and_the_feed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RED: an absent tool landed in `outcome.reds`, so it read exactly like `answer ✗`.
+
+    A machine without a search tool has not found a broken tree, and §47 says so: NOT MEASURED
+    is its own class. It still exits non-zero (the gate cannot vouch for what it did not look
+    at), but the row and the verdict line no longer call it a red.
+    """
+    root = _sandbox(tmp_path, "REPORT = harness/probe/main.py ARGS=--md")
+    body = _body(root).replace('"manual: the sandbox has no Makefile"', '"the Makefile"')
+    monkeypatch.setattr(selftest.shutil, "which", lambda name, *a, **k: None)
+    report = audit(load_manifest(_manifest(root, body)), root=root, allow_dirty=True)
+    row = report.rows[0]
+    assert row.reds == [], row.reds
+    assert row.unmeasured == ["neither rg nor grep is available"], row.unmeasured
+    page = render(report)
+    assert "<-- NOT MEASURED (not a red): neither rg nor grep is available" in page, page
+    assert "0 red(s) · 1 NOT MEASURED (not a red)" in page, page
     assert report.exit_code() == 1, page
 
 

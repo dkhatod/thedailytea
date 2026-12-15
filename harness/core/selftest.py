@@ -429,6 +429,10 @@ class Outcome:
     accepted: str | None = None
     refuse_note: str | None = None
     reds: list[str] = field(default_factory=list)
+    #: Checks that did not run because this machine lacks what they need. Never reds: a missing
+    #: tool is not a fact about the tree (§47). They still reach the exit code, because a gate
+    #: that did not look cannot vouch for what it did not look at.
+    unmeasured: list[str] = field(default_factory=list)
 
     @property
     def green(self) -> bool:
@@ -559,8 +563,9 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
         try:
             outcome.invoked = _grep(row.needle, root)
         except SearchUnavailable as absent:
-            # Not a red about the tree and not a skip: the *check* did not run, and it says so.
-            outcome.reds.append(f"NOT MEASURED: {absent}")
+            # Not a red about the tree and not a skip: the *check* did not run, and it says so in
+            # its own class, so the page cannot read it as `answer ✗`.
+            outcome.unmeasured.append(str(absent))
         else:
             if outcome.invoked is None:
                 outcome.reds.append(
