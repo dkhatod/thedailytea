@@ -9,9 +9,15 @@ counts more items than exist is a ``CONTRADICTION`` rather than a fine-looking r
 | ---- | ------------------------ |
 | above/at the floor | a reader trusting a rate whose population was never named |
 | below the floor | ``2/7`` printed as if it spoke for 273 files |
+| no floor declared | ``329/414`` read as a failure when the fraction *is* the measurement |
 | eligible == 0 | an empty store printed as ``0 %`` -- "not tried" read as "measured zero" |
 | measured > eligible | an over-counting instrument looking healthy |
 | never a bare percentage | a page inventing its own confidence beside this one |
+
+The floor is **opt-in** (review of `lane/denominator`, finding 4): one number compared seven
+populations of three different kinds, and two of those kinds can never reach it. ``floor=None``
+prints the rate and the word ``PARTIAL``; a caller whose population can actually change declares
+``floor=FLOOR`` and gets a certificate.
 """
 
 from __future__ import annotations
@@ -20,15 +26,33 @@ import re
 
 import pytest
 
-from harness.core.denominator import denominator  # pyrefly: ignore[missing-import]
+from harness.core.denominator import FLOOR, denominator  # pyrefly: ignore[missing-import]
+
+
+def test_without_a_floor_the_rate_is_printed_and_called_partial() -> None:
+    """No floor declared: the fraction is the whole measurement, and it is not a failure."""
+    assert denominator(329, 414) == "329/414 (79.5 %) — PARTIAL"
+
+
+def test_a_declared_floor_still_certifies_and_still_refuses() -> None:
+    """79.5 % does not read as a failure; 80.0 % does not read as a certificate unless asked."""
+    assert denominator(332, 415, floor=FLOOR) == "332/415 (80.0 %)"
+    assert denominator(329, 414, floor=FLOOR) == "329/414 — UNKNOWN (below 0.80)"
+    assert denominator(329, 414) != denominator(329, 414, floor=FLOOR)
+
+
+def test_a_floor_is_never_the_default_because_nothing_asks_for_a_certificate() -> None:
+    """The default answer carries no verdict above UNKNOWN: it prints the denominator and PARTIAL."""
+    assert denominator(1, 1) == "1/1 (100.0 %) — PARTIAL"
+    assert "PARTIAL" in denominator(0, 5)
 
 
 def test_above_the_floor_it_prints_the_fraction_and_the_rate() -> None:
-    assert denominator(12, 15) == "12/15 (80.0 %)"
+    assert denominator(12, 15, floor=FLOOR) == "12/15 (80.0 %)"
 
 
 def test_below_the_floor_it_says_unknown_and_names_the_floor() -> None:
-    assert denominator(1, 5) == "1/5 — UNKNOWN (below 0.80)"
+    assert denominator(1, 5, floor=FLOOR) == "1/5 — UNKNOWN (below 0.80)"
 
 
 def test_an_empty_eligible_set_is_unknown_and_never_a_percentage() -> None:
@@ -41,17 +65,24 @@ def test_more_measured_than_eligible_is_a_contradiction() -> None:
 
 def test_exactly_at_the_floor_prints_the_rate_and_one_item_below_does_not() -> None:
     """15/15 is a measured whole; 11/14 is 78.6 %, and a floor is a floor."""
-    assert denominator(15, 15) == "15/15 (100.0 %)"
-    assert denominator(11, 14) == "11/14 — UNKNOWN (below 0.80)"
+    assert denominator(15, 15, floor=FLOOR) == "15/15 (100.0 %)"
+    assert denominator(11, 14, floor=FLOOR) == "11/14 — UNKNOWN (below 0.80)"
 
 
 def test_exactly_the_floor_ratio_prints_n_and_not_unknown() -> None:
     """12/15 is exactly 0.80: the floor is inclusive, or "at the floor" means nothing."""
-    assert denominator(12, 15) == "12/15 (80.0 %)"
+    assert denominator(12, 15, floor=FLOOR) == "12/15 (80.0 %)"
 
 
 def test_the_floor_is_a_parameter_because_a_cheap_instrument_may_need_a_lower_one() -> None:
     assert denominator(1, 2, floor=0.50) == "1/2 (50.0 %)"
+
+
+def test_a_partial_is_not_a_bare_percentage_either() -> None:
+    """The third verdict adds a word, never a number without its population."""
+    out = denominator(3, 8)
+    assert out.startswith("3/8 (") and out.endswith(" — PARTIAL"), out
+    assert denominator(0, 2) == "0/2 (0.0 %) — PARTIAL"
 
 
 def test_it_never_returns_a_bare_percentage() -> None:
