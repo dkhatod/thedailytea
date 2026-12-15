@@ -74,12 +74,15 @@ NUMERIC = re.compile(
 
 #: The words a noun match ignores: articles, joins, and the qualifiers every sentence has.
 STOP = frozenset(
-    """a an the and or of to in on for over under with without by from that this these those it its
-    is are be was were as at into than then so not no but all any both each every more most less
-    least one two three four five six seven eight nine ten how many much what which who whose new
-    own same other only also just still yet very per via out up down off about after before when
-    while where why can cannot could may might must shall should will would has have had do does
-    did done here there thing things""".split()
+    re.findall(
+        r"[a-z]+",
+        """a an the and or of to in on for over under with without by from that this these those it
+        its is are be was were as at into than then so not no but all any both each every more most
+        less least one two three four five six seven eight nine ten how many much what which who
+        whose new own same other only also just still yet very per via out up down off about after
+        before when while where why can cannot could may might must shall should will would has
+        have had do does did done here there thing things""",
+    )
 )
 
 #: Kinds, best first: a command that prints the number beats a rule that computes it, which beats a
@@ -202,10 +205,20 @@ def _module_key(needle: str) -> str:
 
 
 def _make_command(root: Path, module: str, targets: dict[str, str]) -> str:
-    """The command a person types for this module: its make target, else the module itself."""
+    """The command a person types for this module: its make target, else the module itself.
+
+    The make target wins: it is the shorter line, and it is the one that forwards `ARGS`
+    (`make judge ARGS="--rule refs"`). A module with no target falls back to the command its own
+    docstring documents, and then to the plain path.
+    """
     stem = _module_key(module)
     if stem in targets:
         return f"make {targets[stem]}"
+    return ""
+
+
+def _module_command(module: str) -> str:
+    """The command a module runs as, when nothing names it more briefly."""
     if module.startswith("scripts/"):
         return f"uv run python {module}"
     dotted = module.removesuffix(".py").replace("/", ".")
@@ -224,9 +237,10 @@ def _numeric_functions(tree: ast.AST, source: str) -> frozenset[str]:
     """
     found: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            if NUMERIC.search(ast.get_source_segment(source, node) or ""):
-                found.add(node.name)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and NUMERIC.search(
+            ast.get_source_segment(source, node) or ""
+        ):
+            found.add(node.name)
     return frozenset(found)
 
 
@@ -293,12 +307,18 @@ def reporter_rows(root: Path) -> list[Row]:
         line, text = printed
         doc = ast.get_docstring(tree) or ""
         module = _relative(root, path)
-        command = _documented_command(doc) or _make_command(root, module, targets)
+        command = (
+            _make_command(root, module, targets)
+            or _documented_command(doc)
+            or _module_command(module)
+        )
         stem = path.stem
         leads = tokens(title_sentence(doc)) | tokens(stem.replace("_", " "))
         names: set[str] = set()
         for node in tree.body:
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and not node.name.startswith("_"):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and not (
+                node.name.startswith("_")
+            ):
                 names |= tokens(node.name.replace("_", " ")[:40])
         words = frozenset(leads | names) | tokens(doc[:600])
         rows.append(
@@ -360,7 +380,7 @@ def _rule_printer(root: Path) -> tuple[str, Path] | None:
         if _printed_numbers(tree, source) is None:
             continue
         module = _relative(root, path)
-        return _make_command(root, module, targets), path
+        return _make_command(root, module, targets) or _module_command(module), path
     return None
 
 
@@ -471,8 +491,11 @@ def pin_rows(root: Path) -> list[Row]:
 
 
 _BUILTINS = frozenset(
-    """len sum round min max abs sorted set list dict tuple str int float bool range enumerate zip
-    any all isinstance type repr print""".split()
+    re.findall(
+        r"[a-z]+",
+        """len sum round min max abs sorted set list dict tuple str int float bool range enumerate
+        zip any all isinstance type repr print""",
+    )
 )
 
 
@@ -480,7 +503,9 @@ def _test_functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.A
     """Every test function in a module with its node id: `Class::test`, else `test`."""
     found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
     for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_"):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith(
+            "test_"
+        ):
             found.append((node.name, node))
         elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
             for inner in node.body:
@@ -513,7 +538,9 @@ def scored(rows: list[Row], term: str) -> list[Row]:
             continue
         score += KIND_BONUS[row.kind]
         hits.append(((score, KINDS.index(row.kind), f"{row.path}:{row.line:06d}"), row))
-    ordered = [row for _, row in sorted(hits, key=lambda pair: (-pair[0][0], pair[0][1], pair[0][2]))]
+    ordered = [
+        row for _, row in sorted(hits, key=lambda pair: (-pair[0][0], pair[0][1], pair[0][2]))
+    ]
     keep: list[Row] = []
     pins = 0
     for row in ordered:
@@ -543,18 +570,19 @@ def _table(rows: list[Row], shown: int) -> list[str]:
     return lines
 
 
-def render(term: str, rows: list[Row], everything: list[Row]) -> list[str]:
+def render(term: str, rows: list[Row], everything: list[Row], limit: int = SHOWN) -> list[str]:
     """The answer: the table, then the one command to type next, then what is not covered."""
     lines = [f"measure {singular(term)}: {len(rows)} row(s) state a number about it", ""]
-    lines += _table(rows, SHOWN if len(rows) <= SHOWN else SHOWN)
-    if len(rows) > SHOWN:
-        lines.append(f"  ... and {len(rows) - SHOWN} more row(s); --all prints every one")
+    lines += _table(rows, limit)
+    if len(rows) > limit:
+        lines.append(f"  ... and {len(rows) - limit} more row(s); --all prints every one")
     best = rows[0] if rows else None
     if best is not None:
         lines += ["", f"Next: {best.command}"]
         if " <" in best.command:
             lines.append(
-                "  (this command needs the input its own tool names; the `prints` column says which)"
+                "  (this command needs the input its own tool names; the `prints` column says "
+                "which)"
             )
     if not any(row.kind in ("reporter", "critic") for row in rows):
         lines += [
@@ -610,8 +638,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     if arguments.json:
         print(json.dumps([row.__dict__ | {"tokens": sorted(row.tokens)} for row in found]))
         return 0
-    shown = found if arguments.all else found
-    print("\n".join(render(arguments.term, shown, rows)))
+    limit = len(found) if arguments.all else SHOWN
+    print("\n".join(render(arguments.term, found, rows, limit)))
     return 0
 
 
