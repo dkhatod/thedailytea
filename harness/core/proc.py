@@ -88,4 +88,6 @@ def run(
     finally:
         if handle is not None:
             handle.close()
-    return Ran(done.returncode, done.stdout or empty, done.stderr or empty, tuple(command), text=text)
+    return Ran(
+        done.returncode, done.stdout or empty, done.stderr or empty, tuple(command), text=text
+    )

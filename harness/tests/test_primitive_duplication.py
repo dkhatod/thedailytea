@@ -167,7 +167,7 @@ def test_the_counter_sees_every_subprocess_method(tmp_path: Path) -> None:
     sources = {
         "popen.py": "import subprocess\nsubprocess.Popen(['ls'])\n",
         "run.py": "import subprocess\nsubprocess.run(['ls'])\n",
-        "prose.py": '\"\"\"We used subprocess.run(["ls"]) once.\"\"\"\n',
+        "prose.py": '"""We used subprocess.run(["ls"]) once."""\n',
     }
     for name, source in sources.items():
         (tmp_path / name).write_text(source, encoding="utf-8")
