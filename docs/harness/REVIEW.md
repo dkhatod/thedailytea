@@ -10,7 +10,17 @@ checks running in no workflow, an `AGENTS.md` claim that was false in three copi
    description of them.
 2. **No author summary in the packet** — a summary is the very thing under test. If one is provided, it is labelled `CLAIM (unverified)`.
 3. **A grid to fill**, so the review cannot drift into taste: *bound · second reader · discloses blindness · **refusal*** — plus, for
-   a page, *what the reader saw first / skipped / could not tell*.
+   a page, *what the reader saw first / skipped / could not tell*, and for **code** one more column: ***input provenance***.
+
+   **Input provenance — which production function produced this test's input?** Or `fabricated`, with the reason that shape is
+   the honest one. A test that builds its input by hand kills mutants of its own literal, scores well on a mutation map, and
+   proves nothing about the page a reader actually gets. Measured, 15 Dec: the test pinning `make quick`'s verdict fed
+   `"quick: exit 2 — unmeasurable, 3 red(s)"` — a string no invocation produces — while the real child prints ten lines ending
+   in a 263-character footer. The mapper it was pinning survived on a **ten-character margin**, and the test could not see it.
+   **`fabricated` is allowed; silence is not.** A reviewer writes the cell as `<function>()` or `fabricated — <why>`, and a
+   review that leaves it blank is `not yet worth reading` however clean the code is. **Status: `PROSE`** — no check reads this
+   cell yet; the check that would make it real is `review-provenance` (a review row whose findings grid lacks the column is a
+   red), and it is not built.
 4. **One deliberate lie per family** — a malformed input, a null, a future timestamp, a duplicated key — because *“does it refuse?”*
    is the only clause a reviewer can answer objectively.
 5. **A verdict vocabulary**, not prose: `trustworthy` · `trustworthy with the stated gap` · `not yet worth reading`. Anything else is
