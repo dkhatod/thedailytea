@@ -130,6 +130,34 @@ def test_the_repository_itself_has_no_dead_verb_in_an_enforced_page(capsys) -> N
     assert code == 0, out
 
 
+def test_every_page_in_the_repository_root_is_read_by_the_sweep() -> None:
+    """A page the sweep never opens is a phantom nobody can see, and the root is where doors live.
+
+    Measured before this test: the sweep read `docs/**`, `briefs/**`, `README.md` and the
+    `AGENTS.md` files, so `CONTRIBUTING.md` (`make pr-stack`) and `STATE.md` (`make ops`) were
+    cited in the repository root and never compared with the Makefile. Both happened to resolve,
+    which is why the hole was silent -- a renamed target on either page would have taught a verb
+    that does not exist, on the page a newcomer's first minute lands on, with the gate green.
+
+    The root is the rule, not a list of files: a list would miss the *next* door, and a door added
+    outside the sweep is the one class of miss this gate exists to stop. Component READMEs and
+    vendored skills are not doors -- they are reached by already knowing what you are doing -- so
+    they are not required here, and `vocab.RECORDS` names the surfaces that are history.
+    """
+    listed = proc.run(["git", "ls-files", "*.md"], cwd=vocab.ROOT)
+    doors = {
+        name
+        for name in listed.stdout.split()
+        if "/" not in name and not vocab.is_record(name)
+    }
+    assert doors, "no markdown in the repository root: the git call, not the tree, is wrong"
+    unread = sorted(doors - set(vocab._pages(vocab.ROOT)))
+    assert not unread, (
+        f"root page(s) the sweep never opens: {unread} -- add the glob in `vocab._PAGE_GLOBS`, "
+        "never a target to an exemption list"
+    )
+
+
 def test_a_planned_target_is_counted_and_never_red(tmp_path: Path, capsys) -> None:
     """A page may name a verb that does not exist if it admits that in the same breath.
 

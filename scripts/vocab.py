@@ -121,11 +121,27 @@ _ENFORCED_FILES = (
     "frontend/AGENTS.md",
 )
 #: Pages outside `docs/` and `briefs/` this gate reads; the lane briefs are walked separately.
-_PAGE_GLOBS = ("docs/**/*.md", "briefs/**/*.md", "README.md", "*/AGENTS.md", "*/*/AGENTS.md")
+#: `*.md` is the repository root, and it is a glob rather than five names because the root is where
+#: a door lives: the sweep read `README.md` alone and missed `CONTRIBUTING.md` (`make pr-stack`) and
+#: `STATE.md` (`make ops`), so a rename on either page would have taught a dead verb on the page a
+#: newcomer's first minute lands on. `test_every_page_in_the_repository_root_is_read_by_the_sweep`
+#: holds the rule, so the *next* door page cannot be added outside the sweep.
+_PAGE_GLOBS = (
+    "docs/**/*.md",
+    "briefs/**/*.md",
+    "*.md",
+    "*/AGENTS.md",
+    "*/*/AGENTS.md",
+)
 _PAGE_FILES = ("harness/README.md",)
 #: A record is history, not instruction: a changelog is what was true then, and an ADR records a
 #: design that may since have been rewritten. Its sentences are never rewritten to suit today.
-_RECORDS = ("docs/harness/STANDARD-CHANGELOG.md", "docs/adr")
+RECORDS = ("docs/harness/STANDARD-CHANGELOG.md", "docs/adr", "evidence", "harness-local")
+
+
+def is_record(page: str) -> bool:
+    """Is this page a record of what was true then, rather than instruction to follow now?"""
+    return any(page == record or page.startswith(record + "/") for record in RECORDS)
 
 
 @dataclass(frozen=True)
@@ -269,7 +285,7 @@ def nearest(target: str, real: frozenset[str], limit: int = 2) -> list[str]:
 
 def classify(page: str) -> str:
     """`enforced`, `record`, or `report-only`, by where the page lives."""
-    if any(page == record or page.startswith(record + "/") for record in _RECORDS):
+    if is_record(page):
         return "record"
     if page.endswith(".py"):
         # A docstring is read by the agent that opens the file, and it was the surface that lied

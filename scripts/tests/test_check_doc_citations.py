@@ -66,6 +66,24 @@ def test_the_sweep_reads_the_tree(check: Any) -> None:
     assert check.seen(ROOT) > 400
 
 
+def test_a_citation_on_a_root_page_is_read_and_a_phantom_there_is_a_finding(
+    check: Any, tmp_path: Path
+) -> None:
+    """The root is where a door lives, so a citation there is read: `README.md` and the two beside it.
+
+    The sweep read `docs/` and `scripts/` only, so a `Makefile::<target>` on a root page was a link
+    a reader copies and nobody compares -- the same blind spot the mention gate had, one syntax
+    over. Both halves are asserted on one tree: the root page is read at all, and a target it names
+    that the Makefile does not define is named as the finding rather than skipped.
+    """
+    write(tmp_path, "Makefile", ".PHONY: verify-fast\nverify-fast:\n\t@echo fast\n")
+    write(tmp_path, "README.md", "# The repo\n\n`Makefile::verify-turbo` is the fast gate.\n")
+    (finding,) = check.scan(tmp_path)
+    assert finding.doc == "README.md" and finding.line == 3, finding
+    assert finding.problem == "no such target", finding
+    assert check.seen(tmp_path) == 1, "the root page was not read at all"
+
+
 def test_a_citation_with_no_file_is_a_finding(check: Any, tmp_path: Path) -> None:
     doc(tmp_path, "the reads (`repositories/gone.py:12`)")
     (finding,) = check.scan(tmp_path)

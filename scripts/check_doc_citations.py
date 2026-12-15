@@ -148,17 +148,27 @@ def _python_index(root: Path) -> dict[str, list[Path]]:
 
 
 def _documents(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for folder, suffixes in ((root / "docs", DOC_SUFFIXES), (root / "scripts", SCRIPT_SUFFIXES)):
-        for path in sorted(folder.rglob("*")):
-            if path.suffix not in suffixes or not path.is_file():
-                continue
-            if IGNORED & set(path.parts) or TEST_DIR in path.relative_to(root).parts:
-                continue
-            if path.resolve() == Path(__file__).resolve():
-                continue  # this file states the citations it licenses: they are its input
-            found.append(path)
-    return found
+    """Every page a reader may follow a citation on: `docs/`, `scripts/`, and the root's own pages.
+
+    The root is here because it is where a door lives. The sweep read only `docs/` and `scripts/`,
+    so a `Makefile::<target>` citation on `README.md`, `CONTRIBUTING.md` or `STATE.md` was
+    unchecked -- the same blind spot the mention gate had, one syntax over: a phantom in the
+    citation grammar is a link a reader copies. Measured when the root was added: zero citations
+    there, so this widens coverage and not the red count.
+    """
+    folders = ((root / "docs", DOC_SUFFIXES), (root / "scripts", SCRIPT_SUFFIXES))
+    candidates = [
+        path for folder, suffixes in folders for path in folder.rglob("*") if path.suffix in suffixes
+    ]
+    candidates += list(root.glob("*.md"))
+    return [
+        path
+        for path in sorted(set(candidates))
+        if path.is_file()
+        and not IGNORED & set(path.parts)
+        and TEST_DIR not in path.relative_to(root).parts
+        and path.resolve() != Path(__file__).resolve()  # its own citations are its input
+    ]
 
 
 def _resolve(root: Path, index: dict[str, list[Path]], cited: str) -> tuple[Path | None, str]:
