@@ -374,6 +374,10 @@ def loop(
         elif step.key == "claims":
             facts = claims_facts(ran)
         measure = Measure(step.key, status, ran.seconds, detail, facts)
+        # Only a *green* first run is re-run with `--check`: there is nothing to compare when the
+        # page is already red or unmeasured, and the night is about to halt on `broken`. So of the
+        # fold's four-by-four pairs, exactly one is reachable here -- `(ok, check)` -- and the fold
+        # is `min` only for that pair. The guard is the reachability, not the fold (review §1).
         if step.key in {"report", "scorecard", "life"} and status == OK:
             measure = with_check(step, measure)
         measures.append(measure)
@@ -427,8 +431,10 @@ def with_check(step: Step, measure: Measure) -> Measure:
     ran = run([*step.argv, "ARGS=--check"], timeout=step.timeout)
     status, detail = status_of(step, ran)
     total = measure.seconds + ran.seconds
-    # Whichever run of the pair is worse is the step's word: a green check never upgrades a first
-    # run that said otherwise, and a `broken` from either run must stop the night.
+    # The fold is total over the four states (`SEVERITY`), and only the `(ok, check)` pair is
+    # reachable: `loop()` calls this only when the first run is `ok`. So `min` is not defending
+    # against a green check upgrading a red first run -- the caller never forms that pair -- it is
+    # reading the `--check` re-run's own word, and a `broken` from that run must stop the night.
     status = min((measure.status, status), key=SEVERITY.index)
     if status == OK:
         return Measure(step.key, OK, total, measure.detail + " · --check agrees", measure.facts)

@@ -63,14 +63,22 @@ CRASH = re.compile(
     r"^(?:Traceback \(most recent call last\):|[A-Za-z_][A-Za-z_.]*(?:Error|Exception): )", re.M
 )
 
-#: `make`'s own words when it could not exec the program at all. A recipe that is one simple
+#: The shell's own words when it could not start the program at all. A recipe that is one simple
 #: command (`selftest`'s `uv run python -m harness.core.selftest`) skips `/bin/sh` -- make execs it
 #: itself -- so a missing tool is make's `No such file or directory` with make's 2: no 126/127, no
 #: traceback, nothing a `CRASH` or `MISSING_TOOL` rule can see. `PATH=/nonexistent make selftest`
 #: is exactly this shape (LAW-QUEUE 41's scene, 76's sharpest probe), and reading it as
 #: `NOT MEASURED` let the night continue on a ruler that could not find its own tool.
+#:
+#: The three start failures, and nothing else: `No such file or directory` (make's own exec),
+#: `Command not found` (GNU make's alternate wording), and `exec: <missing>` (a shell that tried to
+#: `exec` a program itself). The tool is `.+?`, not `[^:]+`, because a path may carry a colon
+#: (`make: /a/b:c: No such file or directory`). A *message* is not evidence on its own: `crash()`
+#: reads this only when the process failed, so a step that echoes the words and exits 0 stays `ok`.
 MISSING_PROGRAM = re.compile(
-    r"^make(?:\[\d+\])?: (?P<tool>[^:]+): No such file or directory$", re.M
+    r"^(?:make(?:\[\d+\])?: (?P<tool>.+?): (?:No such file or directory|Command not found)"
+    r"|(?:make(?:\[\d+\])?: )?exec: no such file(?: or directory)?)$",
+    re.M,
 )
 
 #: The exit codes a shell uses for "I could not find or run the tool". A step that exits with one
@@ -166,9 +174,16 @@ def verdict_lines(step: Step, text: str) -> list[tuple[int | None, str, str]]:
 def is_legend(words: str) -> bool:
     """A recipe's own legend, not a verdict: `0 = green; 1 = red; 2 = could not be measured`, or
     `0 nothing to reap · 1 candidates listed`. It enumerates the codes from 0 upward, which is why
-    it *starts* at `0`; a verdict sentence never does (`green, 0 red(s)`, `2 red(s)`, `3 fact(s)
-    NOT MEASURED`, `register sound`). `words_state` keeps the second half of the old rule -- a
-    legend names no state -- and this keeps its code from competing with the page's own word.
+    it *starts* at `0` -- and every legend this repo's recipes echo is written that way.
+
+    **It is a heuristic on this tree's producers, not a definition.** A verdict sentence *can*
+    start with `0`: `quick: exit 0 — 0 red(s), 1.0 s of 60 s` is one, and `is_legend` calls it a
+    legend. (The old sentence here claimed it never does; `test_a_verdict_that_starts_with_zero…`
+    falsifies it.) Nothing is lost by that today because a legend's words name no state either, so
+    `words_state` is `None` for both and the line's own code -- the child's, printed by the recipe
+    -- decides. A predicate that separates them (`startswith("0 =")`, an `N = word` pair count)
+    fails one of the two proofs the two-stage rule exists for: a data legend (`0 nothing to reap`)
+    has no `=`, and `2 red(s)` must survive as a verdict (verdict-holes review §6).
     """
     return words.startswith("0")
 
@@ -241,16 +256,29 @@ def crash(ran: Ran, code: int | None = None) -> str:
     recipe's line and 2 on `make`'s, so the shell's two codes are read from the child's line. Make's
     own exec failure (`make: uv: No such file or directory`) carries no code but its 2, and is read
     before that fallback because it is the sharper witness: *which* tool is missing.
+
+    Both are gated on the process having failed. A message alone is not a fact about this step: a
+    recipe that *echoes* the words, or a nested `make` whose failure the recipe tolerated with
+    `|| true`, leaves the outer process at 0 and the page green -- and reading its stderr as a
+    crash halted the night on a working ruler (`evidence/reviews/verdict-holes.md`, hole 1). A
+    missing tool always fails the shell that could not start it, so `ran.code != 0` costs nothing
+    in the direction this rule exists for.
     """
     found = CRASH.search(ran.err)
     if found:
         named = [row.strip() for row in ran.err.splitlines() if CRASH.match(row.strip())]
         return named[-1] if named else found.group(0)
+    if ran.code in (0, None):
+        return ""
     exec_failed = MISSING_PROGRAM.search(ran.err)
     if exec_failed:
         return exec_failed.group(0).strip()
-    if (code if code is not None else ran.code) in MISSING_TOOL:
-        return next((row.strip() for row in ran.err.splitlines() if "not found" in row), "")
+    own = code if code is not None else ran.code
+    if own in MISSING_TOOL:
+        said = next((row.strip() for row in ran.err.splitlines() if "not found" in row), "")
+        # 126/127 with no `not found` line is still the shell saying it could not run the tool: the
+        # code is the shell's own vocabulary, so the code alone is the evidence (review hole 2).
+        return said or f"exit {own} — the shell could not run the tool"
     return ""
 
 

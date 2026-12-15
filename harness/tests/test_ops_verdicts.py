@@ -397,3 +397,162 @@ def test_a_page_that_says_ok_beside_a_failed_process_keeps_the_pair_honest() -> 
 
     assert status == ops.OK, detail
     assert detail == "claims: exit 0 — register sound · but the process exited 2", detail
+
+
+# --- 5. the holes the second blind review found, one test each ---------------------------------
+#
+# `lane/rev-vh` (`evidence/reviews/verdict-holes.md`, `91fb11ebf`) accepted the four above and then
+# found a false positive in this file's new code and two shapes it reads wrong. Each test below is
+# the review's own matrix row, reduced to one assertion.
+
+
+def test_a_tolerated_nested_make_failure_does_not_turn_a_green_page_broken(tmp_path: Path) -> None:
+    """A working step can halt the night: `MISSING_PROGRAM` matched a *message*, not a failure.
+
+    A real `make` whose recipe runs an inner `make` with a missing tool under `|| true`, exits 0,
+    and prints `selftest: exit 0 — all green` must stay `ok`. `make[N]: <tool>: No such file or
+    directory` is exactly what a nested make prints, and the reader called it this step's crash.
+    """
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("no make on PATH")
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / "Makefile").write_text(f"inner:\n\t{MISSING_TOOL_RECIPE} run x\n")
+    (tmp_path / "Makefile").write_text(
+        f"selftest:\n\tcd {inner} && {make} inner || true; echo 'selftest: exit 0 — all green'\n"
+    )
+
+    ran = ops.run([make, "selftest"], cwd=tmp_path, timeout=60)
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert ran.code == 0, ran.code
+    assert f"make[1]: {MISSING_TOOL_RECIPE}" in ran.err, ran.err
+    assert status == ops.OK, detail
+
+
+def test_a_recipe_that_echoes_the_missing_tool_words_stays_ok(tmp_path: Path) -> None:
+    """The same false positive with no nested make at all: the *words* on stderr, exit 0.
+
+    A message is not evidence. The tool exists, the recipe echoes make's sentence, the page says
+    green -- and the reader halted the night on it. Requiring the process to have failed closes
+    both this and the nested-make shape; a real missing tool always fails the shell that ran it.
+    """
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("no make on PATH")
+    (tmp_path / "Makefile").write_text(
+        "selftest:\n\t@echo 'make: uv: No such file or directory' >&2;"
+        " echo 'selftest: exit 0 — all green'\n"
+    )
+
+    ran = ops.run([make, "selftest"], cwd=tmp_path, timeout=60)
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert ran.code == 0, ran.code
+    assert ran.err.strip() == "make: uv: No such file or directory", ran.err
+    assert status == ops.OK, detail
+
+
+def test_a_tolerated_missing_tool_inside_a_green_step_keeps_the_night_going(
+    monkeypatch: pytest.MonkeyPatch, page_dir: object
+) -> None:
+    """End to end: a green `quick` whose stderr carries the tolerated line must not halt.
+
+    The review reproduced this through `loop()`: row `broken`, `exit 1`, and only `reap` and
+    `quick` ran. `quick` is the second step, so a false `broken` there costs the whole night.
+    """
+    fake = full(
+        (
+            "show HEAD:Makefile",
+            ops.Ran(code=0, seconds=0.01, out=(ops.ROOT / "Makefile").read_text()),
+        ),
+        (
+            "make quick",
+            ops.Ran(
+                code=0,
+                seconds=1.0,
+                out="quick: exit 0 — green, 0 red(s), 1.0 s of 60 s\n",
+                err="make[1]: uv: No such file or directory\n",
+            ),
+        ),
+    )
+    monkeypatch.setattr(ops, "run", fake)
+
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+
+    row = next(m for m in outcome.measures if m.key == "quick")
+    assert row.status == ops.OK, row.detail
+    assert outcome.code != ops.EXIT_HARD, f"a green page halted the night; steps: {fake.keys()}"
+    assert fake.ran("make scorecard"), f"the steps below quick never ran: {fake.keys()}"
+
+
+@pytest.mark.parametrize("code", [126, 127], ids=["126", "127"])
+def test_a_shell_start_code_with_no_not_found_line_is_still_broken(code: int) -> None:
+    """126/127 is the shell saying "I could not run it", whatever it printed.
+
+    The reader took the code as broken only when a `not found` line was there to quote, so a 127
+    whose stderr said anything else fell through to `red` -- a finding measured by nothing.
+    """
+    ran = ops.Ran(code=code, seconds=0.1, out="", err="something went wrong executing\n")
+
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert status == ops.BROKEN, detail
+    assert "no verdict line" in detail, detail
+
+
+WIDENED_START_FAILURES = {
+    "exec could not start it": "exec: no such file",
+    "make says Command not found": "make: uv: Command not found",
+    "the tool path has a colon": "make: /a/b:c: No such file or directory",
+}
+
+
+@pytest.mark.parametrize("err", WIDENED_START_FAILURES.values(), ids=WIDENED_START_FAILURES.keys())
+def test_the_shells_own_start_failures_are_broken_not_not_measured(err: str) -> None:
+    """`MISSING_PROGRAM` knew one wording (`make: <tool>: No such file or directory`, `[^:]+`).
+
+    These three are the same fact worded differently: a shell that could not start the program
+    under make's 2. All three read `NOT MEASURED` and let the night continue. The rule stays the
+    shell's start-failure vocabulary -- it is not "any stderr means broken".
+    """
+    ran = ops.Ran(code=2, seconds=0.1, out="", err=err + "\n")
+
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert status == ops.BROKEN, detail
+    assert err in detail, detail
+
+
+def test_a_real_missing_tool_under_a_colon_path_is_broken(tmp_path: Path) -> None:
+    """The colon case with a real `make`: `[^:]+` was the only reason it read wrong."""
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("no make on PATH")
+    (tmp_path / "Makefile").write_text("selftest:\n\t@/nonexistent/a:b probe.py\n")
+
+    ran = ops.run([make, "selftest"], cwd=tmp_path, timeout=60)
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert ran.code == 2, ran.code
+    assert "no such file or directory" in ran.err.lower(), ran.err
+    assert status == ops.BROKEN, detail
+
+
+def test_a_verdict_that_starts_with_zero_is_read_by_its_code_not_its_words() -> None:
+    """`is_legend`'s docstring claimed "a verdict sentence never starts with `0`". It does.
+
+    `quick`'s green page is `quick: exit 0 — 0 red(s), 1.0 s of 60 s`, which starts at `0` and is a
+    verdict. The rule is a heuristic on this tree's recipes (whose legends all enumerate from 0),
+    so the honest test is that the *outcome* survives it: the words name no state, the line's own
+    code does, and a green page beside a failed process still reads `ok`.
+    """
+    assert ops_types.is_legend("0 red(s), 1.0 s of 60 s"), "the class docstring's claim is false"
+    assert ops_types.is_legend("0 = green; 1 = red; 2 = could not be measured")
+
+    ran = ops.Ran(code=2, seconds=1.0, out="quick: exit 0 — 0 red(s), 1.0 s of 60 s\n", err="")
+    status, detail = ops.status_of(step("quick"), ran)
+
+    assert status == ops.OK, detail
+    assert detail == "quick: exit 0 — 0 red(s), 1.0 s of 60 s · but the process exited 2", detail

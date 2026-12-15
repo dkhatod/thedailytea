@@ -244,7 +244,8 @@ the tree is dirty, fix the order. Anything that classifies by exit code alone wi
 
 **Enforced by** `scripts/ops_types.py` (`step_line`, `words_state`, `status_of`) with its own verdict tests, and the rule holds for
 **every** step, not only for `quick` — the first fix knew one line shape (`quick: exit N — …`) and left the other eight on `tail(4)[:300]` plus
-the code. Measured on the real lines each producer prints, read with `code=2`: **12 of 14 read `NOT MEASURED`**, including
+the code. Measured on the real lines each producer prints, read with `code=2`: **14 of 15 read `NOT MEASURED`** (only `quick: exit 1` was
+understood), including
 `claims: exit 0 — register sound` and every `scorecard`/`report --check` drift (their pages print no verdict line of their own, so the recipe's
 `NAME: exit N — <legend>` is the only carrier of the child's code). A step's line is keyed by the step's own name, and a step that prints
 **no** line at all crashed: `broken`, which halts (§41). Measured end to end with a module-level raise in `scripts/reds.py` and a real
