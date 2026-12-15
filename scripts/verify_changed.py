@@ -120,13 +120,17 @@ def main(
     missed = found.universe - len(found.tests)
     print(
         f"verify-changed: selected {len(found.tests)} of {found.universe} test file(s);"
-        f" {missed} not selected, none of them reached by an import from the change"
+        f" {missed} not selected, none of them reached from the change by {found.rule}"
     )
     code, tests_seconds = _run(["tests", found.files_arg()], run)
+    # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
+    # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
         f"verify-changed: {'green' if code == 0 else f'red ({code})'}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"
         f" = {time.monotonic() - started:.1f} s"
+        f" · selected by {found.rule or 'imports'}"
+        f" · {found.cap_cost()}"
         f" · selection {found.command()}"
     )
     return code

@@ -412,6 +412,23 @@ class ModuleGraph:
             parent = parent.parent
         return found
 
+    def _roots_for(self, rel_file: str) -> tuple[str, ...]:
+        """The declared sys.path roots, plus the importing file's own directory.
+
+        The second half is python's rule, not this library's opinion about a tree: a script is
+        started with its own directory as ``sys.path[0]``, and pytest's default import mode
+        prepends a test file's directory for the same reason. So a test's
+        ``sys.path.insert(0, str(HERE)); from helper import x`` names a **sibling module**, and no
+        declared ``path_root`` has to contain it -- which is why
+        ``harness/tests/impact_fixture.py`` read "nothing imports this; a change here cannot reach
+        a consumer" while two test modules imported it and a change there reddened eight tests.
+
+        Only a bare name can resolve this way (a dotted one keeps its own base), so the declared
+        roots stay the answer for every product import.
+        """
+        here = Path(rel_file).parent.as_posix()
+        return self.layout.path_roots + (("",) if here in ("", ".") else (f"{here}/",))
+
     def _resolve(self, rel_file: str, typing_only: bool) -> set[str]:
         """Repo files the named imports resolve to: one file's edges, by file."""
         cache = self._typing_edges if typing_only else self._edges
@@ -426,7 +443,7 @@ class ModuleGraph:
             cached = {
                 candidate
                 for name in names
-                for candidate in module_file_candidates(name, self.layout.path_roots)
+                for candidate in module_file_candidates(name, self._roots_for(rel_file))
                 if candidate in known
             }
             if not typing_only:
@@ -504,6 +521,26 @@ class ModuleGraph:
     def fan_in(self, rel_file: str) -> list[str]:
         """What imports this file, one hop (the question before a deletion)."""
         return self.importers_of(rel_file)
+
+    def importers_naming(self, rel_file: str) -> list[str]:
+        """Files whose import statements name ``rel_file``, whether or not it still exists.
+
+        A deletion is the one case the edge walk cannot answer: ``_resolve`` keeps only candidates
+        that are in the tree, so a file that is *gone* has no importer and a removal read as "the
+        whole suite, I cannot attribute". The edge a removal breaks is still in the text
+        (``from app.comp.deep.b import c_1`` names ``b``), so this reads the statements and matches
+        them against the path the file would have had -- which is exactly the set of files that are
+        now broken, and the tests that reach them are the selection.
+        """
+        found: list[str] = []
+        for candidate in self._candidates(rel_file):
+            if candidate == rel_file:
+                continue
+            roots = self._roots_for(candidate)
+            names = self.imports_of_file(candidate) | self.typing_only_imports_of_file(candidate)
+            if any(rel_file in module_file_candidates(name, roots) for name in names):
+                found.append(candidate)
+        return sorted(found)
 
     def fan_out(self, rel_file: str) -> list[str]:
         """What this file imports, one hop (empty for an unknown file)."""
