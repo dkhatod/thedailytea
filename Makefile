@@ -667,6 +667,31 @@ sabotage:
 tip-audit:
 	uv run python scripts/tip_audit.py $(ARGS)
 
+# --- Walls refresh: clear a stale certificate with the one command the refusal names -----------
+# A `STALE` red meant remembering four recipes -- `make sabotage`, `make knob-proofs`,
+# `make scenarios`, `make verify-fast` -- and then `--record`, and the refusal printed one of the
+# four. Under pressure the `--record` arrives alone, which is worse than no check at all: it
+# certifies a wall nobody re-read at this tree. This target is that remedy as one verb, and it is
+# the whole-file digest's price: 44 % of commits move a wall's inputs, and re-reading the wall is
+# the honest way to pay, so the digest can stay coarse instead of a hand-written selector nobody
+# maintains (see `scripts/tip_audit.py`'s module docstring).
+# It computes each wall's digest, says which are stale, states what each cost the last time it was
+# read plus the total, runs *only those* walls' own commands, and records afterwards -- never
+# inside the loop, so a partial refresh cannot sign for a wall it did not re-read. A wall whose
+# command exits non-zero keeps its old certificate and is named on stderr with its own last line;
+# the walls that did run are recorded, so a second attempt pays only for the failures. Its cost is
+# therefore zero when nothing is stale and the stale walls' own price otherwise, said before it
+# spends it -- the measured seconds come from `scripts/tip_stamps.json`, written by the refresh
+# itself, and a wall nobody has measured prints the 900 s cap. A dirty tree is a refusal before
+# anything runs: a stamp names a commit, so commit the change that moved the input, refresh, then
+# commit the stamp.
+#   make walls-refresh                            # re-read the stale walls, record those that ran
+# Exit 0 every stale wall was read and recorded · 2 a wall's command failed or the tree is dirty
+# (nothing was signed for a wall that did not run).
+.PHONY: walls-refresh
+walls-refresh:
+	uv run python scripts/tip_audit.py --refresh
+
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded
 # for that line, restore the exact bytes. MODULE is the file to probe; ARGS passes --max/--timeout.

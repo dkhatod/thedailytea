@@ -492,9 +492,7 @@ def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
     root = _repo(tmp_path, monkeypatch)
     assert tip_audit.record(root) == 0
     _commit(root, "the certificate, as a lane commits it")
-    monkeypatch.setattr(
-        tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=1.5)}
-    )
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=1.5)})
     started = time.monotonic()
     assert tip_audit.refresh(root) == 0
     spent = time.monotonic() - started
@@ -521,13 +519,12 @@ def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> N
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
 
-    monkeypatch.setattr(
-        tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=0.2)}
-    )
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=0.2)})
     assert tip_audit.refresh(root) == 0
     out = capsys.readouterr().out
     assert "42.5" in out, f"the banner must say what the last read cost: {out}"
     assert "total" in out, f"the banner must say what the whole refresh costs: {out}"
     after = json.loads(stamps_path.read_text(encoding="utf-8"))["wall"]["sabotage"]
-    assert after["seconds"] != 42.5, f"the run replaces the estimate with its own measurement: {after}"
-
+    assert after["seconds"] != 42.5, (
+        f"the run replaces the estimate with its own measurement: {after}"
+    )
