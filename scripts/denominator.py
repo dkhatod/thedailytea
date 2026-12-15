@@ -470,10 +470,11 @@ def _formats_a_percentage(node: ast.FormattedValue, parent: ast.AST | None) -> b
     """
     spec = node.format_spec
     if isinstance(spec, ast.JoinedStr):
-        text = "".join(
-            part.value for part in spec.values if isinstance(part, ast.Constant) and part.value
-        )
-        if isinstance(text, str) and text.rstrip().endswith("%") and text.count("%") == 1:
+        text = ""
+        for part in spec.values:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                text += part.value
+        if text.rstrip().endswith("%") and text.count("%") == 1:
             return True
     if isinstance(parent, ast.JoinedStr):
         values = parent.values
