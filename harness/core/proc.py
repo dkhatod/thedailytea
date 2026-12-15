@@ -78,10 +78,14 @@ def run(
             **streams,
         )
     except subprocess.TimeoutExpired:
-        return Ran(TIMEOUT, empty, empty, tuple(command))
+        return Ran(TIMEOUT, empty, empty, tuple(command), text=text)
     except FileNotFoundError:
-        return Ran(MISSING, empty, f"no such tool: {command[0]}\n", tuple(command))
+        # Both streams in the caller's mode: this path used to hand a `text=False` run `b""` on
+        # stdout and a `str` on stderr -- one value in two modes, on the branch a reader never
+        # exercises (it needs a host without the tool).
+        absent = f"no such tool: {command[0]}\n"
+        return Ran(MISSING, empty, absent if text else absent.encode(), tuple(command), text=text)
     finally:
         if handle is not None:
             handle.close()
-    return Ran(done.returncode, done.stdout or empty, done.stderr or empty, tuple(command))
+    return Ran(done.returncode, done.stdout or empty, done.stderr or empty, tuple(command), text=text)

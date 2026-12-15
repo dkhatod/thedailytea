@@ -20,21 +20,18 @@ TIMEOUT = 124
 MISSING = 127
 
 
-#: Our own sentinel for a child we killed at its budget. Never a child's own code.
-TIMEOUT = 124
-#: Our own sentinel for a tool this host does not have. The shell's convention (127) is exactly what
-#: a missing command means, and there is no shell here, so no child can report it on our behalf.
-MISSING = 127
-
-
 @dataclass(frozen=True)
 class Ran:
-    """What one child did: its exit code, its two streams, and the argv that produced them."""
+    """What one child did: its exit code, its two streams, the mode they are in, and the argv."""
 
     code: int
     stdout: str | bytes
     stderr: str | bytes
     argv: tuple[str, ...] = ()
+    #: The mode the child was run in (`proc.run`'s `text`). Recorded by the caller that chose it,
+    #: because a value object cannot tell a `b""` from a `""` -- and guessing from the value is
+    #: what made every text caller write `str(ran.stdout)`.
+    text: bool = True
 
     @property
     def ok(self) -> bool:
@@ -55,6 +52,22 @@ class Ran:
         has the tool, and a crash on the machine that does not.
         """
         return self.code == MISSING
+
+    @property
+    def text_out(self) -> str | None:
+        """`stdout` when this was a text run, and `None` when it was not -- never `str(bytes)`.
+
+        `str(ran.stdout)` on a bytes run is the string `b'\\xff'`: it prints like an answer and is
+        not one, which is the workaround `claim_kit.py`, `evidence.py` and `land_gate.py` paid
+        while `stdout: str | bytes` was a union no argument could narrow. The mode is stored
+        instead, so a text helper writes `ran.text_out or ""` -- one narrowed read, `None` on the
+        path where the old cast silently lied. The `isinstance` is deliberate: a hand-built
+        `Ran(..., text=True)` around bytes still gets `None` rather than a repr pretending to be
+        text.
+        """
+        if not self.text or not isinstance(self.stdout, str):
+            return None
+        return self.stdout
 
     @property
     def output(self) -> str:
