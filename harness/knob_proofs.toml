@@ -14,7 +14,8 @@
 #
 # Every field is required; a missing field is a config error, not a default. `proves` is the
 # sentence a reader gets instead of the number, and `proof` names the function in
-# `scripts/knob_proofs.py` that must move it. Exactly one of `proof` / `unproved` is required:
+# `scripts/knob_inputs.py` that must move it (the page that runs them is `scripts/knob_proofs.py`).
+# Exactly one of `proof` / `unproved` is required:
 # `unproved` is the honest row for an instrument nobody has built a knob for yet, and the reason
 # is printed with it, because "no proof" with no reason is the failure this file exists to end.
 #
@@ -23,7 +24,7 @@
 #   command  how a lane runs it, as a person types it
 #   number   which number on that page this proves (one phrase, the unit a lane acts on)
 #   proves   one line: what the proof establishes that reading the code cannot
-#   proof    the function in `scripts/knob_proofs.py`; its line says the before/after numbers
+#   proof    the function in `scripts/knob_inputs.py`; its line says the before/after numbers
 #   unproved why this number has no knob yet — the reader's question is "what would it take?"
 
 [[instrument]]
