@@ -47,12 +47,30 @@ VERDICTS = (
     ("red", RED),
 )
 
+#: Which state wins when one page carries more than one verdict line for the same step, worst
+#: first: a red beats a decline beats ok. Two contradictory lines are a page that cannot be
+#: believed, and `ok` is the one answer that cannot be argued -- so the reader takes the worse and
+#: says so (`status_of` appends `2 verdict lines, worst taken`). No producer in `plan()` prints two
+#: today; this is the rule that keeps a future one from reading `ok` because its green line came
+#: first (LAW-QUEUE 57).
+SEVERITY = (BROKEN, RED, UNMEASURED, OK)
+
 #: A child that died before it could print a verdict: a Python traceback, or a shell that could not
 #: find the tool at all (`/bin/sh: uv: command not found`, exit 127). LAW-QUEUE 41: a refusal may
 #: not hide a crash, so `broken` is its own word, it halts, and it is never `red` (nothing was
 #: measured) and never `NOT MEASURED` (a refusal is a decision, a traceback is an accident).
 CRASH = re.compile(
     r"^(?:Traceback \(most recent call last\):|[A-Za-z_][A-Za-z_.]*(?:Error|Exception): )", re.M
+)
+
+#: `make`'s own words when it could not exec the program at all. A recipe that is one simple
+#: command (`selftest`'s `uv run python -m harness.core.selftest`) skips `/bin/sh` -- make execs it
+#: itself -- so a missing tool is make's `No such file or directory` with make's 2: no 126/127, no
+#: traceback, nothing a `CRASH` or `MISSING_TOOL` rule can see. `PATH=/nonexistent make selftest`
+#: is exactly this shape (LAW-QUEUE 41's scene, 76's sharpest probe), and reading it as
+#: `NOT MEASURED` let the night continue on a ruler that could not find its own tool.
+MISSING_PROGRAM = re.compile(
+    r"^make(?:\[\d+\])?: (?P<tool>[^:]+): No such file or directory$", re.M
 )
 
 #: The exit codes a shell uses for "I could not find or run the tool". A step that exits with one
@@ -120,29 +138,85 @@ class Measure:
         return f"| `{self.key}` | {self.status} | {self.seconds:.1f} s | {self.detail} |"
 
 
-def step_line(step: Step, text: str) -> tuple[int | None, str, str] | None:
-    """The first line `text` carries *for this step*, as `(its own code, the words, the line)`.
+def verdict_lines(step: Step, text: str) -> list[tuple[int | None, str, str]]:
+    """Every verdict line `text` carries *for this step*, in the order it was printed.
 
-    `text` is `Ran.text`, stdout before stderr, so the step's own page is read before the legend
-    `make` prints after it: for `reds` the child says *why* it refused and the recipe repeats the
-    legend, and the reason is the line worth keeping. `code` is `None` only for a step whose
-    refusal names its state and no code (`life: NOT MEASURED …`).
+    Two families, and an exit line wins the page: a step's page is its own, and only a page with
+    no `NAME: exit N` line falls back to a refusal that names its state (`life: NOT MEASURED …`).
+    `code` is `None` only in that second family.
 
     Keyed by the step's own name, not by the line's shape alone: `quick`'s page and `make`'s
     failure banner are both `NAME: exit N — …`, and reading another step's line as this one's
     verdict would let one broken instrument silence another (LAW-QUEUE 57).
     """
+    exits: list[tuple[int | None, str, str]] = []
+    refusals: list[tuple[int | None, str, str]] = []
     for raw in text.splitlines():
         line = raw.strip()
         found = EXIT_LINE.match(line)
-        if found and found.group("name") == step.key:
-            return int(found.group("code")), (found.group("words") or "").strip(), line
-    for raw in text.splitlines():
-        line = raw.strip()
-        found = REFUSAL_LINE.match(line)
-        if found and found.group("name") == step.key:
-            return None, found.group("words").strip(), line
-    return None
+        if found is not None and found.group("name") == step.key:
+            exits.append((int(found.group("code")), (found.group("words") or "").strip(), line))
+            continue
+        refused = REFUSAL_LINE.match(line)
+        if refused is not None and refused.group("name") == step.key:
+            refusals.append((None, refused.group("words").strip(), line))
+    return exits or refusals
+
+
+def is_legend(words: str) -> bool:
+    """A recipe's own legend, not a verdict: `0 = green; 1 = red; 2 = could not be measured`, or
+    `0 nothing to reap · 1 candidates listed`. It enumerates the codes from 0 upward, which is why
+    it *starts* at `0`; a verdict sentence never does (`green, 0 red(s)`, `2 red(s)`, `3 fact(s)
+    NOT MEASURED`, `register sound`). `words_state` keeps the second half of the old rule -- a
+    legend names no state -- and this keeps its code from competing with the page's own word.
+    """
+    return words.startswith("0")
+
+
+def step_line(step: Step, text: str) -> tuple[int | None, str, str, int] | None:
+    """The line that decides this step, as `(its own code, the words, the line, verdict lines)`.
+
+    `text` is `Ran.text`, stdout before stderr, so the step's own page is read before the legend
+    `make` prints after it: for `reds` the child says *why* it refused and the recipe repeats the
+    legend, and the reason is the line worth keeping.
+
+    Two rules, in this order:
+
+    1. **a verdict outranks a legend** (`is_legend`): every recipe echoes `NAME: exit $$rc — <the
+       legend>`, and a legend names no state, so it never competes with a page that names one;
+    2. **of several verdicts, the worst decides** (`SEVERITY`), and the reason kept is the first
+       line carrying that state. A page saying `selftest: exit 0 — all green` and then
+       `selftest: exit 1 — 2 red(s)` contradicts itself; first-match read the `ok`, the one answer
+       that cannot be argued.
+
+    A page whose every line is a legend is read by the code on its first line, which is the child's
+    own -- printed before `make`'s 2 erased it. `verdict lines` is the count only when the verdicts
+    disagree: two echoes of one code are not an ambiguity, and `status_of` prints nothing for them.
+    """
+    found = verdict_lines(step, text)
+    if not found:
+        return None
+    verdicts = [
+        (index, line_state(step, code, words))
+        for index, (code, words, _line) in enumerate(found)
+        if not is_legend(words)
+    ]
+    states = [state for _index, state in verdicts if state is not None]
+    if not states:
+        code, words, line = found[0]
+        return code, words, line, 1
+    worst = min(states, key=SEVERITY.index)
+    index = next(index for index, state in verdicts if state == worst)
+    code, words, line = found[index]
+    return code, words, line, len(verdicts) if len(set(states)) > 1 else 1
+
+
+def line_state(step: Step, code: int | None, words: str) -> str | None:
+    """The state one verdict line names: its words first, its own code when they are a legend."""
+    state = words_state(words)
+    if state is None and code is not None:
+        state = OK if code == 0 else (UNMEASURED if code in step.unmeasured_codes else RED)
+    return state
 
 
 def words_state(words: str) -> str | None:
@@ -164,12 +238,17 @@ def crash(ran: Ran, code: int | None = None) -> str:
     loop records `NOT MEASURED` and keeps the night going on a ruler nobody can read.
 
     `code` is the child's own code when a recipe printed it: `uv: command not found` is 127 on the
-    recipe's line and 2 on `make`'s, so the shell's two codes are read from the child's line.
+    recipe's line and 2 on `make`'s, so the shell's two codes are read from the child's line. Make's
+    own exec failure (`make: uv: No such file or directory`) carries no code but its 2, and is read
+    before that fallback because it is the sharper witness: *which* tool is missing.
     """
     found = CRASH.search(ran.err)
     if found:
         named = [row.strip() for row in ran.err.splitlines() if CRASH.match(row.strip())]
         return named[-1] if named else found.group(0)
+    exec_failed = MISSING_PROGRAM.search(ran.err)
+    if exec_failed:
+        return exec_failed.group(0).strip()
     if (code if code is not None else ran.code) in MISSING_TOOL:
         return next((row.strip() for row in ran.err.splitlines() if "not found" in row), "")
     return ""
@@ -185,8 +264,8 @@ def page_verdict(step: Step, text: str) -> tuple[str, str] | None:
     found = step_line(step, text)
     if not found:
         return None
-    _code, words, line = found
-    state = words_state(words)
+    code, words, line, _lines = found
+    state = line_state(step, code, words)
     return (state, line) if state else None
 
 
@@ -197,10 +276,15 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
     information for any step -- `make quick` exits 2 on a page printing `2 red(s)`. So the chain is:
 
     1. the step's own line: the state its words name, else the code *that line* carries (the
-       child's own code, printed before `make` erased it), against the step's legend;
+       child's own code, printed before `make` erased it), against the step's legend -- and when
+       one page carries several such lines, the worst of them decides (`step_line`);
     2. a crash, which prints no line at all: `broken`, because an instrument that measured nothing
        is not a refusal and may not be recorded and continued (LAW-QUEUE 41);
     3. the exit code of a page that printed no line, with `make`'s 2 read against the step's legend.
+
+    A timeout is `NOT MEASURED`, never red: the child was killed by *this loop's own cap* (`run()`
+    sets it and SIGKILLs the group), which says nothing about the tree -- a loaded machine would
+    otherwise halt the night on the same tree that passes when the box is quiet. §58's rule.
 
     A page that holds reds **ranks them in its own code** -- `quick` prints 1 whenever a stage is
     red (`scripts/quick.py`), `selftest` 1 whenever a row is not green (`selftest_page.exit_code`),
@@ -210,26 +294,27 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
 
     The decided detail is the page's own line, verbatim -- the tail of the output is kept for that
     line and never decides anything (a 300-character cut of a 346-character tail silently dropped
-    `selftest: exit 1 — 2 red(s)` and read the ruler as NOT MEASURED).
+    `selftest: exit 1 — 2 red(s)` and read the ruler as NOT MEASURED). Two exceptions, both the
+    page saying what it cannot say about itself: `· 2 verdict lines, worst taken` when the page
+    contradicts itself, and `· but the process exited N` when the page says `ok` and the child did
+    not -- LAW-QUEUE 57's pair, read as a pair (its third clause was prose until now).
     """
     if ran.missing:
         return UNMEASURED, ran.missing
     if ran.timed_out:
-        return RED, f"timeout {step.timeout} s"
+        # `code` is None here: the loop's cap killed the child, so nothing about the tree is known.
+        return UNMEASURED, f"timeout {step.timeout} s — the cap killed it, nothing was measured"
     found = step_line(step, ran.text)
     if found:
-        code, words, line = found
-        state = words_state(words)
-        if state is None and code is not None:
-            # The words are a legend; the code on the same line is the verdict.
-            state = OK if code == 0 else (UNMEASURED if code in step.unmeasured_codes else RED)
+        code, words, line, lines = found
+        state = line_state(step, code, words)
         if state is not None:
             # A child can crash *after* its recipe printed the legend, so the legend's code is 1
             # and would read as a finding. The traceback outranks it: nothing was measured.
             died = crash(ran, code)
             if died and state != BROKEN:
                 return BROKEN, f"no verdict line — {died}"
-            return state, line
+            return state, verdict_detail(ran, line, lines, state)
     died = crash(ran)
     if died:
         return BROKEN, f"no verdict line — {died}"
@@ -239,3 +324,18 @@ def status_of(step: Step, ran: Ran) -> tuple[str, str]:
         return UNMEASURED, f"exit {ran.code} — {ran.tail(2)}"
     return RED, f"exit {ran.code} — {ran.tail(2)}"
 
+
+def verdict_detail(ran: Ran, line: str, lines: int, state: str) -> str:
+    """The page's own line, plus the one disagreement the page cannot print about itself.
+
+    LAW-QUEUE 57 reads `(page line, exit code)` as a pair. The state stays the page's -- the harness
+    cannot know which of the two is lying -- but a reader must see that they disagree: a page that
+    contradicts itself says how many lines it took the worst of, and a page that says `ok` beside a
+    failed process says so. Without the second clause `green` + 2 was a rule of prose.
+    """
+    detail = line
+    if lines > 1:
+        detail += f" · {lines} verdict lines, worst taken"
+    if state == OK and ran.code not in (0, None):
+        detail += f" · but the process exited {ran.code}"
+    return detail

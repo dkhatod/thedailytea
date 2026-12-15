@@ -97,6 +97,7 @@ from ops_types import (  # pyrefly: ignore[missing-import]
     PAGE_DIR,
     RED,
     ROOT,
+    SEVERITY,
     UNMEASURED,
     Measure,
     Ran,
@@ -376,20 +377,24 @@ def loop(
         if step.key in {"report", "scorecard", "life"} and status == OK:
             measure = with_check(step, measure)
         measures.append(measure)
-        if status == BROKEN:
+        # The halt reads the *folded* pair (`measure`), never the first run's word: `with_check`
+        # replaces an `ok` first run with the check's worse one, so a crash in the `--check` re-run
+        # is `broken` here and stops the night (LAW-QUEUE 57). Testing `status` let `report` print
+        # `broken` while `life`, `claims` and `flakes` ran behind it.
+        if measure.status == BROKEN:
             # Not `hard`, and not the person's override either: an instrument that crashed measured
             # nothing, so every row below it is decoration and `record and continue` is how a night
             # is spent measuring with a ruler nobody can read (LAW-QUEUE 41, 57).
-            hard_stop = f"`{step.key}` is broken — {detail}"
+            hard_stop = f"`{step.key}` is broken — {measure.detail}"
             break
-        if step.hard and status == RED:
+        if step.hard and measure.status == RED:
             if not keep_going:
-                hard_stop = f"`{step.key}` is red — {detail}"
+                hard_stop = f"`{step.key}` is red — {measure.detail}"
                 break
             # The person's override: the four pages below are worth having even with a red ruler,
             # as long as the first line of the page says the ruler is red. Never the default --
             # an unattended loop that runs past a broken instrument reports numbers nobody can use.
-            continued = f"RULER RED, continued on request — `{step.key}` {detail}"
+            continued = f"RULER RED, continued on request — `{step.key}` {measure.detail}"
             measures.append(Measure("continued", RED, 0.0, continued, {}))
             warnings.append(continued)
 
@@ -422,6 +427,9 @@ def with_check(step: Step, measure: Measure) -> Measure:
     ran = run([*step.argv, "ARGS=--check"], timeout=step.timeout)
     status, detail = status_of(step, ran)
     total = measure.seconds + ran.seconds
+    # Whichever run of the pair is worse is the step's word: a green check never upgrades a first
+    # run that said otherwise, and a `broken` from either run must stop the night.
+    status = min((measure.status, status), key=SEVERITY.index)
     if status == OK:
         return Measure(step.key, OK, total, measure.detail + " · --check agrees", measure.facts)
     return Measure(step.key, status, total, measure.detail + f" · --check: {detail}", measure.facts)

@@ -165,7 +165,11 @@ def test_each_step_is_classified_by_the_line_its_own_producer_prints(
     got, detail = ops.status_of(step(key), ran)
 
     assert got == state, f"{detail} (want {state})"
-    assert detail == line, "the detail is the page's own line, verbatim"
+    # The detail is the page's own line, verbatim -- plus §57's pair clause: every row here runs
+    # with `code=2`, so the rows whose page says `ok` also print the disagreement (LAW-QUEUE 57,
+    # third clause; its own test is in §4 below).
+    want = line if state != ops.OK else f"{line} · but the process exited 2"
+    assert detail == want, "the detail is the page's own line, verbatim"
 
 
 def test_a_step_ignores_another_steps_line() -> None:
@@ -199,9 +203,7 @@ CRASH_BODIES = {
 
 @pytest.mark.parametrize("body", CRASH_BODIES.values(), ids=CRASH_BODIES.keys())
 @pytest.mark.parametrize("echo", [True, False], ids=["recipe-echoes-its-code", "recipe-is-silent"])
-def test_a_step_that_dies_before_printing_is_broken(
-    tmp_path: Path, body: str, echo: bool
-) -> None:
+def test_a_step_that_dies_before_printing_is_broken(tmp_path: Path, body: str, echo: bool) -> None:
     """0 bytes on stdout is the whole point: the page cannot read its own failure.
 
     Both recipe shapes matter. `selftest`'s recipe is silent, so the only evidence is a traceback.
@@ -266,3 +268,132 @@ def test_a_broken_step_halts_the_loop_before_the_next_one(
     reds = next(m for m in outcome.measures if m.key == "reds")
     assert reds.status == ops.BROKEN, reds.status
     assert "RuntimeError: boom at import" in reds.detail, reds.detail
+
+
+# --- 4. the four holes a blind review found in this rewrite, one test each ----------------------
+#
+# `lane/rev-verdict-seven` accepted the parser rewrite and then found four holes in it
+# (`evidence/reviews/verdict-seven.md`, `274002df6`). Each case below is the review's own scene,
+# reduced to one failing assertion: no producer is invented, and none of the four is in the
+# fixture the rewrite deleted.
+
+
+def test_a_crash_in_the_check_rerun_halts_the_loop(
+    monkeypatch: pytest.MonkeyPatch, page_dir: object
+) -> None:
+    """`report`/`scorecard`/`life` run twice; a `broken` in the *second* run must stop the night.
+
+    `loop()` tested `status`, the FIRST run's word, after `with_check` had already replaced
+    `measure` with a broken one -- so the row said `broken`, the page headline said `verdict
+    broken`, and `life`, `claims` and `flakes` still ran (exit 2, no halt). Real `with_check`, real
+    `status_of`, a crashed second `Ran`.
+    """
+    fake = full(
+        (
+            "make report ARGS=--check",
+            ops.Ran(
+                code=2,
+                seconds=0.1,
+                out="",
+                err=(
+                    "Traceback (most recent call last):\n"
+                    '  File "scripts/report.py", line 12, in <module>\n'
+                    "RuntimeError: boom in the check run\n"
+                ),
+            ),
+        ),
+        ("make report", ops.Ran(code=0, seconds=0.1, out="", err="report: exit 0 — <legend>\n")),
+    )
+    monkeypatch.setattr(ops, "run", fake)
+
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+
+    row = next(m for m in outcome.measures if m.key == "report")
+    assert row.status == ops.BROKEN, row.detail
+    assert outcome.code == ops.EXIT_HARD, f"exit {outcome.code}; steps: {fake.keys()}"
+    assert not fake.ran("make life"), f"a broken check run measured nothing; steps: {fake.keys()}"
+
+
+MISSING_TOOL_RECIPE = "no-such-tool-verdict-holes"
+
+
+@pytest.mark.parametrize("echo", [True, False], ids=["recipe-echoes-its-code", "recipe-is-silent"])
+def test_a_missing_tool_is_broken_and_never_not_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, echo: bool
+) -> None:
+    """`PATH=/nonexistent make selftest` is LAW-QUEUE 41's own scene and §76's sharpest probe.
+
+    The ruler's recipe is one simple command, so `make` skips `/bin/sh` and execs it itself: a
+    missing `uv` is make's `make: uv: No such file or directory` with make's 2 -- no 126/127 and no
+    traceback -- and the reader called that `NOT MEASURED` and kept the night going. A shell that
+    could not exec the command is `broken`: the tool is missing, which is a fact about the machine.
+    """
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("no make on PATH")
+    recipe = f"\t@{MISSING_TOOL_RECIPE} run probe.py"
+    if echo:
+        recipe += (
+            '; rc=$$?; echo "selftest: exit $$rc — 0 all answered · 1 a finding · 2 could not'
+            ' vouch" >&2; exit $$rc'
+        )
+    (tmp_path / "Makefile").write_text(f"selftest:\n{recipe}\n")
+    monkeypatch.setenv("PATH", "/nonexistent")
+
+    ran = ops.run([make, "selftest"], cwd=tmp_path, timeout=60)
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert ran.code in (2, 127), ran.code  # make's 2 when it execs itself, the shell's 127 when not
+    assert status == ops.BROKEN, detail
+    assert MISSING_TOOL_RECIPE in detail, detail
+
+
+def test_a_timeout_is_not_measured_and_the_night_continues(
+    monkeypatch: pytest.MonkeyPatch, page_dir: object
+) -> None:
+    """The cap that killed the child is the loop's own decision, so it says nothing about the tree.
+
+    `selftest` is `hard`, so `status_of(timed_out)` returning `red` halted the night on a loaded
+    machine: the same tree halts or not depending on what the other lanes are running. §58's rule
+    is `NOT MEASURED`, never red, and §59 claimed the code already did this when it did not.
+    """
+    killed = ops.Ran(code=None, seconds=150.0, out="", err="", timed_out=True)
+    fake = full(("make selftest", killed))
+    monkeypatch.setattr(ops, "run", fake)
+
+    status, detail = ops.status_of(step("selftest"), killed)
+    assert status == ops.UNMEASURED, detail
+    assert "150" in detail, f"the detail must name the budget it spent: {detail}"
+
+    outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
+    ruler = next(m for m in outcome.measures if m.key == "selftest")
+    assert ruler.status == ops.UNMEASURED, ruler.detail
+    assert outcome.code == ops.EXIT_FINDING, f"exit {outcome.code}"
+    assert fake.ran("make claims"), "a refusal is recorded and continued: nothing below it is lost"
+
+
+def test_two_verdict_lines_for_one_step_take_the_worst_and_say_so() -> None:
+    """A page that contradicts itself cannot be believed, and `ok` is the one answer that cannot
+    be argued: first-match-wins read `exit 0` off a page that also said `exit 1` (base read red)."""
+    ran = ops.Ran(
+        code=2,
+        seconds=1.0,
+        out="selftest: exit 0 — all green\nselftest: exit 1 — 2 red(s)\n",
+        err="",
+    )
+    status, detail = ops.status_of(step("selftest"), ran)
+
+    assert status == ops.RED, detail
+    assert "2 verdict lines, worst taken" in detail, detail
+    assert detail.startswith("selftest: exit 1 — 2 red(s)"), detail
+
+
+def test_a_page_that_says_ok_beside_a_failed_process_keeps_the_pair_honest() -> None:
+    """LAW-QUEUE 57 reads `(page line, exit code)` as a pair, and its third clause -- `green` + 2 --
+    was prose: the reader took the page's word and never looked at the process again. The state
+    stands and the disagreement is printed, which is what the colophon needs."""
+    ran = ops.Ran(code=2, seconds=1.0, out="claims: exit 0 — register sound\n", err="")
+    status, detail = ops.status_of(step("claims"), ran)
+
+    assert status == ops.OK, detail
+    assert detail == "claims: exit 0 — register sound · but the process exited 2", detail

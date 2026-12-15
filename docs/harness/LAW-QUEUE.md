@@ -251,6 +251,12 @@ the code. Measured on the real lines each producer prints, read with `code=2`: *
 `make reds`: before, `reds` read `NOT MEASURED` and `claims` ran behind a ledger that never opened (exit 2); after, `reds` is `broken`,
 `claims` never runs, exit 1.
 
+**One step may print several lines, and the page still gets one answer** (enforced at `lane/verdict-holes`, unmerged). A recipe echoes
+`NAME: exit $$rc — <legend>` after the page, so a line that *names a state* outranks a legend, which never competes; of several verdict
+lines the worst decides — `broken` > `red` > `NOT MEASURED` > `ok` — and the detail says `· 2 verdict lines, worst taken`, because a page
+that contradicts itself cannot be believed and `ok` is the one answer that cannot be argued. And a page that says `ok` beside a non-zero
+process keeps the state and prints `· but the process exited N`: the third clause above, prose until then.
+
 ## 58 · Order: gates that refuse a dirty tree run *before* the steps that dirty it
 **PROSE**
 
@@ -269,7 +275,7 @@ prose; make it mechanical:
 was itself the source of, and one that needs longer is
   **split by file**, not waited on;
 - **a full `harness/tests` run is never a lane's proof** — name the files the change owns; the suite is a supervisor's job with its own cap
-  (`ops` already treats a timeout as `NOT MEASURED`, never red);
+  (`status_of` in `scripts/ops_types.py` keeps a killed child `NOT MEASURED`, never red: the cap is the loop's own decision and says nothing about the tree);
 - a lane that finds itself waiting > 5 min on one command **stops it, records why, and reports** — *the clock is part of the contract*.
 
 ## 60 · Direct `pytest` bypasses the capacity guard — and a dead lane's children keep running
