@@ -41,25 +41,46 @@ _RULE = re.compile(r"^([A-Za-z][\w.@/-]*):(?!=)", re.M)
 _PHONY = re.compile(r"^\.PHONY:\s*(.+)$", re.M)
 #: The claim: a target inside backticks, after `make` and any flags.
 _CLAIM = re.compile(r"`\s*make(?:\s+-[A-Za-z]\S*)*\s+([A-Za-z][\w.@/-]*)")
+#: The substitution form: `$(make board)` runs the target and inlines what it printed. A page that
+#: teaches it is teaching the verb, and it was invisible because no backtick sits before `make`.
+_SUBST = re.compile(r"\$\(\s*make(?:\s+-[A-Za-z]\S*)*\s+([A-Za-z][\w.@/-]*)")
+#: The copyable form: a bare `make <target>` line inside a fence. That is the line a lane pastes
+#: into a shell, so it is the strongest instruction on the page -- and it carried no backtick.
+#: A commented line (`# make x`) is not matched: it is not a command anyone runs.
+_FENCED = re.compile(r"^[ \t]*make(?:[ \t]+-[A-Za-z]\S*)*[ \t]+([A-Za-z][\w.@/-]*)", re.M)
 #: `~~…~~` is struck text: a record of a verb that once existed (`~~`make who`~~ was retired`).
 #: It asserts a *removal*, so it must not be read as an instruction. The law page carries these by
 #: design and its struck names outnumber its dead ones, so reading them as claims is a false red.
-_STRUCK = re.compile(r"~~[^~]+~~")
+#: One line wide, because `[^~]` reads a newline: two stray tildes in separate paragraphs swallowed
+#: every live claim between them, and the page went green on a dead verb.
+_STRUCK = re.compile(r"~~[^~\n]+~~")
 #: A target that does not exist is allowed when the page admits it in the same breath. Without this
 #: the honest fix would be to delete a planned target from a plan, which is worse than naming it.
-#: Markdown wraps, so the marker may sit on the line before or after the claim.
+#: The window is the **paragraph**, not one line: Markdown wraps, so a two-line admission whispered
+#: "planned and not built" one line too far above the verb and excused nothing.
 _PLANNED = re.compile(
     r"\b(planned|not built|unbuilt|does not exist|nonexistent|queued|proposed|aspiration"
     r"|not yet|retired|withdrawn|removed|no longer)\b",
     re.I,
 )
+#: An admission excuses a plan and never an instruction. `The `board` column was removed in the
+#: rewrite. / Run `make board` now.` was counted *planned* because "removed" sat in the paragraph --
+#: the sentence that gives the command is the one that decides, and it says run. An imperative
+#: stands next to its object ("run `make x`", "then `make x`"), so only the words *before* the claim
+#: are read: "`make who` was retired ... recorded a run" describes the target, and "re-runs" is a
+#: verb about a gate, not a command to a reader.
+_INSTRUCTION = re.compile(r"(?<![\w-])(run|runs|use|uses|then|invoke|call)(?![\w-])", re.I)
+#: "not run by hand", "never use " -- a description of what a target is, not a command to run it.
+_NEGATION = re.compile(r"(?<![\w-])(not|never|no|without|nobody)\Z", re.I)
+#: How close an imperative must stand to the claim: the three words before it.
+_LEAD = 3
+#: Where a sentence ends: the claim's own sentence is what gives a command, not its paragraph.
+_SENTENCE_END = re.compile(r"[.!?\n]")
 
 #: Read at every pre-flight, so a dead verb here is a red.
 _ENFORCED = ("docs/harness",)
 #: Enforced files outside those directories.
 _ENFORCED_FILES = ("AGENTS.md", "docs/README.md")
-#: Printed, never blocking: prompts for finished lanes, decisions of their day, the record of a day.
-_REPORT_ONLY = ("briefs", "docs/adr", "docs/notes")
 #: A changelog is a record: its sentences are what was true then, so it is never rewritten.
 _RECORDS = ("docs/harness/STANDARD-CHANGELOG.md",)
 
@@ -82,22 +103,88 @@ def defined(makefile: str) -> frozenset[str]:
     return frozenset(found)
 
 
+def _fences(text: str) -> list[tuple[int, int]]:
+    """The character spans of the fenced code blocks in a page, opening and closing line excluded.
+
+    Line-based, because a fence is a line that begins with three or more backticks or tildes: a
+    regular expression over the whole page confuses an inline ``` with the delimiter and then
+    swallows the page after it.
+    """
+    spans: list[tuple[int, int]] = []
+    opening: str | None = None
+    start = 0
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        marker = stripped[:3]
+        if opening is None and marker in ("```", "~~~"):
+            opening = marker
+            start = offset + len(line)
+        elif opening is not None and stripped.startswith(opening) and not stripped[3:].strip():
+            spans.append((start, offset))
+            opening = None
+        offset += len(line)
+    return spans
+
+
+def _paragraph(lines: list[str], line: int) -> str:
+    """The paragraph the claim sits in: up and down to the nearest blank line.
+
+    A wrapped paragraph is one thought in Markdown, so it is the window an admission lives in. One
+    line was too narrow: "planned and not built" sat in the previous line of the same paragraph and
+    excused nothing.
+    """
+    lo = line
+    while lo > 0 and lines[lo - 1].strip():
+        lo -= 1
+    hi = line
+    while hi + 1 < len(lines) and lines[hi + 1].strip():
+        hi += 1
+    return " ".join(lines[lo : hi + 1])
+
+
+def _lead(text: str, start: int) -> str:
+    """The claim's own sentence, up to the claim: where an imperative stands ("run `make x`")."""
+    begin = 0
+    for match in _SENTENCE_END.finditer(text, 0, start):
+        begin = match.end()
+    return text[begin:start]
+
+
+def _gives_a_command(text: str, start: int) -> bool:
+    """The claim is handed over as an instruction: an imperative in the three words before it."""
+    words = _lead(text, start).split()[-_LEAD:]
+    return any(
+        _INSTRUCTION.search(word) and not (index and _NEGATION.search(words[index - 1]))
+        for index, word in enumerate(words)
+    )
+
+
+def _spans(text: str) -> list[tuple[int, str]]:
+    """(offset, target) of every `make <target>` a page shows, in the three shapes it is written."""
+    found = [(hit.start(), hit.group(1)) for hit in _CLAIM.finditer(text)]
+    found.extend((hit.start(), hit.group(1)) for hit in _SUBST.finditer(text))
+    for lo, hi in _fences(text):
+        found.extend((lo + hit.start(), hit.group(1)) for hit in _FENCED.finditer(text[lo:hi]))
+    return sorted(found)
+
+
 def claims(text: str, page: str) -> list[Claim]:
-    """Each backticked `make <target>` in a page, with the line it sits on."""
+    """Each `make <target>` a page gives as a command, with the line it sits on."""
     lines = text.split("\n")
     out: list[Claim] = []
     struck = [(hit.start(), hit.end()) for hit in _STRUCK.finditer(text)]
-    for match in _CLAIM.finditer(text):
-        if any(lo <= match.start() < hi for lo, hi in struck):
+    for start, target in _spans(text):
+        if any(lo <= start < hi for lo, hi in struck):
             continue  # a struck verb is a removal, not an instruction
-        line = text.count("\n", 0, match.start())
-        window = " ".join(lines[max(0, line - 1) : line + 2])
+        line = text.count("\n", 0, start)
+        admitted = bool(_PLANNED.search(_paragraph(lines, line)))
         out.append(
             Claim(
-                target=match.group(1),
+                target=target,
                 page=page,
                 line=line + 1,
-                planned=bool(_PLANNED.search(window)),
+                planned=admitted and not _gives_a_command(text, start),
             )
         )
     return out

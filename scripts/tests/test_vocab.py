@@ -2,12 +2,17 @@
 
 Each case is one way the gate could be wrong instead of strict: prose read as an instruction,
 a stale prompt blocking a land, a `.PHONY`-only target called missing, or a renamed verb reported
-without the word the reader actually needs.
+without the word the reader actually needs. The last cases are the six false negatives a blind
+review forged against the first version: a fenced command with no backtick, the `$(make x)`
+substitution, an admission two lines above its claim, a removed *column* excusing a command, a
+struck span that crossed a line, and a ratchet that re-implemented the predicate instead of
+calling it.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -112,15 +117,16 @@ def test_an_unreadable_side_is_two_not_zero(tmp_path: Path) -> None:
     assert caught.value.code == 2
 
 
-def test_the_repository_itself_has_no_dead_verb_in_an_enforced_page() -> None:
-    """The ratchet: the pages a lane reads on every pre-flight name only verbs that exist."""
-    real, found = vocab.read(vocab.ROOT)
-    reds = [
-        c
-        for c in found
-        if c.target not in real and not c.planned and vocab.classify(c.page) == "enforced"
-    ]
-    assert not reds, "\n".join(f"{c.page}:{c.line} `make {c.target}`" for c in reds)
+def test_the_repository_itself_has_no_dead_verb_in_an_enforced_page(capsys) -> None:
+    """The ratchet: the pages a lane reads on every pre-flight name only verbs that exist.
+
+    It calls the entry point, not a copy of the predicate: a gate that re-implements itself in its
+    own test cannot see a change to the reds it prints or to the code it exits with.
+    """
+    code = vocab.main(["--root", str(vocab.ROOT)])
+    out = capsys.readouterr().out
+    assert "RED" not in out, out
+    assert code == 0, out
 
 
 def test_a_planned_target_is_counted_and_never_red(tmp_path: Path, capsys) -> None:
@@ -171,3 +177,109 @@ def test_json_names_the_page_the_line_and_the_nearest(tmp_path: Path, capsys) ->
     payload = json.loads(capsys.readouterr().out)
     assert payload["enforced_reds"][0]["target"] == "test"
     assert payload["enforced_reds"][0]["nearest"] == ["test-visible"]
+
+
+def test_a_fenced_command_is_a_claim_even_without_backticks(tmp_path: Path, capsys) -> None:
+    """The copyable form is a bare line in a fence, and it was invisible.
+
+    A lane pastes the fence, not the backticked prose beside it. `make board --fast` inside the
+    shell block is the strongest instruction a page carries, so a gate that only reads backticks
+    watches the wrong sentence.
+    """
+    root = _root(tmp_path, **{"docs__harness__A.md": "```sh\nmake board --fast\n```\n"})
+    assert vocab.main(["--root", str(root)]) == 1
+    out = capsys.readouterr().out
+    assert "RED docs/harness/A.md:2 `make board`" in out, out
+
+
+def test_a_commented_line_inside_a_fence_is_not_a_command(tmp_path: Path, capsys) -> None:
+    """`# make board` is a note about a command nobody runs; a claim is a command."""
+    root = _root(tmp_path, **{"docs__harness__A.md": "```sh\n# make board (planned)\n```\n"})
+    assert vocab.main(["--root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "0 claim(s)" in out, out
+
+
+def test_the_substitution_form_is_a_claim(tmp_path: Path, capsys) -> None:
+    """`$(make board)` runs the target and inlines the answer: the verb is taught either way."""
+    root = _root(tmp_path, **{"docs__harness__A.md": "the count is `$(make board)` today\n"})
+    assert vocab.main(["--root", str(root)]) == 1
+    assert "`make board`" in capsys.readouterr().out
+
+
+def test_an_admission_two_lines_above_in_the_same_paragraph_admits(tmp_path: Path, capsys) -> None:
+    """Markdown wraps a thought, so the window for "planned" is the paragraph, not one line."""
+    page = (
+        "## The board\n"
+        "`make board` should print unlanded age,\n"
+        "the age of every open patch,\n"
+        "and it is planned and not built.\n"
+    )
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 0
+    assert "1 planned (admitted absent)" in capsys.readouterr().out
+
+
+def test_an_admission_in_another_paragraph_does_not_excuse_a_command(
+    tmp_path: Path, capsys
+) -> None:
+    """The boundary, pinned so it is a decision and not an accident: a plan is one paragraph."""
+    page = "The board is planned and not built.\n\n`make board` should print unlanded age.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 1
+    assert "`make board`" in capsys.readouterr().out
+
+
+def test_a_removed_column_does_not_excuse_a_command_to_run_it(tmp_path: Path, capsys) -> None:
+    """A removed *column* is not an admission that a target is gone: the sentence decides.
+
+    `removed` about a *column* is not an admission that the target does not exist, and the sentence
+    that gives the command ("run") is the one that turns a plan back into an instruction.
+    """
+    page = "The `board` column was removed in the rewrite.\nRun `make board` now.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 1
+    out = capsys.readouterr().out
+    assert "`make board`" in out and "0 planned" in out, out
+
+
+def test_a_struck_span_cannot_cross_a_line(tmp_path: Path, capsys) -> None:
+    """Two stray tildes in separate paragraphs used to swallow every claim between them."""
+    page = "Marks look like ~~\n\nrun `make board` now\n\n~~ and again.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    assert vocab.main(["--root", str(root)]) == 1
+    out = capsys.readouterr().out
+    assert "RED docs/harness/A.md:3 `make board`" in out, out
+
+
+def test_the_corrected_pages_name_the_command_that_does_the_job() -> None:
+    """Three pages were renamed onto real verbs that do another job. Semantics is a reviewer's call.
+
+    The gate proves a verb exists and cannot prove it does what the sentence says, so the commands
+    the three corrections name are pinned here, and against the Makefile where a pin can be
+    mechanical.
+    """
+    makefile = (vocab.ROOT / "Makefile").read_text(encoding="utf-8")
+    opens = re.search(r"^lane-start:\n((?:\t.*\n)+)", makefile, re.M)
+    assert opens is not None, "the lane-start recipe moved; this pin reads it"
+    assert "CLAIM" not in opens.group(1), (
+        "lane-start reads LANE only: it opens the log and records no claim, so a page that shows "
+        "`make lane-start LANE=x CLAIM=y` teaches an argument the target ignores"
+    )
+
+    ritual = (vocab.ROOT / "docs" / "harness" / "LANE-RITUAL.md").read_text(encoding="utf-8")
+    shown = [line for line in ritual.splitlines() if line.strip().startswith("make lane-start")]
+    assert shown, "the ritual page must still show the open command"
+    assert all("CLAIM=" not in line for line in shown), shown
+    assert 'make lanes CLAIM="a b c" LANE=cover-register' in ritual, "the claim is its own command"
+
+    incremental = (vocab.ROOT / "docs" / "harness" / "INCREMENTAL.md").read_text(encoding="utf-8")
+    assert "make land-gate" not in incremental, (
+        "land-gate re-runs the gate at a merge sha and selects no test; the cache page describes a "
+        "gate that runs tests"
+    )
+    assert "make verify-fast" in incremental, "the gate that runs tests today"
+
+    flakes = (vocab.ROOT / "docs" / "harness" / "FLAKES.md").read_text(encoding="utf-8")
+    assert "in `make land-gate`" not in flakes, "no gate runs a flake lint; land-gate runs no lint"
+    assert "`make flake-test`" in flakes and "`make flake-quarantine`" in flakes
