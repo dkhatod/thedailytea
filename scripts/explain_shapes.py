@@ -130,6 +130,15 @@ STEP_RULES: tuple[StepRule, ...] = (
     # detached worktree it mutates, and its gate is the mutation, not the install.
     StepRule(r"\bmake sabotage\b", "sabotage", "the sabotage target, run from CI in a worktree"),
     StepRule(r"\bmake flake-test\b", "flake-test", "the flake hunt's --selftest, run from CI"),
+    # Its own step in the guards job, and it reads the instruments rather than the product: a red
+    # names a tool that stopped answering or stopped refusing. `selftest` is a declared non-gate in
+    # the census for exactly that reason, so the step judges no fact about the code under review.
+    StepRule(
+        r"\bmake selftest\b",
+        SETUP,
+        "runs the instrument registry, so a red names a tool that stopped answering or refusing, "
+        "not a fact about the code under review (the census declares `selftest` a non-gate)",
+    ),
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
