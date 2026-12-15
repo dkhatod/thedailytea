@@ -57,7 +57,6 @@ from __future__ import annotations
 import dataclasses
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -71,6 +70,7 @@ for _one in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "harness" / "bin")):
 import concepts  # noqa: E402  # pyrefly: ignore[missing-import]
 import seams  # noqa: E402  # pyrefly: ignore[missing-import]
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Names printed per answer. Five paths x four answers x three names is already more than a lane
 #: reads in one glance; the count, never the list, is the thing that must stay whole.
@@ -422,17 +422,13 @@ def base_makefile(root: Path, *, base: str | None = None) -> frozenset[str]:
     conservative silence rather than a hint nothing backs.
     """
     ref = base or os.environ.get(BASE_ENV) or "origin/HEAD"
-    try:
-        shown = subprocess.run(  # noqa: S603 - a fixed argv, never a shell
-            ["git", "-C", str(root), "show", f"{ref}:Makefile"],  # noqa: S607 - git is on PATH
-            capture_output=True,
-            text=True,
-            timeout=SUBPROCESS_S,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return frozenset()
-    return targets(shown.stdout)
+    # A fixed argv, never a shell, and `git` taken from `PATH` — the same two guarantees the
+    # S603 and S607 noqas carried here when the call was `subprocess.run`'s own.
+    shown = proc.run(["git", "-C", str(root), "show", f"{ref}:Makefile"], timeout=SUBPROCESS_S)
+    # `check=True` before: a bad ref, a host without `git` and our own expired budget all reached
+    # the same `except` and printed nothing. `proc.run` raises none of them, so the code is the one
+    # test — zero prints the targets, and `TIMEOUT`, `MISSING` or a child's own status print none.
+    return targets(str(shown.stdout)) if shown.ok else frozenset()
 
 
 def next_lines(
