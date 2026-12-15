@@ -679,12 +679,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_main(argv: list[str] | None = None) -> int:
-    """`main`, with a crash printed as the page's `broken:` line instead of a bare traceback.
-
-    The traceback still goes to stderr -- a person needs it -- but the classified line is one, and
-    it is stdout's last verdict, because `make` erases the code: a crashed instrument exited 2 and
-    read NOT MEASURED, and invoked directly it exited 1 and read `red` on its own traceback.
-    """
+    """`main`, with a crash printed as the page's `broken:` line (see `quick_page.crash_line`)."""
     try:
         return main(argv)
     except Exception as exc:  # a crash must print a verdict, never only a traceback
