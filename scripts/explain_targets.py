@@ -306,6 +306,17 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
+        "scenarios",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs `make "
+        "scenarios` and requires a numbered row and a refusal; `make verify-static`'s repo-wide "
+        "form also runs the module directly (2.1 s, 47 cases) so an instrument that regresses "
+        "its own recall reds a PR. No file is left behind: the corpus is a table and an exit code, "
+        "and a `--keep` run writes a temp tree only when a person asks for one",
+    ),
+    Provenance(
         "scorecard",
         "harness/scorecard/scorecard.md + .html",
         0,

@@ -110,6 +110,19 @@ invoker = "the lane that asks the owner's question before it starts: `make impac
 valid = { args = ["BASE=HEAD~1"], expect = "text" }
 invalid = { args = ["BASE=no-such-ref"], expect = "refuses" }
 
+# The corpus is graded on a whole run: `make scenarios` prints one row per instrument and every
+# cell is a number (`row`), and its refusal is an instrument name no floor declares -- a typo'd
+# `--instrument` that printed an empty table and exited 0 would read as "every instrument is above
+# its floor", which is the exact lie the corpus exists to end.
+[[instrument]]
+name = "scenarios"
+entry = "harness/scenarios/run.py"
+command = "make scenarios"
+timeout = 60
+invoker = "`make verify-static` (repo-wide form) and `make selftest`: 47 labelled cases in 2.1 s, and this is the only command that prints an instrument's recall against its declared floor"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
+
 [[instrument]]
 name = "explain"
 entry = "scripts/explain.py"

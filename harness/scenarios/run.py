@@ -222,7 +222,7 @@ def _cell(value: float | None) -> str:
 
 
 def _floor_cell(floor: Floor) -> str:
-    parts = [f"r{floor.recall:.2f}"]
+    parts = [f"c{floor.cases}", f"r{floor.recall:.2f}"]
     if floor.precision is not None:
         parts.append(f"p{floor.precision:.2f}")
     if floor.fallback is not None:
@@ -301,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print("\n".join(render(outcomes)))
+        for instrument, reasons in sorted(below.items()):
+            print(f"  FLOOR {instrument}: " + "; ".join(reasons))
         if args.keep:
             print(f"labels: {out / 'labels'} (one JSONL per instrument)")
         verdict = (
