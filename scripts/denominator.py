@@ -20,11 +20,15 @@ Four verdicts, and the middle two are the point:
 the
   ratchet: the row count may not rise without a row.
 
-**A row that reads a store prints the store's age.** `quick` moved 403/1241 → 4/1241 in fourteen
-minutes with no code change, because another lane ingested a run; `lake` counts a run whose
-`collected_at` is NULL. A number of "whatever is in the store" printed as a number of "now" is a lie
-with a neutral face, so every store-backed row carries its newest row timestamp — or says it has
-none.
+**A row that reads a store prints the store's age.** The deleted `quick` row moved 403/1241 →
+4/1241 in fourteen minutes with no code change, because another lane ingested a run; `lake` counts a
+run whose `collected_at` is NULL. A number of "whatever is in the store" printed as a number of
+"now" is a lie with a neutral face, so every store-backed row carries its newest row timestamp — or
+says it has none.
+
+**A registry row is a fraction, and a paragraph is not one.** `quick` printed `? / ?` and both
+populations in prose: real facts, but a status paragraph inside a registry of denominators, so the
+row left and `make quick` prints the sentence it held (`recordable_line`, ADR 0195 Consequences).
 
 **A partial read is never a certificate.** `read_rows` and every jsonl reader here report the lines
 they could not parse, and one torn line turns the row into `UNKNOWN (N of M line(s) unreadable)`:
@@ -47,7 +51,6 @@ import ast
 import datetime
 import json
 import os
-import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -87,8 +90,8 @@ class Instrument:
     #: ``None`` is the UNREGISTERED row: the name is known, the way to count it is not.
     read: Callable[[Path], Reading] | None
     #: Declared **only** where the population can actually change (an enumerable set). `None` means
-    #: the fraction is the measurement (append-only) or the population is undecidable — the review's
-    #: ruling on finding 4. One floor for seven instruments made every tree print `7 UNKNOWN`.
+    #: the fraction is the measurement (append-only, frozen) or the population is undecidable — the
+    #: review's ruling on finding 4. One floor for six instruments made every tree print `UNKNOWN`.
     floor: float | None = None
 
 
@@ -317,57 +320,22 @@ def _lake_connection(root: Path):
     return duckdb.connect(str(lake), read_only=True)
 
 
-def _quick(root: Path) -> Reading:
-    """A row that names its population instead of printing a fraction over the wrong one.
+def recordable_line(root: Path = ROOT) -> str:
+    """The two populations `make quick` speaks for, counted from the tree — never from the lake.
 
-    The ADR's row speaks for **harness + scripts** (`2 of 273 recordable`). `coverage_collect` speaks
-    for `backend/app/` + `frontend/src/`, and the lake covers 8 harness files that are outside those
-    prefixes. So `4/1241` counted a lake-covered harness file over a backend population that cannot
-    hold it — a number over a population this instrument does not have. The builder's own worklog
-    says so ("quick has no `recordable` population on this tree at all"); the row printed it anyway.
-    Review of `lane/denominator`, finding 1: the row is deleted or becomes reason-only. It stays,
-    reason-only, because the reason carries the facts the number was standing in for — the two
-    populations, their sizes, and the age span of the coverage it came from.
+    This is the sentence the `quick` row held while it was a registry row: the ADR's row speaks for
+    **harness + scripts** (`2 of 273 recordable`), `coverage_collect` speaks for `backend/app/` +
+    `frontend/src/`, and the lake covers harness files those prefixes cannot hold. Two sets that
+    contain neither the other cannot be one fraction, so no fraction is printed — the counts are,
+    and they belong to the gate whose affected stage asks the question (ADR 0195, Consequences).
     """
-    candidates = _recordable(root, GATE_PREFIXES)
-    measured = _recordable(root)
-    store = f"unread from {_lake_file(root)}"
-    try:
-        conn = _lake_connection(root)
-    except Exception as exc:
-        return Reading(
-            None,
-            None,
-            f"the lake did not open ({type(exc).__name__}) — no coverage run can be named",
-            store,
-        )
-    if conn is None:
-        return Reading(
-            None, None, f"no lake at {_lake_file(root)} — no coverage run can be named", store
-        )
-    try:
-        covered = {
-            row[0] for row in conn.execute("SELECT DISTINCT source_file FROM test_coverage").fetchall()
-        }
-        runs, shas, newest = conn.execute(
-            "SELECT count(DISTINCT c.run_id), count(DISTINCT c.sha), max(r.collected_at)"
-            " FROM test_coverage c LEFT JOIN coverage_runs r USING (run_id)"
-        ).fetchone()
-    except Exception as exc:
-        return Reading(None, None, f"the lake has no test_coverage table ({type(exc).__name__})", store)
-    finally:
-        conn.close()
-    store = f"newest row {newest}" if newest else NO_TIMESTAMP
-    return Reading(
-        None,
-        None,
-        f"the ADR's population is harness + scripts ({len(candidates)} recordable file(s) here), and"
-        f" the lake covers {sum(1 for path in candidates if path in covered)} of them;"
-        f" coverage_collect speaks for {len(measured)} file(s) under backend/app + frontend/src and"
-        f" the lake covers {sum(1 for path in measured if path in covered)} of those — two uneven"
-        f" sets, so a fraction would name neither. The coverage came from {runs} run(s) and {shas}"
-        " sha(s): this row is a measurement of the lake, not of the fast gate",
-        store,
+    gate = _recordable(root, GATE_PREFIXES)
+    covered = _recordable(root)
+    return (
+        f"recordable: {len(gate)} file(s) under harness/ + scripts/, which coverage_collect skips,"
+        f" so make quick's affected stage has no lake edge for them; {len(covered)} under"
+        " backend/app + frontend/src, where it does read the lake — a partial named honestly, never"
+        " a fraction over the wrong population"
     )
 
 
@@ -409,15 +377,17 @@ def _lake(root: Path) -> Reading:
 
 #: Every instrument in this tree that prints a rate today. A new one is added here **with its
 #: callable** in the same commit, or the row is UNREGISTERED and `make denominator` is red. The floor
-#: is declared per row and only where the population can change: `law` and `trial` count an
-#: enumerable set, while `claims` and `receipts` accumulate and `reviews` / `lake` cannot be counted.
+#: is declared per row and only where the population can change: `law` counts an enumerable set whose
+#: statuses move, while `claims` and `receipts` accumulate, `trial`'s cut is frozen (a floor there can
+#: never be reached, so it prints a permanent UNKNOWN that looks like a broken store) and `reviews` /
+#: `lake` cannot be counted at all. `quick` was the seventh row and left: it printed `? / ?` and no
+#: fraction, and its facts are `make quick`'s (`recordable_line`).
 INSTRUMENTS: tuple[Instrument, ...] = (
     Instrument("claims", "resolved", _claims),
     Instrument("reviews", "registered", _reviews),
     Instrument("receipts", "with cpu_s", _receipts),
     Instrument("law", "enforceable", _law, FLOOR),
-    Instrument("trial", "routed", _trial, FLOOR),
-    Instrument("quick", "recordable", _quick),
+    Instrument("trial", "routed", _trial),
     Instrument("lake", "ok runs", _lake),
 )
 
@@ -463,15 +433,19 @@ def render(instruments: Sequence[Instrument], root: Path) -> tuple[list[str], in
     return lines, 1 if (unregistered or contradictions or crashed) else 0
 
 
-# --- the ratchet the ADR promised, which is a count of rates in the tree --------------------------
+# --- the ratchet the ADR promised, which is a set of rates in the tree ---------------------------
 
 #: Directories no tracked source lives under, pruned before they are walked: `.venv` is 759 MB.
 SKIP_DIRS = frozenset({".venv", "node_modules", ".git", ".cache", "harness-local", "__pycache__"})
-#: The baseline the ratchet is measured against, and the date it was taken.
+#: The baseline the ratchet is measured against: a **set** of `path:line`, never a count, because a
+#: count cannot see membership — three offenders appearing while three vanished left the old count
+#: at 7 and the gate green (review of `lane/denominator-truth`, finding 5c).
 BASELINE_FILE = Path("scripts") / "denominator_baseline.json"
-#: A statement that prints a count beside its rate. Deliberately generous: a false "denominated"
-#: is a missed catch, a false "bare" is a red nobody can act on — and the ADR only counts rises.
-_DENOMINATED_HERE = re.compile(r"denominator\(|/\s*[\d{'\"]|/\s*[A-Za-z_]|measured|eligible")
+#: The blindness, stated where a reader sees it (finding 5d): the counter reads f-strings only.
+_CANNOT_SEE = (
+    'cannot see `.format`, `+ "%"` or `str(round(x))` rates, or a count formatted in another'
+    " statement"
+)
 
 
 def _python_files(root: Path) -> list[Path]:
@@ -483,13 +457,19 @@ def _python_files(root: Path) -> list[Path]:
 
 
 def _formats_a_percentage(node: ast.FormattedValue, parent: ast.AST | None) -> bool:
-    """An f-string conversion that ends in `%`, either as its spec or as the literal after it."""
+    """An f-string conversion that formats a percentage — *not* an `strftime` date format.
+
+    `f"{d:.0%}"` is a percentage and `f"{d:%b}"` is a month name. The difference is the spec: a
+    percentage spec holds exactly one `%`, at the end, because `%` is the conversion's type char,
+    while a date directive carries a letter after each `%`. Three of the seven "offenders" the
+    first counter found were `%a`/`%b`/`%A %d %B %Y` date formats (finding 5a).
+    """
     spec = node.format_spec
     if isinstance(spec, ast.JoinedStr):
         text = "".join(
             part.value for part in spec.values if isinstance(part, ast.Constant) and part.value
         )
-        if isinstance(text, str) and "%" in text:
+        if isinstance(text, str) and text.rstrip().endswith("%") and text.count("%") == 1:
             return True
     if isinstance(parent, ast.JoinedStr):
         values = parent.values
@@ -501,13 +481,46 @@ def _formats_a_percentage(node: ast.FormattedValue, parent: ast.AST | None) -> b
     return False
 
 
+def _statement(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
+    """The innermost statement a conversion is printed in — the `print`/`return`, not the function.
+
+    The first version climbed to the top-level `def` and searched the whole body for the word
+    `measured`, so a rate inside any function that ever names a denominator looked denominated: that
+    is why `claims.py`'s prints and `report_facts.py`'s bare rate were read the same way.
+    """
+    while node in parents and not isinstance(node, ast.stmt):
+        node = parents[node]
+    return node
+
+
+def _prints_a_count(
+    node: ast.FormattedValue, statement: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> bool:
+    """Another number printed in the same statement: `{n:>3} {hit * 100:>5.0f}%`.
+
+    A rate whose count is printed beside it carries its denominator (obligation 1), even when the
+    count is not a division — `claims.py` prints `n` and the percentage in one line. A second rate
+    is not a population, so it does not denominate. Deliberately generous: a false "denominated" is
+    a missed catch, a false "bare" is a red nobody can act on, and the ADR only counts appearances.
+    """
+    for other in ast.walk(statement):
+        if not isinstance(other, ast.FormattedValue) or other is node:
+            continue
+        if isinstance(other.value, ast.Constant):
+            continue  # a literal label, not a count
+        if _formats_a_percentage(other, parents.get(other)):
+            continue  # two rates on one line denominate neither
+        return True
+    return False
+
+
 def rate_lines(root: Path) -> tuple[list[str], int]:
     """``(bare rates as `path:line`, every rate line found)`` across this tree's python.
 
-    What it cannot see, said plainly: a rate whose numerator or denominator is formatted in another
-    statement (`report_facts.py` divides by a name and prints only the percentage), and a percentage
-    built by `str(round(x))`. It reads *text*, so it proves a denominator is printed on the same
-    statement — never that the number is the right one.
+    What it cannot see, said plainly: a percentage built with `.format()` or `+ "%"` or
+    `str(round(x))` (it reads f-string conversions only), and a statement that prints a number which
+    is not the population. It reads *text*, so it proves a count is printed on the same statement —
+    never that the count is the right population.
     """
     bare: list[str] = []
     total = 0
@@ -523,43 +536,53 @@ def rate_lines(root: Path) -> tuple[list[str], int]:
         for node in ast.walk(tree):
             if not isinstance(node, ast.FormattedValue):
                 continue
-            parent = parents.get(node)
-            if not _formats_a_percentage(node, parent):
+            if not _formats_a_percentage(node, parents.get(node)):
                 continue
             total += 1
-            statement = node
-            while statement in parents and not isinstance(parents[statement], ast.Module):
-                statement = parents[statement]
-            segment = ast.get_source_segment(source, statement) or ""
-            if _DENOMINATED_HERE.search(segment):
+            if _prints_a_count(node, _statement(node, parents), parents):
                 continue
             bare.append(f"{path.relative_to(root).as_posix()}:{node.lineno}")
     return sorted(set(bare)), total
 
 
-def _baseline(root: Path) -> int:
+def _baseline(root: Path) -> set[str]:
+    """The `path:line` places measured bare. A set: a disappearance must not cancel an appearance."""
     try:
-        return int(json.loads((root / BASELINE_FILE).read_text(encoding="utf-8"))["bare_rate_lines"])
+        data = json.loads((root / BASELINE_FILE).read_text(encoding="utf-8"))
+        return {str(place) for place in data["offenders_at_measurement"]}
     except (OSError, ValueError, KeyError, TypeError):
-        return 0
+        return set()
 
 
 def rate_audit(root: Path) -> tuple[str, int]:
-    """ADR 0195 obligation 4: count the rates printed with no denominator, and fail when it rises.
+    """ADR 0195 obligation 4: name the rates printed with no denominator, and fail on a new place.
 
-    The counter prints its own rate with its own denominator, which is the least it owes the page.
+    The counter prints its own rate with its own denominator, which is the least it owes the page,
+    and it prints what it cannot see — an overstatement here is the defect it exists to count.
     """
     bare, total = rate_lines(root)
     baseline = _baseline(root)
-    where = f"bare rates: {len(bare)} of {total} rate line(s) print no denominator"
-    if len(bare) <= baseline:
-        return f"{where} (baseline {baseline}) · cannot see a rate whose count is formatted in another statement", 0
-    fresh = ", ".join(bare[:4]) + (f" and {len(bare) - 4} more" if len(bare) > 4 else "")
-    return (
-        f"{where} (baseline {baseline}) — RISEN: the ratchet moved. Offenders: {fresh}"
-        f" · raise {BASELINE_FILE} only with a reason a reader would accept",
-        1,
+    found = set(bare)
+    fresh = sorted(found - baseline)
+    gone = sorted(baseline - found)
+    where = (
+        f"bare rates: {len(found)} of {total} rate line(s) print no denominator"
+        f" (baseline {len(baseline)} place(s))"
     )
+    fell = (
+        f" · GONE: {', '.join(gone[:4])} — a fall does not licence a rise; take it out of"
+        f" {BASELINE_FILE}"
+        if gone
+        else ""
+    )
+    if fresh:
+        named = ", ".join(fresh[:4]) + (f" and {len(fresh) - 4} more" if len(fresh) > 4 else "")
+        return (
+            f"{where} — RISEN: the ratchet moved. Offenders: {named}{fell} · {_CANNOT_SEE}"
+            f" · raise {BASELINE_FILE} only with a reason a reader would accept",
+            1,
+        )
+    return f"{where} · {_CANNOT_SEE}{fell}", 0
 
 
 def main(argv: list[str] | None = None) -> int:

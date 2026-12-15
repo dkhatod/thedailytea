@@ -14,9 +14,11 @@ absent, empty, or a lie. The seven rows are not the hard part; these are:
 | a producer that raises | a crashed row printing a clean UNKNOWN at exit 0 |
 | a row over the wrong population | `quick`'s 4/1241 over a population its instrument lacks |
 | no age | a number that moved 100x in 14 minutes with no code change |
-| a declared floor | one floor for seven instruments, so every tree printed 7 UNKNOWN |
+| a declared floor | one floor for six instruments, so every tree printed UNKNOWN |
 | the real tree | a registry that is green because every row is UNKNOWN on any tree |
 | the bare-rate ratchet | the eighth bare rate landing unwatched (ADR obligation 4) |
+| a date format | `%b` counted as a bare percentage; seven offenders, none of them true |
+| a count baseline | an appearance and a disappearance cancelling to the same number |
 | the law fixture | a parse that counts headings instead of statuses |
 | the claims fixture | a row that hard-codes 3/8 instead of reading the register |
 """
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,6 +78,11 @@ def _pair(reading: registry.Reading) -> tuple[int | None, int | None]:
 
 def _row(lines: list[str], name: str) -> str:
     return next(line for line in lines if line.startswith(name))
+
+
+def _instrument(name: str) -> registry.Instrument:
+    """One registered row by name: an index into `INSTRUMENTS` moves when a row is deleted."""
+    return next(row for row in registry.INSTRUMENTS if row.name == name)
 
 
 def _lake_at(root: Path, files: dict[str, list[str]]) -> Path:
@@ -146,7 +154,7 @@ def test_the_law_row_counts_enforceable_rules_from_the_page(tmp_path: Path) -> N
         encoding="utf-8",
     )
     assert _pair(registry._law(tmp_path)) == (1, 4)
-    lines, code = registry.render((registry.INSTRUMENTS[3],), tmp_path)
+    lines, code = registry.render((_instrument("law"),), tmp_path)
     assert lines[1].endswith("1/4 — UNKNOWN (below 0.80)"), lines[1]
     assert code == 0
 
@@ -175,15 +183,15 @@ def test_the_real_tree_prints_a_denominator_or_a_reason_for_every_row() -> None:
     """On the tree this test runs in: seven rows, every one with a fraction or an UNKNOWN+reason."""
     lines, code = registry.render(registry.INSTRUMENTS, ROOT)
     assert code == 0, lines
-    assert lines[0].startswith("denominator: 7 instrument(s) · ")
+    assert lines[0].startswith("denominator: 6 instrument(s) · ")
     assert "0 UNREGISTERED" in lines[0] and "0 CRASHED" in lines[0]
     rows = lines[1:-1]
-    assert len(rows) == 7, lines
+    assert len(rows) == 6, lines
     for line in rows:
         assert "/" in line, line
         assert "UNKNOWN (" in line or "%) " in line, line
     counted = sum(int(part.split()[0]) for part in lines[0].split("·")[1:])
-    assert counted == 7, lines[0]
+    assert counted == 6, lines[0]
     assert lines[-1].startswith("stores: measured tree "), lines[-1]
 
 
@@ -193,7 +201,7 @@ def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
         [MAKE, "-s", "denominator"], cwd=ROOT, capture_output=True, text=True, timeout=300
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    assert done.stdout.startswith("denominator: 7 instrument(s) · "), done.stdout[:400]
+    assert done.stdout.startswith("denominator: 6 instrument(s) · "), done.stdout[:400]
     assert "UNREGISTERED" in done.stdout
 
 
@@ -209,7 +217,7 @@ def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
     )
     assert done.returncode == 2, done.stdout + done.stderr
     assert "no instrument named 'no-such-instrument'" in done.stderr
-    assert "claims, reviews, receipts, law, trial, quick, lake" in done.stderr
+    assert "claims, reviews, receipts, law, trial, lake" in done.stderr
 
 
 def test_only_prints_the_one_row_asked_for() -> None:
@@ -227,38 +235,27 @@ def test_only_prints_the_one_row_asked_for() -> None:
 # --- the eight findings of the review of `lane/denominator` ---------------------------------------
 
 
-def test_the_quick_row_names_its_population_instead_of_printing_over_one(tmp_path: Path) -> None:
-    """Finding 1: `4/1241` counted a harness file over `backend/app` + `frontend/src`.
+def test_the_quick_row_is_gone_and_its_facts_are_the_fast_gates() -> None:
+    """Review, last section: after the fix `quick` printed `? / ?` and no fraction — a status
+    paragraph inside a registry of denominators. The facts stay; the row goes.
 
-    The ADR's row speaks for harness + scripts; `coverage_collect` speaks for the backend and the
-    frontend. Two sets that do not contain each other cannot be one fraction, so the row says which
-    two they are — and never prints `4/1241`.
+    The two populations are real and are counted from the tree, never from the lake: what
+    `coverage_collect` can speak for (`backend/app` + `frontend/src`) and what it skips by
+    construction (`harness/` + `scripts/`), which is what `make quick`'s affected stage cannot see.
     """
-    (tmp_path / "harness" / "bin").mkdir(parents=True)
-    (tmp_path / "harness" / "bin" / "tdt_test_visibility").mkdir(parents=True)
-    gate = tmp_path / "harness" / "bin" / "tdt_test_visibility" / "coverage_collect.py"
-    gate.write_text("x = 1\n", encoding="utf-8")
-    backend = tmp_path / "backend" / "app"
-    backend.mkdir(parents=True)
-    (backend / "service.py").write_text("x = 1\n", encoding="utf-8")
-    (backend / "other.py").write_text("x = 1\n", encoding="utf-8")
-    _lake_at(
-        tmp_path,
-        {
-            "harness/bin/tdt_test_visibility/coverage_collect.py": ["harness/bin/tdt_test_visibility/t.py::a"],
-            "backend/app/service.py": ["backend/tests/test_service.py::b"],
-        },
-    )
-    reading = registry._quick(tmp_path)
-    assert (reading.measured, reading.eligible) == (None, None), reading
-    assert "harness + scripts (1 recordable file(s) here)" in reading.reason, reading.reason
-    assert "lake covers 1 of them" in reading.reason, reading.reason
-    assert "speaks for 2 file(s) under backend/app + frontend/src" in reading.reason, reading.reason
-    assert "2 run(s) and 1 sha(s)" in reading.reason, reading.reason
-    assert reading.store == "newest row 2026-12-15 09:29:00", reading.store
-    lines, _code = registry.render((registry.INSTRUMENTS[5],), tmp_path)
-    assert _row(lines, "quick").startswith("quick        recordable   ? / ? — UNKNOWN ("), lines
-    assert "1/2" not in lines[1], lines[1]
+    assert "quick" not in {row.name for row in registry.INSTRUMENTS}
+    line = registry.recordable_line(ROOT)
+    assert re.match(r"recordable: \d+ file\(s\) under harness/ \+ scripts/", line), line
+    assert re.search(r"\d+ under backend/app \+ frontend/src", line), line
+    assert "? / ?" not in line and "fraction over the wrong population" in line, line
+
+
+def test_make_quick_prints_the_population_the_deleted_row_held() -> None:
+    """ADR 0195's Consequences puts the sentence in `make quick`: the recipe is where it lands, and
+    the helper it runs is the one the row used (`_recordable`)."""
+    recipe = (ROOT / "Makefile").read_text(encoding="utf-8")
+    quick = recipe.split("\nquick:\n", 1)[1].split("\n\n", 1)[0]
+    assert "recordable_line" in quick, quick
 
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
@@ -292,6 +289,62 @@ def test_an_unreadable_control_cut_is_not_a_cut_with_no_lane(tmp_path: Path) -> 
     assert "holds no lane" not in (reading.reason or ""), reading.reason
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
+def test_an_unreadable_ledger_is_not_a_ledger_with_no_row(tmp_path: Path) -> None:
+    """Review of `lane/denominator-truth` §4: `reviews` printed `0 ledger row(s), 0 counted` for a
+    file nobody could open — the shape the review caught lying and left untested."""
+    ledger = tmp_path / "evidence" / "reviews.jsonl"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text(
+        json.dumps({"at": "2026-12-15T02:02Z", "reviewer": "lane-a"}) + "\n", encoding="utf-8"
+    )
+    ledger.chmod(0o000)
+    try:
+        reading = registry._reviews(tmp_path)
+    finally:
+        ledger.chmod(0o600)
+    assert (reading.measured, reading.eligible) == (None, None), reading
+    assert "unreadable" in (reading.reason or ""), reading.reason
+    assert "ledger row(s)" not in (reading.reason or ""), reading.reason
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
+def test_an_unreadable_receipts_store_is_not_nothing_eligible(tmp_path: Path) -> None:
+    """The same lie in `receipts`: `0/0 — UNKNOWN (nothing eligible)` for a file nobody could read."""
+    runs = tmp_path / ".cache" / "tdt-visibility" / "runs"
+    runs.mkdir(parents=True)
+    receipts = runs / "receipts.jsonl"
+    receipts.write_text(
+        json.dumps({"ts": "2026-12-15T09:44Z", "cpu_s": 1.0}) + "\n", encoding="utf-8"
+    )
+    receipts.chmod(0o000)
+    try:
+        reading = registry._receipts(tmp_path)
+    finally:
+        receipts.chmod(0o600)
+    assert (reading.measured, reading.eligible) == (None, None), reading
+    assert "unreadable" in (reading.reason or ""), reading.reason
+    assert "nothing eligible" not in (reading.reason or ""), reading.reason
+    lines, code = registry.render((_instrument("receipts"),), tmp_path)
+    assert "0/0" not in lines[1], lines[1]
+    assert code == 0, lines
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
+def test_an_unreadable_lake_is_not_a_lake_with_no_run(tmp_path: Path) -> None:
+    """A lake nobody can open is not an empty lake: `no coverage run has been ingested` is a
+    measurement of the store, and permission denied is not one."""
+    lake = _lake_at(tmp_path, {"backend/app/service.py": ["backend/tests/test_service.py::b"]})
+    lake.chmod(0o000)
+    try:
+        reading = registry._lake(tmp_path)
+    finally:
+        lake.chmod(0o600)
+    assert (reading.measured, reading.eligible) == (None, None), reading
+    assert "the lake did not open" in (reading.reason or ""), reading.reason
+    assert "no coverage run has been ingested" not in (reading.reason or ""), reading.reason
+
+
 def test_one_torn_line_plus_one_good_row_is_never_a_perfect_score(tmp_path: Path) -> None:
     """Finding 3: `1/1 (100.0 %)` landed DENOMINATED after `read_rows` reported a torn line."""
     runs = tmp_path / ".cache" / "tdt-visibility" / "runs"
@@ -304,7 +357,7 @@ def test_one_torn_line_plus_one_good_row_is_never_a_perfect_score(tmp_path: Path
     reading = registry._receipts(tmp_path)
     assert (reading.measured, reading.eligible) == (1, 1), reading
     assert "1 of 2 line(s) unreadable" in (reading.reason or ""), reading.reason
-    lines, code = registry.render((registry.INSTRUMENTS[2],), tmp_path)
+    lines, code = registry.render((_instrument("receipts"),), tmp_path)
     assert "100.0 %" not in lines[1], lines[1]
     assert "1 of 2 line(s) unreadable" in lines[1], lines[1]
     assert "0 DENOMINATED" in lines[0], lines[0]
@@ -330,19 +383,31 @@ def test_a_row_that_declares_its_floor_is_certified_at_80_and_refused_at_79_5() 
     assert lines[1].endswith("332/415 (80.0 %)"), lines[1]
 
 
-def test_the_registry_does_not_declare_one_floor_for_seven_instruments() -> None:
+def test_the_registry_does_not_declare_one_floor_for_six_instruments() -> None:
     """Two of the three kinds cannot reach a floor: append-only (`claims`, `receipts`) and
-    undecidable (`reviews`, `lake`) declare none, and the enumerable pair declares `FLOOR`."""
+    undecidable (`reviews`, `lake`) declare none — and so does a **frozen** population, which is
+    `trial` (finding 2: 4/16 of a cut that can never change against a floor it can never reach).
+    Only `law` declares `FLOOR`, because a rule's status can actually move."""
     floors = {row.name: row.floor for row in registry.INSTRUMENTS}
     assert floors == {
         "claims": None,
         "reviews": None,
         "receipts": None,
         "law": registry.FLOOR,
-        "trial": registry.FLOOR,
-        "quick": None,
+        "trial": None,
         "lake": None,
     }, floors
+
+
+def test_the_trial_row_is_partial_because_a_frozen_cut_can_never_reach_a_floor() -> None:
+    """Finding 2: `Instrument(… Reading(1, 1000), 0.80)` printed `1/1000 — UNKNOWN (below 0.80)` at
+    exit 0 — a permanent UNKNOWN that looks like a broken store. The amendment's own rule (a floor
+    only where the measured set can change) convicts the `trial` row, whose cut is frozen."""
+    assert _instrument("trial").floor is None
+    cut = registry.Instrument("trial", "routed", lambda _root: registry.Reading(4, 16))
+    lines, code = registry.render((cut,), ROOT)
+    assert lines[1].endswith("4/16 (25.0 %) — PARTIAL"), lines[1]
+    assert code == 0, lines
 
 
 def test_a_producer_that_raises_is_not_measured_and_the_gate_is_red() -> None:
@@ -375,7 +440,7 @@ def test_every_row_that_reads_a_store_prints_the_store_age(tmp_path: Path) -> No
     cut.parent.mkdir(parents=True)
     cut.write_text(json.dumps({"lane": "lane-a", "routed_broad": True}) + "\n", encoding="utf-8")
     assert registry._trial(tmp_path).store == registry.NO_TIMESTAMP
-    lines, _code = registry.render((registry.INSTRUMENTS[2],), tmp_path)
+    lines, _code = registry.render((_instrument("receipts"),), tmp_path)
     assert "· newest row 2026-12-15T09:29Z" in lines[1], lines[1]
 
 
@@ -413,18 +478,104 @@ def test_a_bare_rate_is_counted_and_a_denominated_one_is_not(tmp_path: Path) -> 
     assert total == 3, (bare, total)
 
 
-def test_the_counter_is_honest_about_the_rate_it_cannot_see(tmp_path: Path) -> None:
-    """A percentage whose denominator is a name formatted elsewhere is *not* caught. Said plainly,
-    because a ratchet that overstates its reach is the defect it exists to count."""
-    (tmp_path / "blind.py").write_text(
-        "caught, replayable, hits, total = 3, 4, 3, 4\n"
-        'print(f"{round(100 * caught / replayable)} %")\n'
-        'print(f"{hits * 100 / total:.0f}%")\n',
+def test_a_date_format_is_not_a_rate(tmp_path: Path) -> None:
+    """Finding 5(a): `%a`/`%b`/`%A` are `strftime` directives, not percentages. Three of the seven
+    "offenders" were date formats, so the counter was counting the wrong thing."""
+    (tmp_path / "dates.py").write_text(
+        "from datetime import date\n"
+        "d = date(2026, 12, 15)\n"
+        'a = f"{d:%a} {d.day} {d:%b}"\n'
+        'b = f"{d:%A %d %B %Y}"\n'
+        'c = f"{d:%Y-%m-%dT%H:%MZ}"\n',
         encoding="utf-8",
     )
-    bare, total = registry.rate_lines(tmp_path)
-    assert total == 2, total
-    assert bare == [], "the audit reads text: it cannot tell that this denominator is never printed"
+    assert registry.rate_lines(tmp_path) == ([], 0)
+
+
+def test_a_count_printed_beside_the_rate_carries_the_denominator(tmp_path: Path) -> None:
+    """Finding 5(b): the defect the counter exists for is a rate whose count is printed *elsewhere*
+    or not at all. `claims.py` printed `{n:>3}` and `{hit * 100:>5.0f}%` in one statement, and the
+    counter called it bare because `{n:>3}` is not a division."""
+    (tmp_path / "score.py").write_text(
+        "name, n, hit, brier = 'lane-a', 7, 3, 0.14\n"
+        'print(f"  {name:<18} {n:>3} {hit * 100:>5.0f}% {brier:>7.4f}")\n',
+        encoding="utf-8",
+    )
+    assert registry.rate_lines(tmp_path) == ([], 1)
+
+
+def test_a_division_inside_the_rate_does_not_print_its_count(tmp_path: Path) -> None:
+    """The real defect, caught: the population is divided by and never printed."""
+    (tmp_path / "blind.py").write_text(
+        'hits, total = 3, 4\nprint(f"{hits * 100 / total:.0f}%")\n', encoding="utf-8"
+    )
+    assert registry.rate_lines(tmp_path) == (["blind.py:2"], 1)
+
+
+def test_a_second_rate_on_the_statement_is_not_a_denominator(tmp_path: Path) -> None:
+    """Two rates on one line denominate neither: one percentage is not the other's population."""
+    (tmp_path / "pair.py").write_text(
+        'a, b = 0.2, 0.3\nprint(f"{a:.0%} of {b:.0%}")\n', encoding="utf-8"
+    )
+    assert registry.rate_lines(tmp_path) == (["pair.py:2"], 2)
+
+
+def test_dot_format_and_plus_percent_are_invisible_and_the_line_says_so(tmp_path: Path) -> None:
+    """Finding 5(d): the blindness is stated where a reader sees it — on the page and in the
+    baseline — because a ratchet that overstates its reach is the defect it exists to count."""
+    (tmp_path / "invisible.py").write_text(
+        'x = 0.5\nprint("{:.0%}".format(x))\nprint(str(round(x * 100)) + "%")\n',
+        encoding="utf-8",
+    )
+    assert registry.rate_lines(tmp_path) == ([], 0)
+    line, code = registry.rate_audit(tmp_path)
+    assert code == 0, line
+    assert ".format" in line and "str(round" in line, line
+    assert '.format' in json.loads((ROOT / registry.BASELINE_FILE).read_text())["cannot_see"]
+
+
+def _baseline_at(root: Path, places: list[str]) -> None:
+    """A baseline file in the shape the gate reads: a set of `path:line`, never a count."""
+    target = root / registry.BASELINE_FILE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(
+            {
+                "measured": "2026-12-15",
+                "offenders_at_measurement": places,
+                "note": "a test fixture",
+                "cannot_see": "",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_an_appearance_reds_even_when_another_offender_vanished(tmp_path: Path) -> None:
+    """Finding 5(c): the baseline was a bare count, so three offenders appearing while three
+    vanished left it at 7 and green. A set cannot cancel an appearance with a disappearance."""
+    _baseline_at(tmp_path, ["gone.py:9"])
+    (tmp_path / "fresh.py").write_text('x = 0.5\nprint(f"{x:.0%}")\n', encoding="utf-8")
+    line, code = registry.rate_audit(tmp_path)
+    assert code == 1, line
+    assert "fresh.py:2" in line, line
+    assert "gone.py:9" in line, line
+
+
+def test_a_disappearance_alone_is_green_and_named_but_not_used_up(tmp_path: Path) -> None:
+    """A fall is a win and is said out loud; it takes its own place with it, nothing else."""
+    _baseline_at(tmp_path, ["gone.py:9"])
+    line, code = registry.rate_audit(tmp_path)
+    assert code == 0, line
+    assert "gone.py:9" in line and "take it out" in line, line
+    assert registry._baseline(tmp_path) == {"gone.py:9"}
+
+
+def test_the_baseline_is_a_set_of_places_and_not_a_number() -> None:
+    """Fields finding 5(c) on the real file: a count cannot see membership."""
+    data = json.loads((ROOT / registry.BASELINE_FILE).read_text(encoding="utf-8"))
+    assert isinstance(data["offenders_at_measurement"], list), data
+    assert "bare_rate_lines" not in data, data
 
 
 def test_a_bare_rate_added_to_the_tree_is_exit_one() -> None:
@@ -434,5 +585,23 @@ def test_a_bare_rate_added_to_the_tree_is_exit_one() -> None:
     assert line.startswith("bare rates: "), line
     assert " of " in line and "baseline " in line, line
     assert "cannot see" in line, line
-    baseline = registry._baseline(ROOT)
-    assert baseline > 0, "a baseline of zero would mean this tree prints no bare rate at all"
+    bare, _total = registry.rate_lines(ROOT)
+    assert set(bare) <= registry._baseline(ROOT), sorted(set(bare) - registry._baseline(ROOT))
+
+
+def test_make_reports_two_and_the_recipe_echoes_the_childs_one(tmp_path: Path) -> None:
+    """Review §6: "`make denominator` exits 1" is false — `make` returns **2** for any failed
+    recipe. The gate's own code is the child's, repeated on the recipe's last stderr line; this
+    asserts the child's 1 and names make's 2 as make's."""
+    (tmp_path / "fresh.py").write_text('x = 0.5\nprint(f"{x:.0%}")\n', encoding="utf-8")
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell; make is on PATH
+        [MAKE, "-s", "denominator", f"ARGS=--root {tmp_path}"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    echo = [line for line in done.stderr.splitlines() if line.startswith("denominator: exit ")]
+    assert echo, done.stderr[-2000:]
+    assert echo[-1].startswith("denominator: exit 1 —"), echo[-1]
+    assert done.returncode == 2, (done.returncode, "make's own status, not the gate's")

@@ -1,15 +1,11 @@
 {
   "measured": "2026-12-15",
-  "bare_rate_lines": 7,
-  "note": "ADR 0195 obligation 4. `scripts/denominator.py` walks this tree's python, finds every f-string conversion that formats a percentage, and counts the ones whose own statement prints no count beside the rate. The seven here are today's measurement, not a target: a rise is exit 1, a fall is a win and this number should come down with it. Raise it only with a reason a reader would accept.",
+  "note": "ADR 0195 obligation 4. `scripts/denominator.py` walks this tree's python, finds every f-string conversion that formats a percentage, and names the ones whose own statement prints no count beside the rate. A **set of places**, never a count: with a count, three offenders appearing while three vanished left it at 7 and the gate green (review of `lane/denominator-truth`, finding 5). A place here is a measurement, not a target: a rise is exit 1, a fall is a win and the line should come out of this list with it. Add a place only with a reason a reader would accept.",
   "offenders_at_measurement": [
-    "backend/app/composition/look_measure.py:253",
-    "backend/app/curated/flow/room_support.py:36",
-    "backend/app/curated/dev/pool_census.py:78",
-    "harness/bin/claims.py:425",
-    "harness/bin/claims.py:428",
-    "scripts/edition_reel/loop.py:102",
-    "scripts/edition_reel/index.py:148"
+    "harness/tests/test_visibility_progress.py:559",
+    "scripts/edition_reel/tests/test_showcase_vocabulary.py:119",
+    "scripts/export_tokens.py:124",
+    "scripts/report_facts.py:149"
   ],
-  "cannot_see": "A rate whose numerator or denominator is formatted in another statement, or a percentage built by str(round(x)). The audit reads text: it proves a count is printed on the same statement, never that the count is the right population."
+  "cannot_see": "A percentage built with `.format()`, `+ \"%\"` or `str(round(x))` — the audit reads f-string conversions only — and a rate whose count is formatted in another statement, or whose statement prints a number that is not the population. The audit reads text: it proves a count is printed on the same statement, never that the count is the right population."
 }
