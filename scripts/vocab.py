@@ -15,11 +15,11 @@ So this reads both sides and compares them:
 
 Two classes, because a page and a prompt are not the same artefact:
 
-* **enforced** -- `docs/harness/*.md`, `AGENTS.md`, `docs/README.md`. These are
-  read *now*, so a dead target is a red, and it names the nearest real target so the fix is one
-  word rather than a search.
-* **report-only** -- every other brief and page (including the untracked lane briefs): history. The count is printed (`§74`: the enforced
-  set is the decision) and never blocks, because a brief for a finished lane must not be rewritten.
+* **enforced** -- `docs/harness/*.md`, `AGENTS.md`, `docs/README.md`. These are read *now*, so
+  a dead target is a red, and it names the nearest real target so the fix is one word.
+* **report-only** -- every other brief and page (including the untracked lane briefs): history.
+  The count is printed (`§74`: the enforced set is the decision) and never blocks, because a
+  brief for a finished lane must not be rewritten.
 
 Exit: 0 every enforced claim resolves, 1 at least one does not, 2 could not read a side.
 """
@@ -41,6 +41,10 @@ _RULE = re.compile(r"^([A-Za-z][\w.@/-]*):(?!=)", re.M)
 _PHONY = re.compile(r"^\.PHONY:\s*(.+)$", re.M)
 #: The claim: a target inside backticks, after `make` and any flags.
 _CLAIM = re.compile(r"`\s*make(?:\s+-[A-Za-z]\S*)*\s+([A-Za-z][\w.@/-]*)")
+#: `~~…~~` is struck text: a record of a verb that once existed (`~~`make who`~~ was retired`).
+#: It asserts a *removal*, so it must not be read as an instruction. The law page carries these by
+#: design and its struck names outnumber its dead ones, so reading them as claims is a false red.
+_STRUCK = re.compile(r"~~[^~]+~~")
 #: A target that does not exist is allowed when the page admits it in the same breath. Without this
 #: the honest fix would be to delete a planned target from a plan, which is worse than naming it.
 #: Markdown wraps, so the marker may sit on the line before or after the claim.
@@ -82,7 +86,10 @@ def claims(text: str, page: str) -> list[Claim]:
     """Each backticked `make <target>` in a page, with the line it sits on."""
     lines = text.split("\n")
     out: list[Claim] = []
+    struck = [(hit.start(), hit.end()) for hit in _STRUCK.finditer(text)]
     for match in _CLAIM.finditer(text):
+        if any(lo <= match.start() < hi for lo, hi in struck):
+            continue  # a struck verb is a removal, not an instruction
         line = text.count("\n", 0, match.start())
         window = " ".join(lines[max(0, line - 1) : line + 2])
         out.append(

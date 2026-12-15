@@ -150,6 +150,20 @@ def test_an_unhedged_dead_verb_next_to_a_planned_one_is_still_red(tmp_path: Path
     assert "`make gate`" in out and "`make board`" not in out, out
 
 
+def test_a_struck_verb_is_a_removal_and_not_an_instruction(tmp_path: Path, capsys) -> None:
+    """`~~`make who`~~ was retired` asserts a removal. Reading it as a claim is a false red.
+
+    The law page carries struck names by design (a rule keeps its heading so citations resolve), and
+    the first ratchet run redded the law page for every verb it had already retired.
+    """
+    page = "`make board` should print; `~~`make value`~~` is not an instruction.\n"
+    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    vocabulary = vocab.main(["--root", str(root)])
+    out = capsys.readouterr().out
+    assert "`make value`" not in out, out
+    assert vocabulary == 1 and "`make board`" in out, "the live one is still a red"
+
+
 def test_json_names_the_page_the_line_and_the_nearest(tmp_path: Path, capsys) -> None:
     """Another tool reads this: the nearest verb is a list, not a sentence to parse."""
     root = _root(tmp_path, **{"docs__harness__A.md": "`make test`\n"})
