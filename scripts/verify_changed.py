@@ -43,7 +43,13 @@ sys.path.insert(0, str(ROOT))
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
-from scripts.impact import MAX_LIST, select, selector_closure  # noqa: E402
+from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
+from scripts.impact import select as impact_select  # noqa: E402
+
+#: The selection, injectable for the same reason as the runner: this composition is a function of
+#: two facts -- what is selected, and what a child returned -- so a test states both and proves the
+#: order without a 700-second suite.
+Selector = Callable[[Path, str], Selection]
 
 
 def _run(argv: list[str], run: Runner) -> tuple[int, float]:
@@ -63,7 +69,9 @@ def _run(argv: list[str], run: Runner) -> tuple[int, float]:
     return done.returncode, time.monotonic() - started
 
 
-def main(argv: list[str] | None = None, *, run: Runner = subprocess.run) -> int:
+def main(
+    argv: list[str] | None = None, *, run: Runner = subprocess.run, select: Selector = impact_select
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--base", default="origin/main", metavar="REV", help="the ref this branch is against"

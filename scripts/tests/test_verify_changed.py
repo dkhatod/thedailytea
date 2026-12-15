@@ -1,0 +1,127 @@
+"""`make verify-changed`: the static stage, the selection, the receipt — in that order.
+
+The composition is the target, so the target is what these tests drive: a fake runner records what
+was asked for and answers with a chosen exit code, and a fake selection states what the graph
+found. Both are the real signatures (`subprocess.run`, `impact.select`), which is why the script
+takes them as parameters.
+
+Two properties, and they are the whole point of composing rather than checking into a run:
+
+* **the static stage gates the suite** — a red static stage never starts a 700-second run, and its
+  code is the one that comes back;
+* **the fallback runs everything and says why** — the four cases `impact.select` cannot attribute
+  come back as the whole suite, never as a short green selection.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from scripts import verify_changed
+from scripts.impact import Selection
+
+
+def _selection(**overrides: object) -> Selection:
+    base: dict[str, object] = {
+        "base": "origin/main",
+        "changed": ("scripts/mod.py",),
+        "tests": ("scripts/tests/test_mod.py",),
+        "universe": 700,
+        "importers": 1,
+    }
+    base.update(overrides)
+    return Selection(**base)  # type: ignore[arg-type]
+
+
+class Recorder:
+    """The runner: records the argv it was handed and answers with the next code in the list."""
+
+    def __init__(self, *codes: int) -> None:
+        self.codes = list(codes)
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, argv: tuple[str, ...], **_kwargs: object) -> SimpleNamespace:
+        self.calls.append((argv[0], " ".join(argv[1:])))
+        return SimpleNamespace(returncode=self.codes.pop(0), stdout="", stderr="")
+
+
+def test_a_red_static_stage_never_starts_the_suite(capsys: pytest.CaptureFixture[str]) -> None:
+    """The static answer is seconds and the suite is minutes: spend the seconds first, always."""
+    run = Recorder(1)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select=lambda _root, _base: _selection()
+    )
+    assert code == 1
+    assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
+    assert "static red" in capsys.readouterr().out
+
+
+def test_the_exit_code_is_the_selected_run_s_own(capsys: pytest.CaptureFixture[str]) -> None:
+    """`| tail -5` once made a red suite read green: the child's code comes back unchanged."""
+    run = Recorder(0, 2)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select=lambda _root, _base: _selection()
+    )
+    assert code == 2
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "tests FILES=scripts/tests/test_mod.py"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "selected 1 of 700 test file(s)" in out, out
+    assert "red (2)" in out, out
+
+
+def test_an_unattributable_change_runs_the_whole_suite_and_says_why(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The honesty of the gate: no edge in the graph is not the same as no risk."""
+    run = Recorder(0, 0)
+    unattributable = _selection(
+        tests=(), fallback="no importer: nothing static reaches scripts/mod.py"
+    )
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select=lambda _root, _base: unattributable
+    )
+    assert code == 0
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "verify-fast"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "fell back to the whole suite" in out, out
+    assert "no importer" in out, out
+
+
+def test_an_empty_selection_with_a_change_runs_the_whole_suite(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No fallback reason and no test selected is still not a pass: hand the suite back."""
+    run = Recorder(0, 1)
+    empty = _selection(tests=())
+    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: empty)
+    assert code == 1
+    assert run.calls[-1] == ("make", "verify-fast"), run.calls
+    assert "empty selection" in capsys.readouterr().out
+
+
+def test_no_base_is_not_measured() -> None:
+    """Nothing to select is a refusal with a reason, never a green run of nothing."""
+    run = Recorder()
+    assert (
+        verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection()) == 2
+    )
+    assert run.calls == []
+
+
+def test_the_gate_is_the_selection_impact_prints() -> None:
+    """One selection path: the command `impact-base` prints is the one this target runs.
+
+    Read from the source, not executed: a second selector would pass every test above and still
+    disagree with `make impact-base` the day one of them changed.
+    """
+    text = (Path(verify_changed.__file__)).read_text(encoding="utf-8")
+    assert "impact_select" in text, "verify-changed must call impact's select, not its own"
+    assert "reverse_closure" not in text, "a second closure here is the second selection path"

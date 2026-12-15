@@ -37,9 +37,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "harness" / "bin"
+# ROOT first, and *ahead* of `harness/bin`: `harness/bin/harness.py` is a module, so a path where
+# `bin` precedes the root turns `import harness.core` into "harness is not a package". Re-inserted
+# rather than appended, so the order holds whoever imported this file.
 for entry in (str(BIN), str(ROOT)):
-    if entry not in sys.path:
-        sys.path.insert(0, entry)
+    if entry in sys.path:
+        sys.path.remove(entry)
+    sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 from tdt_test_visibility import selector, selector_closure  # noqa: E402
@@ -235,11 +239,14 @@ def select(root: Path, base: str) -> Selection:
         importers=len(closure.by_file),
         cap_hit=tuple(closure.cap_hit),
     )
-    if not touched:
-        return selection  # nothing to attribute: the static gate is the whole answer
+    # A deletion is checked *before* `not touched`: the ACMR diff above cannot see a removal, so a
+    # branch that only deletes arrives here with an empty change set and would otherwise read as
+    # "no python changed" -- the one answer a removal makes false.
     removed = _deletions(root, base)
     if removed:
         return replace(selection, fallback=f"deletion: {', '.join(removed[:MAX_LIST])} is gone")
+    if not touched:
+        return selection  # nothing to attribute: the static gate is the whole answer
     conftest = [path for path in touched if Path(path).name == _CONFTEST]
     if conftest:
         return replace(
@@ -276,6 +283,13 @@ def report_base(root: Path, base: str) -> int:
     head = _git(root, "rev-parse", "--short", "HEAD").strip() or "unknown"
     found = select(root, base)
     print(f"# impact-base — {base} .. {head}")
+    if found.fallback:
+        # Printed first, because it can be the *only* thing there is to say: a pure deletion has no
+        # file in the change set and is still a change.
+        print(_list_line("changed", list(found.changed)))
+        print(f"→ cannot attribute this change — {found.fallback}")
+        print("  So the selection is not the answer and the floor is the suite: make verify-fast")
+        return 0
     if not found.changed:
         print("changed 0 python file(s): this tree is identical to the base for python, so there")
         print("        is nothing to select and this is not a pass — nothing was measured.")
@@ -295,10 +309,6 @@ def report_base(root: Path, base: str) -> int:
             + ", ".join(found.cap_hit[:MAX_LIST])
         )
     print()
-    if found.fallback:
-        print(f"→ cannot attribute this change — {found.fallback}")
-        print("  So the selection is not the answer and the floor is the suite: make verify-fast")
-        return 0
     if not found.tests:
         print("→ no test reaches these files through an import, and nothing is left unattributed:")
         print("  the change is in a file nothing exercises, and an empty selection is not a pass.")
