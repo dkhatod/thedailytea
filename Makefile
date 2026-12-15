@@ -865,6 +865,18 @@ CLAIM ?=
 lanes:
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
+# --- A lane's FIRST command: open the work log and its sidecar before the first probe (LAW-QUEUE 68) ---
+# The trial's strict rung read `## LOG` in 0 of 10 work logs and every surviving timestamp was
+# `null`, because the sidecar was opened *after* the first probe — a clock reading taken late has
+# to be remembered, and a remembered stamp is not evidence. `make lane-start LANE=<x>` writes the
+# `## LOG` header and its opening row with `"t": <ISO now>, "stamp": "observed"`, opens the
+# sidecar through the same resolver as `make evidence` (one writer, one root), and prints the three
+# rungs the trial scores. Idempotent: a second run in the same lane appends nothing.
+.PHONY: lane-start
+lane-start:
+	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-start LANE=<lane>   (run it FIRST, before the first probe)'; exit 2; }
+	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
+
 # --- Where evidence goes: the clone's copy, never the worktree's (scripts/evidence.py) ---
 # `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`), so a worktree has
 # a COPY of the evidence dir. A lane that writes there has written where no one reads: on 14 Dec
