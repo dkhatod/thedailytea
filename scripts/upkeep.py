@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from collections import Counter
 from datetime import UTC, datetime
@@ -55,6 +54,10 @@ sys.path.insert(0, str(HERE))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 #: The window the brief names. `--since` takes any git approxidate.
 DEFAULT_SINCE = "90 days ago"
 #: "Who owns this" needs a habit, not a visit: three touches inside the window.
@@ -90,19 +93,16 @@ class NoHistory(SystemExit):
 
 def _run(root: Path, *args: str) -> str:
     try:
-        done = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", *args],  # noqa: S607 - git is on PATH
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:  # no git binary, or a hung repository
+        done = proc.run(["git", *args], cwd=root, timeout=120)  # git is on PATH
+    except OSError as exc:  # no git binary at all
         raise NoHistory(
             f"upkeep: git unavailable ({exc}): churn and owners are unmeasurable"
         ) from exc
-    if done.returncode != 0:
+    if done.timed_out:  # a hung repository, ended at our own budget
+        raise NoHistory(
+            "upkeep: git unavailable (timed out after 120s): churn and owners are unmeasurable"
+        )
+    if not done.ok:
         raise NoHistory(f"upkeep: git {args[0]} failed: {done.stderr.strip()}")
     return done.stdout
 

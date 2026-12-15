@@ -47,7 +47,6 @@ artefact, refused when unmeasured). This one is an index of premises. Same word,
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -58,27 +57,23 @@ from fact_seeds import Seed, seeds  # pyrefly: ignore[missing-import]
 SHELL = "/bin/sh"
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 OUT = ROOT / "evidence" / "facts.jsonl"
 
 
 def measure(command: str) -> tuple[bool, str]:
     """Run one probe: (held, its stdout stripped or its first stderr line)."""
-    try:
-        done = subprocess.run(  # noqa: S602 - a verify command IS a shell line, by design
-            command,
-            shell=True,
-            cwd=ROOT,
-            executable=SHELL,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except subprocess.TimeoutExpired:
+    # `shell=True, executable=SHELL` spelled as the argv it is: a verify command *is* a shell line.
+    done = proc.run([SHELL, "-c", command], cwd=ROOT, timeout=120)
+    if done.timed_out:
         return False, "timed out after 120s"
     out = done.stdout.strip()
-    if done.returncode != 0:
-        return False, (done.stderr.strip().splitlines() or ["exit " + str(done.returncode)])[0]
+    if not done.ok:
+        return False, (done.stderr.strip().splitlines() or ["exit " + str(done.code)])[0]
     return True, out
 
 
@@ -120,25 +115,13 @@ def _assert_count(seed: Seed, measured: str) -> str:
 
 
 def head_sha() -> str:
-    done = subprocess.run(
-        ["git", "rev-parse", "--short=9", "HEAD"],  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = proc.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT)  # git is on PATH
     return done.stdout.strip() or "unknown"
 
 
 def dirty() -> bool:
     """Tracked modifications only: an untracked scratch file does not change what a fact asserts."""
-    done = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = proc.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT)
     return bool(done.stdout.strip())
 
 

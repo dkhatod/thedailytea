@@ -9,7 +9,6 @@ because the near-budget line is a fact about `--changed` and not a second way to
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,8 +16,10 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent))  # `harness.core.proc` is the repo's one proc primitive
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 CEILING = 700  # backend/tests/*.py in check_sizes.SCOPES: a file with no budget gets this
 NO_CLAIM = "no claim was made in this checkout"
@@ -39,12 +40,8 @@ def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),  # noqa: S607 - on PATH
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
+    ran = proc.run(("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo)
+    assert ran.ok, f"git {args[0]} failed in the fixture: {ran.stderr}"
 
 
 def commit(repo: Path, message: str) -> None:

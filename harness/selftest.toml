@@ -82,6 +82,19 @@ invoker = "manual: the page a person opens when a gate is red; `make verdict` an
 valid = { args = ["ARGS=--list"], expect = "text" }
 invalid = { args = ["ARGS=no-such-gate"], expect = "refuses" }
 
+# `claims` is graded on `--score`, not `--check`, and that is not a weaker input: an unjudged claim
+# past its `expires` date reddens `--check` (silence is scored failed, by design, `claims.py` line 30),
+# so a `--check` valid probe would turn this row red on the register's calendar rather than on the
+# tree's. `--score` is the number a report pastes and it exits 0 whatever the register says.
+[[instrument]]
+name = "claims"
+entry = "harness/bin/claims.py"
+command = "make claims"
+timeout = 20
+invoker = "make ops runs it as its `claims` step (`scripts/ops.py`: `make claims ARGS=--check --score`), and a lane runs it at close per `docs/lanes.md`"
+valid = { args = ["ARGS=--score"], expect = "row" }
+invalid = { args = ["ARGS=--lane no-such-lane --check"], expect = "refuses" }
+
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
 [[registered]]
@@ -111,14 +124,6 @@ why = """`make scorecard` (`python -m harness.scorecard`) landed from lane/score
 this branch was cut. It wants a row: its valid probe is a priced table from a non-empty lake and its
 invalid probe is the refusal for an empty one, and the second is exactly what the empty-lake fixture
 this branch built a defect over can supply. That row is the scorecard lane's to write."""
-
-[[registered]]
-entry = "harness/bin/claims.py"
-why = """`make claims` runs this script directly and it has a real legend (`0` falsifiable · `1` a claim
-with no falsifier, expiry or evidence), so it wants an [[instrument]] row: its valid probe is
-`--check --score` on the landed register and its invalid probe is a register with a claim that has
-no falsifier. That row is the claims lane's to write, and `make ops` reads the target's own legend
-until it exists."""
 
 [[registered]]
 entry = "harness/session/report.py"
