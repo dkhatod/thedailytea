@@ -144,7 +144,18 @@ def affected_command(args: list[str], usage: str) -> int:
         depth = selection.stats.get("import_closure_depth") or 0
         if depth:
             cap = selection.stats.get("import_closure_max_depth_cap")
-            print(f"import closure: depth {depth} of cap {cap}.", file=sys.stderr)
+            line = f"import closure: depth {depth} of cap {cap}"
+            # Breadth: the closure's own answer against the tests the lake
+            # knows. Without it "depth 3 of cap 4" reads like a complete
+            # answer when the closure selected 5 of 5 000 tests.
+            known = selection.stats.get("universe") or 0
+            found = selection.stats.get("import_closure_nodeids") or 0
+            new = selection.stats.get("import_closure_discovered") or 0
+            if known:
+                line += f" · {found} of {known} nodeids ({100 * found / known:.1f} %)"
+            if new:
+                line += f" + {new} the lake has never run"
+            print(line + ".", file=sys.stderr)
         cap_hit = selection.stats.get("import_closure_cap_hit") or []
         if cap_hit:
             capped = selection.stats.get("import_closure_max_depth_cap")

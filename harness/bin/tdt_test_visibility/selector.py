@@ -392,6 +392,10 @@ def select_tests(
     closure_depth = 0
     closure_files = 0
     closure_cap_hit: list[str] = []
+    # The nodeids this channel selected, and the subset the lake had never
+    # seen: the valve must not count the second set as existing universe.
+    closure_selected: set[str] = set()
+    closure_discovered: set[str] = set()
     if closure_paths:
         universe_by_file: dict[str, list[str]] = {}
         for nid in universe:
@@ -408,6 +412,9 @@ def select_tests(
             nodeids = universe_by_file.get(rel) or _discover_test_nodeids(root_path, rel)
             for nid in nodeids:
                 sel.add(nid, f"import:{_module_of(target) or target} (depth {depth})")
+                closure_selected.add(nid)
+                if nid not in universe:
+                    closure_discovered.add(nid)
                 universe.add(nid)
 
     # Uncovered changed ranges, reported explicitly (never silently dropped).
@@ -448,7 +455,9 @@ def select_tests(
 
     sel.stats = {
         "selected": len(sel.selected),
-        "universe": len(universe),
+        # The universe the valve and the printed breadth are measured
+        # against: the lake's tests, not that set plus the closure's answer.
+        "universe": len(universe) - len(closure_discovered),
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
         "coverage_usable": usable,
@@ -456,14 +465,18 @@ def select_tests(
         "safety_valve": False,
         "git_error": git_error,
         # The import closure's own shape, printed beside the selection: the
-        # deepest test-to-changed-module depth reached, and any module whose
-        # importers fell past the cap (MAX_TEST_DEPTH) and were NOT selected.
+        # deepest test-to-changed-module depth reached, the nodeids it selected
+        # (its breadth against `universe`), how many of those the lake had
+        # never run, and any module whose importers fell past the cap
+        # (MAX_TEST_DEPTH) and were NOT selected.
         "import_closure_depth": closure_depth,
         "import_closure_files": closure_files,
+        "import_closure_nodeids": len(closure_selected - closure_discovered),
+        "import_closure_discovered": len(closure_discovered),
         "import_closure_cap_hit": closure_cap_hit,
         "import_closure_max_depth_cap": MAX_TEST_DEPTH,
     }
-    if universe and len(sel.selected) > MAX_FRACTION * len(universe):
+    if sel.stats["universe"] and len(sel.selected) > MAX_FRACTION * sel.stats["universe"]:
         for nid in sorted(universe):
             sel.add(nid, "safety-valve:selection-too-broad")
         sel.mode = "all"

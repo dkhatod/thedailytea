@@ -12,11 +12,15 @@ the selector (``tdt_test_visibility.selector_closure``) rather than growing a
 second one, which is why it is a separate script and not a flag on the receipt:
 one input contract (a git range vs a path), one question, one output.
 
-The sentence worth the script: when fan-in is 0 nothing static imports the
-module, so a change there cannot reach a consumer -- and the same reading is
-what makes a deletion safe.
+The sentence worth the script: when nothing static imports the module, a
+change there cannot reach a consumer -- and the same reading is what makes a
+deletion safe. Two exceptions are printed instead of that sentence: a
+``conftest.py`` (pytest loads it for every test under it, and no import
+statement does) and a file whose only importers are ``if TYPE_CHECKING:``
+imports (a real edge at import time, no runtime consumer).
 
-Exit codes: 0 = printed; 2 = usage error (missing path, unreadable graph).
+Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
+unreadable graph).
 """
 
 from __future__ import annotations
@@ -36,14 +40,17 @@ from tdt_test_visibility.selector_imports import _module_of  # noqa: E402
 MAX_LIST = 40
 
 
-def _list_line(label: str, paths: list[str]) -> str:
+def _list_line(label: str, paths: list[str], note: str = "") -> str:
     shown = ", ".join(paths[:MAX_LIST]) or "—"
     more = f"  …and {len(paths) - MAX_LIST} more" if len(paths) > MAX_LIST else ""
-    return f"{label} {len(paths)}: {shown}{more}"
+    return f"{label} {len(paths)}{note}: {shown}{more}"
 
 
 def report(root: Path, rel: str) -> int:
     target = root / rel
+    if target.is_dir():
+        print(f"impact: is a directory: {rel} (name a file inside it)", file=sys.stderr)
+        return 2
     if not target.is_file():
         print(f"impact: no such file: {rel}", file=sys.stderr)
         return 2
@@ -58,10 +65,20 @@ def report(root: Path, rel: str) -> int:
 
     graph = selector_closure.ModuleGraph(root)
     fan_in = graph.fan_in(rel)
-    print(_list_line("fan-in", fan_in))
+    typing_only = set(graph.typing_only_importers_of(rel))
+    note = f" ({len(typing_only)} typing-only)" if typing_only else ""
+    print(_list_line("fan-in", fan_in, note))
     print(_list_line("fan-out", graph.fan_out(rel)))
-    if not fan_in:
+    if not fan_in and Path(rel).name == "conftest.py":
+        print(
+            f"→ loaded implicitly by pytest for every test under {Path(rel).parent}:"
+            " pytest imports it itself, so a fan-in cannot exist."
+        )
+    elif not fan_in:
         print("→ nothing imports this; a change here cannot reach a consumer.")
+    elif len(typing_only) == len(fan_in):
+        print("→ no runtime consumer: every importer above is a TYPE_CHECKING-only")
+        print("  import, so nothing loads this module when the code runs.")
 
     closure = graph.reverse_closure([rel])
     reached = [
@@ -86,8 +103,11 @@ def report(root: Path, rel: str) -> int:
     print(
         "Limits: static AST imports only — a module bound through a string or"
         " importlib is invisible, and a test that reaches this file through a"
-        " fixture, not an import, is not an edge. fan-in 0 therefore means no"
-        " static importer, not 'safe to delete' without that check."
+        " fixture, not an import, is not an edge. pytest loads every"
+        " conftest.py for the tests under it without an import statement, and"
+        " an `if TYPE_CHECKING:` import is a real edge with no runtime consumer"
+        " (counted on the fan-in line). fan-in 0 therefore means no static"
+        " importer, not 'safe to delete' without those checks."
     )
     return 0
 

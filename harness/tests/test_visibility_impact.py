@@ -47,6 +47,10 @@ DEEP_TEST = "backend/tests/test_pipeline_deep.py"
 DEEP_NODEID = f"{DEEP_TEST}::test_deep_chain"
 CAP_TEST = "backend/tests/test_pipeline_cap.py"
 CAP_NODEID = f"{CAP_TEST}::test_cap_chain"
+#: The package `__init__` chain: test -> service -> `comp/__init__.py` -> changed c.
+SERVICE = "backend/app/comp/service.py"
+SERVICE_TEST = "backend/tests/test_package_reaches.py"
+SERVICE_NODEID = f"{SERVICE_TEST}::test_via_package"
 
 FILLER_FILES = (
     "backend/tests/test_api_users.py",
@@ -118,6 +122,22 @@ def _rewrite_c(root: Path, lines: int = 5) -> None:
     for n in range(lines):
         lines_text[n] = f"changed_{n} = {n}"
     path.write_text("\n".join(lines_text) + "\n", encoding="utf-8")
+
+
+def _add_package_reexport(root: Path) -> None:
+    """A re-exporting package ``__init__``, and a service that imports the package.
+
+    Real files in a real commit, like the deep chain: the point of the fixture
+    is the shape every package in this repository has (``from app.comp import
+    x`` names the *directory*, never a file called ``__init__``).
+    """
+    _write(root, "backend/app/comp/__init__.py", "from app.comp.deep.c import c_1\n")
+    _write(root, SERVICE, "from app.comp import c_1\n")
+    _write(
+        root,
+        SERVICE_TEST,
+        "from app.comp.service import c_1\n\n\ndef test_via_package():\n    assert c_1 == 1\n",
+    )
 
 
 def _head(root: Path, mutate: Any) -> str:
@@ -225,6 +245,35 @@ def test_graph_fan_in_and_fan_out_are_the_same_graph_read_backwards(tmp_path: Pa
     # consumer, and that sentence is what makes a deletion safe.
     assert graph.fan_in("backend/app/comp/lonely.py") == []
     assert graph.fan_in("backend/app/comp/deep/absent.py") == []
+
+
+def test_package_init_edge_survives_the_importer_prefilter(tmp_path: Path) -> None:
+    """A package ``__init__`` is imported by its *directory* name, not by ``__init__``.
+
+    ``importers_of`` used to prefilter candidate files on the basename, and for
+    ``app/comp/__init__.py`` that basename is the literal string ``__init__``,
+    so no file was ever a candidate: fan-in read 0 and ``make impact`` printed
+    "nothing imports this; a change here cannot reach a consumer" for 13 of the
+    50 package ``__init__`` files in this repository. The edge is one hop
+    (``service.py`` -> the package), so the closure reaches the test at depth 3.
+    """
+    root, _base = _repo(tmp_path)
+    _add_package_reexport(root)
+    base = _commit(root, "package")
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+
+    graph = selector_closure.ModuleGraph(root)
+    assert graph.fan_in("backend/app/comp/__init__.py") == [SERVICE]
+    assert graph.fan_in(SERVICE) == [SERVICE_TEST]
+
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+    assert SERVICE_NODEID in sel.selected, sel.selected
+    # Through the package, not by any other channel: the reason names the
+    # closure and its depth.
+    assert "import:app.comp.deep.c (depth 3)" in sel.selected[SERVICE_NODEID]
+    assert sel.stats["import_closure_depth"] == 3
 
 
 def test_impact_script_prints_fan_in_fan_out_and_tests(tmp_path: Path, capsys: Any) -> None:
@@ -378,6 +427,105 @@ def test_impact_script_refuses_a_missing_file(tmp_path: Path, path: str, capsys:
     (root / path).unlink()
     assert module.main(["--root", str(root), path]) == 2
     assert "no such file" in capsys.readouterr().err
+
+
+def test_impact_on_a_conftest_is_not_a_permission_to_delete(tmp_path: Path, capsys: Any) -> None:
+    """pytest loads ``conftest.py`` for every test in its directory: fan-in 0
+    there is a blind spot, not an absence of consumers."""
+    root, _base = _repo(tmp_path)
+    _write(root, "backend/tests/conftest.py", "def pytest_configure(config):\n    pass\n")
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+
+    assert module.main(["--root", str(root), "backend/tests/conftest.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "nothing imports this; a change here cannot reach a consumer" not in printed
+    assert "loaded implicitly by pytest for every test under backend/tests" in printed
+
+
+def test_impact_script_says_a_directory_is_a_directory(tmp_path: Path, capsys: Any) -> None:
+    root, _base = _repo(tmp_path)
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+
+    assert module.main(["--root", str(root), "backend/app/comp"]) == 2
+    err = capsys.readouterr().err
+    assert "is a directory" in err
+    assert "no such file" not in err
+
+
+def test_typing_only_import_is_disclosed_not_reported_as_a_runtime_consumer(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """``if TYPE_CHECKING: import x`` is a real import-time edge and a typing-only
+    one: the reader must see which, because no runtime consumer exists."""
+    root, _base = _repo(tmp_path)
+    _write(root, "backend/app/comp/annotated.py", _module("annotated"))
+    _write(
+        root,
+        "backend/tests/test_typing_faces.py",
+        "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+        "    from app.comp.annotated import annotated_1\n\n\ndef placeholder():\n    pass\n",
+    )
+    graph = selector_closure.ModuleGraph(root)
+    assert graph.fan_in("backend/app/comp/annotated.py") == [
+        "backend/tests/test_typing_faces.py"
+    ]
+    assert graph.typing_only_importers_of("backend/app/comp/annotated.py") == [
+        "backend/tests/test_typing_faces.py"
+    ]
+
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+
+    assert module.main(["--root", str(root), "backend/app/comp/annotated.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "fan-in 1 (1 typing-only)" in printed
+    assert "nothing imports this; a change here cannot reach a consumer" not in printed
+    assert "no runtime consumer" in printed
+
+
+def test_the_safety_valve_does_not_judge_a_universe_the_closure_inflated(tmp_path: Path) -> None:
+    """The valve asks "is this selection most of what we know?".
+
+    A cold lake knows 4 nodeids; the closure discovers 4 more on disk and adds
+    them to ``universe`` before the check, so the same 4 tests got counted on
+    both sides of the fraction. 4 of 4 known tests is a refusal to say
+    anything; 4 of 8 where the extra 4 are the closure's own answer is not a
+    smaller fraction.
+    """
+    root, _base = _repo(tmp_path)
+
+    def add_four(r: Path) -> None:
+        for index in range(4):
+            rel = f"backend/tests/test_pipeline_extra{index}.py"
+            _write(
+                r,
+                rel,
+                "from app.comp.deep.a import c_1\n\n\n"
+                f"def test_extra_{index}():\n    assert c_1 == 1\n",
+            )
+
+    add_four(root)
+    base = _commit(root, "four")
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+
+    # 4 extras + the deep chain, none of them ever run by this lake.
+    assert sel.stats["import_closure_discovered"] == 5, sel.stats
+    assert sel.stats["import_closure_nodeids"] == 0, sel.stats  # none were known
+    assert sel.stats["universe"] == len(FILLERS)  # the lake's own tests, not 4 + 5
+    assert sel.stats["safety_valve"] is True, sel.stats
+    assert sel.mode == "all"
 
 
 def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsys) -> None:

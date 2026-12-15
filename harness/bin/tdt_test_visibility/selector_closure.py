@@ -35,12 +35,28 @@ widening the selection.
 **Honest limits.** Relative imports are resolved against the file's own
 package (``from .sibling import x`` is an edge); one deeper than the package
 tree cannot be, and is dropped rather than guessed at. A module bound through
-``importlib.import_module`` or a string is invisible, and a test that reaches a
-file through a fixture has no import edge to see. The importers scan prefilters
-on the file's basename: every static import statement that names it contains
-that name (absolute, ``from .name`` or ``from . import name``), so the prefilter
-cannot lose an edge the AST walk would have found -- it only saves parsing the
-files that cannot have one.
+``importlib.import_module`` or a string is invisible; a test that reaches a
+file through a fixture has no import edge to see; and pytest loads every
+``conftest.py`` for the tests under it without any import statement, so those
+files have no fan-in at all. An ``if TYPE_CHECKING:`` import is a real edge at
+import time and is kept, and :meth:`ModuleGraph.typing_only_importers_of` says
+which importers exist only for annotations, because a reader deciding what a
+change reaches needs to know no runtime consumer exists.
+
+**The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
+files whose text does not contain the imported *module stem*, which every
+static import of a module file must contain. It used to compare the literal
+basename to ``__init__`` instead, so no package ``__init__.py`` could ever have
+an importer: 13 of this repository's 50 had one, read fan-in 0, and ``make
+impact`` printed "nothing imports this; a change here cannot reach a consumer"
+for them while the same run listed the tests that reach them. The same filter
+truncated the closure by 9.2 % of its selections, silently.
+**Never reintroduce a name-based filter.** A package has no sound name to
+filter on -- ``from .. import book`` names a child, ``from . import CONSTANT``
+names nothing -- so packages are scanned in full; for everything else the
+prefilter is only an optimisation over ``imports_of`` and is sound because
+:func:`_import_name` asks for the stem an import must contain. Anything
+narrower loses edges silently and re-opens the false sentence.
 """
 
 from __future__ import annotations
@@ -101,6 +117,74 @@ def module_file_candidates(module: str) -> list[str]:
     return paths
 
 
+def _import_name(rel_file: str) -> str:
+    """The name an import statement that resolves to ``rel_file`` must contain.
+
+    A module is imported by its own stem. This is the only sound prefilter for
+    a module file, and it is still not sound for a package ``__init__.py``:
+    importers write ``from .. import sibling`` or ``from . import CONSTANT``,
+    which name nothing in the package's own path -- so
+    :meth:`ModuleGraph._candidates` does not prefilter those at all.
+    """
+    return Path(rel_file).stem
+
+
+def _typing_guarded(tree: ast.AST) -> set[int]:
+    """Ids of the AST nodes under an ``if TYPE_CHECKING:`` (or ``typing.``) test."""
+    guarded: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        name = test.attr if isinstance(test, ast.Attribute) else getattr(test, "id", "")
+        if name != "TYPE_CHECKING":
+            continue
+        guarded.update(id(child) for child in ast.walk(node))
+    return guarded
+
+
+def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
+    """(every module the file imports, those imported only for typing).
+
+    The second set is what ``if TYPE_CHECKING:`` contributes and nothing else
+    does. It is a real import-time edge -- the AST walk is right to keep it --
+    but it is not a runtime consumer, and the two are printed differently.
+    """
+    try:
+        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, SyntaxError, ValueError):
+        return set(), set()
+    module = _module_of(rel_file)
+    package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]
+    parts = [part for part in package.split(".") if part]
+    guarded = _typing_guarded(tree)
+    all_mods: set[str] = set()
+    runtime_mods: set[str] = set()
+    typing_mods: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if len(parts) < node.level - 1:
+                    continue
+                anchor = parts[: len(parts) - (node.level - 1)]
+                name = ".".join(anchor + ([node.module] if node.module else []))
+            else:
+                name = node.module or ""
+            if not name:
+                continue
+            names = {name} | {f"{name}.{alias.name}" for alias in node.names if alias.name != "*"}
+        else:
+            continue
+        all_mods.update(names)
+        if id(node) in guarded:
+            typing_mods.update(names)
+        else:
+            runtime_mods.update(names)
+    return all_mods, typing_mods - runtime_mods
+
+
 def imports_of(root: Path, rel_file: str) -> set[str]:
     """Every module a python file imports (AST, any nesting, relatives resolved).
 
@@ -109,32 +193,7 @@ def imports_of(root: Path, rel_file: str) -> set[str]:
     inside ``a.b.mod`` is ``a.b.sibling`` -- so the graph sees the
     intra-package edges this repository writes for real.
     """
-    try:
-        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
-        return set()
-    module = _module_of(rel_file)
-    package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]
-    parts = [part for part in package.split(".") if part]
-    mods: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            mods.update(alias.name for alias in node.names)
-            continue
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        if node.level:
-            if len(parts) < node.level - 1:
-                continue
-            anchor = parts[: len(parts) - (node.level - 1)]
-            name = ".".join(anchor + ([node.module] if node.module else []))
-        else:
-            name = node.module or ""
-        if not name:
-            continue
-        mods.add(name)
-        mods.update(f"{name}.{alias.name}" for alias in node.names if alias.name != "*")
-    return mods
+    return imports_split(root, rel_file)[0]
 
 
 @dataclass
@@ -194,8 +253,9 @@ class ModuleGraph:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
         self._files: list[str] | None = None
-        self._imports: dict[str, set[str]] = {}
+        self._imports: dict[str, tuple[set[str], set[str]]] = {}
         self._edges: dict[str, set[str]] = {}
+        self._typing_edges: dict[str, set[str]] = {}
         self._mentioning: dict[str, list[str]] = {}
         self._texts: dict[str, str] = {}
 
@@ -204,27 +264,48 @@ class ModuleGraph:
             self._files = _python_files(self.root)
         return self._files
 
-    def imports_of_file(self, rel_file: str) -> set[str]:
-        """Parsed imports of one repo file (memoised per graph)."""
+    def _split_imports(self, rel_file: str) -> tuple[set[str], set[str]]:
         cached = self._imports.get(rel_file)
         if cached is None:
-            cached = imports_of(self.root, rel_file)
+            cached = imports_split(self.root, rel_file)
             self._imports[rel_file] = cached
+        return cached
+
+    def imports_of_file(self, rel_file: str) -> set[str]:
+        """Parsed imports of one repo file (memoised per graph)."""
+        return self._split_imports(rel_file)[0]
+
+    def typing_only_imports_of_file(self, rel_file: str) -> set[str]:
+        """Names imported only under ``if TYPE_CHECKING:`` (memoised)."""
+        return self._split_imports(rel_file)[1]
+
+    def _resolve(self, rel_file: str, typing_only: bool) -> set[str]:
+        """Repo files the named imports resolve to: one file's edges, by file."""
+        cache = self._typing_edges if typing_only else self._edges
+        cached = cache.get(rel_file)
+        if cached is None:
+            names = (
+                self.typing_only_imports_of_file(rel_file)
+                if typing_only
+                else self.imports_of_file(rel_file)
+            )
+            known = set(self.files())
+            cached = {
+                candidate
+                for name in names
+                for candidate in module_file_candidates(name)
+                if candidate in known
+            }
+            cache[rel_file] = cached
         return cached
 
     def files_imported_by(self, rel_file: str) -> set[str]:
         """The repo files one file's imports resolve to: its edges, by file."""
-        cached = self._edges.get(rel_file)
-        if cached is None:
-            known = set(self.files())
-            cached = {
-                candidate
-                for name in self.imports_of_file(rel_file)
-                for candidate in module_file_candidates(name)
-                if candidate in known
-            }
-            self._edges[rel_file] = cached
-        return cached
+        return self._resolve(rel_file, typing_only=False)
+
+    def typing_only_files_imported_by(self, rel_file: str) -> set[str]:
+        """The repo files one file imports only for annotations."""
+        return self._resolve(rel_file, typing_only=True)
 
     def _text(self, rel: str) -> str:
         """One file's text, read once per graph (a closure makes many passes)."""
@@ -246,14 +327,40 @@ class ModuleGraph:
         self._mentioning[name] = found
         return found
 
+    def _candidates(self, rel_file: str) -> list[str]:
+        """Files whose text could name an import of ``rel_file``.
+
+        This is the prefilter, and it is where the false sentence lived: it
+        compared ``Path(rel_file).name`` to ``__init__`` for every package
+        ``__init__.py``, so no file was ever a candidate and 13 of this
+        repository's 50 packages reported "nothing imports this". A package
+        also has **no** sound name to prefilter on -- ``from .. import book``
+        names a child, ``from . import CONSTANT`` names nothing in the tree --
+        so packages are scanned in full. The per-file memo makes that a
+        one-off: each file is parsed at most once per graph, which is cheaper
+        than one wrong "safe to delete".
+        """
+        if Path(rel_file).name == "__init__.py":
+            return self.files()
+        return self._files_mentioning(_import_name(rel_file))
+
+    def _importers(self, rel_file: str, typing_only: bool) -> list[str]:
+        """Files whose imports (or typing-only imports) resolve to ``rel_file``."""
+        edges_of = self.typing_only_files_imported_by if typing_only else self.files_imported_by
+        found = {
+            candidate
+            for candidate in self._candidates(rel_file)
+            if candidate != rel_file and rel_file in edges_of(candidate)
+        }
+        return sorted(found)
+
     def importers_of(self, rel_file: str) -> list[str]:
         """Files whose own imports resolve to ``rel_file``, one edge away."""
-        importers = {
-            candidate
-            for candidate in self._files_mentioning(Path(rel_file).name.removesuffix(".py"))
-            if candidate != rel_file and rel_file in self.files_imported_by(candidate)
-        }
-        return sorted(importers)
+        return self._importers(rel_file, typing_only=False)
+
+    def typing_only_importers_of(self, rel_file: str) -> list[str]:
+        """Importers that reach ``rel_file`` only for annotations, never at runtime."""
+        return self._importers(rel_file, typing_only=True)
 
     def fan_in(self, rel_file: str) -> list[str]:
         """What imports this file, one hop (the question before a deletion)."""

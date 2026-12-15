@@ -10,14 +10,17 @@ printed beside every selection (`observe affected`), not only in a report:
 the graph's build, and the escape rate with the denominator it came from.
 
 **What counts, and who owns each rule.** *Recordable* is the coverage
-collector's own notion (``coverage_collect._SOURCE_PREFIXES``: `backend/app/`
-for pytest, `frontend/src/` for vitest) with the collector's frontend
-suffixes -- a `.css` file has no recorded lines, so counting it would make
-the graph look smaller than it is. *With edges* and *nodeids* come from the
-lake's ``test_coverage``; *manifest tests* is the distinct test files the
-lake has observed, which is the test universe this graph is scored against.
-The escape rate is `selector.compute_escapes` per recorded selection, summed
-here: one scorer, one denominator, one line.
+collector's own notion of where it records lines
+(``coverage_collect._SOURCE_PREFIXES``: `backend/app/` for pytest,
+`frontend/src/` for vitest) with the frontend suffixes **this module** owns
+(`FRONTEND_SUFFIXES`) -- a `.css` file has no recorded lines, so counting it
+would make the graph look smaller than it is. No collector-side suffix rule
+exists: the collector records whatever a coverage report names, so this set is
+the one home for "a frontend file with attributions". *With edges* and
+*nodeids* come from the lake's ``test_coverage``; *manifest tests* is the
+distinct test files the lake has observed, which is the test universe this
+graph is scored against. The escape rate is `selector.compute_escapes` per
+recorded selection, summed here: one scorer, one denominator, one line.
 
 Nothing here writes unless asked, and every query fails soft: a lake
 predating a table must print a smaller number, never crash a selection.
@@ -31,7 +34,9 @@ from typing import Any
 from .coverage_collect import _SOURCE_PREFIXES
 from .selector import _rows, compute_escapes
 
-#: Frontend files a vitest coverage run can attribute lines to.
+#: Frontend files a vitest coverage run can attribute lines to. This module
+#: defines the set -- the collector has no suffix rule of its own, it records
+#: what a report names -- so this is its only home.
 FRONTEND_SUFFIXES = {".ts", ".tsx", ".js", ".svelte"}
 
 #: Selections scored per report. The escape rate is a rate over the recent
