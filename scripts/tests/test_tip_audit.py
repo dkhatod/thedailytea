@@ -227,7 +227,11 @@ def _repo(tmp_path: Path, monkeypatch) -> Path:
         tip_audit.git(*args, root=root)
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
     _commit(root, "the wall's subject")
-    monkeypatch.setattr(tip_audit, "WALLS", (("sabotage", "guards that bit", ("wall_dep.py",)),))
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), ""),),
+    )
     monkeypatch.setattr(tip_audit, "STAMPS", root / "tip_stamps.json")
     return root
 
@@ -271,6 +275,33 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     assert "--record" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
 
 
+def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, monkeypatch) -> None:
+    """A refusal that says only "the files have moved" cannot tell one re-read from four.
+
+    These stamps carry 6 to 119 inputs, so the reader's question is always "how much": the wall,
+    the number of inputs that moved out of the number watched, and the first few paths, because a
+    `STALE` a reader cannot size is a `STALE` a reader scrolls past.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    (root / "second.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "a second input for the same wall")
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py", "second.py"), ""),),
+    )
+    assert tip_audit.record(root) == 0
+
+    (root / "second.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "one of the wall's two inputs moved")
+
+    red = _verdict(root)
+    assert len(red) == 1, red
+    assert "1 of 2 input(s) have changed since" in red[0], red[0]
+    assert "second.py" in red[0], f"and which one: {red[0]}"
+    assert "wall_dep.py" not in red[0], f"but not the one that did not move: {red[0]}"
+
+
 def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> None:
     """The neighbour on the same tree: `--record` at the moved tree clears it, and only there."""
     root = _repo(tmp_path, monkeypatch)
@@ -293,8 +324,8 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
         tip_audit,
         "WALLS",
         (
-            ("sabotage", "guards that bit", ("wall_dep.py",)),
-            ("parity", "make targets", ("other.py",)),
+            tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), ""),
+            tip_audit.Wall("parity", "make targets", ("other.py",), ""),
         ),
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
