@@ -154,6 +154,17 @@ def git(*args: str, root: Path = ROOT) -> str:
     return done.stdout.strip() if done.code == 0 else ""
 
 
+def tree_condition(root: Path = ROOT) -> str:
+    """`clean` or `dirty`: the ambient condition this audit measured under.
+
+    A mutation wall edits a file and restores it, so an audit read *during* one sees an anchor
+    that is not there and would name a dead row that is alive. That is not hypothetical: it
+    happened to this instrument on its own author, and the red said `INEFFECTIVE` about a guard
+    whose anchor was intact at HEAD. A measurement carries its conditions, so this one does.
+    """
+    return "dirty" if git("status", "--porcelain", root=root) else "clean"
+
+
 def _catalogue() -> tuple[list, dict[str, str], tuple[str, ...]]:
     entries, unprovable, globs = sabotage._catalogue()
     return entries, dict(unprovable), tuple(globs)
@@ -168,6 +179,12 @@ def anchors(audit: Audit, root: Path = ROOT) -> None:
     answer: it is the same function, called without mutating anything.
     """
     entries, _, _ = _catalogue()
+    # Read once: the flag is about the tree the whole check just read, not about each row.
+    in_flight = (
+        " -- and the tree is DIRTY, so a mutation wall may be holding its own edit: re-run quiet"
+        if tree_condition(root) == "dirty"
+        else ""
+    )
     for entry in entries:
         if sabotage._touches(root, entry):
             audit.ok("anchor", entry.name)
@@ -176,7 +193,7 @@ def anchors(audit: Audit, root: Path = ROOT) -> None:
                 "anchor",
                 entry.name,
                 f"the anchor does not occur in {entry.target}: "
-                "this row proves nothing (INEFFECTIVE)",
+                f"this row proves nothing (INEFFECTIVE){in_flight}",
             )
 
 
@@ -332,7 +349,7 @@ def render(audit: Audit) -> str:
     lines.append(
         f"tip-audit: {passed}/{len(audit.findings)} check(s) pass · "
         f"{len(audit.failures)} red · {len(audit.walls)} wall(s) stamped · at "
-        f"{git('rev-parse', '--short', 'HEAD') or '?'}"
+        f"{git('rev-parse', '--short', 'HEAD') or '?'} · tree {tree_condition()}"
     )
     return "\n".join(lines)
 
