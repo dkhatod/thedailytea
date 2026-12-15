@@ -226,17 +226,22 @@ verify-static-delta:
 # exit 0. The lane commits every ~10 minutes, so that was the normal case, and four lanes read it as
 # a gate they had run. `$(BASE)` itself defaults to `origin/main`, which on a stacked branch is
 # other lanes' work (732 python files here, 12 against the parent commit), so it is deliberately
-# not this target's default: `STATIC_CHANGED_ARG` is empty unless a caller named a base.
+# not this target's default: `CALLER_BASE_ARG` is empty unless a caller named a base.
 # The empty branch still runs the doc sweeps - the incidents they exist for were docs-only commits -
 # and it names the linters it did not run instead of closing with a bare `green`. A base that cannot
 # be resolved is a refusal (exit 2), never an empty pass.
 # SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
 # discovery, which reads that line), so the two lines are deliberately identical: edit both or
 # neither.
-STATIC_CHANGED_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+# The caller's own base, and nothing when they did not name one: `$(BASE)` is a global default of
+# `origin/main` (line 109), which on a stacked branch is every sibling lane's work, so a recipe that
+# spells `--base "$(BASE)"` hands the gates a guess they must then refuse. `$(origin BASE)` is the
+# guard, not `$(BASE)`. Shared by `verify-static-changed` and `verify-changed`: one answer to "did a
+# human name a base?", because the composed gate and its static stage must not resolve it twice.
+CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
 verify-static-changed:
-	@base=`uv run python scripts/static_changed.py --print-base $(STATIC_CHANGED_ARG)` || exit $$?; \
-	files=`uv run python scripts/static_changed.py $(STATIC_CHANGED_ARG)` || exit $$?; \
+	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
@@ -264,9 +269,13 @@ verify-static-changed:
 # `conftest.py`, a changed test file, a test-directory helper and a deletion are all attributed
 # (the ladder and its rung are printed on the receipt). Exactly one of these two is
 # the gate for a branch; neither is a merge gate (`make verdict` is). Exits with the child's code.
+# The base is the resolver's, not this recipe's: `CALLER_BASE_ARG` passes `--base` only when a
+# caller named one, so a bare run takes the claim, else the merge base, and refuses a guessed base
+# too far behind HEAD in the same words as its static stage. Spelling `--base "$(BASE)"` here is
+# what shipped the trap one layer up: 1 082 commits behind HEAD and 735 files of other lanes' work.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/verify_changed.py --base "$(BASE)"
+	@uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every

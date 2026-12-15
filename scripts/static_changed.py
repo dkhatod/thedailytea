@@ -113,23 +113,13 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 0
-    if (
-        source == "merge-base"
-        and (behind := verdict_base.distance(ref)) > verdict_base.STALE_COMMITS
-    ):
+    if refusal := verdict_base.stale_guess(verdict_base.Base(ref, why, source), len(files)):
         # The widening that made this the wrong tree: measured 15 Dec on this feature line, the
-        # bare target selected 734 python files of other lanes' work and tripped 34 latent pyrefly
-        # errors their own nearer bases never reach, so a lane could not tell its own red from the
-        # line's. A base this far behind HEAD stopped describing where a lane started - the same
-        # line `verdict_base` already draws for a stale claim - so refuse instead of grading it.
-        print(
-            f"static-changed: refused, nothing was measured - no claim here and the only base git "
-            f"can name is {behind} commits behind HEAD, so those {len(files)} file(s) are every "
-            f"lane's work since {verdict_base.UPSTREAM}, not this lane's; pass "
-            "BASE=<the commit this lane started from> once, or `make claim`, and it selects only "
-            "its own",
-            file=sys.stderr,
-        )
+        # bare target selected 735 python files of other lanes' work (1 082 commits behind HEAD)
+        # and tripped 34 latent pyrefly errors their own nearer bases never reach, so a lane could
+        # not tell its own red from the line's. One clause for both gates, in `verdict_base`:
+        # `verify-changed` asks the same question one layer up and refuses in the same words.
+        print(f"static-changed: refused, nothing was measured - {refusal}", file=sys.stderr)
         return 2
     print(" ".join(files))
     return 0
