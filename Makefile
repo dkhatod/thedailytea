@@ -210,6 +210,19 @@ verify-static-changed:
 	uv run python scripts/check_sizes.py --changed && \
 	echo "verify-static-changed: green"
 
+# --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
+# The static half of the gate is scoped (`verify-static-changed` takes the changed python files) and
+# the suite half is not (`verify-fast` runs the whole fast suite for a one-line edit). This is the
+# composition, one selection: the scoped linters, then the tests an import closure reaches from the
+# changed files, then one receipt line. `make impact-base BASE=` prints that same selection.
+# When the graph cannot attribute a change -- a deletion, a `conftest.py`, a declared plugin load
+# site, a file nothing imports -- it says so and runs the whole suite, because a scoped gate that
+# silently ran fewer tests than the risk is worse than the slow one. Exactly one of these two is
+# the gate for a branch; neither is a merge gate (`make verdict` is). Exits with the child's code.
+.PHONY: verify-changed
+verify-changed:
+	@uv run python scripts/verify_changed.py --base "$(BASE)"
+
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
 # verdict at that sha says `UNKNOWN: no run in the lake`. On 14 Dec a pre-existing `ruff format` red
@@ -483,6 +496,17 @@ FILE ?=
 impact:
 	@test "$(origin FILE)" = "command line" || { echo 'usage: make impact FILE=<repo-relative path>'; exit 2; }
 	@uv run python scripts/impact.py "$(FILE)"
+
+# The same question asked of a branch: every python file this tree changes against BASE, the union
+# of their reverse closures, and the tests that reach them -- printed as the command to run. It is
+# the answer to "if I adjust this one thing here, what else is affected", and the selection half of
+# `make verify-changed`: that target runs the same selection, this one shows it.
+# `BASE` is line 102's, which is `origin/`-prefixed by default and *not* when you pass it (the trap
+# recon records against `verify-static-delta`): `BASE=land/final5` is a ref in this clone, and
+# `BASE=origin/main` arrives as `origin/origin/main`. Name the ref you mean, without the remote.
+.PHONY: impact-base
+impact-base:
+	@uv run python scripts/impact.py --base "$(BASE)"
 
 # Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
 # runs auto-ingest already; this backfills older run dirs and syncs spans).

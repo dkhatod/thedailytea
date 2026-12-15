@@ -31,7 +31,9 @@ unreadable graph).
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,14 +147,200 @@ def report(root: Path, rel: str) -> int:
     return 0
 
 
+def _git(root: Path, *args: str) -> str:
+    """One git command's stdout, or `""` -- a tree with no git is a tree with no changed files."""
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
+            ("git", *args),  # noqa: S607 - git is on PATH
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def changed(root: Path, base: str) -> list[str]:
+    """The python files this tree changes against `base`, tracked or untracked, sorted.
+
+    The same two commands `make verify-static-changed` runs (Makefile:198), because the question is
+    the same one -- *what did this branch touch* -- and two answers to it would drift apart.
+    """
+    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "*.py")
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "*.py")
+    return sorted({line.strip() for line in (tracked + untracked).splitlines() if line.strip()})
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What a branch's change selects, and -- the honest half -- when it cannot be attributed.
+
+    One value, two renderings: `impact-base` prints it and `verify-changed` runs it, so the command
+    a lane is shown and the command a gate runs cannot disagree.
+    """
+
+    base: str
+    changed: tuple[str, ...]
+    tests: tuple[str, ...]
+    universe: int
+    importers: int
+    cap_hit: tuple[str, ...] = ()
+    #: Why the selector cannot be trusted with this change, in the words the gate prints. Empty
+    #: means every changed file is attributed and the selection is the answer.
+    fallback: str = ""
+
+    def command(self) -> str:
+        """The selection as the command a lane types, or `""` when it is empty."""
+        return 'make tests FILES="' + " ".join(self.tests) + '"' if self.tests else ""
+
+
+#: A `conftest.py` is loaded by pytest for every test under it and no import statement names it, so
+#: the graph has no edge to attribute. Named here, not inferred.
+_CONFTEST = "conftest.py"
+
+
+def _load_site_files(root: Path) -> set[str]:
+    """The files a declared load site opens by path, and the loader that opens them.
+
+    The plugin host executes a package no import statement names: an import graph is blind to it by
+    construction, so a change under one of those globs has no edge and must not be scoped.
+    """
+    found: set[str] = set()
+    for site in selector_closure.LOAD_SITES:
+        found.update(str(path.relative_to(root)) for path in root.glob(site.glob) if path.is_file())
+        found.add(site.loader)
+    return found
+
+
+def _deletions(root: Path, base: str) -> list[str]:
+    """The `.py` files this tree deleted against `base`: a removal changes who is reachable."""
+    status = _git(root, "diff", "--name-status", "--diff-filter=D", base, "--", "*.py")
+    return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
+
+
+def select(root: Path, base: str) -> Selection:
+    """The tests that reach this tree's change against `base`, or why they cannot be trusted.
+
+    The fallback is the point, not a safety net: a scoped gate that silently runs fewer tests than
+    the risk is worse than the slow one, so every case the graph cannot attribute names itself and
+    hands the whole suite back.
+    """
+    touched = changed(root, base)
+    graph = selector_closure.ModuleGraph(root)
+    closure = graph.reverse_closure(touched)
+    candidates = [path for path in graph.files() if selector._is_test_file(path)]
+    tests = tuple(path for path in candidates if closure.reach(path) is not None)
+    selection = Selection(
+        base=base,
+        changed=tuple(touched),
+        tests=tests,
+        universe=len(candidates),
+        importers=len(closure.by_file),
+        cap_hit=tuple(closure.cap_hit),
+    )
+    if not touched:
+        return selection  # nothing to attribute: the static gate is the whole answer
+    removed = _deletions(root, base)
+    if removed:
+        return replace(selection, fallback=f"deletion: {', '.join(removed[:MAX_LIST])} is gone")
+    conftest = [path for path in touched if Path(path).name == _CONFTEST]
+    if conftest:
+        return replace(
+            selection,
+            fallback=f"conftest: {', '.join(conftest)} is loaded for every test under it",
+        )
+    loaded = sorted(set(touched) & _load_site_files(root))
+    if loaded:
+        return replace(
+            selection,
+            fallback=f"load site: {', '.join(loaded[:MAX_LIST])} is opened by path, not imported",
+        )
+    blind = [
+        path
+        for path in touched
+        if not selector._is_test_file(path) and not graph.importers_of(path)
+    ]
+    if blind:
+        return replace(
+            selection,
+            fallback=(
+                f"no importer: nothing static reaches {', '.join(blind[:MAX_LIST])}, so its only"
+                " consumer is a subprocess, a fixture, or nobody -- and the graph cannot say which"
+            ),
+        )
+    return selection
+
+
+def report_base(root: Path, base: str) -> int:
+    """Changed files against `base` -> their reverse closure -> the tests, as one command line."""
+    if not _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"):
+        print(f"impact-base: no such revision: {base}", file=sys.stderr)
+        return 2
+    head = _git(root, "rev-parse", "--short", "HEAD").strip() or "unknown"
+    found = select(root, base)
+    print(f"# impact-base — {base} .. {head}")
+    if not found.changed:
+        print("changed 0 python file(s): this tree is identical to the base for python, so there")
+        print("        is nothing to select and this is not a pass — nothing was measured.")
+        return 0
+    print(_list_line("changed", list(found.changed)))
+    print(
+        f"closure: {found.importers} file(s) import the changed set within"
+        f" {selector_closure.MAX_TEST_DEPTH} edge(s)"
+    )
+    print(f"tests {len(found.tests)} selected of {found.universe} test file(s) in the graph:")
+    for path in found.tests:
+        print(f"  - {path}")
+    if found.cap_hit:
+        print(
+            f"cap hit: {len(found.cap_hit)} file(s) reach the changed set through more than"
+            f" {selector_closure.MAX_TEST_DEPTH} import edges and are NOT selected: "
+            + ", ".join(found.cap_hit[:MAX_LIST])
+        )
+    print()
+    if found.fallback:
+        print(f"→ cannot attribute this change — {found.fallback}")
+        print("  So the selection is not the answer and the floor is the suite: make verify-fast")
+        return 0
+    if not found.tests:
+        print("→ no test reaches these files through an import, and nothing is left unattributed:")
+        print("  the change is in a file nothing exercises, and an empty selection is not a pass.")
+        return 0
+    print("run: " + found.command())
+    print(
+        "\nLimits: the closure is static AST imports, depth-capped at"
+        f" {selector_closure.MAX_TEST_DEPTH}, so a test that reaches a changed file through a"
+        " fixture or a string-bound module is invisible here and this selection is a floor, never"
+        " a ceiling. A non-python change is in `changed` but adds no import edge: only the files"
+        " that import it are selected."
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("path", metavar="FILE", help="repo-relative file to read the graph for")
+    parser.add_argument(
+        "path", metavar="FILE", nargs="?", help="repo-relative file to read the graph for"
+    )
+    parser.add_argument(
+        "--base",
+        metavar="REV",
+        help="answer instead for every file this tree changes against REV, and print the tests",
+    )
     parser.add_argument(
         "--root", metavar="PATH", help="checkout to inspect (default: this script's repository)"
     )
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
+    if bool(args.path) == bool(args.base):
+        print(
+            "impact: name a FILE, or --base REV — one input contract, and not both", file=sys.stderr
+        )
+        return 2
+    if args.base:
+        return report_base(root, args.base)
     return report(root, args.path.strip().removeprefix("./"))
 
 
