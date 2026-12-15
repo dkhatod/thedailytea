@@ -64,8 +64,48 @@ name = "doc-citation-census"
 entry = "scripts/check_doc_citations.py"
 command = "uv run python scripts/check_doc_citations.py"
 number = "doc lines citing a target that does not exist"
-proves = "one more citation of a target the Makefile does not have is one more line in the census"
-unproved = "no knob yet: every cheap input I tried either changes a page a lane reads (the file is the product here) or is refused before the count. The honest next step is a `--root` on the checker so a temp docs tree can carry the citation; that is a change to the instrument, not to this registry"
+proves = "the census is read off the tree it sweeps, not a list beside it: one phantom citation on a temp page is one more citation read and one more finding"
+proof = "a_phantom_citation_moves_the_doc_census"
+
+[[instrument]]
+name = "capacity-report"
+entry = "harness/core/capacity_report.py"
+command = "make capacity-report"
+number = "rows priced, and n per command class"
+proves = "one more receipt is one more row in the class its command matches, and a gate receipt does not land in the pytest row"
+proof = "a_receipt_moves_the_capacity_price"
+
+[[instrument]]
+name = "claims"
+entry = "harness/bin/claims.py"
+command = "make claims"
+number = "resolved claims the score counts, and the OVERALL n"
+proves = "an outcome row is what scores: a prediction alone counts 0, its judgement counts 1, and removing the outcome returns 0"
+proof = "a_judged_row_moves_the_claim_score"
+
+[[instrument]]
+name = "denominator"
+entry = "scripts/denominator.py"
+command = "make denominator"
+number = "the claims row's measured/eligible, and the header's PARTIAL count"
+proves = "a rate with no store prints UNKNOWN and one resolved row denominates it `1/1`, with the header's census moving with it"
+proof = "a_register_row_moves_the_denominator"
+
+[[instrument]]
+name = "tier-census"
+entry = "evidence/tier/counts.py"
+command = "make tier-census"
+number = "rows per tier, and whether PROPOSAL.md carries the line"
+proves = "one row added to table.tsv is one more in its tier, and the pinned page reds (exit 1) rather than agreeing"
+proof = "a_table_row_moves_the_tier_census"
+
+[[instrument]]
+name = "knob-proofs"
+entry = "scripts/knob_proofs.py"
+command = "make knob-proofs"
+number = "numbers registered on this page"
+proves = "the count is read from the manifest, so one more row is one more number and a row with both a proof and an unproved reason is refused"
+proof = "a_phantom_row_moves_the_proof_count"
 
 [[instrument]]
 name = "impact-fan-in"

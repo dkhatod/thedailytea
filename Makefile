@@ -985,6 +985,21 @@ vocabulary:
 selftest:
 	$(KIT_GUARD) uv run python -m harness.core.selftest $(ARGS)
 
+# --- Knob proofs: which numbers a lane acts on, and the input that moves each one -------------
+# The standard (VALIDATION §I3): every instrument that prints a number a lane acts on carries a
+# knob proof — change one input whose effect is predicted, assert the number moved *in that
+# direction*, hand the input back and assert `git status --porcelain` is what it was. This target
+# is the page: one row per registered number with the proof it has, and a 12th instrument cannot
+# print a number quietly, because `harness/knob_proofs.toml` is not its own denominator — every
+# `expect = row` instrument in `harness/selftest.toml` with no row here is printed by name.
+# Exit 0 every registered number moved and came back · 1 a proof is red (the number did not move,
+# or a fixture left the tree dirty) · 2 at least one number has no proof — NOT MEASURED, never
+# green. `ARGS=--only <name>` runs one proof. A proof is not a pytest test on purpose: it edits
+# files other lanes' tests read, so it runs one at a time here, never inside `-n auto`.
+.PHONY: knob-proofs
+knob-proofs:
+	$(KIT_GUARD) uv run python scripts/knob_proofs.py $(ARGS); rc=$$?; echo "knob-proofs: exit $$rc — 0 every number moved · 1 a proof is red · 2 a number has no proof" >&2; exit $$rc
+
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
 # the suite missed, and the test it added proves the fix was real. This replays each one backwards

@@ -59,7 +59,14 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from knob_inputs import PROOFS, ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
+from knob_inputs import PROOFS as GATE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
+from knob_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
+from knob_inputs_pages import PROOFS as PAGE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: Every proof this registry can run. Two modules because the 700-line ceiling is real: the gate
+#: outputs (`knob_inputs`) and the census pages (`knob_inputs_pages`), merged here so a row names
+#: one function and the page cannot tell which module it lives in.
+PROOFS: dict[str, Any] = {**GATE_PROOFS, **PAGE_PROOFS}
 
 MANIFEST = ROOT / "harness" / "knob_proofs.toml"
 SELFTEST_MANIFEST = ROOT / "harness" / "selftest.toml"

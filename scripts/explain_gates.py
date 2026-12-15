@@ -40,6 +40,7 @@ commit actually paid for, not a theory about what could go wrong.
 from __future__ import annotations
 
 from explain_gate_audit import AUDIT_GATES  # pyrefly: ignore[missing-import]
+from explain_gate_instruments import INSTRUMENT_GATES  # pyrefly: ignore[missing-import]
 from explain_gate_lane import LANE_GATES  # pyrefly: ignore[missing-import]
 from explain_gate_selfaudit import SELF_AUDIT_GATES  # pyrefly: ignore[missing-import]
 from explain_gate_shape import Gate, Retire  # pyrefly: ignore[missing-import]
@@ -545,66 +546,7 @@ GATES: tuple[Gate, ...] = (
         ),
         reproduce="uv run deptry backend/app plugins",
     ),
-    Gate(
-        id="sabotage",
-        kind="make",
-        decision="trust this guard, or write the mutation it lacks",
-        proves=(
-            "every guard in the catalogue still fails when its own subject is broken, "
-            "for its own reason string, and goes green again byte-identical"
-        ),
-        cost="~38 s warm here, 15/15 guards, one gate command each",
-        when="nightly job `guards`, in a detached worktree of the night's revision",
-        sha="f2f7018c",
-        prevents=(
-            "a guard that cannot fail: an assertion weakened to whatever the code does "
-            "stays green in its own gate forever, and only a mutation tells that apart "
-            "from a guard that proves something"
-        ),
-        causes=(
-            "a mutation is a real edit: run it in your own worktree, "
-            "never in a checkout another step shares",
-            "an UNPROVABLE row is presented, not failed: a guard needing a new "
-            "directory (the layer list, the empty features/) cannot be mutated in place",
-            "a red naming a reason string means the guard's message moved, "
-            "not that the product broke",
-        ),
-        fix=(
-            "restore the assertion the mutation removed, so the guard fails for its own "
-            "reason string; `--only NAME` runs one entry"
-        ),
-        reproduce="make sabotage",
-    ),
-    Gate(
-        id="flake-test",
-        kind="make",
-        decision="quote a sweep's stability, or say the detector cannot tell stable from flake",
-        proves=(
-            "the flake hunt still measures: its classifier is patched to 'never unstable' "
-            "and 'always unstable' and both go red, then a 50/50 coin is flagged beside a "
-            "deterministic file that must not be"
-        ),
-        cost="~4 s bare (`--selftest`); a sweep is RUNS x files and belongs under memguard",
-        when="nightly job `guards`; and before any sweep you intend to quote",
-        sha="76eb9b5d",
-        prevents=(
-            "a hunt that returned 0 always: 'no node varied' and 'the detector never "
-            "looked' printed the same green, and two wrongness classes (a junit with "
-            "zero cases, importlib classnames) were only found by running it"
-        ),
-        causes=(
-            "exit 2 is 'measured nothing', never a pass - read it before believing a green sweep",
-            "a DBT sweep needs a database server; bare `make flake-test` "
-            "is the selftest and needs none",
-            "1 means a node varied, 3 means the selftest failed: an overloaded rc "
-            "read backwards sends you hunting a flake that is not there",
-        ),
-        fix=(
-            "fix the classifier the selftest patches, never the coin: a selftest red means "
-            "the detector cannot tell stable from unstable"
-        ),
-        reproduce="make flake-test",
-    ),
+    *INSTRUMENT_GATES,
     Gate(
         id="ci-e2e",
         kind="ci",
