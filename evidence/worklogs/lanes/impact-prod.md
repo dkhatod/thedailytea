@@ -125,9 +125,14 @@ would ship a claim whose loader line nobody checked.
   names the two ignores so the scoped gate is green.
 - Tests run: 219 in 35 s (`make tests FILES=` over the 16 modules this change reaches, including
   `test_vocab.py` and `test_toolbelt_card.py`), plus the 23 falsifiers red-first at `820cb95fa`.
-- Self-review found one real defect in my own work and fixed it with a red-first guard: a
-*deletion-only* branch has no `changed` file, and `report_base` short-circuited on `not
-  changed` and printed "nothing was measured" over a selection it had just made. With the old
-  condition `test_a_deletion_only_branch_prints_its_selection` fails; with the fix it passes.
+- Self-review found **two** real defects in my own work, both the same root: a *deletion-only*
+  branch has `changed == ()`, because the ACMR diff cannot see a removal. `report_base` printed
+  "nothing was measured" over a selection it had just made, and `verify_changed` took its doc-only
+  short-circuit and printed a **green with nothing run** — the one shape of this gate that reports a
+  pass it did not earn. Both fixed with red-first guards
+  (`test_a_deletion_only_branch_prints_its_selection`,
+  `test_a_deletion_only_branch_runs_its_selection`), each proved to fail on the old condition and
+  pass on the new.
+- Selection cost on this branch's 6 changed files: 1.95 s wall, no new network or DB read.
 - `make impact FILE=` on three real files: `harness/tests/impact_fixture.py` (fan-in 3, tests 3),
   `scripts/vocab.py` (fan-in 1, tests 1), `backend/app/curated/flow/pieces.py` (fan-in 58, tests 249).
