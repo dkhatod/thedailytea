@@ -40,6 +40,7 @@ FROZEN: tuple[tuple[str, object], ...] = (
         ("tier: repo 496 · harness 9 · host 3 · unclassified 0", 0),
     ),
     ("a_phantom_row_moves_the_proof_count", "_registry_counts", (12, "knob proofs: 12 number(s)")),
+    ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
 )
 
 

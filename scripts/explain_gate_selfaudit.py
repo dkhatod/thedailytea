@@ -29,13 +29,13 @@ SELF_AUDIT_GATES: tuple[Gate, ...] = (
             "a verb that does not exist"
         ),
         proves=(
-            "every backticked `make <target>` in the pages a lane reads now - docs/harness/*.md, "
-            "AGENTS.md, docs/README.md, briefs/HEAD.md - names a rule the Makefile has, and so "
-            "does every docstring or comment line that starts with `make`"
+            "every backticked `make <target>` in the pages a lane reads now - `docs/harness/`, "
+            "the agent-facing `AGENTS.md` and `README` files - names a rule the Makefile has, "
+            "and so does every docstring or comment line that starts with `make`"
         ),
         cost=(
-            "under a second warm: 0.9 s measured with make and uv startup, reading 426 files and "
-            "72 claims; no network"
+            "under a second warm: 0.85 s measured with make and uv startup, and its own line "
+            "counts 631 claims in 97 files; no network"
         ),
         when=(
             "the unscoped form of `make verify-static` runs it first, and `make verify-docs` runs "
