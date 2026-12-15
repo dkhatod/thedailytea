@@ -184,7 +184,7 @@ def _known_lanes_note(study_data: dict[str, Any]) -> str:
 
 
 def _torn(tele: dict[str, Any]) -> list[str]:
-    """Each dropped row's own reason, because `torn 1` is a count, not something a reader can act on.
+    """Each dropped row's own reason: `torn 1` is a count, not something a reader can act on.
 
     The page is built under `LIMIT`, so the list is bounded: five reasons and the remainder as a
     number, never a scroll.

@@ -540,12 +540,7 @@ def witnessed(claim_: ledger.Claim, verb: str) -> bool:
 
 
 def _corroborates(row: dict, verb: str) -> bool:
-    """Whether this row's command invokes `verb`, by the module that owns the boolean.
-
-    An adapter that cannot be imported is not evidence: the row is refused rather than counted,
-    because "nothing else is allowed to be called adoption" and a missing rule must not become a
-    quiet yes.
-    """
+    """This row's command invokes `verb`: the one module's boolean, and a failure is a refusal."""
     try:
         from harness.session.receipts_rows import (  # pyrefly: ignore[missing-import]
             kit_corroborated,
@@ -553,7 +548,6 @@ def _corroborates(row: dict, verb: str) -> bool:
     except Exception:  # the adapter moved: the second witness is unavailable, not granted
         return False
     return kit_corroborated(row, verb) is True
-
 
 
 def scoreboard(claim_: ledger.Claim) -> str:

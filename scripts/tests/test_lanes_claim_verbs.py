@@ -543,7 +543,7 @@ def test_a_receipt_for_the_routed_verb_is_the_second_witness(
 def test_a_label_only_receipt_is_one_witness_and_never_two(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The review's forgery: `TDT_KIT=quick … true` has the branch and a later clock, and ran nothing.
+    """The review's forgery: `TDT_KIT=quick … true` has the branch and a later clock, ran nothing.
 
     The scoreboard filtered on the row's `kit` alone, so one environment variable bought the second
     witness -- the state the branch's own review called *two independent witnesses*. It now asks
