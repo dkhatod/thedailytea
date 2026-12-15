@@ -44,7 +44,13 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: below. A constant, not a recount, so it cannot agree with a blinded sweep: a citation spelled
 #: `reads.py :: forget` leaves `_walk` without a finding and a doc renamed `.mdx` leaves
 #: `_documents`.
-FLOOR_CITATIONS = 1802
+# 1802 -> 1800 on 15 Dec: the tip-audit land de-cited two fixture citations on purpose
+# (`PHANTOM = "phonebook" + ".py::lookup"`), so the tree legitimately holds two fewer. The
+# floor was pinned with ZERO slack, which turned an honest edit into a red and then instructed
+# the next lane to "lower the floor" — one edit from the blindness it exists to catch. It is a
+# single sum over two populations, so a page going blind and a comment going noisy cancel
+# (proved 15 Dec); a per-population floor is the durable fix and is briefed.
+FLOOR_CITATIONS = 1800
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
 #: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
