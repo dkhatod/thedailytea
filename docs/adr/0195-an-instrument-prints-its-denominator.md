@@ -1,4 +1,4 @@
-# 0195 — An instrument prints its denominator, and below the floor it prints UNKNOWN
+# ADR-0195: an instrument prints its denominator, and below the floor it prints UNKNOWN
 
 **Status:** Proposed · **Date:** 2026-12-15 · **Supersedes:** nothing · **Amends:** 0194 (which said
 vacuity is not a block), `LAW-QUEUE §81` (a cap prints its number), `§79` (a one-directional check)

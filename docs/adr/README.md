@@ -71,7 +71,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (197 ADRs, by number)
+### Everything else (198 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -272,6 +272,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0191** — the merge gate asks for evidence about this change, not for a suite run — the merge gate asks for evidence about this change, not for a suite run
 - **ADR-0192** — evidence qualifies by content, not by the sha it was measured at — evidence qualifies by content, not by the sha it was measured at
 - **ADR-0193** — a shot must prove it rendered the plan that was measured — a shot must prove it rendered the plan that was measured *(proposed)*
+- **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further
