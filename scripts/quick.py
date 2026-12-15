@@ -40,16 +40,19 @@ and whole-tree* and leaves the expensive ones to the gates that own them.
    lane learns to skip the gate.
 
 **What `quick` cannot see — say it in the footer, not in a footnote.** A logic bug that no
-whole-tree scan looks at; a cross-cutting change whose damage lands in a module the lake never
-covered; anything in `scripts/` or `harness/`, which `coverage_collect._SOURCE_PREFIXES` excludes
-from coverage, so those files can *never* have an edge (stage 4 is structurally a `backend/app/` +
-`frontend/src/` instrument); the frontend type gate; and a red that was already on your base —
-stage 1 does not attribute, it only names.
+whole-tree scan looks at; a cross-cutting change whose damage lands in a module no fed run
+executed — the lake records `backend/app/`, `frontend/src/`, `scripts/` and `harness/`
+(`source_roots.SOURCE_ROOTS`), so the horizon is the repository's and not the product's, but a
+`scripts/` module still has no edge until a run of the fed selection (`make test-visible` =
+`backend/tests harness/tests`) imports it; the frontend type gate; and a red that was already on
+your base — stage 1 does not attribute, it only names.
 
-**Exit codes.** 0 every stage green; 1 a stage red (any of them); 2 a stage that could not
-measure — the shape budget ran out before its candidates did, or the lake would not open and the
-manifest had nothing to fall back to. `make` returns 2 for any failed recipe, so the tool's own code
-is printed on its last line.
+**Exit codes, on the first line.** 0 every stage green; 1 a stage red (any of them); **2 a stage
+that could not measure — `2 = cannot be trusted`**, the shape budget ran out before its candidates
+did, or the clock could not finish the sample, or the lake would not open and the manifest had
+nothing to fall back to. The code *and the stage that caused it* are on the page's first line,
+because `make` returns 2 for any failed recipe and an exit code read alone names a wrong cause —
+the Makefile said `2 = dirty tree`, which this tool has never exited for.
 
 **A dirty tree is reported, not fatal, and that is a deliberate departure from the brief.** The
 defect the brief predicted is real for `selftest`, which refuses a dirty `STATE.md` because an
@@ -550,8 +553,23 @@ def last_line(output: str) -> str:
 # ------------------------------------------------------------------------------ the page
 
 
+def verdict(stages: list[Stage]) -> str:
+    """The page's own code and its cause, in the one line a lane reads before any stage row.
+
+    `make quick` printed its code last and the Makefile then printed a legend that was never true
+    of this tool (`2 = dirty tree`), so the last line a lane saw named a cause the run had not
+    measured. The state and its reason belong on line 1; the row below says which stage.
+    """
+    unmeasurable = [stage for stage in stages if stage.unmeasurable]
+    if unmeasurable:
+        stage = unmeasurable[0]
+        return f"exit 2 — cannot be trusted: {stage.name} — {stage.unmeasurable}"
+    reds = sum(len(stage.reds) for stage in stages)
+    return f"exit 1 — red, {reds} named below" if reds else "exit 0 — green"
+
+
 def render(stages: list[Stage], *, base: str, seconds: float) -> str:
-    lines = [f"quick: base {base} · {len(stages)} stages · {seconds:.1f} s"]
+    lines = [f"quick: base {base} · {len(stages)} stages · {seconds:.1f} s · {verdict(stages)}"]
     for stage in stages:
         # The row is the altitude a lane reads, so it may not say `green` for a stage the run
         # exits 2 on: `unmeasurable` is its own word, and it outranks the silence of a skip.
@@ -582,9 +600,10 @@ def render(stages: list[Stage], *, base: str, seconds: float) -> str:
 
 
 FOOTER = (
-    "quick: cannot see a logic bug, a cross-cutting change, anything under scripts/ or harness/ "
-    "(coverage_collect._SOURCE_PREFIXES is backend/app + frontend/src only, so those files can "
-    "never have an edge), the frontend type gate, or a red that was already on the base"
+    "quick: cannot see a logic bug, a cross-cutting change, a file no fed run has executed "
+    "(a scripts/ module has no edge until `make test-visible`'s selection — backend/tests + "
+    "harness/tests — imports it; the lake records backend/app, frontend/src, scripts and "
+    "harness), the frontend type gate, or a red that was already on the base"
 )
 
 

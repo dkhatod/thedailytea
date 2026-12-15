@@ -126,6 +126,26 @@ def test_the_footer_names_what_quick_cannot_see() -> None:
         assert phrase in quick.FOOTER, phrase
 
 
+def test_the_first_line_carries_the_verdict_and_its_reason() -> None:
+    """An exit code is never read alone: the page's own code and its cause are line 1.
+
+    Measured cost of the old shape (`make quick` on `lane/quick-honest` @ `21d9bc448`): the
+    page ended `quick: exit 2 — unmeasurable` and the Makefile then printed
+    `2 = dirty tree` — a legend that was never true of this tool — so the one line a lane sees
+    first named a cause the run had not measured. The state belongs at the altitude a lane
+    reads, and the reason with it.
+    """
+    stage = quick.Stage("affected", 15.0)
+    stage.unmeasurable = "affected: 47.9 s in the lake vs 13.3 s left — the clock stopped it"
+    first = quick.render([stage], base="abc", seconds=8.3).splitlines()[0]
+    assert first.startswith("quick: base abc · 1 stages · 8.3 s · exit 2"), first
+    assert "cannot be trusted" in first, first
+    assert "47.9 s in the lake" in first, first
+
+    quiet = quick.render([quick.Stage("static", 1.0)], base="abc", seconds=1.0).splitlines()[0]
+    assert quiet.endswith("exit 0 — green"), quiet
+
+
 def test_the_unknown_line_is_the_one_the_brief_specified() -> None:
     assert qa.unmeasured("backend/app/x.py") == (
         "affected: unknown (backend/app/x.py \u2014 no run executed it)"

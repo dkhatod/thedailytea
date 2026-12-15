@@ -775,13 +775,15 @@ verdict:
 # executed it)`; with no edge anywhere it falls back to the fast gate's manifest and says so.
 # The base is the lane's claim sha, never `origin/main`: the reading is stated in the verdict
 # rule above, and `$(origin BASE)` is the same guard for the same reason.
-# It cannot see a logic bug, a cross-cutting change, the frontend type gate, anything under
-# `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
-# 0 green, 1 red, 2 dirty tree; make reports 2 for any failed recipe, so the tool's own code is
-# the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
+# It cannot see a logic bug, a cross-cutting change, a file no fed run has executed (a `scripts/`
+# module has no edge until `make test-visible`'s selection imports it), the frontend type gate, or a
+# red already on your base. 0 green, 1 red, **2 cannot be trusted** — nothing was measured — and the
+# tool prints the code *and its cause* on the page's first line; `make` reports 2 for any failed
+# recipe, so its own line is never the verdict. See docs/harness/HOWTO-tooling.md and
+# `make explain ARGS=quick`.
 .PHONY: quick
 quick:
-	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
+	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; if [ $$rc -ne 0 ]; then echo "quick: exit $$rc — 2 = cannot be trusted: nothing was measured (the reason is the first line above), never a red" >&2; fi; exit $$rc
 
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input

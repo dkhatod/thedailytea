@@ -44,17 +44,22 @@ can vouch for a diff. Three absences, three words, none of them a zero:
                                                                    gate's own list, labelled
 
 **What it cannot see, and this is the whole point of the footer.** A logic bug no whole-tree scan
-looks at; a cross-cutting change whose damage lands in a module the lake never covered; **anything
-under `scripts/` or `harness/`** - `coverage_collect._SOURCE_PREFIXES` is `backend/app/` +
-`frontend/src/`, so those files can never carry an edge and `unknown` is structural there, not a
-testing gap you can close by waiting; the frontend type gate; and a red that was already on your base
-(stage 1 names a red and never attributes it).
+looks at; a cross-cutting change whose damage lands in a module no fed run executed; **a file the
+fed selection never imports** - the lake records the repository's own source roots
+(`backend/app/`, `frontend/src/`, `scripts/`, `harness/` - `harness/bin/tdt_test_visibility/source_roots.py`,
+one string to add a fifth), so a harness change can carry an edge, but a `scripts/` module still
+needs a run of `make test-visible`'s selection (`backend/tests harness/tests`) to import it, and
+`scripts/tests` is not in that selection today; the frontend type gate; and a red that was already on
+your base (stage 1 names a red and never attributes it).
 
-**Exit codes** are `0` green, `1` a stage red, `2` a stage that could not measure (the shape budget
-ran out, or the lake and the manifest were both empty). **A dirty tree is reported, not fatal** - a
+**Exit codes** are `0` green, `1` a stage red, **`2` cannot be trusted - nothing was measured** (the
+clock could not finish the sample, the shape budget ran out, or the lake and the manifest were both
+empty). The code *and the stage that caused it* are on the page's **first** line, because `make`
+returns 2 for any failed recipe and a code read alone names a wrong cause; the Makefile used to say
+`2 = dirty tree`, which this tool has never exited for. **A dirty tree is reported, not fatal** - a
 lane is dirty in the only state it ever asks this question, so `exit 2 on dirty` would make the fast
 gate refuse exactly when it is needed; what dirt costs is the strength of the claim, and the page says
-so. Check it with `make explain ARGS=quick`, and its own tests are
+so. Check the legend with `make explain ARGS=quick`, and its own tests are
 `uv run pytest scripts/tests/test_quick.py`.
 
 **Price a run before you start it.** **will this run kill the machine?** `make cost CMD='pytest …' ARGS='--cap <MB>'` answers fits / “would be killed at N MB” / unknown, before you pay it. `make explain` prints this line first for

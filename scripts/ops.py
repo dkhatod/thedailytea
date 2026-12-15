@@ -196,8 +196,11 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             key="quick",
             title="the tree's shape in ten seconds, before the expensive ruler",
             argv=["make", "quick"],
-            legend="0 no tree-shape defect · 1 a defect named in 10 s · 2 no `quick` target on "
-            "this tree (prove absence: `git show <base>:Makefile | grep -c '^quick:'`)",
+            legend="0 no tree-shape defect · 1 a defect named in 10 s · 2 cannot be trusted — "
+            "nothing was measured (the clock or the lake stopped a stage; a tree with no `quick` "
+            "target reads the same way, and `git show <base>:Makefile | grep -c '^quick:'` "
+            "proves which) — never a red and never `dirty tree`, which this tool reports without "
+            "failing",
             # First, and cheap, because `selftest` refuses a dirty tree and a lane is always dirty:
             # that correct refusal can hide a crash behind it (LAW-QUEUE 41 — a missing `rg` sat
             # behind the refusal and the page could not read its own failure). Ten seconds of tree
