@@ -4,8 +4,9 @@
 "this work log already has the block" — was a substring test: `"## LOG" in text`. So a log that
 *mentions* the block in prose was reported `(kept)` and stayed red, which is the trial's own
 foolable grep (§72) reproduced one layer down, in the tool that is supposed to fix it. The
-writer and the reader (`tools/worklog_lint.py`, untracked) must agree on what a block is, or the
-instrument lies in the direction of green.
+writer and the reader (`harness/devx/worklog_lint.py`, tracked since §71) must agree on what a block
+is, or the instrument lies in the direction of green - so they share **one** rule and the last test
+here asserts the identity rather than the equality of two copies.
 
 The properties, each one a way the instrument could look right and fail:
 1. **First run creates both files** — the work log with a `## LOG` header and a fenced row, and
@@ -33,9 +34,14 @@ sys.path.insert(0, str(SCRIPTS))
 
 import evidence  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: The lint's rule, spelled here as the *property* and not as an import: `worklog_log.py` lives in
-#: a gitignored directory (§71), so a test that imports it would be unrunnable in CI.
-HEADING_ALONE = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
+#: The lint's rule, **imported** — `harness/devx/worklog_log.py` owns it (§71 moved it out of the
+#: gitignored directory, which is what made an import impossible before). The identity is asserted
+#: below, so a future copy of this regex in either half is a red and not a review finding.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "harness" / "devx"))
+
+import worklog_log  # noqa: E402  # pyrefly: ignore[missing-import]
+
+HEADING_ALONE = worklog_log.LOG_HEADING
 
 
 @pytest.fixture()
@@ -66,6 +72,16 @@ def rows(text: str) -> list[dict]:
     if lines and lines[0].strip() in ("jsonl", "json"):
         lines = lines[1:]  # the fence's language tag is not a row
     return [json.loads(line) for line in lines if line.strip()]
+
+
+# --- 0. one owner: the writer uses the reader's rule ---------------------------
+def test_the_writer_and_the_reader_share_one_heading_rule() -> None:
+    """Accident (§71): the rule is spelled in two files, so a fix to one half is green in the
+    other."""
+    assert evidence.LOG_HEADING is worklog_log.LOG_HEADING, "imported, not re-spelled"
+    assert evidence.LOG_HEADING.pattern == r"^#{1,6}\s+LOG\s*$"
+    assert evidence.LOG_HEADING.flags & re.MULTILINE, "a heading is alone on its line, any level"
+    assert evidence.LOG_HEADING.flags & re.IGNORECASE
 
 
 # --- 1. the two files, on the first run --------------------------------------

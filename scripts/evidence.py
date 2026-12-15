@@ -54,11 +54,25 @@ ENV = "TDT_EVIDENCE"
 #: A lane name is a filename and a directory name: no `/`, no dot-lead, nothing that climbs.
 LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 LOG_HEADER = "## LOG"
-#: **The block, not the words.** `worklog_log.py` (the lint's half) requires the heading *alone on
-#: its line* and a fence beneath it. `"## LOG" in text` — the cheap test this replaces — reports
-#: `(kept)` for a log that only mentions the block in a sentence, so the writer would leave a lane
-#: red while telling it nothing was wrong (LAW-QUEUE 72, repeated one layer down).
-LOG_HEADING = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+#: **The block, not the words**, and it is **imported, never re-spelled.**
+#: `harness/devx/worklog_log.py`
+#: owns the heading rule and the lint reads it there, so the writer and the reader cannot drift: a
+#: second copy of this regex is how a lane got `(kept)` on a log that only mentioned the block in a
+#: sentence (LAW-QUEUE 72, repeated one layer down). The identity is recorded as a test in
+#: `scripts/tests/test_evidence_lane_start.py`, so a future re-spelling is a red and not a review.
+def _log_rule() -> re.Pattern[str]:
+    """The heading pattern from its one owner: `harness/devx/worklog_log.py`."""
+    sys.path.insert(0, str(ROOT / "harness" / "devx"))
+    from worklog_log import LOG_HEADING as owner  # pyrefly: ignore[missing-import]
+
+    return owner
+
+
+LOG_HEADING = _log_rule()
+#: "Is there a fence at all" — a different question from the lint's per-line row fence, which stays
+#: its own (`worklog_log.JSONL_FENCE`).
 FENCE = re.compile(r"^\s*```", re.MULTILINE)
 #: The trial's three rungs (LAW-QUEUE 68): what the lane's *first* move was, read from the LOG.
 RUNGS = (

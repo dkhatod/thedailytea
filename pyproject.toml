@@ -203,6 +203,11 @@ ignore = [
 "scripts/mutation_check.py" = ["S603", "S607"]
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
+# `harness/devx/` is the tracked home LAW-QUEUE 71 gave the work-log instruments: a print-and-exit
+# CLI whose page *is* its output (`make log-lint` is the one runner) and pytest tests that assert.
+# The same two reasons as `harness/bin/**` and `harness/tests/**`, not two new ones.
+"harness/devx/worklog_lint.py" = ["T20"]
+"harness/devx/tests/**" = ["S101"]
 # The harness CLI is a print-and-exit tool: stdout IS its interface, and every
 # subprocess call is a literal `git`/`make` argv it constructs itself. T20 and
 # S6xx are inherent to that shape, not defects. S602 comes from running the

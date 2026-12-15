@@ -1,3 +1,30 @@
+# STATE — land/final5 (landing lane `land-devx`)
+
+**Base:** `land/final4` @ `e9517d8a1`, worktree `/tmp/wt-ldevx`, branch `land/final5`.
+**Merged:** `lane/devx-home` (4 commits) — the work-log instrument now has a tracked home
+(`harness/devx/`, 35 tests, a dated baseline block, `make log-lint`) and §74's rule: a rule
+enforces what `git ls-files` tracks, the private corpus is counted report-only, and an absent
+corpus is a printed state rather than an exit code.
+**§54 pre-flight:** `merge-tree` tree `db49afd32`; `git diff --numstat e9517d8a1 db49afd32` →
+12 files, 11 of them code/target/spec — **not** content-empty, so a merge and not a delete.
+**Conflict:** one, `STATE.md` — resolved `--ours` and then rewritten here (a landing lane's page
+is the tree it was rendered on, §69); the branch's live open question is kept verbatim below.
+
+**Next command:** `cd /tmp/wt-ldevx && make law-check` (it refuses a dirty tree, so it runs
+before `make lane-start` writes this lane's log — §58 ordering, not the brief's literal "first").
+
+**Open question:** `harness-local/agent-workflow/LAW-QUEUE.md` is **gitignored** (`.gitignore:12`),
+so the five status headers that take `make law-check` from 11 reds to 0, and §42's
+`LANDED @ 9304307f9` flip, exist only in working-tree copies — `git clone` brings none of them.
+Two options, costed in this lane's report: track it in `docs/harness/` and delete the untracked
+copy (one home, but the law page then needs a lane to change), or gitignore-proof it by generating
+the status block from `git log` (no second home, but a rule's status becomes derived and the
+`UNMERGED @ branch` state must be computed). **Recommendation: generate.** Owner decision.
+
+**Last thing that worked:** `git coworktree add /tmp/wt-ldevx -b land/final5 e9517d8a1` — rc 0.
+
+---
+
 # STATE — land/final4 (landing lane `land-quick`)
 
 **Base:** `land/final3` @ `4db88d4aa`, worktree `/tmp/wt-lq`, branch `land/final4`.
@@ -83,3 +110,15 @@ sidecar with `"stamp": "observed"` and changed no byte on a second run.
 **Found, not yet fixed:** `scripts/evidence.py::lane_start` decides "the block exists" with a
 substring test (`LOG_HEADER in existing`), so a log that only *mentions* `## LOG` in prose is
 reported `(kept)` and stays red — the writer shares the trial grep's exact foolability (§72).
+
+---
+
+# STATE — lane/devx-home (merged into `land/final5`; kept verbatim, §54 additive-and-shown)
+
+**Next command:** `make verify-docs BASE=1084f1eaa` for the two doc edits, then push.
+**Open question:** should `harness-local/agent-workflow/LAW-QUEUE.md` be tracked? The five status
+headers that take `make law-check` from 11 reds to 0 live in a gitignored file, so no other checkout
+has them. A tracked law page creates a second home unless the `harness-local/` copy is deleted.
+**Last thing that worked:** `make log-lint` in a worktree with **no** `harness-local/` —
+`§10: 3 of 14 have a block · corpus: 0 report-only · enforced: 2 tracked, 0 red`,
+`LOG: enforced 4 tracked, 1 red (land-final.md)`, exit 1. And `make law-check` → 0 reds, exit 0.

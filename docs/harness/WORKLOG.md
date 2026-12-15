@@ -12,9 +12,14 @@ records "I tried three commands and all three were the wrong shape" is worth mor
 
 ## The `## LOG` block — run `make lane-start` first, not last
 
-**A work log without `## LOG` is red**, not thin (`tools/worklog_lint.py`, LAW-QUEUE 68). The trial's
+**A work log without `## LOG` is red**, not thin (`make log-lint`, LAW-QUEUE 68). The trial's
 strict rung reads this block and nothing else, and on 14 Dec it read **0 of 10** logs because lanes
-wrote the block last, if at all — by which time the start time had to be remembered.
+wrote the block last, if at all — by which time the start time had to be remembered. The check is
+`make log-lint` (`harness/devx/worklog_lint.py`, tracked since §71) and **it enforces the tracked
+logs**: `evidence/worklogs/lanes/*.md` is the set a red can be fixed in, while the gitignored
+`harness-local/` corpus is counted report-only, which is also why the same commit answers the same in
+a worktree that never received a copy. Red means one command (`make lane-start LANE=<lane>`) or one
+section (`## 10`), both named by the red.
 
 **One command, run before your first probe:** `make lane-start LANE=<lane>`. It writes this file
 with the header and an opening row whose `t` is a clock reading, opens your sidecar under the

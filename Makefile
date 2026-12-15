@@ -898,6 +898,22 @@ lane-start:
 	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-start LANE=<lane>   (run it FIRST, before the first probe)'; exit 2; }
 	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
 
+# --- The work-log rules, as one command every caller shares (LAW-QUEUE 71) ---
+# §10 (one row per kit verb) and the `## LOG` block the trial's strict rung reads (LAW-QUEUE 68),
+# in `harness/devx/` — tracked since §71, because two rules over lane logs that lived in a
+# gitignored `tools/` directory were neither reviewable nor measured by `check_sizes`. **One
+# runner** so a lane, CI and the trial call the same command instead of three copies of it.
+# **Enforced means tracked**: `evidence/worklogs/lanes/*.md` is the set a red can be fixed in, and
+# the gitignored corpus under `harness-local/` is counted report-only — which is also why the same
+# commit answers the same in a worktree that never received a `harness-local/`. Exit 0 every
+# enforced log passes, 1 a tracked log is red (named, with its fix), 2 measured nothing.
+# `ARGS=--verbose` prints every log; `ARGS=--summary` is the per-verb roll-up. Its own tests:
+# `uv run pytest harness/devx/tests -q`. Declared non-gate in the census (`make explain log-lint`):
+# it reports on lane logs, not on the product, and no `verify-*` chain calls it.
+.PHONY: log-lint
+log-lint:
+	$(or $(wildcard .venv/bin/python),uv run python) harness/devx/worklog_lint.py $(ARGS)
+
 # --- Where evidence goes: the clone's copy, never the worktree's (scripts/evidence.py) ---
 # `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`), so a worktree has
 # a COPY of the evidence dir. A lane that writes there has written where no one reads: on 14 Dec
