@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -31,8 +30,10 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # `harness.core.proc`
 
 import upkeep  # pyrefly: ignore[missing-import]
+from harness.core import proc  # pyrefly: ignore[missing-import]
 
 DAY = 86400
 
@@ -48,13 +49,8 @@ def _git(root: Path, *args: str, when: int | None = None, author: str = "A Dev")
         stamp = f"{when} +0000"
         env["GIT_AUTHOR_DATE"] = stamp
         env["GIT_COMMITTER_DATE"] = stamp
-    subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", *args],  # noqa: S607 - git is on PATH
-        cwd=root,
-        check=True,
-        capture_output=True,
-        env={**os.environ, **env},
-    )
+    ran = proc.run(["git", *args], cwd=root, env={**os.environ, **env})
+    assert ran.ok, f"git {args[0]} failed in the fixture: {ran.stderr}"
 
 
 def module(lines: int) -> str:
