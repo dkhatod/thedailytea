@@ -29,7 +29,6 @@ one that can catch a lane that edits the law and leaves it red.
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -39,6 +38,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(REPO))
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
 
 GIT = (
     "git",
@@ -52,13 +52,10 @@ GIT = (
 
 
 def git(root: Path, *args: str) -> str:
-    return subprocess.run(  # noqa: S603 - a fixed argv of fixture commands, no shell
-        [*GIT, *args],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    """One git command in a fixture repo, through the same runner the gate uses."""
+    done = proc.run([*GIT, *args], cwd=root, timeout=60)
+    assert done.code == 0, done.stderr
+    return str(done.stdout)
 
 
 def commit(root: Path, files: dict[str, str], message: str = "commit") -> str:

@@ -66,12 +66,15 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 LAW_PAGE = "harness-local/agent-workflow/LAW-QUEUE.md"
 CHANGELOG_PAGE = "docs/harness/STANDARD-CHANGELOG.md"
 ARCHIVE_GLOB = "docs/harness/STANDARD-CHANGELOG-*.md"
@@ -122,14 +125,10 @@ class Repo:
         self._trees: dict[str, frozenset[str]] = {}
         self._targets: dict[str, frozenset[str]] = {}
 
-    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ["git", *args],  # noqa: S607 - git is on PATH
-            cwd=self.root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    def git(self, *args: str) -> proc.Ran:
+        """One git command through the repo's own runner: a missing `git` is a refusal, not a crash
+        (§64's third defect), and our timeout is `proc.TIMEOUT` rather than a child's code."""
+        return proc.run(["git", *args], cwd=self.root, timeout=60)
 
     def out(self, *args: str) -> str:
         return self.git(*args).stdout
@@ -166,7 +165,7 @@ class Repo:
         return self._targets[ref]
 
     def is_ancestor(self, sha: str, head: str) -> bool:
-        return self.git("merge-base", "--is-ancestor", sha, head).returncode == 0
+        return self.git("merge-base", "--is-ancestor", sha, head).code == 0
 
     def dirty(self) -> list[str]:
         """Tracked or untracked changes, either of which makes the audit a claim about a hybrid."""
