@@ -194,11 +194,11 @@ ENTRIES: tuple[Entry, ...] = (
         target=SIZE_TARGET,
         find=SIZE_ANCHOR,
         replace=SIZE_PAD + "\n" + SIZE_ANCHOR,
-        gate="uv run python scripts/check_sizes.py --changed HEAD",
+        gate="uv run python scripts/check_sizes.py --changed --base HEAD",
         expect="over budget",
-        note="the lane's size answer. `--changed HEAD`, not the bare form: a clean tree with no "
-        "lane claim makes the bare form refuse to measure (exit 2, 'no claim, no --base'), honest "
-        "about the measurement and useless as a gate. Naming HEAD makes the change set the mutant.",
+        note="the lane's size answer, with `--base HEAD` named: a clean tree and no lane claim "
+        "make the bare form refuse to measure (exit 2, no claim), which is honest and useless as "
+        "a gate -- green in a claimed checkout, BASELINE RED in a detached worktree (15 Dec).",
     ),
     Entry(
         name="verify-static-changed-target",
