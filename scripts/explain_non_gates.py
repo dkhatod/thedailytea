@@ -386,7 +386,8 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="ops",
         does=(
-            "runs the unattended loop in order — `selftest`, the ordered landing queue (measured, "
+            "runs the unattended loop in order — `reap` first (the test trees whose lane is gone), "
+            "`selftest`, the ordered landing queue (measured, "
             "never merged), `report`/`scorecard`/`life` and their `--check`, `reds`/`claims`/"
             "`flakes` — then writes `evidence/ops/<date>.md`: what ran, what is green, three "
             "numbers, the queue, and what needs the owner with a reversible default and a date"
@@ -398,6 +399,21 @@ NON_GATES: tuple[NonGate, ...] = (
             "--check`) and must not stop a landing. Provisional: the day a person types it in CI "
             "and its exit code decides a merge, it becomes a Gate and needs a row in "
             "`scripts/explain_gates.py`"
+        ),
+    ),
+    NonGate(
+        target="reap",
+        does=(
+            "lists every pytest/python process whose parent is gone (`ppid` 1) or whose checkout "
+            "has no live claim and no commit in 30 minutes, with RSS and age; kills nothing "
+            "without `--execute`, which ends with `reaped N process(es), M MB`"
+        ),
+        because=(
+            "the answer is the list, not the exit code: `0` means nothing was found OR everything "
+            "named was ended, so a green here is `the leak is not mine to report` and a red would "
+            "be indistinguishable from a reaper that found and fixed the leak. A process under a "
+            "live claim is never touched, and `make ops` reads its receipt line as a fact on the "
+            "page rather than as a pass/fail"
         ),
     ),
     NonGate(

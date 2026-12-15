@@ -112,8 +112,49 @@ It clamps width and nothing else — selection, order and results are untouched,
 line's spelling, not a pass count.
 
 **What the clamp cannot see:** it clamps the width of a pytest process, not the number of pytest processes. Nine lanes
-at `-n 2` is still 18 workers, and nothing here reaps a tree whose lane is gone (**mechanism 2** above) — admission is a
-queue, not a fence, and a width is not a census.
+at `-n 2` is still 18 workers — and a tree whose lane is gone is not clamped at all, because nothing is there to read a
+profile. That is mechanism 2 below, and it has its own command.
+
+### The other half: `make reap`, for the children that outlive their lane
+
+A killed agent reparents its `pytest` tree to `launchd` and the tree keeps running: two background jobs were measured
+still running after the lane that started them ended, and *freeze × relaunch* accumulates them. `make reap`
+(`scripts/reap.py`) names them and kills nothing by default:
+
+```
+$ make reap
+reap: 1 candidate(s), 15 MB, oldest 22s
+  pid 18196       22s    15 MB  parent gone (ppid 1)       /private/tmp/reap-proof  .venv/bin/python -c import time; time.sleep(300)
+reap: nothing killed — 1 candidate(s) listed. Pass --execute (or `make reap ARGS=--execute`) to end them.
+
+$ make reap ARGS=--execute
+reaped 1 process(es), 15 MB
+```
+
+Two rules, and the weaker one says so. **Rule 1** is a proof: `ppid` 1 means whatever asked for the process is dead.
+**Rule 2** is silence: no live claim in the lane ledger *and* no commit in 30 minutes, because a live lane commits
+inside ten by rule. So `--execute` ends rule-1 rows, and ending a rule-2 row also needs `--quiet-worktrees` — a missed
+orphan costs memory, a killed live suite costs the work.
+
+**A process whose lane holds a live claim is never touched**, under either rule: `make reap` inside this lane's own
+claimed worktree printed `reap: nothing to reap (1 process(es) under a live claim, kept)` over a planted orphan. That guard
+is the reason this can run unattended, and it is why `make ops` runs `make reap ARGS=--execute` as **step 1** — the
+supervisor is the one command that already knows what the night should leave behind, and the receipt line becomes its page
+row (`- \`reap\` ok 2.1 s — reaped 3 process(es), 412 MB`).
+
+**The shape of the receipt.** `workers` is the width the lane **asked for** (`-n 18` → `18`, `-n auto` → `null`, since
+`auto` is symbolic), `njobs` is the width the guard let run, and `children_peak` is the largest number of descendants the
+guard's census saw while the child lived. The three together are the story this table could not read before — one real row
+from a guarded `-n 18` run on this tree (a 1 s run, so the census caught the startup window rather than a steady state):
+
+```json
+{"cmd": "uv run pytest harness/tests/test_capacity_profile.py -q -n 2 …", "njobs": 2, "workers": 18, "children_peak": 1, …}
+```
+
+the lane asked for 18, the guard allowed 2, and the census counted 1 descendant at its 0.4 s sample. A 12 s run of
+`harness/tests/test_capacity.py` recorded `children_peak: 11` on the same mechanism (a suite that spawns its own children),
+so the number is a measurement of the tree and not a constant of the guard. It costs one `ps` per second — 12 ms on a
+machine with 800 processes — plus at most 0.2 s before a finished run is reported.
 
 ## Why it is worth pursuing, and the cheap version first
 
