@@ -189,13 +189,17 @@ def _clamp_xdist(config: pytest.Config) -> None:
         from harness.core.capacity_profile import clamp_workers, workers_line
 
         wanted = getattr(config.option, "numprocesses", None)
-        total, capped = clamp_workers(wanted if isinstance(wanted, int) else 0, profile)
+        # One width for both answers: pyrefly could not prove `wanted` was an int at the print
+        # below (it is guarded six lines up, but the early `return` sits between), and `int(None)`
+        # is a TypeError waiting for the run where clamp_workers caps a non-int.
+        width = wanted if isinstance(wanted, int) else 0
+        total, capped = clamp_workers(width, profile)
         if not capped:
             return
         config.option.numprocesses = total
         config.option.maxprocesses = total
         config.option.tx = ["popen"] * total  # xdist rebuilt it from the count it was given
-        print(workers_line(profile, abs(int(wanted)), total), file=sys.stderr)  # noqa: T201 - ditto
+        print(workers_line(profile, abs(width), total), file=sys.stderr)  # noqa: T201 - ditto
 
 
 @pytest.hookimpl(tryfirst=True)
