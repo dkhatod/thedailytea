@@ -165,8 +165,10 @@ def derived_numbers(path: Path = SELFTEST_MANIFEST) -> tuple[Row, ...]:
     """The numbers `harness/selftest.toml` already declares, as rows nobody had to remember.
 
     `expect = "row"` is that file's own statement that an instrument's answer is a line carrying a
-    number. They are the denominator this registry cannot shrink by editing itself: a `row`
-    instrument with no row here is printed as `no proof`, by name, from the file that owns it.
+    number. This is the second net, not the denominator: `WITNESSES` below is what a *deletion*
+    reds against, and this is what catches the opposite arrival -- a new `row` instrument that
+    landed in neither the registry nor the table -- so it is printed as `no proof`, by name, from
+    the file that owns it, and exits 2.
     """
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     out: list[Row] = []
