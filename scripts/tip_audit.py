@@ -25,7 +25,9 @@ Four checks, one verdict each -- red means a certificate in somebody's report is
   `row`, or the test that pins it) must have a row in `harness/knob_proofs.toml`, and every row
   must have a witness. Neither side is derived from the other, and a witness is read before it is
   believed: the set was derived from one file that declared six of the thirteen numbers, so on
-  15 Dec deleting any of the other seven left both sides of the comparison green.
+  15 Dec deleting any of the other seven left both sides of the comparison green. What it cannot
+  see: a number whose instrument is in neither `WITNESSES`, the registry, nor `PROOFS` -- nothing
+  in the tree declares it, so no wall can miss it until somebody names it here.
 - **agree** -- a wall may only name an instrument the catalogue has, and every wall's
   "instruments with a knob proof" must be the *same* count, because they all read one file. This
   is the check that would have caught `0/15` beside the sibling wall's twelve.
