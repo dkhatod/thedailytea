@@ -56,7 +56,9 @@ def lake(tmp_path: Path, rows: list[str]) -> Path:
     return path
 
 
-def session_of(rows: list[str], gap: int = trial_report.SESSION_GAP_S) -> list[trial_report.Session]:
+def session_of(
+    rows: list[str], gap: int = trial_report.SESSION_GAP_S
+) -> list[trial_report.Session]:
     receipts = [trial_report.Receipt(**item) for item in map(_as_receipt, rows)]
     return trial_report.sessions(receipts, gap)
 
@@ -116,7 +118,12 @@ def test_ttc_is_measured_from_the_sessions_first_guarded_command() -> None:
 
 def test_a_bypass_row_is_read_from_its_own_field() -> None:
     rows = [
-        row("2026-12-15T10:00:00Z", "make verify-static-changed BASE=HEAD", bypass=True, capacity="bypass"),
+        row(
+            "2026-12-15T10:00:00Z",
+            "make verify-static-changed BASE=HEAD",
+            bypass=True,
+            capacity="bypass",
+        ),
         row("2026-12-15T10:02:00Z", "make explain", bypass=False, capacity="held"),
     ]
     session = session_of(rows)[0]
@@ -124,7 +131,9 @@ def test_a_bypass_row_is_read_from_its_own_field() -> None:
     assert [item.capacity for item in session.rows] == ["bypass", "held"]
 
 
-def test_an_empty_lake_is_zero_of_zero_measured_and_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_an_empty_lake_is_zero_of_zero_measured_and_exit_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = lake(tmp_path, [])
     code = trial_report.main(["--path", str(path), "--briefs", str(tmp_path / "briefs")])
     assert code == 2
@@ -137,7 +146,9 @@ def test_a_missing_lake_refuses_by_name(tmp_path: Path, capsys: pytest.CaptureFi
     assert trial_report.REFUSAL in capsys.readouterr().err
 
 
-def test_a_selection_that_matches_nothing_is_zero_of_zero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_selection_that_matches_nothing_is_zero_of_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = lake(tmp_path, [row("2026-12-15T10:00:00Z")])
     code = trial_report.main(["--path", str(path), "--lanes", "someone-else"])
     assert code == 2
@@ -181,9 +192,14 @@ def test_c3_names_the_class_it_cannot_measure(tmp_path: Path) -> None:
     assert "wait_s" in line  # the one field that would make it scorable
 
 
-def test_the_json_answer_carries_the_same_rows(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_json_answer_carries_the_same_rows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = lake(tmp_path, [row("2026-12-15T10:00:00Z"), row("2026-12-15T10:01:00Z")])
-    assert trial_report.main(["--path", str(path), "--json", "--briefs", str(tmp_path / "briefs")]) == 0
+    assert (
+        trial_report.main(["--path", str(path), "--json", "--briefs", str(tmp_path / "briefs")])
+        == 0
+    )
     got = json.loads(capsys.readouterr().out)
     assert got["totals"] == {
         "sessions": 1,

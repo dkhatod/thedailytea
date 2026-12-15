@@ -456,13 +456,13 @@ PROVENANCE: tuple[Provenance, ...] = (
         "trial-report",
         "none (an answer, not a file: the receipts lake is its input and one row per session is "
         "its output)",
-        0,
-        "manual",
-        declared="landed with the blind trial (lane/trial-report, 15 Dec): nothing runs it and no "
-        "code reads its answer -- the manager reads the two claim lines and dispatches the arm, "
-        "which is a decision, not a reader -- so the row is manual with 0 and shows in the "
-        "deletion queue until the trial closes and something consumes it. `--json` exists for "
-        "that consumer and none is wired yet",
+        1,
+        "gate:selftest",
+        declared="the reader is `make selftest`: its `expect = row` grading reads a number out of "
+        "the answer, so the row is an invoker and a reader the moment the instrument row landed. "
+        "The reader that matters for the trial -- the manager who reads the two claim lines and "
+        "dispatches the arm -- is a decision, not code, and `--json` exists for the consumer "
+        "nobody has wired yet",
     ),
     Provenance("setup-browsers", "none", 0, "manual"),
     Provenance("setup-check", "none", 1, "gate:setup"),

@@ -133,7 +133,7 @@ class Receipt:
 
 
 def normal(cmd: str) -> str:
-    """The command with `env VAR=...` assignments stripped: the guard records them, they run nothing."""
+    """The command without `env VAR=...`: the guard records them, they run nothing."""
     words = cmd.split()
     if words[:1] == ["env"]:
         words = words[1:]
@@ -211,7 +211,9 @@ def selected(branch: str, lanes: Sequence[str]) -> bool:
     """Whether a receipt's branch belongs to one of the named lanes (`trial` or `lane/trial`)."""
     if not lanes:
         return True
-    return any(branch == lane or branch == f"lane/{lane}" or branch.endswith(f"/{lane}") for lane in lanes)
+    return any(
+        branch == lane or branch == f"lane/{lane}" or branch.endswith(f"/{lane}") for lane in lanes
+    )
 
 
 @dataclass
@@ -342,7 +344,8 @@ def arm_lines(chosen: Sequence[Session], briefs: Path) -> list[str]:
         f"arm: {total} sessions on {len(lanes_all)} lanes · "
         f"discovered {len(found)} of {total} · ttc median {_median(ttc)} s (n={len(ttc)}) · "
         f"bypasses {bypasses} · rows {sum(len(session.rows) for session in chosen)}",
-        f"routed-first: {routed_first} of {total} sessions opened with a scoped tool, not the coarse gate",
+        f"routed-first: {routed_first} of {total} sessions opened with a scoped tool, "
+        "not the coarse gate",
         "",
         _claim_c2(blind_sessions, blind_found, len(lanes_all - blind_ids)),
         "",
@@ -358,9 +361,9 @@ def _claim_c2(
     head = "C2 (>= 3 of 12 blind sessions discover and invoke): "
     if not blind_sessions:
         return (
-            head
-            + "0 of 0 measured. No session in this selection was dispatched blind: all "
-            f"{routed_lanes} lane(s) it covers name a `make` target in their brief or have no brief, "
+            head + "0 of 0 measured. No session in this selection was dispatched blind: all "
+            f"{routed_lanes} lane(s) it covers name a `make` target in their brief "
+            "or have no brief, "
             "so there is no denominator -- an empty arm, not a zero. What is missing: 12 blind "
             "sessions (a brief with no `make ` in it) whose guarded runs reach this lake. Until "
             "then C2 is unscorable, and its falsifier (`< 2 of 12`) cannot fire either."
@@ -368,13 +371,18 @@ def _claim_c2(
     n = len(blind_sessions)
     d = len(blind_found)
     if n < 12:
-        verdict = f"{d} of {n} measured -- the pre-registered denominator is 12, so this is a running count, not the claim"
+        verdict = (
+            f"{d} of {n} measured -- the pre-registered denominator is 12, so this is a "
+            "running count, not the claim"
+        )
     elif d >= 3:
         verdict = f"{d} of {n} -- confirmed"
     elif d < 2:
         verdict = f"{d} of {n} -- falsified"
     else:
-        verdict = f"{d} of {n} -- neither confirmed nor falsified (C2 needs 3, its falsifier needs <2)"
+        verdict = (
+            f"{d} of {n} -- neither confirmed nor falsified (C2 needs 3, its falsifier needs <2)"
+        )
     caveat = (
         "\n      Caveat the design cannot remove: a receipt proves the tool was *invoked*, never "
         "that the lane *explored* before invoking -- `make help` and a docstring read leave no "
@@ -384,20 +392,21 @@ def _claim_c2(
     return head + verdict + caveat
 
 
-def _claim_c3(chosen: Sequence[Session], wall: int, b1: int, b1_pct: str, guarded: int, bypasses: int) -> str:
+def _claim_c3(
+    chosen: Sequence[Session], wall: int, b1: int, b1_pct: str, guarded: int, bypasses: int
+) -> str:
     """C3: the largest wall-time class, or the honest statement of what the lake cannot split."""
     head = "C3 (the largest wall-time class is B1 waiting, not B6 capacity queue): "
     if not chosen:
         return head + "0 of 0 measured. No session was selected, so no class has a total."
     unattributed = max(0, wall - b1)
-    share = "--" if not wall else f"{100 * unattributed / wall:.0f}%"
     return (
         head
         + f"unscorable as pre-registered. The lake times one class only: B1 is {b1} s of {wall} s "
-        f"session wall ({b1_pct}); the remaining {unattributed} s ({share}) is unattributable -- "
+        f"session wall ({b1_pct}); the other {unattributed} s of {wall} s is unattributable -- "
         "no row says whether it was a retry (B2), a re-read (B3), a wrong tool (B4), the coarse "
-        f"gate (B5), the queue (B6) or a review wait (B7). B6 specifically cannot lead *or* lose in "
-        f"this data: {guarded} of {sum(len(s.rows) for s in chosen)} rows carry a capacity state "
+        f"gate (B5), the queue (B6) or a review wait (B7). B6 cannot lead *or* lose: "
+        f"{guarded} of {sum(len(s.rows) for s in chosen)} rows carry a capacity state "
         f"and {bypasses} bypassed the queue; 0 of them can carry `pending` "
         "(`harness/core/capacity.py` writes the state after admission), and "
         "`scripts/memguard.sh` starts its clock after `plan_wait`, so no receipt records a queue "
@@ -419,7 +428,9 @@ def render(chosen: Sequence[Session], path: Path, skipped: int, gap_s: int, brie
     return "\n".join([header, column, *body, *arm_lines(chosen, briefs)])
 
 
-def payload(chosen: Sequence[Session], path: Path, skipped: int, gap_s: int, briefs: Path) -> dict[str, Any]:
+def payload(
+    chosen: Sequence[Session], path: Path, skipped: int, gap_s: int, briefs: Path
+) -> dict[str, Any]:
     """The same answer for a consumer: per session rows plus the totals behind the two claims."""
     return {
         "lake": str(path),
@@ -452,10 +463,18 @@ def payload(chosen: Sequence[Session], path: Path, skipped: int, gap_s: int, bri
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="score the blind adoption trial from the receipts lake")
-    parser.add_argument("--lanes", default="", help="comma-separated lane ids (`trial` or `lane/trial`)")
-    parser.add_argument("--since", default="", help="ISO timestamp; keep sessions starting at or after it")
-    parser.add_argument("--gap", type=int, default=SESSION_GAP_S, help="seconds of silence that split sessions")
+    parser = argparse.ArgumentParser(
+        description="score the blind adoption trial from the receipts lake"
+    )
+    parser.add_argument(
+        "--lanes", default="", help="comma-separated lane ids (`trial` or `lane/trial`)"
+    )
+    parser.add_argument(
+        "--since", default="", help="ISO timestamp; keep sessions starting at or after it"
+    )
+    parser.add_argument(
+        "--gap", type=int, default=SESSION_GAP_S, help="seconds of silence that split sessions"
+    )
     parser.add_argument("--path", default="", help="the receipts file (default: the lake's own)")
     parser.add_argument("--briefs", default="", help="the briefs dir the arm is classified from")
     parser.add_argument("--json", action="store_true", help="one JSON object instead of the table")
@@ -469,14 +488,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{REFUSAL}: --since {opts.since!r} is not an ISO timestamp", file=sys.stderr)
         return 2
     if not path.is_file():
-        print(f"{REFUSAL}: no receipts lake at {path} (nothing ran through the guard)", file=sys.stderr)
+        print(
+            f"{REFUSAL}: no receipts lake at {path} (nothing ran through the guard)",
+            file=sys.stderr,
+        )
         return 2
     try:
         rows, skipped = read_rows(path)
     except OSError as failure:
         print(f"{REFUSAL}: cannot read {path}: {failure}", file=sys.stderr)
         return 2
-    kept = [row for row in rows if selected(row.branch, lanes) and (since is None or row.ts >= since)]
+    kept = [
+        row for row in rows if selected(row.branch, lanes) and (since is None or row.ts >= since)
+    ]
     chosen = sessions(kept, opts.gap)
     if not chosen:
         asked = ",".join(lanes) or "all"

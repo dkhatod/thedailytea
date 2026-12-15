@@ -146,7 +146,7 @@ name = "trial-report"
 entry = "scripts/trial_report.py"
 command = "make trial-report"
 timeout = 20
-invoker = "manual: the blind trial's scoring page - the manager reads the two claim lines and dispatches the arm. Nothing else can own a rate about the harness itself, and no gate would be improved by one"
+invoker = "gate:selftest - its answer row is graded every page; the person who acts on the two claim lines is the manager dispatching the arm, which is a decision, not a gate"
 valid = { args = [], setup = '''
 mkdir -p "$VISIBILITY_HOME"
 cat > "$VISIBILITY_HOME/receipts.jsonl" <<'JSON'

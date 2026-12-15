@@ -29,6 +29,7 @@ import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
@@ -448,6 +449,54 @@ def a_test_moves_the_selected_count() -> str:
 
 #: The proofs this registry can run, by the name a row's `proof` field uses. A row naming a
 #: function that is not here is red: deleting a proof cannot pass silently either.
+def a_new_session_moves_the_discovery_count() -> str:
+    """`scripts/trial_report.py`: sessions, and how many of them found a scoped tool.
+
+    The knob is one receipt line, not the tree, because the number is arithmetic over rows: a lane
+    at 10:00 and 10:10 is one session with one discovery; a third run at 20:00 -- no scoped tool --
+    is 2 sessions and still 1 discovery, and `gap_s` at 20 h collapses it back to 1 and 1. The
+    invocation trap is the direction that matters: the same three rows are *two* tool invocations
+    in one session, and a report that counted invocations would print 2 discoveries where the
+    claim the trial pre-registered counts 1.
+    """
+    import trial_report  # pyrefly: ignore[missing-import] - a sibling script, on sys.path
+
+    def rows(ts: list[str], cmds: list[str]) -> list[trial_report.Receipt]:
+        return [
+            trial_report.Receipt(
+                ts=datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(UTC),
+                seconds=10,
+                exit=0,
+                cmd=cmd,
+                bypass=False,
+                capacity="held",
+                branch="lane/probe",
+            )
+            for stamp, cmd in zip(ts, cmds, strict=True)
+        ]
+
+    def counted(gap: int) -> tuple[int, int]:
+        made = trial_report.sessions(
+            rows(
+                ["2026-12-15T10:00:00Z", "2026-12-15T10:10:00Z", "2026-12-15T20:00:00Z"],
+                ["make find TERM=card", "make find TERM=unit", "make verify-fast"],
+            ),
+            gap,
+        )
+        return len(made), sum(1 for session in made if session.tool)
+
+    once = counted(trial_report.SESSION_GAP_S)
+    wide = counted(20 * 3600)
+    if once != (2, 1):
+        raise ProofFailed(f"sessions, discovered: expected (2, 1) at the default gap, read {once}")
+    if wide != (1, 1):
+        raise ProofFailed(f"a 20 h gap did not collapse the two sessions: read {wide}")
+    return (
+        f"sessions, discovered: {once[0]}, {once[1]} at the 30 min gap → "
+        f"{wide[0]}, {wide[1]} at 20 h"
+    )
+
+
 PROOFS: dict[str, Callable[[], str]] = {
     "one_line_at_budget_reds_the_size_gate": one_line_at_budget_reds_the_size_gate,
     "a_result_type_is_not_a_spawn": a_result_type_is_not_a_spawn,
@@ -455,4 +504,5 @@ PROOFS: dict[str, Callable[[], str]] = {
     "one_more_row_is_one_more_instrument": one_more_row_is_one_more_instrument,
     "an_importer_moves_the_fan_in": an_importer_moves_the_fan_in,
     "a_test_moves_the_selected_count": a_test_moves_the_selected_count,
+    "a_new_session_moves_the_discovery_count": a_new_session_moves_the_discovery_count,
 }

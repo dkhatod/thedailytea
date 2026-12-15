@@ -235,7 +235,7 @@ NON_GATES: tuple[NonGate, ...] = (
         target="trial-report",
         does=(
             "folds the receipts lake into sessions per lane (split on a silence longer than "
-            "\"GAP\"), prints one row per session -- first legal command, the scoped tool it "
+            '"GAP"), prints one row per session -- first legal command, the scoped tool it '
             "discovered, time to it, bypasses, rows -- then the arm aggregate and the two "
             "pre-registered claims (`C2`, `C3`) with their denominators"
         ),
