@@ -22,11 +22,39 @@ could look right and lie:
 
 The third assertion reads the recipe, not the run: `make -n verify-static` is not a preview of this
 gate (the briefs' rule), so the guard is asserted where it is written.
+
+**Four ways a lane could buy this gate green without fixing anything**, all measured by the blind
+review of `1f7634f41`, and the assertion that closes each:
+
+1. *Swallow CI's failure* — `|| true` (8 characters) appended to the workflow's pyrefly line, or
+   `continue-on-error: true` (22) on its step, leaves the argv identical and the job green. The
+   step below is refused both: the workflow's pyrefly line must be a bare command (no `|`, no `;`),
+   and the step that holds it may not carry `continue-on-error`. The Makefile recipe line must
+   still `exit 1` after printing the version. Both readers take the *single* match, so a second
+   pyrefly line anywhere — the decoy that would make `re.search` read the harmless one — is red.
+2. *Extend `ignore-missing-imports`* — one line in `pyproject.toml` makes a module `Any` for every
+   consumer, so a typo'd symbol imported from it reports `0 errors`. The list is frozen to the 16
+   names, each sitting under the numbered mechanism heading that carries its reason, the way
+   `backend/vulture_whitelist.py` does it for vulture one screen up in the same Makefile.
+3. *Blind the local gate* — an extra `--project-excludes 'scripts/tests/**'` (34 characters) on
+   `verify-static`'s own recipe line blinds the local gate while CI keeps checking that directory.
+   The parity assertion below therefore compares the **expanded recipe argv**, `shlex.split` after
+   substituting the Makefile variables — not `$(PYREFLY_EXCLUDES)` itself, which is the variable
+   and not the line that runs.
+4. *Suppress the error where it is written* — `# pyrefly: ignore[...]` is one comment, and it shows
+   up only in the count pyrefly prints. `SUPPRESSION_CEILING` ratchets that comment count. Its
+   limit, measured: **config entries are not in the printed suppressed count** (emptying
+   `ignore-missing-imports` raised it 1 022 → 1 105), so this ratchet sees comments only. The
+   freeze in (2) covers the config list; neither of the two measures what pyrefly suppresses, and
+   this one must never be read as that coverage.
 """
 
 from __future__ import annotations
 
+import io
 import re
+import shlex
+import tokenize
 import tomllib
 from pathlib import Path
 
@@ -35,37 +63,188 @@ MAKEFILE = ROOT / "Makefile"
 WORKFLOW = ROOT / ".github" / "workflows" / "verify.yml"
 PYPROJECT = ROOT / "pyproject.toml"
 
-_EXCLUDE = re.compile(r"--project-excludes\s+'([^']+)'")
+#: The command both gates run. Its presence on one Makefile recipe line and one workflow line is
+#: the whole subject of this file; a second copy is a decoy, not a second check.
+PYREFLY = "uv run pyrefly check"
+
+#: A workflow step begins at six spaces and a dash; nothing inside a `run:` block can match it.
+_STEP = re.compile(r"^      - ")
+_VARIABLE = re.compile(r"\$\(([A-Za-z_][A-Za-z0-9_]*)\)")
+_CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error\s*:")
+
+#: The modules pyrefly 1.3.2 cannot resolve, frozen: name → the numbered mechanism heading in
+#: `pyproject.toml` that says why it is listed. Adding a module there means typing the name here,
+#: with a mechanism that already has a stated reason — so a lane that wants a module `Any` for
+#: every consumer has to write down which of the two causes it is, and a reviewer sees the freeze
+#: move. The reasons themselves live with the list (one owner per fact); this table only says
+#: which one applies. `harness.*` is cause 1 (search-path replaces the import root), the bare
+#: names are cause 2 (runtime `sys.path.insert`, which no static checker sees).
+FROZEN_MISSING_IMPORTS: dict[str, int] = {
+    "harness.core": 1,
+    "harness.core.capacity": 1,
+    "harness.core.capacity_profile": 1,
+    "harness.core.ran": 1,
+    "harness.core.registry": 1,
+    "harness.core.selftest": 1,
+    "harness.devx.worklog_log": 1,
+    "harness.session.receipts_rows": 1,
+    "harness.tests": 1,
+    "harness.tests.test_ops": 1,
+    "impact_fixture": 2,
+    "lanes_claims": 2,
+    "life": 2,
+    "ops": 2,
+    "worklog_lint": 2,
+    "worklog_log": 2,
+}
+
+#: Suppressions written at the site, ratcheted: the count on 2026-12-15, when the review of
+#: `1f7634f41` measured it (a `tokenize` walk of `*.py`/`*.pyi`; 202 files hold one). Lower it
+#: when you remove comments; a comment that *adds* suppression is red here before it lands. This
+#: is a comment count, never the checker's suppressed count — see the module docstring, (4).
+SUPPRESSION_CEILING = 460
+
+_SUPPRESSION = re.compile(r"#\s*pyrefly:\s*ignore")
+_UNREAD_DIRS = frozenset(
+    {".git", ".venv", "node_modules", "harness-local", ".cache", "build", "dist", "__pycache__"}
+)
+_ENTRY = re.compile(r'^"([^"]+)",$')
+_MECHANISM = re.compile(r"^(\d+)\.\s+(\S.*)$")
 
 
-def _makefile_pyrefly_argv() -> tuple[str, list[str]]:
-    """The target and excludes `verify-static`'s repo-wide branch passes to pyrefly."""
+def _makefile_variable(name: str) -> str:
+    """A simple `NAME = value` from the Makefile. `?=` is deliberately not a match: the recipe
+    below names variables it needs expanded, and silently skipping one is the bug this closes."""
     text = MAKEFILE.read_text(encoding="utf-8")
-    excludes_line = re.search(r"^PYREFLY_EXCLUDES\s*=(.*)$", text, re.MULTILINE)
-    assert excludes_line, "PYREFLY_EXCLUDES is gone from the Makefile; this test reads it"
-    excludes = _EXCLUDE.findall(excludes_line.group(1))
-    check = re.search(r"^\tuv run pyrefly check (\S+)[^\n]*?(?:\|\||$)", text, re.MULTILINE)
-    assert check, "verify-static no longer runs `uv run pyrefly check <target>`; update this test"
-    return check.group(1), excludes
+    match = re.search(rf"^{re.escape(name)}\s*=(.*)$", text, re.MULTILINE)
+    assert match, f"{name} is not a simple `NAME = value` assignment in the Makefile"
+    return match.group(1).strip()
 
 
-def _workflow_pyrefly_argv() -> tuple[str, list[str]]:
-    """The target and excludes the backend job's step passes to pyrefly."""
-    text = WORKFLOW.read_text(encoding="utf-8")
-    # The step's argv, as written: `uv run pyrefly check . --project-excludes '...' ...`
-    check = re.search(r"^\s*uv run pyrefly check (\S+)([^\n]*)$", text, re.MULTILINE)
-    assert check, "the workflow no longer runs `uv run pyrefly check`; update this test"
-    return check.group(1), _EXCLUDE.findall(check.group(2))
+def _pyrefly_recipe_lines() -> list[str]:
+    """The Makefile's tab-indented recipe lines that run pyrefly, one indentation level removed."""
+    text = MAKEFILE.read_text(encoding="utf-8")
+    return [line[1:] for line in text.splitlines() if line.startswith("\t") and PYREFLY in line]
+
+
+def _only_recipe_line() -> str:
+    """The one recipe line that runs pyrefly, or a red naming the decoy that stops this reader."""
+    lines = _pyrefly_recipe_lines()
+    assert len(lines) == 1, (
+        f"verify-static runs pyrefly on {len(lines)} recipe lines, not one:\n  "
+        + "\n  ".join(lines)
+        + "\nthis file reads the single match; a second line is a decoy, so name the one that runs."
+    )
+    return lines[0]
+
+
+def _makefile_argv() -> list[str]:
+    """`verify-static`'s pyrefly argv, expanded and split: what the shell runs, not the macro."""
+    # The `|| { ...; exit 1; }` branch is not part of the measurement: it runs only after a red.
+    measured = _only_recipe_line().split("||", 1)[0]
+    argv = shlex.split(_VARIABLE.sub(lambda m: _makefile_variable(m.group(1)), measured))
+    assert argv[:4] == ["uv", "run", "pyrefly", "check"], f"unreadable recipe line: {argv}"
+    return argv
+
+
+def _workflow_step_lines() -> list[str]:
+    """Every line of the workflow step that runs pyrefly, its `- name:` line included."""
+    lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
+    hits = [index for index, line in enumerate(lines) if PYREFLY in line]
+    assert len(hits) == 1, (
+        f"the workflow runs pyrefly on {len(hits)} lines, not one: a second step could be the "
+        "harmless copy this file reads while the first one runs"
+    )
+    index = hits[0]
+    start = next((i for i in range(index, -1, -1) if _STEP.match(lines[i])), 0)
+    end = next(
+        (
+            i
+            for i in range(index + 1, len(lines))
+            if _STEP.match(lines[i]) or not lines[i].startswith("      ")
+        ),
+        len(lines),
+    )
+    return lines[start:end]
+
+
+def _workflow_argv() -> list[str]:
+    """The workflow's pyrefly argv, split as written (it is a single bare command)."""
+    check = next(line.strip() for line in _workflow_step_lines() if PYREFLY in line)
+    argv = shlex.split(check)
+    assert argv[:4] == ["uv", "run", "pyrefly", "check"], f"unreadable workflow line: {check!r}"
+    return argv
+
+
+def _missing_import_whitelist() -> dict[str, str]:
+    """Name → the numbered mechanism heading it sits under, read from the raw TOML text.
+
+    `tomllib` drops comments, and the comment is the reason — so this reads the block as written.
+    One entry per line is the price of reading it: the list is a table of reasons, not a paragraph.
+    """
+    text = PYPROJECT.read_text(encoding="utf-8")
+    block = re.search(r"^ignore-missing-imports = \[\n(.*?)^\]", text, re.MULTILINE | re.DOTALL)
+    assert block, "ignore-missing-imports is gone from pyproject.toml; this file freezes it"
+    mechanism = ""
+    rows: dict[str, str] = {}
+    for line in block.group(1).splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            heading = _MECHANISM.match(stripped.lstrip("# ").strip())
+            if heading:
+                mechanism = f"{heading.group(1)}. {heading.group(2)}"
+        elif stripped:
+            entry = _ENTRY.match(stripped)
+            assert entry, (
+                f"unreadable line in ignore-missing-imports: {stripped!r} — one quoted name per "
+                "line, so this file can read which mechanism heading it sits under"
+            )
+            rows[entry.group(1)] = mechanism
+    return rows
+
+
+def _suppression_comments() -> int:
+    """Every `# pyrefly: ignore` *comment* in the tree, without asking git.
+
+    `tokenize`, not a text search: this file's own docstring names the pattern, and a docstring is
+    not a suppression. Only a `COMMENT` token disables a diagnostic.
+    """
+    count = 0
+    for path in ROOT.rglob("*"):
+        if path.suffix not in {".py", ".pyi"}:
+            continue
+        if any(part in _UNREAD_DIRS for part in path.relative_to(ROOT).parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "pyrefly:" not in text:
+            continue
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT and _SUPPRESSION.search(token.string):
+                count += 1
+    return count
+
+
+def test_exactly_one_recipe_line_runs_pyrefly() -> None:
+    """A decoy earlier in the Makefile would make every reader in this file read the wrong line."""
+    lines = _pyrefly_recipe_lines()
+    assert len(lines) == 1, (
+        f"{len(lines)} tab-indented recipe lines run pyrefly, and this file reads one — a second\n"
+        "line is a decoy, not a second check:\n  " + "\n  ".join(lines)
+    )
 
 
 def test_the_makefile_and_ci_pass_the_same_pyrefly_argv() -> None:
-    """Same target, same excludes: otherwise the two gates measure different trees."""
-    make_target, make_excludes = _makefile_pyrefly_argv()
-    ci_target, ci_excludes = _workflow_pyrefly_argv()
-    assert make_target == ci_target == "."
-    assert make_excludes == ci_excludes, (
-        "the Makefile and .github/workflows/verify.yml disagree about which files pyrefly skips:\n"
-        f"  Makefile: {make_excludes}\n  workflow: {ci_excludes}"
+    """Same target, same excludes, same order — compared expanded, so an inline flag shows."""
+    make_argv = _makefile_argv()
+    ci_argv = _workflow_argv()
+    assert make_argv == ci_argv, (
+        "verify-static and .github/workflows/verify.yml disagree about the pyrefly command, "
+        "expanded:\n"
+        f"  recipe:   {shlex.join(make_argv)}\n  workflow: {shlex.join(ci_argv)}\n"
+        "a flag on one and not the other is a directory only one gate reads"
+    )
+    assert make_argv[4] == ".", (
+        f"the repo-wide gate must check the whole tree, not {make_argv[4]!r}"
     )
 
 
@@ -81,12 +260,64 @@ def test_the_checker_is_pinned_to_an_exact_version() -> None:
 
 
 def test_a_red_gate_names_the_version_it_measured_with() -> None:
-    """The failure line must say which pyrefly produced the count."""
-    text = MAKEFILE.read_text(encoding="utf-8")
-    check = re.search(r"^\tuv run pyrefly check [^\n]*$", text, re.MULTILINE)
-    assert check, "verify-static no longer runs pyrefly; update this test"
-    line = check.group(0)
+    """The failure line must say which pyrefly produced the count, and must still exit non-zero."""
+    line = _only_recipe_line()
     assert "||" in line and "$$(uv run pyrefly --version" in line, (
         "verify-static's pyrefly line must, on failure, print the version it used:\n"
         '  ... || { echo "pyrefly $$(uv run pyrefly --version 2>/dev/null) ..."; exit 1; }'
+    )
+    assert line.rstrip().endswith("exit 1; }"), (
+        "the failure branch must end in `exit 1`, not fall through: `|| { ...; } || true` prints "
+        f"the version and then reports success — {line.strip()!r}"
+    )
+
+
+def test_the_workflow_step_cannot_swallow_a_pyrefly_failure() -> None:
+    """`|| true` on the line, or `continue-on-error` on the step, is green with the same argv."""
+    step = _workflow_step_lines()
+    check = next(line for line in step if PYREFLY in line)
+    assert "|" not in check and ";" not in check, (
+        "the workflow's pyrefly line must be the bare command: `|| true`, `| tee`, and `; true` "
+        f"all report success whatever the checker said — {check.strip()!r}"
+    )
+    # A comment on the step may mention the key (one does, saying the drill step has none); only a
+    # YAML key turns this step's red checker into a green job.
+    swallowed = [line for line in step if _CONTINUE_ON_ERROR.match(line)]
+    assert not swallowed, (
+        "the step that runs pyrefly carries `continue-on-error`, so a red checker is a green job:\n"
+        + "\n".join(swallowed)
+    )
+
+
+def test_the_missing_import_whitelist_is_frozen_under_a_stated_mechanism() -> None:
+    """A module here is `Any` for every consumer: 16 names, each under the reason that lists it."""
+    rows = _missing_import_whitelist()
+    added = sorted(rows.keys() - FROZEN_MISSING_IMPORTS.keys())
+    assert not added, (
+        f"ignore-missing-imports gained {added} — a listed module is `Any` for every consumer, so "
+        "a typo'd symbol from it is 0 errors. Name the mechanism in pyproject.toml's numbered "
+        "heading and add it to FROZEN_MISSING_IMPORTS in this file, or resolve the import."
+    )
+    gone = sorted(FROZEN_MISSING_IMPORTS.keys() - rows.keys())
+    assert not gone, f"ignore-missing-imports lost {gone}: delete them from this freeze too"
+    for name, mechanism in rows.items():
+        heading = _MECHANISM.match(mechanism)
+        assert heading, f"{name!r} sits under no numbered mechanism heading in pyproject.toml"
+        assert int(heading.group(1)) == FROZEN_MISSING_IMPORTS[name], (
+            f"{name!r} moved to mechanism {heading.group(1)}; cause 1 is search-path shadowing, "
+            "cause 2 is a runtime `sys.path.insert` — say which, in this freeze as well"
+        )
+        assert len(heading.group(2)) >= 60, (
+            f"mechanism {heading.group(1)} states no reason ({heading.group(2)!r}): the heading "
+            "is the only place a reader learns why this name cannot be resolved"
+        )
+
+
+def test_suppression_comments_do_not_grow() -> None:
+    """`# pyrefly: ignore` is how an error is bought at the site; this ratchets the count."""
+    count = _suppression_comments()
+    assert count <= SUPPRESSION_CEILING, (
+        f"{count} `# pyrefly: ignore` comments, ceiling {SUPPRESSION_CEILING}: this change "
+        "suppresses an error instead of fixing or naming it. Fix it, or raise the ceiling in this "
+        "file with the reason it cannot be fixed — a reviewer should see that number move."
     )
