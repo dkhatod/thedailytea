@@ -206,10 +206,10 @@ ENTRIES: tuple[Entry, ...] = (
         target=SIZE_TARGET,
         find=SIZE_ANCHOR,
         replace=SIZE_PAD + "\n" + SIZE_ANCHOR,
-        gate="make verify-static-changed",
+        gate="make verify-static-changed BASE=HEAD",
         expect="over budget",
-        note="the whole target end to end: it discovers the changed file, runs all "
-        "five checks and stops at the red one.",
+        note="the whole target end to end: it finds the changed file, runs all five checks "
+        "and stops at the red one. `BASE=HEAD`: with no claim, the bare form refuses (exit 2).",
     ),
     Entry(
         name="doc-headings",
@@ -217,7 +217,7 @@ ENTRIES: tuple[Entry, ...] = (
         target="docs/extension-seams.md",
         find="## 2. Reserved now (all cheap)\n",
         replace="",
-        gate="make verify-static-changed",
+        gate="make verify-static-changed BASE=HEAD",
         expect="heading removed with no replacement",
         note="tonight's incident, in one line: a stale whole-file copy took two sections "
         "out of harness/README.md (46 lines) and no check noticed. Deleting one heading "

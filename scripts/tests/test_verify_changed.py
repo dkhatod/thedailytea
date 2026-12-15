@@ -16,11 +16,17 @@ Two properties, and they are the whole point of composing rather than checking i
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from scripts import verify_changed
 from scripts.impact import Selection
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 
 def _selection(**overrides: object) -> Selection:
@@ -152,13 +158,113 @@ def test_an_empty_selection_with_a_change_runs_the_whole_suite(
     assert "empty selection" in capsys.readouterr().out
 
 
-def test_no_base_is_not_measured() -> None:
-    """Nothing to select is a refusal with a reason, never a green run of nothing."""
-    run = Recorder()
-    assert (
-        verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection()) == 2
+MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+
+
+def test_the_recipe_hands_the_base_only_when_a_caller_named_one() -> None:
+    """The guessed base was in the shell line too, so reverting that line has to be red.
+
+    `make verify-changed` spelled `--base "$(BASE)"`, and `$(BASE)` is a global default of
+    `origin/main`: a bare run therefore handed this script a base as if a caller had chosen it,
+    which is why `verdict_base.resolve` never got to answer. Measured 15 Dec on this feature line,
+    that is 1 082 commits behind HEAD and 735 files of other lanes' work. Parsed rather than run,
+    for the reason `test_static_changed` gives: the behaviour is the shell line.
+    """
+    recipe = (
+        MAKEFILE.read_text(encoding="utf-8").split("\nverify-changed:\n", 1)[1].split("\n\n", 1)[0]
     )
-    assert run.calls == []
+    assert "scripts/verify_changed.py" in recipe, recipe
+    assert '--base "$(BASE)"' not in recipe, "$(BASE) is origin/main by default: a guessed base"
+    assert "CALLER_BASE_ARG" in recipe, "the caller's own BASE, and nothing when they named none"
+
+
+def test_a_guessed_base_far_behind_head_refuses_before_any_child(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The composed gate must refuse what its static stage refuses, not ask it and report red.
+
+    Measured 15 Dec on this feature line: no claim in the checkout, so `merge-base` named a base
+    1 082 commits behind HEAD and 735 files of other lanes' work. The static stage refused that
+    (exit 2) and this target called the refusal `static red ...` under a default of `origin/main`,
+    which is the same guessed base one layer up. Both now refuse in the resolver's own words, with
+    the one thing that narrows it, and neither spends a child on the answer.
+    """
+    guess = verdict_base.Base("f" * 40, verdict_base.FALLBACK)
+    monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: guess)
+    monkeypatch.setattr(
+        verify_changed.verdict_base, "distance", lambda _ref: verdict_base.STALE_COMMITS + 1
+    )
+    run = Recorder()
+
+    code = verify_changed.main([], run=run, select=lambda _root, _base: _selection())
+
+    assert code == 2, code
+    assert run.calls == [], f"a refused base must not spawn a gate: {run.calls}"
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out, out
+    assert f"{verdict_base.STALE_COMMITS + 1} commits behind HEAD" in out, out
+    assert "BASE=<the commit this lane started from>" in out, out
+
+
+def test_the_receipt_names_the_base_and_why_it_was_chosen(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A scoped selection is only as honest as the base it was scoped against, so it is printed.
+
+    `make verdict` already opens with the base and the clause for it; this line is the same fact
+    for the gate that selected the files, and it is what lets a lane see that a 735-file run was
+    the whole branch rather than its own work.
+    """
+    claimed = verdict_base.Base(
+        "1a2b3c4d", 'recorded when lane "cover" claimed these paths, 42m ago', "claim"
+    )
+    monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: claimed)
+    run = Recorder(0, 0)
+
+    assert verify_changed.main([], run=run, select=lambda _root, _base: _selection()) == 0
+
+    out = capsys.readouterr().out
+    assert "1a2b3c4d" in out, out
+    assert 'recorded when lane "cover" claimed these paths' in out, out
+    assert run.calls[0] == ("make", "verify-static-changed BASE=1a2b3c4d"), run.calls
+
+
+def test_the_base_is_resolved_by_the_one_module_that_owns_it() -> None:
+    """One resolver, not two opinions: read from the source, because a copy would look the same.
+
+    The default this target carried (`origin/main`) was `git merge-base HEAD origin/main` on a
+    stacked branch -- the same guessed base `static_changed` had just refused -- so the composed
+    gate judged the line's work while its own static stage refused to. A second resolution path
+    here would pass every test above and disagree with `make verdict` the day one of them moved.
+    """
+    text = Path(verify_changed.__file__).read_text(encoding="utf-8")
+    assert "verdict_base.resolve(" in text, "the base must come from scripts/verdict_base.py"
+    assert 'default="origin/main"' not in text, "a guessed upstream default is a second opinion"
+    assert 'default="HEAD"' not in text, "and so is any other ref this file chose itself"
+    assert "STALE_COMMITS" not in text, "the refusal is the resolver's clause, not a copy of it"
+
+
+def test_an_empty_base_is_not_given_and_the_resolver_answers(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`make verify-changed` with no BASE hands this script `""`, which means "derive it".
+
+    The target's recipe spells `--base "$(BASE)"` and nothing else, so an empty argv value is the
+    bare target rather than a caller asking for no base. `static_changed` already reads `""` that
+    way (its recipe passes the flag only for a command-line BASE, and the flag reads the same
+    either way), and the two must answer alike: the resolver decides, and a near base measures.
+    """
+    monkeypatch.setattr(
+        verify_changed.verdict_base, "resolve", lambda _explicit: verdict_base.Base("HEAD", "x")
+    )
+    run = Recorder(0, 0)
+
+    code = verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection())
+
+    assert code == 0, code
+
+    assert run.calls[0] == ("make", "verify-static-changed BASE=HEAD"), run.calls
+    assert capsys.readouterr().out
 
 
 def test_the_gate_is_the_selection_impact_prints() -> None:

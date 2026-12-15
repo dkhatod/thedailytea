@@ -17,6 +17,12 @@ This target is the composition, in one order, with one selection:
    what was left out and why. `make tests` already lands the pytest run in the lake as a `receipt`
    row (peak, seconds, command, exit, sha), so the run is visible to `make verdict`.
 
+**The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
+lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
+with main — and this target reads that answer instead of carrying `origin/main` as its own. The
+composed gate and its static stage now refuse the same guessed base in the same words, and the
+receipt opens with the base and the clause for choosing it.
+
 **The fallback is the honesty of the whole thing.** The import graph is static and blind by
 construction to a subprocess, a fixture, a `conftest.py` and a declared plugin load site. When it
 cannot attribute a change it prints the reason and runs the whole suite instead. A scoped gate that
@@ -40,6 +46,14 @@ Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+# The sibling scripts import one another by bare name (`verdict_base`, `quick_affected`): that is
+# what `scripts/` on the path means when one of them is run as a script, and pytest imports this
+# file as a package member, so the directory is named here once instead of the base growing a
+# second resolver.
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
@@ -85,15 +99,26 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--base", default="origin/main", metavar="REV", help="the ref this branch is against"
+        "--base",
+        default=None,
+        metavar="REV",
+        help="the ref this lane is against; default: the claim this checkout recorded, else the "
+        "merge base with main (scripts/verdict_base.py owns the choice and prints the reason)",
     )
     args = parser.parse_args(argv)
-    if not args.base:
-        print("verify-changed: exit 2 — NOT MEASURED: no BASE, so there is no change to select")
+    # The base is resolved, not defaulted. `origin/main` used to be the default here while the
+    # static stage had just learned to refuse it: on this feature line that named a base 1 082
+    # commits behind HEAD, so the composed gate graded 735 files of other lanes' work and called
+    # its own static stage's refusal `static red`. One resolver, and it refuses in one voice.
+    chosen = verdict_base.resolve(args.base)
+    if refusal := base_refusal.stale_guess(chosen):
+        print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
+    base = chosen.ref
+    print(f"verify-changed: base {base} - {chosen.why}")
     started = time.monotonic()
 
-    static_code, static_seconds = _run(["verify-static-changed", f"BASE={args.base}"], run)
+    static_code, static_seconds = _run(["verify-static-changed", f"BASE={base}"], run)
     if static_code != 0:
         print(
             f"verify-changed: static red after {static_seconds:.1f} s — "
@@ -101,7 +126,7 @@ def main(
         )
         return static_code
 
-    found = select(ROOT, args.base)
+    found = select(ROOT, base)
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
     # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
     # printed a green -- the one shape of this gate that reports a pass it did not earn.
