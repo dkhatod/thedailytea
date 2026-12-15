@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1159 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1363 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2522 either way.
+- **1160 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1365 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2525 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1324,6 +1324,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
 | `day_class` | `scripts/engine_ab_index.py::day_class` | Which of the day's two papers an engine composed, in one phrase. | 2 | 3 |
 | `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
+| `read_claims` | `scripts/life_sources.py::read_claims` | Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path). | 2 | 19 |
 | `read_events` | `scripts/life_sources.py::read_events` | Every row the file holds. | 2 | 15 |
 | `read_flips` | `scripts/life_sources.py::read_flips` | The lake's green->red flips, and the first reds that are not flips (counted, not used). | 2 | 34 |
 | `read_runs` | `scripts/life_sources.py::read_runs` | Gate runs from the lake, with their branch and sha. | 2 | 33 |
