@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timedelta
 
 from ops_types import (  # pyrefly: ignore[missing-import]
+    BROKEN,
     BUDGET_S,
     OK,
     RED,
@@ -152,6 +153,18 @@ def escalations(measures: dict[str, Measure], queue: Measure, today: str) -> lis
             f"table. *If unanswered by {later}, I take option A:* leave them unlanded and rebase "
             f"none — a stale branch costs a review, a bad rebase costs the branch."
         )
+    broken = [m for m in measures.values() if m.status == BROKEN]
+    if broken:
+        # First after the ruler row: a crashed instrument measured nothing, so the loop halted and
+        # every number below this line is missing rather than wrong. "NOT MEASURED" reads as a
+        # refusal to look; this one did look and fell over.
+        rows.append(
+            f"**The instrument is broken: "
+            f"{', '.join('`' + m.key + '`' for m in broken)} crashed, so the loop halted.** Its "
+            f"page carries the exception, not a measurement. *If unanswered by {later}, I take "
+            f"option A:* fix the crash and re-run `make ops` — measuring with a broken instrument "
+            f"spends a night on numbers nobody can use."
+        )
     unmeasured = [m for m in measures.values() if m.status == UNMEASURED]
     if unmeasured:
         rows.append(
@@ -207,7 +220,9 @@ def render(
     by_key = {m.key: m for m in measures}
     rows = [m for m in measures if m.key != "page"]
     worst = (
-        RED
+        BROKEN
+        if any(m.status == BROKEN for m in rows)
+        else RED
         if any(m.status == RED for m in rows)
         else UNMEASURED
         if any(m.status == UNMEASURED for m in rows)

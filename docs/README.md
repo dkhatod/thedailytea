@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-14
+verified: 2026-12-15
 ---
 
 # Documentation

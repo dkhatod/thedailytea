@@ -55,9 +55,14 @@ branch's gates are the ones that would have caught its bugs (it runs the two che
 already runs), and whether the owner agreed with the escalation default (it proposes one and dates
 it; silence is not approval).
 
-Exit contract for `make ops` — 0 every step measured and no finding · 1 a hard failure (selftest
-red, or the page cannot be written) · 2 the page was produced but at least one row is red or NOT
-MEASURED, or the budget was exceeded (the tree's state is a fact, not the loop's failure) · 3 usage.
+Exit contract for `make ops` — 0 every step measured and no finding · 1 a hard failure (a red at
+`selftest`, a step whose page says `broken`, or the page cannot be written) · 2 the page was
+produced but at least one row is red or NOT MEASURED, or the budget was exceeded (the tree's state
+is a fact, not the loop's failure) · 3 usage.
+
+The verdict words a step's own page may print are `red`, `unmeasurable`, `broken` (see
+`ops_types.page_verdict`): `make` exits 2 for *any* failed recipe, so the code cannot carry the
+verdict and the words are the contract (LAW-QUEUE 57).
 """
 
 from __future__ import annotations
@@ -81,6 +86,7 @@ from ops_page import (  # pyrefly: ignore[missing-import]
     selftest_facts,
 )
 from ops_types import (  # pyrefly: ignore[missing-import]
+    BROKEN,
     BUDGET_S,
     EXIT_CLEAN,
     EXIT_FINDING,
@@ -196,8 +202,13 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             key="quick",
             title="the tree's shape in ten seconds, before the expensive ruler",
             argv=["make", "quick"],
-            legend="0 no tree-shape defect · 1 a defect named in 10 s · 2 no `quick` target on "
-            "this tree (prove absence: `git show <base>:Makefile | grep -c '^quick:'`)",
+            # One sentence for all three legends (`quick.py`'s docstring, this row, the Makefile's
+            # banner): 2 = could not be measured (and no stage is red) -- see the named stage;
+            # 1 = red. A 2 is not a dirty tree and not an absent target: an absent recipe is
+            # `target_absent`'s row above, and a dirty tree is reported, never fatal.
+            legend="0 nothing is red and every stage measured · 1 a defect named in 10 s, even if "
+            "another stage also declined · 2 could not be measured (and no stage is red) — see the "
+            "named stage",
             # First, and cheap, because `selftest` refuses a dirty tree and a lane is always dirty:
             # that correct refusal can hide a crash behind it (LAW-QUEUE 41 — a missing `rg` sat
             # behind the refusal and the page could not read its own failure). Ten seconds of tree
@@ -351,17 +362,10 @@ def loop(
         status, detail = status_of(step, ran)
         facts: dict[str, object] = {}
         if step.key == "selftest":
+            # The counts the page needs. The *verdict* is `status_of`'s: it reads the printed
+            # `N red(s)` for every step, so this run's exit 2 ("could not vouch") cannot hide the
+            # three instruments it already judged red. One home for "a red is a red".
             facts = selftest_facts(ran)
-            # The instrument's own printed count outranks its exit code, because a `2` ("could not
-            # vouch: dirty tree") can be reported *by a run that already judged 3 instruments red*.
-            # That is LAW-QUEUE 41 exactly -- a correct refusal masking another refusal -- and it
-            # made the halt unfireable: `make ops` on a dirty worktree saw `exit 2` here, called it
-            # NOT MEASURED, and spent 20 s producing numbers from a ruler it had been told was
-            # broken. Three reds is a red no matter which code carries it.
-            red = facts.get("reds")
-            if isinstance(red, int) and red > 0:
-                status = RED
-                detail = f"exit {ran.code} — {red} red(s): {ran.tail(2)}"
         elif step.key == "reds":
             facts = reds_facts(ran)
         elif step.key == "claims":
@@ -370,6 +374,12 @@ def loop(
         if step.key in {"report", "scorecard", "life"} and status == OK:
             measure = with_check(step, measure)
         measures.append(measure)
+        if status == BROKEN:
+            # Not `hard`, and not the person's override either: an instrument that crashed measured
+            # nothing, so every row below it is decoration and `record and continue` is how a night
+            # is spent measuring with a ruler nobody can read (LAW-QUEUE 41, 57).
+            hard_stop = f"`{step.key}` is broken — {detail}"
+            break
         if step.hard and status == RED:
             if not keep_going:
                 hard_stop = f"`{step.key}` is red — {detail}"
