@@ -7,6 +7,11 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
+#        TDT_KIT=<target>         the kit verb this run is (`make quick` -> `quick`), recorded as the
+#                                 row's `kit`; null when nothing names one. The Makefile sets it as
+#                                 `TDT_KIT=$@` (KIT_GUARD), so the row names the target make ran.
+#        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`;
+#                                 default is this branch's `lane/<name>`, else null.
 #        TDT_WEIGHT=<cores>       how many cores this run holds in the capacity queue (default 2).
 #        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
 #        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
@@ -79,12 +84,40 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+# The interpreter the helper and the lake resolver use: the venv's when this checkout has one,
+# else `python3` from PATH. Defined here because two decisions below need it and neither may
+# start a second interpreter of its own.
+cap_python() {
+  if [ -x "${top:-.}/.venv/bin/python" ]; then echo "${top:-.}/.venv/bin/python"; else echo python3; fi
+}
+CPY=$(cap_python)
 if [ -z "$RECEIPTS" ]; then
-  RECEIPTS=${VISIBILITY_HOME:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
+  # ONE OWNER for "which checkout's lake": `home.run_root()`
+  # (`harness/bin/tdt_test_visibility/home.py`), the resolver the observer and every reader of the
+  # lake already use. The shell used to guess `${top}/.cache`, which in a linked worktree is the
+  # WORKTREE's: measured 15 Dec, `sh scripts/memguard.sh 512 20 true` run in a lane worktree wrote
+  # its row to `/tmp/wt-adopt/.cache/...`, a file that dies with the worktree -- so every lane
+  # that runs where lanes run recorded into a lake nobody reads. `VISIBILITY_HOME` still wins
+  # (run_root reads it first), and an unresolvable module falls back to the old path rather than
+  # failing the run: a guard that refuses to measure is the one thing it may never be.
+  RUNS=$(PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" -c \
+    'from harness.bin.tdt_test_visibility.home import run_root; print(run_root())' 2>/dev/null) \
+    || RUNS=""
+  RECEIPTS=${RUNS:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
 fi
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
+# The verb this run answers to, and the lane it ran in. `TDT_KIT` is set by the make recipe that
+# started the run (`TDT_KIT=$@`), so the row names the target make actually ran and not a second
+# hand-written string that survives a rename; `TDT_LANE` wins, else the branch `lane/<name>`.
+# Both are JSON null when nothing names them: a receipt that guessed `pytest` was `make quick`
+# would count a verb the lane never typed, which is the lie this field exists to end.
+KIT=${TDT_KIT:-}
+LANE=${TDT_LANE:-}
+if [ -z "$LANE" ]; then
+  case "$BRANCH" in lane/*) LANE=${BRANCH#lane/} ;; esac
+fi
 # Dirty at run *start*, the same fact the observer records: a receipt from a dirty tree that called
 # itself clean would be a lie the merge question could act on later.
 if DIRTY_COUNT=$(git status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' '); then
@@ -98,6 +131,8 @@ json_escape() { # a JSON string body out of a shell string: backslash, quote, ta
 json_label() { # a quoted JSON string, or null: a reader must tell "unnamed" from the word "null"
   if [ -n "$1" ]; then printf '"%s"' "$(json_escape "$1")"; else printf 'null'; fi
 }
+KIT_JSON=$(json_label "$KIT")
+LANE_JSON=$(json_label "$LANE")
 # --- capacity: what the helper decided, and what the child actually cost -------------------------
 # Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
 # ran without the queue, which is already printed and already in the row as its own state.
@@ -130,20 +165,17 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
 record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   cap_read
   mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"kit":%s,"dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
     "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
-    "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" "$CAP_GATE" "$CAP_BYPASS" \
+    "$LANE_JSON" "$KIT_JSON" "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" \
+    "$CAP_GATE" "$CAP_BYPASS" \
     "$CAP_STATE" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE" \
     >> "$RECEIPTS" 2>/dev/null || :
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
 # PYTHONPATH names this checkout so the helper is the branch's own module (not whatever is installed),
-# and the interpreter is the venv's when it exists; `python3` from PATH is enough for the stdlib path.
-cap_python() {
-  if [ -x "${top:-.}/.venv/bin/python" ]; then echo "${top:-.}/.venv/bin/python"; else echo python3; fi
-}
-CPY=$(cap_python)
+# and the interpreter is the venv's when it exists (`$CPY`, chosen above with the lake's resolver).
 HELPER=no
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
 if [ -f "${top:-.}/harness/core/capacity.py" ] && command -v "$CPY" >/dev/null 2>&1; then
