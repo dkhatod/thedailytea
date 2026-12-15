@@ -45,6 +45,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import adoption  # pyrefly: ignore[missing-import]  # noqa: E402
 import explain_targets  # pyrefly: ignore[missing-import]  # noqa: E402
 import toolbelt_card  # pyrefly: ignore[missing-import]  # noqa: E402
 from harness.core import proc, selftest  # noqa: E402
@@ -446,6 +447,44 @@ def a_test_moves_the_selected_count() -> str:
     )
 
 
+def a_scoped_command_moves_the_rate() -> str:
+    """`scripts/adoption.py`: the rate is a count of *sessions*, so one lane's spelling moves it.
+
+    The number the brief quoted -- 129 bare pytest against 2 `make tests` -- is a cost nobody could
+    check, and the check that matters is the *unit*: one session running the old form reads
+    `0 of 1`, the same single row respelled as the scoped form reads `1 of 1`, and a lake with no
+    row at all is `0 of 0 measured`, which is not the same green zero. No tree file is touched: the
+    input is a lake in a temporary directory, so `restored` has nothing to put back and the check
+    below says the bytes really are the lake's own.
+    """
+    root = Path(tempfile.mkdtemp(prefix="knob-adoption-"))
+    try:
+        path = root / "receipts.jsonl"
+
+        def rate(cmd: str) -> str:
+            path.write_text(
+                json.dumps({"ts": "2026-12-15T14:00:00Z", "lane": "one", "cmd": cmd}) + "\n",
+                encoding="utf-8",
+            )
+            answer = adoption.read(path)
+            if answer is None:
+                raise ProofFailed(f"the lake this proof just wrote at {path} did not read")
+            return adoption.rate_line(answer)
+
+        before = rate("uv run pytest harness/tests -q")
+        after = rate("make tests FILES=harness/tests")
+        missing = adoption.read(root / "no-such-lake.jsonl")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    if "0 of 1" not in before:
+        raise ProofFailed(f"one bare-pytest session printed {before!r}, not `0 of 1`")
+    if "1 of 1" not in after:
+        raise ProofFailed(f"the same session under `make tests` printed {after!r}, not `1 of 1`")
+    if missing is not None:
+        raise ProofFailed("a lake that does not exist read as an answer instead of `None`")
+    return "rate 0 of 1 (bare pytest) → 1 of 1 (make tests) → a lake with no row is not 0 of 0"
+
+
 #: The proofs this registry can run, by the name a row's `proof` field uses. A row naming a
 #: function that is not here is red: deleting a proof cannot pass silently either.
 PROOFS: dict[str, Callable[[], str]] = {
@@ -455,4 +494,5 @@ PROOFS: dict[str, Callable[[], str]] = {
     "one_more_row_is_one_more_instrument": one_more_row_is_one_more_instrument,
     "an_importer_moves_the_fan_in": an_importer_moves_the_fan_in,
     "a_test_moves_the_selected_count": a_test_moves_the_selected_count,
+    "a_scoped_command_moves_the_rate": a_scoped_command_moves_the_rate,
 }

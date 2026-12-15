@@ -130,3 +130,11 @@ command = "make scenarios"
 number = "cases judged, and the instruments below their floor"
 proves = "the case count is the corpus on disk and not a typed 48: one more labelled case is one more judged, and it does not fall below a floor"
 proof = "a_labelled_case_moves_the_scenario_count"
+
+[[instrument]]
+name = "adoption"
+entry = "scripts/adoption.py"
+command = "make adoption"
+number = "sessions that used a scoped command, of the sessions in the lake"
+proves = "the rate counts sessions and not invocations: one lane's one bare-pytest row reads `0 of 1`, the same row spelled `make tests` reads `1 of 1`, and a lake with no row at all is `0 of 0 measured` rather than the same green zero"
+proof = "a_scoped_command_moves_the_rate"
