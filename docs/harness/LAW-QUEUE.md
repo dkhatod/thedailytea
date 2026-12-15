@@ -242,6 +242,15 @@ and `scorecard`: exit 2 means *"could not vouch"*, not *"red"* and not *"green"*
 **Rule:** a supervisor reads **(page line, exit code)** as a pair — `red` + any exit → halt; `NOT MEASURED` → record, continue; `green` + 2 →
 the tree is dirty, fix the order. Anything that classifies by exit code alone will mistake a refusal for a failure or a pass.
 
+**Enforced by** `scripts/ops_types.py` (`step_line`, `words_state`, `status_of`) and `harness/tests/test_ops_verdicts.py`, and the rule holds for
+**every** step, not only for `quick` — the first fix knew one line shape (`quick: exit N — …`) and left the other eight on `tail(4)[:300]` plus
+the code. Measured on the real lines each producer prints, read with `code=2`: **12 of 14 read `NOT MEASURED`**, including
+`claims: exit 0 — register sound` and every `scorecard`/`report --check` drift (their pages print no verdict line of their own, so the recipe's
+`NAME: exit N — <legend>` is the only carrier of the child's code). A step's line is keyed by the step's own name, and a step that prints
+**no** line at all crashed: `broken`, which halts (§41). Measured end to end with a module-level raise in `scripts/reds.py` and a real
+`make reds`: before, `reds` read `NOT MEASURED` and `claims` ran behind a ledger that never opened (exit 2); after, `reds` is `broken`,
+`claims` never runs, exit 1.
+
 ## 58 · Order: gates that refuse a dirty tree run *before* the steps that dirty it
 **PROSE**
 
@@ -526,3 +535,10 @@ its word (`ordered: recent-red` only when a key reordered the sample). **At HEAD
 exist and `grep -c 'partial\|recent-red' scripts/quick.py` → **0**, so this rule is `UNMERGED`, not `PROSE`: it names artefacts that exist on a
 branch, which is the escape §63 defines. It flips to `LANDED @ <sha>` when `lane/quick-fixes` merges; until then it is **cited by three documents
 and enforced by none** on this tree, which is §80 applied to a rule.
+
+**A cap with a unit that is not honoured (found 15 Dec, `lane/verdict-seven`).** `quick`'s `--cap` is parsed and printed and never enforced:
+`git grep -n 'args.cap' scripts/quick.py` finds the `print` at :677 and nothing else — the four stages run on `STAGE_BUDGET` (58 s), not on the
+flag. Measured: `make quick ARGS='--cap 5'` → last line `quick: exit 1 — red, 5 red(s), 8.2 s of 5 s`, and `grep -c 'partial\|capped'` → 0. So a
+reader sees a run that took 8.2 s against a 5 s promise, with no marker; that is clause (a) violated by the *flag* rather than by a stage. The
+owner of the fix is `scripts/quick.py` (held while another lane edits it): either scale `STAGE_BUDGET` by `args.cap` before the stages run, so the
+printed denominator is the budget they honour, or drop the flag from the line.
