@@ -395,7 +395,9 @@ with one that took four cores for the same wall time, and that conflation is how
 recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
 `cpu_s` (`ru_utime + ru_stime` of the child, from `wait4` — the shell's `wait` cannot see it),
 `nproc`, `njobs` (the pytest worker count actually run, `null` for anything else), `load1_start`,
-`load1_end`, `nice`, and the admission verdict `weight` · `label` · `gate` · `bypass` · `capacity`
+`load1_end`, `nice`, `wait_s` (the seconds admission held the run, timed inside the helper because
+the shell starts its `seconds` clock after the queue: `0.0` when it never queued, absent when no
+helper ran), and the admission verdict `weight` · `label` · `gate` · `bypass` · `capacity`
 (`held` · `gate` · `bypass` · `inert` · `off` · `refused`). The fields are **additive**: the schema
 version does not move for a new key, and every row written before them still parses (`cpu_s` is
 then absent, and the profiler says `tier from ram (no cpu_s in these rows)` rather than treating
@@ -408,9 +410,14 @@ and 0 named a kit target**, so "are lanes using the toolbelt, and when" was an a
 by hand. The eight guarded targets (`quick`, `selftest`, `lane-start`, `law-check`, `log-lint`,
 `harness-docs`, `lanes`, and `verify-fast`) now run under this same guard: one `KIT_GUARD` in the
 Makefile sets `TDT_KIT=$@`, so the row carries **`kit`** — the target make actually ran, `null` for
-a plain guarded command — and **`lane`** (`TDT_LANE`, else the branch's `lane/<name>`, else `null`;
-`harness/session/receipts_rows.py` already read that field with that fallback). `verify-fast` is the
-gate rather than a kit verb, and it is the one guarded target whose own cost passes the kit's caps
+a plain guarded command — and **`lane`**, derived so that a lane never has to remember to name
+itself: `TDT_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
+branch → its own name, `lane_source: branch`), else a detached head as `detached:<short-sha>`
+(`lane_source: detached`), because `HEAD` is not a lane. The source is recorded because an
+explicit id and an inferred one are different facts. This is the join the adoption trial reads: its
+first blind lane ran real guarded commands and `make trial-report LANES=blind-01` printed `0 of 0
+measured`, because `lane` was only filled when the guard was handed one and no brief mentions it.
+`verify-fast` is the gate rather than a kit verb, and it is the one guarded target whose own cost passes the kit's caps
 (a measured suite peaks at 2 053 MB), so it raises `KIT_CAP`/`KIT_TIMEOUT` **target-locally**: the
 row proves the gate ran, and the guard may not become the gate's new way to fail. Both fields are
 additive, like `cpu_s`. The default lake is `home.run_root()`, the resolver every reader uses: the old
