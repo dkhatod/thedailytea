@@ -1,0 +1,551 @@
+#!/usr/bin/env python
+"""The law gate: a rule names where it is true, and only artefacts that exist.
+
+`rev-law-2` measured the queue a reader treats as law (§38-65): **12 hold, 10 stale, 6 unverifiable,
+1 of 28 mechanically enforced, 25 prose**. The class it named is not "a rule was wrong" - a rule may
+be wrong and be corrected. It is:
+
+    **a rule asserts an artefact the tree does not have, and nothing can tell that rule from one
+    that landed.** §42 named `make quick`; §49 named a resolver; §60 and §62 named a clamp and a
+    `reap` target; §63 named three scripts. None of them exist at the head, and all of them read
+    exactly like §54, which does.
+
+A prose rule cannot be falsified, so the gate does not try to judge truth. It judges the two things
+a reader needs before they can judge truth themselves, plus the one thing that makes the rest
+possible - that every rule says **where** it is true. Four defects, one line each:
+
+1. **no status header.** The first line of a rule must be `LANDED @ <sha>`, `UNMERGED @ <branch>` or
+   `PROSE` (§63's own words: "a rule whose code is unmerged says so in its first line"). `WITHDRAWN`
+   and `MERGED` are terminal statuses the owner writes when a rule stops being one; nothing below
+   them is audited.
+2. **a named path that is absent from the tree at HEAD** - unless the rule is `UNMERGED @ <branch>`
+   and the path exists on that branch, in which case that is the correct state and this gate says so.
+3. **a named target (`make foo`) that is in neither `HEAD:Makefile` nor the branch's** - same escape.
+4. **a `LANDED @ <sha>` that is not an ancestor of HEAD.** A sha on a branch is `UNMERGED`, and a
+   rule that names its own sha must name a true one (§39 measured the same distinction for branches).
+
+and **exit 2 on a dirty tree**, because a path that exists only because *you* just created it is not
+a fact about the tree: the audit would pass on an uncommitted file and fail on the commit.
+
+What it deliberately does not do
+--------------------------------
+It does not judge whether a rule is *true* - only that its command exists, its paths exist, and its
+sha is real. A rule that says "`make reds` is 97 % of the battery" can be stale and still pass here;
+that is `rev-law-2`'s job, and it is a reading, not a check. It also cannot see a **number** (a
+count, a size, a time) - §35's "2 lines left" was a number, and no path check would have caught it.
+Its limit is stated on its own page rather than discovered later.
+
+Two escapes, both printed so a reader sees them used rather than inferring them:
+
+- `UNMERGED @ <branch>` resolves every absent path and target in the rule **against that branch**, so
+  an honest unlanded plan passes and the page says which branch carries it.
+- a **struck** name (`~~scripts/x.py~~`) is the author asserting *this is not in the tree* - the shape
+  a rule about an absence needs (§46 without it could not name the phantom row it deleted). It is
+  printed as `struck`, never silently dropped, so an assertion of absence stays visible.
+
+The changelog is audited where it governs
+-----------------------------------------
+`docs/harness/STANDARD-CHANGELOG.md` is the delta a lane must read before its first command, so its
+paths and targets are audited against the same tree. The two dated pages beside it are the **record**
+of what was true then; their paths include artefacts that were never tracked (`evidence/study/…`)
+and auditing them against today's tree would redate the past. The page prints that limit
+(`record: N dated pages not audited`) instead of leaving a reader to assume coverage it does not have.
+
+Exit codes: 0 = each rule's command exists and its sha is real, 1 = at least one of the four defects,
+2 = the tree is dirty (nothing measured). The last stderr line repeats the code as
+``law-check: exit <n> - <why>``, because a `make` recipe answers 2 for any failure and the code is
+the contract.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LAW_PAGE = "harness-local/agent-workflow/LAW-QUEUE.md"
+CHANGELOG_PAGE = "docs/harness/STANDARD-CHANGELOG.md"
+ARCHIVE_GLOB = "docs/harness/STANDARD-CHANGELOG-*.md"
+
+EXIT_OK, EXIT_RED, EXIT_DIRTY = 0, 1, 2
+
+#: `## 42 - title` and `## 42 - title`. The queue uses a middle dot; a hyphen is accepted too.
+RULE_HEAD = re.compile(r"^##\s+(\d+)\s*[·-]\s*(.+?)\s*$")
+#: A numbered changelog entry: `35. **...` at the left margin (no indent).
+ENTRY_HEAD = re.compile(r"^(\d+)[.)]\s+(.*\S)\s*$")
+#: A changelog block heading carries the date an entry was true: `## 15 Dec - ...`.
+BLOCK_HEAD = re.compile(r"^##\s+(.+?)\s*$")
+
+LANDED = re.compile(r"\bLANDED\s*@\s*([0-9a-f]{7,40})\b")
+UNMERGED = re.compile(r"\bUNMERGED\s*@\s*([A-Za-z0-9._][A-Za-z0-9._/-]*)")
+PROSE = re.compile(r"\bPROSE\b")
+TERMINAL = re.compile(r"\b(WITHDRAWN|MERGED)\b")
+
+#: A path claim: a directory we own, then anything, ending in a name or a slash.
+PATH_CLAIM = re.compile(
+    r"(?<![\w./@-])"
+    r"((?:scripts|harness|docs|backend|frontend|plugins|evidence|harness-local)/[\w.@/-]*[\w/])"
+)
+#: A bare file name that may still be a claim: resolved only when it is unique in the tree.
+BARE_CLAIM = re.compile(
+    r"(?<![\w./@-])([A-Za-z_][\w.-]*\.(?:py|md|json|jsonl|toml|ya?ml|sh|svelte|ts|js))(?![:\w])"
+)
+#: Names that live at the repository root and are never written with a directory.
+ROOT_FILES = frozenset(
+    {"Makefile", "conftest.py", "pyproject.toml", "compose.yaml", "alembic.ini", "openapi.json"}
+)
+
+#: `make foo` is a claim only inside a code span, or when the name cannot be an English word.
+CODE_SPAN = re.compile(r"`([^`\n]+)`")
+MAKE_IN_SPAN = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9-]*)")
+MAKE_UNSPACED = re.compile(r"(?<![\w./-])make\s+([a-z][a-z0-9]*[-_][a-z0-9-]*)")
+#: A struck name is an assertion of absence, not a claim of presence.
+STRUCK = re.compile(r"~~([^~\n]+)~~")
+
+MAKEFILE_TARGET = re.compile(r"(?m)^([A-Za-z][\w.-]*)\s*:(?!=)")
+
+
+class Repo:
+    """One git checkout, asked about refs. Every answer is cached: the page asks once per ref."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._trees: dict[str, frozenset[str]] = {}
+        self._targets: dict[str, frozenset[str]] = {}
+
+    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args], cwd=self.root, capture_output=True, text=True, check=False
+        )
+
+    def out(self, *args: str) -> str:
+        return self.git(*args).stdout
+
+    def resolve(self, ref: str) -> str | None:
+        """The full sha of `ref`, or None when the ref does not exist."""
+        answer = self.git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        return answer.stdout.strip() or None
+
+    def tree(self, ref: str) -> frozenset[str]:
+        """Every path in `ref`'s tree, read once. An absent ref is an empty tree, never a pass."""
+        if ref not in self._trees:
+            text = self.out("ls-tree", "-r", "--name-only", ref)
+            self._trees[ref] = frozenset(text.split())
+        return self._trees[ref]
+
+    def targets(self, ref: str) -> frozenset[str]:
+        """The target names `ref:Makefile` declares. `:=` assignments are not targets."""
+        if ref not in self._targets:
+            text = self.out("show", f"{ref}:Makefile")
+            names = {m.group(1) for m in MAKEFILE_TARGET.finditer(text)}
+            self._targets[ref] = frozenset(names)
+        return self._targets[ref]
+
+    def is_ancestor(self, sha: str, head: str) -> bool:
+        return self.git("merge-base", "--is-ancestor", sha, head).returncode == 0
+
+    def dirty(self) -> list[str]:
+        """Tracked or untracked changes, either of which makes the audit a claim about a hybrid."""
+        answer = self.git("status", "--porcelain")
+        return [line for line in answer.stdout.splitlines() if line.strip()]
+
+
+def basenames(tree: frozenset[str]) -> dict[str, list[str]]:
+    index: dict[str, list[str]] = {}
+    for path in tree:
+        index.setdefault(os.path.basename(path), []).append(path)
+    return index
+
+
+@dataclass(frozen=True)
+class Status:
+    """Where a rule is true: `kind` is one of landed / unmerged / prose / withdrawn / merged."""
+
+    kind: str
+    value: str = ""
+
+
+@dataclass
+class Rule:
+    """One unit of law: a queue rule or a changelog entry. `where` is the line a reader jumps to."""
+
+    source: str
+    number: int
+    title: str
+    body: str
+    where: str
+    status: Status | None = None
+    block: str = ""
+
+
+@dataclass
+class Finding:
+    """One red: the rule, what is wrong, and the smallest fix a person can make."""
+
+    where: str
+    number: int
+    title: str
+    detail: str
+    fix: str
+
+    def line(self) -> str:
+        return f"  RED  {self.where:<46} §{self.number:<3} {self.detail}\n       fix: {self.fix}"
+
+
+@dataclass
+class Note:
+    """One `ok` line: an escape used correctly, printed so the reader sees it rather than guesses."""
+
+    text: str
+
+
+@dataclass
+class Report:
+    findings: list[Finding] = field(default_factory=list)
+    notes: list[Note] = field(default_factory=list)
+    rules: int = 0
+    audited_paths: int = 0
+    audited_targets: int = 0
+    struck: int = 0
+    landed: int = 0
+    unmerged: int = 0
+    prose: int = 0
+    dated: int = 0
+    terminal: int = 0
+    archives: int = 0
+
+
+def read_status(body: str) -> Status | None:
+    """The status header is the rule's **first non-empty line** - §63's "in its first line".
+
+    A reader who has to scan a paragraph for the status has the same problem as no status: the
+    distinction between "true now" and "true on a branch" must be where the eye lands first.
+    """
+    for raw in body.splitlines():
+        line = raw.strip().strip("*").strip()
+        if not line:
+            continue
+        if m := LANDED.search(line):
+            return Status("landed", m.group(1))
+        if m := UNMERGED.search(line):
+            return Status("unmerged", m.group(1))
+        if TERMINAL.search(line):
+            return Status("terminal", line)
+        if PROSE.search(line):
+            return Status("prose")
+        return None
+    return None
+
+
+def parse_law(text: str, source: str) -> list[Rule]:
+    """The queue's rules: `## <n> · <title>` then a body, and the body's first line is the status."""
+    rules: list[Rule] = []
+    current: Rule | None = None
+    pending: list[str] = []
+    for index, line in enumerate(text.splitlines(), start=1):
+        if head := RULE_HEAD.match(line):
+            if current is not None:
+                current.body = "\n".join(pending)
+                current.status = read_status(current.body)
+                rules.append(current)
+            current = Rule(source, int(head.group(1)), head.group(2), "", f"{source}:{index + 1}")
+            pending = []
+            continue
+        if current is not None:
+            pending.append(line)
+    if current is not None:
+        current.body = "\n".join(pending)
+        current.status = read_status(current.body)
+        rules.append(current)
+    return rules
+
+
+def parse_changelog(text: str, source: str) -> list[Rule]:
+    """The live changelog: numbered entries under a dated block, which is their status header.
+
+    An entry may still carry `UNMERGED @ <branch>` in its own text; that escape is read from the whole
+    entry rather than from its first line, because a changelog entry is one paragraph and not a rule
+    with a header. Its dated block is the status the page has.
+    """
+    rules: list[Rule] = []
+    current: Rule | None = None
+    pending: list[str] = []
+    block = ""
+    for index, line in enumerate(text.splitlines(), start=1):
+        head = BLOCK_HEAD.match(line)
+        if head and not line.startswith("###"):
+            if current is not None:
+                current.body = "\n".join(pending)
+                current.status = read_status(current.body) or Status("dated", block)
+                rules.append(current)
+                current = None
+            block = head.group(1)
+            continue
+        entry = None if line.startswith(("    ", "\t")) else ENTRY_HEAD.match(line)
+        if entry:
+            if current is not None:
+                current.body = "\n".join(pending)
+                current.status = read_status(current.body) or Status("dated", block)
+                rules.append(current)
+            current = Rule(source, int(entry.group(1)), entry.group(2)[:80], "", f"{source}:{index}")
+            pending = []
+            current.block = block
+            continue
+        if current is not None:
+            pending.append(line)
+    if current is not None:
+        current.body = "\n".join(pending)
+        current.status = read_status(current.body) or Status("dated", block)
+        rules.append(current)
+    return rules
+
+
+def strip_struck(text: str) -> tuple[str, list[str]]:
+    """Remove struck names, returning them: they are assertions of absence, so they are not checked."""
+    struck: list[str] = []
+
+    def take(match: re.Match[str]) -> str:
+        struck.append(match.group(1).strip())
+        return " "
+
+    return STRUCK.sub(take, text), struck
+
+
+def path_claims(text: str, tree: frozenset[str]) -> set[str]:
+    """Every path this text claims. A bare name counts only when the tree holds exactly one of it.
+
+    A name in two places (`ops.py`, `facts.py`, both real and both live) names no path a reader could
+    open, so treating it as a claim would red a rule that is right. Zero places is a claim that fails;
+    two or more is ambiguity, and this gate does not invent the missing directory for it.
+    """
+    index = basenames(tree)
+    claims = {found.rstrip("/.") for found in PATH_CLAIM.findall(text)}
+    for name in BARE_CLAIM.findall(text):
+        if name in ROOT_FILES or len(index.get(name, [])) == 1:
+            claims.add(name)
+    return {claim for claim in claims if claim}
+
+
+def target_claims(text: str) -> set[str]:
+    """`make foo` inside a code span, plus any bare name shaped like a target (a hyphen or `_`).
+
+    Bare `make it`, `make one`, `make the` are English and would red every rule that reads well; a
+    name that cannot be prose is unambiguous, and every real claim in this queue is backticked anyway.
+    """
+    claims: set[str] = set()
+    for span in CODE_SPAN.findall(text):
+        claims |= set(MAKE_IN_SPAN.findall(span))
+    claims |= set(MAKE_UNSPACED.findall(text))
+    return claims
+
+
+def missing_paths(claims: set[str], tree: frozenset[str]) -> list[str]:
+    index = basenames(tree)
+    missing = []
+    for claim in sorted(claims):
+        if claim in ROOT_FILES or claim in tree:
+            continue
+        if any(path.startswith(claim + "/") for path in tree):
+            continue
+        if "/" not in claim and len(index.get(claim, [])) == 1:
+            continue
+        missing.append(claim)
+    return missing
+
+
+def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
+    """The four defects for one rule, appended to the report."""
+    where, number, title = rule.where, rule.number, rule.title
+    body, struck = strip_struck(rule.body)
+    report.struck += len(struck)
+    for name in struck:
+        report.notes.append(Note(f"  ok   {where:<46} struck name, asserted absent: {name}"))
+
+    status = rule.status
+    if status is None:
+        # Keep auditing: the header is one defect, and the path it would have excused is another.
+        # A page that stopped at the first defect per rule would hide §42's absent target behind the
+        # missing header that made §42 legal to read in the first place.
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"no status header (§{number} {title[:44]})",
+                "add a status header: LANDED @ <sha>, UNMERGED @ <branch> or PROSE",
+            )
+        )
+    elif status.kind == "terminal":
+        report.terminal += 1
+        return
+    elif status.kind == "prose":
+        report.prose += 1
+    elif status.kind == "landed":
+        report.landed += 1
+    elif status.kind == "unmerged":
+        report.unmerged += 1
+    else:  # dated: a changelog entry under a dated block
+        report.dated += 1
+
+    if status is not None and status.kind == "landed" and not repo.is_ancestor(status.value, head):
+        exists = repo.resolve(status.value) is not None
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"LANDED @ {status.value} is not an ancestor of {head}"
+                + ("" if exists else " (and is not a commit in this repository)"),
+                "mark UNMERGED @ <branch>" if exists else "delete the rule",
+            )
+        )
+
+    branch = status.value if status is not None and status.kind == "unmerged" else ""
+    branch_tree = repo.tree(branch) if branch else frozenset()
+    branch_targets = repo.targets(branch) if branch else frozenset()
+
+    claims = path_claims(body, repo.tree(head))
+    report.audited_paths += len(claims)
+    for path in missing_paths(claims, repo.tree(head)):
+        if branch and not missing_paths({path}, branch_tree):
+            report.notes.append(
+                Note(f"  ok   {where:<46} {path} absent at {head}, present on {branch} (UNMERGED)")
+            )
+            continue
+        elsewhere = present_on(repo, path)
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"path {path} is absent from the tree at {head}",
+                f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
+            )
+        )
+
+    targets = target_claims(body)
+    report.audited_targets += len(targets)
+    for target in sorted(targets):
+        if target in repo.targets(head):
+            continue
+        if branch and target in branch_targets:
+            report.notes.append(
+                Note(f"  ok   {where:<46} make {target} absent at {head}, on {branch} (UNMERGED)")
+            )
+            continue
+        elsewhere = target_branch(repo, target)
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"make target {target} is in neither {head}:Makefile nor a declared branch's",
+                f"mark UNMERGED @ {elsewhere}" if elsewhere else "delete the rule",
+            )
+        )
+
+
+#: Ref namespaces worth searching for a branch-correct fix. Tags name a past state, not a branch.
+BRANCH_REFS = ("refs/heads", "refs/remotes")
+
+
+def _ref_tips(repo: Repo) -> list[str]:
+    """Every branch tip, remote included, shortest name first so a fix line names `lane/x`."""
+    text = repo.out("for-each-ref", "--format=%(refname)", *BRANCH_REFS)
+    refs = sorted((line.strip() for line in text.splitlines() if line.strip()), key=len)
+    return [ref.removeprefix("refs/heads/").removeprefix("refs/remotes/") for ref in refs]
+
+
+def present_on(repo: Repo, path: str) -> str:
+    """The shortest branch whose tip carries `path`, or "" when no branch does."""
+    for ref in _ref_tips(repo):
+        if path in repo.tree(ref):
+            return ref
+    return ""
+
+
+def target_branch(repo: Repo, target: str) -> str:
+    """The shortest branch whose Makefile declares `target`, or "" when none does."""
+    for ref in _ref_tips(repo):
+        if target in repo.targets(ref):
+            return ref
+    return ""
+
+
+def audit(root: Path, head: str = "HEAD", allow_dirty: bool = False) -> Report:
+    """One pass over the law and the live changelog. No writes, no network, no model."""
+    repo = Repo(root)
+    report = Report()
+    law_text = (root / LAW_PAGE).read_text(encoding="utf-8")
+    rules = parse_law(law_text, LAW_PAGE)
+    page = root / CHANGELOG_PAGE
+    if page.exists():
+        rules += parse_changelog(page.read_text(encoding="utf-8"), CHANGELOG_PAGE)
+    report.archives = len(list(root.glob(ARCHIVE_GLOB)))
+    for rule in rules:
+        check_rule(rule, repo, head, report)
+    report.rules = len(rules)
+    return report
+
+
+def summary(report: Report) -> str:
+    """The one line a reader keeps: what was audited, and the tally a report can be held to."""
+    return (
+        f"{report.rules} rule(s) · {report.landed} LANDED · {report.unmerged} UNMERGED · "
+        f"{report.prose} PROSE · {report.dated} dated · {report.terminal} withdrawn/merged · "
+        f"{report.audited_paths} path(s) · {report.audited_targets} target(s) · "
+        f"{report.struck} struck · {len(report.findings)} red(s) · "
+        f"record: {report.archives} dated page(s) not audited"
+    )
+
+
+LEGEND = (
+    "0 every rule states where it is true and names artefacts that exist · "
+    "1 a rule with no status header, an absent path or target, or a sha that is not an ancestor · "
+    "2 dirty tree, nothing measured"
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="scripts/law_check.py",
+        description="Red when a rule of the law names an artefact the tree does not have.",
+    )
+    parser.add_argument("--head", default="HEAD", help="the ref the law is read against (default HEAD)")
+    parser.add_argument(
+        "--allow-dirty", action="store_true", help="read a dirty tree (a lane; never a landing)"
+    )
+    parser.add_argument("--quiet", action="store_true", help="summary line only")
+    args = parser.parse_args(argv)
+
+    root = Path(__file__).resolve().parents[1]
+    repo = Repo(root)
+    if not args.allow_dirty:
+        dirty = repo.dirty()
+        if dirty:
+            print(f"law-check: exit {EXIT_DIRTY} - tree is dirty, nothing measured", file=sys.stderr)
+            for line in dirty[:5]:
+                print(f"  {line}", file=sys.stderr)
+            return EXIT_DIRTY
+
+    report = audit(root, head=args.head, allow_dirty=args.allow_dirty)
+    if not args.quiet:
+        for note in report.notes:
+            print(note.text)
+    for finding in report.findings:
+        print(finding.line())
+    print(summary(report))
+    if report.findings:
+        print(f"law-check: exit {EXIT_RED} - {len(report.findings)} defect(s) in rules that name what is not there")
+        return EXIT_RED
+    print(f"law-check: exit {EXIT_OK} - every rule says where it is true, and its artefacts exist")
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

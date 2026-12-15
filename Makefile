@@ -696,6 +696,25 @@ fact:
 	@test "$(origin ID)" = "command line" || { echo 'usage: make fact ID=<fact-id>   (every id: make facts ARGS=--list)'; exit 2; }
 	@uv run python scripts/facts.py --id "$(ID)"
 
+# --- The law gate: a rule names where it is true, and only artefacts that exist (scripts/law_check.py) ---
+# `rev-law-2` measured the queue a reader treats as law: 12 hold, 10 stale, 6 unverifiable, and
+# 1 of 28 mechanically enforced -- the other 25 prose. The class it named is not "a rule was wrong"
+# (a rule may be wrong and be corrected) but "a rule asserts an artefact the tree does not have, and
+# nothing can tell that rule from one that landed": §42 named `make quick`, §49 a resolver, §60 and
+# §62 a clamp and a `reap` target, §63 three scripts. None exist at the head, and all of them read
+# exactly like §54, which does. A prose rule cannot be falsified, so this gate does not judge truth:
+# it judges that every rule's first line says LANDED @ <sha> / UNMERGED @ <branch> / PROSE, that the
+# paths and targets it names are in the tree at HEAD, and that a LANDED sha is an ancestor of HEAD.
+# An honest unlanded plan still passes: `UNMERGED @ <branch>` resolves its paths against that branch
+# and the page says which branch carries them. A path asserted *absent* is struck (`~~scripts/x.py~~`)
+# and printed as struck, so §46 can name the phantom row it deleted without re-asserting it.
+# Exit 2 on a dirty tree, because a path that exists only because you just created it is not a fact
+# about the tree -- the audit would pass on an uncommitted file and fail on the commit.
+LAW_LEGEND ?= 0 every rule says where it is true and names artefacts that exist; 1 a rule with no status header, an absent path or target, or a sha that is not an ancestor; 2 dirty tree, nothing measured
+.PHONY: law-check
+law-check:
+	uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
+
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 
