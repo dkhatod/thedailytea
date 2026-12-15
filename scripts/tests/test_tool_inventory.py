@@ -21,12 +21,9 @@ nobody classified fails by name, which is the debt growing — the one thing thi
 stop. It does not judge which of them is a gate (that is the census's job, in
 `scripts/tests/test_explain_targets.py`).
 
-The card is checked twice and neither check can stand alone: the block in `HEAD.md` must equal a
-fresh render (`test_the_committed_card_is_a_fresh_render`), and every command in the committed
-block must resolve under `make -n` (`test_every_card_command_resolves`). Currency without
-resolution ships a page of dead commands; resolution without currency ships a page nobody may
-edit. Both defects are real here — `scripts/impact.py` promised `make impact` from the day the
-target was missing, and that one line is why lanes never reached the tool.
+The card's own two guards — a fresh render, and every row resolving under `make -n` — are
+`test_toolbelt_card.py`, because they are about the *card*. This file asks only the inventory
+question: is every target in one of the three sources?
 
 Reverting this file leaves the tree unchanged; reverting the card (or a declaration) makes
 `test_the_union_covers_every_target` or `test_the_card_is_runnable_rows` red, and a hand edit to
@@ -35,14 +32,8 @@ the generated block makes the currency test red.
 
 from __future__ import annotations
 
-import re
-import shlex
-import shutil
-import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -56,9 +47,6 @@ MAKEFILE = REPO / "Makefile"
 #: Tracked since the standard moved (owner ruling, 14 Dec 2026): the card is a page that ships
 #: now, and the old `harness-local/` path is a three-line pointer that would parse as zero rows.
 KIT_DOC = REPO / "docs" / "harness" / "HEAD.md"
-#: Fewer rows than this and the selection is wrong, not lean: the belt a lane needs is wider than
-#: the four commands every brief already named (owner's correction, 2026-12-15).
-MIN_ROWS = 8
 
 
 # --- the three sources, each read by its own shape ---------------------------------------------
@@ -84,38 +72,15 @@ def _declared() -> set[str]:
     return declared | {row.target for row in explain_targets.ALIASES}
 
 
-def _card() -> list[tuple[str, str, str]]:
-    """(question, target, command) for each card row: `- does X exist? → `make find ...``.
+def _card() -> set[str]:
+    """The targets the committed card names: the third source, read from the bytes a lane copies.
 
-    Parsed from the *committed page*, not from the table, because the bytes a lane copies are the
-    ones that must resolve. The table is checked against these bytes by the currency test.
+    The row shape is `toolbelt_card.parsed`'s — the writer of `line` owns how a row is read, so
+    this inventory and the card's own guards cannot disagree about what a row says.
     """
     if not KIT_DOC.exists():
-        return []
-    pairs: list[tuple[str, str, str]] = []
-    for line in toolbelt_card.extract(KIT_DOC.read_text()).splitlines():
-        match = re.match(r"^- (.+?) → `(make [a-z][a-z0-9-]*[^`]*)`", line)
-        if match:
-            pairs.append((match.group(1), match.group(2).split()[1], match.group(2)))
-    return pairs
-
-
-def _resolves(command: str) -> tuple[int, str]:
-    """`(exit code, output)` for `make -n <command>`: does this line name a target that exists?
-
-    `-n` prints the recipe instead of running it, so a green here costs a make parse, not a gate.
-    Placeholders the card shows a reader (`<ref>`, `<file>`) are stood in for by a literal: the
-    question is whether the *target and its arguments* resolve, not what the reader passes.
-    """
-    argv = [re.sub(r"<[^<>]+>", "HEAD~1", word) for word in shlex.split(command)]
-    assert argv[0] == "make"
-    make = shutil.which("make")
-    assert make, "make is not on PATH: no card row can be checked"
-    # S603: argv is the block this repository committed, never input from a caller.
-    done = subprocess.run(  # noqa: S603
-        [make, "-n", *argv[1:]], cwd=REPO, capture_output=True, text=True, timeout=60
-    )
-    return done.returncode, done.stdout + done.stderr
+        return set()
+    return {target for _question, target, _command in toolbelt_card.parsed(KIT_DOC.read_text())}
 
 
 #: Targets no tracked source classifies. Empty is the state to keep: every target this repository
@@ -141,65 +106,5 @@ def test_the_frozen_list_is_exactly_what_the_catalogue_leaves_unclassified() -> 
 
 def test_the_union_covers_every_target() -> None:
     """The rule in one line: catalogue, card and declarations together cover every target."""
-    rows = {target for _, target, _ in _card()}
-    covered = _catalogued() | rows | _declared() | UNCLASSIFIED_TODAY
+    covered = _catalogued() | _card() | _declared() | UNCLASSIFIED_TODAY
     assert covered >= _targets(), f"in no source at all: {sorted(_targets() - covered)}"
-
-
-def test_the_card_is_runnable_rows() -> None:
-    """At least eight rows, all real targets, no question asked twice: a card with a dead
-    invocation is worse than no card.
-
-    Three wrong invocations shipped in one night (`make sabotage ARGS=`, `make lanes --release`,
-    `make friction OBS=`), and a fourth was a *phantom target* a docstring promised — `make
-    impact` — which is why lanes never reached the tool. Eight is the floor because a card that
-    only repeats what every brief already names has bought nothing (owner's correction). The cap
-    is `toolbelt_card.MAX_LINES`: past it the card is a page again.
-    """
-    if not KIT_DOC.exists():
-        pytest.skip(f"{KIT_DOC.relative_to(REPO)} is absent: nothing to read the card from")
-    pairs = _card()
-    assert len(pairs) >= MIN_ROWS, (
-        f"the card is {len(pairs)} rows, under the {MIN_ROWS} floor: {pairs}"
-    )
-    targets, questions = [target for _, target, _ in pairs], [question for question, _, _ in pairs]
-    assert len(set(questions)) == len(questions), f"one question asked twice: {questions}"
-    unknown = sorted(set(targets) - _targets())
-    assert not unknown, f"the card names targets this Makefile does not have: {unknown}"
-
-
-def test_every_card_command_resolves() -> None:
-    """Every committed row runs under `make -n`. A row nobody can type is worse than a missing one.
-
-    This is the half a hand-written list cannot have. `scripts/impact.py`'s docstring promised
-    `make impact` while no such target existed, and the sentence outlived several readers because
-    nothing mechanical ever asked whether it resolved.
-    """
-    if not KIT_DOC.exists():
-        pytest.skip(f"{KIT_DOC.relative_to(REPO)} is absent: nothing to read the card from")
-    dead = {}
-    for _question, _target, command in _card():
-        code, output = _resolves(command)
-        if code != 0:
-            last = output.strip().splitlines()[-1] if output.strip() else ""
-            dead[command] = f"exit {code}: {last}"
-    assert not dead, f"card rows that do not resolve (edit the row, or the Makefile): {dead}"
-
-
-def test_the_committed_card_is_a_fresh_render() -> None:
-    """The block in `HEAD.md` is `make card`'s output, byte for byte: a card that is not generated
-    rots silently, which is the whole reason this one is.
-
-    The fix is `CARD_WRITE=1 make card`, never a hand edit: an edited block and the table diverge,
-    and then the table's `question` rows stop being the card anybody reads.
-    """
-    if not KIT_DOC.exists():
-        pytest.skip(f"{KIT_DOC.relative_to(REPO)} is absent: nothing to compare the card with")
-    committed = toolbelt_card.extract(KIT_DOC.read_text())
-    assert committed == toolbelt_card.block(), (
-        "docs/harness/HEAD.md's TOOLBELT-CARD block is not `make card`'s output — "
-        "run `CARD_WRITE=1 make card` (or fix the row in scripts/explain_targets.py)"
-    )
-    assert committed.count("\n") + 1 <= toolbelt_card.MAX_LINES, (
-        f"the card is over {toolbelt_card.MAX_LINES} lines: it is a page again"
-    )
