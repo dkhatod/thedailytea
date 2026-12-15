@@ -27,7 +27,7 @@ protocol was written after the data is an opinion with a table.
 
 ## Discovery is a feature of layout (a manager decision, 14 Dec 03:20)
 
-Two of two reinstated lanes never ran `make find` or `make who` before designing, and one found
+Two of two reinstated lanes never ran `make find` or `make who` (since retired) before designing, and one found
 `make verdict` by grepping the lake's consumers after twelve minutes of reading. S4 was written to
 measure that, and it measured **0 of 2 discovered**. The honest reading is not "lanes skip tools" — it
 is that **a tool which must be remembered is not an instrument, it is a habit**, and habits are the

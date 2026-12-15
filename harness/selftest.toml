@@ -69,6 +69,15 @@ valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "vocabulary"
+entry = "scripts/vocab.py"
+command = "make vocabulary"
+timeout = 20
+invoker = "`make verify-static`, first: a tooling page may not name a `make` target the tree does not have. It runs before the type check because a pyrefly red would otherwise hide the doc verdict"
+valid = { args = [], expect = "text" }
+invalid = { args = ["--root", "/nonexistent"], expect = "refuses" }
+
+[[instrument]]
 name = "impact"
 entry = "scripts/impact.py"
 command = "make impact"

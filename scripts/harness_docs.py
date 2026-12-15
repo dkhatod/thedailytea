@@ -76,13 +76,10 @@ PROMOTED: dict[str, str] = {
     "STUDIES": "",
     "PLACEMENT": "",
     "ADOPTION": "",
-    "VALUE": "",
     "REVIEW": "",
     "BETA": "",
     "INCREMENTAL": "",
     "FLAKES": "",
-    "SELFHOSTING": "",
-    "GAMEPLAN": "",
     # Promoted 15 Dec (owner decision (A), lane `law-track`): the queue was the last page lanes
     # treat as law and `git` did not track it, so `law_check.py` audited whichever copy the
     # tree happened to hold - `9 reds, exit 2` in one worktree and `0 reds, exit 0` in another,
@@ -91,6 +88,10 @@ PROMOTED: dict[str, str] = {
     # that deletion, and this check is the only place it can be enforced (LAW-QUEUE 74).
     "LAW-QUEUE": "",
 }
+#: Three rows left this map on 15 Dec with the pages themselves (`GAMEPLAN`, `SELFHOSTING`,
+#: `VALUE`, pruned by e6b7a216c): a deleted page is not a *moved* page, and the row kept for it
+#: redded `check_absence` on every dev tree -- "canonical page for GAMEPLAN is missing" -- so a
+#: decision the owner made read as drift. `test_every_promoted_page_still_exists` holds the line.
 
 CANONICAL = Path("docs/harness")
 PRIVATE = Path("harness-local/agent-workflow")

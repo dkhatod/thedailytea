@@ -17,7 +17,7 @@ gate is a repo problem; a missing lane ritual is a harness problem.
 
 | tier | belongs there | does **not** belong |
 |---|---|---|
-**REPO** (tracked) | the gates that assert the product works (`verify-*`, `verdict`, `check_sizes`, format/lint/type), the tests, `make gate`/`make impact` (any dev benefits), **`parse_guard`** and the refusal tests (they keep the gates honest), `reds.jsonl` (repo health), product docs, `AGENTS.md`, **one page** saying what a green means | briefs, lane rituals, worklogs, interviews, claims register, session mining, autonomy metrics, capacity queue, exemplars, manager docs |
+**REPO** (tracked) | the gates that assert the product works (`verify-*`, `verdict`, `check_sizes`, format/lint/type), the tests, `make land-gate` (re-runs that gate at a merge sha), `make impact` (planned) (any dev benefits), **`parse_guard`** and the refusal tests (they keep the gates honest), `reds.jsonl` (repo health), product docs, `AGENTS.md`, **one page** saying what a green means | briefs, lane rituals, worklogs, interviews, claims register, session mining, autonomy metrics, capacity queue, exemplars, manager docs |
 **HARNESS** (pi side) | `HEAD.md`/`MANAGER.md`/`EXEMPLARS.md`/`LANE-RITUAL.md`/`WORKLOG.md`/`BRIEFS`, the claim ledger (`make lanes`), `claims`, `session`, `life`, `upkeep`, `flakes`, `deadends`, `exhibit`, `worklogs/`, `interviews.jsonl` | anything a product gate imports |
 **HOST** (this machine) | `.cache/tdt-visibility`, runs dir, worktrees, capacity locks, pi session logs | anything another machine must reproduce |
 
@@ -54,7 +54,7 @@ it lands untracked. *The audit finds drift; this rule prevents it.*
 
 ## Proposal mode is the default (owner ruling, 14 Dec)
 
-`make tier` **proposes; it does not move** unless the owner names the class to execute. The last time we deleted before promoting,
+`make tier` (planned) **proposes; it does not move** unless the owner names the class to execute. The last time we deleted before promoting,
 we deleted the ruling that ordered the deletion — so the audit's output is a priced proposal table, and its exit code is 0 whether
 or not it finds drift (a proposal that reds a gate is an execution in disguise).
 

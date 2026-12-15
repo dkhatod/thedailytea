@@ -222,3 +222,19 @@ def test_the_summary_never_claims_the_deletion_half_was_measured_without_it(
     findings, summary = guard.check(tmp_path, tracked=[])
     assert findings == [], [str(one) for one in findings]
     assert "0 old paths readable: no harness-local/agent-workflow/" in summary, summary
+
+
+def test_every_promoted_page_still_exists(guard: Any) -> None:
+    """The ratchet: a page deleted by a decision takes its `PROMOTED` row with it.
+
+    The prune on 15 Dec removed three pages and left their rows, so `check_absence` reported
+    "canonical page for GAMEPLAN is missing" on every tree that has `harness-local/` -- the owner's
+    deletion read as drift. This test reads the real map against the real tree, where the fixtures
+    above cannot: they monkeypatch it down to one page.
+    """
+    missing = [
+        name for name in guard.PROMOTED if not (ROOT / guard.CANONICAL / f"{name}.md").is_file()
+    ]
+    assert not missing, (
+        f"PROMOTED names page(s) this tree does not have: {missing} -- delete the row with the page"
+    )

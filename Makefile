@@ -107,6 +107,7 @@ verify-docs:
 	uv run python scripts/check_doc_citations.py
 	uv run python scripts/adr_index.py --check
 	uv run python scripts/harness_docs.py
+	uv run python scripts/vocab.py
 	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
@@ -150,11 +151,17 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
 # stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
 # a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py
+# And `vocab.py` for the same reason: whether a target exists is a fact about the Makefile and the
+# pages, not about the files you listed. 0.2 s, so the scoped form can afford it.
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
+# The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
+# that: measured adoption was 0 of 92 runs (`harness/scorecard/scorecard.md`). A gate nobody runs is
+# decoration. This one reads the whole tree in 0.2 s, so it belongs in the stage verify-fast runs.
+	uv run python scripts/vocab.py
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -858,6 +865,17 @@ quick:
 .PHONY: tier-census
 tier-census:
 	@python3 evidence/tier/counts.py $(ARGS)
+
+# --- Vocabulary: a page may not name a verb the tree does not have -------------------------------
+# 21 make targets were named in tooling pages and defined nowhere (`make board`, `make impact`,
+# `make interview`, `make routine`, `make worktrees`): the page said "use this", the tool said
+# "there is no this", and the agent either invented a substitute or spent a turn guessing.
+# Enforced on what a lane reads NOW (`docs/harness/`, `AGENTS.md`, `briefs/HEAD.md`); a prompt for
+# a finished lane is history and only printed. Backticks are the heuristic -- `make the page valid`
+# is English, `` `make selftest` `` is an instruction -- so prose cannot red this gate.
+.PHONY: vocabulary
+vocabulary:
+	@$(or $(wildcard .venv/bin/python),uv run python) scripts/vocab.py
 
 # --- The integration gate: does every instrument still answer, refuse, and get invoked? ------
 # `make selftest` runs `harness/selftest.toml` — one row per instrument, each with a valid input

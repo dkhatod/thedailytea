@@ -25,7 +25,8 @@ where `TDT_LANE` broke a pinned test is the proof that env must be an input.
 
 ## The gate
 
-`make gate` becomes: **changed blobs (working tree vs the last verified snapshot) → closure → drop any test whose
+**No target does this today.** `make verify-fast` runs the whole suite on every call; the cache is the proposal that
+would turn it into: **changed blobs (working tree vs the last verified snapshot) → closure → drop any test whose
 `(closure_hash, env_hash)` is already green → run the rest.** Everything skipped is **printed with the row that justified it**
 (`skipped 12: closure unchanged since run 20261214T190030`), because a silent skip is a lie with good manners.
 
@@ -54,7 +55,7 @@ Not "how many tests did we skip" — **how many skips were wrong**. Two numbers,
   a way to defer failures, not to save time.**
 
 **Ship criterion:** waste ≥ 60 % reduced **and** false-skip rate ≤ 0.5 % over ≥ 20 gates, with the weekly full run as the backstop.
-Below that, `make gate` keeps today's behaviour and the cache is a *report* (`make verified`), not a decision.
+Below that, `make verify-fast` keeps today's behaviour and the cache is a *report* (`make verified`, planned), not a decision.
 
 ## Why this is the right ambition
 The impact graph answers *"what could this change break"*; the verification cache answers *"what have I already proved"*. Together
