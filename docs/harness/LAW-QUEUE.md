@@ -27,7 +27,7 @@ a commit through a lane, never by hand in a gitignored copy.
 exist. A retirement is **declared, not mentioned**: the gate reads the word only when it opens a line **at the true left margin**, or when it sits on the
 status line outside quotation marks — never from mid-sentence prose (§69's "on the merged head" is a rule about a head, not a retirement) and
 never from a quotation (changelog entry 39 reports that `git branch -d` refused "not fully merged", and a keyword match retired that live
-entry). **Indented, bulleted, tabled, quoted or behind a nested quote is refused, not read:** a `MERGED` four spaces in — or behind `-`, `|` or a
+entry). **Indented, bulleted, tabled, quoted or behind a nested quote, the word retires nothing — and the gate refuses it rather than reading it:** a `MERGED` four spaces in — or behind `-`, `|` or a
 second `>`, where the gate used to retire nothing **and** red nothing — retired a live `LANDED` rule and
 took its sha check with it (§107, one commit after §108 red), so the word now retires nothing there — and the gate **reds it out loud** rather
 than ignoring it, because a status that hides is worse than one that is refused. A bullet, table pipe or nested quote is refused **whatever the
