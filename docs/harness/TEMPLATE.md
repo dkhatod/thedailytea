@@ -21,10 +21,11 @@ The commands the lane runs, in priority order, with expected output — **red fi
 unaffected neighbour, and the falsifier that would have caught a mistaken premise. A proof item that cannot pass on
 this tree is the pack's most valuable line: say so.
 
-## The five properties, one line each
+## The six properties, one line each
 performance (wall, with the command) · efficiency (peak RSS / rows / tokens) · extensibility (the data a second caller
 changes, and the second caller you can name today) · flexibility (what is data, what is procedure) ·
-future-proofing (what would force a rewrite of stored records).
+maintainability (headroom before and after, or why it is not measured) · future-proofing (what would
+force a rewrite of stored records).
 
 ## Budget, worktree, claim
 Wall budget in **composes** for art lanes and minutes for the rest. The worktree command (`git coworktree add`), the

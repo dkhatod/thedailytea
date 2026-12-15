@@ -4,7 +4,7 @@ Moved verbatim from `HEAD.md` on 2026-12-14, when it passed 8.8 KB and a read of
 returned a stub that looked like EOF. `HEAD.md` is still the law; this is the detail
 it points at.
 
-**Five properties, one line each in your report** — not essays, and "not measured" is a legal answer
+**Six properties, one line each in your report** — not essays, and "not measured" is a legal answer
 that must come with the reason:
 
 - **performance** — the wall time this adds to a gate or an interaction, with the command that timed it;
@@ -13,11 +13,13 @@ that must come with the reason:
 - **extensibility** — the data a second caller changes, and the second caller you can name today;
 - **flexibility** — what is a choice (data/style row) versus a procedure (code), and why each is where
   it is;
-- **maintainability** (headroom before/after, churn, owner left behind — or the reason it is not measured) · **future-proofing** — what happens when this changes: what is versioned, what is additive, and what
+- **maintainability** — headroom before and after, churn, and the owner left behind (or the reason it
+  is not measured);
+- **future-proofing** — what happens when this changes: what is versioned, what is additive, and what
   would force a rewrite of records already stored.
 
 A design that is fast but cannot be extended, or extensible but unmeasurable, fails the bar it did not
-meet — say which one you traded and why, rather than claiming all five.
+meet — say which one you traded and why, rather than claiming all six.
 
 **A ruling's numbers live in the commit and in a tracked page — never only in a gitignored evidence file.**
 `harness-local/` is not versioned, so evidence a decision rests on has no history: a contradiction tonight

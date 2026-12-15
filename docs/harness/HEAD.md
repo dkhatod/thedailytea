@@ -110,7 +110,7 @@ fails on one past 8 KB); otherwise re-read it with `ctx_execute` or a line range
 
 **The rest of the standard is three files, moved verbatim — read the one your question is about.**
 
-- `docs/harness/HOWTO-report.md` — the five properties, a ruling's numbers, the handoff, the command
+- `docs/harness/HOWTO-report.md` — the six properties, a ruling's numbers, the handoff, the command
   `LOG` block, the five commands you ran and the ones you skipped.
 - `docs/harness/HOWTO-change.md` — the recon index before you re-derive anything, the second user,
   owning the update, dethroning a fact, the brief that waives the DESIGN exit, the design you

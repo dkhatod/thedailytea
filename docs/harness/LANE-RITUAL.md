@@ -17,7 +17,7 @@ prints, in this order, and nothing else:
    nearest existing concept (the claim kit, already built);
 3. **the recon topics to read** — routed from the paths, not from memory: a `styles/` path routes to `recon/art.md`,
    a `harness/bin` path to `recon/gates.md`, a test path to `recon/tests.md`;
-4. **the brief skeleton** — HEAD block, the fact table with the *command* column, the five properties, the proof list,
+4. **the brief skeleton** — HEAD block, the fact table with the *command* column, the six properties, the proof list,
    the pack fields from `LANDING.md` — written to `briefs/<lane>.md` with the numbers the lane must measure left blank;
 5. **the log file** — `evidence/logs/<lane>.jsonl`, created, with one line saying who opened it and at which sha.
 
