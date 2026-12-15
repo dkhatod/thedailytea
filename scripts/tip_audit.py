@@ -304,6 +304,20 @@ def census(audit: Audit, root: Path = ROOT) -> None:
                 "registered, and no witness outside harness/knob_proofs.toml declares it: name the"
                 " artefact that would miss it, or deleting this row would red nothing",
             )
+    # The second, independent denominator: the proofs are *code*, so a deleted row orphans the
+    # function it used to run. This is what catches a row whose witness is not in the table yet --
+    # a number landed by another lane in the same minute -- without asking the table to be right
+    # first. No uniqueness: one proof may legitimately move two numbers.
+    orphans = sorted(set(knob_proofs.PROOFS) - {row.proof for row in registry})
+    if orphans:
+        audit.red(
+            "census",
+            "proof coverage",
+            f"{len(orphans)} proof function(s) run by no registered row: {', '.join(orphans)}"
+            " -- a row was deleted, or a proof was written for a number nobody registered",
+        )
+    else:
+        audit.ok("census", "proof coverage")
 
 
 # --- agree: one file decides how many instruments have a proof --------------------------

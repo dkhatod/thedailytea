@@ -130,10 +130,15 @@ def test_deleting_any_registry_row_reds_by_name(name: str, tmp_path) -> None:
     """
     root = _root(tmp_path, drop=name)
     assert _row_count(root) == _row_count(tip_audit.ROOT) - 1
+    proof = {row.name: row.proof for row in _rows(tip_audit.ROOT)}[name]
     audit = tip_audit.Audit()
     tip_audit.census(audit, root)
-    assert [one.subject for one in audit.failures] == [name], [one.why for one in audit.failures]
+    named = [one.subject for one in audit.failures if one.subject != "proof coverage"]
+    assert named == [name], [one.why for one in audit.failures]
     assert "registers no row for it" in audit.failures[0].why
+    # The second, independent red: the proof its row ran is now a function nothing runs.
+    coverage = [one for one in audit.failures if one.subject == "proof coverage"]
+    assert coverage and proof in coverage[0].why, (proof, [one.why for one in audit.failures])
 
 
 def test_the_shipped_tree_has_a_witness_for_every_registered_number() -> None:
@@ -145,12 +150,17 @@ def test_the_shipped_tree_has_a_witness_for_every_registered_number() -> None:
     tip_audit.census(audit)
     assert not audit.failures, [one.why for one in audit.failures]
     registered = [row.name for row in tip_audit.knob_proofs.load_registry()]
-    assert {one.subject for one in audit.findings} == set(registered)
+    checked = {one.subject for one in audit.findings} - {"proof coverage"}
+    assert checked == set(registered)
     assert len(registered) == len(tip_audit.WITNESSES)
 
 
+def _rows(root: Path):
+    return tip_audit.knob_proofs.load_registry(root / "harness" / "knob_proofs.toml")
+
+
 def _row_count(root: Path) -> int:
-    return len(tip_audit.knob_proofs.load_registry(root / "harness" / "knob_proofs.toml"))
+    return len(_rows(root))
 
 
 def _root(tmp_path: Path, *, drop: str = "", registry: str = "") -> Path:
