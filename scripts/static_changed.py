@@ -49,9 +49,10 @@ def changed_python(base: str, root: Path | None = None) -> list[str]:
     """The `.py` files that differ from `base`, committed or not, that are still on disk.
 
     A removal is left out on purpose: `git diff` lists a deleted path and ruff cannot lint a file
-    that is gone, so asking it to would turn a tidy lane into a red. Same rule as
-    `check_sizes.py`, whose `--changed` the target runs right after this: an ACMR diff, so the
-    linters and the size answer measure one set.
+    that is gone, so asking it to would turn a tidy lane into a red. `check_sizes.py --changed`,
+    which the target runs right after this, drops the same paths with an ACMR diff instead; both
+    answers are the same set, which is the point - the linters and the size gate must not scope
+    differently.
 
     `root` defaults to the module's `ROOT` at call time, not at import: a `tmp_path` can never
     equal a path resolved at import, so a default argument would let a test prove the stub.
