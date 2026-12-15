@@ -10,8 +10,8 @@ non-empty line** and nothing below it. `WITHDRAWN` and `MERGED` are a different 
 *retirement* - and are read from the whole rule, in two shapes, both case-insensitive and both
 before `LANDED`:
 
-- a **marker line**: the word opens a line, dressed as the page dresses a status (`>`, bold). A rule
-  that retires itself says so on a line of its own, wherever that line sits; the blind review at
+- a **marker line**: the word opens the line at the **true left margin**, dressed as the page dresses
+  a status (`>`, bold). A rule that retires itself says so on a line of its own; the blind review at
   `49db40b0c` put `MERGED into §60` three lines under a `LANDED` header and the gate counted the
   rule `LANDED` and checked nothing.
 - the word **on the status line**, outside quotation marks — §42 read `LANDED @ 9304307f9` beside a
@@ -22,7 +22,15 @@ sentence. §69 says "on the merged head" and §60 says "merged here from §62"; 
 about a *head* and a *move*, and a keyword match over the paragraph retired §69 the first time this
 was tried. Quotation matters for the same reason: changelog entry 39 reports that `git branch -d`
 refused `"not fully merged"`, and a keyword match retired a live rule for a phrase it was quoting.
-A retirement is **declared** — on its own line, or on the status line — not mentioned.
+A retirement is **declared** — on its own line at the margin, or on the status line — not mentioned.
+
+The margin is now literally the margin. `MARKER` used to carry `[ \t]*` where the word opens the
+line, so **any** indentation declared a retirement, a fence at column 0 did the same, and
+single quotes were not stripped from the status line: §107 (a `LANDED` rule quoting
+`    MERGED into §60`) was counted terminal and its sha was never asked, one commit after §108 (the
+same rule without the indentation) red. The rule now is: indented, fenced or quoted, the word does
+**not** retire — and `REFUSED` reports it, because a status that hides is worse than one that is
+refused. `refused(body)` is what `law_check` reds.
 """
 
 from __future__ import annotations
@@ -42,13 +50,63 @@ UNMERGED = re.compile(r"\bUNMERGED\s*@\s*([A-Za-z0-9._][A-Za-z0-9._/-]*)")
 PROSE = re.compile(r"\bPROSE\b")
 #: Case-insensitive, and tested **before** `LANDED` (§42's `LANDED ... withdrawn` first line).
 TERMINAL = re.compile(r"\b(WITHDRAWN|MERGED)\b", re.IGNORECASE)
-#: A retirement marker: the word opens a line at the left margin, behind the decoration a status
-#: line wears. The margin matters: changelog continuation lines are indented four spaces, and one
-#: of them opens "**Four pages had to be merged, not copied.**" — a keyword match there retired a
-#: live entry.
-MARKER = re.compile(r"(?m)^>?\**[ \t]*(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: The decoration a status line wears before the word: a blockquote, then bold. Nothing else — a
+#: `\s*` here would eat the indentation back and make the margin claim false again.
+_LEAD = r"(?:>\s*)?(?:\*{1,2}\s*)?"
+#: A **declared** retirement: the word opens the line at the true left margin, behind that
+#: decoration. `[ \t]*` used to sit where `_LEAD` now stands and accepted any indentation, so four
+#: spaces of quotation retired a live rule and took its sha check with it (§107).
+MARKER = re.compile(rf"(?m)^{_LEAD}(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: A retirement word that **opens a line** but cannot declare it: indented, fenced, or wrapped in a
+#: quote. Reported (`refused`) instead of read: refusing it silently would be the same hiding.
+REFUSED = re.compile(rf"(?m)^[ \t]*{_LEAD}['\"]?(?:WITHDRAWN|MERGED)\b", re.IGNORECASE)
+#: A code fence: a retirement inside one is a quotation of some page, not this page's own status.
+FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
 #: What a line quotes is reported, not claimed: `"not fully merged"` is about someone else's branch.
-QUOTED = re.compile(r'"[^"\n]*"|`[^`\n]*`')
+#: A single quote counts only when it is not inside a word, so `rule's` is an apostrophe and
+#: `called it 'merged'` is a quotation.
+QUOTED = re.compile(r'"[^"\n]*"|`[^`\n]*`|(?<![\w])' + r"'[^'\n]*'(?![\w])")
+
+
+def _lines(body: str) -> list[tuple[str, bool]]:
+    """Every line of `body` with whether a code fence is open at it — fences' own lines included."""
+    out: list[tuple[str, bool]] = []
+    fenced = False
+    for line in body.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+            out.append((line, True))
+            continue
+        out.append((line, fenced))
+    return out
+
+
+def retirement(body: str) -> str | None:
+    """The retirement this rule **declares**: `WITHDRAWN`/`MERGED` opening a line at the margin.
+
+    A fence is not the page's own status, so a marker inside one is not read here — `refused`
+    reports it instead.
+    """
+    for line, fenced in _lines(body):
+        if not fenced and MARKER.match(line):
+            return line.strip()
+    return None
+
+
+def refused(body: str) -> str | None:
+    """The retirement word this rule **hides**: it opens a line, but not at the left margin.
+
+    None when the rule declares a retirement (that one is read) or carries no line-opening word at
+    all (that one is a mention, like §69's). Anything else is refused and `law_check` reds it,
+    because a word four spaces in — or in a fence, or in a quote that opens the line — buys back the
+    sha check while reading as history.
+    """
+    if retirement(body):
+        return None
+    for line, _fenced in _lines(body):
+        if REFUSED.match(line):
+            return line.strip()
+    return None
 
 
 @dataclass(frozen=True)
@@ -75,13 +133,13 @@ class Rule:
 def read_status(body: str) -> Status | None:
     """Where the rule is true: a retirement, else the status its **first non-empty line** states.
 
-    A retirement is read from a **marker line anywhere in the rule** or from the word on the status
+    A retirement is read from a **marker line at the left margin** or from the word on the status
     line outside quotation marks; both outrank `LANDED`, and both are why a rule the page has
     retired can never be counted as landed. Returning `None` means the rule states no status at
     all, which is a red of its own.
     """
-    if marker := MARKER.search(body):
-        return Status("terminal", marker.group(0).strip())
+    if marker := retirement(body):
+        return Status("terminal", marker)
     first = ""
     for raw in body.splitlines():
         if raw.strip():

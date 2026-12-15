@@ -19,10 +19,15 @@ Three limits, said here rather than discovered later:
   invent the missing directory for it.
 - the words a body uses to assert absence are a **list** (§75): the next spelling re-opens the
   class.
-- those words are **present tense**. A history sentence that names the head it measured ("at
-  `9304307f9` … → 0") is not scanned, so a false history claim is not caught here — the page says so
-  where it states what the gate does, which is §80's rule about naming the artefact or saying
-  `PROSE`.
+- the list is **vocabulary, not tense**, so `TIMESCOPE` is what makes a history sentence safe: a
+  sentence that names a date, a sha, `until` or `before` is about *then* and is not a claim about
+  today. The price is stated where the gate prints it: a false **historical** absence is never
+  caught by this module.
+- an absence asserted about a **pronoun** ("It does not exist at HEAD") is unreachable: the phrase
+  is in one sentence and the name in the previous one, no window reaches it, and the widest window
+  that would reach it reds the honest form as well. **The page does not use the shape** — §76 was
+  rewritten to "nothing builds it yet" — and a rule that wants the pronoun form must name the
+  artefact or say `PROSE` (§80).
 """
 
 from __future__ import annotations
@@ -66,9 +71,24 @@ ABSENCE = (
 #: A sentence: the phrase and the name have to be one claim, and a wrapped page splits one sentence
 #: over three lines (§81's `does not` / `exist`), so the body is flowed before it is split.
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
+#: Words that place a sentence in the **past**, so its absence is a claim about *then*: a date, a
+#: sha, `until`, `before`, `as of`. Without this the list above is a rule about vocabulary and reds
+#: honest history — `` `scripts/law_claims.py` was not in this tree at `4b98efb9e`, and is now ``
+#: was true and was red. A bare hex token needs a digit so an English word cannot be mistaken for a
+#: sha. The cost is printed with the window: a false *historical* absence is not caught here.
+TIMESCOPE = re.compile(
+    r"\b(?:until|before|as of|prior to|on that head|at that head|at the time)\b"
+    r"|`[0-9a-f]{7,40}`"
+    r"|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b"
+    r"|\b20\d\d-\d\d-\d\d\b"
+    r"|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
+    re.IGNORECASE,
+)
 #: How far from the phrase its subject is read — back to catch `` `x.py` did not land `` and forward
 #: to catch "does not exist … `x.py`". A whole-sentence window reds the paths in the *other* clause
 #: (`facts.py` returns …, and `gone.py` never landed), which is a rule the gate would be inventing.
+#: Both numbers are **printed** by `law_check.LEGEND` and by the page's legend: the reach is a
+#: choice, not a measurement, and a reader who cannot see it is reading a green over nothing.
 NEAR = (40, 120)
 
 
@@ -177,10 +197,12 @@ def false_absences(text: str, tree: frozenset[str]) -> tuple[list[str], int]:
     *presence*. It needs no model: the rule already names the path, so the sentence that names it
     and denies it is the falsifier.
 
-    Two shapes are deliberately not read, and the page's legend states both: a sentence that carries
-    a **strike** (the same assertion spelled so a person sees it, with its own red in `tree_holds` —
-    and the phrase there belongs to the struck name, so reading it against the paths beside it would
-    red §46 for the names it got right), and anything further from the phrase than `NEAR`.
+    Three shapes are deliberately not read, and the page's legend states all three: a sentence that
+    carries a **strike** (the same assertion spelled so a person sees it, with its own red in
+    `tree_holds` — and the phrase there belongs to the struck name, so reading it against the paths
+    beside it would red §46 for the names it got right), a sentence `TIMESCOPE` places in the past
+    (it is read and let go: `checked` still counts it, so the number is the sentences the gate
+    opened, not the ones it found something in), and anything further from the phrase than `NEAR`.
     """
     found: list[str] = []
     checked = 0
@@ -192,6 +214,8 @@ def false_absences(text: str, tree: frozenset[str]) -> tuple[list[str], int]:
         if not phrases:
             continue
         checked += 1
+        if TIMESCOPE.search(sentence):
+            continue
         for at in phrases:
             window = sentence[max(0, at - NEAR[0]) : at + NEAR[1]]
             for claim in path_claims(window, tree):

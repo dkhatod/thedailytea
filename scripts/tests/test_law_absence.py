@@ -37,6 +37,7 @@ sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
 from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
     MAKEFILE,
+    commit,
     findings,
     law_of,
     make_repo,
@@ -237,3 +238,163 @@ def test_a_time_scoped_history_sentence_is_not_a_present_tense_absence_claim(
     repo = make_repo(tmp_path, law_of(rule(81, "Cap", body)), {"scripts/quick.py": "partial\n"})
 
     assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+#: The blind review's §106 sentence at `0d3b4680e`, verbatim: **true** history ("was not in this
+#: tree at <sha>") that uses a listed absence phrase, so the gate read it as a claim about today.
+HISTORY_106 = "`scripts/law_claims.py` was not in this tree at `4b98efb9e`, and is now.\n"
+
+#: §107's shape: `LANDED @ <sha>` plus a retirement word that does **not** open the line.
+LANDED_THEN_QUOTED = (
+    "**LANDED @ {HEAD}**\n\nThe module `scripts/later.py` is the one that resolves a strike.\n\n"
+    "{marker}\n"
+)
+
+
+def landed_then(tmp_path: Path, marker: str) -> Path:
+    """A rule whose sha is the base commit and whose body names a file that commit lacks."""
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(107, "Retired by a quotation", LANDED_THEN_QUOTED.replace("{marker}", marker))),
+    )
+    commit(repo, {"scripts/later.py": "# later\n"}, "the later file")
+    return repo
+
+
+def test_a_time_scoped_history_sentence_does_not_red(tmp_path: Path) -> None:
+    """The false positive the review found: honest history that uses a listed phrase reds.
+
+    `git cat-file -e 4b98efb9e:scripts/law_claims.py` → absent, `… HEAD:…` → present, so the
+    sentence is true. `NEAR` and the phrase list are about **vocabulary**, not tense, and the page
+    says history "is not read at all" — a sentence that says which head it measured is about *then*.
+    """
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(106, "History", f"**PROSE**\n\n{HISTORY_106}")),
+        {"scripts/law_claims.py": "# the claims module\n"},
+    )
+
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_the_brief_s_own_history_sentence_is_read_as_history(tmp_path: Path) -> None:
+    """Two spellings of the same true history sentence, one with a listed phrase and one without.
+
+    "was absent" is not in `ABSENCE` (the list holds "is absent"), so the first was never read —
+    the exemption is what makes the *second* one, which does use "absent from the tree" and names
+    the head, read as the history it is.
+    """
+    body = (
+        "**PROSE**\n\n`scripts/law_claims.py` was absent at `4b98efb9e` and present at HEAD, and\n"
+        "`scripts/law_claims.py` was absent from the tree at `4b98efb9e`, and present at HEAD.\n"
+    )
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(107, "History, two spellings", body)),
+        {"scripts/law_claims.py": "# the claims module\n"},
+    )
+
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_a_present_tense_absence_about_the_same_path_still_reds(tmp_path: Path) -> None:
+    """The converse of the exemption: drop the time scope and the same sentence is a claim about
+    today, and today the tree has the file."""
+    body = (
+        "**PROSE**\n\n`scripts/law_claims.py` is absent from the tree, and nothing reads a\n"
+        "strike without it.\n"
+    )
+    repo = make_repo(
+        tmp_path,
+        law_of(rule(108, "Now", body)),
+        {"scripts/law_claims.py": "# the claims module\n"},
+    )
+
+    assert [red.detail for red in findings(repo)] == [
+        "the body calls scripts/law_claims.py absent, and HEAD has it"
+    ], [red.line() for red in findings(repo)]
+
+
+def test_a_retirement_word_indented_is_refused_and_reds(tmp_path: Path) -> None:
+    """§107: `    MERGED into §60` (four spaces) retired a live `LANDED` rule and skipped its sha.
+
+    A status that hides is worse than one that is refused: the rule stays `LANDED`, the sha is
+    asked its question, and the page is told why the word did nothing.
+    """
+    repo = landed_then(tmp_path, "    MERGED into §60")
+
+    report = audit(repo)
+
+    assert (report.landed, report.terminal) == (1, 0), (report.landed, report.terminal)
+    details = [red.detail for red in report.findings]
+    assert details[0].startswith("the retirement word does not open the line"), details
+    assert details[1].endswith(": scripts/later.py") and "NOT PRESENT AT " in details[1], details
+
+
+def test_a_retirement_word_inside_a_fence_is_refused_and_reds(tmp_path: Path) -> None:
+    """The same free pass one decoration further: a fenced block at column 0 also retired it."""
+    repo = landed_then(tmp_path, "```\nMERGED into §60\n```")
+
+    report = audit(repo)
+
+    assert (report.landed, report.terminal) == (1, 0), (report.landed, report.terminal)
+    assert report.findings[0].detail.startswith("the retirement word does not open the line"), [
+        red.line() for red in report.findings
+    ]
+
+
+def test_a_single_quoted_retirement_does_not_retire_a_landed_rule(tmp_path: Path) -> None:
+    """`'merged'` on the status line retired a `LANDED` rule; `QUOTED` stripped only `"…"`.
+
+    A quotation is a rule *reporting* someone else's retirement, so the word is not read — and
+    because it is not at the left margin it is not refused either: it is a mention, like §69's.
+    """
+    body = (
+        "**LANDED @ {HEAD}** — the owner called it 'merged', and `scripts/reds.py` is what it "
+        "measured."
+    )
+    repo = make_repo(tmp_path, law_of(rule(108, "Quoted status", body)))
+
+    report = audit(repo)
+
+    assert (report.landed, report.terminal) == (1, 0), (report.landed, report.terminal)
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_a_retirement_word_at_the_true_left_margin_still_retires(tmp_path: Path) -> None:
+    """The control for the three shapes above: declared at the margin, the rule is a record."""
+    repo = landed_then(tmp_path, "**MERGED into §60 (owner, 15 Dec)**")
+
+    report = audit(repo)
+
+    assert (report.landed, report.terminal) == (0, 1), (report.landed, report.terminal)
+    assert findings(repo) == [], [red.line() for red in findings(repo)]
+
+
+def test_one_strike_over_two_present_names_reds_both(tmp_path: Path) -> None:
+    """§96: `~~`a` and `b`~~` printed `ok … asserted absent` — the span was probed as one name.
+
+    A strike is the page's spelling for "the tree does not have this", so every name inside the
+    span is resolved like the path it names.
+    """
+    body = (
+        "**PROSE**\n\nThe two files (~~`scripts/reds.py` and `scripts/later.py`~~) never landed.\n"
+    )
+    repo = make_repo(tmp_path, law_of(rule(96, "Two names", body)), {"scripts/later.py": "# x\n"})
+
+    assert [red.detail for red in findings(repo)] == [
+        "struck name is at HEAD: scripts/later.py",
+        "struck name is at HEAD: scripts/reds.py",
+    ], [red.line() for red in findings(repo)]
+
+
+def test_a_strike_that_names_no_path_is_a_red(tmp_path: Path) -> None:
+    """`~~scripts/*.py~~` printed `ok … asserted absent`: a glob names no path, so nothing was
+    probed and the reader was told an absence had been verified."""
+    repo = make_repo(
+        tmp_path, law_of(rule(99, "Glob", "**PROSE**\n\nNot one of ~~scripts/*.py~~ was committed.\n"))
+    )
+
+    assert [red.detail for red in findings(repo)] == [
+        "a strike names no path or target: scripts/*.py"
+    ], [red.line() for red in findings(repo)]

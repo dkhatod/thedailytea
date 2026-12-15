@@ -80,6 +80,7 @@ from harness_docs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing
     PROMOTED,
 )
 from law_claims import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    NEAR,
     false_absences,
     missing_paths,
     path_claims,
@@ -92,6 +93,7 @@ from law_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Rule,
     parse_changelog,
     parse_law,
+    refused,
 )
 
 #: The law page, resolved through the same `docs/harness` root `scripts/harness_docs.py` owns.
@@ -227,20 +229,71 @@ def check_rule(rule: Rule, repo: Repo, head: str, report: Report) -> None:
     body, struck = strip_struck(rule.body)
     report.struck += len(struck)
     tree = repo.tree(head)
-    for name in struck:
-        probe = name.strip().strip("`").strip().rstrip("/")
-        if tree_holds(probe, tree):
+    for span in struck:
+        # A strike is the page's spelling for "the tree does not have this", so **every** name
+        # inside the span is resolved like the path it names. Probing the span whole certified
+        # ``~~`a.py` and `b.py`~~`` as one absence while both were at HEAD (§96), and a span that
+        # resolves to no name at all (``~~scripts/*.py~~``) certified an absence it never asked
+        # about: both are reds now. A struck `make <target>` is the same claim about the Makefile,
+        # and it was printed `ok` without ever being asked.
+        names = path_claims(span, tree)
+        targets = target_claims(span)
+        if not names and not targets:
             report.findings.append(
                 Finding(
                     where,
                     number,
                     title,
-                    f"struck name is at {head}: {probe}",
-                    "un-strike it: the rule asserts an absence the tree contradicts",
+                    f"a strike names no path or target: {span}",
+                    "strike the one name the tree does not have: a strike is a claim, and a name "
+                    "the gate cannot resolve is a green over nothing",
                 )
             )
             continue
-        report.notes.append(Note(f"  ok   {where:<46} struck name, asserted absent: {name}"))
+        for probe in sorted(names):
+            if tree_holds(probe, tree):
+                report.findings.append(
+                    Finding(
+                        where,
+                        number,
+                        title,
+                        f"struck name is at {head}: {probe}",
+                        "un-strike it: the rule asserts an absence the tree contradicts",
+                    )
+                )
+                continue
+            report.notes.append(Note(f"  ok   {where:<46} struck name, asserted absent: {probe}"))
+        for target in sorted(targets):
+            if target in repo.targets(head):
+                report.findings.append(
+                    Finding(
+                        where,
+                        number,
+                        title,
+                        f"struck target is at {head}: make {target}",
+                        "un-strike it: the rule asserts an absence the Makefile contradicts",
+                    )
+                )
+                continue
+            report.notes.append(
+                Note(f"  ok   {where:<46} struck target, asserted absent: make {target}")
+            )
+
+    # A retirement word that opens a line anywhere but the left margin retires **nothing** — §107
+    # (four spaces of quotation under a `LANDED` header) was counted terminal and its sha was never
+    # asked, while §108, the same rule without the indentation, red. Reading it would be a free
+    # pass; ignoring it silently would be the same hiding. It is refused, out loud.
+    if hidden := refused(rule.body):
+        report.findings.append(
+            Finding(
+                where,
+                number,
+                title,
+                f"the retirement word does not open the line: {hidden}",
+                "declare it at the left margin, outside a fence and outside quotes - as written "
+                "it retired nothing and the rule is still read",
+            )
+        )
 
     # §63 on its other side: a name the rule says the tree does **not** have. A strike is that
     # assertion spelled so a person sees it and is checked above; a **sentence** is the same claim
@@ -552,9 +605,14 @@ LEGEND = (
     "0 every rule states where it is true and names artefacts the tree has · "
     "1 a rule with no status header, an absent path or target, a sha that is not an ancestor or "
     "does not carry what the rule names, a struck name the tree has (by path, directory, basename "
-    "or case), a body sentence calling a present path absent, or an unused UNMERGED · "
+    "or case), a strike that names no path or target, a retirement word that opens a line but "
+    "not at the left margin, a body sentence calling a present path absent, or an unused UNMERGED · "
     "2 dirty tree, or no law page in this checkout: nothing measured. A terminal rule "
-    "(withdrawn/merged) is a record: its status and sha are not audited, its names still are"
+    "(withdrawn/merged) is a record: its status and sha are not audited, its names still are. An "
+    f"absence sentence is read only within {NEAR[0]} characters back and {NEAR[1]} forward of the "
+    "phrase - a choice, not a measurement, printed so the reach is not a secret - and not at all "
+    "when it names a date or a sha, or says `until`/`before`: that is history, and a false "
+    "*historical* absence is the price"
 )
 
 

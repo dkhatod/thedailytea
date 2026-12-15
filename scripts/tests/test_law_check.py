@@ -45,6 +45,7 @@ sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 
 import law_check  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from law_claims import NEAR  # noqa: E402  # pyrefly: ignore[missing-import]
 from law_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
     LAW,
     MAKEFILE,
@@ -219,7 +220,7 @@ def test_a_struck_name_is_an_assertion_of_absence_and_is_printed_not_checked(
 
     assert report.findings == [], [red.line() for red in report.findings]
     assert report.struck == 1
-    assert "struck name, asserted absent: `scripts/who.py`" in " ".join(
+    assert "struck name, asserted absent: scripts/who.py" in " ".join(
         n.text for n in report.notes
     )
 
@@ -588,3 +589,31 @@ def test_the_repository_s_law_is_green_or_only_unresolvable_in_this_clone() -> N
         red.line() for red in report.findings if "is not in this clone" not in red.detail
     ]
     assert report.rules > 20, f"the law page parsed as {report.rules} rules"
+
+
+def test_the_absence_window_is_printed_where_a_reader_finds_it() -> None:
+    """`NEAR` was chosen, not measured, and neither number was printed on the page or in the gate.
+
+    A forger who knows nothing of the reach walks out of it: `NEAR = (40, 120)` let a false absence
+    160 characters behind its name, and one 122 characters ahead, pass. The reach is still a choice
+    — the sentence-scoped rule that would close it reds the honest two-sentence form — so it is
+    **stated** twice, in the legend the gate prints and in the page's own legend.
+    """
+    window = f"{NEAR[0]} characters back and {NEAR[1]} forward"
+    page = (REPO / LAW).read_text(encoding="utf-8")
+
+    assert window in law_check.LEGEND, law_check.LEGEND
+    assert window in page, [line for line in page.splitlines() if "characters back" in line]
+
+
+def test_the_page_s_stated_limits_are_the_ones_the_code_implements() -> None:
+    """The banner is not a rule, so nothing reds a false claim about the gate in the gate's banner.
+
+    A time-scoped history sentence **is** read (and let go), an indented retirement word retires
+    nothing and reds, and the page has to say so in the words the code uses.
+    """
+    page = (REPO / LAW).read_text(encoding="utf-8")
+
+    assert "not read at all" not in page, "the banner claims history is unread; `TIMESCOPE` reads it"
+    assert "at the true left margin" in page, page.count("left margin")
+    assert "refused, not read" in page

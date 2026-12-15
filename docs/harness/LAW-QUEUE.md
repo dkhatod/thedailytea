@@ -6,7 +6,9 @@ lane's private tree, and a fresh clone reads the same law as the tree it was bra
 a commit through a lane, never by hand in a gitignored copy.
 
 > **Measured, 15 Dec (`rev-law-2`):** of §38–65 — **12 hold · 10 stale · 6 unverifiable**; **1 of 28 is mechanically enforced**
-> (§54, by `test_ops.py:152`), 2 more are named by a gate, **25 are prose**. The class: *the law is honest where a lane paid for it
+> (§54, by `test_ops.py:152` — *corrected 16 Dec: the citation was wrong on both counts. `harness/tests/test_ops.py:152` asserts
+> `ops.py` composes no `"merge",` and the next line asserts `--ff-only` is absent; neither measures `git merge-tree` before a merge, so what
+> that test guards is §54's **hazard**, not §54's rule. The 1 of 28 stands as the 15 Dec reading; its citation does not*), 2 more are named by a gate, **25 are prose**. The class: *the law is honest where a lane paid for it
 > (§46 §48 §52 §54 §57 landed because someone made them red) and fiction where a lane planned it (§42 §45 §49 §53 §60 §62)* — and
 > nothing distinguishes the two, because §63 had no enforcement and this file carried no sha. **Since 15 Dec that changed:**
 > every rule opens with a status line and `make law-check` enforces it — the 38 defects the gate found were the measure of that.
@@ -22,10 +24,12 @@ a commit through a lane, never by hand in a gitignored copy.
 >
 > **Status legend:** `LANDED @ sha` = true of the tree · `UNMERGED @ branch` = true only on a branch · `PROSE` = advice with no check.
 `WITHDRAWN (owner, 15 Dec) — see <where>` and `MERGED into §NN (owner, 15 Dec)` are **terminal**, and the number stays because citations
-exist. A retirement is **declared, not mentioned**: the gate reads the word when it opens a line at the left margin, or when it sits on the
+exist. A retirement is **declared, not mentioned**: the gate reads the word only when it opens a line **at the true left margin**, or when it sits on the
 status line outside quotation marks — never from mid-sentence prose (§69's "on the merged head" is a rule about a head, not a retirement) and
 never from a quotation (changelog entry 39 reports that `git branch -d` refused "not fully merged", and a keyword match retired that live
-entry). **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
+entry). **Indented, fenced or quoted is refused, not read:** a `MERGED` four spaces in, or inside a code fence, retired a live `LANDED` rule and
+took its sha check with it (§107, one commit after §108 red), so the word now retires nothing there — and the gate **reds it out loud** rather
+than ignoring it, because a status that hides is worse than one that is refused. **What a terminal rule still pays:** its status and its sha are not audited, and **every path, `make` target and absence sentence its
 body keeps still is** — a body deleted by halves reds instead of passing as history, and the gate prints that cost beside the count, because
 `5 terminal` read as a status is the free pass §63 exists to close. A **merged** rule keeps its heading and loses its body — content that
 moved must not read as fact where it used to be — while a **withdrawn** rule keeps its body, because content retired is a record. A name a
@@ -42,9 +46,14 @@ a struck name the tree has. Comparing the exact string alone is what certified a
 > after the same rule's status line said `LANDED @ 972098f6d`), an **`UNMERGED` whose every path is already at HEAD** (an escape used for
 > nothing), or a **TL;DR count that disagrees with the headings**; exit 2 on a dirty tree or when the law page is absent (NOT MEASURED, never
 > green). It parses this file and the live `docs/harness/STANDARD-CHANGELOG.md`; the dated changelog pages are the **record** of what was true
-> then, not audited against today. **Two limits it states rather than hides:** an absence is read from a **list** of present-tense phrases
-> (`does not exist`, `did not land`, `no remote contains`, …) within one breath of the name — so the next spelling re-opens the class (§75) —
-> and a **time-scoped history** sentence ("on that head the count was 0") is not a claim about today and is not read at all.
+> then, not audited against today. **Three limits it states rather than hides:** an absence is read from a **list** of present-tense phrases
+> (`does not exist`, `did not land`, `no remote contains`, …) within **40 characters back and 120 forward** of the name — both numbers are a
+> choice, not a measurement, and both are printed here and in the gate's own legend so the reach is not a secret; right at the edge a sentence
+> two characters out of reach is not read, so the next spelling or the next distance re-opens the class (§75). A **time-scoped history**
+> sentence — one that names a date or a sha, or says `until`/`before`/`as of` (“on that head the count was 0”, “`scripts/law_claims.py` was
+> not in this tree at `4b98efb9e`”) — is about *then*, so it is **not read as a claim about today**; the price is stated with it: a false
+> *historical* absence is never caught here. And an absence asserted about a **pronoun** (“It does not exist at HEAD”) is unreachable — the
+> name is in the sentence before, no window reaches it — so §76 names its artefact's target instead of pointing at it.
 
 
 **Why a queue, where it lives, and how a rule arrives (15 Dec, owner decision (A)).** The queue lived inside the gitignored
@@ -477,7 +486,7 @@ set includes **bytes that cannot be decoded** and **a tool that cannot run**, no
 **PROSE**
 One probe, four calls: **one correct refusal and three silent lies** (a CWD glob, a false annotation, an exit-0 on a bad rung). **Make it an
 instrument**: one target, `probe-absent`, taking `PATH=/nonexistent`, that runs the readers claiming to refuse and reds any that answers
-without naming the absence. **It does not exist at HEAD** — that absence is what this rule is about, and `make law-check` cannot check a target that
+without naming the absence. **Nothing builds it yet** — that gap is what this rule is about, and `make law-check` cannot check a target that
 nobody built.
 
 ## 77 · `PROSE` is a self-certification — make it require a check id
