@@ -13,6 +13,10 @@
 #   - `harness-local/` — the corpus, the picture/compose cache, the review bundles and this
 #     agent workflow directory. Every probe, every `scripts/page_png.py` day and every
 #     evidence path lives under it.
+#   - `harness-local/AGENTS.md` — the one page a lane's instructions tell it to read first. Without
+#     it a worktree has the protocol but no door, and the lane stops to report that the directory
+#     is missing (three did, 13 Dec). It is a pointer to `agent-workflow/agent-protocol.md`, ~4 KB,
+#     so it travels with the protocol rather than being copied by hand.
 #
 # `.venv` is deliberately ABSENT: a virtualenv stores absolute paths, so a copied one points
 # at the worktree it came from. Let `uv run` create it (about two seconds from the local
@@ -22,4 +26,5 @@ frontend/node_modules/
 harness-local/corpus
 harness-local/review
 harness-local/cache
+harness-local/AGENTS.md
 harness-local/agent-workflow

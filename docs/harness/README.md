@@ -35,6 +35,11 @@ comes back, or if a page that ships still cites the old path.
 - What does a manager own, and what may it not do? → `MANAGER.md`
 - Where is the plan for developer experience, context and studies? → `DEVX-PLAN.md`, `CONTEXT-PLAN.md`, `STUDIES.md`
 
+**One owner each, and a worktree starts with all of it.** Law is tracked here (`HEAD.md`, `HOWTO-*`,
+`WORKLOG.md`); the agent loop and commissions are `harness-local/agent-workflow/` (manager-owned, door:
+`harness-local/AGENTS.md`, read after `HEAD.md`). A work log lives at `evidence/worklogs/lanes/<lane>.md`
+— the one note a commit may carry — and `.worktreeinclude` copies door and protocol into each worktree.
+
 **What stayed behind, on purpose.** The close-out form that owns *what counts as done*
 (`STANDARD.md`), the per-lane commissions and the voices stay in `harness-local/agent-workflow/briefs/`;
 the recon pages stay in `harness-local/agent-workflow/recon/`. Those are working evidence and
