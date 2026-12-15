@@ -10,6 +10,14 @@ the existing branch. The stale branch is preserved as `land/final2-stale-330aa53
 on it); `land/final2` is recreated at the base. Push is additive: `origin/land/final2` did not exist.
 
 **Landed (1):** `lane/reds-close` `ee19cd14c` → merge `5e87ac64c`, `--no-ff`.
+
+**What the pass did NOT do, and this head had to:** its two `fixed` rows (`report-page-stale`,
+`concepts-ledger-stale-at-the-integration-head`) are `STILL RED` if its regenerated pages are taken
+as content, because a generated page's truth is the tree it was rendered on. Re-derived here:
+`make report` → exit 0, measured at `45d9f8570`; `concepts.py --write` → `1160 shared concepts from
+2525`. Three staleness tests `3 failed / 77 passed` → `1 failed / 79 passed`; the one left is
+`review-rows-quote-no-finding`, `accepted` with an owner and an expiry (`2026-12-29`), and
+`git diff 71781af91 HEAD -- evidence/reviews.jsonl` is empty, so it is base-owned.
 **Not landed, and that is the §54 finding:** `lane/law-gate` `8dba4c0ae`. Its **merge changes 0
 files** against the base (`merge-tree` tree vs `land/final2` → `FILES_CHANGED=0`): `scripts/law_check.py`,
 `scripts/tests/test_law_check.py` and the `Makefile` `law-check` target are **already on
@@ -23,8 +31,12 @@ no-op commit pretending to be work.
 replaced with the real `at 7735a8e5b it said …`), `harness/report/report.{md,html}` 4/4 (regenerated).
 82 of the 86 are **supersession**: the same content is on the head under other shas.
 
-**Next:** nothing here. The ledger half of `make reds` is the proof this pass could afford; the
-suite half is 280–314 s and belongs to a supervisor (`make reds` alone, capped, `wc -c`-verified).
+**Next:** `make reds` with the **full** suite pair is `NOT MEASURED` — SIGALRM at 295 s, rc 142,
+226-byte log (§59 caps a command at 300 s; the run is 280–314 s). The narrow cut
+`make reds ARGS='--suites scripts/tests'` (250 s cap, 6511 B) says `STILL RED` 0 · `UNTRACKED` 0,
+13 `open` rows that are all `static::review code-2` and all another lane's. A supervisor should run
+the pair with its own cap. Also unfixed and named, not patched: `scripts/check_sizes.py:470` prints an
+out-of-scope path one character at a time (`', '.join(names_of(...))` double-joins a string).
 
 _Also inherited, unchanged by this merge: everything in the `land/batch2` notebook that used to live
 here — `git show 330aa53fd:STATE.md` (that branch had `819eab` behind it, 3 landings and 3 reverts)
