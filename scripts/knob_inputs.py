@@ -197,12 +197,12 @@ def _pre_fix_counter(module: ModuleType) -> Callable[[Path], int]:
 
 
 def a_result_type_is_not_a_spawn() -> str:
-    """The spawn pins: 115 real sites under `harness/`, 117 when a result type is counted.
+    """The spawn pins: 117 real sites under `harness/`, 119 when a result type is counted.
 
     Three directions, because the original bug was a *class* of mistake rather than a typo: one
     spawn is 1, two are 2, and a `CompletedProcess` is 0. Then the real tree: the pin and the
-    counter agree at 115, and the pin's own test — run in process, with the pre-fix counter
-    restored — fails naming 117, which is the red this proof exists to keep red.
+    counter agree at 117, and the pin's own test — run in process, with the pre-fix counter
+    restored — fails naming 119, which is the red this proof exists to keep red.
     """
     module = _load(SPAWN_PINS)
     with tempfile.TemporaryDirectory() as tmp:
