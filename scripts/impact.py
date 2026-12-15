@@ -1,16 +1,25 @@
-"""The inverse question: for one named file, what imports it and what it imports.
+"""The inverse question, for one file or for a branch: what reaches this through an import.
 
     uv run python scripts/impact.py <path>            # or: make impact FILE=<path>
+    uv run python scripts/impact.py --base <ref>      # or: make impact-base BASE=<ref>
 
-`scripts/seam_impact.py` answers "what did this *branch* touch, which seams, and
-which tests mention them" -- a diff receipt over the seam table, always
-advisory, always exit 0. This script answers a different question about one
-path: **the static import graph read backwards** (fan-in: who imports me) and
-forwards (fan-out: what I import), plus the tests that reach the file through
-the same reverse closure `selector.py` selects with. It shares that graph with
-the selector (``tdt_test_visibility.selector_closure``) rather than growing a
-second one, which is why it is a separate script and not a flag on the receipt:
-one input contract (a git range vs a path), one question, one output.
+One question in two shapes, and `make verify-changed` runs the second shape rather
+than computing it again:
+
+* **a file** -- the static import graph read backwards (fan-in: who imports me)
+  and forwards (fan-out: what I import), plus the tests that reach it;
+* **a branch** -- the python files this tree changes against `<ref>`, the union of
+  their reverse closures, and the tests that reach any of them, printed as the
+  command that runs exactly those. When the graph cannot attribute a change (a
+  deletion, a `conftest.py`, a declared load site, a file nothing imports) it says
+  so: the selection is then not the answer, and `verify-changed` runs the suite.
+
+`scripts/seam_impact.py` answers a third thing -- "what did this *branch* touch,
+which seams, and which tests *mention* them" -- a diff receipt over the seam
+table, always advisory, always exit 0. The distinction that keeps them apart is
+the graph, not the input: this one reads the import closure
+(``tdt_test_visibility.selector_closure``), shared with `selector.py` rather than
+grown again, and prints no verdict. Nothing here runs a test.
 
 The sentence worth the script: when nothing static imports the module, a
 change there cannot reach a consumer -- and the same reading is what makes a
