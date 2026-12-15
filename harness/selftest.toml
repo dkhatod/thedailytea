@@ -314,6 +314,16 @@ why = """`make flake-quarantine` — quarantines a flaking test with an expiry. 
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
+entry = "scripts/reap.py"
+why = """`make reap` — kills the pytest trees a dead lane left behind. Registered rather than judged: its
+listing is a function of the ambient machine, so a `valid`/`invalid` pair would be the coin §56 warns
+about, and its `--execute` arm kills processes — nothing a gate may do (§52: a check must not write).
+Its output shape is already pinned where it belongs, by `test_reap.py`'s eight cases and by
+`test_receipt_width.py`. Found by this merge and by neither head: `scripts/reap.py` is new on
+`972ed590a` (added with `make reap`), the widened scan that demands a row for it is new on
+`7735a8e5b` — each branch alone was green and the union was red."""
+
+[[registered]]
 entry = "scripts/reds.py"
 why = """`make reds` — the reds ledger: fixed, or accepted with a reason and an expiry. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
