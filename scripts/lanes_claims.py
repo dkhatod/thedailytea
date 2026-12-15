@@ -461,11 +461,13 @@ def guarded_verbs() -> frozenset[str]:
     found: set[str] = set()
     current: str | None = None
     for line in text.splitlines():
+        if line.startswith("\t"):  # a recipe line: it belongs to the target above it
+            if current and "$(KIT_GUARD)" in line:
+                found.add(current)
+            continue
         target = _TARGET.match(line)
         if target:
             current = target.group(1)
-        elif line.startswith("\t") and current and "$(KIT_GUARD)" in line:
-            found.add(current)
         elif line.strip():
             current = None
     return frozenset(found)

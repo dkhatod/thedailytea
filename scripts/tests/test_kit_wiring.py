@@ -117,3 +117,24 @@ def test_no_make_target_is_recorded_under_a_name_it_did_not_run(tmp_path: Path) 
     made = [json.loads(line) for line in rows.read_text(encoding="utf-8").splitlines() if line]
     assert [row["kit"] for row in made] == ["log-lint", "lanes"], made
     assert {row["lane"] for row in made} == {"probe"}, made
+
+
+def test_the_scoreboard_reads_all_seven_guarded_verbs_from_the_makefile() -> None:
+    """The guarded set is parsed, so a multi-line recipe must not hide a verb behind its first line.
+
+    Measured: `lane-start` was invisible to the parser because its guard is the *second* recipe
+    line, and a `make lanes` row for it would have printed `not corroborated` for a verb that has a
+    receipt. The seven are asserted by name because an eighth is a decision, not a parse.
+    """
+    sys.path.insert(0, str(REPO / "scripts"))
+    import lanes_claims  # noqa: PLC0415 - a sibling script, on sys.path at call time
+
+    assert lanes_claims.guarded_verbs() == {
+        "quick",
+        "selftest",
+        "lanes",
+        "lane-start",
+        "law-check",
+        "log-lint",
+        "harness-docs",
+    }
