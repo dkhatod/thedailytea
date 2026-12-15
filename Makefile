@@ -210,6 +210,13 @@ endif
 # Cheap enough to run habitually: one throwaway checkout plus eight checker
 # runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
 # need to know whose failure it is.
+# It is also the answer to a *green* scoped run, which is the shape that cost us
+# four hours (16 Dec): `Cannot find module 'knob_inputs'` lived at
+# `scripts/knob_inputs_pages.py:45` through a land, because every lane that ran a
+# linter ran it on its own change set and a green beside `3 files` printed the
+# same as a green beside none. A scoped linter cannot see a latent error, so this
+# target prints the whole tree's two numbers: `new:` (fatal) and `pre-existing:`
+# (stated, not fatal) — the second is the one a lane cannot get from its own scope.
 verify-static-delta:
 	@echo "verify-static-delta: comparing $(BASE) with the working tree"
 	uv run python scripts/static_delta.py --base $(BASE)
@@ -251,7 +258,7 @@ verify-static-changed:
 	$(call SCOPED_STATIC,$$files) && \
 	uv run pytest harness/tests/test_primitive_duplication.py -q && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
-	echo "verify-static-changed: green"
+	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
 # The static half of the gate is scoped (`verify-static-changed` takes the changed python files) and
