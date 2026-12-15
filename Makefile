@@ -182,7 +182,11 @@ ifeq ($(strip $(FILES)),)
 # nightly-triage material, never a gate. False positives are suppressed
 # by name in backend/vulture_whitelist.py, one entry per mechanism.
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
-	uv run pyrefly check . $(PYREFLY_EXCLUDES)
+# On failure, name the checker. On 15 Dec a laptop printed 60 errors from this line and CI printed
+# 57 from the same tree, and neither log said which pyrefly produced the count, so "the tree got
+# worse" and "the checker changed" looked the same. The specifier is exact in pyproject.toml now;
+# this makes the version visible in the one place a reader of a red gate actually looks.
+	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "pyrefly $$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
 # The inventory test reads this Makefile and the explain tables; a Makefile-only change cannot
 # turn `verify-changed` red (impact.select() takes *.py), so without this line a new target with
