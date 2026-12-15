@@ -219,7 +219,10 @@ def log_defects(text: str) -> list[str]:
     # stops there is the same failure as no block -- the strict rung reads *rows*, and one row with
     # `why: lane start` records no first move at all. Measured 15 Dec: 4 of 14 recent lanes had
     # exactly this, and each looked logged to every count that reads headings.
-    if rows == 1:
+    # `started` is the condition, not `rows == 1`: a block whose single row is a *command* is
+    # missing its opening row -- the defect above -- and calling it "only its opening row" named
+    # the one thing that block did not have.
+    if rows == 1 and started:
         problems.append(
             f"## LOG (line {heading}) carries only its opening row — a header plus one row is the "
             "same failure as no block: `make lane-start` wrote the start, and the trial reads the "

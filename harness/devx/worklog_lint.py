@@ -539,11 +539,13 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         (name, block) for name, block in blocks if name in lane_logs and name not in protected
     ]
     reds = 0
+    red_names: list[str] = []
     for name, block in blocks:
         problems = defects(block)
         excused = name not in lane_logs or name in protected
         if problems and not excused:
             reds += 1
+            red_names.append(f"{name}.md")
             for problem in problems:
                 print(f"{name}.md: {problem}")
         elif problems and args.verbose:
@@ -563,6 +565,10 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         f"history: {len(protected)} logs in {baseline_path.name} are report-only · "
         f"corpus: {len(logs)} log(s) report-only (gitignored, per-worktree) · "
         f"enforced: {len(enforced)} tracked log(s), {reds} red"
+        # The red count is a number; a reader who wants to fix one needs the file. Every other
+        # line of this census names its log, so the summary line that names none was the one
+        # place a reviewer had to re-run with `--verbose` to learn what "1 red" was.
+        + (f" ({', '.join(sorted(red_names))})" if red_names else "")
         + (f" · {len(vanished)} pinned name(s) not in this checkout" if vanished else "")
     )
 
@@ -583,6 +589,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
     log_protected = set(log_historical)
     log_enforced = [name for name in lane_logs if name not in log_protected]
     log_reds = 0
+    log_red_names: list[str] = []
     opened = 0
     observed = 0
     opening_only = 0
@@ -590,7 +597,10 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         located = log_body(text)
         if located is not None:
             opened += 1
-            if len(log_rows(located[0])) == 1:
+            head = [row for row in log_rows(located[0]) if isinstance(row, dict)]
+            # "Only the opening row" means the one row *is* `lane start`; a block whose single row
+            # is a command is missing its opening row instead, and the rule reds it for that.
+            if len(head) == 1 and head[0].get("why") == "lane start":
                 opening_only += 1
         body, _ = located if located is not None else ("", 0)
         if any(
@@ -601,6 +611,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         problems = log_defects(text)
         if problems and name in log_enforced:
             log_reds += 1
+            log_red_names.append(f"{name}.md")
             for problem in problems:
                 print(f"{name}.md: {problem}")
         elif problems and args.verbose:
@@ -613,6 +624,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         f"{opening_only} of {opened} blocks carry only the opening row · "
         f"history: {len(log_protected)} report-only · corpus: {len(logs)} report-only · "
         f"enforced: {len(log_enforced)} tracked log(s), {log_reds} red"
+        + (f" ({', '.join(sorted(log_red_names))})" if log_red_names else "")
     )
     return 1 if reds or log_reds else 0
 

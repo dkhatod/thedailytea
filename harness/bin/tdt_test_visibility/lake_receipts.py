@@ -149,6 +149,6 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
 
 
 def _measured(row: dict[str, Any]) -> dict[str, Any]:
-    """The receipt's own numbers, kept verbatim: a peak of 0 MB is "not sampled", not "none"."""
-    kept = ("cmd", "seconds", "peak_mb", "cap_mb", "timeout_s")
+    """Every number the receipt carries, `kit` and `lane` included: readers join on those."""
+    kept = ("cmd", "kit", "lane", "seconds", "peak_mb", "cap_mb", "timeout_s")
     return {key: row[key] for key in kept if key in row}

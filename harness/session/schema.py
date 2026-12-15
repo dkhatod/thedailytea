@@ -42,7 +42,7 @@ REQUIRED = ("schema", "source", "ts", "role", "missing")
 #: Keys whose null must be explained in `missing`. `turn` is here because a rows-per-turn harness
 #: and a rows-per-session one disagree about it, and that difference must be visible. `seconds` is
 #: the one optional measure: a guarded run has a duration and no turn number, a turn has neither.
-NULLABLE = ("tokens", "tool", "tool_ok", "lane", "turn", "seconds", "exit")
+NULLABLE = ("tokens", "tool", "tool_ok", "lane", "turn", "seconds", "exit", "kit")
 
 #: A token count a harness exposes but this file does not carry is named `tokens.<key>`: that is
 #: how `cache_write` absent on one harness stays visible instead of becoming a 0.
@@ -81,6 +81,35 @@ def user_hash() -> str:
     return hashlib.sha256(getpass.getuser().encode()).hexdigest()[:12]
 
 
+def _contradiction(row: dict[str, Any]) -> list[str]:
+    """The row's `lane` against the branch spellings it carries; one row, one owner.
+
+    `lane` outranks `branch` everywhere a report joins on it, and `TDT_LANE` lets a lane name itself
+    anything, so a row claiming `lane: a` on `branch: lane/b` was attributed to whichever field the
+    reader happened to trust. Neither field can be preferred here: the row says two things.
+    """
+    lane = row.get("lane")
+    if not isinstance(lane, str) or not lane:
+        return []
+    rev = row.get("rev")
+    branch = rev.get("branch") if isinstance(rev, dict) else None
+    if not isinstance(branch, str) or not branch.startswith("lane/"):
+        return []
+    spelled = branch.removeprefix("lane/").split("/")[0].strip()
+    return [] if not spelled or spelled == lane else [f"lane {lane!r} contradicts {branch!r}"]
+
+
+def _label(row: dict[str, Any]) -> list[str]:
+    """A `kit` the command it guarded does not name would be counted as adoption by any reader.
+
+    The row cannot re-derive the witness (that needs `cmd`, and a command line carries paths), so
+    it carries the boolean and this rule refuses to let a false one pass unremarked.
+    """
+    if row.get("kit") is None or row.get("kit_corroborated") is not False:
+        return []
+    return [f"kit {row.get('kit')!r} is a label: no command in the row names that verb"]
+
+
 def fake_zeroes(row: dict[str, Any]) -> list[str]:
     """Token keys written as `0` while the row admits it could not measure them."""
     missing = set(row.get("missing") or ())
@@ -101,6 +130,8 @@ def problems(row: dict[str, Any]) -> list[str]:
         out.append(f"schema is {row.get('schema')!r}, expected {SCHEMA_VERSION}")
     if row.get("role") not in ROLES:
         out.append(f"role {row.get('role')!r} is not one of {sorted(ROLES)}")
+    out += _contradiction(row)
+    out += _label(row)
     source = row.get("source")
     if not isinstance(source, dict):
         out.append("source is not an object")

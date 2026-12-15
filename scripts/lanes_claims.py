@@ -442,6 +442,94 @@ def first_command(lane: str) -> str | None:
 #: `make <target>` at the head of a command, the same shape `worklog_lint` reads as a verb.
 _MAKE_TARGET = re.compile(r"^make\s+([a-z][a-z0-9_-]*)")
 
+#: A target at column zero (`name:`, not `name :=`), for reading the Makefile's own recipes.
+_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*):(?!=)")
+
+
+def guarded_verbs() -> frozenset[str]:
+    """The verbs this checkout's Makefile wraps in `KIT_GUARD` -- read, never restated.
+
+    A second hand-written list is the drift the instrument exists to end: a verb gains a guard and
+    the scoreboard goes on saying it cannot be corroborated, or loses one and the scoreboard waits
+    for a receipt that can never arrive. The Makefile is the one owner of "which verbs are
+    recorded", so it is parsed here at the moment of reading.
+    """
+    try:
+        text = (ledger.ROOT / "Makefile").read_text(encoding="utf-8")
+    except OSError:  # no Makefile in this checkout: nothing can be corroborated
+        return frozenset()
+    found: set[str] = set()
+    current: str | None = None
+    for line in text.splitlines():
+        target = _TARGET.match(line)
+        if target:
+            current = target.group(1)
+        elif line.startswith("\t") and current and "$(KIT_GUARD)" in line:
+            found.add(current)
+        elif line.strip():
+            current = None
+    return frozenset(found)
+
+
+def _moment(text: object) -> dt.datetime | None:
+    """One timestamp as UTC-aware; a claim's `started` is local-naive, a receipt's `ts` is `Z`."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (parsed if parsed.tzinfo else parsed.astimezone()).astimezone(dt.UTC)
+
+
+def _receipts() -> list[dict]:
+    """Every row of the guard's lake, or none: this reader never creates, appends or repairs it."""
+    try:
+        from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
+            receipts_path,
+        )
+    except Exception:  # the lake's own module moved: the second witness is unavailable, not wrong
+        return []
+    try:
+        text = receipts_path().read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    rows = []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def witnessed(claim_: ledger.Claim, verb: str) -> bool:
+    """Whether a receipt proves `verb` ran after this claim started, in this claim's tree.
+
+    The lane's `## LOG` is its own prose, and one inserted `"stamp": "derived"` row with a later
+    clock flips `no` to `yes` -- measured on this branch's own log. The guard's row is the second
+    witness: written by the recorder, naming the verb it was handed, stamped by the clock, and
+    carrying the sha and branch the run happened on. The earliest such row at or after
+    `claim["started"]` that belongs to this claim is the one this asks for.
+    """
+    started = _moment(claim_.get("started"))
+    if started is None:
+        return False
+    sha = str(claim_.get("sha") or "")
+    branch = str(claim_.get("branch") or "")
+    for row in _receipts():
+        if row.get("kit") != verb:
+            continue
+        when = _moment(row.get("ts"))
+        if when is None or when < started:
+            continue
+        if (branch and row.get("branch") == branch) or (sha and row.get("sha") == sha):
+            return True
+    return False
+
+
 
 def scoreboard(claim_: ledger.Claim) -> str:
     """`routed: make quick · first repo-fact command: pytest · match: no` -- one line per lane.
@@ -449,6 +537,12 @@ def scoreboard(claim_: ledger.Claim) -> str:
     The trial's whole intervention was the routing, and nothing stored it, so this is the row that
     makes it measurable: what the claim offered, what the lane's own log says it ran first, and
     whether the two are the same verb.
+
+    **Two witnesses, and the row says which spoke.** `log+receipt` is the lane's `## LOG` **and**
+    the guard's row for the same verb; `log only` means the log claims it and no receipt arrived
+    (the flip the review demonstrated); `log only — not corroborated` means the verb has no guard
+    at all, so this instrument can never promote it. A forged log row buys `log only`, never
+    `log+receipt`: the receipt is written by the recorder, not by the lane.
 
     **`unknown` is a value, not a zero.** A claim written before the record carried `routed`, a
     lane that recorded no command in its `## LOG`, and a routing that fits no class all print
@@ -461,7 +555,14 @@ def scoreboard(claim_: ledger.Claim) -> str:
     match = "unknown"
     if command is not None and named:
         head = _MAKE_TARGET.match(command)
-        match = "yes" if head and f"make {head.group(1)}" in named else "no"
+        verb = head.group(1) if head else ""
+        if not verb or f"make {verb}" not in named:
+            match = "no"
+        elif verb not in guarded_verbs():
+            # `find`, `explain`, `cost`, `verdict`: no guard, so no receipt can ever arrive.
+            match = "log only — not corroborated"
+        else:
+            match = "log+receipt" if witnessed(claim_, verb) else "log only"
     return (
         f"  routed: {' · '.join(named) or 'unknown'} · "
         f"first repo-fact command: {command or 'unknown'} · match: {match}"

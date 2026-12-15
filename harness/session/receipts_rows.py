@@ -16,6 +16,12 @@ report, and it obeys the same contract:
 `role` is `operator`, not `user`: nobody typed a prompt. Content never enters the row -- `cmd` is
 deliberately *not* copied, because a command line can carry a path or a token; the report reads
 counts, classes and exit codes only.
+
+**`kit` is what was typed, and `kit_corroborated` is the only thing that says it ran.** The guard
+takes the verb from `TDT_KIT`, which the make recipe sets and any lane can set: `TDT_KIT=find true`
+is a row that names a verb nothing ran. So the row carries the label *and* one boolean computed
+from `cmd` (the only witness, and a boolean that leaks no command line), and a reader that counts
+adoption counts `kit_corroborated is True`. Nothing else is allowed to be called adoption.
 """
 
 from __future__ import annotations
@@ -34,6 +40,22 @@ from . import schema  # pyrefly: ignore[missing-import]
 #: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
 TOOL = "guarded-run"
 
+#: The verbs `KIT_GUARD` wraps in the Makefile, and the payload each recipe hands the guard. A
+#: `kit` outside this table names no recipe at all, so it can never be corroborated -- `find`,
+#: `explain`, `cost` and `verdict` are here to be *absent*: they have no guard, hence no row.
+KIT_WITNESS: dict[str, tuple[str, ...]] = {
+    "quick": ("scripts/quick.py",),
+    "selftest": ("harness.core.selftest",),
+    "lanes": ("scripts/lanes.py",),
+    "lane-start": ("scripts/evidence.py",),
+    "law-check": ("scripts/law_check.py",),
+    "log-lint": ("harness/devx/worklog_lint.py",),
+    "harness-docs": ("scripts/harness_docs.py",),
+}
+
+#: The verbs a receipt can witness at all: the seven above, and nothing else.
+GUARDED = frozenset(KIT_WITNESS)
+
 #: A run the guard killed at its cap. `exit` rides on the row because `tool_ok: false` cannot tell a
 #: kill from a failing test, and a report that counts kills must not call a timeout an error.
 KILL_EXITS = (124, 137)
@@ -47,6 +69,22 @@ class Receipts:
     pin: dict[str, Any]
     rows: list[dict[str, Any]] = field(default_factory=list)
     bad: int = 0
+
+
+def kit_corroborated(receipt: dict[str, Any]) -> bool | None:
+    """Whether the command the guard ran is the verb the row claims; None if it claims none.
+
+    The recipe passes the verb to the guard and the *payload* to the command, so the payload is the
+    witness: `kit:"quick"` beside `cmd:"true"` is a label with nothing behind it. A lane that
+    typed `make quick` through the guard corroborates itself, which is why that spelling counts.
+    """
+    kit = receipt.get("kit")
+    if not isinstance(kit, str) or not kit:
+        return None
+    cmd = receipt.get("cmd")
+    if not isinstance(cmd, str):
+        return False
+    return f"make {kit}" in cmd or any(one in cmd for one in KIT_WITNESS.get(kit, ()))
 
 
 def _lane_from_branch(branch: object) -> str | None:
@@ -78,6 +116,9 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
     )
     if tool_ok is None:
         missing.append("tool_ok")
+    kit = receipt.get("kit") if isinstance(receipt.get("kit"), str) else None
+    if not kit:
+        missing.append("kit")
     return {
         "schema": schema.SCHEMA_VERSION,
         "source": {
@@ -98,6 +139,8 @@ def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, 
         "lane": lane,
         "seconds": seconds,
         "exit": exit_code,
+        "kit": kit,
+        "kit_corroborated": kit_corroborated(receipt),
         "missing": missing,
     }
 

@@ -20,6 +20,7 @@ Every claim here is one of three kinds:
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -422,7 +423,11 @@ def test_the_listing_scores_the_route_against_the_lanes_own_log(
 def test_a_lane_that_ran_what_it_was_routed_to_says_yes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The other arm: the same block, a command that is the routed verb -- so the row can differ."""
+    """The other arm: the same block, a command that is the routed verb -- so the row can differ.
+
+    A verb with no guard (`quick` in this fixture's Makefile) can never be corroborated, and the row
+    says which witness spoke rather than a bare `yes` a reader has to trust.
+    """
     root = repo(tmp_path, monkeypatch)
     path = write_claim(root, "fit", ("scripts/x.py",))
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -433,7 +438,8 @@ def test_a_lane_that_ran_what_it_was_routed_to_says_yes(
     code, out, _ = run(capsys)
 
     assert code == 0
-    assert "first repo-fact command: make quick ARGS=--base x · match: yes" in out, out
+    scored = "match: log only — not corroborated"
+    assert f"first repo-fact command: make quick ARGS=--base x · {scored}" in out, out
 
 
 def test_a_lane_with_no_log_row_is_unknown_never_a_mismatch(
@@ -457,3 +463,145 @@ def test_a_lane_with_no_log_row_is_unknown_never_a_mismatch(
     rows = [line.strip() for line in out.splitlines() if line.startswith("  routed:")]
     assert "routed: unknown · first repo-fact command: unknown · match: unknown" in rows, out
     assert "routed: make quick · first repo-fact command: unknown · match: unknown" in rows, out
+
+
+# --- the second witness: the guard's row, not the lane's prose ------------------------------
+#: A Makefile where `quick` is a guarded verb, so its receipts can exist at all.
+GUARDED = (
+    "KIT_GUARD = TDT_KIT=$@ sh scripts/memguard.sh 512 20\n"
+    "quick:\n\t@$(KIT_GUARD) uv run python scripts/quick.py\n"
+    "find:\n\t@uv run python scripts/find.py\n"
+)
+
+
+def routed(root: Path, lane: str = "fit", verbs: list[str] | None = None) -> None:
+    """A claim whose stored route is `verbs`, as `make lanes CLAIM=` would have written it."""
+    path = write_claim(root, lane, ("scripts/x.py",))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["routed"] = verbs or ["make quick"]
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+
+def receipt_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dict]) -> None:
+    """A lake this reader may read: `VISIBILITY_HOME` under tmp, never the shared one."""
+    runs = tmp_path / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / "receipts.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
+
+
+def now(minutes: float = 0.0) -> str:
+    return (dt.datetime.now(dt.UTC) + dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")
+
+
+def test_a_routed_verb_with_no_receipt_is_log_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The lane says it ran it; the recorder has no row: one witness, and the row says so."""
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(GUARDED, encoding="utf-8")
+    receipt_lake(tmp_path, monkeypatch, [])
+    routed(root)
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make quick ARGS=x"))
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert "first repo-fact command: make quick ARGS=x · match: log only" in out, out
+
+
+def test_a_receipt_for_the_routed_verb_is_the_second_witness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two independent witnesses: the lane's log and the guard's row, same verb, same branch."""
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(GUARDED, encoding="utf-8")
+    receipt_lake(
+        tmp_path,
+        monkeypatch,
+        [
+            {
+                "ts": now(1),
+                "kit": "quick",
+                "branch": "lane/example",
+                "cmd": "uv run python scripts/quick.py",
+                "exit": 0,
+            }
+        ],
+    )
+    routed(root)
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make quick ARGS=x"))
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert "first repo-fact command: make quick ARGS=x · match: log+receipt" in out, out
+
+
+def test_an_inserted_log_row_buys_one_witness_and_never_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The review's flip: one `derived` row with a later clock turned `no` into `yes`.
+
+    The same edit now buys `log only`, and `log only` is not `log+receipt`: the row the lane typed
+    cannot make the recorder's row exist. Both arms are asserted on the same claim, because the
+    defect was that the two arms printed differently for the same evidence.
+    """
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(GUARDED, encoding="utf-8")
+    receipt_lake(
+        tmp_path,
+        monkeypatch,
+        [
+            {
+                "ts": now(1),
+                "kit": "lanes",
+                "branch": "lane/other",
+                "cmd": "uv run python scripts/lanes.py",
+                "exit": 0,
+            }
+        ],
+    )
+    routed(root)
+    honest = LOG_PYTEST.replace("pytest scripts/tests -q", "grep -n x")
+    logged(root, "fit", honest)
+    _, before, _ = run(capsys)
+
+    clock, later = '"2026-12-14T22:41:10-05:00"', '"2026-12-14T23:59:00-05:00"'
+    observed = '{"t": ' + clock + ', "stamp": "observed", "cmd": "grep -n x", "exit": 0}'
+    injected = '{"t": ' + later + ', "stamp": "derived"'
+    forged = honest.replace(observed, injected + ', "cmd": "make quick ARGS=x", "exit": 0}')
+    logged(root, "fit", forged)
+    _, after, _ = run(capsys)
+
+    assert "match: no" in before, before
+    one_witness = "first repo-fact command: make quick ARGS=x · match: log only\n"
+    assert one_witness in after, after
+    assert "log+receipt" not in after, after
+
+
+def test_a_verb_with_no_guard_can_never_be_corroborated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`find` is the trial's most-routed verb and has no `KIT_GUARD`: no receipt can ever arrive.
+
+    A receipt that names it anyway is a label over a command that ran `true`, so the row must not
+    be promoted to `log+receipt` -- it says the witness cannot exist, which is a different fact.
+    """
+    root = repo(tmp_path, monkeypatch)
+    (root / "Makefile").write_text(GUARDED, encoding="utf-8")
+    receipt_lake(
+        tmp_path,
+        monkeypatch,
+        [{"ts": now(1), "kit": "find", "branch": "lane/example", "cmd": "true", "exit": 0}],
+    )
+    routed(root, verbs=["make find"])
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make find TERM=x"))
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    scored = "match: log only — not corroborated"
+    assert f"first repo-fact command: make find TERM=x · {scored}" in out, out

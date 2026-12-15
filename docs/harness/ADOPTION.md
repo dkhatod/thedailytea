@@ -17,6 +17,31 @@ product meets.
 **And the newest instruments have *zero* uses**, not because they are bad: `facts`, `deadends`, `upkeep`, `life`, `value`, `reviews`
 are all **unlanded or hours old**, so a lane starting from a base does not have them.
 
+## What a receipt can prove today — and it is not this table
+
+`scripts/memguard.sh` records one row per **guarded** run, and the Makefile's `KIT_GUARD` guards
+seven verbs: `law-check · quick · selftest · lanes · lane-start · log-lint · harness-docs`. The table
+above is a different set — `find · explain · cost · verdict · lanes` — so the overlap is **one verb**.
+The four this page argues about most answer in milliseconds and run under no guard, which means **no
+receipt can ever name them**: `TDT_KIT=find … sh scripts/memguard.sh … true` writes a row whose
+`cmd` is `true`, and the counter reads only a row whose `cmd` names the verb it claims.
+
+**The trial's measure is therefore not yet instrumented.** `make lanes` prints `match: log+receipt`
+(two witnesses: the lane's `## LOG` and the guard's row for the same verb), `match: log only` (the log
+claims it, no receipt arrived — one inserted `derived` row used to buy a `yes` here) and
+`match: log only — not corroborated` (no guard, so the second witness cannot exist). A lane routed to
+`find` or `verdict` — most of them — can only ever score the last.
+
+**The denominator is the point.** On 15 Dec, `git show cdeefdeb0:Makefile | grep -c KIT_GUARD` → **0**:
+no lane on any base could emit a kit row before the guard landed. 100 of the lake's 115 rows predate
+the field, and 13 of the 14 kit rows are one lane — the one that built the recorder. A count over that
+lake measures an author, not a fleet, so `harness/scorecard/facts.py` prints `adoption: NOT
+MEASURABLE until 3 lanes run a guarded verb` and every number it does print carries the split.
+
+> **What it still cannot measure, in one sentence:** a receipt proves that a verb *ran*, never that it
+> was *needed* — and four of the five verbs this page scores have no guard, so today the routed-first
+> number is a lane's self-report, not a measurement.
+
 ## The three mechanisms (in order of how much they explain)
 
 1. **Presence** — a tool that is not on a lane's base **cannot** be used by that base. With **193 unlanded branches** and five

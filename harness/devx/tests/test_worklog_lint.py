@@ -455,3 +455,44 @@ def test_an_opening_only_block_is_counted_and_not_red_when_report_only(
     assert lint.main(args, root=root) == 1
     out = capsys.readouterr().out
     assert "quiet.md: ## LOG (line 3) carries only its opening row" in out, out
+
+
+def test_a_single_row_that_is_a_command_is_not_called_the_opening_row() -> None:
+    """The rule is "the block opens with the opening row", not `rows == 1`.
+
+    A block whose one row is a command is missing its opening row -- a different defect with a
+    different fix -- and the census counted it as "carries only the opening row", which named the
+    one thing that block did not have. Measured on the 15 Dec census: the single instance was a
+    one-row block, and `rows == 1` could not tell the two apart.
+    """
+    command_only = LOGGED.replace(f"{START_ROW}\n", "")
+    problems = lint.log_defects(command_only)
+    assert any("no `lane start` row" in one for one in problems), problems
+    assert not any("only its opening row" in one for one in problems), problems
+
+
+def test_the_census_names_the_file_it_counts_as_red(
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`1 red` with no file is a number a reviewer cannot act on; every neighbouring line names one.
+
+    The one red on the 15 Dec census was a log with no block at all, and the summary line said
+    only "1 red" -- so the census named no file where every other line did.
+    """
+    broken = LOGGED.replace(
+        '{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0}',
+        '{"t": "2026-12-14T22:41:10-05:00", "cmd": "make explain", "exit": 0}',
+    )
+    root = _root(tmp_path, {"old": broken + "\n" + GOOD}, baseline=[])
+    monkeypatch.setattr(lint, "LOG_BASELINE", ("old",))
+    checkout = tmp_path / "checkout"
+    lanes = checkout / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "quiet.md").write_text(broken + "\n" + GOOD, encoding="utf-8")
+    args = ["--repo", str(checkout), "--baseline", str(root / "tools" / "worklog_baseline.txt")]
+
+    assert lint.main(args, root=root) == 1, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "enforced: 1 tracked log(s), 1 red (quiet.md)" in out, out

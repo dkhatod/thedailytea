@@ -388,6 +388,56 @@ def _slow_names(name: str) -> tuple[str, ...]:
     }.get(name, ())
 
 
+#: The ship metric ADOPTION.md states: adoption is read over lanes, and fewer than three is one
+#: lane's work rather than a fleet's habit. Below it the cell refuses to print a rate.
+MIN_LANES = 3
+
+
+def kit_adoption(rows: list[dict[str, Any]]) -> str:
+    """The guard's verb count **with its denominator**, or the sentence saying it cannot be read.
+
+    A receipt names the verb it guarded in `kit`, which is an environment label the recipe sets and
+    any lane can set -- so the count is taken over rows that also corroborate it from `cmd`
+    (`harness.session.receipts_rows.kit_corroborated`), and a forged `TDT_KIT=quick … true` is
+    printed as a label that bought nothing. The denominator is not optional either: 100 of the rows
+    on this lake predate the field and no base before the guard existed could emit one, so a bare
+    count measures the author, and the cell says so in the same line.
+    """
+    from harness.session.receipts_rows import GUARDED, kit_corroborated
+
+    named = [row for row in rows if str(row.get("kit") or "")]
+    counted = [row for row in named if row["kit"] in GUARDED and kit_corroborated(row)]
+    forged = len(named) - len(counted)
+    lanes = {str(row["lane"]) for row in counted if row.get("lane")}
+    shas = {str(row["sha"]) for row in counted if row.get("sha")}
+    verbs = Counter(str(row["kit"]) for row in counted)
+    unguarded = "find · explain · cost · verdict have no guard, so the trial's four are unwitnessable"
+    label = (
+        f" · {forged} row(s) name a verb no command in the row names — label only, not adoption"
+        if forged
+        else ""
+    )
+    if not counted:
+        return (
+            f"adoption: NOT MEASURABLE — no guarded run of {len(rows)} names a verb; {unguarded}"
+            + label
+        )
+    spread = f"{len(counted)} of {len(rows)} runs, {len(lanes)} lane(s), {len(shas)} sha(s)"
+    if len(lanes) < MIN_LANES:
+        return (
+            f"adoption: NOT MEASURABLE until {MIN_LANES} lanes run a guarded verb — {spread} "
+            f"({', '.join(f'{verb} {count}' for verb, count in sorted(verbs.items()))}); under "
+            f"{MIN_LANES} lanes this is one lane's work, and {unguarded}"
+            + label
+        )
+    return (
+        f"adoption: {spread} "
+        f"({', '.join(f'{verb} {count}' for verb, count in sorted(verbs.items()))}); "
+        f"{unguarded}"
+        + label
+    )
+
+
 def adoption(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
     """How often each cheap path was actually used, and whether both halves of its pair ran.
 
@@ -418,7 +468,7 @@ def adoption(rows: list[dict[str, Any]], path: Path | None = None) -> Cell:
             if pairs
             else "no paired before/after in these receipts (the slow half has no row)"
         )
-        return " · ".join(used) + f" · {paired}"
+        return " · ".join(used) + f" · {paired} · {kit_adoption(rows)}"
 
     return _cell(rows, "cmd → tool_of(), over every guarded run", build, path)
 
