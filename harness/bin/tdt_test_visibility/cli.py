@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 from contextlib import suppress
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Any
 
 from .common import digest_bytes, read_json
 from .home import run_root
-from .provenance import dirty_tree_warning, lake_path_text, nothing_measured
+from .provenance import lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
 from .run_core import USAGE
@@ -383,102 +382,18 @@ def _ingest_command(args: list[str]) -> int:
 
 
 def _affected_command(args: list[str]) -> int:
-    """Shadow-mode selection: print nodeids (pipeable), or --json; --record logs it."""
-    from .lake import connect
-    from .selector import record_selection, select_tests
+    """`observe affected`: nodeids and the honesty lines (selector_command.py).
 
-    base: str | None = None
-    head: str | None = None
-    pr = "local"
-    as_json = False
-    record = False
-    i = 0
-    while i < len(args):
-        arg = args[i]
-        if arg == "--json":
-            as_json = True
-            i += 1
-        elif arg == "--record":
-            record = True
-            i += 1
-        elif arg in ("--base", "--pr", "--head") and i + 1 < len(args):
-            if arg == "--base":
-                base = args[i + 1]
-            elif arg == "--head":
-                head = args[i + 1]
-            else:
-                pr = args[i + 1]
-            i += 2
-        elif arg.startswith("--head=") and arg[len("--head=") :]:
-            head = arg[len("--head=") :]
-            i += 1
-        else:
-            print(USAGE, file=sys.stderr)
-            return 2
-    if base is None:
-        print(USAGE, file=sys.stderr)
-        return 2
-    root = Path.cwd()
-    top = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    if top.returncode == 0 and top.stdout.strip():
-        root = Path(top.stdout.strip())
-    conn = connect(read_only=not record)
-    try:
-        selection = select_tests(conn, base, head_sha=head, root=root)
-        if record:
-            record_selection(conn, selection, pr)
-    except Exception as exc:
-        print(f"observer error: affected failed: {exc}", file=sys.stderr)
-        return 2
-    finally:
-        conn.close()
-    if not selection.changed_files:
-        warning = dirty_tree_warning(root, base, selection.head)
-        if warning:
-            print(warning, file=sys.stderr)
-    if as_json:
-        print(
-            json.dumps(
-                {
-                    "lake": lake_path_text(),
-                    "mode": selection.mode,
-                    "base": selection.base,
-                    "head": selection.head,
-                    "changed_files": selection.changed_files,
-                    "selected": [
-                        {"nodeid": nid, "reasons": selection.selected[nid]}
-                        for nid in selection.nodeids()
-                    ],
-                    "uncovered_changed": selection.uncovered_changed,
-                    "stats": selection.stats,
-                },
-                indent=2,
-                sort_keys=True,
-            )
-        )
-    else:
-        # Plain mode stays pipeable on stdout; the honesty line goes to
-        # stderr so a degraded (fallback/stale) selection cannot pass as
-        # coverage-backed when piped.
-        stale = "true" if selection.stats.get("stale_coverage") else "false"
-        usable = "true" if selection.stats.get("coverage_usable") else "false"
-        # One `_Source:` line, on stderr: stdout stays pipeable nodeids.
-        print(
-            f"_Source: {lake_path_text()} — mode={selection.mode}"
-            f" stale={stale} coverage_usable={usable}.",
-            file=sys.stderr,
-        )
-        for nid in selection.nodeids():
-            print(nid)
-    _record_usage("affected", "affected")
-    return 0
+    One verb's contract lives in its own module, so this table stays a table;
+    the import is lazy like every handler's, and usage telemetry is recorded
+    here at the dispatch choke point rather than in the command.
+    """
+    from .selector_command import affected_command
+
+    code = affected_command(args, USAGE)
+    if code == 0:
+        _record_usage("affected", "affected")
+    return code
 
 
 def _sql_command(args: list[str]) -> int:

@@ -496,15 +496,26 @@ $OBS affected --base <ref> --json             # + mode, per-nodeid reasons, unco
 $OBS affected --base <ref> --record --pr 123  # also log selection_runs (--pr default: local; --base REQUIRED, --help is a usage error)
 ```
 
-**Shadow only: no runner enforces it; nothing is skipped because of it.** `--json` reasons are the audit trail (`direct:<src>:<lines>`, `neighbour:same-desk:<desk>`, `fallback:same-desk:…`, `core:seam_checks:…`, `safety-valve:selection-too-broad`).
+**Shadow only: no runner enforces it; nothing is skipped because of it.** `--json` reasons are the audit trail (`direct:<src>:<lines>`, `neighbour:same-desk:<desk>`, `fallback:same-desk:…`, `import:<module> (depth N)`, `history:…`, `new-test:<file>`, `core:seam_checks:…`, `safety-valve:selection-too-broad`).
 
 - `mode=coverage` — direct changed-line hits in the latest ok pytest coverage run (≤7 days old) + same-file/same-desk neighbours of direct hits + previously-failing non-flaky tests on changed desks.
 - `mode=fallback` — no usable/stale coverage (cold start): same-desk only, and `uncovered_changed` lists every changed code file. Gaps are reported, never dropped.
 - `mode=all` — **safety valve:** selection >60% of the known universe ⇒ select everyone known. Cold-start lakes hit this trivially (verified: empty lake → `mode=all`, core tests only); read it as "not yet meaningful".
-- **Fallback honesty:** desk-name matching misses tests whose filename desk differs from the source desk they exercise, except tests that directly import a changed module (import channel). Plain mode prints `mode=… stale=… coverage_usable=…` to stderr — read it before trusting a pipeable list. **Backtests are invalid:** selection reads the whole lake regardless of cutoff (universe leakage), so historical replays overstate quality; escape evidence counts only forward-recorded selections.
-- Always, any mode: changed/new test files run themselves; always-core seam checks (`harness.toml`) never expand neighbours. Check the path taken via `--json` → `stats.coverage_run_id/coverage_usable/stale_coverage`.
+- **Import closure (any mode):** a test is selected when its own AST imports reach a changed file through `selector_closure.ModuleGraph` — `C <- B <- A`, resolved to repo *files* so `scripts/lanes.py` is found whether a sibling calls it `lanes` or `scripts.lanes` (relative imports resolved). The reason names the changed module and the depth (import edges from the test), because an impact that went through two modules is not a one-hop fact. `MAX_TEST_DEPTH = 4`: deeper reach is **not** selected, and `stats.import_closure_cap_hit` names the files that fell past it. An unbounded closure selects everything and therefore says nothing.
+- **Fallback honesty:** desk-name matching misses tests whose filename desk differs from the source desk they exercise, except tests that reach a changed file through the import closure. Plain mode prints four stderr lines — `mode=… stale=… coverage_usable=…`, `graph:`, `escapes:`, and `import closure:` when it reached anything or hit the cap — because a 1.4 %-built graph is a sample, not a verdict. Read them before trusting a pipeable list. **Backtests are invalid:** selection reads the whole lake regardless of cutoff (universe leakage), so historical replays overstate quality; escape evidence counts only forward-recorded selections.
+- Always, any mode: changed/new test files run themselves; always-core seam checks (`harness.toml`) never expand neighbours. Check the path taken via `--json` → `stats.coverage_run_id/coverage_usable/stale_coverage/import_closure_*` and `graph`/`escapes`.
+- `graph:` line (`impact_numbers.graph_size`): source files with coverage edges against the files a coverage run *could* record (`coverage_collect._SOURCE_PREFIXES` + the frontend suffixes), and coverage nodeids against the test files the lake has observed. Measured 15 Dec 2026: `17 … of 1241 recordable (1.4 %) · 75 nodeid(s) of 744 manifest tests`.
+- `escapes:` line (`impact_numbers.escape_report` over `selector.compute_escapes`): escaped failure pairs over not-selected failure pairs, summed over the last 20 recorded selections. **`NOT REPORTED (n=0 selections scored)` beats `0 %`** — the line names the command that would produce a real rate.
 
-Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection and prints one `escapes:` line. **Escape scoring has no CLI subcommand** (it's `compute_escapes` inside `nightly.yml` — §Known gaps); inspect results in the lake:
+### The inverse question: `make impact FILE=<path>`
+
+```sh
+make impact FILE=backend/app/composition/walk.py
+```
+
+Fan-in (files importing it), fan-out (files it imports) and the tests that reach it through the same closure, each with its depth. It reads the same graph as the selector, so the two answers cannot drift; `scripts/seam_impact.py` stays the *diff* receipt (what a branch touched, which seams) and is deliberately a separate script — a git range and a path are different inputs with different questions. When fan-in is 0 it says so in a sentence: nothing static imports this, so a change here cannot reach a consumer — the answer that makes a deletion safe, and the reason fan-in is the graph read backwards. Limits printed on every receipt: string/`importlib`-bound modules and fixture-mediated dependencies are invisible.
+
+Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection. `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
 
 ```sh
 $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escaped_nodeids) AS escaped FROM selection_runs ORDER BY created_at DESC LIMIT 5"
@@ -760,7 +771,7 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 
 - No `--help` per subcommand; USAGE now names every group, flag detail lives here. Unknown report / non-integer `--limit` ⇒ same USAGE, exit 2, offender unnamed — check spellings with `report --list`.
 - Empty lake ≠ zero: pre-first-ingest `sql` says `no lake data yet`; after `$OBS ingest` on an empty home, same queries return real 0-row tables.
-- Escape scoring (§4/§10) has no CLI subcommand — nightly snippet only; inspect `selection_runs.escaped_*` afterwards.
+- Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards.
 - Constants, not knobs: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
 - Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is

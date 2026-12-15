@@ -428,6 +428,18 @@ test-env-stripped:
 		backend/tests/test_facts_chrome_blocks.py \
 		backend/tests/test_facts_discussion.py
 
+# --- The inverse impact question (scripts/impact.py) ---
+# For ONE named file: fan-in (modules importing it), fan-out (modules it imports) and
+# the tests that reach it through the same reverse import closure the selector uses.
+# `fan-in 0` is the sentence a lane needs before a deletion: nothing imports this, so a
+# change here cannot reach a consumer. Static AST imports only; a string-bound module or
+# a fixture-mediated dependency is invisible. Not a verdict, and nothing is run.
+FILE ?=
+.PHONY: impact
+impact:
+	@test "$(origin FILE)" = "command line" || { echo 'usage: make impact FILE=<repo-relative path>'; exit 2; }
+	@uv run python scripts/impact.py "$(FILE)"
+
 # Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
 # runs auto-ingest already; this backfills older run dirs and syncs spans).
 # REPORT selects a canned report (observe report --list); default slowest.

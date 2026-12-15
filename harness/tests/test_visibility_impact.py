@@ -1,0 +1,380 @@
+"""The impact graph read as a closure, and the two numbers beside a selection.
+
+The import channel used to select only test files whose own AST imports name a
+changed module (one hop). A test importing ``A`` where ``A`` imports the
+changed ``C`` was invisible, and that is a false skip: the shape that made the
+receipt necessary (19 failures surfaced weeks later in CI). These tests pin
+
+* the reverse closure ``C <- B <- A`` with the depth printed per candidate
+  (``import:app.comp.deep.c (depth 3)``), and the cap that stops a deep chain
+  from selecting everything;
+* the graph's own build beside a selection (``graph: n source file(s) with
+  edges of m recordable``), because a 1.4 % graph must not read as a verdict;
+* the escape line, and that it says ``NOT REPORTED`` instead of ``0 %`` when
+  no selection has been scored by a later run.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+TOOL_DIR = ROOT / "harness" / "bin"
+sys.path.insert(0, str(TOOL_DIR))
+
+from tdt_test_visibility import impact_numbers, selector, selector_closure  # noqa: E402
+
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+insert_result = _seedutil.insert_result
+insert_row = _seedutil.insert_row
+insert_run = _seedutil.insert_run
+seed_conn = _seedutil.seed_conn
+
+#: The test file's name desk token must NOT be the changed module's desk
+#: ("comp"), or the filename-desk fallback would select it for the wrong
+#: reason and the closure would not be what is being measured.
+DEEP_TEST = "backend/tests/test_pipeline_deep.py"
+DEEP_NODEID = f"{DEEP_TEST}::test_deep_chain"
+CAP_TEST = "backend/tests/test_pipeline_cap.py"
+CAP_NODEID = f"{CAP_TEST}::test_cap_chain"
+
+FILLER_FILES = (
+    "backend/tests/test_api_users.py",
+    "backend/tests/test_plugins_blocks.py",
+    "backend/tests/test_typing_faces.py",
+    "backend/tests/test_issues_flow.py",
+)
+FILLERS = {f"{path}::test_placeholder": path for path in FILLER_FILES}
+
+
+def _git(root: Path, *args: str) -> str:
+    import subprocess
+
+    proc = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, timeout=30, check=True
+    )
+    return proc.stdout.strip()
+
+
+def _commit(root: Path, message: str) -> str:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message)
+    return _git(root, "rev-parse", "HEAD")
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def _module(name: str) -> str:
+    """A python module body with 60 numbered lines (room for a changed range)."""
+    return "".join(f"{name}_{n} = {n}\n" for n in range(1, 61))
+
+
+def _repo(tmp_path: Path) -> tuple[Path, str]:
+    """Mini repo whose base commit already holds the import chain.
+
+    ``test_pipeline_deep.py`` -> ``app.comp.deep.a`` -> ``app.comp.deep.b``
+    -> ``app.comp.deep.c``; the head commit changes ``c`` only.
+    """
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "impact@" + "test.invalid")
+    _git(root, "config", "user.name", "Impact Test")
+    _write(root, "backend/app/comp/deep/__init__.py", "")
+    _write(root, "backend/app/comp/deep/c.py", _module("c"))
+    # Nobody imports this: the decoupling answer a lane needs before a deletion.
+    _write(root, "backend/app/comp/lonely.py", _module("lonely"))
+    _write(root, "backend/app/comp/deep/b.py", "from app.comp.deep.c import c_1\n")
+    _write(root, "backend/app/comp/deep/a.py", "from app.comp.deep.b import c_1\n")
+    _write(
+        root,
+        DEEP_TEST,
+        "from app.comp.deep.a import c_1\n\n\ndef test_deep_chain():\n    assert c_1 == 1\n",
+    )
+    _write(root, "docs/decisions.md", "# Decisions\n\nline one\n")
+    _write(root, "harness/harness.toml", "[seam_checks]\n")
+    for rel in FILLERS.values():
+        _write(root, rel, "def placeholder():\n    pass\n")
+    return root, _commit(root, "base")
+
+
+def _rewrite_c(root: Path, lines: int = 5) -> None:
+    path = root / "backend/app/comp/deep/c.py"
+    lines_text = path.read_text(encoding="utf-8").splitlines()
+    for n in range(lines):
+        lines_text[n] = f"changed_{n} = {n}"
+    path.write_text("\n".join(lines_text) + "\n", encoding="utf-8")
+
+
+def _head(root: Path, mutate: Any) -> str:
+    mutate(root)
+    return _commit(root, "head")
+
+
+def _seed_history(conn: Any) -> None:
+    """Other desks only: the cold-start fallback must not select the deep test."""
+    started = datetime(2026, 1, 1)
+    for index, (nodeid, file) in enumerate(sorted(FILLERS.items())):
+        run_id = f"hist-{index:02d}"
+        insert_run(
+            conn,
+            run_id=run_id,
+            started_at=started + timedelta(days=index + 1),
+            finished_at=started + timedelta(days=index + 1),
+            stage="verify",
+            exit_code=0,
+            verdict="green",
+            passed=1,
+            failed=0,
+            skipped=0,
+            xfail=0,
+            host="test-host",
+        )
+        insert_result(
+            conn,
+            run_id=run_id,
+            nodeid=nodeid,
+            file=file,
+            line=1,
+            outcome="passed",
+            reason_code=None,
+            signature=None,
+            setup_ms=1,
+            call_ms=1,
+            teardown_ms=1,
+            total_ms=3,
+            attempt=1,
+            skip_reason=None,
+        )
+
+
+# --- the closure: three levels, red before the change -----------------------
+
+
+def test_three_level_import_selects_test_at_depth_three(tmp_path: Path) -> None:
+    """test -> a -> b -> changed c: one hop selects nothing, the closure picks
+    the test up at depth 3 and says so."""
+    root, base = _repo(tmp_path)
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+
+    assert sel.mode == "fallback"  # cold-start lake: no coverage to lean on
+    assert DEEP_NODEID in sel.selected, sel.selected
+    assert "import:app.comp.deep.c (depth 3)" in sel.selected[DEEP_NODEID]
+    assert sel.stats["import_closure_depth"] == 3
+    assert sel.stats["import_closure_cap_hit"] == []
+
+
+def test_depth_cap_stops_a_deep_chain_and_says_so(tmp_path: Path) -> None:
+    """A five-level chain exceeds the cap (4): the test is NOT selected, and
+    the cap is reported rather than the answer being "everything"."""
+    root, base = _repo(tmp_path)
+
+    def add_chain(r: Path) -> None:
+        # test_cap_chain -> d -> e2 -> e3 -> e4 -> changed c  (depth 5)
+        _write(r, "backend/app/comp/deep/e4.py", "from app.comp.deep.c import c_1\n")
+        _write(r, "backend/app/comp/deep/e3.py", "from app.comp.deep.e4 import c_1\n")
+        _write(r, "backend/app/comp/deep/e2.py", "from app.comp.deep.e3 import c_1\n")
+        _write(r, "backend/app/comp/deep/d.py", "from app.comp.deep.e2 import c_1\n")
+        _write(
+            r,
+            CAP_TEST,
+            "from app.comp.deep.d import c_1\n\n\ndef test_cap_chain():\n    assert c_1\n",
+        )
+
+    add_chain(root)
+    base = _commit(root, "chain")  # the chain is in the base: not a new test file
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+
+    assert CAP_NODEID not in sel.selected, sel.selected.get(CAP_NODEID)
+    assert "app.comp.deep.a" not in sel.selected.get(CAP_NODEID, [])
+    assert sel.stats["import_closure_cap_hit"], sel.stats
+    assert selector_closure.MAX_TEST_DEPTH == 4
+
+
+def test_graph_fan_in_and_fan_out_are_the_same_graph_read_backwards(tmp_path: Path) -> None:
+    root, _base = _repo(tmp_path)
+    graph = selector_closure.ModuleGraph(root)
+
+    assert graph.fan_in("backend/app/comp/deep/c.py") == ["backend/app/comp/deep/b.py"]
+    assert graph.fan_out("backend/app/comp/deep/b.py") == ["backend/app/comp/deep/c.py"]
+    # The test file is a file too, and it is what imports the outermost hop.
+    assert graph.fan_in("backend/app/comp/deep/a.py") == [DEEP_TEST]
+    # Nothing imports the lonely module: a change there cannot reach a
+    # consumer, and that sentence is what makes a deletion safe.
+    assert graph.fan_in("backend/app/comp/lonely.py") == []
+    assert graph.fan_in("backend/app/comp/deep/absent.py") == []
+
+
+def test_impact_script_prints_fan_in_fan_out_and_tests(tmp_path: Path, capsys: Any) -> None:
+    root, _base = _repo(tmp_path)
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+
+    assert module.main(["--root", str(root), "backend/app/comp/deep/c.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "module: app.comp.deep.c" in printed
+    assert "fan-in 1: backend/app/comp/deep/b.py" in printed
+    assert "fan-out 0:" in printed
+    assert DEEP_TEST in printed
+    assert "(depth 3)" in printed
+
+    assert module.main(["--root", str(root), "backend/app/comp/lonely.py"]) == 0
+    printed = capsys.readouterr().out
+    assert "fan-in 0" in printed
+    assert "tests 0" in printed
+    assert "nothing imports this; a change here cannot reach a consumer" in printed
+
+
+# --- the two numbers printed beside a selection ----------------------------
+
+
+def test_graph_size_line_counts_edges_recordable_files_and_manifest(tmp_path: Path) -> None:
+    root, _base = _repo(tmp_path)
+    _write(root, "backend/app/comp/extra.py", _module("extra"))
+    _write(root, "frontend/src/lib/tea/types.ts", "export type Tea = 1\n")
+    _write(root, "frontend/src/lib/tea/types.css", ".tea { color: red }\n")
+    conn = seed_conn()
+    _seed_history(conn)
+    insert_row(
+        conn,
+        "test_coverage",
+        run_id="cov-1",
+        nodeid=DEEP_NODEID,
+        source_file="backend/app/comp/deep/c.py",
+        line_ranges=[1, 5],
+        sha="sha-c",
+    )
+
+    size = impact_numbers.graph_size(conn, root)
+    # recordable = backend/app/**/*.py + frontend/src/**/*.{ts,tsx,js,svelte}:
+    # six python files (incl. the package __init__), the .ts counts, the
+    # .css does not (a coverage run records no lines for it).
+    recordable = impact_numbers.recordable_files(root)
+    assert "frontend/src/lib/tea/types.ts" in recordable
+    assert "frontend/src/lib/tea/types.css" not in recordable
+    assert size["recordable"] == len(recordable) == 7, recordable
+    assert size["sources_with_edges"] == 1
+    assert size["nodeids_with_coverage"] == 1
+    assert size["manifest_tests"] == len(FILLERS)
+    line = impact_numbers.graph_line(size)
+    assert line.startswith("graph: 1 source file(s) with edges of 7 recordable (14.3 %)")
+    assert f"1 nodeid(s) of {len(FILLERS)} manifest tests" in line
+
+
+def test_escape_line_is_not_reported_without_a_scored_selection(tmp_path: Path) -> None:
+    conn = seed_conn()
+    _seed_history(conn)
+
+    report = impact_numbers.escape_report(conn)
+    assert report["scored"] == 0
+    line = impact_numbers.escape_line(report)
+    assert line.startswith("escapes: NOT REPORTED (n=0 selections scored)")
+    assert "observe affected --record" in line  # the command that would produce it
+    assert "0 %" not in line
+
+
+def test_escape_line_reports_a_real_rate_with_its_denominator(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+    run_id = selector.record_selection(conn, sel, "9")
+
+    later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    insert_run(
+        conn,
+        run_id="later-1",
+        started_at=later,
+        finished_at=later,
+        stage="verify",
+        exit_code=1,
+        verdict="red",
+        passed=0,
+        failed=2,
+        skipped=0,
+        xfail=0,
+        host="test-host",
+    )
+    escaped = "backend/tests/test_typing_faces.py::test_face"
+    for nodeid, file in ((escaped, "backend/tests/test_typing_faces.py"), (DEEP_NODEID, DEEP_TEST)):
+        insert_result(
+            conn,
+            run_id="later-1",
+            nodeid=nodeid,
+            file=file,
+            line=1,
+            outcome="failed",
+            reason_code=None,
+            signature="sig-" + nodeid,
+            setup_ms=1,
+            call_ms=1,
+            teardown_ms=1,
+            total_ms=3,
+            attempt=1,
+            skip_reason=None,
+        )
+
+    report = impact_numbers.escape_report(conn, persist=True)
+    assert report["selections"] == 1 and report["scored"] == 1
+    assert report["escaped"] == 1 and report["pairs"] == 1  # DEEP_NODEID was selected
+    assert report["rate"] == 1.0
+    assert impact_numbers.escape_line(report).startswith(
+        "escapes: 1/1 pairs (100.0 %) · 1 selection(s) scored"
+    )
+    assert conn.execute(
+        "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]
+    ).fetchone()[0] == [escaped]
+
+
+def test_escape_report_is_read_only_safe(tmp_path: Path) -> None:
+    """`observe affected` opens the lake read-only; scoring must not write."""
+    root, base = _repo(tmp_path)
+    conn = seed_conn()
+    _seed_history(conn)
+    head = _head(root, _rewrite_c)
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+    selector.record_selection(conn, sel, "10")
+
+    report = impact_numbers.escape_report(conn, persist=False)
+    assert report["scored"] == 0
+    assert (
+        conn.execute("SELECT escaped_nodeids FROM selection_runs WHERE pr = '10'").fetchone()[0]
+        is None
+    )
+
+
+@pytest.mark.parametrize("path", ["backend/app/comp/deep/c.py"])
+def test_impact_script_refuses_a_missing_file(tmp_path: Path, path: str, capsys: Any) -> None:
+    root, _base = _repo(tmp_path)
+    script = importlib.util.spec_from_file_location("impact_script", ROOT / "scripts" / "impact.py")
+    assert script is not None and script.loader is not None
+    module = importlib.util.module_from_spec(script)
+    script.loader.exec_module(module)
+    (root / path).unlink()
+    assert module.main(["--root", str(root), path]) == 2
+    assert "no such file" in capsys.readouterr().err
