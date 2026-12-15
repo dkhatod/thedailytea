@@ -116,7 +116,7 @@ def raw_spawns(path: Path) -> int:
     rather than a list nobody maintains.
     """
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    modules, functions = _bound_to_subprocess(tree)
+    modules, functions, results = _bound_to_subprocess(tree)
     return sum(
         1
         for node in ast.walk(tree)
@@ -125,8 +125,11 @@ def raw_spawns(path: Path) -> int:
             # `CompletedProcess` is what a spawn RETURNS, not a spawn: the counter asks for
             # "an attribute of subprocess" to catch a method nobody has written yet, and this
             # class is the one member that builds a result in-process. Counting it flagged a
-            # test double that returns the real type (measured 15 Dec) as a raw runner.
-            isinstance(node.func, ast.Attribute) and node.func.attr == "CompletedProcess"
+            # test double that returns the real type (measured 15 Dec) as a raw runner, and it
+            # was counted again when the same class was bound by name -- one defect in two
+            # spellings, which is why `results` is bound rather than compared to one spelling.
+            (isinstance(node.func, ast.Attribute) and node.func.attr == "CompletedProcess")
+            or (isinstance(node.func, ast.Name) and node.func.id in results)
         )
         and (
             (
@@ -139,15 +142,18 @@ def raw_spawns(path: Path) -> int:
     )
 
 
-def _bound_to_subprocess(tree: ast.Module) -> tuple[set[str], set[str]]:
-    """The names this module binds to `subprocess` itself, and to its functions by name.
+def _bound_to_subprocess(tree: ast.Module) -> tuple[set[str], set[str], set[str]]:
+    """The names this module binds to `subprocess` itself, its functions, and its result type.
 
     A call is matched by the name it was imported under, not by the attribute spelling a reader
     likes: `sp.Popen` and `r([...])` are the same spawner as `subprocess.run`. Function-local
-    imports count too, because `ast.walk` does not stop at a scope.
+    imports count too, because `ast.walk` does not stop at a scope. The third set is the one
+    exception -- `CompletedProcess` is what a spawn returns -- and it is bound for the same
+    reason: the exclusion has to hold in every spelling the counter can see.
     """
     modules: set[str] = {"subprocess"}
     functions: set[str] = set()
+    results: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -155,9 +161,14 @@ def _bound_to_subprocess(tree: ast.Module) -> tuple[set[str], set[str]]:
                     modules.add(alias.asname or "subprocess")
         elif isinstance(node, ast.ImportFrom) and node.module == "subprocess":
             for alias in node.names:
-                if alias.name != "*":
-                    functions.add(alias.asname or alias.name)
-    return modules, functions
+                if alias.name == "*":
+                    continue
+                bound = alias.asname or alias.name
+                if alias.name == "CompletedProcess":
+                    results.add(bound)
+                else:
+                    functions.add(bound)
+    return modules, functions, results
 
 
 def counted() -> dict[str, int]:
@@ -253,7 +264,9 @@ def test_the_counter_sees_every_subprocess_method(tmp_path: Path) -> None:
 
     Without this, the rule could narrow back to `.run` and every `Popen` in the table would be
     invisible again while the tree stayed green. The third case is why this walks the tree
-    instead of grepping it: a mention in a docstring is not a call.
+    instead of grepping it: a mention in a docstring is not a call. `imported_result.py` is the
+    other spelling of the 15 Dec defect: `CompletedProcess` bound by name is the same result
+    type, so counting it read a test double as a new spawn.
     """
     sources = {
         "popen.py": "import subprocess\nsubprocess.Popen(['ls'])\n",
@@ -263,6 +276,9 @@ def test_the_counter_sees_every_subprocess_method(tmp_path: Path) -> None:
         "function_alias.py": "from subprocess import run as r\nr(['true'])\n",
         "bare_import.py": "from subprocess import check_call\ncheck_call(['true'])\n",
         "own_run.py": "def run(argv):\n    return argv\nrun(['true'])\n",
+        "imported_result.py": (
+            "from subprocess import CompletedProcess\nCompletedProcess(['ls'], 0)\n"
+        ),
     }
     for name, source in sources.items():
         (tmp_path / name).write_text(source, encoding="utf-8")
@@ -277,6 +293,7 @@ def test_the_counter_sees_every_subprocess_method(tmp_path: Path) -> None:
         "function_alias.py": 1,
         "bare_import.py": 1,
         "own_run.py": 0,
+        "imported_result.py": 0,
     }
 
 
