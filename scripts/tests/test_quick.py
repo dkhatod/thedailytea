@@ -16,6 +16,7 @@ test always forgets: `make quick` may not read "budget exhausted" as green.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -357,3 +358,240 @@ def test_a_deleted_python_file_is_not_handed_to_the_linters(
     assert "scripts/quick.py" in linted, linted
     assert any("not in the tree" in line for line in stage.skipped), stage.skipped
     assert not stage.reds, stage.reds
+
+
+# ------------------------------------- the exit code may not hide a verdict it already holds (F6)
+#
+# `make quick` exits 2 on every run of this tree while carrying three real reds, and
+# `ops_types.status_of` maps 2 to NOT MEASURED -- so the nightly page lost them and `step.hard`
+# could not fire. It is the same shape `ops.py` records as already fixed for `selftest`: three reds
+# is a red no matter which code carries it. Owner ruling: **1 whenever any stage is red; 2 only
+# when nothing is red and a stage declined to measure.**
+
+
+def _quiet_stages(monkeypatch: pytest.MonkeyPatch, **overrides: quick.Stage) -> None:
+    """Monkeypatch all four stages: the ones named in `overrides`, and empty ones for the rest."""
+    for name in ("shape", "static", "sizes", "affected"):
+        stage = overrides.get(name, quick.Stage(name, quick.STAGE_BUDGET[name]))
+        monkeypatch.setattr(quick, f"stage_{name}", lambda _s=stage, **_kw: _s)
+
+
+def test_a_red_outranks_a_stage_that_could_not_measure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three reds that travel as `exit 2` are three reds `ops` reports as NOT MEASURED.
+
+    Measured on this tree: `make quick` → `3 red(s)`, `exit 2`. `status_of` maps 2 to
+    NOT MEASURED, so the nightly page said the gate could not look on a tree it had just judged
+    red three times, and `step.hard` never fired.
+    """
+    red = quick.Stage("shape", 20.0, 5.7)
+    red.reds.extend(["raw-runner — AssertionError", "docs-gate — a heading"])
+    red.measured = True
+    lost = quick.Stage("affected", 15.0, 1.5)
+    lost.unmeasurable = "affected: the clock, not the cap, is what stopped this sample"
+    monkeypatch.setattr(quick, "porcelain", lambda: [])
+    _quiet_stages(monkeypatch, shape=red, affected=lost)
+    assert quick.main(["--base", "HEAD"]) == 1, "a red must never travel as 2"
+
+
+def test_the_declined_stage_still_says_so_on_its_own_row(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both facts, not one: the exit is 1 *and* the stage that stopped says NOT MEASURED."""
+    red = quick.Stage("sizes", 8.0, 0.2)
+    red.reds.append("sizes - size: 1 over budget")
+    red.measured = True
+    lost = quick.Stage("affected", 15.0, 1.5)
+    lost.unmeasurable = "affected: 106 s in the lake vs 12 s left"
+    monkeypatch.setattr(quick, "porcelain", lambda: [])
+    _quiet_stages(monkeypatch, sizes=red, affected=lost)
+    assert quick.main(["--base", "HEAD"]) == 1
+    page = capsys.readouterr().out
+    assert "quick: exit 1" in page, page
+    affected_row = next(one for one in page.splitlines() if one.startswith("  affected"))
+    assert "NOT MEASURED" in affected_row, affected_row
+
+
+def test_a_decline_with_no_red_anywhere_is_still_exit_2(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The other half of the ruling: 2 keeps exactly one meaning, and nothing else may take it."""
+    lost = quick.Stage("affected", 15.0, 1.5)
+    lost.unmeasurable = "affected: the clock, not the cap, is what stopped this sample"
+    monkeypatch.setattr(quick, "porcelain", lambda: [])
+    _quiet_stages(monkeypatch, affected=lost)
+    assert quick.main(["--base", "HEAD"]) == 2
+
+
+# ---------------------------------------- a killed child is NOT MEASURED, never a blank red (§59)
+
+
+def test_a_killed_static_run_is_not_measured_and_never_a_blank_red(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`proc.TIMEOUT` carries no output, so `static_cause("")` is `""` and the page said `RED: `.
+
+    `harness/core/proc.py:80-81` discards a killed child's every stream; `affected` was fixed for
+    exactly this and `static` (a 45 s timeout) was not.
+    """
+    monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (proc.TIMEOUT, ""))
+    stage = quick.stage_static(files=["scripts/quick.py"])
+    assert not stage.reds, stage.reds
+    assert "static" in stage.unmeasurable, stage.unmeasurable
+    assert "45 s" in stage.unmeasurable, stage.unmeasurable
+    row = next(
+        one
+        for one in quick.render([stage], base="b", seconds=1.0).splitlines()
+        if one.startswith("  static")
+    )
+    assert "NOT MEASURED" in row, row
+
+
+def test_a_killed_sizes_run_is_not_measured_and_never_a_blank_red(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`check_sizes` gets 24 s; a kill there printed `RED: sizes - ` with nothing after the dash."""
+    monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (proc.TIMEOUT, ""))
+    stage = quick.stage_sizes(base="HEAD")
+    assert not stage.reds, stage.reds
+    assert "sizes" in stage.unmeasurable, stage.unmeasurable
+    assert "24 s" in stage.unmeasurable, stage.unmeasurable
+
+
+def test_a_static_red_with_no_output_at_all_still_names_something(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A non-timeout exit with empty streams is still a red, and it may not be a blank one."""
+    monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (1, ""))
+    stage = quick.stage_static(files=["scripts/quick.py"])
+    assert stage.reds, "an exit 1 from the linters is a red"
+    assert stage.reds[0].strip() != "static —", stage.reds
+    assert "no line on either stream" in stage.reds[0], stage.reds
+
+
+# ------------------------------------- a stage that stopped measuring says so on its row (F2b)
+
+
+def test_a_red_row_still_says_the_stage_stopped_measuring() -> None:
+    """`stage_shape` sets `unmeasurable` and `continue`s, so a later red left both set and the row
+    printed RED with no NOT MEASURED while the process exited 2. The row shows both facts."""
+    stage = quick.Stage("shape", 20.0, 20.0)
+    stage.reds.append("raw-runner — AssertionError: a raw subprocess.run")
+    stage.unmeasurable = "shape: 20.0 s of 20 s spent before instrument-set"
+    row = next(
+        one
+        for one in quick.render([stage], base="b", seconds=1.0).splitlines()
+        if one.startswith("  shape")
+    )
+    assert "RED" in row, row
+    assert "NOT MEASURED" in row, row
+    assert "spent before instrument-set" in row, row
+
+
+def test_a_stage_that_measured_some_candidates_never_reads_skipped() -> None:
+    """A dirty tree appends a `dirty:` detail to `shape`, and `skipped and not detail` then read
+    green -- while a clean tree with one excluded candidate read `skipped`. The state is about the
+    work, not about the prose under it."""
+    stage = quick.Stage("shape", 20.0, 5.7)
+    stage.measured = True
+    stage.skipped.append("instrument-set: excluded (0.30 s at 1084f1eaa)")
+    stage.detail.append("dirty: 2 path(s) modified (a.py, b.py) — a green here is about the tree")
+    row = next(
+        one
+        for one in quick.render([stage], base="b", seconds=1.0).splitlines()
+        if one.startswith("  shape")
+    )
+    assert "green" in row, row
+
+
+def test_a_stage_that_ran_nothing_is_skipped_even_with_a_detail() -> None:
+    """The other direction of the same rule: no candidate ran, so no verdict was earned."""
+    stage = quick.Stage("shape", 20.0, 0.2)
+    stage.skipped.append("raw-runner: excluded (9.20 s at 1084f1eaa, over the 5 s budget)")
+    stage.detail.append("dirty: 2 path(s) modified (a.py, b.py)")
+    row = next(
+        one
+        for one in quick.render([stage], base="b", seconds=1.0).splitlines()
+        if one.startswith("  shape")
+    )
+    assert "skipped" in row, row
+    assert "green" not in row, row
+
+
+# ------------------------------------- the data page carries what the text page carries (F8)
+
+
+def test_the_json_page_carries_the_sample_and_the_rule(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`make quick ARGS=--json` had no `sample` and no `rule`, so `red: false` and "ran 0 of 346"
+    were unlearnable from the data page -- the text page carried both."""
+    stage = quick.Stage("affected", 15.0, 1.5)
+    stage.sample = "partial 0/346 (time)"
+    stage.rule = "recent-red"
+    stage.measured = True
+    monkeypatch.setattr(quick, "porcelain", lambda: [])
+    _quiet_stages(monkeypatch, affected=stage)
+    assert quick.main(["--base", "HEAD", "--json"]) == 0
+    out = capsys.readouterr().out
+    page = json.loads(out[: out.rindex("}") + 1])
+    affected = next(one for one in page["stages"] if one["stage"] == "affected")
+    assert affected["sample"] == "partial 0/346 (time)", affected
+    assert affected["rule"] == "recent-red", affected
+
+
+# ------------------------------- the docstring's exit codes enumerate both sources of 2 (§75)
+
+
+def test_the_docstring_enumerates_both_sources_of_exit_2() -> None:
+    """An enumerative list that stops enumerating is a lie: a kill is a second source of 2."""
+    paragraph = quick.__doc__.split("**Exit codes.**", 1)[1].split("**A dirty tree", 1)[0]
+    assert "shape budget" in paragraph, paragraph
+    assert "killed" in paragraph, "a timeout in static/sizes/affected is a source of 2"
+    assert "1 whenever any stage is red" in paragraph, paragraph
+
+
+# ------------------------------- the third facet format: named, tested, or deleted (§81) ----
+
+
+def test_a_killed_affected_run_says_the_count_it_could_not_measure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`partial NOT MEASURED/40 (time)`: a killed child proves nothing, so the numerator is a word.
+
+    The facet was printed but never tested and never named in the docstring. It stays because the
+    row would otherwise claim `partial 40/346` -- that it ran all forty it selected -- when the run
+    was killed with every stream discarded.
+    """
+    nodes = [f"backend/tests/test_n{index:02d}.py" for index in range(40)]
+    read = qa.Read(nodeids=nodes, total=346, rule="recent-red")
+    read.seconds = dict.fromkeys(nodes, 0.01)
+    monkeypatch.setattr(qa, "select", lambda *_a, **_kw: read)
+    monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (proc.TIMEOUT, ""))
+    stage = quick.stage_affected(base="x", files=["backend/app/x.py"], cap=15.0)
+    assert stage.sample == "partial NOT MEASURED/40 (time)", stage.sample
+    assert not stage.reds, stage.reds
+    assert stage.unmeasurable, stage.unmeasurable
+    row = next(
+        one
+        for one in quick.render([stage], base="x", seconds=1.0).splitlines()
+        if one.startswith("  affected")
+    )
+    assert "NOT MEASURED" in row and "partial NOT MEASURED/40 (time)" in row, row
+
+
+# ------------------------------------------ one legend, one meaning, in all three places (F7)
+
+
+def test_the_makefile_legend_does_not_call_exit_2_a_dirty_tree() -> None:
+    """`make quick`'s own banner said `2 = dirty tree`; a dirty tree is reported, never fatal.
+
+    One sentence for both legends: `2 = could not be measured (and no stage is red) — see the
+    named stage; 1 = red`.
+    """
+    text = (REPO / "Makefile").read_text()
+    recipe = next(
+        line for line in text.splitlines() if "scripts/quick.py" in line and "uv run" in line
+    )
+    assert "dirty tree" not in recipe, recipe
+    assert "could not be measured" in recipe, recipe
+    assert "1 = red" in recipe, recipe

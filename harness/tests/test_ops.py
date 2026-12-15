@@ -454,3 +454,32 @@ def test_a_stopped_run_never_claims_a_measured_queue(
     assert "landing queue was not measured" in text
     assert "0 landable of 0 ahead" not in text, "a zero nobody measured is a lie"
     assert "ruler is broken" in text, "the first owner row is the reason the loop stopped"
+
+
+def test_a_quick_run_that_holds_reds_is_never_not_measured() -> None:
+    """The same rule as `selftest`, one step over: `2` may not hide a verdict the run already has.
+
+    Measured on this tree: `make quick` → `3 red(s)`, `exit 2`, because a stage declined to measure
+    on the same run. `status_of` mapped the code to NOT MEASURED, so the nightly page lost three
+    real reds and `step.hard` could not fire. Owner ruling: 1 whenever any stage is red; 2 only
+    when nothing is red and a stage declined -- and the mapper may not undo it.
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    ran = ops.Ran(
+        code=2, seconds=7.9, out="quick: exit 2 — unmeasurable, 3 red(s), 7.9 s of 60 s\n"
+    )
+    status, detail = ops.status_of(step, ran)
+    assert status == ops.RED, detail
+    assert "3 red(s)" in detail, detail
+
+
+def test_the_quick_legend_names_two_for_unmeasurable_and_never_for_a_missing_target() -> None:
+    """`ops.py`'s legend said `2 = no quick target on this tree`, and the recipe said `dirty tree`.
+
+    One sentence for all three legends: `2 = could not be measured (and no stage is red) — see the
+    named stage; 1 = red`. A target proved absent is `target_absent`'s row, not an exit code.
+    """
+    step = next(one for one in ops.plan("2026-12-15", json_mode=False) if one.key == "quick")
+    assert "could not be measured" in step.legend, step.legend
+    assert "no `quick` target" not in step.legend, step.legend
+    assert step.unmeasured_codes == (2,), step.unmeasured_codes

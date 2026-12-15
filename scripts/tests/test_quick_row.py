@@ -226,3 +226,57 @@ def test_a_sample_the_clock_has_room_for_runs_whole_and_reports_the_cap(
             quick.render([stage], base="x", seconds=1.0), "affected"
         )
     assert len(ran) == 2, ran
+
+
+# ------------------------------------------------- never the stronger word for the weaker sort (F3)
+#
+# `order_by_likelihood` set the rule from *any* failure key being present, even one that ties across
+# the whole sample -- so the row could say `ordered: recent-red` over an order byte-identical to
+# `sorted()`. The rule names the sort that ran, so it may only say `recent-red` when a key moved a
+# pair.
+
+
+def test_a_shared_red_that_ties_across_the_sample_is_still_alphabetical() -> None:
+    """The reproducer: three nodes, one owning file with a red, no node-level red at all.
+
+    Every node inherits the same file stamp, so the key ties everywhere and the order is
+    `sorted()` -- yet the row claimed `recent-red`. Measured on the three-node sample, not argued.
+    """
+    nodes = [
+        "scripts/tests/test_quick.py::test_zzz",
+        "scripts/tests/test_quick.py::test_aaa",
+        "scripts/tests/test_quick.py::test_mmm",
+    ]
+    order, rule = qa.order_by_likelihood(
+        nodes,
+        node_red={},
+        file_red={"scripts/tests/test_quick.py": "2026-12-14 18:00:00"},
+        node_file=dict.fromkeys(nodes, "scripts/tests/test_quick.py"),
+    )
+    assert order == sorted(nodes), order
+    assert rule == "alphabetical", rule
+
+
+def test_a_node_red_that_only_ties_is_not_a_rule() -> None:
+    """Two nodes carrying the *same* stamp: the key applied and discriminated nothing."""
+    nodes = ["b.py::test_two", "a.py::test_one"]
+    stamp = "2026-12-14 18:00:00"
+    order, rule = qa.order_by_likelihood(
+        nodes, node_red=dict.fromkeys(nodes, stamp), file_red={}, node_file={}
+    )
+    assert order == sorted(nodes), order
+    assert rule == "alphabetical", rule
+
+
+def test_a_mixed_history_whose_key_discriminates_says_recent_red(
+    known_reds: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The case the repo's only rule test missed: history that is neither empty nor uniform.
+
+    One node failed most recently and four did not, so the key moved it to the head and the order
+    is no longer `sorted()`: `recent-red` is the true word. This is the direction the empty-lake
+    test (`test_a_lake_with_no_failure_history_says_alphabetical_and_not_recent_red`) cannot see.
+    """
+    read = ordered_read(monkeypatch)
+    assert read.nodeids != sorted(read.nodeids), read.nodeids
+    assert read.rule == "recent-red", read.rule
