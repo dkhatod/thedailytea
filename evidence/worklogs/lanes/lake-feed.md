@@ -120,7 +120,31 @@ TDT_COVERAGE_NIGHTLY=1 .venv/bin/python harness/bin/observe run lake-feed-probe 
 ```
 
 That one run is enough to answer the lane's question because `make quick` reads the lake, not the
-selection: **117 rows over 10 `harness/` source files, 0 rows for any test path, 0 for `scripts/`.**
+selection: **117 rows over 10 `harness/` source files, 0 rows for any test path, 0 for `scripts/`**
+(`48` (nodeid, file) pairs were skipped by the filter — the test files it exists to drop).
+
+Re-ingesting that run dir to price the guard: **117 rows in 33.6 ms**, 3 478 rows/s. The filter runs
+at *ingest*, after coverage.py has measured every file anyway, so the collection cost is unchanged
+by construction; the delta is rows. Even a night that wrote 100× these rows would spend ~3.4 s on
+them, well inside the brief's 60 s stop-line (extrapolated, not run).
+
+The row the brief asked for, same seeded change, before and after:
+
+```
+before  affected   0.2 s of 15 s  NOT MEASURED  partial 0/1 (time)  ordered: alphabetical
+        affected: from the manifest (1 of 734), not from the lake (0 covered)
+        quick: exit 2 — unmeasurable, 2 red(s), 8.3 s of 60 s
+
+after   affected   2.5 s of 15 s  green  full 19/19  ordered: alphabetical
+        coverage_collect.py — 19 node(s) from the lake, measured this content
+        source_roots.py   —  9 node(s) from the lake, measured this content
+        ran 19 selected test(s) — 19 passed in 2.04s
+        quick: exit 1 — red, 1 red(s), 9.9 s of 60 s      (raw-runner, pre-existing)
+```
+
+`covered 0/7` → `covered 2/7`. The five still `unknown` are the two `scripts/` modules, the
+`scripts/` test file, the new test file and `scripts/explain_gate_lane.py`: the probe's selection
+imports none of them, which is the horizon the filter cannot widen.
 
 The second cost: the first `make test-visible` attempt was 255 s to prove 18 collection errors — the
 price of *not* knowing that a nightly-only env var is refused by the product's own settings

@@ -32,7 +32,8 @@ package.
 TDT_COVERAGE_NIGHTLY`), so every xdist worker dies in collection and `-x` stops the run having
 executed nothing. CI never meets it (nightly selection is `backend/tests` only).
 
-**Next command:** `make quick ARGS="--base 21d9bc448"` on the committed tree — the final row.
+**Next command (successor):** `make quick ARGS="--base 21d9bc448"` reproduces the after-row in
+`evidence/worklogs/lanes/lake-feed.md` §9; this lane is done and `lane/lake-feed` is pushed.
 
 **Open question (owner):** two gaps the filter cannot close. (1) `scripts/tests` is not in
 `make test-visible`'s selection, so a `scripts/` module has an edge only when a fed test imports
