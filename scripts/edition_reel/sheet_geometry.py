@@ -2,9 +2,9 @@
 
 The sheet is one PNG the browser painted: a grid of page frames inside a padded viewport.
 Its geometry has ONE author — this module — because two readers crop it (the art director's
-loop and the morning review) and a wrong offset shows as a pale strip down a page's left
-edge (measured 1 December 2026: every planned x stood 25 px left of the page, because the
-viewport's CSS pad is 24 px and the shot's own margin adds 25 more).
+loop and `pages.py`, the door a person knocks on) and a wrong offset shows as a pale strip
+down a page's left edge (measured 1 December 2026: every planned x stood 25 px left of the
+page, because the viewport's CSS pad is 24 px and the shot's own margin adds 25 more).
 
 Nothing here knows a style, a day or a page: a manifest's `grid`, the sheet's pixel size,
 and how many pages it holds.

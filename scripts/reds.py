@@ -26,6 +26,17 @@ A row fixed with no `closed` date is dated by `opened`, which is the honest read
 does not say when it closed; the week series is therefore a floor on the floor's cleanliness, not
 a claim about it.
 
+**Open, and not decided here: must a review-sourced row name a test?** Seven rows (the
+`reds-raw-reasons-*` family) record a defect a blind review found; no suite reports any of them, so
+they carry no `suite`, no `test` and no `cause`, and the summary prints `-::-` for them.
+`scripts/tests/test_reds.py::test_the_committed_ledger_is_itself_well_formed` demands all three of
+every row and therefore reds on all seven. Either that is wrong for a defect whose reporting test
+does not exist yet, or the schema needs a `source: review|red` field and the assertion branches on
+it. The preference here is the second: a `source` field makes an empty `test` a stated kind ("a
+review found this; no suite reports it yet"), where absence today is indistinguishable from a field
+nobody filled in. What is worth neither answer is naming a test that does not exist -- the invented
+data this ledger exists to record.
+
 Usage:
 
     make reds                       # runs scripts/tests and harness/tests, then reads the ledger
@@ -78,6 +89,11 @@ class Red:
         return f"{self.suite}::{self.test}"
 
 
+#: The summary's id column, in characters: the widest id in the run wins, so no two columns
+#: run together, and one space always follows it.
+ID_WIDTH = 26
+
+
 @dataclass
 class Verdict:
     """What the ledger says today: the counts, the rows that need a reader, and the exit."""
@@ -100,18 +116,23 @@ class Verdict:
 
     def text(self) -> str:
         soon = len(self.expiring_this_week())
+        rows = (*self.open, *self.accepted)
+        # The id column is the widest id, never the header's guess: a 33-char id printed
+        # against `{'id':<26}` ran into its state (`…plain-check-trueaccepted`). A space follows
+        # every cell, so an owner longer than its column floods rather than gluing.
+        width = max([ID_WIDTH, *(len(str(row.get("id") or "-")) for row in rows)])
         lines = [
             f"Reds: {len(self.open)} open · {len(self.accepted)} accepted "
             f"({soon} expire{'s' if soon == 1 else ''} this week) · "
             f"{self.fixed_this_month} fixed this month"
         ]
         if self.accepted or self.open:
-            lines.append(f"  {'id':<26}{'state':<11}{'expires':<12}{'owner':<22}test")
+            lines.append(f"  {'id':<{width}} {'state':<11}{'expires':<12}{'owner':<22} test")
         for row in (*self.open, *self.accepted):
             lines.append(
-                f"  {row['id']!s:<26}{row['state']!s:<11}"
-                f"{_expiry_text(row):<12}{row.get('owner') or '-'!s:<22}"
-                f"{row['suite']!s}::{row['test']!s}"
+                f"  {row.get('id') or '-'!s:<{width}} {row.get('state') or '-'!s:<11}"
+                f"{_expiry_text(row):<12}{row.get('owner') or '-'!s:<22} "
+                f"{row.get('suite') or '-'}::{row.get('test') or '-'}"
             )
         for said in self.refused:
             lines.append(f"REFUSED  {said}")
@@ -122,7 +143,8 @@ class Verdict:
             )
         for row in self.regressed:
             lines.append(
-                f"STILL RED  {row['id']} — marked fixed, but {row['suite']}::{row['test']} is red "
+                f"STILL RED  {row.get('id') or '-'} — marked fixed, but "
+                f"{row.get('suite') or '-'}::{row.get('test') or '-'} is red "
                 "in this run: the row lied or the fix was reverted"
             )
         if self.untracked:

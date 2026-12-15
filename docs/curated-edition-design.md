@@ -872,7 +872,7 @@ list above after the first real mornings. Where they differ, they win.
   - *The bar.* A page is ready when a magazine art director would publish it unchanged: it reads
     as one curated piece, every picture earns its size, no space is wasted, and the reader wants to
     read it, or, for Watching, hang it on a wall. Every lane judges its pages against this sentence
-    before the owner sees them; the owner marks each page PRINT or NOT on the morning review page.
+    before the owner sees them; the owner marks each page PRINT or NOT.
   - *Length.* A standard edition reads in about 15 minutes as printed; More holds the rest. The
     reader may choose Short, Standard or Long (about 5, 15 or 30 minutes).
   - *Surfaces.* A4 and phone are equal: each composes natively and each must pass the bar.
@@ -994,10 +994,10 @@ list above after the first real mornings. Where they differ, they win.
     with a reason, unless another page printed them. The edition's length counts only the words printed
     to read (no video time, not More). A preset's name is a reader setting and never prints as the
     day's label. A page's number is drawn last, from its place. The nightly never withholds the paper:
-    a missing picture or a broken rule is named in the morning review, so no page is judged with an
-    unknown fault (ADR-0117). An opener that runs to the edge is a shot the picture offers (a wide band
-    that keeps its subject), never the whole picture forced to the page's width. A drop cap takes its
-    own lines and is sized from the face's capital height. A picture whose words are its subject
+    a missing picture or a broken rule is stated as a finding on the plan, so no page is judged with
+    an unknown fault (ADR-0117). An opener that runs to the edge is a shot the picture offers (a wide
+    band that keeps its subject), never the whole picture forced to the page's width. A drop cap takes
+    its own lines and is sized from the face's capital height. A picture whose words are its subject
     keeps its words: it prints whole, in its own rectangle, and the spare is stated as designed air.
   - *The owner's late answers (1 December).* A News article prints on at most two pages (the
     desk's `page_cap`). The editor cuts it at a paragraph or section boundary on its second page; it

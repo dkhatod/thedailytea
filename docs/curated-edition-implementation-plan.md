@@ -25,7 +25,7 @@ sections are plain. It is done when all of these hold:
 | Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
 | Cover | No hole at the foot. | ADR-0115 |
 | Tests | 0 failing tests, slow tests included. | `testing-and-deployment.md` |
-| Nightly | The 05:30 edition composes with the current engine; every printed picture is drawn or named, and every broken invariant is named in the morning review. | ADR-0117 |
+| Nightly | The 05:30 edition composes with the current engine; every printed picture is drawn or named, and every broken invariant is stated as a finding on the page plan. | ADR-0117 |
 | Finish line | Three real mornings that the owner marks PRINT with no hand-tuning. | — |
 
 Before the Edition 1 run: a model bake-off on the paper's own pictures (it improves what pictures offer, not layouts), the colophon's charts, and the edition's invariants in one place (ADR-0117). After Edition 1, in order: an anime art source keyed by the AniList id (logos, transparent character

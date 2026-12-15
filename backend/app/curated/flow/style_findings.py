@@ -8,7 +8,7 @@ this module decides what happens next, which is ADR-0117's one rule:
 - **under tests and dev** the style is refused, because a row that says the wrong thing is a bug
   to fix, and a composed page would hide it;
 - **in the 05:30 nightly** the paper still prints, and the plan carries the block and the value
-  as a finding the morning report shows — a bad style row never costs the reader his paper.
+  as a finding the review page shows — a bad style row never costs the reader his paper.
 
 `flow/book.py::compose` calls this once, last, beside the folio pass, so a page never leaves the
 press with a part whose words nobody can find.

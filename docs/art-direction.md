@@ -309,8 +309,8 @@ A page that passes every check and does not stop the reader is NOT PRINT.
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
 earns its size, no space wasted, the reader wants to read it, and the page surprises. A Watching
-page can hang on a wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
-NOT, and the owner's mark wins.
+page can hang on a wall. The checks above are necessary, not enough: the owner marks each page
+PRINT or NOT, and that mark wins.
 
 ## 12. How this becomes the engine
 

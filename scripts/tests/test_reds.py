@@ -354,6 +354,31 @@ def test_the_summary_says_what_it_counted(
     assert "Reds: 2 open · 2 accepted (2 expire this week) · 1 fixed this month" in printed, printed
 
 
+def test_a_row_that_names_no_test_prints_a_dash_instead_of_crashing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A review-sourced row has no `suite` and no `test` (7 in the ledger), so it prints `-::-`."""
+    row = a_row(
+        id="reds-raw-reasons-plain-check-true",
+        state="accepted",
+        owner="scripts/edition_reel owner",  # wider than the 22-char owner column
+        fix_commit=None,
+        accepted={"reason": "r", "expiry": "2026-12-21"},
+    )
+    del row["suite"], row["test"]
+    ledger = a_ledger(tmp_path, row)
+
+    reds.main([], a_job(tmp_path, ledger))
+
+    printed = capsys.readouterr().out
+    line = next(one for one in printed.splitlines() if "plain-check-true" in one)
+    header = next(one for one in printed.splitlines() if one.lstrip().startswith("id"))
+    assert line.split()[0] == "reds-raw-reasons-plain-check-true", printed
+    assert line.split()[1] == "accepted", printed
+    assert line.rstrip().endswith(" -::-"), printed
+    assert header.index("state") == line.index("accepted"), printed
+
+
 def test_json_carries_the_counts_per_week_so_the_floor_is_a_series(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
