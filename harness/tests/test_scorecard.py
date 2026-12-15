@@ -285,7 +285,7 @@ def test_a_forged_kit_label_is_printed_as_a_label_and_never_counted() -> None:
     ]
     cell = facts.adoption(rows)
     assert "NOT MEASURABLE" in cell.text, cell.text
-    label = "2 row(s) name a verb no command in the row names — label only, not adoption"
+    label = "2 row(s) name a verb no command in the row invokes — label only, not adoption"
     assert label in cell.text, cell.text
 
 

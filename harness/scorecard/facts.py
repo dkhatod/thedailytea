@@ -413,7 +413,7 @@ def kit_adoption(rows: list[dict[str, Any]]) -> str:
     verbs = Counter(str(row["kit"]) for row in counted)
     unguarded = "find · explain · cost · verdict have no guard: the trial's four are unwitnessable"
     label = (
-        f" · {forged} row(s) name a verb no command in the row names — label only, not adoption"
+        f" · {forged} row(s) name a verb no command in the row invokes — label only, not adoption"
         if forged
         else ""
     )

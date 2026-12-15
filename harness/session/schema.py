@@ -107,7 +107,7 @@ def _label(row: dict[str, Any]) -> list[str]:
     """
     if row.get("kit") is None or row.get("kit_corroborated") is not False:
         return []
-    return [f"kit {row.get('kit')!r} is a label: no command in the row names that verb"]
+    return [f"kit {row.get('kit')!r} is a label: no command in the row invokes that verb"]
 
 
 def fake_zeroes(row: dict[str, Any]) -> list[str]:

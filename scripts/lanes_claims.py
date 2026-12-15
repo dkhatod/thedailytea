@@ -453,6 +453,11 @@ def guarded_verbs() -> frozenset[str]:
     the scoreboard goes on saying it cannot be corroborated, or loses one and the scoreboard waits
     for a receipt that can never arrive. The Makefile is the one owner of "which verbs are
     recorded", so it is parsed here at the moment of reading.
+
+    A recipe line is a tab, so a **column-zero comment** between two recipe lines is a comment, not
+    the end of the recipe, and it is kept as one here: resetting on it made a genuinely guarded verb
+    read as unguarded -- the silent failure this parser exists to stop. A variable line or another
+    target still ends the recipe. (Latent at the subject: no recipe in today's Makefile has one.)
     """
     try:
         text = (ledger.ROOT / "Makefile").read_text(encoding="utf-8")
@@ -468,7 +473,7 @@ def guarded_verbs() -> frozenset[str]:
         target = _TARGET.match(line)
         if target:
             current = target.group(1)
-        elif line.strip():
+        elif line.strip() and not line.lstrip().startswith("#"):
             current = None
     return frozenset(found)
 
@@ -508,13 +513,15 @@ def _receipts() -> list[dict]:
 
 
 def witnessed(claim_: ledger.Claim, verb: str) -> bool:
-    """Whether a receipt proves `verb` ran after this claim started, in this claim's tree.
+    """Whether a receipt corroborates `verb` after this claim started, in this claim's tree.
 
     The lane's `## LOG` is its own prose, and one inserted `"stamp": "derived"` row with a later
     clock flips `no` to `yes` -- measured on this branch's own log. The guard's row is the second
-    witness: written by the recorder, naming the verb it was handed, stamped by the clock, and
-    carrying the sha and branch the run happened on. The earliest such row at or after
-    `claim["started"]` that belongs to this claim is the one this asks for.
+    row: stamped by the clock, carrying the sha and branch the run happened on, and **asked**, not
+    believed. `kit` is an environment variable the lane sets, so this calls
+    `harness.session.receipts_rows.kit_corroborated` -- the one module that owns the boolean -- and
+    a label-only row (`TDT_KIT=quick ... true`) is refused here exactly as it is by the adoption
+    cell. The earliest such row at or after `claim["started"]` that belongs to this claim answers.
     """
     started = _moment(claim_.get("started"))
     if started is None:
@@ -522,7 +529,7 @@ def witnessed(claim_: ledger.Claim, verb: str) -> bool:
     sha = str(claim_.get("sha") or "")
     branch = str(claim_.get("branch") or "")
     for row in _receipts():
-        if row.get("kit") != verb:
+        if not _corroborates(row, verb):
             continue
         when = _moment(row.get("ts"))
         if when is None or when < started:
@@ -530,6 +537,22 @@ def witnessed(claim_: ledger.Claim, verb: str) -> bool:
         if (branch and row.get("branch") == branch) or (sha and row.get("sha") == sha):
             return True
     return False
+
+
+def _corroborates(row: dict, verb: str) -> bool:
+    """Whether this row's command invokes `verb`, by the module that owns the boolean.
+
+    An adapter that cannot be imported is not evidence: the row is refused rather than counted,
+    because "nothing else is allowed to be called adoption" and a missing rule must not become a
+    quiet yes.
+    """
+    try:
+        from harness.session.receipts_rows import (  # pyrefly: ignore[missing-import]
+            kit_corroborated,
+        )
+    except Exception:  # the adapter moved: the second witness is unavailable, not granted
+        return False
+    return kit_corroborated(row, verb) is True
 
 
 
@@ -540,11 +563,13 @@ def scoreboard(claim_: ledger.Claim) -> str:
     makes it measurable: what the claim offered, what the lane's own log says it ran first, and
     whether the two are the same verb.
 
-    **Two witnesses, and the row says which spoke.** `log+receipt` is the lane's `## LOG` **and**
-    the guard's row for the same verb; `log only` means the log claims it and no receipt arrived
-    (the flip the review demonstrated); `log only — not corroborated` means the verb has no guard
-    at all, so this instrument can never promote it. A forged log row buys `log only`, never
-    `log+receipt`: the receipt is written by the recorder, not by the lane.
+    **Two rows, and the row says which spoke.** `log+receipt` is the lane's `## LOG` **and** the
+    guard's row whose `cmd` invokes the same verb; `log only` means the log claims it and no
+    corroborated receipt arrived (the flip the review demonstrated); `log only — not corroborated`
+    means the verb has no guard at all, so this instrument can never promote it. A forged log row
+    buys `log only`, never `log+receipt`, and a **label-only** receipt (`TDT_KIT=quick … true`)
+    buys the same: the receipt is asked through `kit_corroborated`, not taken on `kit`. Both rows
+    were typed by the same lane, so `log+receipt` is agreement, not independence.
 
     **`unknown` is a value, not a zero.** A claim written before the record carried `routed`, a
     lane that recorded no command in its `## LOG`, and a routing that fits no class all print

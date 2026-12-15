@@ -40,6 +40,10 @@ WORKLOGS = Path("harness-local") / "agent-workflow" / "evidence" / "worklogs" / 
 #: A page that grew past this needs splitting, not scrolling (HEAD.md's read cut).
 LIMIT = 8192
 
+#: How many dropped-row reasons the page prints before it counts the rest. The diagnosis is the
+#: point (`torn 1` alone reads as a parsing accident), the bound is `LIMIT`'s.
+TORN_SHOWN = 5
+
 #: Exit 124/137 is a kill; so is a run that ended within two seconds of its own cap.
 KILL_EXITS = (124, 137)
 
@@ -116,6 +120,9 @@ def telemetry_summary(source: telemetry.Telemetry | None, scope: str) -> dict[st
         "rows": len(rows),
         "sessions": len({(r.get("source") or {}).get("session") for r in rows}),
         "torn_lines": len(source.bad),
+        # The count is not the diagnosis: a row refused for `lane` contradicting `branch` reads as
+        # "one unreadable line" until the row and the reason are printed beside the number.
+        "torn_why": list(source.bad[:TORN_SHOWN]),
         "pin": source.pin,
         "scope_rows_dropped": len(source.rows) - len(rows),
         "metrics": "not_derived (no plugin shipped; see the plugin checklist)",
@@ -176,6 +183,20 @@ def _known_lanes_note(study_data: dict[str, Any]) -> str:
     return f" · {known} of {known + study_data['worklogs']} known lane branches left no work log"
 
 
+def _torn(tele: dict[str, Any]) -> list[str]:
+    """Each dropped row's own reason, because `torn 1` is a count, not something a reader can act on.
+
+    The page is built under `LIMIT`, so the list is bounded: five reasons and the remainder as a
+    number, never a scroll.
+    """
+    why = [str(one) for one in (tele.get("torn_why") or ())]
+    lines = [f"  torn  {one}" for one in why]
+    rest = (tele.get("torn_lines") or 0) - len(why)
+    if rest > 0:
+        lines.append(f"  torn  … {rest} more line(s) not shown")
+    return lines
+
+
 def render(
     *,
     telemetry: dict[str, Any] | None = None,
@@ -220,6 +241,7 @@ def render(
             f"  rows {tele['rows']} · sessions {tele['sessions']} · torn {tele['torn_lines']}"
             f" · pin {tele['pin']['bytes']} B sha256 {tele['pin']['sha256']}",
             f"  metrics {tele['metrics']}",
+            *_torn(tele),
         ]
     lines += ["", f"receipts  {rec['status']}"]
     if rec["status"] != "measured":

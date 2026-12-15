@@ -23,13 +23,16 @@ are all **unlanded or hours old**, so a lane starting from a base does not have 
 seven verbs: `law-check · quick · selftest · lanes · lane-start · log-lint · harness-docs`. The table
 above is a different set — `find · explain · cost · verdict · lanes` — so the overlap is **one verb**.
 The four this page argues about most answer in milliseconds and run under no guard, which means **no
-receipt can ever name them**: `TDT_KIT=find … sh scripts/memguard.sh … true` writes a row whose
-`cmd` is `true`, and the counter reads only a row whose `cmd` names the verb it claims.
+receipt can ever witness them**: `TDT_KIT=find … sh scripts/memguard.sh … true` writes a row whose
+`kit` says `find` and whose `cmd` is `true` — a label over nothing — and the counter reads only a row
+whose `cmd` **invokes** the verb it claims, as a word an interpreter would run rather than text an
+`echo` mentions. A receipt ranges over one thing only: the command the guard started.
 
 **The trial's measure is therefore not yet instrumented.** `make lanes` prints `match: log+receipt`
-(two witnesses: the lane's `## LOG` and the guard's row for the same verb), `match: log only` (the log
-claims it, no receipt arrived — one inserted `derived` row used to buy a `yes` here) and
-`match: log only — not corroborated` (no guard, so the second witness cannot exist). A lane routed to
+(the lane's `## LOG` names it **and** the guard's row carries a `cmd` that invokes it — the same lane
+typed both, so this is agreement, not independence), `match: log only` (the log claims it, no
+corroborated receipt arrived — one inserted `derived` row used to buy a `yes` here) and
+`match: log only — not corroborated` (no guard, so the second row cannot exist). A lane routed to
 `find` or `verdict` — most of them — can only ever score the last.
 
 **The denominator is the point.** On 15 Dec, `git show cdeefdeb0:Makefile | grep -c KIT_GUARD` → **0**:

@@ -27,8 +27,10 @@ adoption counts `kit_corroborated is True`. Nothing else is allowed to be called
 from __future__ import annotations
 
 import json
+import re
+import shlex
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
@@ -71,20 +73,71 @@ class Receipts:
     bad: int = 0
 
 
-def kit_corroborated(receipt: dict[str, Any]) -> bool | None:
-    """Whether the command the guard ran is the verb the row claims; None if it claims none.
+def kit_corroborated(receipt: dict[str, Any], expect: str | None = None) -> bool | None:
+    """Whether the receipt's command *invokes* the verb; None if the row claims no verb.
 
     The recipe passes the verb to the guard and the *payload* to the command, so the payload is the
-    witness: `kit:"quick"` beside `cmd:"true"` is a label with nothing behind it. A lane that
-    typed `make quick` through the guard corroborates itself, which is why that spelling counts.
+    witness: `kit:"quick"` beside `cmd:"true"` is a label with nothing behind it. The witness is a
+    word the command would execute, never text that merely contains the path -- `sh -c 'echo
+    scripts/quick.py'` and `true scripts/quick.py` both name quick.py and run nothing, so both are
+    labels.
+
+    `expect` is the verb the reader is asking about. `kit` is an environment variable the lane sets,
+    so `make quick` under a `lanes` label is two claims about one command and may not borrow the
+    other's corroboration.
+
+    What this still cannot prove, said plainly: that the payload *did anything*. `make lanes --help`
+    runs the real `scripts/lanes.py`, so it is an invocation and it counts -- a receipt proves the
+    verb's script was started under the guard, never that it read a lake, answered, or was needed.
     """
     kit = receipt.get("kit")
     if not isinstance(kit, str) or not kit:
         return None
+    if expect is not None and kit != expect:
+        return False
     cmd = receipt.get("cmd")
     if not isinstance(cmd, str):
         return False
-    return f"make {kit}" in cmd or any(one in cmd for one in KIT_WITNESS.get(kit, ()))
+    return _invokes(cmd, kit)
+
+
+#: A leading `NAME=value`, which a shell strips before it runs the command.
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _invokes(cmd: str, kit: str) -> bool:
+    """`cmd` as words: the recipe's payload is run, not mentioned somewhere in the line.
+
+    Three spellings count, and each is a command a shell would really start:
+
+    - `make <kit>` at the head -- the recipe's own guard is what a nested `make` re-enters;
+    - a `python`/`python3` head with the payload as its own word (`-m module` included);
+    - the payload executed directly. `uv run` is stripped first because it is a launcher.
+
+    Anything else is refused, including a `sh -c` string (the payload is text inside one word) and
+    a nested `sh scripts/memguard.sh` (this adapter cannot see through two guards). The price is a
+    false negative on a spelling no recipe uses; the alternative was a false positive on `echo`.
+    """
+    try:
+        words = shlex.split(cmd)
+    except ValueError:  # an unbalanced quote: not a command line this adapter can read
+        return False
+    while words and _ASSIGNMENT.match(words[0]):
+        words = words[1:]
+    if words and PurePosixPath(words[0]).name == "make":
+        return words[1:2] == [kit]
+    while words[:2] == ["uv", "run"]:
+        words = words[2:]
+    if not words:
+        return False
+    payloads = KIT_WITNESS.get(kit, ())
+    head = PurePosixPath(words[0]).name
+    if head.startswith("python") or head == "pypy3":
+        args = words[1:]
+        if "-c" in args:  # a code string: a payload word after it is argv, not a script
+            return False
+        return any(one in args for one in payloads)
+    return any(words[0] == one or words[0].endswith("/" + one) for one in payloads)
 
 
 def _lane_from_branch(branch: object) -> str | None:
