@@ -26,14 +26,19 @@ The rule that draws that line, and every row that keeps a recipe out of `GATES`,
 
 from __future__ import annotations
 
-import re
-import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import makefile_census  # pyrefly: ignore[missing-import]
 from explain_non_gates import NON_GATES  # pyrefly: ignore[missing-import]
+from explain_queue import (  # pyrefly: ignore[missing-import]  # re-exported: the queue's owner
+    deletion_queue,
+    deletion_queue_lines,
+    derived_invokers,
+    kept_by_tree,
+    kept_by_tree_lines,
+)
 from makefile_census import (  # pyrefly: ignore[missing-import]
     ALIAS,
     NON_GATE,
@@ -158,8 +163,9 @@ PROVENANCE: tuple[Provenance, ...] = (
         "claims.jsonl",
         2,
         "gate:selftest",
-        declared="`harness/selftest.toml:126` runs `make claims ARGS=--score` for its valid probe and "
-        "reads a row back, so the row is invoker and reader. The second reader is code, not prose: "
+        declared="`harness/selftest.toml:126` runs `make claims ARGS=--score` for its valid "
+        "probe and reads a row back, so the row is invoker and reader. The second reader is code, "
+        "not prose: "
         "`scripts/ops_page.py:60` (`claims_facts`) takes the Brier number and the open-claim count "
         "off the page into the night's rows. A second invoker, `make ops` (`scripts/ops.py:282`), "
         "is named `gate:selftest`'s shadow - `selftest` is what nightly.yml:713 runs, `ops` is "
@@ -547,82 +553,9 @@ PROVENANCE: tuple[Provenance, ...] = (
 )
 
 
-def derived_invokers(root: Path | None = None) -> frozenset[str]:
-    """The make targets the tree itself runs, read from the two files that say so.
-
-    `harness/selftest.toml`'s `[[instrument]]` rows (`make selftest` executes every one of them,
-    `harness/core/selftest.py:540`) and a non-comment `run:` line in `.github/workflows/`. This is
-    the mechanical half of `Provenance`'s convention, and it is what keeps the deletion queue
-    honest: a declaration can be stale, the tree cannot.
-    """
-    base = root if root is not None else MAKEFILE.parent
-    targets: set[str] = set()
-    registry = base / "harness/selftest.toml"
-    if registry.is_file():
-        for row in tomllib.loads(registry.read_text()).get("instrument", []):
-            targets |= _make_target(str(row.get("command", "")))
-    workflows = base / ".github/workflows"
-    for path in sorted(workflows.glob("*.y*ml")) if workflows.is_dir() else ():
-        for line in path.read_text().splitlines():
-            # A comment is prose about a command, never a command: nightly.yml says "`make
-            # verify-full` is the proof" five lines above the step that runs something else.
-            if not line.lstrip().startswith("#"):
-                targets |= _make_target(line)
-    return frozenset(targets)
-
-
-def _make_target(text: str) -> set[str]:
-    """The target of a `make <target>` in one line or command string; links and paths dropped."""
-    found: set[str] = set()
-    for match in re.finditer(r"(?i)\bmake\s+([a-z][a-z0-9-]*)", text):
-        word = match.group(1)
-        if word.isascii() and word.replace("-", "").isalnum():
-            found.add(word)
-    return found
-
-
-def deletion_queue(
-    rows: Sequence[Provenance] = PROVENANCE, derived: frozenset[str] | None = None
-) -> tuple[Provenance, ...]:
-    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec).
-
-    Membership is **derived, not declared**. A row declares `manual`/0 and the tree may still run
-    the target - through an `[[instrument]]` row or a workflow - and a queue that offers to retire
-    what a gate executes is worse than no queue. So the two mechanical facts are re-read here and
-    any target they name is kept out; `kept_by_tree` reports the disagreement instead of burying
-    it.
-    """
-    tree = derived_invokers() if derived is None else derived
-    return tuple(
-        row for row in rows if row.invoker == "manual" and row.readers == 0 and row.target not in tree
-    )
-
-
-def kept_by_tree(
-    rows: Sequence[Provenance] = PROVENANCE, derived: frozenset[str] | None = None
-) -> tuple[Provenance, ...]:
-    """Rows whose declaration queues them while the tree runs them: a stale cell, printed."""
-    tree = derived_invokers() if derived is None else derived
-    return tuple(
-        row for row in rows if row.invoker == "manual" and row.readers == 0 and row.target in tree
-    )
-
-
 def census_tail_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
     """What the census prints after its counts: the queue, the stale cells, the unaudited rows."""
     return deletion_queue_lines(rows) + kept_by_tree_lines(rows) + unaudited_lines(rows)
-
-
-def kept_by_tree_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
-    """The rows a declaration queues and the tree runs: 0 is the only quiet value."""
-    kept = kept_by_tree(rows)
-    if not kept:
-        return []
-    return [
-        f"# KEPT BY THE TREE ({len(kept)}): declared manual + readers 0, and the tree runs it - "
-        "correct the row, never the derivation:",
-        "#   " + ", ".join(row.target for row in kept),
-    ]
 
 
 def unaudited_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
@@ -632,16 +565,6 @@ def unaudited_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
         f"# NOT YET AUDITED ({len(pending)}): a row exists and its audit does not - not a red, "
         "not a silence:",
         "#   " + (", ".join(row.target for row in pending) or "none"),
-    ]
-
-
-def deletion_queue_lines(rows: Sequence[Provenance] = PROVENANCE) -> list[str]:
-    """The queue as census lines: a list nobody prints is a list nobody retires."""
-    queue = deletion_queue(rows)
-    return [
-        f"# DELETION QUEUE ({len(queue)}): manual + readers 0 — retire with a one-line "
-        "replacement, or name the reader and the invoker that keep it:",
-        "#   " + ", ".join(row.target for row in queue),
     ]
 
 

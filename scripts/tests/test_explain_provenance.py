@@ -127,7 +127,7 @@ def test_a_named_workflow_exists() -> None:
 
 
 def test_the_queue_is_exactly_manual_with_no_reader() -> None:
-    queue = {row.target for row in et.deletion_queue()}
+    queue = {row.target for row in et.deletion_queue(et.PROVENANCE)}
     assert queue == {
         row.target
         for row in et.PROVENANCE
@@ -173,7 +173,7 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
     assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (
         ".github/workflows/nightly.yml's `run:` lines are the second half"
     )
-    assert not {row.target for row in et.deletion_queue()} & derived, (
+    assert not {row.target for row in et.deletion_queue(et.PROVENANCE)} & derived, (
         "today's tree: nothing the tree runs is in the queue, so the guards above bite only on a "
         "future declaration"
     )
@@ -193,13 +193,13 @@ def test_a_target_the_night_loop_runs_is_never_in_the_queue() -> None:
     assert {"quick", "reds", "scorecard", "life", "claims", "reap"} <= chained, (
         "the steps `make ops` runs, read off its own argv lists rather than trusted from a row"
     )
-    queued = {row.target for row in et.deletion_queue()} & chained
+    queued = {row.target for row in et.deletion_queue(et.PROVENANCE)} & chained
     assert not queued, f"the night loop runs these; the queue may not retire them: {sorted(queued)}"
 
 
 def test_no_row_declares_a_queue_membership_the_tree_contradicts() -> None:
-    """`KEPT BY THE TREE` is printed and it must print nothing: a stale cell is a red, not a note."""
-    assert et.kept_by_tree() == (), (
+    """`KEPT BY THE TREE` is printed and must print nothing: a stale cell is a red, not a note."""
+    assert et.kept_by_tree(et.PROVENANCE) == (), (
         "a row that declares manual/0 for a target with an `[[instrument]]` row or a workflow "
         "caller is the defect this lane corrected six of; correct the row, never the derivation"
     )
@@ -210,7 +210,7 @@ def test_the_queue_is_printed_by_the_census() -> None:
     import explain  # pyrefly: ignore[missing-import]
 
     code, text = explain.render_census()
-    queue = et.deletion_queue()
+    queue = et.deletion_queue(et.PROVENANCE)
     assert f"DELETION QUEUE ({len(queue)})" in text
     assert all(row.target in text for row in queue)
     assert code == 0
@@ -219,4 +219,4 @@ def test_the_queue_is_printed_by_the_census() -> None:
 def test_a_gate_is_never_in_the_queue() -> None:
     """A gate is invoked by definition; one that leaked into the queue would be a false deletion."""
     gates = {row.target for row in et.PROVENANCE if row.invoker.startswith(("ci:", "gate:"))}
-    assert not gates & {row.target for row in et.deletion_queue()}
+    assert not gates & {row.target for row in et.deletion_queue(et.PROVENANCE)}
