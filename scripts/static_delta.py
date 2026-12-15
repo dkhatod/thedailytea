@@ -47,6 +47,17 @@ if str(_TOOL_DIR) not in sys.path:
     # anything importing `harness.core` in this process (13 Dec).
     sys.path.append(str(_TOOL_DIR))
 
+# The page lives in its own module: this file sat exactly on its size budget, and *measuring* (which
+# tool said what, in which tree) and *saying* (which of it is yours) are two jobs. `static_delta`'s
+# four parsers stay here; the rows, the notes and the whole-tree summary moved out.
+from static_delta_page import (  # noqa: E402  # pyrefly: ignore[missing-import]  # scripts/ is a path import
+    MAX_LISTED,
+    ONE_SIDED,
+    exit_note,
+    note_for,
+    render,
+    summary,
+)
 from tdt_test_visibility.text import ANSI  # noqa: E402 - after the path line above
 
 PYREFLY_EXCLUDES = (
@@ -73,12 +84,6 @@ PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]")
 #: The `$` here once made every signature of a delta run vanish: the row read 0 introduced with
 #: the tool exiting 1, which is the silent pass this whole file exists to prevent.
 SIZE_LINE = re.compile(r"^size: (?P<path>\S+): \d+ lines, budget \d+")
-#: Checks whose base-side answer is computed *inside* the probe against the base ref. A base
-#: checkout asked `--changed <its own ref>` answers `vacuous: nothing changed` and exits 0, and
-#: printing that beside the working tree's read as "the base is clean" — the exact confusion
-#: `check_sizes --changed HEAD` is famous for. So they are not run there, and the note says so.
-ONE_SIDED = frozenset({"sizes"})
-MAX_LISTED = 25
 
 
 def run(args: Iterable[str], cwd: Path) -> tuple[int, str]:
@@ -254,42 +259,6 @@ CHECKS: dict[str, tuple[str, Callable[[Path, str | None], tuple[set[str], int | 
 }
 
 
-def exit_note(tool: str, code: int | None, *, base: bool = False) -> str:
-    """The tool's own verdict beside the count: a bare `0` can hide a silent parser."""
-    return f"{'base ' if base else ''}{tool} " + ("not run" if code is None else f"exit {code}")
-
-
-def note_for(
-    name: str, tool: str, code: int | None, base_side: tuple[set[str], int | None] | None, ref: str
-) -> str:
-    """The parentheses after a check's counts: what ran, where, and how its base was measured.
-
-    A one-sided check never says `base <tool> exit 0`, because at the base nothing has changed
-    against itself: that `0` is the vacuous green, not a clean tree.
-    """
-    if name in ONE_SIDED:
-        return f"{exit_note(tool, code)}, delta vs {ref} measured in the probe"
-    base_code = None if base_side is None else base_side[1]
-    return f"{exit_note(tool, code)}, {exit_note(tool, base_code, base=True)}"
-
-
-def render(
-    name: str, introduced: set[str], preexisting: set[str], fixed: set[str], note: str
-) -> list[str]:
-    lines = [
-        f"{name}: {len(introduced)} introduced, {len(preexisting)} pre-existing,"
-        f" {len(fixed)} fixed ({note})"
-    ]
-    for label, items in (("INTRODUCED", introduced), ("fixed", fixed)):
-        if not items:
-            continue
-        lines.append(f"  {label}:")
-        lines.extend(f"    {item}" for item in sorted(items)[:MAX_LISTED])
-        if len(items) > MAX_LISTED:
-            lines.append(f"    … {len(items) - MAX_LISTED} more")
-    return lines
-
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", help="git ref to attribute failures against")
@@ -307,7 +276,8 @@ def main(argv: list[str]) -> int:
             for item in sorted(items)[:MAX_LISTED]:
                 print(f"    {item}")
         print(
-            f"\nstatic_delta: {total} failure(s) in the working tree (no --base, so no attribution)"
+            f"\nstatic_delta: {total} failure(s) in the working tree — no --base, so `new` and"
+            " `pre-existing` are both unmeasured"
         )
         return 0
 
@@ -341,6 +311,7 @@ def main(argv: list[str]) -> int:
         shutil.rmtree(worktree, ignore_errors=True)
 
     introduced_total = 0
+    preexisting_total = 0
     print(f"static_delta vs {args.base}\n")
     for name, (tool, _check) in checks.items():
         cur_items, cur_code = current[name]
@@ -349,12 +320,14 @@ def main(argv: list[str]) -> int:
         fixed = base_items - cur_items
         preexisting = cur_items & base_items
         introduced_total += len(introduced)
+        preexisting_total += len(preexisting)
         note = note_for(name, tool, cur_code, base.get(name), args.base)
         print("\n".join(render(name, introduced, preexisting, fixed, note)))
+    print("\n" + "\n".join(summary(introduced_total, preexisting_total)))
     if introduced_total:
         print(f"\nstatic_delta: FAIL — this tree introduces {introduced_total} static failure(s)")
         return 1
-    print("\nstatic_delta: PASS — every remaining failure predates this base")
+    print(f"\nstatic_delta: PASS — every remaining failure predates {args.base}")
     return 0
 
 

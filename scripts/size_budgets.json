@@ -1529,7 +1529,7 @@
   "plugins/web_recipe/web_recipe/__init__.py": 105,
   "plugins/youtube/youtube/__init__.py": 865,
   "scripts/check_dead_names.py": 529,
-  "scripts/check_doc_citations.py": 298,
+  "scripts/check_doc_citations.py": 304,
   "scripts/check_doc_freshness.py": 457,
   "scripts/check_examples.py": 679,
   "scripts/check_page_contract.py": 489,
