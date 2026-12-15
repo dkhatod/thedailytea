@@ -231,9 +231,9 @@ def a_result_type_is_not_a_spawn() -> str:
             f"{pins['harness']}: the pin is red before the knob, so this proof cannot attribute it"
         )
     honest = module.raw_spawns
-    module.raw_spawns = _pre_fix_counter(module)
+    module.raw_spawns = _pre_fix_counter(module)  # pyrefly: ignore[missing-attribute]
     try:
-        bugged = int(module.outside_counts().get("harness", 0))
+        bugged = int(module.outside_counts().get("harness", 0))  # pyrefly: ignore[missing-attribute]
         if bugged <= pins["harness"]:
             raise ProofFailed("the pre-fix counter agreed with the pin: nothing to prove")
         try:
@@ -243,7 +243,7 @@ def a_result_type_is_not_a_spawn() -> str:
         else:
             raise ProofFailed("the pin stayed green with the defect restored: it guards nothing")
     finally:
-        module.raw_spawns = honest
+        module.raw_spawns = honest  # pyrefly: ignore[missing-attribute]
     if "2 more spawn(s) under harness/" not in over:
         raise ProofFailed(f"the pin did not name the 2 extra sites: {over}")
     module.test_no_directory_outside_scripts_gained_a_raw_runner()

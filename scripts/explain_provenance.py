@@ -464,6 +464,17 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("test-env-stripped", "none", 1, "ci:verify.yml"),
     Provenance("test-health", "none", 0, "manual"),
+    Provenance(
+        "tip-audit",
+        "none",
+        1,
+        "gate:selftest",
+        question="are the four walls still describing this tree?",
+        declared="its `[[instrument]]` row in harness/selftest.toml is the invoker, the same "
+        "`gate:selftest` shape as `tier-census`: no workflow runs it yet, and the receipt it folds "
+        "is the catalogue's, not its own. `make sabotage` and `make knob-proofs` are the walls it "
+        "watches; it reads their registries and runs none of their proofs",
+    ),
     Provenance("test-value", "evidence/test-value", 1, "manual"),
     Provenance("test-visible", "none", 1, "manual"),
     Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),

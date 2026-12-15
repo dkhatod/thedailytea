@@ -69,6 +69,15 @@ valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "tip-audit"
+entry = "scripts/tip_audit.py"
+command = "make tip-audit"
+timeout = 60
+invoker = "manual, and after any lane that touches `sabotage*`, `knob_proofs*`, `harness/scenarios/` or `harness/selftest.toml`: the four walls each certify a tree, and a wall's green is only current while the files it reads are the files it read. This is the comparison that costs 0.2 s instead of a 44 s mutation run"
+valid = { args = [], expect = "text" }
+invalid = { args = ["--nonsense"], expect = "refuses" }
+
+[[instrument]]
 name = "vocabulary"
 entry = "scripts/vocab.py"
 command = "make vocabulary"
@@ -571,3 +580,10 @@ and composes a real day (76.8 s at the review, before the shot), and `reel.py` s
 here rather than twice, and printed by name on every page, so a third file in the family is visible
 without being a red. Declared at 2026-12-15 because the flat scan never saw them: the review's note
 that `loop.py` "already had a row" is why the lane believed three rows were four."""
+
+[[excluded]]
+glob = "scripts/static_changed.py"
+why = """the scoper `verify-static-changed` runs first: it answers "which files did this lane change,
+and against what base", and its answer is a *list*, not a verdict -- `scripts/check_sizes.py
+--changed` and the three linters are the gates that read it, and each has its own row. A probe
+here would need a checkout with a lane on it, which is the one thing a temp tree cannot have."""

@@ -47,6 +47,42 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         reproduce="make sabotage",
     ),
     Gate(
+        id="tip-audit",
+        kind="make",
+        decision="quote a wall's number, or re-run the wall it came from",
+        proves=(
+            "the four validation walls still describe *this* tree: every mutation anchor "
+            "still occurs in its target, every `expect = row` instrument has a knob proof, "
+            "no two walls disagree about one number, and one number read by several walls "
+            "comes from one owner"
+        ),
+        cost="0.2 s: it reads the catalogues and runs no proof, which is the whole point",
+        when=(
+            "before quoting any number from `sabotage`, `knob-proofs`, `scenarios` or the "
+            "parity tests, and after any lane touches `sabotage*`, `knob_proofs*`, "
+            "`harness/scenarios/` or `harness/selftest.toml`"
+        ),
+        sha="4db013a4",
+        prevents=(
+            "a certificate that is true only at the sha it was minted at: on 15 Dec the "
+            "walls read 20/26 and 10 proved at the tip while each was green at its own "
+            "commit, two anchors had silently stopped matching, and `0/15` was printed "
+            "beside a sibling wall's twelve -- every one of those was visible in the files "
+            "without running anything"
+        ),
+        causes=(
+            "a red names the certificate, not the product: the guard may be fine and its "
+            "anchor stale, which `INEFFECTIVE` would have said forty seconds later",
+            "`STALE` on a wall means its inputs moved at `HEAD`: whatever its last green "
+            "said was true at its own sha",
+        ),
+        fix=(
+            "repair what it names -- move the anchor to the line that exists now, write the "
+            "knob proof, or point the wall at the owner the others read"
+        ),
+        reproduce="make tip-audit",
+    ),
+    Gate(
         id="knob-proofs",
         kind="make",
         decision="quote a number from a census page, or say which numbers nobody has moved yet",

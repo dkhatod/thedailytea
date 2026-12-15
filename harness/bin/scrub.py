@@ -14,7 +14,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS) not in sys.path:  # `harness.py` runs this and puts no `scripts` there
     sys.path.insert(0, str(SCRIPTS))
 
-import reader_floor  # noqa: E402 - after the path insert  # pyrefly: ignore[missing-import]
+import scrub_floor  # noqa: E402 - after the path insert  # pyrefly: ignore[missing-import]
 
 # Patterns that must never reach a public branch. Test fixtures with fake hosts
 # (`u:p@h/dailytea`) and reserved names (RFC 2606/6761, emails.py) do not match.
@@ -98,24 +98,8 @@ def cmd_scrub(a) -> int:
                     ):
                         continue
                     findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
-    # The floor belongs to THIS checkout, not to every tree that runs a copied `scrub.py`: the rig
-    # copies `harness/bin` into a scratch repo, where `env.ROOT == TREE` too. The project marker
-    # says which tree is the one the constant was measured on (measured 15 Dec: the fixture read 3
-    # files against a floor of 3110 and refused, so two test files were unpassable).
-    if (
-        env.ROOT.resolve() == TREE
-        and (TREE / "pyproject.toml").is_file()
-        and (
-            problem := reader_floor.blind(
-                "scrub sweep",
-                read,
-                FLOOR_FILES,
-                "a tracked path spelled so `is_file()` refuses it, or an empty index read",
-            )
-        )
-    ):
-        print(problem, file=sys.stderr)
-        return reader_floor.NOT_MEASURED
+    if refused_code := scrub_floor.refused(read, FLOOR_FILES, TREE):
+        return refused_code
     if findings:
         print("scrub: personal identifiers in tracked files:")
         for f in findings:
