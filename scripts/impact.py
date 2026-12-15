@@ -14,10 +14,15 @@ one input contract (a git range vs a path), one question, one output.
 
 The sentence worth the script: when nothing static imports the module, a
 change there cannot reach a consumer -- and the same reading is what makes a
-deletion safe. Two exceptions are printed instead of that sentence: a
+deletion safe. Three exceptions are printed instead of that sentence: a
 ``conftest.py`` (pytest loads it for every test under it, and no import
-statement does) and a file whose only importers are ``if TYPE_CHECKING:``
-imports (a real edge at import time, no runtime consumer).
+statement does), a file whose only importers are ``if TYPE_CHECKING:``
+imports (a real edge at import time, no runtime consumer), and a file a
+declared load site opens by path (``selector_closure.LOAD_SITES`` -- the
+plugin host executes a package no import statement names). The last one is
+**declared, not inferred**: the graph answers static imports only, so an
+import-shaped edge would be a guess, while a row naming the loader file, the
+glob it opens and the line that does it can be checked in one look.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
@@ -67,9 +72,33 @@ def report(root: Path, rel: str) -> int:
     fan_in = graph.fan_in(rel)
     typing_only = set(graph.typing_only_importers_of(rel))
     note = f" ({len(typing_only)} typing-only)" if typing_only else ""
-    print(_list_line("fan-in", fan_in, note))
+    # Declared load sites (row, loader present in this tree). A consumer that is
+    # an import stays on the fan-in line; one that is a path is a separate fact
+    # and gets its own line, so neither number can be read as the other.
+    declared = graph.declared_load_sites(rel)
+    present = [site for site, here in declared if here]
+    for site, here in declared:
+        if not here:
+            print(
+                f"declared load site {site.loader} is a file this tree does not have,"
+                f" so nothing here can be said to load {site.glob}:"
+                " the row and the tree disagree, and a declaration is not an edge."
+            )
+    if fan_in or not present:
+        print(_list_line("fan-in", fan_in, note))
+    for site in present:
+        print(
+            f"fan-in {len(present)} (declared load site): {site.loader}"
+            f" — loaded by path ({site.where}), not by an import"
+        )
     print(_list_line("fan-out", graph.fan_out(rel)))
-    if not fan_in and Path(rel).name == "conftest.py":
+    # Order matters, and it is why `fan_in` is tested on the typing-only branch
+    # too: `len(typing_only) == len(fan_in)` is `0 == 0` for a file nobody
+    # imports, so an unguarded branch turns every unimported file into "no
+    # runtime consumer".
+    if not fan_in and present:
+        pass  # the declared line above is the answer, and it is not an import
+    elif not fan_in and Path(rel).name == "conftest.py":
         print(
             f"→ loaded implicitly by pytest for every test under {Path(rel).parent}:"
             " pytest imports it itself, so a fan-in cannot exist."
@@ -106,7 +135,11 @@ def report(root: Path, rel: str) -> int:
         " fixture, not an import, is not an edge. pytest loads every"
         " conftest.py for the tests under it without an import statement, and"
         " an `if TYPE_CHECKING:` import is a real edge with no runtime consumer"
-        " (counted on the fan-in line). fan-in 0 therefore means no static"
+        " (counted on the fan-in line). A consumer that is not an import is"
+        " never inferred: it is declared in selector_closure.LOAD_SITES and"
+        " printed as declared, and the closure below still counts imports only,"
+        " so the files that import a declared loader hang off that loader — run"
+        " this for the loader to see them. fan-in 0 therefore means no static"
         " importer, not 'safe to delete' without those checks."
     )
     return 0

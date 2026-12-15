@@ -38,10 +38,13 @@ tree cannot be, and is dropped rather than guessed at. A module bound through
 ``importlib.import_module`` or a string is invisible; a test that reaches a
 file through a fixture has no import edge to see; and pytest loads every
 ``conftest.py`` for the tests under it without any import statement, so those
-files have no fan-in at all. An ``if TYPE_CHECKING:`` import is a real edge at
-import time and is kept, and :meth:`ModuleGraph.typing_only_importers_of` says
-which importers exist only for annotations, because a reader deciding what a
-change reaches needs to know no runtime consumer exists.
+files have no fan-in at all. A consumer that is **not an import at all** is
+not guessed at either: it is declared in :data:`LOAD_SITES`, one row per load
+site, and reported as declared -- see that table for why. An
+``if TYPE_CHECKING:`` import is a real edge at import time and is kept, and
+:meth:`ModuleGraph.typing_only_importers_of` says which importers exist only
+for annotations, because a reader deciding what a change reaches needs to know
+no runtime consumer exists.
 
 **The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
 files whose text does not contain the imported *module stem*, which every
@@ -64,6 +67,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 from .selector_imports import _module_of
 
@@ -82,6 +86,58 @@ _PATH_ROOTS = ("backend/", "harness/bin/", "harness/", "scripts/", "plugins/", "
 #: can import a backend module, and `.venv` must never be walked.
 _SCAN_ROOTS = ("backend", "harness", "scripts", "plugins")
 _SKIP = {"__pycache__", ".venv", "node_modules", "dist", "build", ".git", ".cache"}
+
+
+class LoadSite(NamedTuple):
+    """A consumer that is not an import: files that some code opens by path.
+
+    The plugin host walks ``root.iterdir()`` and executes
+    ``<folder>/<manifest.id>/__init__.py`` through
+    ``importlib.util.spec_from_file_location``. No import statement and no
+    path constant names that file, so no ``ast`` walk can see the edge, and
+    ``make impact`` printed *"nothing imports this; a change here cannot reach
+    a consumer"* for all nine plugin packages -- the one sentence that makes a
+    deletion look safe, printed about files a loader executes at boot.
+
+    This graph's contract is **static imports only**, so the site is declared
+    here instead of synthesised: the row names the loader, the glob it opens,
+    the file the loader itself requires beside the folder, and the line that
+    does it, so a reader can check the claim against the loader in one look --
+    which an inferred edge could not offer. A declared row is printed as
+    declared, never folded into fan-in.
+    """
+
+    #: Repo file that opens the path.
+    loader: str
+    #: The files it opens, matched against the **whole** repo-relative path
+    #: (``Path.full_match``, not ``Path.match``: a right-anchored pattern lets
+    #: ``plugins/*/*/__init__.py`` claim the fixture packages too).
+    glob: str
+    #: File that must sit beside the loaded folder, exactly as the loader
+    #: requires it -- a directory that matches the glob without one is not a
+    #: plugin, and must not be claimed as if it were.
+    needs: str
+    #: The line in the loader that does it, for the reader.
+    where: str
+
+
+#: Every load site this repository has: one row per (loader, glob). A consumer
+#: that is not an import goes here or is invisible, and *invisible* is the
+#: sentence this table exists to retire.
+LOAD_SITES: tuple[LoadSite, ...] = (
+    LoadSite(
+        loader="backend/app/plugins/host.py",
+        glob="plugins/*/*/__init__.py",
+        needs="plugin.toml",
+        where="host.py:105 spec_from_file_location",
+    ),
+    LoadSite(
+        loader="backend/app/plugins/host.py",
+        glob="backend/tests/fixtures/plugins/*/*/__init__.py",
+        needs="plugin.toml",
+        where="host.py:105 spec_from_file_location",
+    ),
+)
 
 
 def _python_files(root: Path) -> list[str]:
@@ -397,6 +453,28 @@ class ModuleGraph:
     def fan_out(self, rel_file: str) -> list[str]:
         """What this file imports, one hop (empty for an unknown file)."""
         return sorted(self.files_imported_by(rel_file))
+
+    def declared_load_sites(self, rel_file: str) -> list[tuple[LoadSite, bool]]:
+        """Declared load sites covering ``rel_file``, and whether the loader exists.
+
+        Answers nothing about imports: a plugin package has no importer **and**
+        a real consumer, and both are true at once, which is why the two are
+        printed on separate lines. A row whose glob is a layout only counts
+        when the loader's own precondition is there (``needs``), so a stray
+        directory is not claimed; and the loader is checked against *this*
+        tree, because a declaration whose loader is gone must not keep
+        claiming a consumer.
+        """
+        found: list[tuple[LoadSite, bool]] = []
+        parents = Path(rel_file).parents
+        for site in LOAD_SITES:
+            if not Path(rel_file).full_match(site.glob):
+                continue
+            folder = parents[1] if len(parents) > 1 else Path()
+            if not (self.root / folder / site.needs).is_file():
+                continue
+            found.append((site, (self.root / site.loader).is_file()))
+        return found
 
     def reverse_closure(self, changed_files: list[str] | tuple[str, ...]) -> ReverseClosure:
         """Everything that reaches ``changed_files`` through imports, depth-capped."""
