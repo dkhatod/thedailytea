@@ -84,13 +84,35 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
-# The interpreter the helper and the lake resolver use: the venv's when this checkout has one,
-# else `python3` from PATH. Defined here because two decisions below need it and neither may
-# start a second interpreter of its own.
+# The interpreter the helper and the lake resolver use: the venv's when this checkout has one, else
+# `uv run python` (which provisions the lock's interpreter), else `python3` from PATH. Defined here
+# because two decisions below need it and neither may start a second interpreter of its own.
+#
+# Why not just `python3`: `.worktreeinclude` deliberately omits `.venv` (a virtualenv stores absolute
+# paths), so a fresh `git coworktree add` tree has none, and `python3` on PATH is a lottery -- the
+# second one here is `/usr/bin/python3` 3.9, which cannot `import tomllib`, so the helper died on
+# import and the guard blamed the child for a command it never started:
+#
+#     ModuleNotFoundError: No module named 'tomllib'
+#     MEMGUARD: child failed: peak 0 MB …, exit 1; command: uv run python -m harness.core.selftest
+#
+# Three lanes lost time to that (17 Dec) and the habit it taught was `uv run python -c pass` first, to
+# create the venv the guard would not. The Makefile already spells the choice
+# `$(or $(wildcard .venv/bin/python),uv run python)`; this is that idiom, and `CAP_PICK` is the name
+# of what was picked, printed whenever it is not the plain venv -- a silent 3.9 may not happen again.
+CPY=; PYRUN=; CAP_PICK=
 cap_python() {
-  if [ -x "${top:-.}/.venv/bin/python" ]; then echo "${top:-.}/.venv/bin/python"; else echo python3; fi
+  if [ -x "${top:-.}/.venv/bin/python" ]; then
+    CPY="${top:-.}/.venv/bin/python"; PYRUN=; CAP_PICK=.venv/bin/python
+  elif command -v uv >/dev/null 2>&1; then
+    CPY=uv; PYRUN="run --quiet python"; CAP_PICK="uv run python, no .venv here (uv provisions one)"
+  else
+    CPY=python3; PYRUN=; CAP_PICK="python3 $(python3 -V 2>&1 | cut -d' ' -f2) (no .venv, no uv on PATH)"
+  fi
 }
-CPY=$(cap_python)
+cap_python
+# $PYRUN is words, not one path (`run --quiet python` for uv, empty otherwise): unquoted on purpose
+# (shellcheck SC2086 by design), so the helper and the lake resolver take one spelling of the pick.
 if [ -z "$RECEIPTS" ]; then
   # ONE OWNER for "which checkout's lake": `home.run_root()`
   # (`harness/bin/tdt_test_visibility/home.py`), the resolver the observer and every reader of the
@@ -100,7 +122,7 @@ if [ -z "$RECEIPTS" ]; then
   # that runs where lanes run recorded into a lake nobody reads. `VISIBILITY_HOME` still wins
   # (run_root reads it first), and an unresolvable module falls back to the old path rather than
   # failing the run: a guard that refuses to measure is the one thing it may never be.
-  RUNS=$(PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" -c \
+  RUNS=$(PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" $PYRUN -c \
     'from harness.bin.tdt_test_visibility.home import run_root; print(run_root())' 2>/dev/null) \
     || RUNS=""
   RECEIPTS=${RUNS:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
@@ -184,14 +206,24 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
 HELPER=no
 HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
-if [ -f "${top:-.}/harness/core/capacity.py" ] && command -v "$CPY" >/dev/null 2>&1; then
+# Why the helper cannot run, in the one line a lane reads: each cause has a different next command.
+CAP_WHY=
+if [ ! -f "${top:-.}/harness/core/capacity.py" ]; then
+  CAP_WHY="no harness/core/capacity.py on this tree"
+elif ! command -v "$CPY" >/dev/null 2>&1; then
+  CAP_WHY="$(basename "$CPY") is not on PATH"
+elif [ "$CPY" = python3 ] && ! python3 -c 'import tomllib' >/dev/null 2>&1; then
+  CAP_WHY="$CAP_PICK cannot import tomllib (capacity.py needs 3.11+); install uv and the guard provisions the venv itself"
+fi
+if [ -z "$CAP_WHY" ]; then
   HELPER=yes
+  [ "$CAP_PICK" = .venv/bin/python ] || say "MEMGUARD: capacity helper: $CAP_PICK"
   NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
-  "$CPY" -c "$HELPER_SRC" "${top:-.}" guard \
+  "$CPY" $PYRUN -c "$HELPER_SRC" "${top:-.}" guard \
     --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" & PID=$!
 else
-  say "MEMGUARD: capacity helper unavailable (no harness/core/capacity.py or $(basename "$CPY")): running without the queue"
+  say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
   "$@" & PID=$!
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
@@ -237,6 +269,17 @@ abort_tree() { # SIGABRT (signal 6) the child's own process group only, after ve
 }
 
 plan_wait || :
+# The helper can still die before it plans (a policy it cannot read, a read-only tree, a broken lock,
+# an interpreter that vanished between the check above and here). No child was ever started, and the
+# old guard reported that as `child failed: peak 0 MB …, exit 1` for the command a lane typed -- the
+# one line three lanes could not tell from their own failure. A guard that fails instead of
+# measuring is the one thing it may never be: run the command unqueued and say so.
+if [ "$HELPER" = yes ] && [ ! -f "$PLAN" ] && ! kill -0 "$PID" 2>/dev/null; then
+  wait "$PID" 2>/dev/null
+  say "MEMGUARD: capacity helper died before it could plan (interpreter: $CAP_PICK): running the command without the queue"
+  HELPER=no; CAP_STATE=inert
+  "$@" & PID=$!
+fi
 start=$(date +%s); peak=0
 while kill -0 $PID 2>/dev/null; do
   # Largest RSS among the command and its descendants only (macOS `ps -g` does not filter by pgid,

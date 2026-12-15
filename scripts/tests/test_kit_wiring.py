@@ -12,7 +12,9 @@ So this runs the real Makefile in a throwaway checkout (real git repo on `lane/p
 arrives: `kit` is the target `make` ran, `lane` is the branch without its prefix, `exit` is the
 child's. The interpreter is the one running the tests, exposed as both `python3` and `uv` on the
 throwaway `PATH`: `uv run python …` in the recipe would otherwise sync a project (and create the
-`.venv` this repo does not keep), and `python3` is what the guard's capacity helper picks.
+`.venv` this repo does not keep), and `uv run python …` is also what the guard's capacity helper
+picks when a tree has no `.venv` — so the shim has to understand both spellings,
+`uv run python` and `uv run --quiet python`.
 """
 
 from __future__ import annotations
@@ -44,8 +46,12 @@ def throwaway(tmp_path: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir()
     (bin_dir / "uv").write_text(
-        "#!/bin/sh\n# `uv run python <argv…>` is the recipe's spelling; the payload is <argv…>.\n"
-        'shift; shift\nexec "$PYTHON_BIN" "$@"\n',
+        "#!/bin/sh\n# `uv run [--quiet] python <argv…>` is the spelling in the recipe and the\n"
+        "# guard; the payload is <argv…> after the name.\n"
+        "while [ $# -gt 0 ]; do\n"
+        '  case "$1" in run|--quiet) shift;; python) shift; break;; *) break;; esac\n'
+        "done\n"
+        'exec "$PYTHON_BIN" "$@"\n',
         encoding="utf-8",
     )
     (bin_dir / "uv").chmod(0o755)
@@ -93,6 +99,10 @@ def test_one_guarded_target_writes_one_row_naming_what_make_ran(tmp_path: Path) 
         0,
     ), row
     assert "scripts/lanes.py" in row["cmd"], row["cmd"]
+    # `capacity:"inert"` means the queue never engaged, which the row still reports for a run whose
+    # command happened to pass. The guard reaches the helper through `uv run --quiet python`, so a
+    # shim that only understood `uv run python` leaves this green with the queue switched off.
+    assert row["capacity"] != "inert", row
 
 
 @pytest.mark.skipif(not shutil.which("make"), reason=SKIP)
@@ -119,7 +129,7 @@ def test_no_make_target_is_recorded_under_a_name_it_did_not_run(tmp_path: Path) 
     assert {row["lane"] for row in made} == {"probe"}, made
 
 
-def test_the_scoreboard_reads_all_eight_guarded_verbs_from_the_makefile() -> None:
+def test_the_scoreboard_reads_every_guarded_verb_from_the_makefile() -> None:
     """The guarded set is parsed, so a multi-line recipe must not hide a verb behind its first line.
 
     Measured: `lane-start` was invisible to the parser because its guard is the *second* recipe
@@ -142,6 +152,7 @@ def test_the_scoreboard_reads_all_eight_guarded_verbs_from_the_makefile() -> Non
         "law-check",
         "log-lint",
         "harness-docs",
+        "knob-proofs",
         "verify-fast",
     }
 
