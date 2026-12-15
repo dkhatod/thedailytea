@@ -77,6 +77,33 @@ def script_commands(root: Path = ROOT) -> tuple[str, ...]:
     return tuple(sorted(path for path in named if (root / path).is_file()))
 
 
+def dead_recipe_scripts(root: Path = ROOT) -> tuple[str, ...]:
+    """Every `scripts/x.py` a real recipe line runs that is **not** a file here, as `target:line path`.
+
+    The direction `script_commands` cannot see, because it keeps only paths that exist: a recipe
+    naming a script deleted out from under it is invisible to the registry cross-check (no file to
+    report) and to the dangling-path sweep (it reads source, not the `Makefile`). Measured on the
+    tree the day the ten deletions landed: 0 live, so this is a latent hole rather than a red.
+
+    The target is carried, not discarded — `gate:4` is the pair a reader can open, and the line
+    number is the one fact the scan knows and a bare path withholds. Recipe comments are already
+    refused by `RECIPE_LINE`, so a deletion note naming the retired script stays a citation.
+    """
+    found: list[str] = []
+    target = ""
+    for number, line in enumerate(_read(root / "Makefile").splitlines(), 1):
+        defined = TARGET_LINE.match(line)
+        if defined:
+            target = defined.group(1)
+        if not RECIPE_LINE.match(line):
+            continue
+        for name in SCRIPT_CALL.findall(line):
+            path = f"scripts/{name}.py"
+            if not (root / path).is_file():
+                found.append(f"{target}:{number} {path}")
+    return tuple(found)
+
+
 def discover_entry_points(root: Path = ROOT) -> tuple[str, ...]:
     """Every command on this tree, by the scope in `selftest.py`'s docstring — nothing wider.
 

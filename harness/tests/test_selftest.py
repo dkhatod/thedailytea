@@ -52,7 +52,7 @@ sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
 from tdt_test_visibility import home  # noqa: E402
 
-from harness.core.registry import script_commands  # noqa: E402
+from harness.core.registry import dead_recipe_scripts, script_commands  # noqa: E402
 
 
 def _run(code: int, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
@@ -448,6 +448,41 @@ def test_every_entry_point_on_disk_is_registered_in_the_manifest() -> None:
 
 
 # --- the same question in reverse, twice: reachable-but-unrowed, and rowed-but-unreachable ---
+
+
+def test_no_make_recipe_runs_a_script_this_tree_does_not_carry() -> None:
+    """The blind review's case A (2026-12-15), on the real tree: the direction both gates missed.
+
+    `script_commands` keeps only files that are on disk, so a recipe running a script deleted out
+    from under it produced neither an `unrouted` script (there is no file to report) nor a
+    dangling path (`dead-names` sweeps source, not the `Makefile`). The recipe kept working on
+    every other machine and reported nothing here.
+    """
+    dangling = dead_recipe_scripts()
+    assert dangling == (), (
+        f"a make recipe runs a script this tree does not have, as `target:line path`: {dangling}"
+        f" — re-point the recipe or delete it; nothing else reads a Makefile recipe"
+    )
+
+
+def test_a_forged_recipe_naming_a_missing_script_names_its_target_and_line(
+    tmp_path: Path,
+) -> None:
+    """The red path: the target a reader must grep for, and the line they must edit.
+
+    A bare path would send them looking; `gate:2` is the pair they can open. The commented-out
+    line is here because `RECIPE_LINE` already refuses tab-led comments — a deletion note that
+    names the retired script is a citation, and this scan must not turn retractions into reds.
+    """
+    root = _sandbox(tmp_path)
+    _with_script(
+        root,
+        "gate:\n"
+        "\t# this used to run scripts/gone_long_ago.py\n"
+        "\tuv run python scripts/gate.py\n"
+        "\t@uv run python scripts/does_not_exist.py --flag\n",
+    )
+    assert dead_recipe_scripts(root) == ("gate:4 scripts/does_not_exist.py",)
 
 
 def _script_gaps(
