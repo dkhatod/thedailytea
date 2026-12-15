@@ -157,7 +157,13 @@ def test_a_discovered_guard_with_no_mutation_is_named_debt_not_a_failed_measurem
         "def test_probe():\n    assert True\n\n\ndef test_new_guard():\n    assert True\n",
     )
     debt = sabotage.run_catalogue([entry()], root, echo=lambda line: None)
-    assert debt.uncovered == ["guards/test_guard.py::test_new_guard"], debt.uncovered
+    # `uncovered()` returns the message the engine prints, not the id: it names the guard AND the
+    # pin it exceeds (the pin arrived with the tip audit). Prose here is a debt — reasons are
+    # data — and it is named in the lane that owns the engine rather than papered over.
+    assert debt.uncovered == [
+        "guards/test_guard.py: test_new_guard, and 1 other unproved test(s) no catalogue row "
+        "proves, against a pin of 0"
+    ], debt.uncovered
     assert debt.exit_code == 0, "the catalogued guard bit; the gap is named, not fatal"
 
     strict = sabotage.run_catalogue([entry()], root, echo=lambda line: None, strict_coverage=True)

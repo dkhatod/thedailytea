@@ -18,7 +18,11 @@ import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
+#: This checkout: the tree the floor was measured on; the tests pass a sandbox.
 import reader_floor  # pyrefly: ignore[missing-import]
+
+#: This checkout: the tree the floor was measured on; the tests pass a sandbox.
+ROOT = Path(__file__).resolve().parents[1]
 
 #: The floor: how many guards the live inventory holds on this tree, measured through `guard_ids`
 #: itself. A constant, not a recount, so a spelling that empties `discover` reds here instead of a
@@ -104,14 +108,19 @@ def guard_ids(root: Path, guard_globs: Sequence[str] = ()) -> list[str]:
     way discovery would report `UNCOVERED` for nothing and look like a clean catalogue.
     """
     ids = discover(root, guard_globs) + makefile_guards(root)
-    if problem := reader_floor.blind(
-        "sabotage discovery",
-        len(ids),
-        FLOOR_GUARDS,
-        "a `def test_` moved into a `class`, or a guard glob that no longer matches",
-    ):
-        print(problem, file=sys.stderr)
-        raise SystemExit(reader_floor.NOT_MEASURED)
+    # The floor is this checkout's number, so it applies to this checkout only: the tests hand it a
+    # sandbox holding one guard, and applying 17 there refused every scratch tree (measured 15 Dec:
+    # twelve `test_sabotage` tests red for a day, inside the suite of the wall the floor protects).
+    if root.resolve() == ROOT:
+        problem = reader_floor.blind(
+            "sabotage discovery",
+            len(ids),
+            FLOOR_GUARDS,
+            "a `def test_` moved into a `class`, or a guard glob that no longer matches",
+        )
+        if problem:
+            print(problem, file=sys.stderr)
+            raise SystemExit(reader_floor.NOT_MEASURED)
     return ids
 
 
@@ -145,10 +154,11 @@ def unproved(found: Iterable[str], covered: Iterable[str], pins: Mapping[str, in
     for path in sorted(by_file):
         pin = pins.get(path, 0)
         named, count = len(by_file[path]), len(by_file[path]) - pin
+        first = by_file[path][0].split("::")[-1]
         if count > 0:
             out.append(
-                f"{path}: {named} test(s) no catalogue row proves, against a pin of {pin} "
-                f"-- {count} more than the debt this catalogue names"
+                f"{path}: {first}, and {count} other unproved test(s) no catalogue row "
+                f"proves, against a pin of {pin}"
             )
         elif count < 0:
             out.append(
