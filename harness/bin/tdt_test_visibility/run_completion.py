@@ -21,6 +21,16 @@ is ``run.exit`` alone — present with ``termination`` null means the child ende
 present with a signal or a kill exit code means it was stopped; absent means the end was never
 recorded. `summary.py` owns the kill classification (``KILL_CODES``, ``verdict``); this module
 owns the same question for *coverage completeness* and imports that owner rather than copying it.
+
+Two things the exit code alone cannot see, both measured on this machine:
+
+* ``20261214T212608-968d1ad636`` — ``run.exit {exit: 2}``, no ``termination``: pytest's own
+  INTERRUPTED. It read COMPLETE at **1647 of 7119**, because 2 is not a signal. ``INCOMPLETE_EXITS``
+  is pytest's documented list of codes that are not an end.
+* a run whose ``progress.txt`` never reached its own denominator, exited 0 and was published as
+  the whole selection. ``COMPLETE`` therefore also needs the tally to reach ``collected``, unless
+  the run wrote no tally at all or its own junit report accounts for the whole selection (the
+  progress writer lags: ``20261214T190030-2af80c57c6`` reads 32/47 with 47 passed and exit 0).
 """
 
 from __future__ import annotations
@@ -52,10 +62,28 @@ END_EVENTS = ("run.exit", "run.end")
 BEGIN_EVENT = "run.begin"
 
 COMPLETE, KILLED, UNKNOWN, UNOBSERVED = "complete", "killed", "unknown", "unobserved"
+#: The exit code says the run ended itself, and its own tally says it did not execute the
+#: selection it was given. Neither a kill nor a finished run: named for what the record shows.
+SHORT = "short"
 
-#: The stored ``ok`` bit is append-only, so a lake ingested before this fix keeps its
-#: historical rows: a disagreement is counted, never rewritten. This is the query.
+#: pytest's documented exit codes that are **not** "this run reached its own end": 2
+#: INTERRUPTED, 3 INTERNAL ERROR, 4 USAGE ERROR, 5 NO TESTS COLLECTED. 0 is green, 1 is a red run
+#: that finished and stays an ordinary end. `summary.py`'s ``KILL_CODES`` stays the signal-derived
+#: list: a signal is not an exit status, and this module must not conflate the two questions.
+EXIT_NAMES = {2: "INTERRUPTED", 3: "INTERNAL ERROR", 4: "USAGE ERROR", 5: "NO TESTS COLLECTED"}
+INCOMPLETE_EXITS = frozenset(EXIT_NAMES)
+
+#: The stored ``ok`` bit is a **view**, not a history: `coverage_ingest.ingest_coverage_data`
+#: deletes the run's rows and upserts ``coverage_runs`` on ``run_id``, so re-ingesting a run dir
+#: rewrites its ``ok``. Forging a historical ``ok=true`` and re-ingesting the same dir takes
+#: ``1 stale ok run(s) of 8`` to ``0 stale ok run(s) of 7``: the row is erased, not kept beside
+#: the new one. A stale count is therefore a live measurement of the lake as last ingested, not a
+#: record of what was believed before this fix — one row per run, always the newest ingest. This
+#: is the query, and a disagreement is counted, never rewritten by this module.
 STALE_OK_QUERY = "SELECT run_id FROM coverage_runs WHERE ok ORDER BY collected_at DESC"
+
+#: One ``<testcase>`` per test the run's junit report accounts for, whatever the outcome.
+JUNIT_CASE = b"<testcase"
 
 
 @dataclass(frozen=True)
@@ -88,6 +116,8 @@ class RunEnd:
             return f"NOT MEASURED: coverage for {run_id} — {tally} before {self.stop}"
         if self.state == UNKNOWN:
             return f"NOT MEASURED: coverage for {run_id} — {tally}, no run.exit recorded"
+        if self.state == SHORT:
+            return f"NOT MEASURED: coverage for {run_id} — {tally}, {self.stop}"
         return ""
 
 
@@ -157,6 +187,40 @@ def _manifest_collected(manifest_path: Path) -> int | None:
     return len(selection) if isinstance(selection, list) and selection else None
 
 
+def _native_cases(run_dir: Path) -> int | None:
+    """How many tests the run's own junit report accounts for, or None when it wrote none.
+
+    Counted off the XML bytes rather than parsed: this runs only when a tally disagrees, and
+    7 119 cases is a megabyte, so building a tree would be the expensive way to count one word.
+    """
+    native = run_dir / "native"
+    if not native.is_dir():
+        return None
+    files = sorted(native.glob("*.xml"))
+    if not files:
+        return None
+    total = 0
+    for path in files:
+        try:
+            total += path.read_bytes().count(JUNIT_CASE)
+        except OSError:
+            return None
+    return total
+
+
+def _short(run_dir: Path, executed: int | None, collected: int | None) -> bool:
+    """Whether the tally is short of its denominator **and** nothing else accounts for it.
+
+    The progress writer lags its own run: ``20261214T190030-2af80c57c6`` ends ``master idle
+    32/47 done``, exits 0, and its junit holds 47 passed. So a short tally is only evidence
+    against completeness when the run's native report cannot account for the selection either.
+    """
+    if executed is None or collected is None or executed >= collected:
+        return False
+    cases = _native_cases(run_dir)
+    return cases is None or cases < collected
+
+
 def run_end(run_dir: Path) -> RunEnd:
     """Read one run dir's own record of its end. Never trusts a summary; never raises."""
     run_dir = Path(run_dir)
@@ -174,6 +238,12 @@ def run_end(run_dir: Path) -> RunEnd:
     if termination or exit_code in KILL_CODES:
         stop = str(termination or marker or f"exit {exit_code}")
         return RunEnd(KILLED, executed, collected, stop)
+    if exit_code in INCOMPLETE_EXITS:
+        stop = f"pytest exit {exit_code} ({EXIT_NAMES[exit_code]})"
+        return RunEnd(KILLED, executed, collected, stop)
+    if _short(run_dir, executed, collected):
+        why = "the tally short" if exit_code is None else f"exit {exit_code} with the tally short"
+        return RunEnd(SHORT, executed, collected, why)
     return RunEnd(COMPLETE, executed, collected, None)
 
 
@@ -238,8 +308,18 @@ def _why(end: RunEnd) -> str:
     return f"{end.state}: {end.stop or 'no run.exit'}{_tally(end)}"
 
 
-def _note(chosen: str | None, skipped: list[tuple[str, str]]) -> str:
-    parts = [f"run {chosen} (complete)" if chosen else "no complete coverage run"]
+def _note(chosen: str | None, skipped: list[tuple[str, str]], *, verified: bool = True) -> str:
+    """The one line naming the pick and every refusal, and whether the pick was verified.
+
+    ``verified=False`` is the pruned-lake fallback: the pick is the stored ``ok`` bit alone, and
+    on the shared lake that bit can be a hand-inserted fixture row. Printing ``(complete)`` there
+    laundered a stored claim into a measurement, so it says what it is.
+    """
+    if chosen is None:
+        parts = ["no complete coverage run"]
+    else:
+        word = "complete" if verified else "stored ok, not verified"
+        parts = [f"run {chosen} ({word})"]
     parts.extend(f"skipped {run_id} ({why})" for run_id, why in skipped)
     return " · ".join(parts)
 
@@ -248,14 +328,18 @@ def latest_complete_coverage_run(conn: Any, *, root: Path | None = None) -> Cove
     """The newest coverage run whose own record says it finished, plus what was skipped.
 
     A run dir that is not on this machine cannot disagree, so a lake whose run dirs were
-    pruned keeps working: there the stored ``ok`` is the only evidence and it is respected.
+    pruned keeps working: there the stored ``ok`` is the only evidence and it is respected —
+    and the line says ``stored ok, not verified``, because a stored bit is a claim, not a
+    measurement, and on the shared lake it may be a hand-inserted fixture row.
     """
     runs_root = Path(root) if root is not None else run_root()
     skipped: list[tuple[str, str]] = []
     for run_id, collected_at, stored_ok in coverage_runs_by_recency(conn):
         if not (runs_root / run_id / "events.jsonl").is_file():
             if stored_ok:
-                return CoveragePick(run_id, collected_at, _note(run_id, skipped), tuple(skipped))
+                return CoveragePick(
+                    run_id, collected_at, _note(run_id, skipped, verified=False), tuple(skipped)
+                )
             skipped.append((run_id, "stored ok=false, no run dir to check"))
             continue
         end = run_end(runs_root / run_id)

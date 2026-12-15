@@ -1,4 +1,4 @@
-"""Nightly-only per-test line coverage: collect in the pytest plugin, ingest here.
+"""Nightly-only per-test line coverage: collect in the pytest plugin, read here.
 
 Opt-in via ``TDT_COVERAGE_NIGHTLY=1``. The ``coverage`` package is imported
 lazily and never at module import time: with the env unset (every PR run)
@@ -11,6 +11,10 @@ object per worker process, ``switch_context(nodeid)`` per test, a single
 never done. The constructor ``context=`` is deliberately unused: it is a
 *static* context that coverage.py joins onto every dynamic one with ``|``,
 which would smear per-test attribution.
+
+This file is the collecting and reading half. Writing a run's files into the
+lake (``ingest_coverage_data``) is ``coverage_ingest.py``, split out when this
+file reached 305 of 305 lines of budget: two responsibilities, two files.
 """
 
 from __future__ import annotations
@@ -19,12 +23,8 @@ import os
 import re
 import sys
 from contextlib import suppress
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-from .common import digest_file
-from .run_completion import ok_and_reason
 
 COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
 
@@ -148,16 +148,7 @@ class CoverageCollector:
             self._fail(exc)
 
 
-def discover_data_files(run_dir: Path) -> list[Path]:
-    cov_dir = Path(run_dir) / "coverage"
-    if not cov_dir.is_dir():
-        return []
-    return sorted(
-        path for path in cov_dir.glob("data-*") if path.is_file() and not path.is_symlink()
-    )
-
-
-def _load_coverage_module(module: Any) -> Any:
+def load_coverage_module(module: Any) -> Any:
     if module is not None:
         return module
     import coverage
@@ -173,7 +164,7 @@ def read_worker_data(path: Path, *, module: Any = None) -> dict[str, dict[str, s
     attributes to its last segment, and the empty context (setup before the
     first test) is ignored.
     """
-    cov_module = _load_coverage_module(module)
+    cov_module = load_coverage_module(module)
     cov = cov_module.Coverage(data_file=str(path))
     cov.load()
     data = cov.get_data()
@@ -188,7 +179,7 @@ def read_worker_data(path: Path, *, module: Any = None) -> dict[str, dict[str, s
     return merged
 
 
-def _relative_source(filename: str, repo_root: Path) -> str | None:
+def relative_source(filename: str, repo_root: Path) -> str | None:
     raw = Path(filename)
     if raw.is_absolute():
         try:
@@ -201,105 +192,3 @@ def _relative_source(filename: str, repo_root: Path) -> str | None:
             return None
     posix = relative.as_posix()
     return posix if posix.startswith(_SOURCE_PREFIXES) else None
-
-
-def ingest_coverage_data(
-    conn: Any,
-    run_dir: Path,
-    run_id: str,
-    *,
-    repo_root: Path,
-    module: Any = None,
-) -> dict[str, Any]:
-    """Fold one run's worker data files into test_coverage/coverage_runs.
-
-    ``ok`` needs a parsed data file, no failures, and the run's own recorded end
-    (``run_completion.ok_and_reason``): partial, corrupt or killed runs still land their good
-    rows with ``ok=False`` and a reason. No data files is no row; re-ingest replaces rows.
-    """
-    run_dir = Path(run_dir)
-    repo_root = Path(repo_root)
-    summary: dict[str, Any] = {
-        "run_id": run_id,
-        "ok": False,
-        "parsed": 0,
-        "failed": 0,
-        "rows": 0,
-        "nodeids": 0,
-        "skipped": 0,
-    }
-    files = discover_data_files(run_dir)
-    if not files:
-        return summary
-
-    merged: dict[tuple[str, str], set[int]] = {}
-    try:
-        cov_module = _load_coverage_module(module)
-    except Exception:
-        cov_module = None
-    skipped: set[tuple[str, str]] = set()
-    if cov_module is None:
-        summary["failed"] = len(files)
-    else:
-        for path in files:
-            try:
-                per_nodeid = read_worker_data(path, module=cov_module)
-            except Exception:
-                summary["failed"] += 1
-                continue
-            summary["parsed"] += 1
-            for nodeid, per_file in per_nodeid.items():
-                for filename, lines in per_file.items():
-                    relative = _relative_source(filename, repo_root)
-                    if relative is None:
-                        skipped.add((nodeid, filename))
-                        continue
-                    merged.setdefault((nodeid, relative), set()).update(lines)
-    summary["skipped"] = len(skipped)
-    ok_and_reason(summary, run_dir, run_id)
-
-    sha_cache: dict[str, str | None] = {}
-
-    def sha_for(relative: str) -> str | None:
-        if relative not in sha_cache:
-            source = repo_root / relative
-            sha_cache[relative] = digest_file(source) if source.is_file() else None
-        return sha_cache[relative]
-
-    rows = [
-        (
-            run_id,
-            nodeid,
-            source_file,
-            compress_lines(lines),
-            sha_for(source_file),
-            "pytest",
-        )
-        for (nodeid, source_file), lines in sorted(merged.items())
-    ]
-    summary["rows"] = len(rows)
-    summary["nodeids"] = len({nodeid for nodeid, _source in merged})
-    collected_at = datetime.now(UTC).replace(tzinfo=None)
-    conn.execute("BEGIN TRANSACTION")
-    try:
-        conn.execute("DELETE FROM test_coverage WHERE run_id = ?", [run_id])
-        if rows:
-            conn.executemany(
-                "INSERT INTO test_coverage"
-                " (run_id, nodeid, source_file, line_ranges, sha, runner)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                rows,
-            )
-        conn.execute(
-            "INSERT INTO coverage_runs (run_id, ok, collected_at, runner)"
-            " VALUES (?, ?, ?, 'pytest') "
-            "ON CONFLICT (run_id) DO UPDATE SET ok = excluded.ok, "
-            "collected_at = excluded.collected_at, runner = excluded.runner",
-            [run_id, bool(summary["ok"]), collected_at],
-        )
-        conn.execute("COMMIT")
-    except Exception:
-        with suppress(Exception):
-            conn.execute("ROLLBACK")
-        raise
-    return summary

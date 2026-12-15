@@ -14,6 +14,7 @@ its own red case.
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -26,7 +27,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
 from tdt_test_visibility import lake, run_completion  # noqa: E402
-from tdt_test_visibility.coverage_collect import ingest_coverage_data  # noqa: E402
+from tdt_test_visibility.coverage_ingest import ingest_coverage_data  # noqa: E402
 
 SOURCE = "backend/app/main.py"
 
@@ -46,6 +47,22 @@ GREEN_EXIT = {
     "termination": None,
     "wall_ms": 2031,
 }
+# The real row that published ``ok`` at 1647 of 7119: pytest exit 2, INTERRUPTED, no termination.
+INTERRUPTED = "20261214T212608-968d1ad636"
+INTERRUPTED_EXIT = {
+    "exit": 2,
+    "killer": {"elapsed_s": 171.5, "exit": 2, "peak_mb": 1734, "termination": "exit"},
+    "termination": None,
+    "wall_ms": 171476,
+}
+INTERRUPTED_PROGRESS = (
+    "[progress 151s] w2 call backend/tests/test_facts_chrome_blocks.py::"
+    "test_the_page_s_pointer_prints_nowhere_on_a_stored_day 1647/7119 done 18 workers\n"
+)
+# A run that ended itself with 30 of its 300 selected ids executed: no signal, no quiet exit.
+SHORT_PROGRESS = "[progress 4s] master call backend/tests/test_a.py::test_one 30/300 done 1 worker\n"
+# The green 6286-test nightly: the tally reaches its own denominator.
+FULL_PROGRESS = "[progress 421s] master call backend/tests/test_a.py::test_one 6286/6286 done 1 worker\n"
 # ``progress.txt`` last lines, verbatim (the kill marker is written by the killer).
 KILLED_PROGRESS = (
     "[progress 421s] w12 call backend/tests/test_curated_dev_review_corpus.py::"
@@ -141,6 +158,28 @@ def hard_kill_run(base: Path, run_id: str = HARD_KILL) -> Path:
 def green_run(base: Path, run_id: str = "20261215T065519-ebc174c268") -> Path:
     """A finished run: ``termination`` null, no ``progress.txt`` at all."""
     return _run_dir(base, run_id, tail=[_event("run.exit", GREEN_EXIT, 3)])
+
+
+def interrupted_run(base: Path, run_id: str = INTERRUPTED) -> Path:
+    """968d1ad636: pytest's own Ctrl-C. ``exit 2``, no termination, 1647 of 7119 done."""
+    return _run_dir(
+        base,
+        run_id,
+        tail=[_event("run.exit", INTERRUPTED_EXIT, 3)],
+        progress=INTERRUPTED_PROGRESS,
+        collected=7119,
+    )
+
+
+def tally_run(base: Path, run_id: str, progress: str, collected: int, exit_code: int = 0) -> Path:
+    """A run whose ``run.exit`` says it ended itself, with a ``progress.txt`` tally of its own."""
+    return _run_dir(
+        base,
+        run_id,
+        tail=[_event("run.exit", {"exit": exit_code, "termination": None}, 3)],
+        progress=progress,
+        collected=collected,
+    )
 
 
 @pytest.fixture()
@@ -334,7 +373,11 @@ def test_consumer_with_only_partial_runs_falls_back_and_says_so(tmp_path: Path, 
 
 
 def test_consumer_ignores_a_run_dir_it_cannot_read(tmp_path: Path, home: Path) -> None:
-    """No run dir means no disagreement, never a refusal: old lakes keep working."""
+    """No run dir means no disagreement, never a refusal: old lakes keep working.
+
+    And it must say so: the pick here is the **stored bit** alone, which on the shared lake is
+    a hand-inserted fixture row. ``(complete)`` claimed a measurement nobody made.
+    """
     conn = lake.connect()
     try:
         ingest_coverage_data(
@@ -345,7 +388,7 @@ def test_consumer_ignores_a_run_dir_it_cannot_read(tmp_path: Path, home: Path) -
     finally:
         conn.close()
     assert pick.run_id == "green"
-    assert pick.note == "run green (complete)"
+    assert pick.note == "run green (stored ok, not verified)"
 
 
 def test_source_line_names_the_run_and_why(home: Path) -> None:
@@ -394,3 +437,114 @@ def test_stale_ok_line_says_zero_when_the_lake_is_honest(tmp_path: Path, home: P
         assert "0 stale ok run(s) of 1" in run_completion.stale_ok_line(conn)
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------
+# pytest exit 2 is not an end; a tally short of its denominator is not an end
+# --------------------------------------------------------------------------
+
+
+def test_interrupted_codes_name_every_pytest_non_end() -> None:
+    """pytest documents 0 ok, 1 failed, 2 INTERRUPTED, 3 INTERNAL ERROR, 4 USAGE ERROR,
+    5 NO TESTS COLLECTED. Only 0 and 1 are a run that reached its own end."""
+    assert run_completion.INCOMPLETE_EXITS == {2, 3, 4, 5}
+    assert run_completion.INCOMPLETE_EXITS.isdisjoint({0, 1})
+
+
+def test_run_end_refuses_a_pytest_interrupt(tmp_path: Path) -> None:
+    """RED: ``exit: 2`` with ``termination: null`` read COMPLETE at 1647 of 7119."""
+    end = run_completion.run_end(interrupted_run(tmp_path))
+    assert (end.state, end.executed, end.collected) == ("killed", 1647, 7119)
+    assert end.measured is False
+    assert end.stop == "pytest exit 2 (INTERRUPTED)"
+
+
+def test_ingest_publishes_a_pytest_interrupt_as_not_measured(tmp_path: Path) -> None:
+    conn = lake.connect()
+    try:
+        summary = ingest_coverage_data(
+            conn, interrupted_run(tmp_path), INTERRUPTED, repo_root=ROOT, module=_FakeModule()
+        )
+        assert summary["ok"] is False
+        assert summary["reason"] == (
+            f"NOT MEASURED: coverage for {INTERRUPTED} — 1647/7119 executed before"
+            " pytest exit 2 (INTERRUPTED)"
+        )
+        stored = conn.execute(
+            "SELECT ok FROM coverage_runs WHERE run_id = ?", [INTERRUPTED]
+        ).fetchone()
+        assert stored[0] is False
+    finally:
+        conn.close()
+
+
+def test_a_tally_short_of_its_denominator_is_not_complete(tmp_path: Path) -> None:
+    """RED: no signal, exit 0, and 30 of 300 selected ids executed read COMPLETE."""
+    run_dir = tally_run(tmp_path, "short", SHORT_PROGRESS, 300)
+    end = run_completion.run_end(run_dir)
+    assert (end.state, end.measured) == ("short", False)
+    conn = lake.connect()
+    try:
+        summary = ingest_coverage_data(conn, run_dir, "short", repo_root=ROOT, module=_FakeModule())
+        assert summary["ok"] is False
+        assert summary["reason"] == (
+            "NOT MEASURED: coverage for short — 30/300 executed, exit 0 with the tally short"
+        )
+    finally:
+        conn.close()
+
+
+def test_a_tally_at_its_denominator_stays_complete(tmp_path: Path) -> None:
+    """The green 6286-test nightly: executed == collected, so it still publishes."""
+    end = run_completion.run_end(tally_run(tmp_path, "full", FULL_PROGRESS, 6286))
+    assert (end.state, end.measured, end.executed, end.collected) == (
+        "complete",
+        True,
+        6286,
+        6286,
+    )
+
+
+def test_a_lagging_tally_is_excused_by_the_runs_own_junit(tmp_path: Path) -> None:
+    """`20261214T190030`: progress read 32/47, its junit holds 47 passed, exit 0.
+
+    The progress tally lags its own run, so it can only refuse when the run's native report
+    does not account for the selection either. Two green runs on this machine read short.
+    """
+    run_dir = tally_run(tmp_path, "lags", "[progress 182s] master idle 32/47 done 1 worker\n", 47)
+    (run_dir / "native").mkdir()
+    (run_dir / "native" / "pytest.xml").write_text(
+        "<testsuite>" + "<testcase/>" * 47 + "</testsuite>", encoding="utf-8"
+    )
+    end = run_completion.run_end(run_dir)
+    assert (end.state, end.measured) == ("complete", True)
+
+
+# --------------------------------------------------------------------------
+# The ledger is a view: re-ingest rewrites it, so the claim must say so
+# --------------------------------------------------------------------------
+
+
+def test_re_ingest_erases_a_forged_ok_and_the_claim_says_view(tmp_path: Path, home: Path) -> None:
+    """RED: the docstring called the stored bit append-only. Re-ingest proves it is not.
+
+    Forge the historical lie (`ok = true` on a run whose end says KILLED), then re-ingest the
+    same run dir — the nightly path. The forged row is not kept beside the new one: the ledger
+    holds one row per ``run_id``, so the count of stored-ok rows **falls** and the stale number
+    the previous ingest printed is erased with it.
+    """
+    _ingest(home, killed_run(home), KILLED)
+    _ingest(home, green_run(home), "green")
+    conn = lake.connect()
+    try:
+        conn.execute("UPDATE coverage_runs SET ok = true WHERE run_id = ?", [KILLED])
+        before = run_completion.stale_ok_line(conn)
+        ingest_coverage_data(conn, home / KILLED, KILLED, repo_root=ROOT, module=_FakeModule())
+        after = run_completion.stale_ok_line(conn)
+    finally:
+        conn.close()
+    assert "1 stale ok run(s) of 2" in before
+    assert "0 stale ok run(s) of 1" in after, "2 stored-ok rows became 1: the forged row was erased"
+    source = inspect.getsource(run_completion) + inspect.getsource(ingest_coverage_data)
+    assert "append-only" not in source, "the claim the review falsified (`1 of 8` -> `0 of 7`)"
+    assert "view" in source, "the honest word for a ledger a re-ingest rewrites"

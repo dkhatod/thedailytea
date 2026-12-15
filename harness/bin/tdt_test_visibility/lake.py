@@ -25,7 +25,7 @@ from typing import Any
 
 from . import route_map
 from .common import TOOL_DIR, write_json
-from .coverage_collect import discover_data_files, ingest_coverage_data
+from .coverage_ingest import discover_data_files, ingest_coverage_data
 from .federation import merge_lake_file
 from .home import run_root
 from .lake_churn import ingest_churn
