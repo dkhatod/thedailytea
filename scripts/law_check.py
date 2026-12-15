@@ -80,7 +80,11 @@ from harness_docs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing
     CANONICAL,
     PROMOTED,
 )
-from law_page import Rule, parse_changelog, parse_law  # noqa: E402
+from law_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    Rule,
+    parse_changelog,
+    parse_law,
+)
 
 #: The law page, resolved through the same `docs/harness` root `scripts/harness_docs.py` owns.
 #: It is **tracked** since 15 Dec (owner decision (A)): the old home was `LAW-QUEUE.md` inside the

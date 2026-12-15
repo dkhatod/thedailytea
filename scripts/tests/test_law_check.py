@@ -461,7 +461,7 @@ def test_the_counts_line_names_rules_here_dated_changelog_and_audited() -> None:
 
 def test_the_counts_line_prices_the_page_it_is_printing() -> None:
     """§81 at the page's own altitude: the size and rank of the page, so growth is visible."""
-    import harness_docs
+    import harness_docs  # pyrefly: ignore[missing-import]
 
     line = law_check.summary(law_check.audit(REPO, allow_dirty=True))
     promoted = len(harness_docs.PROMOTED)
@@ -527,7 +527,7 @@ def test_the_law_page_is_tracked_and_its_path_comes_from_the_resolver() -> None:
     is derived from the one `docs/` root `harness_docs` owns, and the page is in `git ls-files`.
     A revert to a literal, or to a path inside `harness-local/`, fails here.
     """
-    import harness_docs
+    import harness_docs  # pyrefly: ignore[missing-import]
 
     assert str(harness_docs.CANONICAL / "LAW-QUEUE.md") == law_check.LAW_PAGE, law_check.LAW_PAGE
     assert "harness-local" not in law_check.LAW_PAGE
