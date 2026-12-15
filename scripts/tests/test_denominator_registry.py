@@ -17,16 +17,18 @@ absent, empty, or a lie. The seven rows are not the hard part; these are:
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import scripts.denominator as registry  # noqa: E402
+
+#: `make` on PATH, resolved once: a bare name is a partial executable path to a linter.
+MAKE = shutil.which("make") or "make"
 
 
 def test_every_row_on_an_empty_tree_is_unknown_with_a_reason_never_a_fraction(
@@ -52,7 +54,8 @@ def test_an_empty_store_is_nothing_eligible_and_not_zero_percent(tmp_path: Path)
 
 
 def test_the_claims_row_reads_the_register_rather_than_a_constant(tmp_path: Path) -> None:
-    """Two predictions, none judged: 0/2. Five and three resolved: 5/5. A constant can do neither."""
+    """Two predictions, none judged: 0/2. Five with five judged: 5/5. A constant can do neither."""
+
     def register(count: int, judged: int) -> Path:
         rows = []
         for index in range(count):
@@ -138,9 +141,9 @@ def test_the_real_tree_prints_a_denominator_or_a_reason_for_every_row() -> None:
 
 
 def test_the_gate_prints_the_header_and_the_rows_through_make() -> None:
-    """One command, and it is `make denominator`: a registry nothing invokes is a page nobody reads."""
-    done = subprocess.run(
-        ["make", "-s", "denominator"], cwd=ROOT, capture_output=True, text=True, timeout=300
+    """One command, and it is `make denominator`: a registry nothing invokes nobody reads."""
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell; make is on PATH
+        [MAKE, "-s", "denominator"], cwd=ROOT, capture_output=True, text=True, timeout=300
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.startswith("denominator: 7 instrument(s) · "), done.stdout[:400]
@@ -151,7 +154,7 @@ def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
     """`--only` with a name nothing registers is exit 2: a filter that prints nothing is green for
     the wrong reason, and `make selftest` needs this refusal to prove the instrument can refuse."""
     done = subprocess.run(
-        ["uv", "run", "python", "scripts/denominator.py", "--only", "no-such-instrument"],
+        [sys.executable, "scripts/denominator.py", "--only", "no-such-instrument"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -164,7 +167,7 @@ def test_an_unknown_name_is_refused_rather_than_a_quiet_empty_page() -> None:
 
 def test_only_prints_the_one_row_asked_for() -> None:
     done = subprocess.run(
-        ["uv", "run", "python", "scripts/denominator.py", "--only", "claims"],
+        [sys.executable, "scripts/denominator.py", "--only", "claims"],
         cwd=ROOT,
         capture_output=True,
         text=True,

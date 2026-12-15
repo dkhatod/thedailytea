@@ -1,10 +1,12 @@
 """`make denominator`: the instruments that print a rate, and the population each one speaks for.
 
 Seven instruments in this tree printed a rate over a subset of the population they name, and none of
-the seven printed the subset (ADR 0195). Each was found by a different lane and fixed as its own bug;
+the seven printed the subset (ADR 0195). Each was found by a different lane and fixed as its own
+bug;
 the eighth fix is what this file stops. It is a **registry, not a dashboard**: a dashboard would
 *quote* these numbers, and the defects are in production, not in presentation. So every row is a
-name, the axis it counts, and a **callable** that returns the row's real numbers from the real source
+name, the axis it counts, and a **callable** that returns the row's real numbers from the real
+source
 of truth — never a hard-coded constant, because a constant is the page inventing its own confidence.
 
 Three verdicts, and the middle one is the point:
@@ -12,14 +14,15 @@ Three verdicts, and the middle one is the point:
 - **DENOMINATED** — the rate is above the floor *and* its eligible set is the whole population.
 - **UNKNOWN** — with the reason: below the floor, or a population nothing can enumerate, or the
   store is absent. A zero that means "not tried" is the defect this ADR exists to kill.
-- **UNREGISTERED** — a name with no way to compute its numbers. That is a red (exit 1), and it is the
+- **UNREGISTERED** — a name with no way to compute its numbers. That is a red (exit 1), and it is
+the
   ratchet: the row count may not rise without a row.
 
 `exit 0` when every registered row prints a denominator or an UNKNOWN with a reason; `exit 1` on an
 UNREGISTERED row or a CONTRADICTION (an instrument counting more items than the population holds);
 `exit 2` on ``--only`` naming no registered instrument.
 
-Usage: ``uv run python scripts/denominator.py [--root PATH] [--only NAME]`` — or ``make denominator``.
+Usage: ``uv run python scripts/denominator.py [--root PATH] [--only NAME]``, or `make denominator`.
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from harness.core.denominator import denominator  # noqa: E402 - after ROOT
+from harness.core.denominator import denominator  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The prefixes `coverage_collect` can speak for: the candidate population of an affected-test edge.
 SOURCE_PREFIXES = ("backend/app/", "frontend/src/")
@@ -71,7 +74,7 @@ def _shared(root: Path) -> Path:
         from tdt_test_visibility.home import shared_checkout  # pyrefly: ignore[missing-import]
 
         return shared_checkout(root)
-    except Exception:  # noqa: BLE001 - a missing observer package is the row's reason, not a crash
+    except Exception:
         return root
 
 
@@ -98,7 +101,7 @@ def _jsonl(path: Path) -> list[dict]:
 
 
 def _claims(root: Path) -> Reading:
-    """Resolved predictions over every prediction: the register's own two numbers, no re-derivation."""
+    """Resolved predictions over every prediction: the register's numbers, not a re-derivation."""
     path = root / "claims.jsonl"
     if not path.is_file():
         return Reading(None, None, f"no register at {path.name}")
@@ -107,7 +110,7 @@ def _claims(root: Path) -> Reading:
     sys.path.insert(0, str(ROOT / "harness" / "bin"))
     try:
         import claims as owner  # pyrefly: ignore[missing-import]
-    except Exception:  # noqa: BLE001
+    except Exception:
         return Reading(None, None, "harness/bin/claims.py did not import, so no row was counted")
     predictions, judgements, _broken = owner.load(path)
     today = datetime.datetime.now(datetime.UTC).date()
@@ -146,7 +149,7 @@ def _receipts(root: Path) -> Reading:
         from core.capacity_report import read_rows  # pyrefly: ignore[missing-import]
 
         rows, _unreadable = read_rows(path)
-    except Exception:  # noqa: BLE001
+    except Exception:
         rows = _jsonl(path)
     return Reading(sum(1 for row in rows if row.get("cpu_s") is not None), len(rows))
 
@@ -197,8 +200,11 @@ def _recordable(root: Path) -> list[str]:
         if not base.is_dir():
             continue
         for path in base.rglob("*"):
-            if path.suffix in SOURCE_SUFFIXES and path.is_file() and "node_modules" not in path.parts:
-                found.append(path.relative_to(root).as_posix())
+            if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                continue
+            if "node_modules" in path.parts:
+                continue
+            found.append(path.relative_to(root).as_posix())
     return found
 
 
@@ -216,7 +222,7 @@ def _quick(root: Path) -> Reading:
     candidates = _recordable(root)
     try:
         conn = _lake_connection(root)
-    except Exception as exc:  # noqa: BLE001 - an unreadable lake is the row's reason
+    except Exception as exc:
         conn = None
         reason = f"the lake did not open ({type(exc).__name__})"
     else:
@@ -224,10 +230,9 @@ def _quick(root: Path) -> Reading:
     if conn is None:
         return Reading(None, None, reason)
     try:
-        covered = {
-            row[0] for row in conn.execute("SELECT DISTINCT source_file FROM test_coverage").fetchall()
-        }
-    except Exception as exc:  # noqa: BLE001
+        rows = conn.execute("SELECT DISTINCT source_file FROM test_coverage").fetchall()
+        covered = {row[0] for row in rows}
+    except Exception as exc:
         return Reading(None, None, f"the lake has no test_coverage table ({type(exc).__name__})")
     finally:
         conn.close()
@@ -242,18 +247,19 @@ def _lake(root: Path) -> Reading:
     """
     try:
         conn = _lake_connection(root)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return Reading(None, None, f"the lake did not open ({type(exc).__name__})")
     if conn is None:
         return Reading(None, None, f"no lake at {_lake_file(root)}")
     try:
-        total, passed = conn.execute(
+        counted = conn.execute(
             "SELECT count(*), count(*) FILTER (WHERE ok) FROM coverage_runs"
         ).fetchone()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return Reading(None, None, f"the lake has no coverage_runs table ({type(exc).__name__})")
     finally:
         conn.close()
+    total, passed = counted or (0, 0)
     if not total:
         return Reading(None, None, "no coverage run has been ingested")
     return Reading(
@@ -289,7 +295,7 @@ def render(instruments: Sequence[Instrument], root: Path) -> tuple[list[str], in
             continue
         try:
             reading = instrument.read(root)
-        except Exception as exc:  # noqa: BLE001 - a row that crashes is a row that cannot measure
+        except Exception as exc:
             reading = Reading(None, None, f"the reading raised {type(exc).__name__}: {exc}")
         text = denominator(reading.measured, reading.eligible, reason=reading.reason)
         if "CONTRADICTION" in text:
@@ -323,7 +329,8 @@ def main(argv: list[str] | None = None) -> int:
         if not rows:
             known = ", ".join(row.name for row in INSTRUMENTS)
             sys.stderr.write(
-                f"denominator: exit 2 — no instrument named '{args.only}'; the registry names: {known}\n"
+                f"denominator: exit 2 — no instrument named '{args.only}'; the registry names:"
+                f" {known}\n"
             )
             return 2
     lines, code = render(rows, Path(args.root).resolve())

@@ -60,7 +60,10 @@ EXIT_OK, EXIT_RED, EXIT_USAGE = 0, 1, 2
 #: The one home for a rate's string (ADR 0195). `sys.path` because this file runs as a script from
 #: `harness/bin/`, where the repository root is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness.core.denominator import denominator  # noqa: E402 - after the root
+from harness.core.denominator import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    denominator,
+)
+
 # The score prints at most this many rows before it stops grouping by lane.
 MAX_GROUPS = 40
 
@@ -265,7 +268,8 @@ def cmd_list(predictions, judged, today) -> int:
     because nothing on the page said 8 exist; and a register with no row at all printed
     *every prediction has an outcome* over zero predictions, which is the defect ADR 0195 names.
     """
-    print(f"claims: resolved {denominator(len(_resolved(predictions, judged, today)), len(predictions))}")
+    resolved = len(_resolved(predictions, judged, today))
+    print(f"claims: resolved {denominator(resolved, len(predictions))}")
     if not predictions:
         sys.stderr.write(
             "claims: exit 2 — the register holds no prediction, so nothing was measured\n"

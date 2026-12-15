@@ -20,7 +20,7 @@ import re
 
 import pytest
 
-from harness.core.denominator import denominator
+from harness.core.denominator import denominator  # pyrefly: ignore[missing-import]
 
 
 def test_above_the_floor_it_prints_the_fraction_and_the_rate() -> None:
@@ -78,7 +78,7 @@ def test_an_unknown_population_never_prints_a_fraction_it_did_not_measure() -> N
 
 
 def test_a_reason_outranks_the_floor_because_it_is_the_stronger_fact() -> None:
-    """Above the floor but the eligible set is a lower bound: the rate is still not a measurement."""
+    """Above the floor, but the eligible set is a lower bound: the rate is not a measurement."""
     assert (
         denominator(20, 20, reason="nothing names the population to review")
         == "20/20 — UNKNOWN (nothing names the population to review)"

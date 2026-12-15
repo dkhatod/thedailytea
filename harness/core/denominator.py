@@ -22,7 +22,7 @@ honest shape the ADR names instead of a round denominator chosen for how it read
 
 from __future__ import annotations
 
-#: The share of its population an instrument must have measured before its rate is printed as a rate.
+#: The share of its population an instrument must have measured before its rate prints as a rate.
 #: 0.80 because below it the rate moves more than the floor it is compared against: at 4/5 one more
 #: item changes the answer by 20 points, and no lane's claim survives that.
 FLOOR = 0.80
