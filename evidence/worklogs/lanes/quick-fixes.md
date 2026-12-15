@@ -1,7 +1,7 @@
 # quick-fixes — work log
 
-**Wall clock:** 2026-12-15T01:07:20-05:00 → 2026-12-15T03:05-05:00   **Commands:** 46
-**Tip at start:** 21d9bc448   **Tip at end:** aad0f7c00   **Files touched:** 12
+**Wall clock:** 2026-12-15T01:07:20-05:00 → 2026-12-15T03:20-05:00   **Commands:** 52
+**Tip at start:** 21d9bc448   **Tip at end:** 6ff3c61ed   **Files touched:** 14
 **Claim:** `scripts/quick.py scripts/quick_affected.py scripts/ops.py Makefile scripts/tests/test_quick.py`
 (plus `scripts/ops_types.py`, `scripts/quick_page.py`, `scripts/tests/{conftest,quick_lake,test_quick_row}.py`,
 `harness/tests/test_ops.py`, `AGENTS.md`, `docs/README.md`, `docs/testing-and-deployment.md`)
