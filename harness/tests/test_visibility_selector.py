@@ -671,7 +671,7 @@ def test_fallback_import_channel_selects_walk_progress_escape(tmp_path: Path) ->
     assert sel.mode == "fallback"
     got = set(sel.nodeids())
     assert WALK_PROGRESS in got  # the escape: desk token walk != composition
-    assert "import:app.composition.walk" in sel.selected[WALK_PROGRESS]
+    assert "import:app.composition.walk (depth 1)" in sel.selected[WALK_PROGRESS]
     assert WALK in got and STATE in got  # same-desk fallback still fires
     assert PLUG not in got and API not in got
 
@@ -690,7 +690,7 @@ def test_coverage_import_channel_selects_importer_of_changed_module(
     sel = _select(conn, root, base, head)
     assert sel.mode == "coverage"
     assert WALK_PROGRESS in sel.selected
-    assert "import:app.composition.walk" in sel.selected[WALK_PROGRESS]
+    assert "import:app.composition.walk (depth 1)" in sel.selected[WALK_PROGRESS]
 
 
 def _cli_affected_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:

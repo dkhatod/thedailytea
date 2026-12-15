@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 from contextlib import suppress
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Any
 
 from .common import digest_bytes, read_json
 from .home import run_root
-from .provenance import dirty_tree_warning, lake_path_text, nothing_measured
+from .provenance import lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
 from .run_completion import source_line, stale_ok_line
@@ -388,9 +387,7 @@ def _ingest_command(args: list[str]) -> int:
 
 
 def _affected_command(args: list[str]) -> int:
-    """Shadow-mode selection: print nodeids (pipeable), or --json; --record logs it."""
-    from .lake import connect
-    from .selector import record_selection, select_tests
+    """`observe affected`: nodeids and the honesty lines (selector_command.py).
 
     base: str | None = None
     head: str | None = None
@@ -477,6 +474,16 @@ def _affected_command(args: list[str]) -> int:
             print(nid)
     _record_usage("affected", "affected")
     return 0
+    One verb's contract lives in its own module, so this table stays a table;
+    the import is lazy like every handler's, and usage telemetry is recorded
+    here at the dispatch choke point rather than in the command.
+    """
+    from .selector_command import affected_command
+
+    code = affected_command(args, USAGE)
+    if code == 0:
+        _record_usage("affected", "affected")
+    return code
 
 
 def _sql_command(args: list[str]) -> int:

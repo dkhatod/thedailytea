@@ -1,0 +1,433 @@
+"""The module import graph read as a closure: ``C <- B <- A``, with a depth.
+
+`selector_imports.py` answers *what does this one file import*; this module
+answers *who reaches this file, and how far away*. They were one module until
+the closure arrived: the per-file AST helpers are short pure string work, while
+the graph needs a repo-wide text scan with a per-call memo, a depth cap and a
+cost model of its own. `selector.py` was at its ceiling too, so the seam had to
+go somewhere: here.
+
+**One identity per module: the file.** Names are guessed from a path, and the
+same file has several names depending on the sys.path root a caller chose --
+`scripts/lanes.py` is `scripts.lanes` from the repository and plain `lanes` to
+every sibling script, `harness/bin/tdt_test_visibility/lake.py` is
+`tdt_test_visibility.lake` to a test and `bin.tdt_test_visibility.lake` from
+nowhere. Matching names loses edges and then prints *"nothing imports this"*
+about a file half the scripts import, which is the one sentence this graph
+exists to make safe. So edges are resolved to **repo files** (every plausible
+sys.path root is tried), and a name is only used for printing.
+
+**Why the up-walk.** Selection asks "which tests reach the changed file", and
+a test's own imports are the only place to start. That question can be
+answered downwards (from each test's imports) or upwards (from the changed
+file). Both read the same edges; the up-walk is what the *report* needs,
+because fan-in ("what imports this") is the answer that makes a deletion safe,
+and it is the same graph read backwards. One walk, two callers:
+`selector.py` matches test imports against it, `scripts/impact.py` prints it.
+
+**The cap.** An unbounded closure reaches the whole repository through package
+``__init__`` files, which selects everything and therefore says nothing.
+``MAX_TEST_DEPTH`` bounds the import edges a test may sit behind (4 =
+test -> A -> B -> C -> changed file); when the cap truncates the answer the
+frontier is reported (:attr:`ReverseClosure.cap_hit`) instead of quietly
+widening the selection.
+
+**Honest limits.** Relative imports are resolved against the file's own
+package (``from .sibling import x`` is an edge); one deeper than the package
+tree cannot be, and is dropped rather than guessed at. A module bound through
+``importlib.import_module`` or a string is invisible; a test that reaches a
+file through a fixture has no import edge to see; and pytest loads every
+``conftest.py`` for the tests under it without any import statement, so those
+files have no fan-in at all. An ``if TYPE_CHECKING:`` import is a real edge at
+import time and is kept, and :meth:`ModuleGraph.typing_only_importers_of` says
+which importers exist only for annotations, because a reader deciding what a
+change reaches needs to know no runtime consumer exists.
+
+**The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
+files whose text does not contain the imported *module stem*, which every
+static import of a module file must contain. It used to compare the literal
+basename to ``__init__`` instead, so no package ``__init__.py`` could ever have
+an importer: 13 of this repository's 50 had one, read fan-in 0, and ``make
+impact`` printed "nothing imports this; a change here cannot reach a consumer"
+for them while the same run listed the tests that reach them. The same filter
+truncated the closure by 9.2 % of its selections, silently.
+**Never reintroduce a name-based filter.** A package has no sound name to
+filter on -- ``from .. import book`` names a child, ``from . import CONSTANT``
+names nothing -- so packages are scanned in full; for everything else the
+prefilter is only an optimisation over ``imports_of`` and is sound because
+:func:`_import_name` asks for the stem an import must contain. Anything
+narrower loses edges silently and re-opens the false sentence.
+"""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .selector_imports import _module_of
+
+#: Import edges a test may sit behind. 4 = test -> A -> B -> C -> changed
+#: file, which is deeper than any real chain in this repository measured so
+#: far and still bounded, so the closure cannot select everything.
+MAX_TEST_DEPTH = 4
+
+#: Directories that are a `sys.path` root in this repository: `backend/` and
+#: `harness/bin/` for the app and the tool, `scripts/` because scripts import
+#: each other by bare name, `harness/` for `harness.core.*`, `plugins/` for a
+#: plugin installed by path, and `""` for a top-level module.
+_PATH_ROOTS = ("backend/", "harness/bin/", "harness/", "scripts/", "plugins/", "")
+
+#: Python roots scanned for importers. `frontend/` has no python module that
+#: can import a backend module, and `.venv` must never be walked.
+_SCAN_ROOTS = ("backend", "harness", "scripts", "plugins")
+_SKIP = {"__pycache__", ".venv", "node_modules", "dist", "build", ".git", ".cache"}
+
+
+def _python_files(root: Path) -> list[str]:
+    """Repo-relative python files under the source roots (untracked included).
+
+    Untracked files matter: a dev loop adds a module and imports a changed one
+    before the first `git add`, and a closure that only saw the index would
+    miss exactly the file being written.
+    """
+    found: list[str] = []
+    for name in _SCAN_ROOTS:
+        base = root / name
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*.py"):
+            parts = path.relative_to(root).parts
+            if any(part in _SKIP for part in parts):
+                continue
+            found.append(path.relative_to(root).as_posix())
+    for path in root.glob("*.py"):  # conftest.py and friends
+        found.append(path.relative_to(root).as_posix())
+    return sorted(set(found))
+
+
+def module_file_candidates(module: str) -> list[str]:
+    """Repo paths a dotted import name can live at, every sys.path root tried."""
+    base = module.replace(".", "/")
+    if not base:
+        return []
+    paths: list[str] = []
+    for prefix in _PATH_ROOTS:
+        paths.extend((f"{prefix}{base}.py", f"{prefix}{base}/__init__.py"))
+    return paths
+
+
+def _import_name(rel_file: str) -> str:
+    """The name an import statement that resolves to ``rel_file`` must contain.
+
+    A module is imported by its own stem. This is the only sound prefilter for
+    a module file, and it is still not sound for a package ``__init__.py``:
+    importers write ``from .. import sibling`` or ``from . import CONSTANT``,
+    which name nothing in the package's own path -- so
+    :meth:`ModuleGraph._candidates` does not prefilter those at all.
+    """
+    return Path(rel_file).stem
+
+
+def _typing_guarded(tree: ast.AST) -> set[int]:
+    """Ids of the AST nodes under an ``if TYPE_CHECKING:`` (or ``typing.``) test."""
+    guarded: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        name = test.attr if isinstance(test, ast.Attribute) else getattr(test, "id", "")
+        if name != "TYPE_CHECKING":
+            continue
+        guarded.update(id(child) for child in ast.walk(node))
+    return guarded
+
+
+def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
+    """(every module the file imports, those imported only for typing).
+
+    The second set is what ``if TYPE_CHECKING:`` contributes and nothing else
+    does. It is a real import-time edge -- the AST walk is right to keep it --
+    but it is not a runtime consumer, and the two are printed differently.
+    """
+    try:
+        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, SyntaxError, ValueError):
+        return set(), set()
+    module = _module_of(rel_file)
+    package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]
+    parts = [part for part in package.split(".") if part]
+    guarded = _typing_guarded(tree)
+    all_mods: set[str] = set()
+    runtime_mods: set[str] = set()
+    typing_mods: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if len(parts) < node.level - 1:
+                    continue
+                anchor = parts[: len(parts) - (node.level - 1)]
+                name = ".".join(anchor + ([node.module] if node.module else []))
+            else:
+                name = node.module or ""
+            if not name:
+                continue
+            names = {name} | {f"{name}.{alias.name}" for alias in node.names if alias.name != "*"}
+        else:
+            continue
+        all_mods.update(names)
+        if id(node) in guarded:
+            typing_mods.update(names)
+        else:
+            runtime_mods.update(names)
+    return all_mods, typing_mods - runtime_mods
+
+
+def imports_of(root: Path, rel_file: str) -> set[str]:
+    """Every module a python file imports (AST, any nesting, relatives resolved).
+
+    ``from package import submodule`` contributes both names. Relative imports
+    are resolved against the file's own package -- ``from .sibling import x``
+    inside ``a.b.mod`` is ``a.b.sibling`` -- so the graph sees the
+    intra-package edges this repository writes for real.
+    """
+    return imports_split(root, rel_file)[0]
+
+
+@dataclass
+class ReverseClosure:
+    """Changed files by depth, and the files that reach them through imports.
+
+    ``by_file[importer] = (changed file, import edges from it)``. The depth a
+    *test* sits at is its own distance in this walk -- the test-to-import edge
+    is the last one -- so ``reach`` returns the level of the import it binds,
+    plus one.
+    """
+
+    graph: ModuleGraph
+    changed: tuple[str, ...] = ()
+    by_file: dict[str, tuple[str, int]] = field(default_factory=dict)
+    cap_hit: list[str] = field(default_factory=list)
+
+    def reach(self, rel_file: str) -> tuple[str, int] | None:
+        """(changed file, depth) this file's imports reach, or ``None``.
+
+        Depth is the number of import edges from the file to the changed file,
+        which is what a reader needs to judge an impact that went through two
+        modules. A file that imports a changed file is 1; one that imports a
+        file the changed file's package re-exports is 2, and so on.
+        """
+        changed = set(self.changed)
+        best: tuple[str, int] | None = None
+        for target in self.graph.files_imported_by(rel_file):
+            if target in changed:
+                found = (target, 1)
+            else:
+                known = self.by_file.get(target)
+                if known is None:
+                    continue
+                found = (known[0], known[1] + 1)
+            if found[1] > MAX_TEST_DEPTH:
+                continue  # beyond the cap: reported, never selected
+            if best is None or found[1] < best[1]:
+                best = found
+        return best
+
+    def depth_to(self, rel_file: str) -> int | None:
+        """Edges from the changed file to ``rel_file`` (0 = it is changed)."""
+        if rel_file in self.changed:
+            return 0
+        found = self.by_file.get(rel_file)
+        return found[1] if found else None
+
+
+class ModuleGraph:
+    """Static import edges between this repository's files, cached per call.
+
+    ``root`` must be a checkout; nothing here runs git, so an untracked or
+    uncommitted module is part of the graph like any other file.
+    """
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root)
+        self._files: list[str] | None = None
+        self._imports: dict[str, tuple[set[str], set[str]]] = {}
+        self._edges: dict[str, set[str]] = {}
+        self._typing_edges: dict[str, set[str]] = {}
+        self._mentioning: dict[str, list[str]] = {}
+        self._texts: dict[str, str] = {}
+
+    def files(self) -> list[str]:
+        if self._files is None:
+            self._files = _python_files(self.root)
+        return self._files
+
+    def _split_imports(self, rel_file: str) -> tuple[set[str], set[str]]:
+        cached = self._imports.get(rel_file)
+        if cached is None:
+            cached = imports_split(self.root, rel_file)
+            self._imports[rel_file] = cached
+        return cached
+
+    def imports_of_file(self, rel_file: str) -> set[str]:
+        """Parsed imports of one repo file (memoised per graph)."""
+        return self._split_imports(rel_file)[0]
+
+    def typing_only_imports_of_file(self, rel_file: str) -> set[str]:
+        """Names imported only under ``if TYPE_CHECKING:`` (memoised)."""
+        return self._split_imports(rel_file)[1]
+
+    def _package_ancestors(self, rel_file: str) -> list[str]:
+        """The package ``__init__.py`` files that loading ``rel_file`` executes.
+
+        ``from app.schemas.editions import FacetView`` names a module, never the
+        package -- but python runs ``app/schemas/__init__.py`` (and every
+        package above it) first, so those files have a consumer while their own
+        names appear in no import statement. Resolving only the names it was
+        given lost that edge and two first-party packages read fan-in 0, with
+        ``make impact`` printing "nothing imports this; a change here cannot
+        reach a consumer" above ``tests 0``. The repo is a namespace tree, so a
+        level without an ``__init__.py`` is skipped rather than ending the walk.
+        """
+        known = set(self.files())
+        found: list[str] = []
+        parent = Path(rel_file).parent
+        while str(parent) not in (".", ""):
+            init = f"{parent.as_posix()}/__init__.py"
+            if init in known and init != rel_file:
+                found.append(init)
+            parent = parent.parent
+        return found
+
+    def _resolve(self, rel_file: str, typing_only: bool) -> set[str]:
+        """Repo files the named imports resolve to: one file's edges, by file."""
+        cache = self._typing_edges if typing_only else self._edges
+        cached = cache.get(rel_file)
+        if cached is None:
+            names = (
+                self.typing_only_imports_of_file(rel_file)
+                if typing_only
+                else self.imports_of_file(rel_file)
+            )
+            known = set(self.files())
+            cached = {
+                candidate
+                for name in names
+                for candidate in module_file_candidates(name)
+                if candidate in known
+            }
+            if not typing_only:
+                # An import of `p.q.r` executes `p/q/__init__.py` too. Runtime
+                # edges only: under `if TYPE_CHECKING:` nothing executes.
+                cached |= {
+                    ancestor for target in cached for ancestor in self._package_ancestors(target)
+                }
+            cache[rel_file] = cached
+        return cached
+
+    def files_imported_by(self, rel_file: str) -> set[str]:
+        """The repo files one file's imports resolve to: its edges, by file."""
+        return self._resolve(rel_file, typing_only=False)
+
+    def typing_only_files_imported_by(self, rel_file: str) -> set[str]:
+        """The repo files one file imports only for annotations."""
+        return self._resolve(rel_file, typing_only=True)
+
+    def _text(self, rel: str) -> str:
+        """One file's text, read once per graph (a closure makes many passes)."""
+        cached = self._texts.get(rel)
+        if cached is None:
+            try:
+                cached = (self.root / rel).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                cached = ""
+            self._texts[rel] = cached
+        return cached
+
+    def _files_mentioning(self, name: str) -> list[str]:
+        """Files whose text contains ``name``: the cheap half of an import scan."""
+        cached = self._mentioning.get(name)
+        if cached is not None:
+            return cached
+        found = [rel for rel in self.files() if name in self._text(rel)]
+        self._mentioning[name] = found
+        return found
+
+    def _candidates(self, rel_file: str) -> list[str]:
+        """Files whose text could name an import of ``rel_file``.
+
+        This is the prefilter, and it is where the false sentence lived: it
+        compared ``Path(rel_file).name`` to ``__init__`` for every package
+        ``__init__.py``, so no file was ever a candidate and 13 of this
+        repository's 50 packages reported "nothing imports this". A package
+        also has **no** sound name to prefilter on -- ``from .. import book``
+        names a child, ``from . import CONSTANT`` names nothing in the tree --
+        so packages are scanned in full. The per-file memo makes that a
+        one-off: each file is parsed at most once per graph, which is cheaper
+        than one wrong "safe to delete".
+        """
+        if Path(rel_file).name == "__init__.py":
+            return self.files()
+        return self._files_mentioning(_import_name(rel_file))
+
+    def _importers(self, rel_file: str, typing_only: bool) -> list[str]:
+        """Files whose imports (or typing-only imports) resolve to ``rel_file``."""
+        edges_of = self.typing_only_files_imported_by if typing_only else self.files_imported_by
+        found = {
+            candidate
+            for candidate in self._candidates(rel_file)
+            if candidate != rel_file and rel_file in edges_of(candidate)
+        }
+        return sorted(found)
+
+    def importers_of(self, rel_file: str) -> list[str]:
+        """Files whose own imports resolve to ``rel_file``, one edge away."""
+        return self._importers(rel_file, typing_only=False)
+
+    def typing_only_importers_of(self, rel_file: str) -> list[str]:
+        """Importers that reach ``rel_file`` only for annotations, never at runtime."""
+        return self._importers(rel_file, typing_only=True)
+
+    def fan_in(self, rel_file: str) -> list[str]:
+        """What imports this file, one hop (the question before a deletion)."""
+        return self.importers_of(rel_file)
+
+    def fan_out(self, rel_file: str) -> list[str]:
+        """What this file imports, one hop (empty for an unknown file)."""
+        return sorted(self.files_imported_by(rel_file))
+
+    def reverse_closure(self, changed_files: list[str] | tuple[str, ...]) -> ReverseClosure:
+        """Everything that reaches ``changed_files`` through imports, depth-capped."""
+        changed = tuple(sorted({path for path in changed_files if path.endswith(".py")}))
+        closure = ReverseClosure(graph=self, changed=changed)
+        if not changed:
+            return closure
+        seen: dict[str, int] = dict.fromkeys(changed, 0)
+        # (file, the changed file it descends from); one level per pass, so
+        # the depth is the pass number and nothing needs recomputing.
+        frontier = [(path, path) for path in changed]
+        edges = 0
+        while frontier and edges < MAX_TEST_DEPTH:
+            level: list[tuple[str, str]] = []
+            for path, origin in frontier:
+                for importer in self.importers_of(path):
+                    if importer in seen:
+                        continue
+                    seen[importer] = edges + 1
+                    closure.by_file[importer] = (origin, edges + 1)
+                    level.append((importer, origin))
+            edges += 1
+            frontier = level
+        # The cap was hit when a file at the deepest recorded level still has
+        # importers: those sit one edge further than the cap allows, so naming
+        # them is the difference between a bounded answer and "everything",
+        # and a reader has to be able to see which it got.
+        if edges >= MAX_TEST_DEPTH:
+            for path, _origin in frontier:
+                closure.cap_hit.extend(
+                    importer for importer in self.importers_of(path) if importer not in seen
+                )
+        closure.cap_hit = sorted(set(closure.cap_hit))
+        return closure

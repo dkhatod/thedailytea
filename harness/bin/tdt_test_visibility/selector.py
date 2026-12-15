@@ -3,8 +3,12 @@
 Implements the /tmp/covspike algorithm against the lake: direct coverage
 hits on changed lines, one-hop neighbours (same test file / same desk,
 from direct hits only), non-flaky history boost, new/changed test files,
-always-core seam-check nodeids, and a >60% safety valve. Selection is
-only logged (``selection_runs``); no runner enforces it yet.
+import reachability through the reverse dependency closure (``C <- B <- A``,
+``selector_closure.py``), always-core seam-check nodeids, and a >60% safety
+valve. Selection is only logged (``selection_runs``); no runner enforces it
+yet, and the numbers that qualify it (how much of the graph is built, how
+often a recorded selection was wrong) are printed beside it by
+``impact_numbers.py``.
 
 Desk derivation: a source file's desk is the spike's ``desk_of`` path
 rule. A test's desks are the desks of the sources it covers when coverage
@@ -19,8 +23,9 @@ global configure/restore dance and classifies per touched path, while
 always-core is the whole table, unconditional (spike semantics). A direct
 ``tomllib`` read is the fallback when the loader cannot run.
 
-Changed ranges come from ``git diff base head`` (``-U0`` hunks); any git
-failure fails soft to a file-level list, then to no changes at all.
+Changed ranges come from ``git diff base head`` (``-U0`` hunks, read by
+``selector_diff.changed``); any git failure fails soft to a file-level
+list, then to no changes at all.
 """
 
 from __future__ import annotations
@@ -28,7 +33,6 @@ from __future__ import annotations
 import ast
 import re
 import shlex
-import subprocess
 import sys
 import uuid
 from contextlib import suppress
@@ -39,13 +43,15 @@ from typing import Any
 
 from .coverage_collect import expand_lines
 from .run_completion import latest_complete_coverage_run
-from .selector_imports import _import_candidates, _import_hits, _imports_of, _module_of
+from .selector_imports import _import_candidates, _module_of
+from .selector_closure import MAX_TEST_DEPTH, ModuleGraph
+from .selector_diff import changed as diff_changed
+from .selector_imports import _import_candidates, _module_of
 
 COVERAGE_MAX_AGE = timedelta(days=7)
 MAX_FRACTION = 0.6
 _FAIL_OUTCOMES = ("failed", "fail", "error")
 _PASS_OUTCOMES = ("passed", "pass")
-_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
 @dataclass
@@ -145,65 +151,6 @@ def _rows(conn: Any, sql: str, params: Any = ()) -> list[tuple[Any, ...]]:
         return []
 
 
-def _run_git(root: Path, args: list[str]) -> subprocess.CompletedProcess[str] | None:
-    try:
-        return subprocess.run(
-            ["git", *args],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except Exception:
-        return None
-
-
-def _changed(
-    root: Path, base: str, head: str
-) -> tuple[list[str], dict[str, list[tuple[int, int]]], str | None, str]:
-    """(files, ranges, error, resolved_head); ranges absent = file-level."""
-    resolved = head
-    rev = _run_git(root, ["rev-parse", head]) if head and not head.startswith("-") else None
-    if rev is not None and rev.returncode == 0 and rev.stdout.strip():
-        resolved = rev.stdout.strip()
-    if not base or not head or base.startswith("-") or head.startswith("-"):
-        return [], {}, "invalid ref", resolved
-    names = _run_git(root, ["diff", "--name-only", "--no-color", base, head])
-    if names is None or names.returncode != 0:
-        return [], {}, "git diff failed", resolved
-    name_list = [ln.strip() for ln in names.stdout.splitlines() if ln.strip()]
-    diff = _run_git(root, ["diff", "--unified=0", "--no-color", base, head])
-    if diff is None or diff.returncode != 0:
-        return name_list, {}, "git diff failed", resolved
-    files: list[str] = []
-    ranges: dict[str, list[tuple[int, int]]] = {}
-    current = ""
-    removed = ""
-    for line in diff.stdout.splitlines():
-        if line.startswith("--- a/"):
-            removed = line[6:]
-        elif line.startswith("+++ b/"):
-            current = line[6:]
-            if current not in files:
-                files.append(current)
-        elif line.startswith("+++ /dev/null"):
-            current = removed
-            if current and current not in files:
-                files.append(current)
-        elif line.startswith("@@ ") and current:
-            match = _HUNK_RE.match(line)
-            if match:
-                lo = int(match.group(1))
-                count = int(match.group(2)) if match.group(2) else 1
-                hi = lo + count - 1 if count > 0 else lo
-                ranges.setdefault(current, []).append((lo, hi))
-    for name in name_list:  # binary / rename-only entries have no hunks
-        if name not in files:
-            files.append(name)
-    return files, ranges, None, resolved
-
-
 def _discover_test_nodeids(root: Path, rel_file: str) -> list[str]:
     """AST-discover test nodeids in a changed python test file (no pytest run)."""
     if not rel_file.endswith(".py"):
@@ -293,7 +240,9 @@ def select_tests(
     """Spike algorithm over the lake; see module docstring for the shape."""
     root_path = Path(root).resolve() if root else Path(__file__).resolve().parents[3]
     head = head_sha or "HEAD"
-    changed_files, changed_ranges, git_error, resolved_head = _changed(root_path, base_ref, head)
+    changed_files, changed_ranges, git_error, resolved_head = diff_changed(
+        root_path, base_ref, head
+    )
     sel = Selection(
         base=base_ref,
         head=resolved_head,
@@ -408,27 +357,42 @@ def select_tests(
             if hit:
                 sel.add(nid, f"fallback:same-desk:{sorted(hit)[0]}")
 
-    # Import channel (both modes, parsed once per call): an importer binds
-    # a changed module at import time, which the filename-desk heuristic
-    # (test_walk_progress: "walk" != "composition", the proven escape) and
-    # line coverage (changed lines never executed by the importer) miss.
-    # Candidates: universe python test files + backend/tests on disk
-    # (nodeids discovered for files the lake has not seen). Other test
+    # Import channel (both modes, the closure computed once per call): a test
+    # binds a changed file at import time, directly or through the modules in
+    # between -- the reverse closure C <- B <- A, depth-capped so a deep
+    # chain cannot select everything (selector_closure.py). Reasons name the
+    # changed module and the depth reached (``import:app.comp.deep.c (depth
+    # 3)``) because a reader must be able to judge an impact that went through
+    # two modules. Candidates: universe python test files + backend/tests on
+    # disk (nodeids discovered for files the lake has not seen). Other test
     # kinds keep their existing channels.
-    changed_modules = sorted(module for module in (_module_of(f) for f in code_files) if module)
-    if changed_modules:
+    closure_paths = [path for path in code_files if path.endswith(".py")]
+    closure_depth = 0
+    closure_files = 0
+    closure_cap_hit: list[str] = []
+    # The nodeids this channel selected, and the subset the lake had never
+    # seen: the valve must not count the second set as existing universe.
+    closure_selected: set[str] = set()
+    closure_discovered: set[str] = set()
+    if closure_paths:
         universe_by_file: dict[str, list[str]] = {}
         for nid in universe:
             universe_by_file.setdefault(file_of.get(nid) or nid.split("::")[0], []).append(nid)
-        candidates = _import_candidates(root_path, universe_by_file, _is_test_file)
-        for rel in sorted(candidates):
-            hits = _import_hits(_imports_of(root_path, rel), changed_modules)
-            if not hits:
+        graph = ModuleGraph(root_path)
+        closure = graph.reverse_closure(closure_paths)
+        closure_files, closure_cap_hit = len(closure.by_file), closure.cap_hit
+        for rel in sorted(_import_candidates(root_path, universe_by_file, _is_test_file)):
+            reached = closure.reach(rel)
+            if reached is None:
                 continue
+            target, depth = reached
+            closure_depth = max(closure_depth, depth)
             nodeids = universe_by_file.get(rel) or _discover_test_nodeids(root_path, rel)
             for nid in nodeids:
-                for module in hits:
-                    sel.add(nid, f"import:{module}")
+                sel.add(nid, f"import:{_module_of(target) or target} (depth {depth})")
+                closure_selected.add(nid)
+                if nid not in universe:
+                    closure_discovered.add(nid)
                 universe.add(nid)
 
     # Uncovered changed ranges, reported explicitly (never silently dropped).
@@ -469,7 +433,9 @@ def select_tests(
 
     sel.stats = {
         "selected": len(sel.selected),
-        "universe": len(universe),
+        # The universe the valve and the printed breadth are measured
+        # against: the lake's tests, not that set plus the closure's answer.
+        "universe": len(universe) - len(closure_discovered),
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
         "coverage_note": pick.note,
@@ -477,8 +443,19 @@ def select_tests(
         "stale_coverage": stale or not usable,
         "safety_valve": False,
         "git_error": git_error,
+        # The import closure's own shape, printed beside the selection: the
+        # deepest test-to-changed-module depth reached, the nodeids it selected
+        # (its breadth against `universe`), how many of those the lake had
+        # never run, and any module whose importers fell past the cap
+        # (MAX_TEST_DEPTH) and were NOT selected.
+        "import_closure_depth": closure_depth,
+        "import_closure_files": closure_files,
+        "import_closure_nodeids": len(closure_selected - closure_discovered),
+        "import_closure_discovered": len(closure_discovered),
+        "import_closure_cap_hit": closure_cap_hit,
+        "import_closure_max_depth_cap": MAX_TEST_DEPTH,
     }
-    if universe and len(sel.selected) > MAX_FRACTION * len(universe):
+    if sel.stats["universe"] and len(sel.selected) > MAX_FRACTION * sel.stats["universe"]:
         for nid in sorted(universe):
             sel.add(nid, "safety-valve:selection-too-broad")
         sel.mode = "all"
@@ -515,14 +492,16 @@ def record_selection(conn: Any, selection: Selection, pr: str | int) -> str:
     return run_id
 
 
-def compute_escapes(conn: Any, selection_run_id: str) -> dict[str, Any]:
+def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -> dict[str, Any]:
     """Score later-run failures against a recorded selection (spike metric).
 
     Later = runs started after the selection was recorded. A failure pair
     (nodeid, signature) escapes unless its nodeid was selected, the nodeid
     is flaky on prior history, or the signature was seen before the
     selection. ``rate`` is escaped pairs over all not-selected failure
-    pairs. Results are persisted back onto the selection row.
+    pairs. ``persist`` writes the score back onto the selection row; the
+    selection command scores read-only by default because that is how it
+    opens the lake.
     """
     rows = _rows(
         conn,
@@ -594,9 +573,10 @@ def compute_escapes(conn: Any, selection_run_id: str) -> dict[str, Any]:
         "escaped_nodeids": escaped_nodeids,
         "escaped_signatures": escaped_signatures,
     }
-    conn.execute(
-        "UPDATE selection_runs SET escaped_nodeids = ?, escaped_signatures = ?"
-        " WHERE run_id = ? AND pr = ?",
-        [escaped_nodeids, escaped_signatures, selection_run_id, str(pr)],
-    )
+    if persist:
+        conn.execute(
+            "UPDATE selection_runs SET escaped_nodeids = ?, escaped_signatures = ?"
+            " WHERE run_id = ? AND pr = ?",
+            [escaped_nodeids, escaped_signatures, selection_run_id, str(pr)],
+        )
     return result
