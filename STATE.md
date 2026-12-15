@@ -1,3 +1,25 @@
+# STATE — lane/caught-by (worktree `/private/tmp/wt-cb`, base `origin/land/final5` @ `cdeefdeb0`)
+
+**Merged:** nothing yet — 1 commit. `caught_by: gate | review | owner` on every finding in
+`evidence/reviews.jsonl`, validated by `--check` (absent key → `NO CAUGHT_BY` red; `sometimes` →
+`CAUGHT_BY` red; `null` prints as `nm` and leaves the denominator), and `make reviews` now prints
+`gate 1/36 (3%) · review 35/36 · owner 0/36 · nm 3` plus `gate should own next: make selftest — 4
+review-caught finding(s)`.
+
+**Next command:** `make verify-docs BASE=origin/land/final5` for the `REVIEW.md` + Makefile comment,
+then `git push origin lane/caught-by`.
+
+**Open question:** is `null` (printed `nm`) the right spelling for "the row's text proves none of
+the three", versus a stored `"nm"`? The brief forbids a fourth *value for unclear*, and `null` keeps
+the closed set at three while still printing the count. Provisional until the owner rules.
+
+**Last thing that worked:** `make reviews ARGS=--check` → exit 0, 39 findings classified
+(1 gate · 35 review · 3 unproven); `pytest scripts/tests/test_reviews.py` → 25 passed, 1 red that is
+red at the base too (`test_the_committed_ledger_carries_the_three_backfilled_rows`, proven in
+`/tmp/cb-clean`).
+
+---
+
 # STATE — land/final5 (landing lane `land-devx`)
 
 **Base:** `land/final4` @ `e9517d8a1`, worktree `/tmp/wt-ldevx`, branch `land/final5`.

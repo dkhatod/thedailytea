@@ -18,6 +18,12 @@ outlive the prose that produced them:
   review that predates the ledger) or `independence: not_applicable (author)` (a self-review,
   which the coverage count refuses to count anyway). An independent review may not discharge its
   own findings: that is exactly the move the ledger exists to make impossible.
+* **Every finding says who caught it.** `caught_by` is `gate`, `review` or `owner` — the class of
+  instrument that found it — or `null` where the row's own text proves none of the three. The
+  ledger prints the tally **with its denominator** (`gate 2/6 (33%) · review 3/6 · owner
+  1/6 · nm 1`) and names the largest `review` class, so the next instrument has a target rather
+  than a hunch. `null` is not a fourth class: it is the record refusing to guess, and the `nm`
+  count is printed beside the denominator so an author cannot hide behind it.
 
 **The three exits, and what each one means.**
 
@@ -31,7 +37,10 @@ outlive the prose that produced them:
 
 **What it cannot see.** It cannot prove absence — a reviewer who missed a defect is not evidence
 that there is none. It cannot tell whether a `trustworthy` verdict was earned, only that the
-reviewer signed one on bytes that still exist. **The two questions live in two commands**: `--check`
+reviewer signed one on bytes that still exist. It cannot audit a `caught_by` claim: a reviewer who
+writes `gate` may be wrong about which instrument red'd first, and the field counts the class that
+*found* a defect, not the gate that could have. **The two questions live in two
+commands**: `--check`
 proves `subject_sha` exists and `--due` proves it is still current, so a `--check`-only run is green
 on a review of a tree that has moved — ask both, which is what `make verify-docs` does in a review
 lane. A `backfilled` row is bound by its expiry alone (`--due` does not ask whether its subject has
@@ -45,7 +54,8 @@ Usage:
 
     make reviews                    # every row: verdict, expiry, findings, the sha it is of
     make reviews ARGS=--due         # stale or expiring rows; exit 1 when one is past its expiry
-    make reviews ARGS=--check       # exit 1 on a missing sha, a broken row, an untracked finding
+    make reviews ARGS=--check       # exit 1 on a missing sha, a broken row, an untracked finding,
+                                    # or a finding that does not say who caught it
     make crit PAGE=<path>           # the five questions, on a real rendered page
 """
 
@@ -80,6 +90,13 @@ VERDICTS = (
 )
 #: `self` is not a value: a review of the reviewer's own work is a second opinion, never a review.
 SELF = "self"
+#: Who caught a finding: the closed set the row's own text can prove. `nm` is not a member — a
+#: finding whose record proves none of these is `null`, which is excluded from every denominator.
+CAUGHT = ("gate", "review", "owner")
+#: What an unproven finding prints as: a count beside the denominator, never a part of it.
+NOT_MEASURED = "nm"
+#: A finding with no `caught_by` key at all, which is a red rather than a not-measured.
+MISSING = object()
 #: The key `--check` treats as load-bearing: a review with no expiry certifies a tree for ever.
 REQUIRED = ("id", "subject", "subject_sha", "reviewer", "grid", "verdict", "expires")
 #: Inside this window a review is "expiring", and `--due` names it before it reds.
@@ -110,18 +127,61 @@ class Problem:
 
 @dataclass
 class Ledger:
-    """What the ledger says today: the rows, what is due, and the exit that follows."""
+    """What the ledger says today: rows, what is due, who caught what, and the exit."""
 
     rows: list[dict[str, Any]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
     due: list[str] = field(default_factory=list)
     expired: list[str] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
+    recall: dict[str, int] = field(default_factory=dict)
+    measured: int = 0
+    unproven: int = 0
+
+    def __post_init__(self) -> None:
+        """Tally who caught each finding, once, so no caller has to remember to."""
+        self.recall = dict.fromkeys(CAUGHT, 0)
+        for row in self.rows:
+            for finding in _findings(row):
+                caught = finding["caught_by"]
+                if caught in CAUGHT:
+                    self.recall[str(caught)] += 1
+                    self.measured += 1
+                elif caught is None:
+                    self.unproven += 1
 
     def counted(self) -> list[dict[str, Any]]:
         """The rows a coverage total may use: a backfilled or author row is a record, not a
         claim."""
         return [row for row in self.rows if not _quarantined(row)]
+
+    def recall_line(self) -> str:
+        """`gate 2/6 (33%) · review 3/6 · owner 1/6 · nm 1` — never a percentage without its
+        denominator, never a denominator without the count that was left out of it."""
+        measured = self.measured
+        percent = f" ({round(100 * self.recall.get('gate', 0) / measured)}%)" if measured else ""
+        return " · ".join(
+            [
+                f"gate {self.recall.get('gate', 0)}/{measured}{percent}",
+                f"review {self.recall.get('review', 0)}/{measured}",
+                f"owner {self.recall.get('owner', 0)}/{measured}",
+                f"{NOT_MEASURED} {self.unproven}",
+            ]
+        )
+
+    def next_gate(self) -> str:
+        """The largest `review` class: the one line that turns the ratio into a target."""
+        counts: dict[str, int] = {}
+        for row in self.rows:
+            for finding in _findings(row):
+                if finding["caught_by"] == "review":
+                    counts[_class(row)] = counts.get(_class(row), 0) + 1
+        if not counts:
+            return "next gate: NOT MEASURED (no review-caught finding in the ledger)"
+        most = max(counts.values())
+        leaders = [name for name, count in counts.items() if count == most]
+        tied = f" (tied with {', '.join(leaders[1:])})" if len(leaders) > 1 else ""
+        return f"gate should own next: {leaders[0]} — {most} review-caught finding(s){tied}"
 
     def line(self) -> str:
         counted = self.counted()
@@ -171,14 +231,34 @@ def read(path: Path) -> list[dict[str, Any]]:
 
 
 def _findings(row: dict[str, Any]) -> list[dict[str, Any]]:
-    """The findings as `{ref, text}`. A bare string is legal and can never be tracked by ref."""
+    """The findings as `{ref, text, caught_by}`. A bare string is legal, can never be tracked by
+    ref, and can never say who caught it."""
     out: list[dict[str, Any]] = []
     for one in row.get("findings") or []:
         if isinstance(one, dict):
-            out.append({"ref": str(one.get("ref") or ""), "text": str(one.get("text") or "")})
+            out.append(
+                {
+                    "ref": str(one.get("ref") or ""),
+                    "text": str(one.get("text") or ""),
+                    "caught_by": one.get("caught_by", MISSING),
+                }
+            )
         else:
-            out.append({"ref": "", "text": str(one)})
+            out.append({"ref": "", "text": str(one), "caught_by": MISSING})
     return out
+
+
+def _class(row: dict[str, Any]) -> str:
+    """The class a finding belongs to: the subject the row reviewed, cut at its first aside.
+
+    The class is not invented here. The row already names the artefact it read, so a count over
+    rows is a count over subjects rather than over a hunch: `scripts/facts.py` and `make selftest`
+    are classes, and a gate can own one of them.
+    """
+    subject = str(row.get("subject") or row.get("id") or "unclassified")
+    for aside in (" (", " — ", " @ "):
+        subject = subject.split(aside)[0]
+    return subject.strip() or "unclassified"
 
 
 def _quarantined(row: dict[str, Any]) -> bool:
@@ -284,6 +364,25 @@ def check(
             )
         addressed = {int(one) for one in row.get("addressed") or [] if str(one).isdigit()}
         for index, finding in enumerate(_findings(row)):
+            caught = finding["caught_by"]
+            if caught is MISSING:
+                ledger.problems.append(
+                    Problem(
+                        rid,
+                        "NO CAUGHT_BY",
+                        f"finding {index} says nothing about who caught it — `gate`, `review`, "
+                        "`owner`, or null when this row's own text proves none of the three",
+                    )
+                )
+            elif caught is not None and caught not in CAUGHT:
+                ledger.problems.append(
+                    Problem(
+                        rid,
+                        "CAUGHT_BY",
+                        f"finding {index}: {caught!r} is not one of {list(CAUGHT)} — `sometimes` "
+                        "is an essay; null is how the record says it does not prove one",
+                    )
+                )
             ref = finding["ref"]
             if ref and ref in tracked:
                 continue
@@ -451,14 +550,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "findings": ledger.counts["findings"],
                         "problems": [str(one) for one in ledger.problems],
                         "expired": ledger.expired,
+                        "recall": {
+                            **ledger.recall,
+                            "measured": ledger.measured,
+                            NOT_MEASURED: ledger.unproven,
+                        },
+                        "next_gate": ledger.next_gate(),
                         "code": 1 if (ledger.problems or ledger.expired) else 0,
                     },
                     indent=2,
                 )
             )
         else:
-            print(ledger.line())
-            print(ledger.text())
+            _report(ledger)
         return 1 if (ledger.problems or ledger.expired) else 0
 
     if args.due:
@@ -476,8 +580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             )
         else:
-            print(ledger.line())
-            print(ledger.text())
+            _report(ledger)
         return 1 if ledger.expired else 0
 
     ledger = Ledger(rows=rows)
@@ -501,9 +604,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    print(ledger.line())
-    print(ledger.text())
+    _report(ledger)
     return 0
+
+
+def _report(ledger: Ledger) -> None:
+    """The four lines every human-readable run shares: the total, who caught what, the target, the
+    rows."""
+    print(ledger.line())
+    print(ledger.recall_line())
+    print(ledger.next_gate())
+    print(ledger.text())
 
 
 def _crit(

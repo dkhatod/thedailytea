@@ -127,7 +127,14 @@ def test_a_finding_in_no_reds_row_is_red(
 ) -> None:
     """An unaddressed finding is a `reds` row, not a paragraph: a ref in no row is red."""
     row = _row(
-        repo, findings=[{"ref": "nobody-tracks-this", "text": "the page prints — with exit 0"}]
+        repo,
+        findings=[
+            {
+                "ref": "nobody-tracks-this",
+                "text": "the page prints — with exit 0",
+                "caught_by": "review",
+            }
+        ],
     )
     _ledger(tmp_path, [row])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 1
@@ -137,7 +144,12 @@ def test_a_finding_in_no_reds_row_is_red(
 
 def test_the_same_finding_is_green_once_a_reds_row_names_it(repo: Path, tmp_path: Path) -> None:
     """The discharge path, proven: the *only* thing that changed is the `reds` row."""
-    row = _row(repo, findings=[{"ref": "tracked", "text": "the page prints — with exit 0"}])
+    row = _row(
+        repo,
+        findings=[
+            {"ref": "tracked", "text": "the page prints — with exit 0", "caught_by": "review"}
+        ],
+    )
     _ledger(tmp_path, [row], [{"id": "tracked", "state": "accepted"}])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 0
 
@@ -146,7 +158,11 @@ def test_a_forward_row_may_not_discharge_its_own_finding(
     repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`addressed` is legal only on a quarantined row; otherwise a reviewer acquits itself."""
-    row = _row(repo, findings=[{"ref": "mine", "text": "a real defect"}], addressed=[0])
+    row = _row(
+        repo,
+        findings=[{"ref": "mine", "text": "a real defect", "caught_by": "review"}],
+        addressed=[0],
+    )
     _ledger(tmp_path, [row])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 1
     assert "SELF-DISCHARGE" in capsys.readouterr().out
@@ -155,7 +171,12 @@ def test_a_forward_row_may_not_discharge_its_own_finding(
 def test_a_quarantined_row_may_discharge_what_it_found(repo: Path, tmp_path: Path) -> None:
     """The other half of the rule: a backfilled or author row is a record, and may say so."""
     for over in ({"backfilled": True}, {"independence": "not_applicable (author)"}):
-        row = _row(repo, findings=[{"ref": "mine", "text": "a real defect"}], addressed=[0], **over)
+        row = _row(
+            repo,
+            findings=[{"ref": "mine", "text": "a real defect", "caught_by": "review"}],
+            addressed=[0],
+            **over,
+        )
         _ledger(tmp_path, [row])
         assert _run(tmp_path, "--check", "--root", str(repo)) == 0, over
 
@@ -176,6 +197,128 @@ def test_a_verdict_outside_the_vocabulary_is_red(
     _ledger(tmp_path, [_row(repo, verdict="pretty good overall")])
     assert _run(tmp_path, "--check", "--root", str(repo)) == 1
     assert "VERDICT" in capsys.readouterr().out
+
+
+# --- who caught it: the one field that says whether a gate catches, not whether it runs ----------
+
+#: Seven findings, six proven and one the record does not place. `nm` is the sixth part of the line
+#: only because the fixture's one unproven finding has to be visible somewhere — it is excluded
+#: from the denominator, never counted in it.
+FIXTURE = ("gate", "gate", "review", "review", "review", "owner", None)
+
+
+def _findings_of(classes: tuple[str | None, ...]) -> list[dict[str, object]]:
+    return [
+        {"ref": f"fixture-{index}", "text": f"finding {index}", "caught_by": caught}
+        for index, caught in enumerate(classes)
+    ]
+
+
+def test_the_recall_line_counts_who_caught_each_finding(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The printed line, exactly: 2 gate + 3 review + 1 owner in the sample of 6, 1 excluded."""
+    row = _row(
+        repo, findings=_findings_of(FIXTURE), backfilled=True, addressed=list(range(len(FIXTURE)))
+    )
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 0
+    said = capsys.readouterr().out
+    assert "gate 2/6 (33%) · review 3/6 · owner 1/6 · nm 1" in said, said
+
+
+def test_a_finding_with_no_caught_by_is_red(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A finding that says nothing about who caught it cannot be measured, so it reds."""
+    row = _row(
+        repo,
+        findings=[{"ref": "unclassified", "text": "who caught this?"}],
+        backfilled=True,
+        addressed=[0],
+    )
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 1
+    said = capsys.readouterr().out
+    assert "NO CAUGHT_BY" in said and "2026-12-14-a-subject" in said, said
+
+
+def test_a_caught_by_outside_the_vocabulary_is_red(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`sometimes` is an essay: the set is gate · review · owner, or null for not measured."""
+    row = _row(
+        repo,
+        findings=[{"ref": "vague", "text": "a real defect", "caught_by": "sometimes"}],
+        backfilled=True,
+        addressed=[0],
+    )
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 1
+    said = capsys.readouterr().out
+    assert "CAUGHT_BY" in said and "sometimes" in said, said
+
+
+def test_a_null_caught_by_is_not_measured_and_prints_nm_with_no_percentage(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No percentage without its denominator: with nothing measured the line prints `0/0`."""
+    row = _row(
+        repo,
+        findings=[{"ref": "unproven", "text": "a real defect", "caught_by": None}],
+        backfilled=True,
+        addressed=[0],
+    )
+    _ledger(tmp_path, [row])
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 0
+    said = capsys.readouterr().out
+    assert "gate 0/0 · review 0/0 · owner 0/0 · nm 1" in said, said
+    assert "0/0 (" not in said, said
+
+
+def test_the_next_gate_names_the_largest_review_class(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The decision the number exists to change: a class for the next instrument, not a hunch."""
+    rows = [
+        _row(
+            repo,
+            id="first",
+            subject="scripts/a.py",
+            findings=_findings_of(("review", "review", "gate")),
+            backfilled=True,
+            addressed=[0, 1, 2],
+        ),
+        _row(
+            repo,
+            id="second",
+            subject="scripts/b.py (the other subject)",
+            findings=_findings_of(("review",)),
+            backfilled=True,
+            addressed=[0],
+        ),
+    ]
+    _ledger(tmp_path, rows)
+    assert _run(tmp_path, "--check", "--root", str(repo)) == 0
+    said = capsys.readouterr().out
+    assert "gate should own next: scripts/a.py — 2 review-caught finding(s)" in said, said
+
+
+def test_the_committed_ledger_marks_who_caught_every_finding() -> None:
+    """This tree's own ledger: every finding is in the closed set or says it is unproven."""
+    rows = reviews.read(reviews.LEDGER)
+    total = 0
+    for row in rows:
+        for index, finding in enumerate(reviews._findings(row)):
+            total += 1
+            caught = finding["caught_by"]
+            assert caught is not reviews.MISSING, f"{row['id']} finding {index} says no class"
+            assert caught is None or caught in reviews.CAUGHT, (row["id"], index, caught)
+    ledger = reviews.check(rows, root=reviews.ROOT, tracked=set(), today=reviews.dt.date.today())
+    assert ledger.measured + ledger.unproven == total
+    said = ledger.recall_line()
+    assert f"nm {ledger.unproven}" in said and f"/{ledger.measured}" in said, said
+    assert ledger.next_gate().startswith("gate should own next: "), ledger.next_gate()
 
 
 # --- the exits, and the two judges -------------------------------------------------------------

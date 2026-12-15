@@ -21,7 +21,9 @@ checks running in no workflow, an `AGENTS.md` claim that was false in three copi
 ```json
 {"id":"2026-12-14-instruments","subject":"evidence/reviews/INSTRUMENTS.md","subject_sha":"cbf33e60f",
  "reviewer":"instrument-review","independence":"blind-fresh","grid":"4 clauses + lie",
- "findings":["scorecard: JSON null → AttributeError","reds: bare invocation does not run","capacity-report: — with exit 0"],
+ "findings":[{"ref":"instruments-scorecard-null","text":"scorecard: JSON null → AttributeError","caught_by":"review"},
+             {"ref":"instruments-reds-bare","text":"reds: bare invocation does not run","caught_by":"review"},
+             {"ref":"instruments-capacity-dash","text":"capacity-report: — with exit 0","caught_by":"review"}],
  "verdict":"trustworthy with the stated gap","tested":["null","empty list"],"at":"2026-12-14T13:31Z",
  "expires":"2027-01-14","backfilled":false}
 ```
@@ -32,6 +34,33 @@ checks running in no workflow, an `AGENTS.md` claim that was false in three copi
 - **`backfilled: true`** for the three reviews we ran before this ledger existed (docs · workflow · instruments), quarantined from
   any “review coverage” total, exactly like the claims register.
 - **An unaddressed finding is a `reds` row**, not a paragraph: a review that produces prose nobody tracks is a diary.
+- **Every finding says who caught it**, in `caught_by`.
+
+## Who caught it — the one field that measures whether a gate *catches*
+
+We can say whether a gate **runs**. `caught_by` is the field that says whether it **catches**: the two review passes of
+14–15 Dec produced 39 findings, and the gates found **none of the ones a reviewer named** — an untracked law page, a
+one-directional `UNMERGED` check, six rules with no check behind them, a green legend on an unmeasurable stage. That
+ratio *is* the harness's effectiveness, and it was one field away.
+
+- **The closed set is what the row's text can prove:** `gate` (the row names the target or test that red'd), `review` (a
+  human-level pass found it), `owner` (only a decision could settle it). There is no fourth value for “unclear”.
+- **`null` is the refusal, not a class.** Where the record proves none of the three — today the three findings on the
+  author's own critique row, whose `independence` is `not_applicable (author)` — the finding is `null`. It prints as
+  `nm`, it is **excluded** from the denominator, and the count is printed beside it. An absent `caught_by` key is a red;
+  `sometimes` is a red; `null` is an honest measurement of what the ledger cannot place.
+- **The line carries its denominator:** `make reviews` prints
+  `gate 1/36 (3%) · review 35/36 · owner 0/36 · nm 3` — no percentage without the sample it is a percentage of, and no
+  sample without the count that was left out of it. Quarantined rows count here (the question is who found the finding,
+  not whether the verdict is coverage), so backfilled findings are in the sample and author findings are `nm`.
+- **The number has to change a decision.** The next line names the **class** a gate should own next: the subject with
+  the most `review`-caught findings, taken from the row's own `subject` rather than invented. Today:
+  `gate should own next: make selftest — 4 review-caught finding(s)` (its scan is `harness/`-only, its invoker is a
+  `rg`, an absent `rg` tracebacks, and its green page calls three landed targets `NOT ON THIS TREE`).
+
+**What it cannot see.** It cannot audit the claim: a reviewer who writes `gate` may be wrong about which instrument
+red'd first, and it counts the class that found a defect, not the gate that *could* have. It also cannot tell a finding
+nobody recorded from a defect that is not there.
 
 ## Where it plugs into the flow
 
