@@ -33,6 +33,38 @@ It runs **instruments only** — no tests, no composes, no renders — because a
 would recreate the slowness it exists to avoid. Each row gets a private `VISIBILITY_HOME` under
 `$TMPDIR` — the one name `home.HOME_ENV` is read by, never a second spelling of it — so a row's
 `setup` provisions its input in a lake of its own and never writes the tree.
+
+**What the scan calls a command** — written down because an unwritten scope *is* the blind spot.
+A blind review found four gates that landed the same night as this file and were structurally
+invisible to it: the scan read `harness/*/*.py` and nothing else.
+
+* `harness/<dir>/**.py` — every file except `harness/tests/` (that runs tests, not gates) and
+  `__pycache__`. The marker (`if __name__ == "__main__"` or an `argparse` import) makes it a
+  command.
+* `scripts/*.py` — **only** a file a real recipe line in the root `Makefile` runs. `scripts/` holds
+  226 Python files and 83 with an `argparse` import; most are libraries and called steps, and a row
+  per library would be a register nobody reads. A file a person can type (`make <target>` → that
+  recipe → that script) is a command; a file nobody can type is a step.
+* Matching is on **recipe** lines, never on file text. A path named in a comment is not a command:
+  `scripts/validate_catalog.py` is named in a recipe *comment* and has never existed, and
+  `scripts/who.py` is named in the note that retired it. Both would scan as live.
+* Deliberately skipped: `backend/`, `frontend/`, `plugins/` (their own seams judge them),
+  `scripts/tests/`, `harness/tests/`, and every `scripts/*.py` no recipe runs. **The one blind spot
+  this scope leaves:** a gate that lands with no `make` target cannot be seen here, because it has
+  no `command` to put in a row. Give the gate a target and it becomes visible.
+
+**Four ways a discovered entry point can be accounted for**, in precedence order: an
+`[[instrument]]` row (ran and judged), a `[[registered]]` row (named, with why it is not judged), an
+`[[excluded]]` glob row (a *family* justified once — the twelve doc lints judged by `verify-docs`
+are one reason, not twelve copies of it), or `UNREGISTERED (new)`, a red. An excluded row is
+**printed with its matched paths on every page**, so a new file in a family is visible without being
+a red: the defect was invisibility, not the absence of a verdict.
+
+**The registry is validated against the tree** (`validate_registry`) — `entry` must be a file that
+exists, and `command` must name a target in the `Makefile` or a module that imports. A row for a
+tool that is not on this tree is a `PHANTOM` red naming the absent target and the fix
+(`[[unlanded]]`), because that is exactly how `who` sat in the registry for a day describing a
+script deleted in an audit.
 """
 
 from __future__ import annotations
@@ -50,6 +82,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from harness.core.registry import (  # pyrefly: ignore[missing-import]
+    discover_entry_points,
+    validate_registry,
+)
+from harness.core.selftest_page import (  # pyrefly: ignore[missing-import]
+    Report,
+    render,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "harness" / "selftest.toml"
@@ -90,10 +131,6 @@ DASHES = re.compile(r"^[\s—–\-−]+$")  # noqa: RUF001 - the ambiguity IS th
 #: A cell the tool filled with a dash: the shape of `—` with exit 0, header row and all.
 DASH_CELL = re.compile(r"[—–]")  # noqa: RUF001 - same reason: match every dash form, not one
 TRACEBACK = re.compile(r"^Traceback \(most recent call last\)", re.MULTILINE)
-ENTRY_POINT = re.compile(
-    r"^(?:if __name__ == ['\"]__main__['\"]|import argparse\b|from argparse import\b)",
-    re.MULTILINE,
-)
 #: `make` writes its own failure line last (`make: *** [x] Error 2`); the tool's reason is above it.
 MAKE_NOISE = re.compile(r"^make(?:\[\d+\])?: (?:\*\*\*|Entering|Leaving)")
 ABSENCE = ("not measured", "measured nothing", "no report", "nothing to", "refus", "no row")
@@ -162,10 +199,23 @@ class Named:
 
 @dataclass(frozen=True)
 class Unlanded:
-    """A gate the standard names but this tree does not carry. Printed every run, never silent."""
+    """A gate the standard names but this tree does not carry. Printed every run, never silent.
+
+    Two things live here and they print the same way (`NOT ON THIS TREE`): a gate that has not
+    landed yet, and one that landed and was then **retired** with a reason. `who` is the second
+    kind — a row describing a script an audit deleted, kept in `[[instrument]]` for a day.
+    """
 
     name: str
     where: str
+
+
+@dataclass(frozen=True)
+class Excluded:
+    """A family of entry points justified once, by glob, and printed by name on every page."""
+
+    glob: str
+    why: str
 
 
 @dataclass(frozen=True)
@@ -173,13 +223,28 @@ class Manifest:
     rows: tuple[Row, ...]
     registered: tuple[Named, ...] = ()
     unlanded: tuple[Unlanded, ...] = ()
+    excluded: tuple[Excluded, ...] = ()
 
     @property
     def entries(self) -> frozenset[str]:
         return frozenset([r.entry for r in self.rows] + [n.entry for n in self.registered])
 
+    def excluded_paths(self, discovered: Sequence[str]) -> tuple[str, ...]:
+        """Every discovered entry point an `[[excluded]]` glob accounts for."""
+        return tuple(
+            path for path in discovered if any(Path(path).match(ex.glob) for ex in self.excluded)
+        )
 
-def _need(table: dict[str, Any], key: str, where: str) -> Any:
+
+def _need(table: Any, key: str, where: str) -> Any:
+    """A required field, or a ConfigError. Never a `TypeError` on a shape nobody expected.
+
+    `key not in table` on an `int` raises `TypeError: argument of type 'int' is not iterable` — a
+    traceback out of a *config* defect, which is the one answer this gate must never give (a
+    traceback is a crash, and a crash reads like a broken gate rather than a broken manifest).
+    """
+    if not isinstance(table, dict):
+        raise ConfigError(f"{where} must be a table, not {type(table).__name__} ({table!r})")
     if key not in table:
         raise ConfigError(
             f"{where} has no '{key}' field (every field is required; none is defaulted)"
@@ -208,6 +273,18 @@ def _spec(table: Any, where: str) -> Spec:
 def load_manifest(path: Path = MANIFEST) -> Manifest:
     """Read `harness/selftest.toml`; every deciding field is required and validated here."""
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ConfigError("the manifest must be a table of `[[instrument]]` rows")
+    for section in ("instrument", "registered", "unlanded", "excluded"):
+        value = raw.get(section, [])
+        if not isinstance(value, list):
+            raise ConfigError(
+                f"'{section}' must be a list of tables (`[[{section}]]`),"
+                f" not {type(value).__name__}"
+            )
+        for index, item in enumerate(value):
+            if not isinstance(item, dict):
+                raise ConfigError(f"{section}[{index}] must be a table, not {type(item).__name__}")
     rows: list[Row] = []
     for index, item in enumerate(raw.get("instrument", [])):
         where = f"instrument[{index}]"
@@ -250,10 +327,26 @@ def load_manifest(path: Path = MANIFEST) -> Manifest:
         )
         for i, item in enumerate(raw.get("unlanded", []))
     )
+    excluded = tuple(
+        Excluded(
+            glob=str(_need(item, "glob", f"excluded[{i}]")),
+            why=str(_need(item, "why", f"excluded[{i}]")),
+        )
+        for i, item in enumerate(raw.get("excluded", []))
+    )
+    if len(excluded) > 1:
+        dupes = {e.glob for e in excluded if [x.glob for x in excluded].count(e.glob) > 1}
+        if dupes:
+            raise ConfigError(f"duplicate [[excluded]] glob in {sorted(dupes)}")
     names = [r.name for r in rows]
+    if not rows:
+        raise ConfigError(
+            "the manifest has no [[instrument]] rows: a green over an empty instrument set is not"
+            " a measurement, and `make selftest` would print `0 instruments · all green`"
+        )
     if len(set(names)) != len(names):
         raise ConfigError(f"duplicate instrument name in {sorted(names)}")
-    return Manifest(rows=tuple(rows), registered=registered, unlanded=unlanded)
+    return Manifest(rows=tuple(rows), registered=registered, unlanded=unlanded, excluded=excluded)
 
 
 # --- grading: the two questions, and the three ways of answering them falsely ------------------
@@ -439,108 +532,9 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
     return outcome
 
 
-# --- the whole page -------------------------------------------------------------------------
-
-
-class Report:
-    """The page and the exit code. `dirty` short-circuits to 2: no run vouches for a dirty tree."""
-
-    def __init__(
-        self,
-        manifest: Manifest,
-        rows: list[Outcome],
-        unregistered: tuple[str, ...],
-        dirty: tuple[str, ...] = (),
-        seconds: float = 0.0,
-        note: str = "",
-    ) -> None:
-        self.manifest = manifest
-        self.rows = rows
-        self.unregistered = unregistered
-        self.dirty = dirty
-        self.seconds = seconds
-        self.note = note
-
-    def exit_code(self) -> int:
-        if self.dirty:
-            return 2
-        if self.unregistered or any(not r.green for r in self.rows):
-            return 1
-        return 0
-
-
-def render(report: Report) -> str:
-    if report.dirty:
-        named = "\n".join(f"  {path}" for path in report.dirty[:10])
-        more = "" if len(report.dirty) <= 10 else f"\n  (+{len(report.dirty) - 10} more)"
-        return (
-            f"selftest: DIRTY TREE, {len(report.dirty)} path(s) modified — nothing measured\n"
-            f"{named}{more}\nselftest: exit 2 — a gate cannot vouch for a tree it did not measure"
-        )
-    rows = report.rows
-    answered = sum(1 for r in rows if r.answer)
-    refused = sum(1 for r in rows if r.refuse)
-    invoked = sum(1 for r in rows if r.invoked)
-    manual = sum(1 for r in rows if r.accepted)
-    plural = "" if len(rows) == 1 else "s"
-    head = (
-        f"selftest: {len(rows)} instrument{plural} · {answered} answer · {refused} refuse"
-        + (f" ({manual} manual, reasons printed)" if manual else "")
-        + f" · {invoked} invoked · {report.seconds:.1f} s"
-    )
-    lines = [head]
-    for outcome in rows:
-        flag = "" if outcome.green else "  <-- " + outcome.reds[0][:150]
-        slow = " slow:" if outcome.seconds > 20 else ""
-        invoker = f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
-        refused = "accepted" if outcome.row.invalid.triggered else ("✓" if outcome.refuse else "✗")
-        lines.append(
-            f"  {outcome.row.name:<18}{outcome.seconds:>5.1f} s{slow}  "
-            f"answer {'✓' if outcome.answer else '✗'}  "
-            f"refuse {refused}  invoked: {invoker}{flag}"
-        )
-        for red in outcome.reds[1:]:
-            lines.append(f"  {'':<18}{'':>7}  {red}")
-        if outcome.refuse_note:
-            lines.append(
-                f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
-            )
-    if report.manifest.unlanded:
-        names = ", ".join(f"{u.name} ({u.where})" for u in report.manifest.unlanded)
-        lines.append(f"  NOT ON THIS TREE ({len(report.manifest.unlanded)}): {names}")
-    for path in report.unregistered:
-        lines.append(f"  UNREGISTERED (new): {path} (entry point found, no manifest row)")
-    if report.note:
-        lines.append(f"  {report.note}")
-    verdict = (
-        "all green"
-        if report.exit_code() == 0
-        else f"{len(report.unregistered) + sum(len(r.reds) for r in rows)} red(s)"
-    )
-    lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
-    return "\n".join(lines)
-
-
-# --- registration: the scan that makes the eighth instrument impossible to hide ---------------
-
-
-def discover_entry_points(root: Path = ROOT) -> tuple[str, ...]:
-    """Every `harness/<dir>/**.py` that is a command. `harness/tests/` runs tests, not gates."""
-    found: list[str] = []
-    base = root / "harness"
-    if not base.is_dir():
-        return ()
-    for path in sorted(base.glob("*/*.py")) + sorted(base.glob("*/*/*.py")):
-        relative = path.relative_to(root)
-        if relative.parts[1] == "tests" or "__pycache__" in relative.parts:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        if ENTRY_POINT.search(text):
-            found.append(relative.as_posix())
-    return tuple(found)
+# --- registration: the scan is `harness/core/registry.py` --------------------------------------
+# Which files on this tree count as commands, and whether a manifest row still describes one that
+# exists, moved to its own module when the widening to `scripts/` took this one past its budget.
 
 
 def classify_tree(porcelain: str) -> tuple[str, ...]:
@@ -567,8 +561,10 @@ def audit(
     dirty = classify_tree(status.stdout) if status.returncode == 0 else ()
     if dirty and not allow_dirty:
         return Report(manifest, [], (), dirty=dirty)
+    discovered = discover_entry_points(root)
+    excluded_matched = manifest.excluded_paths(discovered)
     unregistered = tuple(
-        path for path in discover_entry_points(root) if path not in manifest.entries
+        path for path in discovered if path not in manifest.entries and path not in excluded_matched
     )
     outcomes: list[Outcome] = []
     started = time.monotonic()
@@ -590,6 +586,14 @@ def audit(
         unregistered,
         seconds=time.monotonic() - started,
         note=note,
+        phantom=validate_registry(
+            manifest.rows,
+            [r.entry for r in manifest.registered],
+            manifest.excluded,
+            [(u.name, u.where) for u in manifest.unlanded],
+            root,
+        ),
+        excluded_matched=excluded_matched,
     )
 
 
