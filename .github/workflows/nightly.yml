@@ -525,7 +525,9 @@ jobs:
         postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
       # Disposable CI key, as in verify.yml. Never a real secret.
       SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
-      SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
+      # SCHEMATHESIS_COOKIE_FILE is named per step, never here: `runner` exists
+      # only inside a step, and one job-level use makes GitHub reject the whole
+      # file (zero jobs, a run named after the path).
     services:
       postgres:
         image: postgres:17
@@ -558,8 +560,12 @@ jobs:
       # cookie crosses processes via the file, so no async engine is ever
       # shared between the sign-up loop and Schemathesis's loop.
       - name: Mint fuzz-user session cookie
+        env:
+          SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
         run: uv run python -m harness.tests.schemathesis_app mint
       - name: Schemathesis contract fuzz (baseline-filtered)
+        env:
+          SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
         run: |
           seed=$(( $(date +%s) % 100000 ))
           uv run schemathesis run ./openapi.json \
