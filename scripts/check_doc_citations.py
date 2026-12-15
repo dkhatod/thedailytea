@@ -40,17 +40,23 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, fro
 import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 
-#: The floor: how many citations this tree holds under exactly the `CITATION` and `MAKEFILE` rules
-#: below. A constant, not a recount, so it cannot agree with a blinded sweep: a citation spelled
-#: `reads.py :: forget` leaves `_walk` without a finding and a doc renamed `.mdx` leaves
-#: `_documents`.
-# 1802 -> 1800 on 15 Dec: the tip-audit land de-cited two fixture citations on purpose
-# (`PHANTOM = "phonebook" + ".py::lookup"`), so the tree legitimately holds two fewer. The
-# floor was pinned with ZERO slack, which turned an honest edit into a red and then instructed
-# the next lane to "lower the floor" — one edit from the blindness it exists to catch. It is a
-# single sum over two populations, so a page going blind and a comment going noisy cancel
-# (proved 15 Dec); a per-population floor is the durable fix and is briefed.
-FLOOR_CITATIONS = 1800
+#: The floor, per population: how many citations this tree holds in `root/` pages, in `docs/` and
+#: in `scripts/`, under exactly the `CITATION` and `MAKEFILE` rules below. Constants, not recounts,
+#: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
+#: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
+#:
+#: Measured 15 Dec: `{'root': 1, 'docs/': 1741, 'scripts/': 59}`. Three floors rather than one sum
+#: of 1801, because the review cancelled blindness in one population with noise in another: it
+#: blinded the two citations a page held and added three citation-shaped comments to
+#: `scripts/vocab.py`, and the total gate read the same number and printed the same sentence.
+#:
+#: Slack one, deliberately, in `docs/` and `scripts/` (a single honest de-citation stays green)
+#: and zero in `root/`, which holds one citation: the slack is below the smallest blindness this
+#: floor must catch, which is the reviewer's two-citation page. The tip-audit land de-cited two
+#: fixtures on purpose on 15 Dec and the old zero-slack total told the next lane to "lower the
+#: floor"; `reader_floor.POLICY` now says instead that lowering a floor belongs in the commit that
+#: deletes, with the deletion named.
+FLOOR_CITATIONS = {"root": 1, "docs/": 1740, "scripts/": 58}
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
 #: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
@@ -264,9 +270,27 @@ def _check_makefile(root: Path, doc: Path, number: int, match: re.Match[str]) ->
     return None if match.group("target") in targets else Finding(*where, "no such target")
 
 
+def _population(doc: Path, root: Path) -> str:
+    """Which floor this page is counted under: `root`, `docs/` or `scripts/`."""
+    relative = doc.relative_to(root).as_posix()
+    return "root" if "/" not in relative else relative.split("/", 1)[0] + "/"
+
+
+def populations(root: Path = ROOT) -> dict[str, int]:
+    """How many citations the sweep read in each population, per `FLOOR_CITATIONS`."""
+    counts = dict.fromkeys(FLOOR_CITATIONS, 0)
+    for doc, _number, _match in _walk(root):
+        counts[_population(doc, root)] += 1
+    return counts
+
+
 def seen(root: Path = ROOT) -> int:
-    """How many citations the sweep read. A collector that sees nothing is green forever."""
-    return sum(1 for _ in _walk(root))
+    """How many citations the sweep read, all populations. A collector that sees nothing is green.
+
+    The total is a sanity number, not the floor: `populations` is what the gate compares, because
+    a blind page and a noisy comment cancel here.
+    """
+    return sum(populations(root).values())
 
 
 def scan(root: Path = ROOT) -> list[Finding]:
@@ -282,9 +306,11 @@ def format(findings: list[Finding]) -> list[str]:
 
 
 def main() -> int:
-    read = seen()
     if problem := reader_floor.blind(
-        "doc-citation sweep", read, FLOOR_CITATIONS, "`reads.py :: forget`, or a doc renamed `.mdx`"
+        "doc-citation sweep",
+        populations(),
+        FLOOR_CITATIONS,
+        "`reads.py :: forget`, or a doc renamed `.mdx`",
     ):
         print(problem, file=sys.stderr)
         return reader_floor.NOT_MEASURED

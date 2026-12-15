@@ -166,10 +166,9 @@ CANDIDATES: tuple[Candidate, ...] = (
     ),
     Candidate(
         "citations",
-        "scripts/tests/test_check_doc_citations.py"
-        "::test_every_citation_in_the_tree_points_at_code_that_is_there",
+        "scripts/tests/test_check_doc_citations.py::test_the_gate_itself_is_green_on_this_tree",
         1.52,
-        why="a doc citing a symbol that left the module",
+        why="a doc citing a symbol that left the module, or a sweep gone blind below its floor",
     ),
     Candidate(
         "census-drift",

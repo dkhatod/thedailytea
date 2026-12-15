@@ -387,11 +387,32 @@ def _python_targets(line: str) -> list[str]:
     return found
 
 
-#: The floor: how many `make` claims this tree's tooling pages hold, under exactly `_CLAIM`,
-#: `_FENCED`, `_SUBST` and `python_claims` below. A constant, not a recount, so a claim spelled
-#: without its backticked `make` or a page whose suffix left `_pages` drops the count here instead
-#: of a green line that read nothing.
-FLOOR_CLAIMS = 631
+#: The floor, per surface: how many `make` claims this tree's pages and its python docstrings hold,
+#: under exactly `_CLAIM`, `_FENCED`, `_SUBST` and `python_claims` below. Constants, not recounts,
+#: so a claim spelled without its backticked `make`, or a page whose suffix left `_pages`, drops the
+#: count here instead of a green line that read nothing.
+#:
+#: Measured 15 Dec: `{'markdown': 557, 'python': 75}`. Two floors rather than one 632, because they
+#: are read by two different walks against two different rules: a page renamed out of `_pages`'
+#: suffixes only empties `markdown`, and a docstring that stops giving a command only empties
+#: `python` -- so either can go blind while the total holds (the cancellation the 15 Dec review
+#: proved on the citation sweep's single sum). Slack one each: one honest de-claim stays green, and
+#: one is below the smallest blindness worth catching (every page in `_PAGE_GLOBS` holds at least
+#: one claim, so a page leaving `markdown` moves it by one or more).
+FLOOR_CLAIMS = {"markdown": 556, "python": 74}
+
+
+def surface(claim: Claim) -> str:
+    """Which of the reader's two walks read this claim: `markdown` for a page, `python` for code."""
+    return "python" if claim.page.endswith(".py") else "markdown"
+
+
+def populations(found: list[Claim]) -> dict[str, int]:
+    """How many claims were read from each surface, per `FLOOR_CLAIMS`."""
+    counts = dict.fromkeys(FLOOR_CLAIMS, 0)
+    for claim in found:
+        counts[surface(claim)] += 1
+    return counts
 
 
 def read(root: Path) -> tuple[frozenset[str], list[Claim]]:
@@ -488,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() == ROOT and (
         problem := reader_floor.blind(
             "vocabulary sweep",
-            len(found),
+            populations(found),
             FLOOR_CLAIMS,
             "a claim written without `make` before the backticked target, or a page "
             "renamed out of `_pages`' suffix",
