@@ -28,6 +28,11 @@ cells from an event log and changes no cell above.
 **Not a gate.** Exit 0 when a sheet was printed; 2 when the arguments, the base or the repository
 cannot answer (no lane ref in the window, an unknown branch, a directory that is not a repo), and it
 says which. Never 1, so a lane cannot mistake a measurement for a red.
+
+**Checked by** `uv run pytest harness/tests/test_lane_cost.py`: the exact row of a three-commit
+throwaway repository, the six `nm` cells and the `adapters: git` header, the boundary (no file under
+`harness/cost/` names the recorder), and the five refusals. `make selftest` registers it as
+`not judged`, because those refusals are already cases rather than probes.
 """
 
 from __future__ import annotations
