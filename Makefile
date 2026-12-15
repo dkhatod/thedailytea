@@ -184,6 +184,10 @@ ifeq ($(strip $(FILES)),)
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
 	uv run pyrefly check . $(PYREFLY_EXCLUDES)
 	uv run python scripts/check_sizes.py
+# The inventory test reads this Makefile and the explain tables; a Makefile-only change cannot
+# turn `verify-changed` red (impact.select() takes *.py), so without this line a new target with
+# no verdict is invisible to every gate. 0.02 s of test, measured 15 Dec.
+	uv run pytest scripts/tests/test_tool_inventory.py -q
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	$(call SCOPED_STATIC,$(FILES))
@@ -211,6 +215,7 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: no python changed — the linters are skipped, not passed"; \
+		uv run pytest scripts/tests/test_tool_inventory.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		echo "verify-static-changed: green"; \

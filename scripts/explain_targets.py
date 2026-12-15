@@ -164,6 +164,16 @@ PROVENANCE: tuple[Provenance, ...] = (
         "else's file",
     ),
     Provenance("defect-replay", "none", 0, "manual"),
+    Provenance(
+        "denominator",
+        "none",
+        0,
+        "manual",
+        declared="no recipe runs it yet: harness/selftest.toml grades its `[[instrument]]` row "
+        "and a lane reads the page when it adds an instrument that prints a rate (ADR 0195), so "
+        "its readers are people and the deletion queue is the honest place for a gate nothing "
+        "invokes",
+    ),
     Provenance("dev-api", "none", 0, "manual"),
     Provenance("dev-web", "none", 0, "manual"),
     Provenance("dev-worker", "none", 0, "manual"),
@@ -224,6 +234,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         question="does my change break anything?",
         call="FILE=scripts/explain_targets.py",
     ),
+    Provenance("impact-base", "none", 0, "alias:impact"),
     Provenance("instruments", "none", 1, "ci:nightly.yml"),
     Provenance("judge", "evidence/judge", 1, "ci:nightly.yml"),
     Provenance(
@@ -353,6 +364,15 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("test-visible", "none", 1, "manual"),
     Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
     Provenance(
+        "tier-census",
+        "none",
+        1,
+        "gate:selftest",
+        declared="its `[[instrument]]` row in harness/selftest.toml is both invoker and reader "
+        "(`make selftest`, nightly); `make verify-docs` reads the same PROPOSAL.md line, so a "
+        "stale pin is one red in two places and the number a person checks is the line it prints",
+    ),
+    Provenance(
         "upkeep",
         "none",
         0,
@@ -364,6 +384,16 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("verdict", "none", 2, "ci:verify.yml"),
     Provenance("verify-commit", "none", 1, "gate:verify-full"),
+    Provenance(
+        "verify-changed",
+        "receipt (the lake run row `make tests` lands)",
+        1,
+        "manual",
+        declared="the receipt is read back by `make verdict` at the sha that produced it - the "
+        "same record shape the `tests` row counts - so the run is visible to the merge gate "
+        "while nothing invokes this target but the lane that typed it; the selection is read by "
+        "that lane and by no code",
+    ),
     Provenance(
         "verify-docs",
         "receipt",
@@ -387,6 +417,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("verify-tally", "none", 1, "manual"),
     Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
     Provenance("visibility-report", "none", 0, "manual"),
+    Provenance("vocabulary", "none", 0, "gate:verify-static"),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
 )
 
@@ -456,6 +487,20 @@ ALIASES: tuple[Alias, ...] = (
         when=(
             "after a route or a paper preset changes; `make docs-drift` is the gate that checks "
             "the regenerated files were committed"
+        ),
+    ),
+    Alias(
+        target="impact-base",
+        composes=("impact",),
+        proves=(
+            "nothing of its own: the same `scripts/impact.py` selection as `impact`, taken over "
+            "the python files the branch changes against `BASE` instead of one `FILE`, printed "
+            "as the command that would run them - its answer is `impact`'s, over a diff"
+        ),
+        cost="a second or two: one `git diff` and the same import graph `impact` reads",
+        when=(
+            "when the question is about the branch rather than one file - what does this commit "
+            "reach; `make verify-changed BASE=<ref>` runs that same selection"
         ),
     ),
 )

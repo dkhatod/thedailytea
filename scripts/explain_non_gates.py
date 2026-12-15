@@ -354,6 +354,19 @@ NON_GATES: tuple[NonGate, ...] = (
         because="it records a complaint; a person reads the record and nothing fails on it",
     ),
     NonGate(
+        target="impact",
+        does=(
+            "reads one path and prints what imports it, what it imports, and the tests its "
+            "reverse import closure reaches (`make impact FILE=<path>`) - the selection "
+            "`make verify-changed` runs, shown as a command instead of run"
+        ),
+        because=(
+            "a map, not a verdict on the tree: the answer is the command it prints and its exit "
+            "1 only says the path could not be read, so `make verify-changed` is the gate that "
+            "runs what this shows - and the graph's blind spots are that gate's fallback to name"
+        ),
+    ),
+    NonGate(
         target="judge",
         does=(
             "prints a stored plan's badness, every decision row the composer recorded as "

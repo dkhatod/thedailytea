@@ -41,6 +41,7 @@ from __future__ import annotations
 
 from explain_gate_audit import AUDIT_GATES  # pyrefly: ignore[missing-import]
 from explain_gate_lane import LANE_GATES  # pyrefly: ignore[missing-import]
+from explain_gate_selfaudit import SELF_AUDIT_GATES  # pyrefly: ignore[missing-import]
 from explain_gate_shape import Gate, Retire  # pyrefly: ignore[missing-import]
 
 # The exit contract of every gate that runs through the observer (run_core.py: child 0 +
@@ -864,6 +865,7 @@ GATES: tuple[Gate, ...] = (
     ),
     *LANE_GATES,
     *AUDIT_GATES,
+    *SELF_AUDIT_GATES,
 )
 
 # The shapes that only restate the tool: a decision that opens this way is the gate's own

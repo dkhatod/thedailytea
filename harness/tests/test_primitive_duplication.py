@@ -126,8 +126,7 @@ def raw_spawns(path: Path) -> int:
             # "an attribute of subprocess" to catch a method nobody has written yet, and this
             # class is the one member that builds a result in-process. Counting it flagged a
             # test double that returns the real type (measured 15 Dec) as a raw runner.
-            isinstance(node.func, ast.Attribute)
-            and node.func.attr == "CompletedProcess"
+            isinstance(node.func, ast.Attribute) and node.func.attr == "CompletedProcess"
         )
         and (
             (

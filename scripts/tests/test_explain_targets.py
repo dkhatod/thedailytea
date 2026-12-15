@@ -142,12 +142,12 @@ def test_the_census_counts_add_up_and_the_drift_is_zero() -> None:
 
 
 def test_an_alias_names_only_parts_that_have_an_entry() -> None:
-    """An alias that composes an id nobody explains is a forwarding address to nowhere."""
+    """An alias's parts must be explained: a gate's entry or a declared non-gate's line."""
     unknown = {
         (row.target, part)
         for row in explain_targets.ALIASES
         for part in row.composes
-        if part not in GATE_IDS
+        if part not in GATE_IDS and explain_targets.non_gate(part) is None
     }
     assert not unknown, f"aliases composing ids with no entry: {sorted(unknown)}"
 
