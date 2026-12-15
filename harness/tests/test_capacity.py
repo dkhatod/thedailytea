@@ -347,12 +347,14 @@ def _row(
     code: int = 0,
     timeout_s: int = 600,
     njobs: int | None = None,
+    children_peak: int | None = None,
 ) -> dict[str, object]:
     return {
         "ts": "2026-12-14T15:44:54Z",
         "seconds": seconds,
         "cpu_s": cpu_s,
         "peak_mb": peak_mb,
+        "children_peak": children_peak,
         "cap_mb": 3000,
         "timeout_s": timeout_s,
         "njobs": njobs,
@@ -450,6 +452,35 @@ def test_a_class_with_no_receipt_is_named_and_assumed_one_core_with_no_evidence(
     text = capacity.report([_row("uv run pytest a.py")]).text()
     assert "tier unknown (0 receipts) — assuming 1 core" in text, text
     assert "observe run" in text, text
+
+
+def test_the_page_prices_the_width_a_run_really_held_from_children_peak() -> None:
+    """`njobs` says what the argv asked; `children_peak` is what the machine actually held.
+
+    The capacity table could not see the difference between a run that held two workers and one
+    that held eighteen (LAW-QUEUE 60), because no row carried a measured width. This is the column
+    that makes the fleet's real width priceable, and it is a p95 like every other column: five rows
+    before it says anything.
+    """
+    rows = [_row("uv run pytest a.py", children_peak=4) for _ in range(5)]
+    rows += [_row("uv run pytest b.py", children_peak=18) for _ in range(5)]
+    page = capacity.report(rows)
+    raw = next(group for group in page.groups if group.name == "raw pytest")
+    assert raw.children_measured == 10, raw.as_dict()
+    assert raw.children.p95 == 18, raw.as_dict()
+    assert "kids p95" in page.text(), page.text()
+    payload = page.as_dict()
+    assert payload["groups"][0]["children"]["p95"] == 18, payload["groups"][0]
+    assert payload["groups"][0]["children_measured"] == 10, payload["groups"][0]
+
+
+def test_a_row_recorded_before_the_census_landed_is_not_priced_as_a_width_of_zero() -> None:
+    """Absent is not zero: an unpriced row is a footnote, never `kids p95: 0`."""
+    rows = [_row("uv run pytest a.py") for _ in range(5)]
+    page = capacity.report(rows)
+    raw = next(group for group in page.groups if group.name == "raw pytest")
+    assert raw.children_measured == 0, raw.as_dict()
+    assert "no children_peak" in page.text(), page.text()
 
 
 def test_json_carries_the_same_table_the_page_prints() -> None:
