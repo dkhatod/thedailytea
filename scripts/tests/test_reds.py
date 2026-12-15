@@ -58,6 +58,7 @@ def a_row(**over: object) -> dict[str, object]:
     row: dict[str, object] = {
         "id": "report-page",
         "state": "fixed",
+        "source": "red",
         "test": "test_the_committed_page_is_current",
         "suite": "scripts/tests",
         "cause": "the committed page said `static delta: committed 50 introduced … live 0`",
@@ -66,6 +67,15 @@ def a_row(**over: object) -> dict[str, object]:
         "opened": "2026-12-14",
         "fix_commit": "168bf4bfd",
     }
+    row.update(over)
+    return row
+
+
+def a_review_row(**over: object) -> dict[str, object]:
+    """A row no test reports: it names no test, and `found_by` says the date and the review."""
+    row = a_row(source="review", found_by="2026-12-15 blind review of the raw-reasons table")
+    for absent in ("test", "suite", "cause"):
+        del row[absent]
     row.update(over)
     return row
 
@@ -354,18 +364,18 @@ def test_the_summary_says_what_it_counted(
     assert "Reds: 2 open · 2 accepted (2 expire this week) · 1 fixed this month" in printed, printed
 
 
-def test_a_row_that_names_no_test_prints_a_dash_instead_of_crashing(
+def test_a_row_that_names_no_test_prints_its_source_instead_of_a_blank(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A review-sourced row has no `suite` and no `test` (7 in the ledger), so it prints `-::-`."""
-    row = a_row(
+    """A review row has no `suite` and no `test`, so its test cell is `-::-` *and* the column says
+    `review`: the dash is now a statement rather than a field nobody filled in."""
+    row = a_review_row(
         id="reds-raw-reasons-plain-check-true",
         state="accepted",
         owner="scripts/edition_reel owner",  # wider than the 22-char owner column
         fix_commit=None,
         accepted={"reason": "r", "expiry": "2026-12-21"},
     )
-    del row["suite"], row["test"]
     ledger = a_ledger(tmp_path, row)
 
     reds.main([], a_job(tmp_path, ledger))
@@ -377,6 +387,9 @@ def test_a_row_that_names_no_test_prints_a_dash_instead_of_crashing(
     assert line.split()[1] == "accepted", printed
     assert line.rstrip().endswith(" -::-"), printed
     assert header.index("state") == line.index("accepted"), printed
+    # The owner here floods its 22-char column, so the cells after it cannot be aligned by
+    # index; their order and content is what the row promises.
+    assert line.rstrip().endswith("review  -::-"), printed
 
 
 def test_json_carries_the_counts_per_week_so_the_floor_is_a_series(
@@ -413,6 +426,72 @@ def test_one_week_of_history_says_so_instead_of_inventing_a_slope(
     assert said["trend"] == "1 data point (no series yet)", said["trend"]
 
 
+def test_a_review_row_that_names_a_test_is_refused(tmp_path: Path) -> None:
+    """Absence is not a statement, and neither is a name for a test nobody runs.
+
+    The row the schema exists to end: `test: "review code-2: <id>"` passed the old assertion
+    because the string was not empty, and named a test that does not exist.
+    """
+    ledger = a_ledger(
+        tmp_path,
+        a_review_row(
+            state="accepted",
+            fix_commit=None,
+            test="review code-2: invented",
+            suite="static",
+            accepted={"reason": "r", "expiry": "2026-12-21"},
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 1, verdict.text()
+    assert "REFUSED" in verdict.text() and "invented data" in verdict.text(), verdict.text()
+
+
+def test_a_red_row_with_no_test_is_refused(tmp_path: Path) -> None:
+    """The other direction: a red is reported by a test, so its row names one."""
+    row = a_row(state="open")
+    del row["test"]
+    ledger = a_ledger(tmp_path, row)
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 1, verdict.text()
+    assert "red row with no test" in verdict.text(), verdict.text()
+
+
+def test_a_row_with_no_source_is_refused_rather_than_defaulted(tmp_path: Path) -> None:
+    """No default. Defaulting to `red` is how the ambiguity comes back in one line of YAML."""
+    row = a_row(state="open")
+    del row["source"]
+    ledger = a_ledger(tmp_path, row)
+
+    verdict = reds.evaluate(reds.read(ledger), {PAGE})
+
+    assert verdict.code == 1, verdict.text()
+    assert "source" in verdict.text(), verdict.text()
+    # The same row, one field added, is well formed: the refusal is about the missing statement.
+    assert reds.shape(a_row()) == ""
+
+
+def test_a_review_row_is_a_tracked_row_and_greens_the_floor(tmp_path: Path) -> None:
+    """A review row accepts a debt no suite reports; it must not read as an untracked red."""
+    ledger = a_ledger(
+        tmp_path,
+        a_review_row(
+            state="accepted",
+            fix_commit=None,
+            accepted={"reason": "no test reports it yet", "expiry": "2026-12-21"},
+        ),
+    )
+
+    verdict = reds.evaluate(reds.read(ledger), set())
+
+    assert verdict.code == 0, verdict.text()
+    assert "UNTRACKED" not in verdict.text(), verdict.text()
+
+
 def test_the_committed_ledger_is_itself_well_formed() -> None:
     """The ledger this repo ships must parse and honour its own rule, whatever its states are."""
     rows = reds.read(reds.LEDGER)
@@ -421,5 +500,8 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     assert len({row["id"] for row in rows}) == len(rows), "an id names one red"
     for row in rows:
         assert row["state"] in {"open", "fixed", "accepted"}, row["id"]
-        assert row["test"] and row["suite"] and row["cause"], row["id"]
         assert row["opened"], row["id"]
+        assert not reds.shape(row), f"{row['id']}: {reds.shape(row)}"
+    # Both kinds are in the record, so this test greens the review branch *and* the red one: a
+    # ledger of one kind would pass while the other branch was never exercised.
+    assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
