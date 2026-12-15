@@ -112,6 +112,10 @@ verify-docs:
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
 # future lane cannot change the diff or verdict boundary unnoticed.
+# `$(MK)` is `$(MAKE)` under another name, deliberately: GNU make executes any recipe line
+# containing the literal `$(MAKE)` even under `-n`, so `make -n verify-fast` used to RUN the gate
+# (measured 15 Dec: a 2m33s "dry run" that started verify_stages.py and built real compose bundles).
+MK := $(MAKE)
 export REEL_TESTS := scripts/edition_reel/tests
 # The scripts' own tests: the nightly export, the morning line, the tally's instrument. They were
 # in no gate until gate NX1 (`make verify-fast` never named this directory), so a change to a
@@ -221,9 +225,9 @@ verify-static-changed:
 # target is a whole-suite run, not a lint check - `make verify-static` is still the seconds answer.
 verify-fast:
 	uv run python scripts/verify_stages.py \
-	  --advisory "warm-compose=$(MAKE) --no-print-directory warm-compose" \
-	  --advisory "faces-check=$(MAKE) --no-print-directory faces-check" \
-	  --stage "static=$(MAKE) --no-print-directory verify-static" \
+	  --advisory "warm-compose=$(MK) --no-print-directory warm-compose" \
+	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
+	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
 	  --stage "suite=uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
