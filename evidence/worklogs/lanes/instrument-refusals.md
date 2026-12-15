@@ -118,6 +118,29 @@ when the child exits 0 with a broken junit, which is exactly what happened here.
   collection error, first: `unknown environment variable(s): TDT_CAPACITY`. Out of this brief
   (memguard's boundary, not the feed's) and named in the report.
 
+## 6b. A killed run is published as a complete coverage run (`ok=true`) — finding, not fixed
+
+Found while folding j9 (my own `SIGTERM` at 421 s, `make: *** [test-visible] Error 143`,
+2794/6286 executed):
+
+```
+$ observe sql "SELECT run_id, ok FROM coverage_runs WHERE run_id='20261215T064757-1bd0584a41'"
+20261215T064757-1bd0584a41 | true
+$ observe sql "SELECT count(*), count(DISTINCT nodeid), count(DISTINCT source_file) FROM test_coverage
+               WHERE run_id='20261215T064757-1bd0584a41'"
+54121 | 2212 | 402
+```
+
+A partial run (2212 of 6286 tests, killed mid-flight) is in the lake as `ok=true` with 54 121
+rows, and the nightly selector consumes **the latest ok pytest run** — so a lane or CI that
+reads it believes 2212 tests are the whole selection. `ok` is defined at
+`coverage_collect.py:259` as `parsed >= 1 and failed == 0` (the same line exists at
+`origin/land/final5:coverage_collect.py:244`), i.e. "worker files were found", not "the run
+finished". This lane did not cause it and did not fix it: the file's only change here is the 15
+deprecated-name lines for the env alias. Owner: `coverage_collect.ingest_coverage_data` /
+`lake.py`; the fix is the same shape as this lane's — a run that did not reach `stage.end` is
+NOT MEASURED, never `ok`.
+
 ## 7. Three lines for the next lane
 
 1. `command -v <tool>` before every receipt, and paste the PATH you used: the same command is
@@ -125,7 +148,8 @@ when the child exits 0 with a broken junit, which is exactly what happened here.
 2. A `TDT_`-prefixed name is the **app's** namespace; harness knobs go in `TDTOBS_` or they will
    break whichever child imports `Settings` next.
 3. `check_sizes --changed` measures your growth from the sha your claim recorded — claim ≤5 code
-   paths, and split before you re-record.
+   paths, split before you re-record. And read `coverage_runs.ok` as "worker files found", never
+   "the run finished" (§6b: a killed run publishes partial coverage as complete).
 
 ## 8. Estimates
 
