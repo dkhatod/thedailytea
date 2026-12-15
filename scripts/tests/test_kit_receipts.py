@@ -3,7 +3,7 @@
 Measured before this file: `receipts.jsonl` held **92 rows** and **0** of them named `make quick`,
 `make selftest`, `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or
 `make lanes CLAIM=`. The recorder works (`cap_mb` in 92 of 92) and never saw a kit verb, so the
-owner's question -- *are agents using the toolbelt, when they need to* -- could only be read by hand.
+owner's question -- *are agents using the toolbelt, when they need to* -- was read by hand.
 
 Two halves, because one is cheap and the other is minutes:
 

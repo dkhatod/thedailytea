@@ -443,7 +443,7 @@ def first_command(lane: str) -> str | None:
 _MAKE_TARGET = re.compile(r"^make\s+([a-z][a-z0-9_-]*)")
 
 
-def scoreboard(claim_: Claim) -> str:
+def scoreboard(claim_: ledger.Claim) -> str:
     """`routed: make quick · first repo-fact command: pytest · match: no` -- one line per lane.
 
     The trial's whole intervention was the routing, and nothing stored it, so this is the row that

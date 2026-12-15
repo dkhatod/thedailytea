@@ -33,7 +33,12 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import claim_kit  # noqa: E402  # pyrefly: ignore[missing-import]
-from lanes_harness import ledger_dir, repo, run, write_claim  # noqa: E402  # pyrefly: ignore[missing-import]
+from lanes_harness import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    ledger_dir,
+    repo,
+    run,
+    write_claim,
+)
 
 #: The five targets this base declares and the hints may print. `fact` is deliberately absent:
 #: it is on an unlanded branch, so its line must be dropped here and appear the day it lands.
@@ -410,7 +415,8 @@ def test_the_listing_scores_the_route_against_the_lanes_own_log(
     code, out, _ = run(capsys)
 
     assert code == 0
-    assert "routed: make quick · first repo-fact command: pytest scripts/tests -q · match: no" in out
+    scored = "routed: make quick · first repo-fact command: pytest scripts/tests -q · match: no"
+    assert scored in out
 
 
 def test_a_lane_that_ran_what_it_was_routed_to_says_yes(

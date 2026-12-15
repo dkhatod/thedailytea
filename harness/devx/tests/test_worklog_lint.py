@@ -356,9 +356,8 @@ def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
     # The command opens the log; it does not fill it. A block that stops at the row `lane-start`
     # wrote records no first move, so `log-lint` reds it until the lane appends one (measured
     # 15 Dec: 4 of 14 recent lanes stopped exactly here and looked logged to a heading count).
-    assert [problem for problem in lint.log_defects(text)] and all(
-        "only its opening row" in problem for problem in lint.log_defects(text)
-    ), lint.log_defects(text)
+    problems = lint.log_defects(text)
+    assert problems and all("only its opening row" in problem for problem in problems), problems
     assert sidecar.read_text().count("lane start") == 1
     out = capsys.readouterr().out
     assert str(log) in out and str(sidecar) in out, "both paths must be printed"

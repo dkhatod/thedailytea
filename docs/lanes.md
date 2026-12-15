@@ -1,6 +1,6 @@
 ---
 governs: scripts/lanes.py scripts/lanes_claims.py scripts/lanes_ledger.py scripts/lanes_stale.py scripts/lanes_content.py
-verified: 2026-12-14
+verified: 2026-12-15
 ---
 
 # Lanes: who is editing what, right now
