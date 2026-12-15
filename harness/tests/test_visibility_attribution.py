@@ -192,6 +192,31 @@ def test_a_deletion_selects_the_tests_that_import_the_deleted_path(tmp_path: Pat
     assert found.rule.startswith("deletion"), found.rule
 
 
+def test_a_deletion_only_branch_prints_its_selection(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pure deletion has no changed file: the receipt shows what went and what runs."""
+    root = _checkout(
+        tmp_path / "repo",
+        **{
+            "harness/harness.toml": TOML,
+            "backend/app/chain/__init__.py": "",
+            "backend/app/chain/b.py": "VALUE = 1\n",
+            "backend/tests/test_b.py": (
+                "from app.chain.b import VALUE\n\n\ndef test_b():\n    assert VALUE == 1\n"
+            ),
+        },
+    )
+    (root / "backend/app/chain/b.py").unlink()
+    module = _impact_module()
+    assert module.main(["--root", str(root), "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "removed 1: backend/app/chain/b.py" in out, out
+    assert "tests 1 selected" in out, out
+    assert "nothing was measured" not in out, out
+    assert "run: make tests" in out, out
+
+
 def test_the_depth_cap_cost_is_in_the_verdict_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -227,7 +227,7 @@ class Selection:
     removed: tuple[str, ...] = ()
 
     def cap_cost(self) -> str:
-        """The depth cap's cost in the words the verdict line prints, or `""` when it cost nothing.
+        """The depth cap's cost in the words the verdict line prints, including a zero.
 
         A bound that is not printed reads as a proof: `tests 12 selected of 753` with 40 files
         dropped at the cap is a smaller claim than it looks, and the reader must be able to see it.
@@ -444,7 +444,7 @@ def report_base(root: Path, base: str) -> int:
         print(f"→ cannot attribute this change — {found.fallback}")
         print("  So the selection is not the answer and the floor is the suite: make verify-fast")
         return 0
-    if not found.changed:
+    if not found.changed and not found.removed:
         print("changed 0 python file(s): this tree is identical to the base for python, so there")
         print("        is nothing to select and this is not a pass — nothing was measured.")
         return 0
