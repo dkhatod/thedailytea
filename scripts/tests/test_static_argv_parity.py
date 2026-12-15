@@ -42,8 +42,18 @@ review of `1f7634f41`, and the assertion that closes each:
    substituting the Makefile variables — not `$(PYREFLY_EXCLUDES)` itself, which is the variable
    and not the line that runs.
 4. *Suppress the error where it is written* — `# pyrefly: ignore[...]` is one comment, and it shows
-   up only in the count pyrefly prints. `SUPPRESSION_CEILING` ratchets that comment count. Its
-   limit, measured: **config entries are not in the printed suppressed count** — emptying
+   up only in the count pyrefly prints. This file ratchets those comments **by kind**, because one
+   number over all of them measured the wrong thing: a ceiling of 477 fired three times on the
+   house pattern in one evening — every new test file that imports `harness.core` after a
+   `sys.path.insert` needs `ignore[missing-import]`, and that is a fact about the rig, not a
+   finding someone hid. So the rule is: **an import ignore the rig forces is free; silencing a
+   real finding is not.** The house pattern is `ignore[missing-import]` under `scripts/` or
+   `harness/` (code that runs by path, so pyrefly cannot resolve the import): it is counted,
+   and its count is asserted non-zero so a walk that stops seeing the tree is red, but it is
+   never refused. Every other kind — a narrowed type, a silenced attribute, a bare
+   ignore — needs a row with a reason in `scripts/tests/pyrefly_suppressions.toml`, so adding one
+   is a visible edit a reviewer reads, and removing the finding means deleting the row.
+   Its limit, measured: **config entries are not in the printed suppressed count** — emptying
    `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
    review of `1f7634f41` measured 1 022 → 1 105) — so this ratchet sees comments only. The freeze
    in (2) covers the config list; neither of the two measures what pyrefly suppresses, and this
@@ -57,7 +67,9 @@ import re
 import shlex
 import tokenize
 import tomllib
+from collections import Counter
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 MAKEFILE = ROOT / "Makefile"
@@ -103,19 +115,30 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
     "worklog_log": 2,
 }
 
-#: Suppressions written at the site, ratcheted: the count on 2026-12-15, when the review of
-#: `1f7634f41` measured it (a `tokenize` walk of `*.py`/`*.pyi`; 202 files hold one). Lower it
-#: when you remove comments; a comment that *adds* suppression is red before it lands.
-#: This
-#: is a comment count, never the checker's suppressed count — see the module docstring, (4).
-SUPPRESSION_CEILING = 477  # 460 -> 477 on 15 Dec; the reason is below, as the message asks:
-  # the 17 new ones are `ignore[missing-import]` in tonight's test files that import `harness.core`
-  # after a `sys.path.insert` — pytest's importlib mode makes the import unresolvable to pyrefly,
-  # so the ignore names an artifact of the rig rather than hiding a finding (the house pattern:
-  # harness/tests/test_capacity.py:49, test_denominator.py:29). A real suppression still costs a
-  # review of this line, which is the point of a ratchet with its reason written beside it.
+#: **What this ratchet now means, in one line: an import ignore the rig forces is free, and a
+#: silenced finding is not.** A `# pyrefly: ignore[kind]` comment is classified by its kind, so
+#: the number that moved three times in one December evening for a reason no reviewer should read
+#: is gone. `ignore[missing-import]` under `scripts/` or `harness/` is the house pattern (those
+#: trees run by path, so pyrefly cannot resolve the import, and the ignore names the rig: see
+#: harness/tests/test_capacity.py:49); it is counted — the test asserts the count is non-zero, so
+#: a walk that silently stops seeing the tree is red — and it is never refused.
+#: Everything else must carry a reason in the sibling `pyrefly_suppressions.toml`, exactly as
+#: `backend/vulture_whitelist.py` carries one per mechanism — and unlike a ceiling, the table says
+#: *which* silence was bought and why, so a reviewer reads an argument instead of a delta.
+HOUSE_PATTERN_KIND = "missing-import"
+#: The trees where code runs by path rather than by package. A `missing-import` ignore is the rig
+#: there; the same ignore in `backend/` or `plugins/` would be a real broken import, so it is not
+#: free — which is why this is a directory list and not a blanket kind exemption.
+HOUSE_PATTERN_DIRS = ("harness", "scripts")
+SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
 
-_SUPPRESSION = re.compile(r"#\s*pyrefly:\s*ignore")
+_SUPPRESSION = re.compile(r"(?<![`\w])#\s*pyrefly:\s*ignore")
+#: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
+#: way, so an anchored match would lose them. A comment that *documents* the pattern, in
+#: backticks as this file does, is not a suppression — which is why a `#` sitting after a backtick
+#: or a word character does not count.
+
+_SUPPRESSION_KIND = re.compile(r"ignore\[([^\]]+)\]")
 _UNREAD_DIRS = frozenset(
     {".git", ".venv", "node_modules", "harness-local", ".cache", "build", "dist", "__pycache__"}
 )
@@ -214,25 +237,98 @@ def _missing_import_whitelist() -> dict[str, str]:
     return rows
 
 
-def _suppression_comments() -> int:
-    """Every `# pyrefly: ignore` *comment* in the tree, without asking git.
+class Suppression(NamedTuple):
+    """One `# pyrefly: ignore[kind]` comment: where it sits and which kind it silences."""
+
+    file: str
+    kind: str
+    line: int
+
+    @property
+    def house_pattern(self) -> bool:
+        """True for the rig's own unresolvable import, which no one chose to hide."""
+        return self.kind == HOUSE_PATTERN_KIND and self.file.split("/", 1)[0] in HOUSE_PATTERN_DIRS
+
+
+def _suppressions(root: Path = ROOT) -> list[Suppression]:
+    """Every `# pyrefly: ignore` *comment* in the tree, classified by the kind it silences.
 
     `tokenize`, not a text search: this file's own docstring names the pattern, and a docstring is
-    not a suppression. Only a `COMMENT` token disables a diagnostic.
+    not a suppression. Only a `COMMENT` token disables a diagnostic. `root` is a parameter so the
+    classification can be shown red and green on a two-line fixture instead of the whole tree.
     """
-    count = 0
-    for path in ROOT.rglob("*"):
+    rows: list[Suppression] = []
+    for path in root.rglob("*"):
         if path.suffix not in {".py", ".pyi"}:
             continue
-        if any(part in _UNREAD_DIRS for part in path.relative_to(ROOT).parts):
+        relative = path.relative_to(root).as_posix()
+        if any(part in _UNREAD_DIRS for part in relative.split("/")):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         if "pyrefly:" not in text:
             continue
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.COMMENT and _SUPPRESSION.search(token.string):
-                count += 1
-    return count
+            if token.type != tokenize.COMMENT or not _SUPPRESSION.search(token.string):
+                continue
+            kind = _SUPPRESSION_KIND.search(token.string)
+            rows.append(Suppression(relative, kind.group(1) if kind else "(bare)", token.start[0]))
+    return rows
+
+
+def _suppression_registry() -> dict[tuple[str, str], tuple[int, str]]:
+    """`(file, kind)` → `(count, reason)` from the sibling TOML: the reasons, read as written.
+
+    A reason under 60 characters is refused here rather than left to a reviewer: the row exists so
+    the next reader learns *why* this one cannot be fixed, and `"legacy"` is not a reason.
+    """
+    data = tomllib.loads(SUPPRESSION_REGISTRY.read_text(encoding="utf-8"))
+    rows: dict[tuple[str, str], tuple[int, str]] = {}
+    for row in data.get("suppression", []):
+        site = (row["file"], row["kind"])
+        reason = row["reason"]
+        assert len(reason) >= 60, (
+            f"pyrefly_suppressions.toml states no reason for {site[0]} [{site[1]}] ({reason!r}): "
+            "say what makes the finding unreachable at run time, in one sentence"
+        )
+        rows[site] = (row["count"], reason)
+    return rows
+
+
+def _suppression_refusals(
+    rows: list[Suppression], registry: dict[tuple[str, str], tuple[int, str]]
+) -> list[str]:
+    """Every way the suppressions and the stated reasons disagree — empty means they agree.
+
+    Pure, so the two directions can be shown on a fixture: one unseen `ignore[bad-argument-type]`
+    in a new file, and one house-pattern import ignore that no one should have to review.
+    """
+    watched: Counter[tuple[str, str]] = Counter()
+    for row in rows:
+        if not row.house_pattern:
+            watched[(row.file, row.kind)] += 1
+    refusals: list[str] = []
+    for site, count in sorted(watched.items()):
+        stated = registry.get(site)
+        if stated is None:
+            refusals.append(
+                f"{count} `# pyrefly: ignore[{site[1]}]` in {site[0]}, with no row in "
+                "scripts/tests/pyrefly_suppressions.toml: this silences a finding at the site "
+                "instead of fixing or naming it. Fix it, or add a row saying why it cannot be "
+                "fixed — a reviewer reads that row, which is the point."
+            )
+        elif stated[0] != count:
+            refusals.append(
+                f"{site[0]} holds {count} `# pyrefly: ignore[{site[1]}]`, and "
+                f"pyrefly_suppressions.toml states {stated[0]}: the table is an exact count, not "
+                "headroom — delete rows you fixed, and justify the ones you added."
+            )
+    for site in sorted(registry.keys() - watched.keys()):
+        refusals.append(
+            f"pyrefly_suppressions.toml states a reason for {site[0]} [{site[1]}], and no such "
+            "suppression is left: delete the row, so the table cannot hold a reason for a finding "
+            "that is gone."
+        )
+    return refusals
 
 
 def test_exactly_one_recipe_line_runs_pyrefly() -> None:
@@ -324,11 +420,77 @@ def test_the_missing_import_whitelist_is_frozen_under_a_stated_mechanism() -> No
         )
 
 
-def test_suppression_comments_do_not_grow() -> None:
-    """`# pyrefly: ignore` is how an error is bought at the site; this ratchets the count."""
-    count = _suppression_comments()
-    assert count <= SUPPRESSION_CEILING, (
-        f"{count} `# pyrefly: ignore` comments, ceiling {SUPPRESSION_CEILING}: this change "
-        "suppresses an error instead of fixing or naming it. Fix it, or raise the ceiling in this "
-        "file with the reason it cannot be fixed — a reviewer should see that number move."
+def test_a_suppression_is_the_house_pattern_or_carries_a_reason() -> None:
+    """The house pattern is free; every other kind needs a stated reason, and none is a budget."""
+    rows = _suppressions()
+    house = sum(row.house_pattern for row in rows)
+    assert house, (
+        "no house-pattern `# pyrefly: ignore[missing-import]` was found under scripts/ or "
+        "harness/: the walk or the classification is wrong, not the tree"
+    )
+    # A floor on what the walk *sees*, not a budget for what it allows: 466 house-pattern comments
+    # on the base of this rule. An anchored `_SUPPRESSION` (a natural first guess: the directive
+    # often shares its comment with a `noqa` pragma, 300 sites) drops 63 % of them and would still
+    # have passed every refusal below, because the refusal only reads the kinds it does see.
+    assert len(rows) >= 400, (
+        f"the walk found {len(rows)} suppression comments and the base of this rule has 466 house "
+        "pattern alone: `_SUPPRESSION` or the directory walk stopped seeing the tree, which is "
+        "invisible to the refusals below — fix the reader, not this number"
+    )
+    refusals = _suppression_refusals(rows, _suppression_registry())
+    assert not refusals, "\n".join(refusals)
+
+
+def test_an_import_ignore_the_rig_forces_is_free(tmp_path: Path) -> None:
+    """A new test file that imports `harness.core` after a `sys.path.insert` costs a comment."""
+    module = tmp_path / "scripts" / "tests" / "test_new_house_pattern.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(
+        "import sys\n\nsys.path.insert(0, str(__import__('pathlib').Path(__file__).parents[3]))\n\n"
+        "from harness.core import capacity  # pyrefly: ignore[missing-import]\n",
+        encoding="utf-8",
+    )
+    rows = _suppressions(tmp_path)
+    assert [row.kind for row in rows] == ["missing-import"], rows
+    assert not _suppression_refusals(rows, {}), (
+        "the house pattern was refused: this is the firing that made a lane raise the ceiling "
+        "three times in one evening"
+    )
+
+
+def test_a_silenced_finding_in_a_new_file_is_red(tmp_path: Path) -> None:
+    """The other direction, on the same walk: the rig's exemption is not a kind-wide one."""
+    module = tmp_path / "scripts" / "tests" / "test_new_silence.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("value = 1  # pyrefly: ignore[bad-argument-type]\n", encoding="utf-8")
+    refusals = _suppression_refusals(_suppressions(tmp_path), {})
+    assert refusals and "test_new_silence.py" in refusals[0], (
+        "a suppression of a real finding in a file the registry never saw must be refused: it is "
+        f"the class this ratchet watches — {refusals}"
+    )
+
+
+def test_the_house_pattern_is_not_a_kind_wide_exemption(tmp_path: Path) -> None:
+    """`missing-import` in product code is a broken import, not the rig: it needs a reason."""
+    module = tmp_path / "backend" / "app" / "broken.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("from harnex.core import capacity  # pyrefly: ignore[missing-import]\n")
+    assert _suppression_refusals(_suppressions(tmp_path), {}), (
+        "a typo'd import in backend/ was exempted with the rig's kind: the exemption is the "
+        "directory, and this file is not in it"
+    )
+
+
+def test_the_suppression_count_is_tokenized_not_grepped(tmp_path: Path) -> None:
+    """A docstring that names the pattern is not a suppression; a trailing comment is."""
+    module = tmp_path / "scripts" / "doc.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(
+        'DOC = """# pyrefly: ignore[missing-import] is the house pattern"""\n'
+        "value = 1  # pyrefly: ignore[bad-argument-type]\n",
+        encoding="utf-8",
+    )
+    rows = _suppressions(tmp_path)
+    assert [(row.kind, row.line) for row in rows] == [("bad-argument-type", 2)], (
+        f"the count is exact: one comment, at line 2, and the docstring is not one — {rows}"
     )
