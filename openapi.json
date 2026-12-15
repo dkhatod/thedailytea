@@ -6843,7 +6843,8 @@
           "list",
           "image",
           "code",
-          "divider"
+          "divider",
+          "table"
         ]
       },
       "BlockRef": {
@@ -6969,6 +6970,22 @@
             ],
             "title": "Divider Copies",
             "description": "Marks collapsed into one."
+          },
+          "header": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Header",
+            "description": "A table block's header cells."
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TableRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "A table block's rows."
           }
         },
         "additionalProperties": false,
@@ -12641,6 +12658,7 @@
           "missing_file",
           "author_image",
           "source_chrome",
+          "promotional_mark",
           "beacon",
           "void",
           "unmeasured_past_ceiling"
@@ -13054,7 +13072,8 @@
               "marks",
               "row",
               "numeral",
-              "ground"
+              "ground",
+              "table"
             ],
             "title": "Role"
           },
@@ -15763,6 +15782,29 @@
         ],
         "title": "StyleParams",
         "description": "The role the block names, which decided its look (`looks.STYLE_LOOKS`)."
+      },
+      "TableRow": {
+        "properties": {
+          "cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "band": {
+            "type": "boolean",
+            "title": "Band",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cells"
+        ],
+        "title": "TableRow",
+        "description": "One grid row of a table block: its cells, and whether it is a band.\n\nA band row carries one cell, drawn full-width; every other row carries\nthe table's width in cells (ragged rows padded with \"\" at parse)."
       },
       "TagChangeOut": {
         "properties": {
