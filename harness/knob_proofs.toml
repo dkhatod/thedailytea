@@ -1,0 +1,84 @@
+# The knob-proof registry — `uv run python scripts/knob_proofs.py` reads this file and nothing else.
+#
+# Sabotage (`scripts/sabotage.py`) mutates *code* and asks whether a guard bites. It cannot see a
+# wrong **number**: on 15 Dec four counted claims were wrong and every one was caught by a human
+# asking, not by a test — `impact-base` attributed 0 of 15 real commits, "nothing imports this"
+# printed about a file whose change reddened 8 tests, a spawn counter that counted
+# `subprocess.CompletedProcess` (a result) as a spawn (pin 117, true 115), and a size budget at
+# 100 % that was said to "cannot detect growth" and did (715/715 + one line → "1 over budget").
+#
+# A **knob proof** is one input whose effect is predicted: change it, assert the number moves *in
+# that direction*, put the tree back byte for byte (`git status --porcelain` asserted unchanged).
+# Ad hoc, those were luck; here one row registers each one, and a row without a proof is printed
+# as `no proof` and exits 2 — red, not debt.
+#
+# Every field is required; a missing field is a config error, not a default. `proves` is the
+# sentence a reader gets instead of the number, and `proof` names the function in
+# `scripts/knob_inputs.py` that must move it (the page that runs them is `scripts/knob_proofs.py`).
+# Exactly one of `proof` / `unproved` is required:
+# `unproved` is the honest row for an instrument nobody has built a knob for yet, and the reason
+# is printed with it, because "no proof" with no reason is the failure this file exists to end.
+#
+#   name     what the page prints
+#   entry    the file that computes the number
+#   command  how a lane runs it, as a person types it
+#   number   which number on that page this proves (one phrase, the unit a lane acts on)
+#   proves   one line: what the proof establishes that reading the code cannot
+#   proof    the function in `scripts/knob_inputs.py`; its line says the before/after numbers
+#   unproved why this number has no knob yet — the reader's question is "what would it take?"
+
+[[instrument]]
+name = "check-sizes"
+entry = "scripts/check_sizes.py"
+command = "make check-sizes"
+number = "files over budget"
+proves = "the tightest row is a gate, not a display: a 100 % budget reds on one more line"
+proof = "one_line_at_budget_reds_the_size_gate"
+
+[[instrument]]
+name = "spawn-pins"
+entry = "harness/tests/test_primitive_duplication.py"
+command = "uv run pytest harness/tests/test_primitive_duplication.py -q"
+number = "raw subprocess spawns per top directory"
+proves = "the counter counts a spawn and not a result: the pin agrees with the tree at 115, and the pre-fix counter printed 117"
+proof = "a_result_type_is_not_a_spawn"
+
+[[instrument]]
+name = "card"
+entry = "scripts/toolbelt_card.py"
+command = "make card ARGS=--check"
+number = "card rows, and the drift verdict of the committed block"
+proves = "the row count is data (one more row in the table is one more line on the card) and --check reds when the committed block stops matching it"
+proof = "a_phantom_row_moves_the_card"
+
+[[instrument]]
+name = "selftest-count"
+entry = "harness/core/selftest.py"
+command = "make selftest"
+number = "instruments registered in harness/selftest.toml"
+proves = "the count is read from the manifest, so one more row is one more instrument and a row missing a field is refused rather than defaulted"
+proof = "one_more_row_is_one_more_instrument"
+
+[[instrument]]
+name = "doc-citation-census"
+entry = "scripts/check_doc_citations.py"
+command = "uv run python scripts/check_doc_citations.py"
+number = "doc lines citing a target that does not exist"
+proves = "one more citation of a target the Makefile does not have is one more line in the census"
+unproved = "no knob yet: every cheap input I tried either changes a page a lane reads (the file is the product here) or is refused before the count. The honest next step is a `--root` on the checker so a temp docs tree can carry the citation; that is a change to the instrument, not to this registry"
+
+[[instrument]]
+name = "impact-fan-in"
+entry = "scripts/impact.py"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
+number = "fan-in per changed file"
+proves = "a file with two importers reports 2, one importer reports 1, and neither is inferred from the edit"
+proof = "an_importer_moves_the_fan_in"
+
+[[instrument]]
+name = "impact-selected-tests"
+entry = "scripts/impact.py"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
+number = "tests the selector keeps for a change"
+proves = "one test that reaches the change is `tests 1 reached`, and deleting it is 0"
+proof = "a_test_moves_the_selected_count"
