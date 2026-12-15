@@ -135,6 +135,24 @@ when the child exits 0 with a broken junit, which is exactly what happened here.
 - "the lake now gets real fed rows": **evidenced** by the journal below (executed counts and lake
   rows), **not** by a `covered k/n` this tree can print.
 
+## 9. Journal — the feed after the fix, and what the lake received
+
+| command | rc | log | what it says |
+|---|---|---|---|
+| `TDT_COVERAGE_NIGHTLY=1 make test-visible`, cap 400 s | 124 | 14180 B | **2748/6286 executed**, 18 workers busy, **0** `NOT MEASURED` lines — killed at the cap, which is NOT MEASURED, never red |
+| same, cap 900 s, stopped at 421 s | — | 12647 B | **2794/6286 executed**, **0** collection-error lines; the full suite does not fit 900 s on this machine (it is a supervisor job) |
+| `TDT_COVERAGE_NIGHTLY=1 observe run fed-edges -- pytest backend/tests/test_config*.py` | 0 | 426 B | `green 2031ms`, and the child wrote `coverage/data-master` **98304 B** (10 source files, 51 per-test contexts) |
+| `observe ingest` | 0 | 126 B | `ingested=1` (the run's own auto-ingest had been skipped on another lane's duckdb lock) |
+| `observe sql` over `coverage_runs` / `test_coverage` | 0 | — | run `20261215T065519-ebc174c268` `ok=true`; **102 `test_coverage` rows, 2 source files (`backend/app/config.py`, `backend/app/config_connections.py`), 51 tests** |
+
+**The honest answer to "does the feed write edges now":** for `backend/app/` and
+`frontend/src/` sources, yes — 102 rows for one scoped fed run, not a probe. For a **harness**
+change, no, and not because of this lane: `coverage_collect._SOURCE_PREFIXES =
+("backend/app/", "frontend/src/")` filters `harness/` out at collection, so no `covered k/n`
+can exist for a seeded harness change on this tree. 117 `harness/%` rows *are* in the lake from
+run `20261215T061654-afc027a359` (06:16, another lane) — that widening is `lane/lake-feed`'s,
+unlanded at `origin/land/final5`. A probe is not a feed; this journal says which each line is.
+
 ## 10. Tools I did not use, and why
 
 | verb | verdict | why |
