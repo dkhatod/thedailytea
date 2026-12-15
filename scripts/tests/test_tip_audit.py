@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -208,7 +209,15 @@ def test_an_argument_is_a_refusal() -> None:
     assert tip_audit.main(["--only", "anchors"]) == 2
 
 
-@pytest.mark.parametrize("argv", [["--require-tip", "--require-tip"], ["--record", "extra"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--require-tip", "--require-tip"],
+        ["--record", "extra"],
+        ["--refresh", "--record"],
+        ["--refresh", "--require-tip"],
+    ],
+)
 def test_a_repeated_or_mixed_mode_is_a_refusal(argv: list[str]) -> None:
     """Two modes in one run would be a page that measured one thing and printed another."""
     assert tip_audit.main(argv) == 2
@@ -272,7 +281,7 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     assert red[0].startswith("sabotage:"), red[0]
     assert read_at in red[0], f"the refusal must name the sha its certificate was read at: {red[0]}"
     assert head in red[0], f"the refusal must name HEAD: {red[0]}"
-    assert "--record" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
+    assert "walls-refresh" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
 
 
 def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, monkeypatch) -> None:
@@ -403,3 +412,150 @@ def test_the_real_tree_has_no_stale_anchor() -> None:
     audit = tip_audit.Audit()
     tip_audit.anchors(audit)
     assert not audit.failures, [one.why for one in audit.failures]
+
+
+# --- the remedy: one command re-reads the walls that are stale, and signs for nothing else ----
+def _wall(root: Path, name: str, *, code: int = 0, sleep: float = 0.0) -> str:
+    """A wall command the test owns: it writes `ran.log`, sleeps, and exits with `code`.
+
+    The script lives *beside* the temp repo, never in it: an untracked file would make the tree
+    dirty, and a dirty tree is the refusal `record` already owns -- the cost case would then pass
+    for the wrong reason.
+    """
+    script = root.parent / f"{name}.py"
+    script.write_text(
+        "import sys, time\n"
+        f"open({str(root.parent / 'ran.log')!r}, 'a', encoding='utf-8').write({name!r} + '\\n')\n"
+        f"time.sleep({sleep})\n"
+        f"sys.exit({code})\n",
+        encoding="utf-8",
+    )
+    return f"{sys.executable} {script}"
+
+
+def test_the_refresh_re_reads_the_stale_wall_and_records_it(tmp_path, monkeypatch) -> None:
+    """The remedy, end to end: an input moves, one command re-reads the wall and certifies it.
+
+    This is the defect the lane exists for. Before it a lane had to remember `make sabotage`,
+    then `make tip-audit ARGS=--record`, for each of four walls; the refusal printed one of the
+    four. A lane under pressure types the `--record` alone and the stamp then certifies a reading
+    nobody took.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor, and no re-read of the wall")
+    assert _verdict(root), "precondition: the moved tree refuses"
+
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage")})
+    assert tip_audit.refresh(root) == 0
+    assert (root.parent / "ran.log").exists(), "the refresh must actually run the wall's command"
+    assert _verdict(root) == [], "a wall that ran and was recorded must clear its own refusal"
+
+
+def test_a_failed_read_signs_nothing_and_names_the_wall(tmp_path, monkeypatch, capsys) -> None:
+    """Item 3, the promise that cannot be broken by accident: a read that failed is not a reading.
+
+    The certificate is compared byte for byte, so a refresh that failed *and* wrote a stamp -- the
+    one shape worse than no check at all -- cannot pass this.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    before = (root / "tip_stamps.json").read_text(encoding="utf-8")
+
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage", code=3)})
+    assert tip_audit.refresh(root) == 2
+    assert (root / "tip_stamps.json").read_text(encoding="utf-8") == before, (
+        "a failed read must leave the old certificate byte for byte"
+    )
+    assert "sabotage" in capsys.readouterr().err, "the refusal must name the wall it could not read"
+
+
+def test_a_partial_refresh_signs_only_the_wall_that_ran(tmp_path, monkeypatch) -> None:
+    """Two stale walls, one red: the green one is certified at this tree, the red one is not.
+
+    `--record`'s own rule one level up. Without it a lane that paid 48 s for `sabotage` and then
+    met a red `parity` would pay the 48 s again on the next run, which is how a remedy stops
+    being typed.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (
+            ("sabotage", "guards that bit", ("wall_dep.py",)),
+            ("parity", "make targets", ("other.py",)),
+        ),
+    )
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "the other wall's subject")
+    assert tip_audit.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "both subjects moved")
+    parity_before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"][
+        "parity"
+    ]
+
+    monkeypatch.setattr(
+        tip_audit,
+        "READ",
+        {"sabotage": _wall(root, "sabotage"), "parity": _wall(root, "parity", code=4)},
+    )
+    assert tip_audit.refresh(root) == 2
+    after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
+    assert after["parity"] == parity_before, "the wall that failed keeps its own certificate"
+    assert after["sabotage"]["inputs"] != parity_before["inputs"], after
+    assert [name for name, _n, _s, _st in tip_audit.walls(root) if _st != tip_audit.OK] == [
+        "parity"
+    ], after
+
+
+def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
+    """A wall whose inputs did not move is not re-read -- proved by the cost, not the message.
+
+    Measured, because "it did not run" is exactly the claim a printout can fake: the command
+    sleeps 1.5 s, the refresh is required to return in under half of that, and the marker file
+    the command writes must not exist.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    _commit(root, "the certificate, as a lane commits it")
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=1.5)})
+    started = time.monotonic()
+    assert tip_audit.refresh(root) == 0
+    spent = time.monotonic() - started
+    assert not (root.parent / "ran.log").exists(), "a current wall must not be re-read"
+    assert spent < 0.75, (
+        f"the no-op refresh spent {spent:.2f} s against the wall's 1.50 s: it ran the command"
+    )
+
+
+def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> None:
+    """The banner: every stale wall, its last measured seconds, and the total, before any run.
+
+    The lane's failure mode this prevents is discovering the price after paying it -- 48 s on
+    `sabotage` is fine when it is stated, and a stall when it is not. The measurement replaces the
+    estimate after the run, so the number a lane reads next time is this command's own.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_audit.record(root) == 0
+    stamps_path = root / "tip_stamps.json"
+    stamped = json.loads(stamps_path.read_text(encoding="utf-8"))
+    stamped["wall"]["sabotage"]["seconds"] = 42.5
+    stamps_path.write_text(json.dumps(stamped, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _commit(root, "a cost was measured on this wall")
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+
+    monkeypatch.setattr(tip_audit, "READ", {"sabotage": _wall(root, "sabotage", sleep=0.2)})
+    assert tip_audit.refresh(root) == 0
+    out = capsys.readouterr().out
+    assert "42.5" in out, f"the banner must say what the last read cost: {out}"
+    assert "total" in out, f"the banner must say what the whole refresh costs: {out}"
+    after = json.loads(stamps_path.read_text(encoding="utf-8"))["wall"]["sabotage"]
+    assert after["seconds"] != 42.5, (
+        f"the run replaces the estimate with its own measurement: {after}"
+    )

@@ -83,6 +83,47 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         reproduce="make tip-audit",
     ),
     Gate(
+        id="walls-refresh",
+        kind="make",
+        decision=(
+            "clear a stale certificate, or type `--record` alone and sign for a wall nobody read"
+        ),
+        proves=(
+            "every wall whose input set moved has been re-read at *this* tree: it computes each "
+            "digest, runs only the stale walls' own commands, and records a certificate for the "
+            "walls whose command exited 0 -- nothing else"
+        ),
+        cost=(
+            "0 s when nothing is stale (it prints that and stops); otherwise the walls it re-reads "
+            "and nothing more, stated before it starts: the last measured seconds per wall from "
+            "`scripts/tip_stamps.json`, or the 900 s cap where nobody has measured that wall yet"
+        ),
+        when=(
+            "when `make tip-audit ARGS=--require-tip` reds `STALE`, in place of the recipe the "
+            "refusal used to make a lane remember (`make sabotage`, `make knob-proofs`, "
+            "`make scenarios`, `make verify-fast`, then `--record`)"
+        ),
+        sha="13843e9a7",
+        prevents=(
+            "`--record` typed alone, which is worse than no check: it stamps a certificate for a "
+            "wall that was never re-read at this tree, and the four walls read green in a report "
+            "while two of them were quoting an older sha. On 15 Dec the recipe took four "
+            "remembered commands plus `--record` and the refusal printed one of them"
+        ),
+        causes=(
+            "a red here is a wall's own verdict, not this tool's: it exits 2 naming the wall and "
+            "the last line that wall printed, so a guard that stopped biting looks exactly like a "
+            "refresh that could not pay for it",
+            "a dirty tree is a refusal before anything runs: a stamp names a commit, so commit "
+            "the change that moved the input, refresh, then commit the stamp",
+        ),
+        fix=(
+            "repair the wall the refusal names, then re-run this; the walls that did read are "
+            "already recorded, so a second attempt pays only for the ones that failed"
+        ),
+        reproduce="make walls-refresh",
+    ),
+    Gate(
         id="knob-proofs",
         kind="make",
         decision="quote a number from a census page, or say which numbers nobody has moved yet",

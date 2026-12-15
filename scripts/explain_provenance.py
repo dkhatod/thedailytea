@@ -586,5 +586,16 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="`make verify-static` runs the *script* (Makefile::verify-static) rather than the "
         "target; the [[instrument]] row runs `make vocabulary`, so selftest is its invoker",
     ),
+    Provenance(
+        "walls-refresh",
+        "the certificate file `scripts/tip_stamps.json` and the measured seconds beside it",
+        0,
+        "manual",
+        declared="the one code that names this command is `scripts/tip_audit.py`, which is its own "
+        "module and so counts zero readers by this table's rule: the lane whose `STALE` red "
+        "printed it is the reader, and the deletion queue is right to ask. It is not a candidate "
+        "for retirement -- deleting it leaves `certs()` pointing at a four-step recipe no lane "
+        "retypes under pressure, and `--record` alone certifies walls nobody read",
+    ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
 )
