@@ -495,3 +495,21 @@ head** — an **under-claim**, which `law-check` passes because the escape only 
 **Rules:** (a) every "fixed"/"mechanical" claim names the **artefact** (`file:line`, a test id, a config) or is labelled **PROSE**; (b) **no page
 may teach a command that does not run** — delete `MANAGER.md:296`'s example first, it is the only page lanes are routed to; (c) a fix whose
 *invoker is a habit* (`make reap` at loop start) is not enforced by its test — the habit needs a caller, not a test.
+
+## 81 · A cap must print its number at the altitude a lane reads — and a rule word must discriminate
+**PROSE**
+`rev2-quick` found the selector's sample row reading `affected 15.0 s of 15 s` **green** while the stage had killed its child and taken 40 of 346
+nodes; the reader had no way to tell a full run from a capped one, or a cap cut by *count* from one cut by the *clock*. Two more sightings in the
+same row: the state ladder printed `green` for a stage carrying `unmeasurable`, and a stage that ran **nothing** still counted a red against a tree
+with no defect — a red that teaches a lane to skip the gate.
+
+**Rules:** (a) every cap prints **`partial k/n`** (or `full n/n`) on the row a lane reads, and the *reason* when the cut is the clock — `partial 40/346`
+and `partial 12/40 (time)` are different facts and must be distinguishable; (b) a sample that cannot fit is **`NOT MEASURED`**, never red, and its
+cost is named; (c) the state ladder is **`RED` → `NOT MEASURED` → `skipped` → `green`**, and a stage that stopped measuring never paints green;
+(d) an ordering claim names its rule **and the rule's word must discriminate** — `recent-red` only when a key actually reordered the sample,
+`alphabetical` otherwise — because a stronger word for a weaker sort is the same lie one level up.
+
+**Check:** `scripts/tests/test_quick.py::test_the_affected_row_says_how_much_of_the_selection_it_ran` and
+`::test_the_sample_is_ordered_recent_red_then_owning_file_then_alphabetical`; the renderer's ladder at `scripts/quick.py` (`unmeasurable` outranks
+`skipped`). Status flips to `LANDED` when `lane/quick-fixes` merges — until then this rule is **cited by three documents and enforced by none**,
+which is itself §80 applied to a rule.
