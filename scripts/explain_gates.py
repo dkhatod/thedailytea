@@ -285,47 +285,6 @@ GATES: tuple[Gate, ...] = (
         reproduce="make check-sizes",
     ),
     Gate(
-        id="law-check",
-        kind="make",
-        decision=(
-            "spend an hour on a rule's artefact, or send the rule back to say where it is true"
-        ),
-        proves=(
-            "every rule of the law states where it is true (a LANDED sha, an UNMERGED branch, or "
-            "PROSE), and every path and `make` target it names exists at HEAD or on the branch the "
-            "rule declares"
-        ),
-        cost="about two seconds: 38 rules, and one git read per branch a rule declares",
-        when="the lane that touches the law; before quoting a rule in a brief",
-        sha="a0804f5dd",
-        prevents=(
-            "the queue a reader treats as law asserted artefacts the tree did not have - §42's "
-            "`make quick`, §49's resolver, §60/§62's `reap`, §63's three scripts - and nothing "
-            "could tell those rules from the twelve that landed: 1 of 28 was enforced, 25 prose"
-        ),
-        causes=(
-            "a rule quoting an unlanded artefact: strike it (`~~scripts/x.py~~`) or declare "
-            "`UNMERGED @ <branch>`, and the page prints which escape it used",
-            "a bare file name two live files share (`ops.py`) is not a claim; a name no file "
-            "carries is",
-            "exit 2 on a dirty tree is not a failure of the law: an uncommitted file is not a fact "
-            "about the tree",
-        ),
-        fix=(
-            "add the status header, strike the name the rule asserts absent, or delete a rule "
-            "whose artefact exists on no branch"
-        ),
-        reproduce="make law-check",
-        exits=(
-            (
-                "1",
-                "a rule with no status header, a path or target absent from the tree, or a "
-                "LANDED sha that is not an ancestor",
-            ),
-            ("2", "dirty tree, or no law page in this checkout: NOT MEASURED, never green"),
-        ),
-    ),
-    Gate(
         id="check-sizes-changed",
         kind="make",
         decision="wait for a green tree, or take the size answer for your files now",
