@@ -1,0 +1,40 @@
+# Search hygiene — read by ripgrep (.rgignore > .ignore > .gitignore), NOT by plain grep.
+# Why this file exists: harness-local/ is gitignored (.gitignore:12), so a root-level `rg` cannot
+# see the standard that governs the repo — measured 14 Dec: `rg "the five commands" .` returned
+# nothing in 0.2 s. The law must be findable from the root; the 30 GB of evidence must not be.
+# Re-include the standard (parents first: a negation inside an ignored dir needs its parents back),
+# and ONLY the standard: the `**` line hides everything inside agent-workflow again before the
+# prose paths are named back. Measured 15 Dec, before that line existed: a root search walked 5708
+# harness-local files (2293 under review/, 2047 under cache/) and read 3.4 GB. `make search-selftest`
+# fails if this whitelist widens again, or if this file is missing from the tree.
+!/harness-local/
+!/harness-local/agent-workflow/
+/harness-local/agent-workflow/**
+!/harness-local/agent-workflow/*.md
+!/harness-local/agent-workflow/briefs/
+!/harness-local/agent-workflow/briefs/**
+!/harness-local/agent-workflow/recon/
+!/harness-local/agent-workflow/recon/**
+# …then keep the heavy, machine-generated material out of every default search. The first three
+# have to be named: re-including `harness-local/` re-includes everything under it, because the
+# children were hidden only by their parent's rule. Measured 15 Dec, with the parent re-included
+# and these three absent: cache 2046 + review 2293 + corpus 351 files came back.
+/harness-local/cache/
+/harness-local/corpus/
+/harness-local/review/
+/harness-local/agent-workflow/evidence/
+/harness-local/evidence/
+/harness-local/scratch/
+/harness-local/runs/
+*.jsonl
+node_modules/
+.venv/
+frontend/.svelte-kit/
+*.png
+*.pdf
+# The three history archives: findable by path, never walked by a default search.
+# (780 KB ≈ 195 k tokens with no reader; see harness-local/agent-workflow/CONTEXT-PLAN.md)
+# Moved to evidence/archive/ on 2026-12-14 (lane/lean-repo) with a pointer at each old path.
+# Root evidence/ is NOT gitignored, so the exclusion has to name the new directory — otherwise the
+# move makes 621 226 B greppable by default, which is the opposite of the intent. See CENSUS.md.
+/evidence/archive/
