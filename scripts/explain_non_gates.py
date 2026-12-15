@@ -501,6 +501,15 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="measure",
+        does="what states a number about a noun, with `file:line` and one runnable command",
+        because=(
+            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
+            "derived sources, the shape `find` has; a gate would promise a red on a noun nothing "
+            "measures"
+        ),
+    ),
+    NonGate(
         target="mutation-score",
         does="breaks one line at a time and prints the share of breaks the covering tests noticed",
         because=(

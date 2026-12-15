@@ -334,6 +334,19 @@ PROVENANCE: tuple[Provenance, ...] = (
         "point instead of running it, and no workflow or `verify-*` calls it (LAW-QUEUE 71) - "
         "manual with 0, so it enters the deletion queue",
     ),
+    Provenance(
+        "measure",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make measure TERM=spreads` "
+        "and needs a line of the table (valid) plus the exit 2 that names the topics for a noun "
+        "nothing measures (invalid), so that row is both invoker and reader. Nothing else consumes "
+        "the table: `scripts/tests/test_measure.py` reads it, which its own module and its own "
+        "tests never count. The reader that matters is a lane asking what prints a number about "
+        "a noun -- two blind lanes paid 25 and 38 minutes apiece for that answer -- and that "
+        "reader is not code this tree can count",
+    ),
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),
     Provenance(
