@@ -39,10 +39,8 @@ def _in_url_path(line: str, start: int) -> bool:
     )
 
 
-# The scenario corpus plants defects on purpose: `harness/scenarios/**` holds the exact strings this
-# scan looks for, because a case whose fixture is clean tests nothing. Exempting the *directory* is
-# narrower than exempting the patterns: the corpus is the sample set this gate is measured against,
-# not prose shipped to a reader (the same reason `test_vocab.py` forges phantom targets).
+# The scenario corpus plants defects on purpose: a case whose fixture is clean tests nothing, so its
+# directory (this gate's sample set), not a pattern, is what stays out of the scan.
 PLANTED = ("harness/scenarios/",)
 
 
@@ -53,7 +51,7 @@ def cmd_scrub(a) -> int:
     findings = []
     for rel in files:
         if rel.startswith(PLANTED):
-            continue  # a fixture that plants a defect is not a leak
+            continue  # a planted fixture, not prose
         path = env.ROOT / rel
         if not path.is_file():
             continue

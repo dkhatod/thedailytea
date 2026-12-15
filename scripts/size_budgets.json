@@ -1434,7 +1434,7 @@
   "harness/bin/friction.py": 113,
   "harness/bin/gitutil.py": 107,
   "harness/bin/harness.py": 51,
-  "harness/bin/scrub.py": 89,
+  "harness/bin/scrub.py": 92,
   "harness/bin/seams.py": 303,
   "harness/bin/tdt_test_visibility/__init__.py": 3,
   "harness/bin/tdt_test_visibility/agentloop.py": 579,

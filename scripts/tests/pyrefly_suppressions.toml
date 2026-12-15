@@ -1,0 +1,63 @@
+# Every `# pyrefly: ignore[...]` in the tree that is NOT the house pattern, with the reason it
+# cannot be fixed. `scripts/tests/test_static_argv_parity.py` reads this file: a suppression that
+# is not listed here is red, and a listed one that no longer exists is red too, so this table is a
+# table of reasons and never a budget. Lowering it means deleting a row, which means the removal
+# is visible in the diff — the same shape as `backend/vulture_whitelist.py` one mechanism up.
+#
+# The house pattern is free and needs no row: `# pyrefly: ignore[missing-import]` in `scripts/`
+# or `harness/`, where code runs by path rather than by package, so pyrefly cannot resolve the
+# import and the ignore names the rig instead of hiding a finding. Nothing else is free — a
+# narrowed type, a silenced attribute or a bare ignore is a finding someone chose to stop seeing,
+# and `reason` is where they say why. One sentence, at most one file per row copy: if two rows
+# share a file they differ in `kind`, and the shared cause belongs in one of them.
+#
+# `count` is the exact number of tokenized comments at that site, not a ceiling: a second
+# suppression of the same kind in the same file is a mismatch, not headroom.
+
+[[suppression]]
+file = "scripts/lanes_claims.py"
+kind = "missing-attribute"
+count = 1
+reason = "`evidence` arrives on the runtime path, so its module attributes exist at import and pyrefly cannot see them"
+
+[[suppression]]
+file = "scripts/test_value.py"
+kind = "unsupported-operation"
+count = 1
+reason = "the filter one line up drops the None rows, so the negation pyrefly flags is never reached with None"
+
+[[suppression]]
+file = "scripts/life_sources.py"
+kind = "missing-module-attribute"
+count = 1
+reason = "`shared_checkout` is added to the sibling `evidence` module at run time, after the stub pyrefly reads"
+
+[[suppression]]
+file = "scripts/explain.py"
+kind = "(bare)"
+count = 1
+reason = "the alias test narrows `found` by convention only; both renderers accept the one runtime type"
+
+[[suppression]]
+file = "scripts/tests/test_report.py"
+kind = "private-usage"
+count = 1
+reason = "`_dirty` is the subject of the test, so the private name is the thing being asserted"
+
+[[suppression]]
+file = "scripts/edition_reel/tests/test_showcase_vocabulary.py"
+kind = "not-iterable"
+count = 1
+reason = "the fixture definition holds a list under `plate`; pyrefly types the raw JSON as object"
+
+[[suppression]]
+file = "harness/core/capacity.py"
+kind = "bad-argument-type"
+count = 1
+reason = "`int()` is the check: a value that is not an integer raising is the behaviour under test"
+
+[[suppression]]
+file = "harness/tests/test_capacity_profile.py"
+kind = "bad-argument-type"
+count = 4
+reason = "the hook is called with None on purpose: three sites prove it reads no config, one proves the refusal"
