@@ -401,6 +401,20 @@ the absence as zero). `capacity=inert` is a read-only checkout that could not wr
 `capacity=off` is `TDT_CAPACITY=0`: a guard that failed because it could not get a core would fail
 instead of measuring, so the run happens and the row says which kind of unguarded it was.
 
+**The receipt says which kit verb ran, and which lane.** `<runs>/receipts.jsonl` held **92 rows
+and 0 named a kit target**, so "are lanes using the toolbelt, and when" was an attestation read
+by hand. The seven kit targets (`quick`, `selftest`, `lane-start`, `law-check`, `log-lint`,
+`harness-docs`, `lanes`) now run under this same guard: one `KIT_GUARD` in the Makefile sets
+`TDT_KIT=$@`, so the row carries **`kit`** — the target make actually ran, `null` for a plain
+guarded command — and **`lane`** (`TDT_LANE`, else the branch's `lane/<name>`, else `null`;
+`harness/session/receipts_rows.py` already read that field with that fallback). Both are additive,
+like `cpu_s`. The default lake is `home.run_root()`, the resolver every reader uses: the old
+`${top}/.cache` was the **worktree's** file, so a lane that ran where lanes run recorded rows that
+died with the worktree (measured 15 Dec). What the row still cannot see: a lane that types
+`uv run python scripts/quick.py` directly (no recipe, so no `TDT_KIT`), a run whose
+`MEMGUARD_RECEIPTS` points elsewhere, and a checkout whose lake belongs to another clone — the row
+is written, but not in the file the reader counts.
+
 **Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (4
 cores of 18), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`, `load_ceiling` and
 `tier_overrides`; `harness/core/capacity.py` reads them, defaults the ones the file omits, and

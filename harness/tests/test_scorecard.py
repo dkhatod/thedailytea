@@ -259,6 +259,36 @@ def test_adoption_says_never_used_for_a_tool_with_no_run() -> None:
     assert "no paired before/after" in cell.text, cell.text
 
 
+def test_adoption_names_the_denominator_every_kit_count_needs() -> None:
+    """A kit count over a lake that predates the field measures the author, so it prints the split.
+
+    100 of 115 rows landed before `kit` existed and no base before the guard could emit one, so
+    `13 kit rows` alone reads as a fleet habit. Under three lanes the cell refuses the rate.
+    """
+    rows = [_receipt() for _ in range(3)]
+    rows.append(
+        _receipt(
+            kit="quick", lane="one", sha="aaa", cmd="uv run python scripts/quick.py --base x"
+        )
+    )
+    cell = facts.adoption(rows)
+    assert "adoption: NOT MEASURABLE until 3 lanes" in cell.text, cell.text
+    assert "1 of 4 runs, 1 lane(s), 1 sha(s)" in cell.text, cell.text
+    assert "find · explain · cost · verdict have no guard" in cell.text
+
+
+def test_a_forged_kit_label_is_printed_as_a_label_and_never_counted() -> None:
+    """`TDT_KIT=quick … sh scripts/memguard.sh … true` is a verb nothing ran; cmd is the witness."""
+    rows = [
+        _receipt(kit="quick", lane="one", sha="aaa", cmd="true"),
+        _receipt(kit="find", lane="one", sha="aaa", cmd="true"),
+    ]
+    cell = facts.adoption(rows)
+    assert "NOT MEASURABLE" in cell.text, cell.text
+    label = "2 row(s) name a verb no command in the row invokes — label only, not adoption"
+    assert label in cell.text, cell.text
+
+
 # --- trust: seven rows, one sentence for the study with no result --------------------------
 def test_a_study_marked_unstarted_is_not_measured_with_the_sentence(tmp_path: Path) -> None:
     tree = Tree(tmp_path).study(

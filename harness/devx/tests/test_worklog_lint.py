@@ -353,7 +353,11 @@ def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
     rows = lint.log_rows(lint.log_body(text)[0])
     assert rows[0]["why"] == "lane start" and rows[0]["stamp"] == "observed"
     assert rows[0]["t"], "the opening row must carry a clock reading, not null"
-    assert lint.log_defects(text) == []
+    # The command opens the log; it does not fill it. A block that stops at the row `lane-start`
+    # wrote records no first move, so `log-lint` reds it until the lane appends one (measured
+    # 15 Dec: 4 of 14 recent lanes stopped exactly here and looked logged to a heading count).
+    problems = lint.log_defects(text)
+    assert problems and all("only its opening row" in problem for problem in problems), problems
     assert sidecar.read_text().count("lane start") == 1
     out = capsys.readouterr().out
     assert str(log) in out and str(sidecar) in out, "both paths must be printed"
@@ -405,3 +409,90 @@ def test_a_lane_name_that_is_a_path_is_refused(
 
     monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start(name, root=tmp_path) == 2
+
+
+# --- a header with one row is not a log (the trial's strict rung reads rows) -------------------
+# Measured 15 Dec: 9 of 14 recent lanes had the block and **4 of those carried exactly one row** --
+# `make lane-start` wrote the header and nothing appended. A block that stops at its opening row
+# scores the same as no block (the first move is absent), so the lint has to say so.
+
+OPENING_ONLY = LOGGED.replace(
+    '{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0}\n',
+    "",
+)
+
+
+def test_a_block_with_only_its_opening_row_is_red() -> None:
+    """Accident: four lanes a night look logged and the strict rung reads an empty first move."""
+    problems = lint.log_defects(OPENING_ONLY)
+    assert len(problems) == 1, problems
+    assert "only its opening row" in problems[0]
+    assert "make lane-start" in problems[0], "a red must name the command that opened the block"
+
+
+def test_an_opening_only_block_is_counted_and_not_red_when_report_only(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count is the census; the red is only for a log whose author can fix it (§71).
+
+    A gitignored corpus log is counted, never red: the fix is to commit the log, and a red in a
+    copy no reviewer can open is the failure §71 named.
+    """
+    root = _root(tmp_path, {"quiet": OPENING_ONLY + "\n" + GOOD}, baseline=[])
+    checkout = tmp_path / "checkout"
+    lanes = checkout / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "old.md").write_text(LOGGED + "\n" + GOOD, encoding="utf-8")
+    monkeypatch.setattr(lint, "LOG_BASELINE", ("old",))
+    args = ["--repo", str(checkout), "--baseline", str(root / "tools" / "worklog_baseline.txt")]
+
+    assert lint.main(args, root=root) == 0, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "1 of 2 blocks carry only the opening row" in out, out
+    assert "quiet.md: ## LOG" not in out, "an untracked log is counted, never red"
+
+    (lanes / "quiet.md").write_text(OPENING_ONLY + "\n" + GOOD, encoding="utf-8")
+    assert lint.main(args, root=root) == 1
+    out = capsys.readouterr().out
+    assert "quiet.md: ## LOG (line 3) carries only its opening row" in out, out
+
+
+def test_a_single_row_that_is_a_command_is_not_called_the_opening_row() -> None:
+    """The rule is "the block opens with the opening row", not `rows == 1`.
+
+    A block whose one row is a command is missing its opening row -- a different defect with a
+    different fix -- and the census counted it as "carries only the opening row", which named the
+    one thing that block did not have. Measured on the 15 Dec census: the single instance was a
+    one-row block, and `rows == 1` could not tell the two apart.
+    """
+    command_only = LOGGED.replace(f"{START_ROW}\n", "")
+    problems = lint.log_defects(command_only)
+    assert any("no `lane start` row" in one for one in problems), problems
+    assert not any("only its opening row" in one for one in problems), problems
+
+
+def test_the_census_names_the_file_it_counts_as_red(
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`1 red` with no file is a number a reviewer cannot act on; every neighbouring line names one.
+
+    The one red on the 15 Dec census was a log with no block at all, and the summary line said
+    only "1 red" -- so the census named no file where every other line did.
+    """
+    broken = LOGGED.replace(
+        '{"t": "2026-12-14T22:41:10-05:00", "stamp": "observed", "cmd": "make explain", "exit": 0}',
+        '{"t": "2026-12-14T22:41:10-05:00", "cmd": "make explain", "exit": 0}',
+    )
+    root = _root(tmp_path, {"old": broken + "\n" + GOOD}, baseline=[])
+    monkeypatch.setattr(lint, "LOG_BASELINE", ("old",))
+    checkout = tmp_path / "checkout"
+    lanes = checkout / "evidence" / "worklogs" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "quiet.md").write_text(broken + "\n" + GOOD, encoding="utf-8")
+    args = ["--repo", str(checkout), "--baseline", str(root / "tools" / "worklog_baseline.txt")]
+
+    assert lint.main(args, root=root) == 1, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "enforced: 1 tracked log(s), 1 red (quiet.md)" in out, out

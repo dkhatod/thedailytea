@@ -39,6 +39,14 @@ not forge a second start. A log written by hand is **repaired**, never rewritten
 remembered stamp wearing an observation's name, and it is the exact failure this block exists to
 prevent. `stamp: none` is the honest answer for a row nobody stamped.
 
+**A header with one row is not a log.** `make lane-start` writes the opening row, so a block that
+stops there records **no first move** — the strict rung reads rows, and one row with
+`why: lane start` says only that a lane began. `make log-lint` therefore reds it for a tracked log
+(the same enforced/report-only split as the §10 rule) and prints the count that matters:
+`N of M blocks carry only the opening row`. The opening row is the **first** row, not the log:
+append one per command you run, and the first one carrying a `cmd` is what `make lanes` scores
+against the verb you were routed to.
+
 **A prose mention is not the block.** The lint wants the heading alone on its line; the cheap
 `grep -c '## LOG'` counts lines of prose too, so a sentence about the block can inflate a count. The
 rule is the lint's, not the grep's.

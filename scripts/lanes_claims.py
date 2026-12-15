@@ -276,6 +276,12 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         # lanes ~25 minutes each while the ledger said `free`. Additive: a claim file without
         # this key still reads, as `content unrecorded`.
         "blobs": content_record(paths, (held or {}).get("blobs")),
+        # The verbs this claim routed the lane to (`make explain`, …), bare and in priority order.
+        # Stored, not recomputed: the routing is the trial's intervention, and a reader who
+        # recomputes it gets today's table rather than the one this lane was handed. A widened
+        # claim recomputes it for the widened set, because the promise is about the files it
+        # holds now. Additive: a record without it reads `unknown`, never `no match`.
+        "routed": routed_verbs(paths),
     }
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{lane}.json"
@@ -388,6 +394,202 @@ def shared_dirs() -> list[str]:
     return lines
 
 
+def routed_verbs(paths: list[str]) -> list[str]:
+    """The verbs this claim routes the lane to, as the record stores them; `[]` if unmeasurable.
+
+    A claim is a promise already kept once its row is written, so a broken index costs an empty
+    set and a `NOT MEASURED` line from `discovery` -- never a failed claim. Stored here rather
+    than recomputed by a reader: the routing happened at this moment, against the Makefile this
+    checkout declared then, and a later reader would score the lane against a table it never saw.
+    """
+    try:
+        import claim_kit  # pyrefly: ignore[missing-import] - same directory, on sys.path
+    except Exception:  # the module itself is gone: no route to record
+        return []
+    try:
+        return claim_kit.routed(paths, root=ledger.ROOT)
+    except Exception:  # an index that cannot answer is an absence, not a failed claim
+        return []
+
+
+def first_command(lane: str) -> str | None:
+    """The first command a lane's own `## LOG` records, or None when it recorded none.
+
+    `docs/harness/WORKLOG.md` says the block is where a lane records its moves, and `make
+    lane-start` opens it before the first probe -- so this is the lane's own account of what it
+    ran, not an inference from the branch or from a receipt. A block with only its opening row
+    records no command (its `why` is `lane start`), which is why the answer is None and not "".
+    """
+    path = ledger.ROOT / "evidence" / "worklogs" / "lanes" / f"{lane}.md"
+    try:
+        from harness.devx.worklog_log import log_body, log_rows
+    except Exception:  # the rule module moved: the answer is unknown, never a guess
+        return None
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:  # no log in this checkout: unknown, and it is not the lane's fault
+        return None
+    located = log_body(text)
+    if located is None:
+        return None
+    for row in log_rows(located[0]):
+        command = row.get("cmd")
+        if isinstance(command, str) and command.strip():
+            return command.strip()
+    return None
+
+
+#: `make <target>` at the head of a command, the same shape `worklog_lint` reads as a verb.
+_MAKE_TARGET = re.compile(r"^make\s+([a-z][a-z0-9_-]*)")
+
+#: A target at column zero (`name:`, not `name :=`), for reading the Makefile's own recipes.
+_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*):(?!=)")
+
+
+def guarded_verbs() -> frozenset[str]:
+    """The verbs this checkout's Makefile wraps in `KIT_GUARD` -- read, never restated.
+
+    A second hand-written list is the drift the instrument exists to end: a verb gains a guard and
+    the scoreboard goes on saying it cannot be corroborated, or loses one and the scoreboard waits
+    for a receipt that can never arrive. The Makefile is the one owner of "which verbs are
+    recorded", so it is parsed here at the moment of reading.
+
+    A recipe line is a tab, so a **column-zero comment** between two recipe lines is a comment, not
+    the end of the recipe, and it is kept as one here: resetting on it made a genuinely guarded verb
+    read as unguarded -- the silent failure this parser exists to stop. A variable line or another
+    target still ends the recipe. (Latent at the subject: no recipe in today's Makefile has one.)
+    """
+    try:
+        text = (ledger.ROOT / "Makefile").read_text(encoding="utf-8")
+    except OSError:  # no Makefile in this checkout: nothing can be corroborated
+        return frozenset()
+    found: set[str] = set()
+    current: str | None = None
+    for line in text.splitlines():
+        if line.startswith("\t"):  # a recipe line: it belongs to the target above it
+            if current and "$(KIT_GUARD)" in line:
+                found.add(current)
+            continue
+        target = _TARGET.match(line)
+        if target:
+            current = target.group(1)
+        elif line.strip() and not line.lstrip().startswith("#"):
+            current = None
+    return frozenset(found)
+
+
+def _moment(text: object) -> dt.datetime | None:
+    """One timestamp as UTC-aware; a claim's `started` is local-naive, a receipt's `ts` is `Z`."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (parsed if parsed.tzinfo else parsed.astimezone()).astimezone(dt.UTC)
+
+
+def _receipts() -> list[dict]:
+    """Every row of the guard's lake, or none: this reader never creates, appends or repairs it."""
+    try:
+        from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
+            receipts_path,
+        )
+    except Exception:  # the lake's own module moved: the second witness is unavailable, not wrong
+        return []
+    try:
+        text = receipts_path().read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    rows = []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def witnessed(claim_: ledger.Claim, verb: str) -> bool:
+    """Whether a receipt corroborates `verb` after this claim started, in this claim's tree.
+
+    The lane's `## LOG` is its own prose, and one inserted `"stamp": "derived"` row with a later
+    clock flips `no` to `yes` -- measured on this branch's own log. The guard's row is the second
+    row: stamped by the clock, carrying the sha and branch the run happened on, and **asked**, not
+    believed. `kit` is an environment variable the lane sets, so this calls
+    `harness.session.receipts_rows.kit_corroborated` -- the one module that owns the boolean -- and
+    a label-only row (`TDT_KIT=quick ... true`) is refused here exactly as it is by the adoption
+    cell. The earliest such row at or after `claim["started"]` that belongs to this claim answers.
+    """
+    started = _moment(claim_.get("started"))
+    if started is None:
+        return False
+    sha = str(claim_.get("sha") or "")
+    branch = str(claim_.get("branch") or "")
+    for row in _receipts():
+        if not _corroborates(row, verb):
+            continue
+        when = _moment(row.get("ts"))
+        if when is None or when < started:
+            continue
+        if (branch and row.get("branch") == branch) or (sha and row.get("sha") == sha):
+            return True
+    return False
+
+
+def _corroborates(row: dict, verb: str) -> bool:
+    """This row's command invokes `verb`: the one module's boolean, and a failure is a refusal."""
+    try:
+        from harness.session.receipts_rows import (  # pyrefly: ignore[missing-import]
+            kit_corroborated,
+        )
+    except Exception:  # the adapter moved: the second witness is unavailable, not granted
+        return False
+    return kit_corroborated(row, verb) is True
+
+
+def scoreboard(claim_: ledger.Claim) -> str:
+    """`routed: make quick · first repo-fact command: pytest · match: no` -- one line per lane.
+
+    The trial's whole intervention was the routing, and nothing stored it, so this is the row that
+    makes it measurable: what the claim offered, what the lane's own log says it ran first, and
+    whether the two are the same verb.
+
+    **Two rows, and the row says which spoke.** `log+receipt` is the lane's `## LOG` **and** the
+    guard's row whose `cmd` invokes the same verb; `log only` means the log claims it and no
+    corroborated receipt arrived (the flip the review demonstrated); `log only — not corroborated`
+    means the verb has no guard at all, so this instrument can never promote it. A forged log row
+    buys `log only`, never `log+receipt`, and a **label-only** receipt (`TDT_KIT=quick … true`)
+    buys the same: the receipt is asked through `kit_corroborated`, not taken on `kit`. Both rows
+    were typed by the same lane, so `log+receipt` is agreement, not independence.
+
+    **`unknown` is a value, not a zero.** A claim written before the record carried `routed`, a
+    lane that recorded no command in its `## LOG`, and a routing that fits no class all print
+    `unknown`: absence is UNKNOWN (§81/§194), and a match rate computed from silence is the one
+    number this instrument must never quote.
+    """
+    routed = claim_.get("routed")
+    named = [verb for verb in routed if isinstance(verb, str)] if isinstance(routed, list) else []
+    command = first_command(str(claim_.get("lane") or ""))
+    match = "unknown"
+    if command is not None and named:
+        head = _MAKE_TARGET.match(command)
+        verb = head.group(1) if head else ""
+        if not verb or f"make {verb}" not in named:
+            match = "no"
+        elif verb not in guarded_verbs():
+            # `find`, `explain`, `cost`, `verdict`: no guard, so no receipt can ever arrive.
+            match = "log only — not corroborated"
+        else:
+            match = "log+receipt" if witnessed(claim_, verb) else "log only"
+    return (
+        f"  routed: {' · '.join(named) or 'unknown'} · "
+        f"first repo-fact command: {command or 'unknown'} · match: {match}"
+    )
+
+
 def listing(ttl: float) -> int:
     _, files = ledger.ledger_files()
     claims, broken = ledger.read_claims(files)
@@ -421,6 +623,10 @@ def listing(ttl: float) -> int:
                     print(f"  {path}: {moved}")
         else:
             print("  content unrecorded (this claim was made before claims recorded content)")
+        # The scoreboard row: what this lane was routed to, what it says it ran first, and whether
+        # they agree. A claim without it is not a failure of the lane -- it is a claim made
+        # before the record carried `routed`, and `unknown` says exactly that.
+        print(scoreboard(claim_))
     live = len(claims) - stale_count
     footer = f"{live} live claim(s)" + (f", {stale_count} stale" if stale_count else "")
     print(footer + (" - prune with: make lanes ARGS=--prune" if stale_count else ""))

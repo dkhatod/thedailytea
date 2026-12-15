@@ -1,3 +1,17 @@
+# --- The kit, as one receipt line (scripts/memguard.sh) ---
+# MEASURED BEFORE THIS: `receipts.jsonl` held 92 rows and **0** named `make quick`, `make selftest`,
+# `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or `make lanes CLAIM=`.
+# The recorder ran and never saw a kit verb, so "are lanes using the toolbelt, and when" was an
+# attestation read by hand. One variable in front of each kit recipe fixes that, and `TDT_KIT=$@`
+# means the row carries the target make actually ran -- not a second string that survives a rename
+# or a copy-paste that makes two verbs report one name.
+# The caps are the kit's own budgets, not a suite's: `quick` is <= 60 s, `selftest` 90 s, and the
+# rest answer in seconds. The timeout is a backstop for a hung tool, not a measurement.
+# `test_kit_receipts.py` reds if a recipe loses the guard; `test_memguard.py` proves the row.
+KIT_CAP ?= 2048
+KIT_TIMEOUT ?= 300
+KIT_GUARD = TDT_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
+
 # --- Setup (README.md, Setup) ---
 # setup.sh bootstraps uv if missing, then runs scripts/setup.py.
 # Non-interactive: make setup ARGS="--db cloud --test-db skip"
@@ -737,7 +751,7 @@ fact:
 # two homes for one fact is how the "printed as struck" line above went stale against the code.
 .PHONY: law-check
 law-check:
-	uv run python scripts/law_check.py $(ARGS)
+	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
 # --- Names nothing calls, in the composition tree (scripts/check_dead_names.py; ADR-0077 calls it the gate) ---
 # Parse-only, no import, so it costs one pass over the tree and cannot be poisoned by a fixture. The
@@ -746,7 +760,6 @@ law-check:
 .PHONY: dead-names
 dead-names:
 	uv run python scripts/check_dead_names.py $(ARGS)
-
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 
@@ -814,7 +827,7 @@ verdict:
 # the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
 .PHONY: quick
 quick:
-	@uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = could not be measured (and no stage is red) — see the named stage" >&2; exit $$rc
+	@$(KIT_GUARD) uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
 
 # --- The tier census: the proposal's own number, re-derived from the table beside it ----------
 # `evidence/tier/counts.py` sums `table.tsv` and refuses to exit 0 unless `PROPOSAL.md` carries the
@@ -848,7 +861,7 @@ tier-census:
 # the fastest way to answer "is my instrument registered, and does it still refuse?".
 .PHONY: selftest
 selftest:
-	uv run python -m harness.core.selftest $(ARGS)
+	$(KIT_GUARD) uv run python -m harness.core.selftest $(ARGS)
 
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect
@@ -930,7 +943,7 @@ LANE ?=
 CLAIM ?=
 .PHONY: lanes
 lanes:
-	$(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
+	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
 # --- A lane's FIRST command: open the work log and its sidecar before the first probe (LAW-QUEUE 68) ---
 # The trial's strict rung read `## LOG` in 0 of 10 work logs and every surviving timestamp was
@@ -942,7 +955,7 @@ lanes:
 .PHONY: lane-start
 lane-start:
 	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-start LANE=<lane>   (run it FIRST, before the first probe)'; exit 2; }
-	$(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
+	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
 
 # --- The work-log rules, as one command every caller shares (LAW-QUEUE 71) ---
 # §10 (one row per kit verb) and the `## LOG` block the trial's strict rung reads (LAW-QUEUE 68),
@@ -958,7 +971,7 @@ lane-start:
 # it reports on lane logs, not on the product, and no `verify-*` chain calls it.
 .PHONY: log-lint
 log-lint:
-	$(or $(wildcard .venv/bin/python),uv run python) harness/devx/worklog_lint.py $(ARGS)
+	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) harness/devx/worklog_lint.py $(ARGS)
 
 # --- Where evidence goes: the clone's copy, never the worktree's (scripts/evidence.py) ---
 # `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`), so a worktree has
@@ -1039,7 +1052,7 @@ claims:
 # redirect half lives in gitignored harness-local/, so a fresh clone measures the pages only.
 .PHONY: harness-docs
 harness-docs:
-	uv run python scripts/harness_docs.py
+	$(KIT_GUARD) uv run python scripts/harness_docs.py
 
 .PHONY: briefs-lint
 briefs-lint:

@@ -1,0 +1,171 @@
+"""Every kit verb the trial measures leaves a receipt line, or adoption is an attestation.
+
+Measured before this file: `receipts.jsonl` held **92 rows** and **0** of them named `make quick`,
+`make selftest`, `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or
+`make lanes CLAIM=`. The recorder works (`cap_mb` in 92 of 92) and never saw a kit verb, so the
+owner's question -- *are agents using the toolbelt, when they need to* -- was read by hand.
+
+Two halves, because one is cheap and the other is minutes:
+
+- **the wiring** -- static assertions on the Makefile. One variable (`KIT_GUARD`) in front of each
+  kit recipe, and `TDT_KIT=$@` inside it, so the row's `kit` is the target make actually ran rather
+  than a second hand-written string that survives a rename. Running the seven targets for real
+  costs ~20 s (`quick`) to ~90 s (`selftest`), and a test that runs them is a gate nobody keeps.
+- **the row** -- the real guard, in a tmp lake. These live here rather than in
+  `scripts/tests/test_memguard.py` for the reason that file's sibling states: it is at its recorded
+  size budget (177 lines) and a test growing past a budget is not a licence to raise it. The runner
+  below is deliberately not that file's `run()`: its question is the kit contract, and the env it
+  must set (`TDT_KIT`, `TDT_LANE`) is exactly what that helper has no parameter for.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+MAKEFILE = REPO / "Makefile"
+GUARD = REPO / "scripts" / "memguard.sh"
+sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
+
+#: The kit verbs the trial scores, as the Makefile spells them.
+KIT = ("quick", "selftest", "lane-start", "law-check", "log-lint", "harness-docs", "lanes")
+
+#: A target at column zero: `name:`, not an assignment (`:=`, `?=`, `+=`).
+_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*):(?!=)")
+
+
+def recipes() -> dict[str, str]:
+    """Each make target's recipe as one string: its tab-indented lines, joined."""
+    found: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in MAKEFILE.read_text(encoding="utf-8").splitlines():
+        target = _TARGET.match(line)
+        if target:
+            current = found.setdefault(target.group(1), [])
+            continue
+        if line.startswith("\t") and current is not None:
+            current.append(line)
+        elif not line.strip():
+            continue
+        else:
+            current = None
+    return {name: "\n".join(lines) for name, lines in found.items()}
+
+
+def definition() -> list[str]:
+    """The lines that set `KIT_GUARD`: the one place a kit verb becomes a guarded run."""
+    text = MAKEFILE.read_text(encoding="utf-8")
+    return [line for line in text.splitlines() if re.match(r"^KIT_GUARD\s*[?:+]?=", line)]
+
+
+def run_kit(
+    target: str,
+    command: list[str],
+    tmp_path: Path,
+    lane: str | None = None,
+    cwd: Path | None = None,
+) -> dict:
+    """Run the real guard as a kit recipe does, and return the row it wrote."""
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "TDT_KIT": target,
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    }
+    if lane is not None:
+        env["TDT_LANE"] = lane
+    done = proc.run(["sh", str(GUARD), "512", "30", *command], env=env, cwd=cwd, timeout=60)
+    written = [line for line in rows.read_text().splitlines() if line.strip()]
+    assert written, (done.code, done.stderr)
+    return json.loads(written[-1])
+
+
+# --- 1. the wiring -----------------------------------------------------------
+
+
+def test_every_kit_verb_runs_through_the_one_recorder() -> None:
+    """Accident: a kit command is a row nobody writes, so adoption is read by hand forever."""
+    line = definition()
+    assert len(line) == 1 and "scripts/memguard.sh" in line[0], line
+    found = recipes()
+    missing = [name for name in KIT if "$(KIT_GUARD)" not in found.get(name, "")]
+    assert not missing, f"these kit verbs leave no receipt row: {', '.join(missing)}"
+
+
+def test_the_target_name_is_the_row_not_a_second_string_that_can_disagree() -> None:
+    """`TDT_KIT=$@` is the whole trick: the row says `quick` because make ran `quick`.
+
+    A recipe that spelled `TDT_KIT=quick` by hand would keep saying `quick` after a rename, and a
+    copy-paste would make two verbs report one name -- the drift the row exists to end.
+    """
+    line = definition()
+    assert any("TDT_KIT=$@" in one for one in line), line
+    for name in KIT:
+        recipe = recipes()[name]
+        assert "$(KIT_GUARD)" in recipe and "TDT_KIT=" not in recipe, name
+
+
+def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:
+    """No blanket: `make verdict` reads a lake, it does not measure a run.
+
+    Wrapping every recipe would put a capacity slot and a guarded second in front of commands that
+    answer in milliseconds -- the guard is a decision per target, and this asserts it stayed one.
+    """
+    found = recipes()
+    assert "$(KIT_GUARD)" not in found["verdict"], found["verdict"]
+    assert "$(KIT_GUARD)" not in found["reds"], found["reds"]
+
+
+# --- 2. the row --------------------------------------------------------------
+
+
+def test_a_kit_run_records_the_target_the_lane_and_the_child_exit(tmp_path: Path) -> None:
+    """The row that makes the owner's question measurable: which verb, which lane, what exit.
+
+    A receipt naming a kit target it never ran would be the same lie as a gate that prints `ok`,
+    so `kit` comes from the env the recipe set, never from guessing at the argv.
+    """
+    row = run_kit("quick", ["sh", "-c", "exit 3"], tmp_path, lane="probe")
+    assert (row["kit"], row["lane"], row["exit"]) == ("quick", "probe", 3), row
+    assert isinstance(row["seconds"], int) and isinstance(row["peak_mb"], int), row
+
+
+def test_a_command_that_is_not_a_kit_verb_still_leaves_its_row(tmp_path: Path) -> None:
+    """No regression: the recorder's first duty is every guarded run, kit or not.
+
+    The row must say `null` rather than the name of a verb nobody ran -- a guard that guessed a
+    kit from the argv would count `pytest` as `make quick` the day the two disagree.
+    """
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    }
+    done = proc.run(["sh", str(GUARD), "512", "30", "true"], env=env, timeout=60)
+    assert done.code == 0, done.stderr
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["kit"] is None, row
+    assert row["exit"] == 0 and "seconds" in row, row
+
+
+def test_the_lane_is_the_branch_name_without_its_lane_prefix(tmp_path: Path) -> None:
+    """A lane's worktree branch is `lane/<name>`; its claim, its log and its receipts agree.
+
+    `harness/session/receipts_rows.py` already reads `receipt["lane"]` with that exact fallback, so
+    a row that left it to the reader made every lane-scoped join a guess about the branch spelling.
+    """
+    # The guard derives the lane from the branch of the tree it runs in; the tree it runs in here
+    # is this checkout, so the expected value is this checkout's own branch.
+    branch = proc.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=REPO).stdout.strip()
+    expected = branch.removeprefix("lane/") if branch.startswith("lane/") else None
+    row = run_kit("lanes", ["true"], tmp_path, cwd=REPO)
+    assert row["lane"] == expected, (row["lane"], branch)

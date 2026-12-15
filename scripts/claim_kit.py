@@ -431,6 +431,33 @@ def base_makefile(root: Path, *, base: str | None = None) -> frozenset[str]:
     return targets(str(shown.stdout)) if shown.ok else frozenset()
 
 
+def next_verbs(
+    paths: list[str], *, available: frozenset[str], base: frozenset[str] = frozenset()
+) -> list[tuple[Row, Verb]]:
+    """The verbs a claim routes to, in priority order, at most three: `(class row, verb)`.
+
+    The table and its guards live here once, because two callers ask the same question in two
+    shapes: `next_lines` prints them, `routed` stores them with the claim. A second copy of this
+    loop is how the line a lane reads and the set a scoreboard checks would drift apart.
+    """
+    if not paths:
+        return []
+    out: list[tuple[Row, Verb]] = []
+    named: set[str] = set()
+    for row in VERBS:
+        if not any(row.takes(path) for path in paths):
+            continue
+        for verb in row.verbs:
+            if verb.target in UNLANDED and verb.target not in base:
+                continue  # declared unlanded and the base agrees: the row prints nothing
+            if verb.target in available and verb.target not in named:
+                named.add(verb.target)
+                out.append((row, verb))
+            if len(out) == MAX_NEXT:
+                return out
+    return out
+
+
 def next_lines(
     paths: list[str], *, available: frozenset[str], base: frozenset[str] = frozenset()
 ) -> list[str]:
@@ -442,24 +469,30 @@ def next_lines(
     retires a declaration in `UNLANDED`. Both are needed: a lane's worktree can carry a target
     the base does not, and that is exactly the verb that must not be printed.
     """
-    if not paths:
-        return []
-    out: list[str] = []
-    named: set[str] = set()
-    for row in VERBS:
-        if not any(row.takes(path) for path in paths):
-            continue
-        for verb in row.verbs:
-            if verb.target in UNLANDED and verb.target not in base:
-                continue  # declared unlanded and the base agrees: the row prints nothing
-            if verb.target in available and verb.target not in named:
-                named.add(verb.target)
-                out.append(
-                    f"  {'next':<7} make {verb.target} {verb.usage} — {row.label}: {verb.reason}"
-                )
-            if len(out) == MAX_NEXT:
-                return out
-    return out
+    return [
+        f"  {'next':<7} make {verb.target} {verb.usage} — {row.label}: {verb.reason}"
+        for row, verb in next_verbs(paths, available=available, base=base)
+    ]
+
+
+def routed(paths: list[str], *, root: Path = ROOT, base: str | None = None) -> list[str]:
+    """The verbs a claim routes a lane to, bare, as the claim record stores them.
+
+    `["make explain", "make fact"]` -- the same table, the same availability guard and the same
+    three-verb ceiling as the lines the claim prints, because it is the same call. Stored at the
+    moment of the claim because that is the only moment the routing is known: a reader who
+    recomputes it later gets today's table, and the lane was routed to the table it saw.
+    """
+    tree = Path(root)
+    present = [path for path in paths if (tree / path).exists()]
+    return [
+        f"make {verb.target}"
+        for _, verb in next_verbs(
+            present,
+            available=declaring_makefile(root),
+            base=base_makefile(root, base=base),
+        )
+    ]
 
 
 def next_hints(paths: list[str], *, root: Path = ROOT, base: str | None = None) -> list[str]:
