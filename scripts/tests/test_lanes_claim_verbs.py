@@ -219,6 +219,21 @@ def test_a_declared_unlanded_verb_the_base_carries_prints_and_the_row_is_stale(
     assert [target_of(line) for line in printed] == ["fact", "find"], printed
 
 
+def test_the_base_is_the_ref_make_was_told_not_a_second_knob(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`make lanes BASE=<ref>` is the knob: make exports a command-line variable into the recipe.
+
+    And an unreadable ref is **no targets**, which keeps every declared-unlanded verb dropped —
+    a conservative silence, never a hint nothing backs (§47: a missing tool is not a crash).
+    """
+    monkeypatch.setenv(claim_kit.BASE_ENV, "HEAD")
+    assert "find" in claim_kit.base_makefile(REPO), "HEAD declares the verbs this tree prints"
+
+    monkeypatch.setenv(claim_kit.BASE_ENV, "no-such-ref-for-this-test")
+    assert claim_kit.base_makefile(REPO) == frozenset()
+
+
 # --- 4c. an absent path gets a refusal, not a hint --------------------------
 
 
