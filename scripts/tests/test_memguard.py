@@ -23,32 +23,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 GUARD = REPO / "scripts" / "memguard.sh"
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
-
-
-def run(
-    guard_args: list[str],
-    receipt: Path,
-    timeout_env: dict[str, str] | None = None,
-    rows: Path | None = None,
-) -> tuple[int, str]:
-    env = {
-        "MEMGUARD_RECEIPT": str(receipt),
-        # The JSON run row is on by default, and a test run is not a lane's suite run: point it at
-        # the test's own tmp dir so the shared lake never gains a `true` at 0 MB.
-        "MEMGUARD_RECEIPTS": str(rows or receipt.with_suffix(".jsonl")),
-        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-    }
-    if timeout_env:
-        env.update(timeout_env)
-    done = proc.run(
-        ["sh", str(GUARD), *guard_args],
-        env=env,
-        timeout=60,
-    )
-    written = receipt.read_text() if receipt.exists() else ""
-    return done.code, written
+from memguard_support import run  # noqa: E402 - the guard invocation, one owner
 
 
 def test_a_green_run_leaves_a_receipt_with_its_peak_and_exit(tmp_path: Path) -> None:

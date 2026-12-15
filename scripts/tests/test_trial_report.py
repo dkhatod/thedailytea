@@ -73,6 +73,9 @@ def _as_receipt(line: str) -> dict[str, object]:
         "bypass": got.get("bypass") is True,
         "capacity": got.get("capacity"),
         "branch": got["branch"],
+        # The same two readings `read_rows` does, so a hand-built lake joins the way the file does.
+        "lane": trial_report.lane_of(got),
+        "wait_s": trial_report._float(got.get("wait_s")),
     }
 
 
@@ -186,10 +189,52 @@ def test_c3_names_the_class_it_cannot_measure(tmp_path: Path) -> None:
     ]
     made = session_of(rows)
     wall, b1 = sum(s.wall_s for s in made), sum(s.b1_s for s in made)
-    line = trial_report._claim_c3(made, wall, b1, "1%", 2, 0)
-    assert "unscorable as pre-registered" in line
+    line = trial_report._claim_c3(made, wall, b1, "1%")
     assert "unattributable" in line
-    assert "wait_s" in line  # the one field that would make it scorable
+    assert "wait_s" in line  # the field, and the rows recorded before it: a floor, not a zero
+
+
+def test_c3_scores_the_queue_once_a_row_carries_wait_s(tmp_path: Path) -> None:
+    """The second field the trial named: a row's queue seconds make B6 measurable against B1."""
+    rows = [
+        row("2026-12-15T10:00:00Z", "make verify-fast", seconds=600, capacity="held", wait_s=40.5),
+        row("2026-12-15T10:10:00Z", "make verify-fast", seconds=600, capacity="held", wait_s=0.0),
+    ]
+    made = session_of(rows)
+    wall, b1 = sum(s.wall_s for s in made), sum(s.b1_s for s in made)
+    line = trial_report._claim_c3(made, wall, b1, "84%")
+    assert "40.5 s" in line, line
+    assert "B6" in line and "2 of 2" in line, line
+
+
+def test_a_row_is_selected_by_the_lane_the_guard_wrote_not_only_its_branch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`blind-01` did real work and `LANES=blind-01` found `0 of 0`: selection read the branch only.
+
+    The guard now writes the lane it derived, so the id a trial names is the row's own field, and a
+    lane whose branch was renamed or checked out detached stays findable by the id it worked under.
+    """
+    path = lake(
+        tmp_path,
+        [row("2026-12-15T10:00:00Z", branch="lane/renamed-at-noon", lane="blind-01")],
+    )
+    code = trial_report.main(
+        ["--path", str(path), "--lanes", "blind-01", "--json", "--briefs", str(tmp_path)]
+    )
+    assert code == 0, capsys.readouterr()
+    got = json.loads(capsys.readouterr().out)
+    assert [session["lane"] for session in got["sessions"]] == ["blind-01"]
+
+
+def test_a_detached_row_is_found_by_its_commit_prefix(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A detached head writes `detached:<short-sha>`; the trial must be able to name that lane."""
+    path = lake(tmp_path, [row("2026-12-15T10:00:00Z", branch="HEAD", lane="detached:abc1234")])
+    code = trial_report.main(["--path", str(path), "--lanes", "detached:abc1"])
+    assert code == 0, capsys.readouterr()
+    assert "detached:abc1234" in capsys.readouterr().out
 
 
 def test_the_json_answer_carries_the_same_rows(
@@ -207,6 +252,7 @@ def test_the_json_answer_carries_the_same_rows(
         "blind_sessions": 0,
         "wall_s": 70,
         "b1_s": 20,
+        "queue_s": 0.0,
     }
 
 
