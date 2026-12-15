@@ -7,8 +7,10 @@ scoped gate can be trusted at all: every case the import graph cannot attribute 
 suite back and say so. A scoped gate that silently ran fewer tests than the risk is worse than the
 slow one it replaces.
 
-The four unattributable cases are `scripts/impact.py`'s `select()`: a deletion, a `conftest.py`, a
-declared load site, and a file nothing imports.
+The attribution ladder is `scripts/impact.py`'s `select()`: imports, then pytest (a `conftest.py`,
+a changed test file, a helper nothing names in a test directory), then a deletion's importers. What
+is left is the fallback: a declared load site, a file nothing imports, and a tree that declares no
+`[visibility]` layout.
 """
 
 from __future__ import annotations

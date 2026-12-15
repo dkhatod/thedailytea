@@ -23,15 +23,25 @@ grown again, and prints no verdict. Nothing here runs a test.
 
 The sentence worth the script: when nothing static imports the module, a
 change there cannot reach a consumer -- and the same reading is what makes a
-deletion safe. Three exceptions are printed instead of that sentence: a
-``conftest.py`` (pytest loads it for every test under it, and no import
-statement does), a file whose only importers are ``if TYPE_CHECKING:``
-imports (a real edge at import time, no runtime consumer), and a file a
-declared load site opens by path (``selector_closure.LOAD_SITES`` -- the
-plugin host executes a package no import statement names). The last one is
-**declared, not inferred**: the graph answers static imports only, so an
-import-shaped edge would be a guess, while a row naming the loader file, the
-glob it opens and the line that does it can be checked in one look.
+deletion safe. Four cases print instead of that sentence: a ``conftest.py``
+(pytest loads it for every test under it, and no import statement does), a
+module a test loads from its own directory (``sys.path.insert(0, str(HERE));
+from helper import x``: python puts a script's directory first on
+``sys.path``, so the sibling **is** the module the import names), a file whose
+only importers are ``if TYPE_CHECKING:`` imports (a real edge at import time,
+no runtime consumer), and a file a declared load site opens by path
+(``selector_closure.LOAD_SITES`` -- the plugin host executes a package no
+import statement names). The last one is **declared, not inferred**: the graph
+answers static imports only, so an import-shaped edge would be a guess, while
+a row naming the loader file, the glob it opens and the line that does it can
+be checked in one look.
+
+The branch shape is a ladder and every rung names itself in ``Selection.rule``:
+imports, then pytest (a conftest, a changed test file, a test-directory
+helper), then a deletion's importers. The receipt carries the depth cap's cost
+too -- a bound printed beside a selection is a measurement, one hidden behind
+it is a proof nobody made -- and a tree that declares no layout says so
+instead of blaming the changed file.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).

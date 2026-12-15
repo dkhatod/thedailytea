@@ -225,9 +225,11 @@ verify-static-changed:
 # the suite half is not (`verify-fast` runs the whole fast suite for a one-line edit). This is the
 # composition, one selection: the scoped linters, then the tests an import closure reaches from the
 # changed files, then one receipt line. `make impact-base BASE=` prints that same selection.
-# When the graph cannot attribute a change -- a deletion, a `conftest.py`, a declared plugin load
-# site, a file nothing imports -- it says so and runs the whole suite, because a scoped gate that
-# silently ran fewer tests than the risk is worse than the slow one. Exactly one of these two is
+# When the graph cannot attribute a change -- a declared plugin load site, a file nothing imports,
+# a tree that declares no `[visibility]` layout -- it says so and runs the whole suite, because a
+# scoped gate that silently ran fewer tests than the risk is worse than the slow one. A
+# `conftest.py`, a changed test file, a test-directory helper and a deletion are all attributed
+# (the ladder and its rung are printed on the receipt). Exactly one of these two is
 # the gate for a branch; neither is a merge gate (`make verdict` is). Exits with the child's code.
 .PHONY: verify-changed
 verify-changed:
@@ -500,7 +502,8 @@ test-env-stripped:
 # change here cannot reach a consumer. Static AST imports only; a string-bound module or
 # a fixture-mediated dependency is invisible, and a consumer that is not an import is
 # only knowable if it is declared in selector_closure.LOAD_SITES (the plugin loader is).
-# Not a verdict, and nothing is run.
+# A module a test loads from its own directory (`sys.path.insert(0, str(HERE))`) is an
+# import like any other and is counted. Not a verdict, and nothing is run.
 FILE ?=
 .PHONY: impact
 impact:
