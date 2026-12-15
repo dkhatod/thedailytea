@@ -14,19 +14,13 @@ Counting is by syntax, not by text: a docstring that mentions `subprocess.run` i
 reached through another spelling is still a fresh opinion, so the walk binds the names first and
 counts `import subprocess as sp; sp.Popen(...)` and `from subprocess import run as r; r(...)` too.
 What it still cannot see is a name computed at call time -- `getattr(subprocess, "run")`,
-`__import__("subprocess").run` -- and a spawn written as fixture *text*, which is why the two
-f-string sites in `scripts/tests/test_verify_*.py` are named below and not counted.
+`__import__("subprocess").run` -- and a spawn written as fixture text, which the last paragraph
+names by line.
 
 The fence has two sides. Under `scripts/` every file is pinned with a reason; every spawn
 *outside* it is pinned per top directory (`OUTSIDE_PINS`), so a new CLI under `harness/bin/` reds
 without anyone having to invent a reason per file. Today that is 60 files / 130 sites named as
 debt, not converted: naming is the deliverable here.
-
-Merge order: `lane/raw-contract` narrows `proc.run`'s `OSError` and must land before callers adopt
-it; this lane touches neither `harness/core/proc.py` nor any of the twelve `str(x.stdout)` calls
-standing in ten files (`scripts/quick.py:239`, `scripts/quick_affected.py:90`,
-`scripts/harness_docs.py:153/155`, `scripts/reviews.py:207`, `harness/core/capacity_guard.py:185`
-and five tests).
 
 The class, not the method: until 14 Dec this counted `.run` calls only, so a green gate said "0
 raw runners under scripts/" while `git grep -n 'subprocess[.]Popen' -- scripts/` found ten sites it
@@ -36,6 +30,12 @@ is this counter's own blind spot: `scripts/tests/test_verify_shard.py:149` and
 `scripts/tests/test_verify_tally.py:51` spell `subprocess.Popen` **inside an f-string**, as the
 source of a fixture they generate. A fixture that *writes* a Popen is not a raw spawner -- it is
 the text this gate is made of -- so it is recorded here by line and deliberately not counted.
+
+Merge order: `lane/raw-contract` narrows `proc.run`'s `OSError` and must land before callers adopt
+it; this lane touches neither `harness/core/proc.py` nor any of the twelve `str(x.stdout)` calls
+standing in ten files (`scripts/quick.py:239`, `scripts/quick_affected.py:90`,
+`scripts/harness_docs.py:153/155`, `scripts/reviews.py:207`, `harness/core/capacity_guard.py:185`
+and five tests).
 """
 
 from __future__ import annotations
