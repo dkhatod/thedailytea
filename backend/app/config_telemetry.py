@@ -17,6 +17,13 @@ from pydantic import AliasChoices, BaseModel, Field, field_validator
 DEFAULT_TELEMETRY_DIR = str(Path(__file__).resolve().parents[2] / "harness-local" / "performance")
 
 
+def telemetry_on(settings: object) -> bool:
+    """One predicate: the master switch is on and a directory is configured."""
+    return bool(getattr(settings, "telemetry", True)) and bool(
+        str(getattr(settings, "telemetry_dir", "") or "").strip()
+    )
+
+
 class TelemetryConfig(BaseModel):
     """Where local telemetry goes, whether it runs, and which kinds it writes."""
 
@@ -59,4 +66,4 @@ class TelemetryConfig(BaseModel):
     @property
     def telemetry_on(self) -> bool:
         """True when the master switch is on and a directory is configured."""
-        return bool(self.telemetry) and bool(self.telemetry_dir.strip())
+        return telemetry_on(self)

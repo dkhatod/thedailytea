@@ -11,6 +11,8 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app import config_telemetry
+
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
 
@@ -19,7 +21,7 @@ logger = logging.getLogger("app.worker")
 
 def start_worker_recorder(settings: Any, *, worker_id: str) -> PerformanceRecorder | None:
     """The recorder for this worker process, or None when off/unavailable."""
-    if not settings.telemetry_on:
+    if not config_telemetry.telemetry_on(settings):
         return None
     try:
         from app.telemetry import PerformanceRecorder

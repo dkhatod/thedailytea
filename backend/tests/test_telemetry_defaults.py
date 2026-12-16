@@ -338,7 +338,6 @@ def test_worker_cli_respects_master_toggle(monkeypatch, tmp_path: Path) -> None:
     settings = SimpleNamespace(
         plugins_dir=None,
         telemetry=False,
-        telemetry_on=False,
         telemetry_dir=str(tmp_path),
         telemetry_kinds="",
         ingest_lead_time_minutes=5,
@@ -421,25 +420,24 @@ def test_worker_and_api_adapters_agree_with_settings_telemetry_on(
             shutil.rmtree(base, ignore_errors=True)
 
 
-def test_both_adapters_follow_telemetry_on_instead_of_the_raw_fields(tmp_path: Path) -> None:
-    """The one predicate decides; adapters never re-derive it from telemetry/telemetry_dir."""
+def test_both_adapters_ask_the_one_shared_predicate(monkeypatch, tmp_path: Path) -> None:
+    """One owner: adapters never re-derive the answer from telemetry/telemetry_dir."""
     from fastapi import FastAPI
     from sqlalchemy import create_engine
 
+    import app.config_telemetry as config_telemetry
     from app.http_telemetry import enable_if_configured
     from app.telemetry_boot import start_worker_recorder
 
     directory = tmp_path / "perf"
-    settings = SimpleNamespace(
-        telemetry=True,
-        telemetry_dir=str(directory),
-        telemetry_kinds="",
-        telemetry_on=False,
-    )
+    settings = SimpleNamespace(telemetry=True, telemetry_dir=str(directory), telemetry_kinds="")
+    monkeypatch.setattr(config_telemetry, "telemetry_on", lambda _settings: False)
     assert start_worker_recorder(settings, worker_id="test") is None
     engine = create_engine("sqlite://")
     try:
-        assert enable_if_configured(FastAPI(), SimpleNamespace(sync_engine=engine), settings) is None
+        assert (
+            enable_if_configured(FastAPI(), SimpleNamespace(sync_engine=engine), settings) is None
+        )
     finally:
         engine.dispose()
     assert not directory.exists()

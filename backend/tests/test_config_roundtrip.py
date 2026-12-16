@@ -3,11 +3,9 @@
 `validation_alias` replaces the field name as an accepted input key unless the model says
 otherwise, and `extra="forbid"` turns the rejected name into an error. So without
 `validate_by_name` on `Settings`, every dump→validate path dies on the six alias-bearing
-fields (the corpus locations, the telemetry directory, the master switch and the kinds
-selector): a queue payload, a
-`model_copy(update=...)`, and the connection rule that re-validates an app's settings —
-which is how `test_connections_rules.py` found it. The promise is the round trip, not the
-one caller, so each aliased field is proved separately and then all at once.
+fields (corpus locations, telemetry directory/switch/kinds): a queue payload, a
+`model_copy(update=...)`, and the rule that re-validates an app's settings — how
+`test_connections_rules.py` found it. Each aliased field is proved separately, then together.
 """
 
 from __future__ import annotations
@@ -22,31 +20,13 @@ from app.config import MIN_SECRETS_KEY_BYTES, Settings
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
 VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
 
-#: Every field `app/config.py` gives a `validation_alias` instead of its own name.
-ALIASED_FIELDS = (
-    "corpus_dir",
-    "refetched_corpus",
-    "measured_corpus",
-    "telemetry",
-    "telemetry_dir",
-    "telemetry_kinds",
-)
-
-
-def test_aliased_fields_names_every_field_with_a_validation_alias() -> None:
-    """A new aliased field on `Settings` must be listed here, not silently skipped."""
-    aliased = {
-        name
-        for name, info in Settings.model_fields.items()
-        if info.validation_alias is not None
-    }
-    assert set(ALIASED_FIELDS) == aliased
+#: Every `validation_alias` field on `Settings`, derived so a new alias cannot be forgotten.
+ALIASED_FIELDS = tuple(k for k, f in Settings.model_fields.items() if f.validation_alias)
 
 
 def make_settings(**overrides: Any) -> Settings:
     """Valid required fields plus per-test overrides (deliberately loose, as in `test_config`)."""
-    base: dict[str, Any] = {"database_url": VALID_URL, "secrets_key": VALID_KEY}
-    return Settings(**{**base, **overrides})
+    return Settings(**({"database_url": VALID_URL, "secrets_key": VALID_KEY} | overrides))
 
 
 def aliased_values(root: Path) -> dict[str, Any]:

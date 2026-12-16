@@ -39,7 +39,6 @@ def test_worker_starts_and_closes_recorder(monkeypatch, tmp_path):
     )
     settings = SimpleNamespace(
         plugins_dir=None,
-        telemetry_on=True,
         telemetry_dir=str(tmp_path),
         ingest_lead_time_minutes=5,
         secrets_key=SimpleNamespace(get_secret_value=lambda: "test"),

@@ -34,6 +34,8 @@ from typing import Any
 
 from sqlalchemy import event
 
+from app import config_telemetry
+
 UNMATCHED_ROUTE = "/{unmatched}"
 
 
@@ -173,9 +175,9 @@ def enable_if_configured(app: Any, engine: Any, settings: Any) -> Any | None:
     lifetime. An unwritable or shared directory degrades to no spans and a log
     line; it never fails a request.
     """
-    if not settings.telemetry_on:
+    if not config_telemetry.telemetry_on(settings):
         return None
-    directory = str(settings.telemetry_dir).strip()
+    directory = str(getattr(settings, "telemetry_dir", "") or "").strip()
     if not directory:
         return None
     from app.telemetry import PerformanceRecorder
