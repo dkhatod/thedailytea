@@ -7,7 +7,7 @@
 ```jsonl
 {"t": null, "stamp": "none", "cmd": "npx vitest --run EditionPage.render.test.ts editions.test.ts brief-rail.render.test.ts reader.render.test.ts", "exit": 0, "why": "baseline 4 files / 79 tests"}
 {"t": null, "stamp": "none", "cmd": "npx playwright test src/routes/papers/edition.e2e.ts src/routes/papers/edition.api.e2e.ts", "exit": 0, "why": "baseline 35 passed (13.9 s)"}
-{"t": null, "stamp": "none", "cmd": "npx playwright test (11 fixture-slug specs)", "exit": 1, "why": "59 passed, 2 base-red (compact-brief slack, page-geometry A1 cell) reproduced at 8c4d8e04f"}
+{"t": null, "stamp": "none", "cmd": "npx playwright test (11 fixture-slug specs)", "exit": 1, "why": "CORRECTED in pass2: the full 11-spec run is 107 passed, 4 failed, 1 skipped; the same 4 fail at 8c4d8e04f (not 59 passed / 2 base-red)"}
 {"t": null, "stamp": "none", "cmd": "npm run check", "exit": 0, "why": "svelte-check 0 errors, 3 pre-existing warnings"}
 {"t": null, "stamp": "none", "cmd": "npx vitest --run", "exit": 0, "why": "after: 171 files / 1705 tests"}
 {"t": null, "stamp": "none", "cmd": "npx playwright test --grep @smoke", "exit": 0, "why": "11 passed"}
@@ -33,7 +33,7 @@ serving into the stand-in API instead of deleting those specs.
   the `SAMPLE_EDITIONS` branch + doc comment + `shiftDay` in `editions.ts`; the flag from all three
   Playwright configs and `Makefile:652`; the sample-mode `describe` in `editions.test.ts`; `backend/_beat_demo.py`,
   `frontend/src/lib/curated/fixtures/beat-demo.json` (333 KB) and its `check_sizes.py:93` EXEMPT row;
-  `backend/tests/fixtures/plan_demo.json` (644 KB) + `plan_artpaper.json` (504 KB).
+  the two plan fixtures were deleted here but **restored in pass2** (they have tracked readers, sec 3).
 - **Fixtures now served by `frontend/tests/fake-api.mjs`:** Node 26 imports the TS fixture module (JSON imports
   carry `with { type: "json" }`), an Edition→DTO adapter restates `adapt.ts` in reverse, and each remaining
   slug answers list + detail under `fixture-<slug>`. `DETAILS` holds them so reads/plan routes behave.
@@ -48,10 +48,11 @@ serving into the stand-in API instead of deleting those specs.
 
 ## 3. Decisions
 
-- **`plan_demo.json` / `plan_artpaper.json`: deleted.** They are 9-page curated PagePlan snapshots from
-  commits `9e7b92d66` / `fc797cc58` (3 Dec), 0 tracked refs; ADR-0127's numbers (52 of 175 items, 32 of 175,
-  edition `page_count` 21) are item/picture counts and a 21-page edition, not these files. The only places
-  their numbers appear are those two commit messages. Reversible from git history.
+- **`plan_demo.json` / `plan_artpaper.json`: restored in pass2 (was wrong to delete).** The literal grep for
+  `plan_demo` missed `plan_of()`'s f-string at `backend/tests/page_air.py:61` (`FIXTURES / f"plan_{name}.json"`),
+  which `test_curated_measure_cells.py`, `test_curated_page_air.py` and `test_curated_page_air_measured.py`
+  read. Deleting them made those modules 8 failed / 5 passed at the lane tip; restored from `8c4d8e04f`
+  they are 13 passed again. ADR-0127's numbers were a separate reading from these snapshots.
 - **Provenance lines left:** `backend/app/services/picture_facts_store.py:7`, two backend test docstrings
   and `docs/adr/0127` say "the demo paper" meaning the real measured paper behind ADR-0127, and
   `evidence/e2e-triage.md` rows 12–14 record a 3660b1e70 triage of the old spec. Not the sample-edition
@@ -60,9 +61,16 @@ serving into the stand-in API instead of deleting those specs.
 
 ## 4. Base reds, reproduced
 
-`tests/compact-brief.e2e.ts:8` (slack assertion, line 56) and `tests/page-geometry.e2e.ts:40`
-(`A1 front:2..5 content 2px taller`) fail identically at `8c4d8e04f` in `/tmp/wt-dsr-base`
-(1 failed each). Not caused by this lane.
+The full 11-spec fixture-slug census (corrected in pass2) is **107 passed, 4 failed, 1 skipped** at the
+lane tip, and the same 4 fail at `8c4d8e04f` (base run 106 passed, 5 failed, 1 skipped; the extra
+`tests/magazine-motion.e2e.ts:99` is a load flake — 12 passed alone at base):
+
+- `tests/compact-brief.e2e.ts:8:1` — the brief neither overflows nor empties a page row (`entry.slack`)
+- `tests/page-geometry.e2e.ts:40:1` — `A1 front:2..5: content is 2px taller than its cell`
+- `tests/reader.e2e.ts:108:1` — the momentum that closes the reader does not turn a page behind it
+- `tests/reader.e2e.ts:1045:1` — `[Memory2]` the article offers a quiet "Not this one" (`:1046` at base)
+
+Not caused by this lane.
 
 ## 5. What could not be run
 
