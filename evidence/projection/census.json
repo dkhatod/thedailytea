@@ -188,7 +188,7 @@
    "ir": [
     "registry"
    ],
-   "lines": 682,
+   "lines": 673,
    "tool": "selftest",
    "cls": "",
    "why": ""
@@ -1970,10 +1970,10 @@
    ]
   },
   "selftest": {
-   "total": 75,
+   "total": 78,
    "code": 28,
    "docs": 7,
-   "tests": 17,
+   "tests": 20,
    "records": 23,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -2007,10 +2007,13 @@
    ],
    "test_files": [
     "harness/core/selftest_page.py",
+    "harness/tests/fixtures/p8-toy/check.py",
+    "harness/tests/fixtures/p8-toy/selftest.toml",
     "harness/tests/selftestfix.py",
     "harness/tests/test_observer_refusals.py",
     "harness/tests/test_ops.py",
     "harness/tests/test_ops_verdicts.py",
+    "harness/tests/test_p8_toy.py",
     "harness/tests/test_registry.py",
     "harness/tests/test_selftest.py",
     "harness/tests/test_selftest_brief.py",
@@ -2026,11 +2029,11 @@
    ]
   },
   "tip-audit": {
-   "total": 43,
+   "total": 44,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 6,
+   "records": 7,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2639,7 +2642,7 @@
    ]
   },
   "knob-proofs": {
-   "paths": 67,
+   "paths": 68,
    "universe": 22,
    "command": "make knob-proofs",
    "declared": [
@@ -2672,6 +2675,7 @@
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/core/__init__.py",
     "harness/core/capacity_report.py",
+    "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/core/registry.py",
@@ -2719,7 +2723,7 @@
    ]
   },
   "scenarios": {
-   "paths": 123,
+   "paths": 124,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2790,6 +2794,7 @@
     "harness/bin/tdt_test_visibility/vtsummary.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
+    "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
@@ -2853,7 +2858,7 @@
    ]
   },
   "parity": {
-   "paths": 39,
+   "paths": 40,
    "universe": 12,
    "command": "uv run pytest harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q",
    "declared": [
@@ -2871,6 +2876,7 @@
     "harness/bin/tdt_test_visibility/__init__.py",
     "harness/bin/tdt_test_visibility/home.py",
     "harness/core/__init__.py",
+    "harness/core/home.py",
     "harness/core/registry.py",
     "harness/core/selftest.py",
     "harness/core/selftest_page.py",

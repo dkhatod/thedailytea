@@ -368,9 +368,9 @@ def env_facts() -> tuple[Seed, ...]:
 
     Also the correction this round: `recon/lake.md:1` still says the runs dir is
     `TDT_VISIBILITY_HOME` at `harness/bin/tdt_test_visibility/common.py:43-50`. The variable is
-    `VISIBILITY_HOME` (`harness/bin/tdt_test_visibility/home.py:29`), and `run_root` lives at
-    `harness/bin/tdt_test_visibility/home.py:124`; the `common.py` re-export at line 45 is just
-    a name for it.
+    `VISIBILITY_HOME` (`harness/core/home.py:34`), and `run_root` lives at
+    `harness/core/home.py:129`; `harness/bin/tdt_test_visibility/home.py` only re-exports both
+    (as `common.py` does for `run_root`).
     """
     verify = (
         "python3 -c \"import sys;sys.path.insert(0,'harness/bin');"
@@ -386,12 +386,12 @@ def env_facts() -> tuple[Seed, ...]:
         Seed(
             id="env-runs-dir",
             kind="env",
-            source="harness/bin/tdt_test_visibility/home.py:29",
+            source="harness/core/home.py:34",
             expect="VISIBILITY_HOME",
             probe=verify,
             claim=(
                 "the runs dir is `VISIBILITY_HOME`, and it *is* the runs dir itself, not its "
-                "parent; `run_root` is `harness/bin/tdt_test_visibility/home.py:124`, not "
+                "parent; `run_root` is `harness/core/home.py:129`, not "
                 "`harness/bin/tdt_test_visibility/common.py:43-50`"
             ),
             verify=verify,
@@ -412,7 +412,7 @@ def env_facts() -> tuple[Seed, ...]:
         Seed(
             id="env-lane-var",
             kind="env",
-            source="harness/core/selftest.py:382",
+            source="harness/core/selftest.py:530",
             expect="popped",
             probe=("grep -q 'env.pop(\"MEMGUARD_LANE\"' harness/core/selftest.py"),
             claim=(

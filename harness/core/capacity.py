@@ -64,7 +64,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
-from harness.bin.tdt_test_visibility.home import run_root  # pyrefly: ignore[missing-import]
 from harness.core.capacity_report import (  # pyrefly: ignore[missing-import]
     CLASS_NAMES,
     Report,
@@ -72,6 +71,7 @@ from harness.core.capacity_report import (  # pyrefly: ignore[missing-import]
     kill_rule,
     report,
 )
+from harness.core.home import run_root  # pyrefly: ignore[missing-import]
 
 #: The public surface, in one module. Admission, accounting and the shell boundary are three
 #: responsibilities and live in three files (`capacity_guard.py` is imported only by its verb,
