@@ -1,7 +1,7 @@
 # telemetry-chain-pass2 — work log
 
-**Wall clock:** 2026-12-16T17:23:01-05:00 → see the receipt commit (~50 min)   **Commands:** 20+   **Guarded seconds:** 0 (no `memguard`-wrapped run; `land-suite` is the lander's and is recorded in its receipt)
-**Tip at start:** `d46ef52a1` (rebased onto `origin/land/final5` `9b6d5adb5`)   **Tip at end:** see `git log -1`   **Files touched:** 8
+**Wall clock:** 2026-12-16T17:23:01-05:00 → 2026-12-16T18:05:00-05:00 (~42 min)   **Commands:** 26   **Guarded seconds:** 0 (no `memguard`-wrapped run; `land-suite` is the lander's and is recorded in its receipt)
+**Tip at start:** `d46ef52a1` (rebased onto `origin/land/final5` `9b6d5adb5`)   **Tip at end:** the receipt commit (see `git log -1`)   **Files touched:** 9
 
 ## LOG
 
@@ -15,6 +15,14 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_kit_receipts.py harness/tests/test_parameter_guards.py -q", "exit": 0, "why": "owning tests"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (before the refresh)", "exit": 1, "why": "tip"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q (after the §6 re-derive)", "exit": 0, "why": "blocker closed"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 833f51433)", "exit": 0, "why": "pins + walls refresh"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 9b6d5adb5", "exit": 0, "why": "size"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 9b6d5adb5", "exit": 0, "why": "static"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9b6d5adb5", "exit": 0, "why": "gate"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_telemetry_defaults.py backend/tests/test_telemetry_worker_bootstrap.py backend/tests/test_config_roundtrip.py backend/tests/test_http_telemetry.py backend/tests/test_config.py scripts/tests/test_config_explain.py harness/tests/test_dev_worker.py harness/tests/test_visibility_lake.py harness/tests/test_visibility_span_key.py scripts/tests/test_projection_census.py -q", "exit": 0, "why": "owning tests"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_view.py -q", "exit": 0, "why": "owning tests"}
+{"t": null, "stamp": "none", "cmd": "make land-suite", "exit": 0, "why": "suite receipt"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "tip"}
 ```
 
 ## 1. Where I started, and why there
@@ -39,14 +47,15 @@ Worktree `lane/telemetry-chain-pass2` off `lane/telemetry-drop-legacy-env` `d46e
   and the doc row set last.
 - `sed backend/app/worker.py` around `_run_compose` — paid: `refreshes_before_compose` is true only
   for `trigger == 'manual'`, and the `pictures` stage is `job.first_edition` only; so the cost
-  bullet's "49, 50" is a manual compose and a scheduled compose records 3 spans (4 with pictures).
+  bullet's "49, 50" is a manual compose and a scheduled compose records 3 spans; and
+  `first_edition` is set only by `enqueue_compose`'s `onboarding` slot, a manual compose.
 - `sed scripts/rederive.py` — paid: on a **clean** tree it also runs `tip_stamps.refresh`, i.e. the
   four stale walls are re-read by `rederive` itself; on a dirty tree it skips report and stamps.
 - `make tip-audit ARGS=--require-tip` before the refresh — paid: 65/70, 5 red: the suite receipt is
   stale (read at `5624084ece9d`) and **all 4 walls are STALE** because the rebase moved their inputs
   (Makefile, harness/selftest.toml, docs/extension-seams.md, …) — the walls-refresh step is required.
 - `grep -rn first-edition-performance-telemetry-design` — did not pay: no test pins that page's prose
-  or size; its size is 8636 B after this pass, **over the ~8 KB read cut** (already 8538 B at
+  or size; its size is 8617 B after this pass, **over the ~8 KB read cut** (already 8538 B at
   `d46ef52a1`; the commit `dd69ccf10` that brought it to 8181 was undone by `cfef75d13`'s cost
   bullet). Left for the owner: trimming ~450 B or a TL;DR.
 
@@ -61,7 +70,7 @@ Worktree `lane/telemetry-chain-pass2` off `lane/telemetry-drop-legacy-env` `d46e
   rebased base and rewritten by `evidence/projection/census.py` at that commit's tree.
 - **Manual compose wording:** "a 15-source **manual** compose job — the only compose that refreshes
   — records 49, 50 for a first edition with `pictures`; a scheduled compose does not refresh and
-  records only `compose`/`persist`/`job` = 3 spans, 4 with `pictures`". Reversibility: one sentence.
+  records only `compose`/`persist`/`job` = 3 spans". Reversibility: one sentence.
 - **STATE count 125 → 124:** the drop-legacy-env commit deleted the `('TDT_PERFORMANCE_DIR',
   '/legacy/telemetry')` parametrized case; the 8-file owning command re-run here gives 124 passed,
   1 skipped (128 with `test_visibility_span_key.py`).
@@ -103,7 +112,17 @@ owner's `git grep` consumer rule — it counted this lane's own worklog, so the 
 
 ## 9. Checks
 
-See STATE.md and the final report; the receipt commit is `evidence/suite_green.json` at this tree.
+All at this tree, base `9b6d5adb5`: `test_projection_census.py` 10 passed (2 failed / 8 passed at
+`d46ef52a1`); the drop-legacy-env worklog's 8-file owning command 124 passed / 1 skipped; the
+brief's 9-file set plus the census 138 passed / 1 skipped; `test_kit_receipts.py` 13 passed;
+`test_parameter_guards.py` 2 passed; `test_view.py` 34 passed / 1 skipped (dirty-baseline skip),
+and the review's timing flake `test_visibility_run_completion.py::test_ingest_publishes_a_pytest_interrupt_as_not_measured`
+passed standalone in 0.10 s; `check_sizes --changed 9b6d5adb5` exit 0, 36 changed files, 0 over
+budget, 1 over ceiling (recorded debt `harness/tests/test_visibility_lake.py` 1087 lines, unchanged
+here); `static_delta --base 9b6d5adb5` PASS, 0 introduced, 0 pre-existing; `verify-changed
+BASE=9b6d5adb5` green, 223 of 821 files selected, 2092 passed / 804 skipped / 0 failed in 306 s
+(static 10.2 s); `rederive.py` every pin matches, 4 walls re-read green at `833f51433`; `make
+land-suite` receipt and `make tip-audit ARGS=--require-tip` are the last two rows of the LOG.
 
 ## 10. Tools I did not use, and why
 
