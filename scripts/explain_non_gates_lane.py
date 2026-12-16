@@ -101,6 +101,22 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="view",
+        does=(
+            "one read verb over the named views: brief by default (≤ 512 B), "
+            'ARGS="<view> --full" today\'s long page byte for byte, '
+            'ARGS="<view> --json" one JSON object per row; `census` and `walls` are the '
+            "views built so far"
+        ),
+        because=(
+            "the answer is the page, not the exit code: the census view carries `explain`'s code"
+            " (3 when a gate cannot name its decision) and the walls view carries `tip-audit`'s"
+            " (1 on a red or unchecked staleness), and an unknown view or an empty store exits 2"
+            " - a refusal about the question, never a verdict of its own. Its falsifier is"
+            " `scripts/tests/test_view.py`"
+        ),
+    ),
+    NonGate(
         target="test-taxonomy",
         does=(
             "prints the taxonomy over `test_value`'s classes, the deletion queue at its own "
