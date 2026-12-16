@@ -81,9 +81,12 @@
    ],
    "prints": 0,
    "targets": [
-    "explain"
+    "explain",
+    "view"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/view.py"
+   ],
    "ir": [
     "explain_tables"
    ],
@@ -101,10 +104,12 @@
    ],
    "prints": 0,
    "targets": [
-    "explain"
+    "explain",
+    "view"
    ],
    "importers": [
-    "scripts/explain.py"
+    "scripts/explain.py",
+    "scripts/view.py"
    ],
    "ir": [
     "explain_tables"
@@ -123,11 +128,13 @@
    "prints": 2,
    "targets": [
     "tip-audit",
+    "view",
     "walls-refresh"
    ],
    "importers": [
     "evidence/projection/census.py",
-    "scripts/tip_stamps.py"
+    "scripts/tip_stamps.py",
+    "scripts/view.py"
    ],
    "ir": [
     "explain_tables",
@@ -1670,6 +1677,28 @@
    "why": "one fast-suite run: one line per test file"
   },
   {
+   "module": "scripts/view.py",
+   "found_by": "renderer",
+   "functions": [
+    "page"
+   ],
+   "prints": 1,
+   "targets": [
+    "view"
+   ],
+   "importers": [],
+   "ir": [
+    "explain_tables",
+    "knob_proofs",
+    "registry",
+    "tip_stamps"
+   ],
+   "lines": 226,
+   "tool": "",
+   "cls": "view",
+   "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
+  },
+  {
    "module": "scripts/vocab.py",
    "found_by": "printer",
    "functions": [],
@@ -1837,10 +1866,10 @@
  ],
  "consumers": {
   "explain": {
-   "total": 78,
-   "code": 39,
+   "total": 80,
+   "code": 40,
    "docs": 11,
-   "tests": 19,
+   "tests": 20,
    "records": 9,
    "code_files": [
     "Makefile",
@@ -1881,7 +1910,8 @@
     "scripts/toolbelt_card.py",
     "scripts/verdict.py",
     "scripts/verdict_answer.py",
-    "scripts/verify_commit.py"
+    "scripts/verify_commit.py",
+    "scripts/view.py"
    ],
    "test_files": [
     "harness/tests/test_named_paths.py",
@@ -1902,7 +1932,8 @@
     "scripts/tests/test_toolbelt_card.py",
     "scripts/tests/test_verdict.py",
     "scripts/tests/test_verdict_sources.py",
-    "scripts/tests/test_verify_commit.py"
+    "scripts/tests/test_verify_commit.py",
+    "scripts/tests/test_view.py"
    ]
   },
   "selftest": {
@@ -1962,10 +1993,10 @@
    ]
   },
   "tip-audit": {
-   "total": 33,
-   "code": 21,
+   "total": 36,
+   "code": 23,
    "docs": 1,
-   "tests": 9,
+   "tests": 10,
    "records": 2,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -1976,6 +2007,7 @@
     "scripts/brief_check.py",
     "scripts/check_doc_citations.py",
     "scripts/explain_gate_instruments.py",
+    "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
     "scripts/knob_proofs.py",
@@ -1988,7 +2020,8 @@
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
     "scripts/tip_stamps.py",
-    "scripts/trial_report.py"
+    "scripts/trial_report.py",
+    "scripts/view.py"
    ],
    "test_files": [
     "scripts/tests/test_arm_trace.py",
@@ -1999,7 +2032,8 @@
     "scripts/tests/test_tip_audit.py",
     "scripts/tests/test_tip_inputs.py",
     "scripts/tests/test_tip_stamps.py",
-    "scripts/tests/test_trial_report.py"
+    "scripts/tests/test_trial_report.py",
+    "scripts/tests/test_view.py"
    ]
   },
   "scorecard": {
@@ -2289,8 +2323,8 @@
   },
   "fold": {
    "views": {
-    "modules": 15,
-    "render": 794
+    "modules": 16,
+    "render": 802
    },
    "taxonomy_nonrender": 386,
    "explain_brief": 62,
@@ -2301,8 +2335,8 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1670,
-   "distinct": 20,
+   "total": 1678,
+   "distinct": 21,
    "page_formatting_logic": 704,
    "different_renderers": {
     "modules": 4,
@@ -2344,15 +2378,17 @@
      "scripts/denominator.py",
      "scripts/toolbelt_card.py",
      "scripts/explain.py",
+     "scripts/view.py",
      "harness/core/selftest.py"
     ],
     "labels": [
      "denominator",
      "toolbelt_card",
      "explain",
+     "view",
      "selftest"
     ],
-    "folded": 4
+    "folded": 5
    },
    "failures": {
     "reads": [
@@ -2818,7 +2854,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 20,
+  "json": 21,
   "brief": 0
  },
  "byte_baselines": {
@@ -2830,8 +2866,8 @@
    "min": 4702,
    "max": 5067
   },
-  "tip-audit": 407,
-  "tip-audit checks": 47,
+  "tip-audit": 409,
+  "tip-audit checks": 59,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -2849,32 +2885,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18237,
+  "explain map": 18243,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 106,
+  "targets": 107,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 68,
+  "non_gate": 69,
   "unclassified": 0
  },
  "counts": {
-  "universe": 92,
+  "universe": 93,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 84,
-  "views": 21,
+  "orphans": 85,
+  "views": 22,
   "one_off": 27,
   "different": 36,
   "unclassified": 0,
-  "view_share": 0.25,
+  "view_share": 0.259,
   "found_by": {
-   "renderer": 32,
+   "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 37825,
+  "orphan_lines": 38051,
   "views_without_ir": 0
  }
 }

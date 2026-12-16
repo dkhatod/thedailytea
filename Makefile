@@ -978,6 +978,14 @@ ARGS ?=
 explain:
 	uv run python scripts/explain.py $(ARGS)
 
+# --- The one read verb: named views as data, brief by default, --full / --json (scripts/view.py) ---
+# `docs/projection-layer-design.md` §5: `make view ARGS="census"` prints the brief, `ARGS="census
+# --full"` today's long page byte for byte, `ARGS="census --json"` the rows as JSONL. Unknown
+# view or an empty store exits 2 rather than answering empty.
+.PHONY: view
+view:
+	uv run python scripts/view.py $(ARGS)
+
 # --- The card: the same table as `explain`, in the ≤ 15 lines a lane reads first (scripts/toolbelt_card.py) ---
 # `docs/harness/TOOLBELT.md` taught the belt in 116 lines and its own table said why that failed:
 # 39 of 59 targets never ran in 85 guarded runs. So the card is one line per row -- a question a

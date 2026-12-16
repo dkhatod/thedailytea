@@ -1,0 +1,226 @@
+"""`make view`: one read verb, two views byte-identical to the pages they stand in for.
+
+The verb's contract is byte-identity while a page exists (`docs/projection-layer-design.md` §5):
+the census brief is `explain`'s brief, the census `--full` is `explain --map`, the walls page is
+`tip-audit`'s page. A view that drifts by one byte has quietly changed a page a parser reads, so
+each test compares the *printed bytes* of the two commands and pins the recorded baseline
+(`evidence/projection/census.json`), and a temp edit to the output reds here instead of in a lane
+that pasted an old count.
+
+The refusals are the other half: an unknown view and an empty store exit 2 with the absence named,
+never an empty table with exit 0.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+ROOT = SCRIPTS.parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import view  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+CENSUS = ROOT / "evidence" / "projection" / "census.json"
+
+
+def _baselines() -> dict[str, object]:
+    """The recorded page bytes, loaded the way `test_projection_census.py` loads them."""
+    return json.loads(CENSUS.read_text(encoding="utf-8"))["byte_baselines"]  # type: ignore[no-any-return]
+
+
+def _run(script: str, *args: str) -> proc.Ran:
+    """One real command, so the bytes compared are the bytes a lane's `make view` prints."""
+    return proc.run([sys.executable, script, *args], cwd=ROOT, timeout=60)
+
+
+def _clean_tip_audit_page(stdout: str) -> bool:
+    """True for the clean-tree, fresh-certificate reading the recorded `tip-audit` baseline pins."""
+    head = stdout.splitlines()[0] if stdout else ""
+    return bool(
+        head.startswith("tip-audit: ")
+        and "· 0 red · 0 of 4 wall(s) STALE · staleness checked ·" in head
+        and head.endswith("· tree clean")
+    )
+
+
+# --- the census view: explain's brief and map, byte for byte --------------------------------
+
+
+def test_census_brief_is_explain_brief_byte_for_byte() -> None:
+    """`make view ARGS=census` is `make explain`'s default page, down to the last byte."""
+    got, want = _run("scripts/view.py", "census"), _run("scripts/explain.py")
+    assert got.code == want.code == 0, (got.stderr, want.stderr)
+    assert got.stdout == want.stdout
+
+
+def test_census_full_is_explain_map_byte_for_byte() -> None:
+    """`make view ARGS="census --full"` is `make explain ARGS=--map`, byte for byte."""
+    got = _run("scripts/view.py", "census", "--full")
+    want = _run("scripts/explain.py", "--map")
+    assert got.code == want.code == 0, (got.stderr, want.stderr)
+    assert got.stdout == want.stdout
+
+
+def test_map_and_brief_spellings_are_accepted_aliases() -> None:
+    """`--map` is `--full`'s alias and `--brief` is the default's no-op spelling (design §5)."""
+    brief, full = _run("scripts/explain.py"), _run("scripts/explain.py", "--map")
+    assert _run("scripts/view.py", "census", "--brief").stdout == brief.stdout
+    assert _run("scripts/view.py", "census", "--map").stdout == full.stdout
+
+
+def test_census_bytes_equal_the_recorded_baselines() -> None:
+    """The brief and the map are pinned to `evidence/projection/census.json`, re-derived live."""
+    base = _baselines()
+    brief = _run("scripts/view.py", "census").stdout.encode("utf-8")
+    full = _run("scripts/view.py", "census", "--full").stdout.encode("utf-8")
+    row = view.BY_NAME["census"]
+    assert len(brief) == base["explain brief"], "census brief drifted from the census baseline"
+    assert len(full) == base["explain map"] == row.full_budget_bytes, (
+        "census --full drifted from the census baseline / its own full_budget_bytes"
+    )
+    assert len(brief) <= view.BRIEF_BUDGET_BYTES, "brief over the 512 B budget"
+
+
+def test_a_drifted_page_reds_the_byte_comparison(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The red-before proof: a one-space edit to the brief's output is caught by the pins."""
+    base = _baselines()
+    _code, census = view.explain.render_census()
+    drifted = view.explain_brief.render_brief(census) + " "
+    monkeypatch.setattr(view.explain_brief, "render_brief", lambda _c: drifted)
+    got = view._census_brief()
+    assert len(got.text.encode("utf-8")) != base["explain brief"], (
+        "a drifted brief must not equal the recorded baseline"
+    )
+
+
+# --- the walls view: tip-audit's page, byte for byte ------------------------------------------
+
+
+def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
+    """`make view ARGS=walls` is `make tip-audit`'s page and exit code, whatever the tree state."""
+    got, want = _run("scripts/view.py", "walls"), _run("scripts/tip_audit.py")
+    assert got.stdout == want.stdout
+    assert got.code == want.code
+
+
+def test_walls_clean_page_equals_the_recorded_baseline() -> None:
+    """On a clean tree with fresh certificates the page is the pinned 409 B / 59 checks."""
+    base = _baselines()
+    got = _run("scripts/view.py", "walls")
+    checks = int(base["tip-audit checks"])  # type: ignore[arg-type]
+    if not _clean_tip_audit_page(got.stdout):
+        pytest.skip("tree is dirty or a wall certificate is stale: the baseline is the clean read")
+    assert f"tip-audit: {checks}/{checks} check(s) pass" in got.stdout
+    size = len(got.stdout.encode("utf-8"))
+    assert size == base["tip-audit"] == view.BY_NAME["walls"].full_budget_bytes
+    assert size <= view.BRIEF_BUDGET_BYTES, "walls brief over the 512 B budget"
+
+
+# --- rows as data -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", sorted(view.BY_NAME))
+def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
+    """`--json` prints the rows as data: one parseable object per line, stable keys."""
+    ran = _run("scripts/view.py", name, "--json")
+    assert ran.code == 0, ran.stderr
+    lines = ran.stdout.splitlines()
+    assert lines, f"view {name} --json printed no rows"
+    rows = [json.loads(line) for line in lines]
+    assert all(isinstance(row, dict) for row in rows)
+    expected = {"census": {"kind", "id"}, "walls": {"wall", "number", "sha", "state"}}[name]
+    for row in rows:
+        assert expected <= set(row), f"view {name} --json row lost {expected - set(row)}"
+    assert len(rows) == len(view.BY_NAME[name].query())
+    assert len(rows) == len({json.dumps(row, sort_keys=True) for row in rows}), "duplicate rows"
+
+
+def test_census_rows_are_the_whole_explain_catalogue() -> None:
+    """Every gate, alias and declared non-gate is one row; nothing is silently dropped."""
+    rows = view.BY_NAME["census"].query()
+    kinds = {str(row["kind"]) for row in rows}
+    assert kinds == {"gate", "alias", "non-gate"}
+    assert len(rows) == (
+        len(view.explain_gates.GATES)
+        + len(view.explain_targets.ALIASES)
+        + len(view.explain_targets.NON_GATES)
+    )
+
+
+def test_walls_rows_are_the_four_walls() -> None:
+    rows = view.BY_NAME["walls"].query()
+    assert len(rows) == 4
+    assert {str(row["wall"]) for row in rows} == {
+        "sabotage",
+        "knob-proofs",
+        "scenarios",
+        "parity",
+    }
+
+
+# --- refusals: exit 2, absence named ----------------------------------------------------------
+
+
+def test_unknown_view_refuses_with_exit_2() -> None:
+    ran = _run("scripts/view.py", "no-such-view")
+    assert ran.code == 2
+    assert ran.stdout == "", "a refusal must not print a page"
+    assert "no-such-view" in ran.stderr and "census" in ran.stderr
+
+
+def test_no_view_and_conflicting_flags_refuse_with_exit_2() -> None:
+    assert _run("scripts/view.py").code == 2
+    assert _run("scripts/view.py", "census", "--full", "--json").code == 2
+
+
+def test_empty_store_refuses_rather_than_answering_empty(tmp_path: Path, capsys) -> None:
+    """A missing store is a refusal (exit 2), not a clean-looking empty brief."""
+    code = view.main(["census"], root=tmp_path)
+    out = capsys.readouterr()
+    assert code == 2 and out.out == ""
+    assert "missing" in out.err and "Makefile" in out.err
+
+    for rel in view.BY_NAME["census"].reads:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    code = view.main(["census"], root=tmp_path)
+    out = capsys.readouterr()
+    assert code == 2 and out.out == ""
+    assert "empty" in out.err and "nothing to read" in out.err
+
+
+def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    """A query that answers no rows still refuses instead of printing an empty JSONL page."""
+    row = view.BY_NAME["census"]
+    empty = view.View(
+        name=row.name,
+        reads=row.reads,
+        query=lambda: (),
+        brief=row.brief,
+        full=row.full,
+        full_budget_bytes=row.full_budget_bytes,
+    )
+    monkeypatch.setitem(view.BY_NAME, "census", empty)
+    assert view.main(["census", "--json"]) == 2
+    assert capsys.readouterr().out == ""
+
+
+# --- the table is data ------------------------------------------------------------------------
+
+
+def test_views_table_declares_every_field_a_row_needs() -> None:
+    names = [row.name for row in view.VIEWS]
+    assert len(names) == len(set(names)), "a view name is declared twice"
+    for row in view.VIEWS:
+        assert row.reads, f"view {row.name} names no store"
+        assert row.full_budget_bytes > 0
+        assert callable(row.query) and callable(row.brief) and callable(row.full)
+    assert set(view.BY_NAME) == set(names)

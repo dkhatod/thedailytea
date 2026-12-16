@@ -732,3 +732,12 @@ refuses. The refusal is owned where a tree can be built along with the script:
 `scripts/tests/test_reachable.py` reds on a grown count or a healed row, and `make verify-static`
 runs `scripts/reachable.py --check` as a stage gate. Landed 2026-12-16 without a row, so the
 manifest called `make reachable`'s script UNREGISTERED (new) and unrouted."""
+
+[[instrument]]
+name = "view"
+entry = "scripts/view.py"
+command = "make view"
+timeout = 20
+invoker = "`make selftest` grades it beside `explain`: the valid probe prints the census brief (a page line carrying numbers) and the invalid one refuses an unknown view by name"
+valid = { args = ["ARGS=census"], expect = "text" }
+invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }

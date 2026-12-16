@@ -172,6 +172,11 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
     "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
+    "scripts/view.py": (
+        "view",
+        "the one read verb: named views as data (explain tables + Makefile -> census, "
+        "tip_stamps/knob_proofs/selftest -> walls)",
+    ),
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (
         "one-off",
@@ -289,7 +294,7 @@ CLASSES: dict[str, tuple[str, str]] = {
 }
 
 
-#: The §4 grouping: the 20 view-orphans and the 4 page tools fall into 12 named views, each a
+#: The §4 grouping: the 22 view-orphans and the 4 page tools fall into 12 named views, each a
 #: query over one store (or one index the tree already owns). `reads` are the tokens the doc's
 #: Reads column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
 VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
@@ -303,6 +308,7 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
             "scripts/denominator.py",
             "scripts/toolbelt_card.py",
             "scripts/explain.py",
+            "scripts/view.py",
             "harness/core/selftest.py",
         ],
     },
@@ -360,7 +366,7 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (407 B / 47
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (409 B / 59
 #: checks) is exact wherever the tree is clean; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads
@@ -377,8 +383,8 @@ EXPLAIN_GATE = "sabotage"
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
-    "tip-audit": 407,
-    "tip-audit checks": 47,
+    "tip-audit": 409,
+    "tip-audit checks": 59,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
