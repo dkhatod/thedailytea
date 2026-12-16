@@ -679,14 +679,15 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     assert _git("cat-file", "-t", sha) == "commit", (
         f"the doc header sha {sha} is not a commit in this repository"
     )
-    branch = "lane/projection-design"
-    try:
-        _git("rev-parse", "--verify", f"{branch}^{{commit}}")
-    except AssertionError:
-        branch = "HEAD"
+    lane = "lane/projection-design"
+    branch = lane if _git("branch", "--list", lane) else "HEAD"
+    tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
     base = _git("merge-base", branch, "land/final5")
+    if base == tip:  # landed: the merge's first parent is the fork point
+        log = _git("log", "--merges", "--format=%P", "--ancestry-path", f"{tip}..land/final5")
+        base = next(ps.split()[0] for ps in log.splitlines() if ps.endswith(tip))
     assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, (
-        f"the doc header sha {sha} must equal merge-base({branch}, land/final5) = {base}"
+        f"the doc header sha {sha} must equal the fork point of {branch} off land/final5 = {base}"
     )
     assert "52c5eb8ff" not in text, "the doc still quotes the old measurement sha"
     mentions = set(re.findall(r"(?:Measured|measured)\s+at\s+`([0-9a-f]{7,40})`", text))
