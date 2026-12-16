@@ -51,7 +51,7 @@ CORPUS = ROOT / "harness-local" / "corpus"
 #: Where a day may live, in the order a bare name is looked for. `real` and `refetched` hold the
 #: review station's days; `measured` and `nightly` hold the real nights the export writes.
 DAY_DIRS = ("real", "refetched", "measured", "nightly")
-#: The picture cache the offline router serves from, warmed by `make reel-warm`.
+#: The picture cache the offline router serves from, warmed by `make reel REEL_MODE=warm`.
 PICTURE_CACHE = ROOT / "harness-local" / "cache" / "edition-reel-pictures"
 DEFAULT_OUT = ROOT / "harness-local" / "evidence" / "page-render" / "latest"
 PORT_SLOT = 4193

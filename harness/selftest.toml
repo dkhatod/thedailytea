@@ -536,7 +536,7 @@ probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
 entry = "scripts/export_faces.py"
-why = """`make faces` — exports a face set for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+why = """`FACES_WRITE=1 make faces-check` — exports a face set for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
@@ -551,7 +551,7 @@ probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
 entry = "scripts/instance_curated_fonts.py"
-why = """`make faces` — instances the curated fonts the renderer reads. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+why = """`FACES_WRITE=1 make faces-check` — instances the curated fonts the renderer reads. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
@@ -685,15 +685,6 @@ probe is a release naming no path, and whether that refuses or no-ops is that to
 # gate", and `reel-loop` escaped only because its script is nested (`scripts/edition_reel/loop.py`)
 # and the scan was flat; that hole is closed in `harness/core/registry.py` and the two nested files
 # are declared once in `[[excluded]]` below.
-
-[[registered]]
-entry = "scripts/check_dead_names.py"
-why = """`make dead-names` — the sweep for composition-tree names nothing calls. Registered rather than
-judged: its only refusal is a dead name that exists, and a row's `setup` runs inside the row's own
-lake, never in the tree, so no fixture can plant one without writing `backend/app/composition`.
-What it would answer is one line, `found nothing (searched dead names in backend/app/composition,
-at <sha>)`; what it must never do is say that while the sweep failed to read the tree, which is the
-refusal this row cannot buy and `scripts/check_dead_names.py`'s own parser errors are the proof of."""
 
 [[registered]]
 entry = "scripts/gen_schema_doc.py"

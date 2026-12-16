@@ -1,10 +1,10 @@
 # Tier audit — priced proposal; nothing moves without a class named
 
-**TL;DR.** 574 tracked candidates, read at entry point *and* readers: **496 repo · 78 harness · 0 host**, 95 proposals in
+**TL;DR.** 569 tracked candidates, read at entry point *and* readers: **493 repo · 76 harness · 0 host**, 95 proposals in
 9 priced classes. Two edges already run the forbidden direction (`verdict → lanes_ledger`, `explain → static_delta`).
 
 ```
-tier: repo 496 · harness 78 · host 0 · unclassified 0
+tier: repo 493 · harness 76 · host 0 · unclassified 0
 ```
 
 Re-derive, exit 1 on disagreement: `make tier-census` (`ARGS=--table` for the breakdown), which

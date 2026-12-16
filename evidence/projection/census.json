@@ -319,21 +319,6 @@
    "why": "argument (BRIEF=): one brief's premise rows"
   },
   {
-   "module": "scripts/check_dead_names.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 8,
-   "targets": [
-    "dead-names"
-   ],
-   "importers": [],
-   "ir": [],
-   "lines": 529,
-   "tool": "",
-   "cls": "different",
-   "why": "gate: triage table over an AST scan, exit 1 is verdict"
-  },
-  {
    "module": "scripts/check_doc_citations.py",
    "found_by": "printer",
    "functions": [],
@@ -611,9 +596,7 @@
    "prints": 2,
    "targets": [
     "reel",
-    "reel-loop",
-    "reel-serve",
-    "reel-warm"
+    "reel-loop"
    ],
    "importers": [
     "scripts/edition_reel/loop.py"
@@ -676,7 +659,6 @@
    "functions": [],
    "prints": 3,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -789,7 +771,6 @@
    "functions": [],
    "prints": 6,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -1542,7 +1523,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 693,
+   "lines": 689,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -2921,7 +2902,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 21,
+  "json": 20,
   "brief": 0
  },
  "byte_baselines": {
@@ -2952,32 +2933,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18291,
+  "explain map": 18207,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 109,
+  "targets": 105,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 71,
+  "non_gate": 67,
   "unclassified": 0
  },
  "counts": {
-  "universe": 94,
+  "universe": 93,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 86,
+  "orphans": 85,
   "views": 23,
   "one_off": 27,
-  "different": 36,
+  "different": 35,
   "unclassified": 0,
-  "view_share": 0.267,
+  "view_share": 0.271,
   "found_by": {
    "renderer": 34,
-   "printer": 52
+   "printer": 51
   },
-  "orphan_lines": 38498,
+  "orphan_lines": 37965,
   "views_without_ir": 0
  }
 }

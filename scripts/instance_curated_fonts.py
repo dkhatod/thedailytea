@@ -16,9 +16,9 @@ Run by hand (deliberately NOT part of the build; fontTools is not a project depe
 
     uv run python scripts/instance_curated_fonts.py
 
-A BUILD STEP (`make faces`), not a hand run: `make faces-check` proves the committed files
-are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and `verify-fast`
-runs it. Rebuild when
+A BUILD STEP (`FACES_WRITE=1 make faces-check`), not a hand run: `make faces-check` proves the
+committed files are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and
+`verify-fast` runs it. Rebuild when
 - A cut id, weight, style or optical size changes (the fixed interface changes).
 - The upstream variable font is updated (Google Fonts `main`; a new version is a new look).
 

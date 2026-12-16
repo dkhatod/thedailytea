@@ -25,7 +25,7 @@ METRICS_DIR = Path(__file__).with_name("metrics")
 # measured later; display faces join when a slice sets body type in them.
 # The third key is the italic flag: the brief rail body prints italic, and
 # italic advances differ from roman, so the composer measures each cut from
-# its own table (scripts/gen_font_metrics.py emits the italic cut).
+# its own table (the committed italic cut has its own metric table).
 FACE_FILES: dict[tuple[str, int, bool], str] = {
     ("source-serif-4", 400, False): "source-serif-4-400.json",
     ("source-serif-4", 400, True): "source-serif-4-400-italic.json",
@@ -38,7 +38,7 @@ FACE_FILES: dict[tuple[str, int, bool], str] = {
 # pool's faces complete, so the fallback only stands in at the margin.
 FALLBACK_MILLI_EM = 500
 
-# An em is 1000 thousandths by construction (see scripts/gen_font_metrics.py).
+# An em is 1000 thousandths by construction.
 _MILLI = 1000
 
 
@@ -103,7 +103,7 @@ def _widths(family: str, weight: int, italic: bool = False) -> dict[int, int]:
         # Committed data, shipped with the code: if it is missing or corrupt,
         # the build is broken and composing must stop, not guess.
         raise UnknownFaceError(
-            f"metric table {path.name} is unreadable ({exc}); run scripts/gen_font_metrics.py"
+            f"metric table {path.name} is unreadable ({exc}); restore the committed table"
         ) from exc
 
 

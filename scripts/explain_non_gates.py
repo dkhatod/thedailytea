@@ -280,18 +280,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="dead-names",
-        does=(
-            "prints the composition tree's names that nothing calls, with the register row for "
-            "each, and exits 1 on one with none (scripts/check_dead_names.py, ADR-0077)"
-        ),
-        because=(
-            "the verdict is the table, not the code: the same sweep already gates inside "
-            "`verify-fast` as backend/tests/test_composition_dead_names.py, and this target is "
-            "the reader a lane opens when that test is red in a file it does not own"
-        ),
-    ),
-    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
@@ -344,14 +332,6 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it is the page about the gates; its red means the catalogue itself is broken, "
             "which the tests in scripts/tests own"
-        ),
-    ),
-    NonGate(
-        target="faces",
-        does="instances the curated font files and exports the face assets",
-        because=(
-            "the bare target writes generated assets; `make faces-check` is the gate that "
-            "compares them with the tree"
         ),
     ),
     NonGate(
@@ -589,10 +569,13 @@ NON_GATES: tuple[NonGate, ...] = (
     ),
     NonGate(
         target="reel",
-        does="runs the edition reel: renders issue days into a bundle",
+        does=(
+            "runs the edition reel: bare `run` renders issue days into a bundle, "
+            "`REEL_MODE=warm` fills the network cache and `REEL_MODE=serve` opens the latest reel"
+        ),
         because=(
             "a renderer: it produces bundles, and `make reel-tests` is the gate over the code "
-            "that does it"
+            "that does it; the modes are subcommands of one script, so one target with a knob"
         ),
     ),
     NonGate(
@@ -607,16 +590,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "looks at: a style error prints a typed card beside the spread it broke instead of "
             "an exit code, and the gate over this code is `make reel-tests`"
         ),
-    ),
-    NonGate(
-        target="reel-serve",
-        does="serves the reel's verdict server",
-        because="a server: it answers requests until you stop it",
-    ),
-    NonGate(
-        target="reel-warm",
-        does="warms the reel's caches for the next render",
-        because="cache preparation: it makes a later render cheaper and decides nothing",
     ),
     NonGate(
         target="setup",

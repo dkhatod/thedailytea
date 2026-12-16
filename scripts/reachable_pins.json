@@ -3,7 +3,7 @@
     "live": 295,
     "manual": 9,
     "one-shot": 1,
-    "orphan": 2
+    "orphan": 0
   },
   "note": "One row per module a gate cannot reach, from `scripts/reachable.py`. `manual` is a module a make target or a registry row names and no gate runs. `one-shot` is a module a *document* tells a human to run and nothing else reaches -- a one-time fetch or a rebuild path, typed once. Both keep a reason AND an expiry, because a person's judgement is not a gate's. `orphan` is a module no recipe, registry row, import, command line or doc command names: the deletion queue, and the only state a row leaves by deletion. `declared` is the dynamic-entry class (importlib, `python -m pkg`, a path assembled from parts): it names the module that enters it, and that module must itself be live, so a declaration cannot bless a dead file. A row is never added to quiet a count: a new module must be wired to a gate, and a row is deleted when its module heals.",
   "manual": {
@@ -50,14 +50,7 @@
       "expires": "2027-06-30"
     }
   },
-  "orphan": {
-    "scripts/check_page_contract.py": {
-      "why": "named only in `evidence/reds.jsonl`, `evidence/tier/table.tsv`, a comment in `frontend/src/lib/server/fixtures.ts` and its own docstring; no recipe, registry row, import, command line or doc command runs it, and the conformance check it made reads editions from a database no gate has"
-    },
-    "scripts/gen_font_metrics.py": {
-      "why": "named only in comments and one error message in `backend/app/composition/typography.py`, in two design paragraphs and in `evidence/tier/table.tsv`; no recipe, registry row, import, command line or doc command runs it, and the metric table it emitted is committed data"
-    }
-  },
+  "orphan": {},
   "declared": {
     "scripts/export_tokens.py": {
       "reason": "loaded by `spec_from_file_location` on a path assembled from parts, so no import statement and no command line spells the file",

@@ -138,7 +138,6 @@ NOT_A_TOOL: frozenset[str] = frozenset(
     {
         # Gates: the exit code is the answer, already the coarse set or a verifier.
         "check-sizes",
-        "dead-names",
         "docs-validate",
         "drills",
         "flake-test",
@@ -157,16 +156,13 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         # Setup, rendering and experiment harnesses.
         "cover",
         "engine-ab",
-        "faces",
         "faces-check",
         "judge",
         "mutation-score",
         "page-end",
         "reel",
         "reel-loop",
-        "reel-serve",
         "reel-tests",
-        "reel-warm",
         "schema-doc",
         "setup",
         "setup-check",

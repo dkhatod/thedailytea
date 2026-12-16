@@ -136,9 +136,9 @@ make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole b
 ### The reel
 
 ```bash
-make reel-warm          # the network tier
-make reel               # the offline tier
-make reel-serve         # open the latest reel
+make reel REEL_MODE=warm   # the network tier
+make reel                  # the offline tier
+make reel REEL_MODE=serve  # open the latest reel
 ```
 
 `warm` is the explicit network command; `run` is offline and never fetches. Two tiers exist so a

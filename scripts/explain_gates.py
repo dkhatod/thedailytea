@@ -344,11 +344,11 @@ GATES: tuple[Gate, ...] = (
             "native titles' glyphs, so a new title silently re-cuts the face"
         ),
         causes=(
-            "a style row changed without regenerating the cuts: `make faces`",
+            "a style row changed without regenerating the cuts: `FACES_WRITE=1 make faces-check`",
             "a source glyph the face cannot draw is a refusal by design, not a fallback",
             "a committed cut from another lane is checked against your rows",
         ),
-        fix="`make faces`, then let faces-check say whether the regenerated files match",
+        fix="`FACES_WRITE=1 make faces-check` rebuilds the cuts and sheet, then compares them",
         reproduce="make faces-check",
     ),
     Gate(
