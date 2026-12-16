@@ -28,8 +28,8 @@ merged into `origin/land/final5` at start).
 - `make verify-changed BASE=40179f5aa`: exit 0, static green 10 files, 1907 passed / 804 skipped / 0 failed.
 - `check_sizes --changed 40179f5aa`: 0 over budget, 0 over ceiling.
 - `static_delta --base 40179f5aa`: PASS, 0 introduced, 0 pre-existing.
-- `scripts/rederive.py`: every pin matches this tree (scenarios wall re-read at `ee682653b`, stamps recorded).
-- `make tip-audit ARGS=--require-tip`: 65/65 · 0 red · 0 of 4 STALE at `3aa9f2fa2`.
+- `scripts/rederive.py`: every pin matches this tree (scenarios wall re-read at `ee682653b`, stamps recorded; re-derived again at final `43052b87c`).
+- `make tip-audit ARGS=--require-tip`: 65/65 · 0 red · 0 of 4 STALE at `43052b87c`.
 
 ## Next command
 
