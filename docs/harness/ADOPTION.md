@@ -38,6 +38,15 @@ receipt can ever witness them**: `TDT_KIT=find … sh scripts/memguard.sh … tr
 whose `cmd` **invokes** the verb it claims, as a word an interpreter would run rather than text an
 `echo` mentions. A receipt ranges over one thing only: the command the guard started.
 
+**The lake is now auditable, and this page's denominator is stated with it.** `make adoption` (and
+its audit name, `make lake`) prints the fraction with its denominator for a stated window — sessions,
+sessions with a corroborated guarded run, sessions that used a scoped command, and the **unparsed**
+line count. The same fraction is computed a second time from `visibility.duckdb` as the
+`receipt-adoption` report, from the verdict the ingest stored, so the raw record and its index are
+compared rather than assumed equal. What that does **not** buy is the thing this page argues about:
+the four unguarded verbs (`find`, `explain`, `cost`, `verdict`) still leave no row at all, so the
+routed-first number stays a self-report. A better denominator over one verb is not adoption of five.
+
 **The trial's measure is therefore not yet instrumented.** `make lanes` prints `match: log+receipt`
 (the lane's `## LOG` names it **and** the guard's row carries a `cmd` that invokes it — the same lane
 typed both, so this is agreement, not independence), `match: log only` (the log claims it, no
