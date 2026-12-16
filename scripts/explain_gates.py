@@ -11,9 +11,9 @@ that can only say "nothing of my own" - a list for the owner to delete, never a
 deletion. A field that is not censused is a field that rots.
 
 The *shapes* that identify a gate - the log lines it writes and the CI steps
-that run it - live in `scripts/explain_shapes.py`: they answer a different
-reader's question (which gate is this?) and their 133 lines were what kept this
-file over its ceiling while this field was added.
+that run it - live in `scripts/explain_shapes.py` and `explain_shape_steps.py`:
+they answer a different reader's question (which gate is this?) and their 133
+lines were what kept this file over its ceiling while this field was added.
 
 What this file calls a gate
 ---------------------------
@@ -26,7 +26,7 @@ with its own parser, from two sources:
   and are entered here with `kind="prep"` so the census is answered without
   pretending they judge the product;
 - **the workflows**: every step whose `run:` is a command, classified by
-  `STEP_RULES` in `scripts/explain_shapes.py` as either a gate (an id with an
+  `STEP_RULES` in `scripts/explain_shape_steps.py` as either a gate (an id with an
   entry here) or `setup` with the reason it is not a gate.
 
 So `kind` is one of `make` (a target you can run locally), `ci` (a CI step with
