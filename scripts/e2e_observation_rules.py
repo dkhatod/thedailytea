@@ -356,6 +356,8 @@ class Classified:
     final: str = ""
     covering_witness: list[str] = field(default_factory=list)
     delete_candidate: bool = False
+    #: Normalised assertion set cached by `e2e_observation_class.signature`, never part of the row.
+    _sig: frozenset[str] | None = field(default=None, repr=False, compare=False)
 
 
 def assertion_units(body: str) -> list[tuple[str, int]]:

@@ -320,25 +320,46 @@ ignore-missing-imports = [
   #    plain `import harness` there is clean). Measured: drop `harness/bin` and every `harness.*`
   #    error below goes (17 -> 0) while 146 bare-name errors arrive from `harness/bin`'s own
   #    sibling imports — so the entry has to stay and the package has to be named here instead.
-  #    Ten names.
+  #    Re-measured on this tree at 57 errors: dropping `harness/bin` leaves 166 bare-name errors;
+  #    adding `scripts/` and `scripts/tests/` resolves those but leaves 193 errors from duplicate
+  #    module identities; adding the repo root resolves every `harness.*` import but leaves 291
+  #    (`app.*` via the editable install beside `backend.app.*` via the root). Relative imports
+  #    inside `harness/` do not help: pyrefly still resolves `harness` through the shadowing entry
+  #    (probed with `from .cases import Case` in `harness/scenarios/cases_docs.py`). Twenty names.
   "harness.core",
   "harness.core.capacity",
   "harness.core.capacity_profile",
   "harness.core.ran",
   "harness.core.registry",
   "harness.core.selftest",
+  "harness.core.selftest_page",
   "harness.devx.worklog_log",
+  "harness.scenarios",
+  "harness.scenarios.cases",
+  "harness.scenarios.cases_docs",
+  "harness.scenarios.cases_impact",
+  "harness.scenarios.cases_spawn",
+  "harness.scenarios.labels",
+  "harness.scenarios.observe",
   "harness.session.receipts_rows",
   "harness.tests",
+  "harness.tests.scrub_support",
   "harness.tests.test_ops",
+  "harness.tests.test_primitive_duplication",
   # 2. Imported after a runtime `sys.path.insert`, which no static checker sees: the harness entry
-  #    points add `scripts/` and `harness/bin` to the path before importing, so `ops`, `life`,
-  #    `impact_fixture`, `lanes_claims`, `worklog_log` and `worklog_lint` have no static module to
-  #    resolve against. Six names.
+  #    points and the scripts add `scripts/`, `scripts/tests/` and `harness/bin` to the path before
+  #    importing, so `ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log` and
+  #    `worklog_lint` have no static module to resolve against. Twelve names.
+  "explain_provenance",
   "impact_fixture",
   "lanes_claims",
   "life",
+  "memguard_support",
   "ops",
+  "reader_floor",
+  "reachable_edges",
+  "reachable_graph",
+  "tip_audit",
   "worklog_lint",
   "worklog_log",
 ]

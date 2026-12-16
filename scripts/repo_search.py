@@ -47,9 +47,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # `harness.core.proc` and `scripts.found_nothing` are the one owners
 sys.path.insert(0, str(ROOT / "scripts"))  # sibling scripts import bare, as `concepts.py` does
 
-from check_search_truth import PRESENT_FILE, PRESENT_PHRASE  # noqa: E402  # one owner for the pair
-from found_nothing import found_nothing  # noqa: E402  # one owner for the empty-result sentence
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+from scripts.check_search_truth import (  # noqa: E402  # one owner for the pair
+    PRESENT_FILE,
+    PRESENT_PHRASE,
+)
+from scripts.found_nothing import (  # noqa: E402  # one owner for the empty-result sentence
+    found_nothing,
+)
 
 EXIT_ANSWERED = 0
 EXIT_NOT_RUN = 2

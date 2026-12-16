@@ -444,7 +444,7 @@ def _compared_subject(node: ast.AST) -> ast.expr | None:
 
 def _expression_names(node: ast.AST) -> list[str]:
     """The identifiers an expression reads, in source order: `len(result.refs)` -> refs."""
-    names: list[str] = []
+    names: list[tuple[int, int, str]] = []
     for inner in ast.walk(node):
         if isinstance(inner, ast.Name):
             names.append((inner.lineno, inner.col_offset, inner.id))
@@ -480,7 +480,7 @@ def pin_rows(root: Path) -> list[Row]:
                     named = [name for name in names if name not in STOP and name not in _BUILTINS]
                     if not named:
                         continue
-                    text = " ".join(ast.get_source_segment(source, assertion).split())
+                    text = " ".join((ast.get_source_segment(source, assertion) or "").split())
                     rows.append(
                         Row(
                             noun=singular(named[-1]),
