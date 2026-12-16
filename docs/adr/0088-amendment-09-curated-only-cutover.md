@@ -127,7 +127,7 @@ helpers to `app/core/`. Each cutover-evidence item it advances names its proof:
 - **Curated is the only composer; no silent fallback.** A profile deliberately stored
   with `composer = 'legacy'` serves the curated plan: `test_edition_plan_api.py::test_a_legacy_flagged_paper_serves_the_curated_plan`.
   A service-level draft layout, sketch or desk-less `fullest` raises a
-  `{kind, code, params}` reason: `test_curated_only_cutover.py::test_plan_refuses_legacy_questions_with_a_reason`.
+  `{kind, code, params}` reason: `test_curated_only_cutover.py::test_plan_refuses_a_draft_layout_with_a_reason`.
 - **Removed consumers have no callers.** The layout editor routes answer 404
   (`test_layout_api_db.py::test_the_layout_route_is_gone`), the tag dry-run route is gone (405, `test_dk0164_tag_dry_run_api.py::test_the_tag_dry_run_route_is_gone`), a preview with
   a draft layout answers `422 preview_layout_unsupported`
