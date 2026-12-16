@@ -9,7 +9,8 @@
  * (`AGENTS.md` §Non-negotiable contracts: "Never log secrets or item content.")
  *
  * Only the browser-visible arm is claimed here: a secret the reader types shows
- * up in that password input and nowhere else, and once the card marks it
+ * up in that password input and nowhere else — not in the DOM, `localStorage`,
+ * `sessionStorage`, or a console warning/error — and once the card marks it
  * stored its value is gone from the page. What the browser cannot see — the
  * API never returning the value, encryption at rest, never logging it — is
  * pinned by `backend/tests/test_source_settings_db.py`
@@ -72,6 +73,26 @@ const secretShownAnywhere = extract((state: State): boolean => {
 	return controls.some((control) => (control.value ?? "").includes(SENTINEL));
 });
 
+/**
+ * The sentinel in browser storage or in the console. Bombadil 0.8.1's
+ * `ConsoleEntry` captures only `warning` and `error` levels — `console.log`
+ * (and info/debug) is invisible to `state.console`, so this property cannot
+ * see a secret logged with `console.log`; the DOM properties and the backend
+ * tests cover the rest.
+ */
+const secretInStorageOrConsole = extract((state: State): boolean => {
+	const storageHit = (storage: Storage): boolean => {
+		for (let i = 0; i < storage.length; i++) {
+			const key = storage.key(i);
+			if (key === null) continue;
+			if (key.includes(SENTINEL) || (storage.getItem(key) ?? "").includes(SENTINEL)) return true;
+		}
+		return false;
+	};
+	if (storageHit(state.window.localStorage) || storageHit(state.window.sessionStorage)) return true;
+	return state.console.some((entry) => JSON.stringify(entry.args).includes(SENTINEL));
+});
+
 const saveEnabled = extract((state: State): boolean => {
 	const button = Array.from(state.document.querySelectorAll("button")).find(
 		(button) => (button.textContent ?? "").trim() === "Save changes",
@@ -87,6 +108,11 @@ export const a_secret_appears_only_in_a_password_input = always(
 /** ADR-0014: once the card marks a secret stored, its value is never shown. */
 export const a_saved_secret_is_never_shown = always(
 	() => !(storedSecretShown.current && secretShownAnywhere.current),
+);
+
+/** ADR-0014 + AGENTS.md:66: a typed secret never reaches storage or the console. */
+export const a_secret_is_never_in_storage_or_the_console = always(
+	() => !secretInStorageOrConsole.current,
 );
 
 function inCard(point: Point<Range>): boolean {

@@ -11,6 +11,9 @@ mounts today, the source-settings card on `/papers/[slug]/sources`. The old v5 s
 `land/final5` = `0947fc175`.
 **Approval (`Approved:`):** 2026-12-16 — the owner's ruling above; the 10 nights count from this
 date, and nothing runs on a pull request.
+**Delete after:** `2026-12-26` (10 nights from `Approved:`). The date is read by
+`scripts/tests/test_bombadil_trial.py`, which fails from 2026-12-27 until the trial is deleted:
+remove the spec, the dependency, the make target and the nightly job (no renewal by silence).
 **Installed:** dev-only dependency `@antithesishq/bombadil@0.8.1` (`frontend/package.json`), one
 spec `frontend/bombadil/source-settings.ts`, one `make` target `bombadil-sources` (`Makefile`,
 added in the same commit as the spec), one nightly job `bombadil-sources`
@@ -66,13 +69,17 @@ Why this surface:
 > "A stored secret cannot reach a response, a log line, or a validation error." —
 > `docs/adr/0014-source-settings-and-secrets.md:95`.
 The invariant has **two arms, and only one is observable on this fixture**.
-**The browser-visible arm is observable and claimed.** A secret the reader types appears only in
-that password input — never in the JSON editor ("Configuration · secrets excluded"), the card's
-text, an alert, or another control — and once the card marks it stored (`••••••`, "Stored
-secret") its value is gone from the page. The spec types a sentinel (`bombadil-secret-7Qx2`)
-through the card's custom action and exports two properties over it:
-`a_secret_appears_only_in_a_password_input` and `a_saved_secret_is_never_shown`
-(`frontend/bombadil/source-settings.ts`).
+**The browser-visible arm is observable and claimed: DOM, browser storage, and console
+warnings/errors.** A secret the reader types appears only in that password input — never in the
+JSON editor ("Configuration · secrets excluded"), the card's text, an alert, or another control,
+never in `localStorage`/`sessionStorage`, and never in a `console.warn`/`console.error` entry —
+and once the card marks it stored (`••••••`, "Stored secret") its value is gone from the page.
+The spec types a sentinel (`bombadil-secret-7Qx2`) through the card's custom action and exports
+three properties over it: `a_secret_appears_only_in_a_password_input`,
+`a_saved_secret_is_never_shown`, and `a_secret_is_never_in_storage_or_the_console`
+(`frontend/bombadil/source-settings.ts`). Bombadil 0.8.1's `ConsoleEntry` captures only
+`warning` and `error` levels: a secret logged with `console.log` (or `info`/`debug`) is invisible
+to `state.console`, so that sub-case is outside this property's reach.
 **The stored/logged/response arm is not observable here and moves to backend tests.** The fake
 API keeps presence only (`secrets: {api_key: {set: true}}`), never stores or returns the value,
 and has no log surface; encryption at rest and response-body hygiene are pinned already:
@@ -95,7 +102,9 @@ separately observable from browser state. The other defaults are not exported.
   stops it, or 5 nights executed with zero human-real violations and ≥80% noise). If Bombadil
   produces **no violation a human calls real** (a defect in the product, replayable and
   reproducible), **delete it** — remove the spec, the dependency, the make target and the nightly
-  job. No "keep for later". Up to 3 runs/night is a cost ceiling, not the sample size.
+  job. No "keep for later". Up to 3 runs/night is a cost ceiling, not the sample size. The
+  deadline is encoded as `**Delete after:** 2026-12-26` above and enforced by
+  `scripts/tests/test_bombadil_trial.py`, not left to prose.
 - **Cost ceiling:** `--time-limit=60s` per run, **nightly only** (never `@smoke`/`verify.yml`,
   never on a pull request, never on a laptop by default), at most 3 runs/night
   (`BOMBADIL_RUNS ?= 3`), **hard cap 30 CI-minutes/night and 300 minutes over the trial** (the job
@@ -130,6 +139,14 @@ separately observable from browser state. The other defaults are not exported.
   rebuilt: the same command with `--time-limit=60s` → **exit 0**, "Test finished after time
   limit!", 0 violations (1,640 states); `make bombadil-sources BOMBADIL_RUNS=1
   BOMBADIL_SECONDS=10` → **exit 0**, servers cleaned up.
+  The **second seeded defect** covers the storage/console arm: a temporary `$effect` in the same
+  card wrote each typed secret to `localStorage` and `console.warn`; rebuilt,
+  `make bombadil-sources BOMBADIL_RUNS=1 BOMBADIL_SECONDS=10` → **exit 2**,
+  `a_secret_is_never_in_storage_or_the_console was violated` at `00:00.057`; the same mutation
+  with only `console.warn` and with only `localStorage.setItem` each went **exit 2** with that
+  violation. Reverted (tree clean), rebuilt: the same command → **exit 0**, 0 violations. The
+  whole cycle is reproducible from `evidence/bombadil/seeded-defect.sh`; the committed trace and
+  log are `evidence/bombadil/seeded-defect.trace` and `evidence/bombadil/seeded-defect.red.txt`.
 
 ## What Playwright keeps — the split, from the classification
 | class | n | owner after the trial |
@@ -146,10 +163,11 @@ sequence tests, the 69 never-in-CI tests and the reader surface are out of the t
 
 ## Three things that would sink it — and the guard each gets
 1. **Property quality** (cries wolf or never fires). Guard: one invariant quoted from AGENTS.md:66
-   and ADR-0014 (`:16`, `:79`, `:95`), only the browser-visible arm claimed (the stored/logged
-   arm stays with the backend tests); the spec was shown **red on a seeded defect** (a JSON view
-   that leaks the typed secret) and green on the untouched app before the trial starts; the
-   property is reviewed at day 7.
+   and ADR-0014 (`:16`, `:79`, `:95`), only the browser-visible arm claimed — DOM, storage and
+   console warnings/errors (the stored/logged/response and `console.log` arms stay with the
+   backend tests and Playwright); the spec was shown **red on seeded defects** (a JSON view that
+   leaks the typed secret; a card that writes it to `localStorage`/`console.warn`) and green on
+   the untouched app before the trial starts; the property is reviewed at day 7.
 2. **Replayability of a violation** (chaotic exploration prints a trace nobody can reproduce).
    Guard: bounded surface (filtered clicks, two custom actions), `--time-limit=60s`, a trace per
    run uploaded as an artifact and its `--reproduce` command recorded in the row's `cause` (the

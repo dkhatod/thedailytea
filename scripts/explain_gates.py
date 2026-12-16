@@ -610,13 +610,17 @@ GATES: tuple[Gate, ...] = (
         kind="make",
         decision=(
             "keep the nightly Bombadil trial for another week, or delete the spec, the "
-            "dependency and the job after ten nights with no violation a human calls real"
+            "dependency and the job after ten nights with no violation a human calls real "
+            "(delete after 2026-12-26, guarded by scripts/tests/test_bombadil_trial.py)"
         ),
         proves=(
-            "the source-settings card never shows a typed or stored secret outside the password "
-            "input (ADR-0014), and exploration stays on that one modal"
+            "the source-settings card never shows a typed or stored secret in the DOM, browser "
+            "storage or console warnings/errors outside the password input (ADR-0014), and "
+            "exploration stays on that one modal"
         ),
-        cost="about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)",
+        cost=(
+            "about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)"
+        ),
         when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
         sha="6f0b7ced7",
         prevents=(
@@ -625,9 +629,12 @@ GATES: tuple[Gate, ...] = (
             "and the secrets write-only — the browser arm the trial watches"
         ),
         causes=(
-            "the preview or fake API did not answer: `make bombadil-sources` boots both and kills them on exit",
-            "a violation is a real leak only when the trace's `--reproduce` command shows it again: replay it before opening a reds row",
-            "`no actions available` means the card selector or the `?settings=` id drifted: check `.source-settings-card` and the origin",
+            "the preview or fake API did not answer: `make bombadil-sources` boots both and "
+            "kills them on exit",
+            "a violation is a real leak only when the trace's `--reproduce` command shows it "
+            "again: replay it before opening a reds row",
+            "`no actions available` means the card selector or the `?settings=` id drifted: "
+            "check `.source-settings-card` and the origin",
         ),
         fix=(
             "replay the trace with `--reproduce <trace> <origin> bombadil/source-settings.ts`; "
