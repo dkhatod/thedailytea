@@ -1,15 +1,14 @@
-# Lane land-q56 — state
+# STATE — lane test-window-receipts
 
-Landed `lane/nightly-coverage-red` @ `4822fa348` (19 nightly backend reds fixed, 5 files) rebased
-onto `origin/land/final5` = `9b6d5adb5` (floor tip). Rebase → merge `--no-ff`, push
-`HEAD:refs/heads/land/final5`. Worktree `/tmp/wt-lq56b`; branch `land-q56b-work`; report
-`evidence/worklogs/lanes/land-q56.md`.
+**Base:** `origin/land/final5` = `b88af8a04` (brief named `7d95332c6` or later).
+**Worktree:** `/tmp/wt-twr` · **Branch:** `lane/test-window-receipts`.
 
-Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state
-replaces the lane's), `scripts/tip_stamps.json` (scenarios re-read green at the rebased tip; the
-other three walls' inputs did not move), `evidence/projection/census.json` + `docs/projection-layer-design.md`
-(census re-derived: `check_dead_names.py` 528 L, `tip-audit` consumers 60·25·3·11·21, sum 268,
-`orphan_lines` 38935).
+**Next command:** implement `TEST_RUNS` in `reports_sql/_shared.py`, split core.py windows into
+`reports_sql/windows.py` (budgets are pinned to the line), then:
+`uv run pytest harness/tests/test_visibility_report_windows.py -q -p no:randomly`.
 
-Next command: `make tip-audit ARGS=--require-tip` (expect green with the suite receipt at this
-tree), or `make land-check BASE=9b6d5adb5`.
+**Red (committed):** `harness/tests/test_visibility_report_windows.py` — 9 tests, 9 failed at
+`b88af8a04`: slow/regressions/near-timeout/file-budget/flakes/skip-census/env-attributed/
+parameter-flips/route-risk answer 0 rows while 1 393 newer receipt rows starve their windows,
+hermeticity lists receipts, mttr marks reds resolved by a later receipt, mttc counts 1 434 runs,
+and no `suite-wall` report exists.
