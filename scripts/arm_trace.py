@@ -14,15 +14,25 @@ prove absence -- a guarded run leaves no code -- so only a record can carry a ne
 The template asks a lane for one tracked path (`evidence/<lane>.md`) and one machine-readable line,
 `First move: <command>`. That field is read first, prose is not trusted over it, and the older
 heading and `## LOG` row patterns stay as fallbacks so lanes recorded before the convention still
-score. Both paths used by the blind lanes are read for the same reason.
+score. Both paths used by the blind lanes are read for the same reason. A record with a heading
+but no command token is `unscorable: no command in the record`: only a command in the record can
+carry the negative score, because prose alone cannot say what the lane actually ran.
+
+Commits and diff are measured from the **merge-base of the branch and `land/final5`**, never from
+a caller-supplied `--base` that may sit behind the tip: on 16 Dec `--base 2dbcb8e37` credited
+blind-18, which sits on `land/final5` and committed nothing, with six landed commits and three
+scoped-tool hits from another lane's merge docs.
+
+Lane inclusion deliberately differs from `trial_report`: C2 counts blind-14 and blind-16 in its
+denominator because they have guarded rows with `tool: null`, while this script reads git alone and
+calls them unscorable. The two numbers answer different questions and must not be swapped.
 
 Time-to-first-correct-command needs a clock. No per-lane session log exists on this host for these
 lanes and the evidence files carry no absolute start, so this reports it unmeasurable rather than
 inventing one.
 
 Run:
-    uv run python scripts/arm_trace.py --base land/final5 \
-        --lanes blind-13,blind-14,blind-15,blind-16,blind-17,blind-18
+    uv run python scripts/arm_trace.py --lanes blind-13,blind-14,blind-15,blind-16,blind-17,blind-18
 """
 
 from __future__ import annotations
@@ -49,24 +59,112 @@ EVIDENCE_PATHS: tuple[str, ...] = (
     "evidence/worklogs/lanes/{lane}.md",
 )
 
+#: The integration tip. Commits and diff are measured from the merge-base with this ref, never
+#: from a caller-supplied base that may be behind it: a lane sitting on the tip has 0 commits and
+#: an empty diff whichever `--base` was named. `--base` is only a fallback if this ref is absent.
+INTEGRATION = "land/final5"
+
 #: The machine-readable field the template asks for, on its own line: `First move: <command>`.
 #: Parsed before any prose so a score never depends on a heading an agent happened to write.
 FIRST_MOVE_FIELD = re.compile(
-    r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?First[ \t]+move(?:\*\*)?[ \t]*:[ \t]*(?:\*\*)?(\S.*?)[ \t]*$",
+    r"^[ \t]*(?:```+)?[ \t]*(?:[-*][ \t]+)?(?:\*\*)?First[ \t]+move(?:\*\*)?"
+    r"[ \t]*:[ \t]*(?:\*\*)?(.*?)[ \t]*(?:```+)?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 #: A value that is only the template's own placeholder (`<command>`) is not a recorded move.
 PLACEHOLDER = re.compile(r"^<[^<>]+>$")
 
-#: The heading or opening phrase that says a record holds a first move, or a LOG row with a real
-#: command. Deliberately narrow: prose that merely says "first move" in a conclusion does not count.
+#: The heading or opening phrase that says a record holds a first move. Deliberately narrow: prose
+#: that merely says "first move" in a conclusion does not count, and neither does a heading whose
+#: section carries no command token.
 FIRST_MOVE = re.compile(
     r"^(?:#{1,6}\s+.*(?:first (?:thing i tried|move|try)|first move recorded)\b"
     r"|#\s*FIRST[ -]TRY\b)",
     re.IGNORECASE | re.MULTILINE,
 )
+NEXT_HEADING = re.compile(r"^#{1,6}[ \t]+", re.MULTILINE)
 LOG_HEADING = re.compile(r"^#{1,6}\s+LOG\s*$", re.IGNORECASE | re.MULTILINE)
-LOG_ROW = re.compile(r'^\s*\{.*"cmd"\s*:\s*"[^"]+"', re.MULTILINE)
+LOG_CMD = re.compile(r'"cmd"\s*:\s*"([^"]*)"')
+FENCED = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+CODE_SPAN = re.compile(r"`([^`\n]+)`")
+ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
+PROMPT = re.compile(r"^[$>]\s+")
+EXEC_PATH = re.compile(r"^(?:\.{1,2}/|/)?[A-Za-z0-9_][\w./-]*\.(?:py|sh|bash|zsh)$|^\.{1,2}/\S+$")
+FLAG = re.compile(r"(?:^|\s)-{1,2}[A-Za-z0-9]")
+SHELL_OP = re.compile(r"\||&&|;|\$\(")
+
+#: Command words that may open a first-move record. Broad on purpose; an unlisted word still
+#: counts when the span carries a flag, redirect, shell operator or executable path.
+COMMANDS = frozenset(
+    {
+        "awk",
+        "bash",
+        "bun",
+        "cargo",
+        "cat",
+        "cd",
+        "chmod",
+        "clang",
+        "cp",
+        "curl",
+        "cut",
+        "date",
+        "diff",
+        "docker",
+        "du",
+        "echo",
+        "env",
+        "export",
+        "file",
+        "find",
+        "git",
+        "go",
+        "grep",
+        "head",
+        "jq",
+        "kill",
+        "less",
+        "ln",
+        "ls",
+        "make",
+        "mkdir",
+        "mv",
+        "node",
+        "npm",
+        "npx",
+        "perl",
+        "pnpm",
+        "printf",
+        "ps",
+        "pwd",
+        "pyrefly",
+        "python",
+        "python3",
+        "rg",
+        "rm",
+        "ruff",
+        "rustc",
+        "sed",
+        "sh",
+        "sort",
+        "sqlite3",
+        "stat",
+        "tail",
+        "tar",
+        "tee",
+        "timeout",
+        "touch",
+        "tr",
+        "tree",
+        "uv",
+        "uvx",
+        "wc",
+        "which",
+        "xargs",
+        "yarn",
+        "zsh",
+    }
+)
 
 
 def git(*args: str) -> tuple[int, str]:
@@ -105,24 +203,83 @@ def added_lines(diff: str) -> str:
     )
 
 
-def has_first_move_field(text: str) -> bool:
-    """Whether any `First move:` line carries a real command, not the template's placeholder."""
-    for match in FIRST_MOVE_FIELD.finditer(text):
-        command = match.group(1).strip().strip("`")
-        if command and not PLACEHOLDER.match(command):
+def looks_like_command(value: str, *, path_ok: bool = True) -> bool:
+    """Whether a candidate span opens with a command token, not English prose."""
+    lines = [line.strip() for line in value.strip().splitlines() if line.strip()]
+    if not lines:
+        return False
+    line = PROMPT.sub("", lines[0]).strip().strip("`*\"'").strip()
+    if not line or PLACEHOLDER.match(line):
+        return False
+    words = line.split()
+    while words and ENV_ASSIGN.match(words[0]):
+        words = words[1:]
+    if not words:
+        return False
+    head = words[0].strip("'\"()[]")
+    rest = " ".join(words[1:])
+    if not head or PLACEHOLDER.match(head):
+        return False
+    if head in COMMANDS:
+        return True
+    if EXEC_PATH.match(head) and (path_ok or rest):
+        return True
+    return bool(FLAG.search(rest) or SHELL_OP.search(line))
+
+
+def section_under(text: str, heading: re.Pattern[str]) -> str:
+    """The matched heading line and everything up to the next heading of any level."""
+    match = heading.search(text)
+    if match is None:
+        return ""
+    following = NEXT_HEADING.search(text, match.end())
+    end = following.start() if following else len(text)
+    return text[match.start() : end]
+
+
+def command_in_section(section: str) -> bool:
+    """Whether a section carries a command token: field, fenced line, code span, LOG cmd, prompt."""
+    if not section:
+        return False
+    for match in FIRST_MOVE_FIELD.finditer(section):
+        if looks_like_command(match.group(1)):
+            return True
+    for block in FENCED.finditer(section):
+        for line in block.group(1).splitlines():
+            if looks_like_command(line):
+                return True
+    for span in CODE_SPAN.finditer(FENCED.sub("", section)):
+        if looks_like_command(span.group(1), path_ok=False):
+            return True
+    for cmd in LOG_CMD.finditer(section):
+        if looks_like_command(cmd.group(1)):
+            return True
+    for line in section.splitlines():
+        stripped = line.strip()
+        if PROMPT.match(stripped) and looks_like_command(stripped):
             return True
     return False
 
 
+def first_move_record(text: str) -> tuple[str, bool]:
+    """The usable first-move source, and whether a record exists but names no command."""
+    field = FIRST_MOVE_FIELD.search(text)
+    if field is not None and looks_like_command(field.group(1)):
+        return "field", False
+    heading = FIRST_MOVE.search(text)
+    if heading is not None and command_in_section(section_under(text, FIRST_MOVE)):
+        return "legacy heading", False
+    log = LOG_HEADING.search(text)
+    if log is not None and command_in_section(section_under(text, LOG_HEADING)):
+        return "legacy LOG row", False
+    recognised = field is not None or heading is not None or log is not None
+    return "", recognised
+
+
 def first_move_source(text: str) -> str:
     """Where a record says its first move: `field` first, then the older heading or LOG row."""
-    if has_first_move_field(text):
-        return "field"
-    if FIRST_MOVE.search(text):
-        return "legacy heading"
-    if LOG_HEADING.search(text) and LOG_ROW.search(text):
-        return "legacy LOG row"
-    return ""
+    source, _no_command = first_move_record(text)
+    return source
 
 
 @dataclass(frozen=True)
@@ -136,6 +293,7 @@ class LaneTrace:
     diff_hits: tuple[str, ...]
     record_hits: tuple[str, ...]
     first_move_source: str = ""
+    no_command: bool = False
 
     @property
     def evidence_present(self) -> bool:
@@ -159,6 +317,8 @@ class LaneTrace:
             return f"scored: discovered ({', '.join(self.hits)} in {where})"
         if self.first_move:
             return "scored: not discovered"
+        if self.no_command:
+            return "unscorable: no command in the record"
         if self.commits:
             return "unscorable: no first-move record (diff names no scoped tool)"
         return "unscorable: no commits and no first-move record"
@@ -173,14 +333,22 @@ def trace(lane: str, base: str) -> LaneTrace:
     if code != 0:
         return LaneTrace(lane, branch, False, 0, (), False, (), ())
 
-    # Branch-only commits against the integration base; the merge-base keeps the diff to the
-    # lane's own work even when the base has moved ahead of where the lane branched.
-    code, listed = git("log", "--oneline", f"{base}..{branch}")
-    commits = len(listed.splitlines()) if code == 0 else 0
-    code, merge_base = git("merge-base", base, branch)
+    # Branch-only commits and diff against the merge-base with the integration tip. A caller base
+    # behind the tip must not credit the lane with commits already landed; a lane sitting on the
+    # tip has an empty range here under any `--base`.
+    anchor = INTEGRATION
+    code, _ = git("rev-parse", "--verify", "--quiet", f"{INTEGRATION}^{{commit}}")
+    if code != 0:
+        anchor = base
+    code, merge_base = git("merge-base", anchor, branch)
+    commits = 0
     diff_hits: tuple[str, ...] = ()
     if code == 0 and merge_base.strip():
-        code, diff = git("diff", f"{merge_base.strip()}..{branch}")
+        tip = merge_base.strip()
+        code, counted = git("rev-list", "--count", f"{tip}..{branch}")
+        if code == 0 and counted.strip().isdigit():
+            commits = int(counted.strip())
+        code, diff = git("diff", f"{tip}..{branch}")
         if code == 0:
             diff_hits = tuple(mentions(added_lines(diff), scoped_prefixes()))
 
@@ -193,7 +361,7 @@ def trace(lane: str, base: str) -> LaneTrace:
             evidence_paths.append(path)
             texts.append(text)
     joined = "\n".join(texts)
-    source = first_move_source(joined)
+    source, no_command = first_move_record(joined)
     record_hits = tuple(mentions(joined, scoped_prefixes()))
     return LaneTrace(
         lane=lane,
@@ -205,6 +373,7 @@ def trace(lane: str, base: str) -> LaneTrace:
         diff_hits=diff_hits,
         record_hits=record_hits,
         first_move_source=source,
+        no_command=no_command,
     )
 
 
@@ -284,7 +453,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="comma-separated lane ids under lane/<id>",
     )
     parser.add_argument(
-        "--base", default="land/final5", help="integration ref the lane branches are compared to"
+        "--base",
+        default="land/final5",
+        help="fallback anchor when land/final5 is absent; commits use merge-base with land/final5",
     )
     opts = parser.parse_args(argv)
     lanes = parse_lanes(opts.lanes)
