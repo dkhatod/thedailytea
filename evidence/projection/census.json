@@ -1,0 +1,903 @@
+{
+ "rule": "non-test scripts/ or harness/ module (excluding tdt_test_visibility) defining a renderer (top-level render/render_*/page, or Page.render_md/render_html), plus the declared RULE_BLIND_SPOT modules that print through their own vocabulary; page tools declared in PAGE_TOOLS; every other page module is an orphan classified in ORPHANS",
+ "page_tools": {
+  "explain": {
+   "entry": "scripts/explain.py",
+   "owns": [
+    "scripts/explain.py",
+    "scripts/explain_brief.py"
+   ],
+   "shape": "default brief (<400 B), --map full, --from-log, --list; no --json yet"
+  },
+  "selftest": {
+   "entry": "harness/core/selftest.py",
+   "owns": [
+    "harness/core/selftest.py",
+    "harness/core/selftest_page.py"
+   ],
+   "shape": "default brief, --full old page (--only, --manifest, --allow-dirty); no --json"
+  },
+  "tip-audit": {
+   "entry": "scripts/tip_audit.py",
+   "owns": [
+    "scripts/tip_audit.py",
+    "scripts/tip_inputs.py",
+    "scripts/tip_stamps.py"
+   ],
+   "shape": "one line per wall \u00b7 --require-tip \u00b7 --record; wall page, certificates are a wall input"
+  },
+  "scorecard": {
+   "entry": "harness/scorecard/__init__.py",
+   "owns": [
+    "harness/scorecard/__init__.py",
+    "harness/scorecard/facts.py",
+    "harness/scorecard/capture.py",
+    "harness/scorecard/worktree.py"
+   ],
+   "shape": "--json, --check, --md; reuses scripts/report_facts.py Cell/Row vocabulary"
+  }
+ },
+ "tool_modules": [
+  {
+   "module": "scripts/explain.py",
+   "functions": [
+    "render_exits",
+    "render_gate",
+    "render_alias",
+    "render_non_gate",
+    "render_map",
+    "render_census",
+    "render_listing",
+    "render_unknown_id",
+    "render_from_log"
+   ],
+   "targets": [
+    "explain"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 503,
+   "tool": "explain",
+   "cls": "",
+   "why": ""
+  },
+  {
+   "module": "scripts/explain_brief.py",
+   "functions": [
+    "render",
+    "render_brief"
+   ],
+   "targets": [
+    "explain"
+   ],
+   "importers": [
+    "scripts/explain.py"
+   ],
+   "ir": [],
+   "lines": 62,
+   "tool": "explain",
+   "cls": "",
+   "why": ""
+  },
+  {
+   "module": "scripts/tip_audit.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "tip-audit",
+    "walls-refresh"
+   ],
+   "importers": [
+    "scripts/tip_stamps.py"
+   ],
+   "ir": [
+    "knob_proofs",
+    "reds",
+    "registry",
+    "tip_stamps"
+   ],
+   "lines": 588,
+   "tool": "tip-audit",
+   "cls": "",
+   "why": ""
+  },
+  {
+   "module": "harness/core/selftest_page.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "selftest"
+   ],
+   "importers": [
+    "harness/core/selftest.py"
+   ],
+   "ir": [],
+   "lines": 168,
+   "tool": "selftest",
+   "cls": "",
+   "why": ""
+  },
+  {
+   "module": "harness/scorecard/__init__.py",
+   "functions": [
+    "page",
+    "render_json"
+   ],
+   "targets": [],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 325,
+   "tool": "scorecard",
+   "cls": "",
+   "why": ""
+  }
+ ],
+ "orphans": [
+  {
+   "module": "scripts/adoption.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "adoption",
+    "lake"
+   ],
+   "importers": [
+    "scripts/knob_inputs.py"
+   ],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 588,
+   "tool": "",
+   "cls": "view",
+   "why": "receipts lake -> per-session adoption rate"
+  },
+  {
+   "module": "scripts/check_examples.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 679,
+   "tool": "",
+   "cls": "one-off",
+   "why": "gate: documented commands run once; failure rows only"
+  },
+  {
+   "module": "scripts/concepts.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "concepts",
+    "find",
+    "upkeep"
+   ],
+   "importers": [
+    "scripts/claim_kit.py",
+    "scripts/upkeep.py"
+   ],
+   "ir": [],
+   "lines": 698,
+   "tool": "",
+   "cls": "view",
+   "why": "concept ledger -> one row per concept"
+  },
+  {
+   "module": "scripts/cost.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "cost",
+    "tests"
+   ],
+   "importers": [
+    "scripts/tests_cmd.py"
+   ],
+   "ir": [],
+   "lines": 659,
+   "tool": "",
+   "cls": "one-off",
+   "why": "prices one pytest command from the lake; a query"
+  },
+  {
+   "module": "scripts/denominator.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "denominator"
+   ],
+   "importers": [],
+   "ir": [
+    "claims",
+    "receipts",
+    "reviews"
+   ],
+   "lines": 619,
+   "tool": "",
+   "cls": "view",
+   "why": "instrument registry -> rate/population census"
+  },
+  {
+   "module": "scripts/edition_reel/loop.py",
+   "functions": [
+    "render_page"
+   ],
+   "targets": [
+    "reel-loop"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 1073,
+   "tool": "",
+   "cls": "different",
+   "why": "renders the edition reel (browser pages, not a report page)"
+  },
+  {
+   "module": "scripts/engine_ab.py",
+   "functions": [
+    "render_saved"
+   ],
+   "targets": [
+    "engine-ab"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 639,
+   "tool": "",
+   "cls": "different",
+   "why": "composition A/B rig: composes and shoots two editions"
+  },
+  {
+   "module": "scripts/facts.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "fact",
+    "facts"
+   ],
+   "importers": [],
+   "ir": [
+    "facts"
+   ],
+   "lines": 366,
+   "tool": "",
+   "cls": "view",
+   "why": "evidence/facts.jsonl -> one row per fact"
+  },
+  {
+   "module": "scripts/gen_schema_doc.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "schema-doc"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 399,
+   "tool": "",
+   "cls": "different",
+   "why": "regenerates the DDL block of docs/schema.md"
+  },
+  {
+   "module": "scripts/knob_proofs.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "knob-proofs",
+    "tip-audit"
+   ],
+   "importers": [
+    "scripts/tip_audit.py"
+   ],
+   "ir": [
+    "knob_proofs",
+    "registry"
+   ],
+   "lines": 459,
+   "tool": "",
+   "cls": "view",
+   "why": "knob_proofs.toml + selftest.toml -> per-number proof"
+  },
+  {
+   "module": "scripts/life.py",
+   "functions": [
+    "page"
+   ],
+   "targets": [
+    "life"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 444,
+   "tool": "",
+   "cls": "view",
+   "why": "claims + receipts + git log -> lifecycle numbers"
+  },
+  {
+   "module": "scripts/measure.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "measure",
+    "owns"
+   ],
+   "importers": [
+    "scripts/owns.py",
+    "scripts/owns_index.py"
+   ],
+   "ir": [],
+   "lines": 653,
+   "tool": "",
+   "cls": "view",
+   "why": "measure index -> which command prints a number for a noun"
+  },
+  {
+   "module": "scripts/mem_profile.py",
+   "functions": [
+    "render_report"
+   ],
+   "targets": [
+    "cost",
+    "tests"
+   ],
+   "importers": [
+    "scripts/cost.py",
+    "scripts/peak.py",
+    "scripts/tests_cmd.py"
+   ],
+   "ir": [],
+   "lines": 455,
+   "tool": "",
+   "cls": "one-off",
+   "why": "prices one selection's memory; a query"
+  },
+  {
+   "module": "scripts/ops_page.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "ops"
+   ],
+   "importers": [
+    "scripts/ops.py"
+   ],
+   "ir": [],
+   "lines": 274,
+   "tool": "",
+   "cls": "one-off",
+   "why": "the five sections of one `make ops` run"
+  },
+  {
+   "module": "scripts/owns.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "owns"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 389,
+   "tool": "",
+   "cls": "view",
+   "why": "ownership index -> which module owns a word"
+  },
+  {
+   "module": "scripts/quarantine.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "flake-quarantine",
+    "verdict"
+   ],
+   "importers": [
+    "scripts/verdict.py"
+   ],
+   "ir": [],
+   "lines": 315,
+   "tool": "",
+   "cls": "different",
+   "why": "writes a flaky test into quarantine.toml"
+  },
+  {
+   "module": "scripts/quick_page.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "quick"
+   ],
+   "importers": [
+    "scripts/quick.py"
+   ],
+   "ir": [],
+   "lines": 85,
+   "tool": "",
+   "cls": "one-off",
+   "why": "one row per stage of one `make quick` run"
+  },
+  {
+   "module": "scripts/report.py",
+   "functions": [
+    "Page.render_md",
+    "Page.render_html"
+   ],
+   "targets": [
+    "report"
+   ],
+   "importers": [
+    "harness/scorecard/__init__.py"
+   ],
+   "ir": [],
+   "lines": 507,
+   "tool": "",
+   "cls": "view",
+   "why": "seven facts from artefacts -> the report page; page vocabulary owner"
+  },
+  {
+   "module": "scripts/static_delta_page.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "verify-static-delta"
+   ],
+   "importers": [
+    "scripts/static_delta.py"
+   ],
+   "ir": [],
+   "lines": 73,
+   "tool": "",
+   "cls": "one-off",
+   "why": "one static-delta run's per-check rows"
+  },
+  {
+   "module": "scripts/test_health.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "test-health",
+    "test-taxonomy"
+   ],
+   "importers": [
+    "scripts/test_taxonomy.py",
+    "scripts/test_taxonomy_report.py"
+   ],
+   "ir": [],
+   "lines": 342,
+   "tool": "",
+   "cls": "view",
+   "why": "taxonomy queue + goldens -> test health"
+  },
+  {
+   "module": "scripts/test_taxonomy_report.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "test-taxonomy"
+   ],
+   "importers": [
+    "scripts/test_taxonomy.py"
+   ],
+   "ir": [
+    "taxonomy"
+   ],
+   "lines": 475,
+   "tool": "",
+   "cls": "view",
+   "why": "taxonomy queue -> the deletion-queue page"
+  },
+  {
+   "module": "scripts/trial_report.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "trial-report"
+   ],
+   "importers": [
+    "scripts/knob_inputs.py"
+   ],
+   "ir": [
+    "receipts",
+    "registry"
+   ],
+   "lines": 603,
+   "tool": "",
+   "cls": "view",
+   "why": "receipts lake -> per-session trial rows"
+  },
+  {
+   "module": "scripts/upkeep.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "upkeep"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 579,
+   "tool": "",
+   "cls": "view",
+   "why": "git log + import graph + lake -> maintainability ranking"
+  },
+  {
+   "module": "scripts/value_report.py",
+   "functions": [
+    "render",
+    "render_candidates"
+   ],
+   "targets": [
+    "test-value"
+   ],
+   "importers": [
+    "scripts/test_value.py"
+   ],
+   "ir": [],
+   "lines": 147,
+   "tool": "",
+   "cls": "one-off",
+   "why": "test-value rows -> the page a reader acts on"
+  },
+  {
+   "module": "scripts/verdict_answer.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "verdict"
+   ],
+   "importers": [
+    "scripts/verdict.py",
+    "scripts/verdict_lake.py",
+    "scripts/verdict_sources.py"
+   ],
+   "ir": [],
+   "lines": 490,
+   "tool": "",
+   "cls": "view",
+   "why": "verdict rows -> the verdict page (split page module)"
+  },
+  {
+   "module": "scripts/verify_commit.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "verify-commit"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 565,
+   "tool": "",
+   "cls": "one-off",
+   "why": "one line per proof for one commit"
+  },
+  {
+   "module": "harness/core/capacity_report.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "capacity-report"
+   ],
+   "importers": [
+    "harness/core/capacity.py"
+   ],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 546,
+   "tool": "",
+   "cls": "view",
+   "why": "receipts lake -> per-command-class p50/p95"
+  },
+  {
+   "module": "harness/scenarios/run.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "scenarios"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 321,
+   "tool": "",
+   "cls": "one-off",
+   "why": "the scenarios wall's own table of case results"
+  },
+  {
+   "module": "harness/session/report.py",
+   "functions": [
+    "render"
+   ],
+   "targets": [
+    "report",
+    "session-report"
+   ],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 398,
+   "tool": "",
+   "cls": "view",
+   "why": "session lake -> aggregate"
+  },
+  {
+   "module": "harness/bin/claims.py",
+   "functions": [],
+   "targets": [
+    "claims"
+   ],
+   "importers": [],
+   "ir": [
+    "claims"
+   ],
+   "lines": 626,
+   "tool": "",
+   "cls": "view",
+   "why": "claims.jsonl -> the claims ledger page (missed by the name rule)"
+  },
+  {
+   "module": "scripts/lanes.py",
+   "functions": [],
+   "targets": [
+    "lanes"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 140,
+   "tool": "",
+   "cls": "view",
+   "why": "the shared claim ledger -> lanes page (missed by the name rule)"
+  },
+  {
+   "module": "scripts/ops.py",
+   "functions": [],
+   "targets": [
+    "ops"
+   ],
+   "importers": [],
+   "ir": [
+    "reds"
+   ],
+   "lines": 623,
+   "tool": "",
+   "cls": "one-off",
+   "why": "one unattended night run's five sections (missed by the name rule)"
+  },
+  {
+   "module": "scripts/reachable.py",
+   "functions": [],
+   "targets": [
+    "reachable",
+    "verify-static"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 329,
+   "tool": "",
+   "cls": "view",
+   "why": "module graph + pins -> reachability table (missed by the name rule)"
+  },
+  {
+   "module": "scripts/reds.py",
+   "functions": [],
+   "targets": [
+    "reds"
+   ],
+   "importers": [],
+   "ir": [
+    "reds",
+    "reviews"
+   ],
+   "lines": 692,
+   "tool": "",
+   "cls": "view",
+   "why": "evidence/reds.jsonl -> the failures page (missed by the name rule)"
+  },
+  {
+   "module": "scripts/reviews.py",
+   "functions": [],
+   "targets": [
+    "crit",
+    "reviews"
+   ],
+   "importers": [],
+   "ir": [
+    "reds",
+    "reviews"
+   ],
+   "lines": 615,
+   "tool": "",
+   "cls": "view",
+   "why": "evidence/reviews.jsonl -> the reviews page (missed by the name rule)"
+  },
+  {
+   "module": "scripts/toolbelt_card.py",
+   "functions": [],
+   "targets": [
+    "card",
+    "help"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 202,
+   "tool": "",
+   "cls": "view",
+   "why": "explain_targets.PROVENANCE -> the toolbelt card (missed by the name rule)"
+  }
+ ],
+ "consumers": {
+  "explain": {
+   "total": 74,
+   "code": 37,
+   "docs": 11,
+   "tests": 17,
+   "records": 9,
+   "code_files": [
+    "Makefile",
+    "harness/report/report.html",
+    "harness/selftest.toml",
+    "scripts/check_doc_citations.py",
+    "scripts/check_examples.py",
+    "scripts/cost.py",
+    "scripts/defect_corpus.json",
+    "scripts/explain.py",
+    "scripts/explain_brief.py",
+    "scripts/explain_gate_audit.py",
+    "scripts/explain_gate_instruments.py",
+    "scripts/explain_gate_lane.py",
+    "scripts/explain_gate_selfaudit.py",
+    "scripts/explain_gate_shape.py",
+    "scripts/explain_gates.py",
+    "scripts/explain_non_gates.py",
+    "scripts/explain_non_gates_lane.py",
+    "scripts/explain_provenance.py",
+    "scripts/explain_queue.py",
+    "scripts/explain_shapes.py",
+    "scripts/explain_targets.py",
+    "scripts/fact_seeds.py",
+    "scripts/instruments.py",
+    "scripts/knob_inputs.py",
+    "scripts/land_gate.py",
+    "scripts/makefile_census.py",
+    "scripts/quick.py",
+    "scripts/reachable_graph.py",
+    "scripts/report_facts.py",
+    "scripts/sabotage_catalogue_gates.py",
+    "scripts/size_budgets.json",
+    "scripts/tip_audit.py",
+    "scripts/tip_inputs.py",
+    "scripts/toolbelt_card.py",
+    "scripts/verdict.py",
+    "scripts/verdict_answer.py",
+    "scripts/verify_commit.py"
+   ]
+  },
+  "selftest": {
+   "total": 70,
+   "code": 26,
+   "docs": 7,
+   "tests": 15,
+   "records": 22,
+   "code_files": [
+    ".github/workflows/nightly.yml",
+    "Makefile",
+    "harness/bin/tdt_test_visibility/commands.py",
+    "harness/core/registry.py",
+    "harness/core/selftest.py",
+    "harness/knob_proofs.toml",
+    "harness/selftest.toml",
+    "pyproject.toml",
+    "scripts/adoption.py",
+    "scripts/explain_gate_instruments.py",
+    "scripts/explain_gate_selfaudit.py",
+    "scripts/explain_provenance.py",
+    "scripts/explain_queue.py",
+    "scripts/explain_shapes.py",
+    "scripts/fact_seeds.py",
+    "scripts/knob_inputs.py",
+    "scripts/knob_proofs.py",
+    "scripts/memguard.sh",
+    "scripts/ops.py",
+    "scripts/ops_types.py",
+    "scripts/quick.py",
+    "scripts/reachable_graph.py",
+    "scripts/sabotage_discovery.py",
+    "scripts/static_changed.py",
+    "scripts/toolbelt_card.py",
+    "scripts/vocab.py"
+   ]
+  },
+  "tip-audit": {
+   "total": 27,
+   "code": 19,
+   "docs": 1,
+   "tests": 5,
+   "records": 2,
+   "code_files": [
+    ".github/workflows/verify.yml",
+    "Makefile",
+    "harness/core/selftest.py",
+    "harness/selftest.toml",
+    "scripts/brief_check.py",
+    "scripts/check_doc_citations.py",
+    "scripts/explain_gate_instruments.py",
+    "scripts/explain_provenance.py",
+    "scripts/explain_shapes.py",
+    "scripts/knob_proofs.py",
+    "scripts/known_reds.py",
+    "scripts/measure.py",
+    "scripts/reader_floor.py",
+    "scripts/sabotage_catalogue_gates.py",
+    "scripts/sabotage_discovery.py",
+    "scripts/size_budgets.json",
+    "scripts/tip_audit.py",
+    "scripts/tip_inputs.py",
+    "scripts/tip_stamps.py"
+   ]
+  },
+  "scorecard": {
+   "total": 42,
+   "code": 17,
+   "docs": 11,
+   "tests": 2,
+   "records": 12,
+   "code_files": [
+    "Makefile",
+    "harness/report/report.html",
+    "harness/scorecard/__init__.py",
+    "harness/scorecard/__main__.py",
+    "harness/scorecard/capture.py",
+    "harness/scorecard/facts.py",
+    "harness/scorecard/scorecard.html",
+    "harness/scorecard/worktree.py",
+    "harness/selftest.toml",
+    "harness/session/receipts_rows.py",
+    "harness/session/utilization.py",
+    "scripts/explain_non_gates.py",
+    "scripts/explain_provenance.py",
+    "scripts/fact_seeds.py",
+    "scripts/ops.py",
+    "scripts/reachable_pins.json",
+    "scripts/report.py"
+   ]
+  }
+ },
+ "counts": {
+  "page_tools": 4,
+  "tool_modules": 5,
+  "orphans": 36,
+  "views": 22,
+  "one_off": 10,
+  "different": 4,
+  "unclassified": 0,
+  "orphan_lines": 17067,
+  "rule_found_orphans": 29,
+  "rule_blind_spot": 7
+ }
+}
