@@ -242,6 +242,10 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     # both name themselves in the manifest.
     ("trial-report", "row", "harness/selftest.toml", ""),
     ("adoption", "row", "harness/selftest.toml", ""),
+    # `make owns` was the manifest's ninth `expect = "row"` instrument with no registry row at
+    # all, so the page printed it as `no proof` by name and exited 2. Like the eight above, the
+    # manifest is the second owner that declares the number: `owns` answers with a row.
+    ("owns", "row", "harness/selftest.toml", ""),
 )
 
 

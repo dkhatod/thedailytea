@@ -59,6 +59,10 @@ FROZEN: tuple[tuple[str, str, object], ...] = (
     ),
     ("a_phantom_row_moves_the_proof_count", "_registry_counts", _registry_counts_today()),
     ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
+    # The owns proof is one of the gate proofs (`knob_inputs.PROOFS`, not `pages.PROOFS`) and its
+    # reader `_owns_census` lives in that module; the frozen answer is today's census. Any fixed
+    # answer reds the proof, so this row bites even after the tree's count moves.
+    ("an_owner_moves_the_owns_page", "_owns_census", (18, {"constant": 1})),
 )
 
 
@@ -70,8 +74,11 @@ def test_a_frozen_knob_is_red(monkeypatch, proof: str, reader: str, frozen: obje
     to one answer is the exact shape of the defect a knob proof exists to catch (a page reading a
     constant, a cache, a hand-typed number), so a proof that stayed green here proves nothing.
     """
-    function = pages.PROOFS[proof]
-    monkeypatch.setattr(pages, reader, lambda *args, **kwargs: frozen)
+    function = knob_proofs.PROOFS[proof]
+    # The reader is patched on the module that resolves it: the gate proofs look up their reader
+    # in `knob_inputs`, the page proofs in `knob_inputs_pages`.
+    owner = pages if hasattr(pages, reader) else knob_inputs
+    monkeypatch.setattr(owner, reader, lambda *args, **kwargs: frozen)
     with pytest.raises(ProofFailed) as failed:
         function()
     assert str(failed.value), "a red proof must name the number it expected"
