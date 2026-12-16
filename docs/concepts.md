@@ -1236,26 +1236,26 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 14 | 16 |
+| `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 14 | 18 |
 | `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 12 | 20 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 9 | 87 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
-| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 7 | 39 |
+| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 7 | 41 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 294 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 5 | 19 |
-| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 5 | 32 |
+| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 5 | 34 |
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `_redact_secrets` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_redact_secrets` | Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value). | 4 | 7 |
 | `_scrub_paths` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_scrub_paths` | — | 4 | 4 |
 | `compress_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::compress_lines` | Sorted line numbers -> flattened ``[start, end, ...]`` range pairs. | 4 | 16 |
-| `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Total total_ms by source file in the latest run, with share of that run's total. | 4 | 19 |
+| `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Total total_ms by source file in the latest run, with share of that run's total. | 4 | 21 |
 | `route-risk` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures. | 4 | 97 |
 | `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
 | `safe_location` | `harness/bin/tdt_test_visibility/summary.py::safe_location` | Reduce any path that may leave cwd to a bare basename. | 4 | 17 |
-| `skip-census` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs. | 4 | 30 |
+| `skip-census` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs. | 4 | 32 |
 | `write_json` | `harness/bin/tdt_test_visibility/common.py::write_json` | — | 4 | 2 |
 | `CommandShapeError` | `harness/bin/tdt_test_visibility/binding.py::CommandShapeError` | The caller's command has an ambiguous or conflicting reporter shape. | 3 | 6 |
 | `JsonCase` | `harness/bin/tdt_test_visibility/vitest.py::JsonCase` | — | 3 | 6 |
@@ -1268,7 +1268,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `lake_path_text` | `harness/bin/tdt_test_visibility/provenance.py::lake_path_text` | The lake file these commands read, resolved at call time. | 3 | 8 |
 | `line` | `harness/bin/tdt_test_visibility/killer.py::line` | One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`). | 3 | 16 |
 | `order-dependent` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates. | 3 | 37 |
-| `parameter-flips` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed). | 3 | 54 |
+| `parameter-flips` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed). | 3 | 56 |
 | `parse_list` | `harness/bin/tdt_test_visibility/vitest.py::parse_list` | — | 3 | 36 |
 | `read_json` | `harness/bin/tdt_test_visibility/common.py::read_json` | — | 3 | 2 |
 | `release-ledger` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none). | 3 | 115 |
@@ -1284,7 +1284,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
 | `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
-| `env-attributed` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift. | 2 | 38 |
+| `env-attributed` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift. | 2 | 40 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
 | `inspect_command` | `harness/bin/tdt_test_visibility/binding.py::inspect_command` | Detect a pytest token; never rewrite the caller's selection or flags. | 2 | 68 |
@@ -1292,7 +1292,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `measured_rows` | `harness/bin/tdt_test_visibility/tablemd.py::measured_rows` | Data rows a rendered page actually shows (0 = nothing matched). | 2 | 7 |
 | `mttr` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix. | 2 | 45 |
 | `n-plus-one` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row. | 2 | 40 |
-| `near-timeout` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown. | 2 | 18 |
+| `near-timeout` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown. | 2 | 20 |
 | `pairs_sql` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::pairs_sql` | The ``pairs`` CTE: one row per (file, test, start, end) line range. | 2 | 16 |
 | `parse_junit` | `harness/bin/tdt_test_visibility/native.py::parse_junit` | — | 2 | 64 |
 | `product-latency` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history. | 2 | 49 |
