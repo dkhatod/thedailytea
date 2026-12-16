@@ -6,17 +6,18 @@
       "sha": "3004377fa"
     },
     "parity": {
-      "inputs": "6671cc2a24c7f056",
-      "sha": "a5d7db4ba"
+      "inputs": "f20d9ca63f99da88",
+      "seconds": 9.4,
+      "sha": "de065a766"
     },
     "sabotage": {
       "inputs": "91994c3fa5152832",
       "sha": "59418369a"
     },
     "scenarios": {
-      "inputs": "eb97e1babca63544",
-      "seconds": 3.6,
-      "sha": "3004377fa"
+      "inputs": "9682bfa18690c40a",
+      "seconds": 3.2,
+      "sha": "de065a766"
     }
   }
 }
