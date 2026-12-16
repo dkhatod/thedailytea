@@ -19,6 +19,7 @@ comes back, or if a page that ships still cites the old path.
 
 - How do I recon before re-deriving anything? → `HOWTO-change.md`
 - Which tool answers this, and why is a tool unused? → `HOWTO-tooling.md`, `TOOLBELT.md`
+- Where does a new harness file go — layer, role, make verb or not? → `MAP.md`
 - What is the lane ritual, and what is an exemplar? → `LANE-RITUAL.md`, `EXEMPLARS.md`
 - How long does a lane take, and did a landing stay green? → `LIFECYCLE.md` (`make life`)
 - How is a brief shaped, and how is an owner answered? → `TEMPLATE.md`, `ANSWERING.md`

@@ -1,0 +1,62 @@
+# org-map — work log
+
+**Wall clock:** 2026-12-16T10:13:21-0500 → (open)   **Tip at start:** 4faad4ca5   **Files touched:** docs/harness/MAP.md, docs/harness/README.md, STATE.md, this log
+
+## LOG
+
+```jsonl
+{"t": "2026-12-16T10:13:21-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-16T10:20:00-05:00", "stamp": "derived", "cmd": "uv run python scripts/vocab.py", "exit": 0, "why": "five doc checks on the draft MAP.md"}
+{"t": "2026-12-16T10:24:00-05:00", "stamp": "derived", "cmd": "uv run python scripts/check_doc_citations.py", "exit": 0, "why": "every path in MAP.md verified with git cat-file -e"}
+{"t": "2026-12-16T10:26:00-05:00", "stamp": "derived", "cmd": "git ls-files scripts | grep -E '^scripts/[^/]+\\.py$' | wc -l", "exit": 0, "why": "168 non-__init__ top-level scripts, 92 unnamed in Makefile"}
+```
+
+## 1. Where I started, and why there
+
+The brief asks for one page, no files moved: `docs/harness/MAP.md`, the organization constitution
+(layers, roles, decision rule, four agent verbs, naming, one worked example).
+
+## 2. The recon that paid, and the recon that did not
+
+Paid: counting the tree before writing — `git ls-files scripts | grep -E '^scripts/[^/]+\.py$' | wc -l`
+= 169 (168 excluding `__init__.py`, the pin's EXPECTED), 92 of them named nowhere in `Makefile`;
+108 Makefile targets in 187 target-and-`.PHONY` lines; 10 recipes carry `$(KIT_GUARD)`
+(`verify-fast`, `search-selftest`, `law-check`, `quick`, `selftest`, `knob-proofs`, `lanes`,
+`lane-start`, `log-lint`, `harness-docs`). Also: `scripts/explain_targets.py::NON_GATES` and
+`scripts/explain_non_gates.py` already classify `engine-ab`; `scripts/view.py::VIEWS` holds the
+named views; `scripts/law_check.py` is in `harness/selftest.toml` (`[[registered]]`) with
+`scripts/tests/test_law_check.py`, so it is the gate example that meets every clause.
+
+Did not pay: `git log --all -S 'FULL=1'` (none) and `-S 'check BASE='` (only `lane/landing-floor`)
+to chase the brief's `check BASE=` / `land-check BASE= [FULL=1]` — the verbs are planned, not on
+`origin/land/final5`.
+
+## 3. Decisions, and what decided them
+
+- The four agent verbs table names **today's** spelling (`make verify-changed BASE=`, `make quick
+  BASE=`, `make land-gate`) and the owner's names (`make check`, `make land-check`) only in a
+  sentence that admits they are planned and not built — so `scripts/vocab.py` counts them as
+  planned (22 → 24) instead of red.
+- Role examples are real tracked files verified with `git cat-file -e HEAD:<path>`; the gate
+  example is `scripts/law_check.py` (`scripts/check_doc_headings.py` is in an `[[excluded]]` glob
+  in `selftest.toml`, so it fails the brief's "a `selftest.toml` row" clause).
+- `evidence/` "never a script" is stated with its measured exceptions (`evidence/tier/counts.py`,
+  `evidence/projection/census.py`, `evidence/bombadil/seeded-defect.sh`).
+- Linked from `docs/harness/README.md` only; `HEAD.md`'s toolbelt text is the generated card
+  between `TOOLBELT-CARD` markers, and adding a sixth line to "the five commands" would break
+  `scripts/tests/test_tool_inventory.py`.
+
+## 4. Dead ends, with their price
+
+Searching docs for a second home of the layer/role taxonomy: none (`MAP.md` was the only match).
+
+## 5. What I could not find
+
+A `selftest.toml` row for `scripts/check_doc_headings.py` (it is `[[excluded]]`), and any track of
+`make check` / `make land-check` / `FULL=1` on `origin/land/final5`.
+
+## Three lines for the next lane
+
+- `docs/harness/MAP.md` is the vocabulary; moves of `scripts/` into `gates/views/probes` answer to it.
+- When `lane/landing-floor` lands, repoint the four-verbs paragraph: drop "planned and not built".
+- Role examples were chosen against the tree at `4faad4ca5`; re-verify paths if one moves.
