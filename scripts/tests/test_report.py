@@ -282,10 +282,6 @@ def test_two_renders_are_identical(tmp_path: Path) -> None:
 def test_exit_is_zero_only_when_every_fact_is_measured(tmp_path: Path) -> None:
     """Green requires something measured and passed: the fixture that measures all exits 0."""
     answer = report.build(full_tree(tmp_path).root, run=fake_run(every_fact()))
-    assert (
-        answer.render_md()
-        == report.build(full_tree(tmp_path).root, run=fake_run(every_fact())).render_md()
-    )
     assert not answer.missing, [c.why for c in answer.missing]
 
 
@@ -465,13 +461,17 @@ def test_the_audit_is_compared_and_the_target_count_is_not(tmp_path: Path) -> No
     """A landing that adds a make target moves the count, not the audit: only the audit bites."""
     root = full_tree(tmp_path).root
     report.write(report.build(root, run=fake_run(every_fact())), root)
-    census = "# 9 gates catalogued; 13 make targets · 8 with an entry · 1 alias · 3 non-gate"
 
-    for unclassified, audit, want in ((1, "8 of 9", 0), (0, "7 of 9", 1)):
+    for targets, unclassified, audit, want in ((13, 1, "8 of 9", 0), (14, 0, "7 of 9", 1)):
+        census = f"# 9 gates catalogued; {targets} make targets · 8 with an entry · 1 alias"
         answers = every_fact()
         answers["explain.py"] = _ran(
             0, f"{census} · {unclassified} unclassified\n# {audit} name the decision they change\n"
         )
+        audit_cell, targets_cell = report.report_facts.gates_with_a_decision(fake_run(answers))
+        assert audit_cell.text == f"{audit} gates name the decision they change"
+        assert targets_cell.text == f"{targets} make targets, {unclassified} unclassified"
+        assert (audit_cell.unpinned, targets_cell.unpinned) == (False, True)
         code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: False)
         assert code == want, said
         assert not want or ("gates with a decision" in said and "7 of 9" in said), said
