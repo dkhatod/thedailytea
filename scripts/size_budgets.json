@@ -1594,7 +1594,7 @@
   "scripts/page_png.py": 435,
   "scripts/plan_reader.py": 405,
   "scripts/pytest_counts.py": 98,
-  "scripts/rederive.py": 221,
+  "scripts/rederive.py": 214,
   "scripts/refetch_predating.py": 254,
   "scripts/report.py": 507,
   "scripts/report_facts.py": 590,
