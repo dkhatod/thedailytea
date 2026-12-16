@@ -86,7 +86,14 @@ nothing was verifiable (no table, or a table of prose: a green over an empty set
 the pass). A row is verifiable when its command cell is one backticked span that is `make <target>`,
 a `path`, a `path::symbol`, or a command whose output must print a backticked number from the
 premise. The mark is the backtick pair plus the number; the owner of the detail and of its limits
-(what it cannot express) is `scripts/brief_check.py`. Measured at `870136f90`: 3 of 185 briefs green.
+(what it cannot express) is `scripts/brief_check.py`.
+
+**Read the tool's last line, never `make`'s `$?`**: `make` reports 2 for any failed recipe, so
+"refused" (1) and "nothing was verifiable" (2) are the same number at this surface, and the tool
+prints `brief-check: exit <code> — <greens on a name resolving>, <greens on a printed number> ·
+<refused>, <prose>` as its last line for exactly that reason. A `target` or `path` green means the
+name resolves; only a `count` green means the command prints what the premise claims. Measured at
+`870136f90`: 3 of 185 briefs green — 3 on a name resolving, 0 on a printed number.
 
 ## `make scenarios` - is the instrument right, not only able to refuse
 

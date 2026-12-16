@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import re
 
 import pytest
 
@@ -47,7 +48,7 @@ def _brief(tmp_path: pathlib.Path, *rows: str) -> pathlib.Path:
 
 
 def _run(tmp_path: pathlib.Path, capsys, *rows: str) -> tuple[int, list[str]]:
-    code, _ = brief_check.report(_brief(tmp_path, *rows), ROOT)
+    code = brief_check.report(_brief(tmp_path, *rows), ROOT).code
     lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
     return code, lines
 
@@ -125,7 +126,7 @@ def test_a_failing_command_is_not_a_drift_but_a_refusal(tmp_path, capsys):
 def test_no_table_and_a_table_of_prose_are_both_exit_2(tmp_path, capsys):
     plain = tmp_path / "plain.md"
     plain.write_text("# nothing to check here\n")
-    code, _ = brief_check.report(plain, ROOT)
+    code = brief_check.report(plain, ROOT).code
     assert code == 2, "a brief with no premises is the defect the tool exists for"
 
     code, lines = _run(
@@ -136,10 +137,11 @@ def test_no_table_and_a_table_of_prose_are_both_exit_2(tmp_path, capsys):
 
 
 def test_the_output_is_one_line_per_row_for_a_ten_row_table(tmp_path, capsys):
-    rows = [f"row {n} | `make verify-changed` |" for n in range(10)]
-    code, lines = _run(tmp_path, capsys, *rows)
-    assert code == 0
-    assert len(lines) <= 20 and len(lines) == 11, f"{len(lines)} lines for 10 rows"
+    table = [f"row {n} | `make verify-changed` |" for n in range(10)]
+    outcome = brief_check.report(_brief(tmp_path, *table), ROOT, banner=True)
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert outcome.code == 0
+    assert len(lines) == 11 and len(lines) <= 20, f"{len(lines)} lines for 10 rows: {lines}"
 
 
 def test_a_real_brief_checks_green():
@@ -156,11 +158,55 @@ def test_a_broken_copy_of_a_real_brief_reds_and_names_the_row(tmp_path, capsys):
     broken = tmp_path / "errors-view.md"
     broken.write_text(real.read_text().replace("`make tip-audit`", "`make tip-audit-gone`"))
     assert broken.read_text() != real.read_text(), "the copy did not break: the row moved"
-    code, _ = brief_check.report(broken, ROOT)
+    # The row number is derived from the copy, not hardcoded: the manager edits this brief, and a
+    # fixture that pins `row 13` would one day refuse for the wrong reason.
+    where = [
+        number
+        for number, line in enumerate(broken.read_text().splitlines(), start=1)
+        if "tip-audit-gone" in line
+    ]
+    code = brief_check.report(broken, ROOT).code
     out = capsys.readouterr().out
     assert code == 1, out
     row = [line for line in out.splitlines() if "tip-audit-gone" in line]
-    assert len(row) == 1 and row[0].startswith("ABSENT") and "row 13" in row[0], out
+    assert len(row) == 1 and row[0].startswith("ABSENT"), out
+    assert f"row {where[0]} " in row[0], f"the line must name line {where[0]}: {row[0]}"
+
+
+def test_a_target_green_says_it_proved_a_name_and_never_a_printed_number():
+    """The 2026-12-15 dangerous green: `errors-view.md` row 13 read OK over a drifted premise."""
+    brief = ROOT / "harness-local/agent-workflow/briefs/errors-view.md"
+    if not brief.exists():
+        pytest.skip("harness-local/ is not versioned: no real brief to check")
+    outcome = brief_check.report(brief, ROOT)
+    assert outcome.code == 0, outcome
+    assert (outcome.named, outcome.printed) == (1, 0), outcome.summary
+    assert "1 green on a name resolving, 0 on a printed number" in outcome.summary, outcome.summary
+
+
+def test_the_exit_line_carries_the_code_make_would_swallow(tmp_path, capsys):
+    """`make` reports 2 for any failed recipe, so 1 and 2 are one number at that surface."""
+    brief = _brief(
+        tmp_path,
+        "the resolver lives there | `backend/app/core/sources/names.py` |",
+        "the gate exists | `make verify-changed` |",
+        '`sabotage` reports `25/26` guards bit | `sh -c "echo 24/26 of 26"` |',
+    )
+    outcome = brief_check.report(brief, ROOT, banner=True)
+    assert outcome.code == 1, outcome
+    printed = capsys.readouterr().out.splitlines()[-1]
+    assert printed.startswith("brief-check: exit 1 — "), printed
+    assert "1 green on a name resolving, 0 on a printed number" in printed, printed
+    assert "2 refused, 0 prose" in printed, printed
+
+
+def test_the_exit_line_for_a_prose_table_says_nothing_was_measured(tmp_path, capsys):
+    brief = _brief(tmp_path, "`same command` | same command |", "the read | `wc -c` |")
+    outcome = brief_check.report(brief, ROOT, banner=True)
+    assert outcome.code == 2, outcome
+    printed = capsys.readouterr().out.splitlines()[-1]
+    assert printed.startswith("brief-check: exit 2 — "), printed
+    assert "nothing was measured" in printed, printed
 
 
 def test_an_escaped_pipe_in_a_command_cell_is_a_command_not_a_cell_break(tmp_path, capsys):
@@ -169,11 +215,20 @@ def test_an_escaped_pipe_in_a_command_cell_is_a_command_not_a_cell_break(tmp_pat
 
 
 def test_the_sweep_is_bounded_and_says_how_many_were_green(capsys):
+    """Relative to the corpus this checkout carries: 185 here, 126 from main checkout, 0 elsewhere.
+
+    A hardcoded total is the private-corpus assumption that made this test fail in a worktree made
+    from the main checkout -- the same class as a stale count in a brief, from the other direction.
+    """
     code = brief_check.main(["brief_check.py"])
     out = capsys.readouterr().out.splitlines()
-    assert code == 1, (
-        "some real brief is not green: a sweep that exits 0 over 185 is measuring nothing"
-    )
-    count = [line for line in out if "green" in line]
-    assert len(count) == 1 and " of 185 " in count[0], count
+    total = len(brief_check._briefs(ROOT))
+    if not total:
+        assert code == 2, "a checkout with no briefs must refuse, not pass"
+        assert "measured nothing" in out[-1], out
+        return
+    count = [line for line in out if re.search(r"\d+ of \d+ green", line)]
+    assert len(count) == 1, count
+    assert f" of {total} " in count[0], f"the sweep must count the files it read: {count[0]}"
+    assert code == (0 if count[0].startswith(f"{total} of {total} ") else 1)
     assert len(out) <= 30, f"{len(out)} lines: the sweep must stay a table, not a transcript"

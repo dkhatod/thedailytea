@@ -36,10 +36,13 @@ checked and is counted once in the summary. The mark is therefore the backtick p
 number: nothing new to learn, and a manager who writes `None` instead of a command says so by
 accident rather than by rule.
 
-A green names the *shape* it proved, because the shapes are not equally strong: `target` and
-`path` say the name resolves, not that the tool prints what the premise claims beside it. The
-failed premise of 2026-12-14 ("the wall page prints the red honestly: `(ok, red read)`") is a
-`count` row or a test, never a `target` row.
+A green names the *shape* it proved **and the summary counts the two strengths separately** --
+`1 green on a name resolving, 0 on a printed number` -- because they are not the same claim: a
+`target` row proves a name resolves; it never proves what the command prints. The premise of
+2026-12-14, "the wall page prints the red honestly, `(ok, red read)`", is a `count` row or a test
+and **never a `target` row**: `make tip-audit` existed and printed `45/45 · 0 red` while the page
+carried four `(STALE,` lines, so a `target` row read `OK` over a premise that had drifted. A
+behavioural premise has no cheap row; write the count you mean or accept a red from a test.
 
 **Exit:** 0 every verifiable row is `OK`; 1 any row is `ABSENT` or `DRIFTED`, named with its
 command and exit code; 2 nothing was verifiable -- no `| premise | command |` table at all, or a
@@ -68,8 +71,15 @@ from seeds over the whole tree, and `briefs/lint.py` calls its `--lint` to warn 
 quotes a path a fact owns. This file checks **one brief's own rows**, and it runs the row's own
 command. Same word (premise), one home each.
 
-Not `make briefs`: that is the linter over every brief's markers and claims. This is one brief's
-premises, as the lane's second command.
+**Read the tool's own line, not `make`'s `$?`.** `make` reports 2 for *any* failed recipe, so 1
+(refused) and 2 (nothing verifiable) are the same number at the `make` surface -- a caller scripted
+`[ $rc -eq 1 ]` would read a prose table as *not refused*. So the last line the tool prints is
+`brief-check: exit <code> -- <the two strengths> -- <refused>, <prose>`, and that is where the code
+is read, the same idiom `make denominator` uses.
+
+Not `make briefs-lint`: that is the linter over every brief's markers and claims (and its own skip
+list reds at `870136f90`: it still names `HEAD.md` and six other files that moved to
+`docs/harness/`). This is one brief's premises, as the lane's second command.
 """
 
 from __future__ import annotations
@@ -80,11 +90,25 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 #: Two columns, the header the manager writes. A table with another header is not a premise table.
 HEADER = ("premise", "command")
 #: The statuses. Three, because a fourth (`SKIPPED`) would let an unmeasured row read as fine.
 OK, ABSENT, DRIFTED = "OK", "ABSENT", "DRIFTED"
+
+
+class Outcome(NamedTuple):
+    """What one brief measured: the exit code, the line for the colophon, and the two strengths."""
+
+    code: int
+    summary: str
+    named: int = 0
+    printed: int = 0
+    refused: int = 0
+    prose: int = 0
+
+
 #: A row whose command cannot finish in this long is refused, not passed. Override per run.
 TIMEOUT = float(os.environ.get("BRIEF_CHECK_TIMEOUT", "30"))
 #: Source suffixes that make a single bare token a path rather than a word.
@@ -249,31 +273,59 @@ def _root(start: Path) -> Path:
     return Path.cwd()
 
 
-def report(brief: Path, root: Path) -> tuple[int, str]:
-    """Print one bounded line per verifiable row; return `(exit code, one-line summary)`."""
+def report(brief: Path, root: Path, banner: bool = False) -> Outcome:
+    """Print one bounded line per verifiable row; return `(exit code, one-line summary)`.
+
+    The summary splits the greens by **strength**, because they are not the same claim: a `target`,
+    `path` or `symbol` row proves a name resolves, and a `count` row proves the command prints the
+    number the premise asserts. `errors-view.md` row 13 is the case that made the split necessary --
+    "the wall page prints the red honestly: `(ok, red read)`" read `OK` on 2026-12-15 while
+    `make tip-audit` printed `45/45 · 0 red` and the page carried four `(STALE,` lines. The premise
+    had drifted and the row could not see it, because a name resolving is all it ever asserted.
+
+    `banner` prints the exit line the caller must read instead of `make`'s `$?`: `make` reports 2
+    for any failed recipe, so 1 and 2 are one number at that surface.
+    """
     table = rows(brief.read_text())
     if table is None:
-        return 2, f"{brief.name}: no `| premise | command |` table — a brief with no premises"
-    bad, lines, skipped = 0, [], 0
+        summary = "no `| premise | command |` table — a brief with no premises"
+        if banner:
+            print(f"brief-check: exit 2 — {summary}")
+        return Outcome(2, f"{brief.name}: {summary}")
+    named = printed = bad = skipped = 0
+    lines: list[str] = []
     for number, premise, command in table:
         status, shape, detail, code = check(root, premise, command)
         if not status:
             skipped += 1
             continue
         bad += status != OK
+        ok = status == OK
+        named += ok and shape != "count"
+        printed += ok and shape == "count"
         exit_code = "-" if code is None else str(code)
         lines.append(f"{status:<8} row {number:<3} {shape:<6} exit {exit_code:<3} {detail}"[:160])
     for line in lines:
         print(line)
     measured = len(lines)
-    verb = "row" if measured == 1 else "rows"
-    summary = f"{brief.name}: {measured} verifiable {verb}, {skipped} prose, {bad} refused"
+    counts = (
+        f"{named} green on a name resolving, {printed} on a printed number"
+        f" · {bad} refused, {skipped} prose"
+    )
     if not measured:
-        summary += " — nothing was measured, so this is not a pass"
-        print(summary)
-        return 2, summary
-    print(summary)
-    return (1 if bad else 0), summary
+        summary = f"{brief.name}: {counts} — nothing was measured, so this is not a pass"
+        print(f"brief-check: exit 2 — {counts} · nothing was measured, so this is not a pass")
+        return Outcome(2, summary, refused=bad, prose=skipped)
+    code_wanted = 1 if bad else 0
+    if banner:
+        print(f"brief-check: exit {code_wanted} — {counts}")
+    return Outcome(code_wanted, f"{brief.name}: {counts}", named, printed, bad, skipped)
+
+
+def _briefs(root: Path) -> list[Path]:
+    """The active set this checkout carries, however many that is (0 in a foreign worktree)."""
+    directory = root / "harness-local/agent-workflow/briefs"
+    return sorted(directory.glob("*.md")) if directory.is_dir() else []
 
 
 def main(argv: list[str]) -> int:
@@ -284,27 +336,37 @@ def main(argv: list[str]) -> int:
         if not brief.is_absolute():
             brief = (Path.cwd() / brief).resolve()
         if not brief.exists():
-            print(f"{target}: no such brief — a path that is not there is the first refusal")
+            print(
+                f"brief-check: exit 2 — {target} is not there; a missing path is the first refusal"
+            )
             return 2
-        return report(brief, root)[0]
-    briefs = sorted(p for p in (root / "harness-local/agent-workflow/briefs").glob("*.md"))
+        return report(brief, root, banner=True)[0]
+    briefs = _briefs(root)
     if not briefs:
-        print("measured nothing: no briefs to check")
+        print("brief-check: exit 2 — measured nothing: this checkout carries no briefs to check")
         return 2
-    greens, prose, silent = 0, 0, 0
+    greens = refused = prose = silent = named = printed = 0
     for brief in briefs:
         if rows(brief.read_text()) is None:
-            silent += 1  # said in the count below, not once per file: 174 identical lines is noise
+            silent += 1  # in the count below, not once per file: 174 identical lines is noise
             continue
-        code, _ = report(brief, root)
-        greens += code == 0
-        prose += code == 2
+        outcome = report(brief, root)
+        print(outcome.summary)
+        greens += outcome.code == 0
+        prose += outcome.code == 2
+        refused += outcome.code == 1
+        named += outcome.named
+        printed += outcome.printed
     measured = len(briefs) - silent
     print(
         f"\n{greens} of {len(briefs)} green · {prose} table(s) of prose (exit 2) · "
         f"{silent} with no `| premise | command |` table (exit 2 by rule)"
     )
     print(f"{measured} brief(s) carried a premise table at all; {len(briefs) - measured} did not")
+    print(
+        f"brief-check: exit {0 if greens == len(briefs) else 1} — {named} green on a name "
+        f"resolving, {printed} on a printed number · {refused} brief(s) refused, {prose} prose"
+    )
     return 0 if greens == len(briefs) else 1
 
 
