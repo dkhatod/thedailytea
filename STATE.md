@@ -1,52 +1,37 @@
-# STATE — lane/lane-id
+# STATE — lane/pin-collapse (continuation)
 
-**Base:** `14b391fd3` (`land/final5` when the worktree was cut). **HEAD:** see `git log -1`.
-**Unpushed.**
+**Base:** `land/final5` = `bca8fb2f4` (rebased from `b248a46ac`). **HEAD:** see `git log -1`. **Unpushed.**
+**Tip at handoff:** `7de5457fd` + this STATE commit.
 
-**Next command:** the chain is proved; nothing is owed on the code.
+**Next command:** nothing owed on the code; one command if the tree moves again:
 
-    make trial-report LANES=lane-id          # 1 session, 17 rows, B6 = 2.5 s (12 of 17 rows carry wait_s)
+    uv run python scripts/rederive.py   # then commit + run again on the clean tree
 
-**What changed.** A receipt row now names its lane without the lane doing anything, says which
-source named it, and carries the seconds the capacity queue held the run:
-
-- `lane` ← `MEMGUARD_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
-  branch → its own name, `lane_source: branch`), else `detached:<short-sha>` (`lane_source:
-  detached`), because `HEAD` is not a lane.
-- `wait_s` ← timed by `scripts/memguard.sh` between the helper's `capacity=pending` plan and the
-  plan that answers admission (whole seconds; `0` when the run never queued, absent when no helper
-  ran). `harness/core/*` is out of this lane's scope, so the clock is the shell's, not the queue's.
-- `scripts/trial_report.py` joins sessions and `--lanes` on the row's `lane`, accepts
-  `detached:<prefix>`, and `C3` prints B1 against the measured B6 with the count of rows that
-  predate the field (so B6 is a floor, never a silent zero). `queue_s` joins the JSON totals.
-
-**Measured.** 103 scoped tests pass (receipt lane, memguard, trial report, kit receipts, queue
-seconds, capacity, session report, visibility receipts). `check_sizes --changed --base 14b391fd3`
-→ 0 over budget, 0 over ceiling. `ruff check .` and `ruff format --check .` clean. `sh -n
-scripts/memguard.sh` clean.
+**What changed.**
+- `scripts/check_sizes_base.py` (new, `lines_at_ref` split out of `scripts/check_sizes.py`): uses
+  `harness.core.proc.run`, no raw `subprocess`. `scripts/check_sizes.py` budget lowered 476 -> 446.
+- New `("evidence", ".py", 700)` scope in `scripts/check_sizes.py`: `evidence/projection/census.py`
+  and `evidence/tier/counts.py` are now measured instead of refused. `census.py` has a NEW budget row
+  `929` at its current 929 lines (over the 700 ceiling = named debt, not growth; no ceiling was raised).
+  `scripts/size_budgets.json` dropped the stale `<50`-line row for `check_sizes_base.py` and holds
+  `rederive.py`: 214, `test_rederive.py`: 121.
+- `scripts/rederive.py` (new): census, `EXPECTED`, reachable counts, report page, stamps in order;
+  refuses rather than invents; the clean read happens before each commit-pinned step so a pin this
+  run wrote skips the page/stamps honestly (commit, then run again).
+- Pins after the rebase: `EXPECTED = 166`, reachable `live 287`, `census.py` 929 lines, doc table
+  38 consumers / 235 mentions, report page re-rendered clean, wall stamps refreshed at `dc620cffc`.
+- Base reds fixed here (both reproduced at `bca8fb2f4`): raw `subprocess` in
+  `scripts/tests/suppression_ratchet.py`; two `# type: ignore` in `scripts/tests/test_view.py`
+  (replaced by a `cast`); `PINNED_WRITTEN_50` in `test_check_sizes_write.py` follows the merged tree.
 
 **Open questions for the owner.**
-1. `harness/core/capacity.py` is at **700/700** lines (unchanged here; nothing left in it): the
-   next edit there reddens the size gate. The split it wants is the flock pool (`_pool`, `_take`,
-   `_meta_of`, `_marker`, `_position`) into `harness/core/capacity_pool.py`.
-2. `wait_s` is whole seconds, so a sub-second queue and "never queued" both read 0; `capacity`
-   tells them apart, and the pair is what C3 sums. A millisecond clock would cost a second
-   interpreter start on every guarded run, or a field in `harness/core` (out of scope).
-3. Nothing in the lake names the *class* of the time a session spends outside a guarded command
-   (B2/B3/B4/B5/B7), so C3's "largest class" is still only half checkable; the queue half is now
-   closed.
-4. `MEMGUARD_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
-   silently means "wait". Named, not changed (the brief calls it invalid to `Settings`).
+1. `evidence/projection/census.py` is at 929/929 budget: the next line there reddens `check_sizes`;
+   it wants a split, named here not done (scope).
+2. `evidence/tier/counts.py` (85 lines) is in the new `evidence` scope but has no budget row — under
+   its 700 ceiling, so fine until it grows past 700.
+3. The brief named `make rederive`; no such target exists. The script is the entry point
+   (`docs/harness/HOWTO-tooling.md`); adding a make target would move the target census, report and
+   reachable pins, so it was not added.
 
-## lane/empty-owner — the three measures of "empty"
-Next command: `PYTHONPATH=backend uv run python /tmp/eo-recon/r3.py` to print a4 margins and the sheet-share/slack pair.
-Open question: whether the orphan's finding is wired into compose (not in this pass: sanctioned files carry classification).
-Last thing that worked: `page_holes` refuses p29 (12-01, 0.660 air, slack 637) because `page.desk == ''` — the page is nobody's (cross-desk rundown), so the ladder has no entitled material to offer. The brief's "no body words" gate is not the one that fires.
-
-## lane/empty-owner — landed
-Commit `af675924f` moved the law into `app/curated/flow/page_air.py` (row `page.slack_max_share`)
-and `8?` added `page_end_hole.unserved` + `tests/test_curated_page_air_owner.py`.
-Next command: none pending. Open question for the manager: the plan record itself still says
-`air: false, reasons: [], finding: null` for p29 — wiring a `Page.finding` into compose changes
-every composed plan and is not in this pass.
-Evidence: `harness-local/agent-workflow/evidence/empty-owner/RECON.md` (the who-names-which table).
+**Last thing that worked:** `uv run python scripts/rederive.py` twice on the clean tip — rc 0 both
+times, 0 bytes changed, `walls-refresh: 0 of 4 wall(s) to re-read`; the audit verb 60/60 at the tip.
