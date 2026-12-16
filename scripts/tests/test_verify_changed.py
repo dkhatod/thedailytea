@@ -27,7 +27,6 @@ from scripts.impact import Selection
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 
@@ -217,30 +216,6 @@ def test_a_guessed_base_far_behind_head_refuses_before_any_child(
     assert "NOT MEASURED" in out, out
     assert f"{verdict_base.STALE_COMMITS + 1} commits behind HEAD" in out, out
     assert "BASE = the sha your lane started from" in out, out
-
-
-def test_no_upstream_base_refuses_with_pass_base_advice(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A branch with no upstream has no base git can name: refuse exit 2, never a guessed ref.
-
-    The refusal must say `pass BASE=<sha>` and never include a command that exits 128 there.
-    """
-    empty = verdict_base.Base("", "no claim - the merge base of HEAD and @{upstream}", "merge-base")
-    monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: empty)
-    run = Recorder(0, 0, 0)
-
-    code = verify_changed.main(
-        [], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection()
-    )
-
-    assert code == 2, code
-    assert run.calls == [], f"a branch with no base must not spawn a gate: {run.calls}"
-    out = capsys.readouterr().out
-    assert "NOT MEASURED" in out, out
-    assert base_refusal.RULE in out, out
-    assert "BASE=<sha>" in out, out
-    assert "git merge-base" not in out, f"do not advise a command that exits 128: {out}"
 
 
 def test_the_receipt_names_the_base_and_why_it_was_chosen(

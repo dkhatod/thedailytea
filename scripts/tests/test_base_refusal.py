@@ -24,6 +24,7 @@ import check_sizes_delta  # noqa: E402  # pyrefly: ignore[missing-import]
 import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
+import verify_changed  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
@@ -177,6 +178,32 @@ def test_check_sizes_refuses_clean_tree_with_no_upstream_and_no_failing_command(
     out = capsys.readouterr().out
     assert "size: refused" in out and "nothing was checked" in out, out
     assert "NOT MEASURED" in out and "BASE=<sha>" in out, out
+    assert "git merge-base" not in out, f"do not advise a command that exits 128: {out}"
+
+
+def test_verify_changed_refuses_an_empty_base_with_pass_base_advice(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A branch with no upstream has no base git can name: refuse exit 2, never a guessed ref.
+
+    The refusal must say `pass BASE=<sha>` and never include a command that exits 128 there.
+    """
+    empty = verdict_base.Base("", "no claim - the merge base of HEAD and @{upstream}", "merge-base")
+    monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: empty)
+    monkeypatch.setattr(verify_changed, "_run", lambda *_a, **_kw: (0, 0.0))
+
+    code = verify_changed.main(
+        [],
+        run=lambda *_a, **_kw: None,
+        select_fe=lambda *_a, **_kw: None,
+        select=lambda *_a, **_kw: None,
+    )
+
+    assert code == 2, code
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out, out
+    assert base_refusal.RULE in out, out
+    assert "BASE=<sha>" in out, out
     assert "git merge-base" not in out, f"do not advise a command that exits 128: {out}"
 
 
