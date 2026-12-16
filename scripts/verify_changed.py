@@ -102,7 +102,7 @@ def unattributed(found: Selection) -> str:
     """
     if found.fallback:
         return found.fallback
-    if not found.changed and not found.removed:
+    if not found.changed and not found.removed and not found.data:
         return "no python changed against the base — the static stage is the whole answer"
     return "empty selection: no test reaches these files through an import"
 
@@ -134,7 +134,7 @@ def route(found: Selection) -> str:
     here as `fallback` *plus* a test file, and `--plan` printed it as the plan. That is the lie
     this lane exists to refuse, one branch over from where it was refused.
     """
-    if not found.fallback and not found.changed and not found.removed:
+    if not found.fallback and not found.changed and not found.removed and not found.data:
         return DOC_ONLY
     if found.fallback or not found.tests:
         return WHOLE_SUITE
@@ -166,7 +166,7 @@ def plan_lines(found: Selection) -> list[str]:
         target = _tests_target(found)
         lines = [f"plan: {scope}, each with the one command that runs it"]
         lines += [f"  {test} — make {target} FILES={test}" for test in found.tests]
-    areas = sorted({path.split("/", 1)[0] for path in found.changed or found.removed})
+    areas = sorted({path.split("/", 1)[0] for path in found.changed or found.removed or found.data})
     if len(areas) > 1:
         # A change spread over areas has no single subject, and the import graph is the wrong index
         # for "what is this about": the domain-noun map is the right one, named so it can be used.
@@ -309,7 +309,9 @@ def main(
     active = [(found, kind) for found, kind in stages if kind != DOC_ONLY]
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
     # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
-    # printed a green -- the one shape of this gate that reports a pass it did not earn.
+    # printed a green -- the one shape of this gate that reports a pass it did not earn. `data`
+    # joins it for the same reason: a branch that only re-derived a declared data file arrives
+    # with `changed == ()` too, and its declared test is the selection, not a silent green.
     if not active:
         # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
         # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target

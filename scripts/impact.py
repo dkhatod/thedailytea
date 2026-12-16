@@ -25,18 +25,19 @@ empty selection -- a change the graph reaches with no test -- and that is never 
 pass: ``report_base`` prints "an empty selection is not a pass" and
 ``verify_changed.py`` reads the same emptiness as a fallback and runs the suite.
 
-The **file** shape prints a sentence instead of that one in four cases, and each
-names why the import graph cannot answer alone: a ``conftest.py`` (pytest loads
-it for every test under it, and no import statement does), a module a test loads
-from its own directory (``sys.path.insert(0, str(HERE)); from helper import x``:
-python puts a script's directory first on ``sys.path``, so the sibling **is** the
-module the import names), a file whose only importers are ``if TYPE_CHECKING:``
-imports (a real edge at import time, no runtime consumer), and a file a declared
-load site opens by path (``selector_closure.LOAD_SITES`` -- the plugin host
-executes a package no import statement names). The last one is **declared, not
-inferred**: the graph answers static imports only, so an import-shaped edge would
-be a guess, while a row naming the loader file, the glob it opens and the line
-that does it can be checked in one look.
+The **file** shape prints a sentence instead of that one when the import graph
+cannot answer alone: a ``conftest.py`` (pytest loads it for every test under it,
+and no import statement does), a module a test loads from its own directory
+(``sys.path.insert(0, str(HERE)); from helper import x``: python puts a script's
+directory first on ``sys.path``, so the sibling **is** the module the import
+names), a file whose only importers are ``if TYPE_CHECKING:`` imports (a real
+edge at import time, no runtime consumer), a file a declared load site opens by
+path (``selector_closure.LOAD_SITES`` -- the plugin host executes a package no
+import statement names), and a file a declared data edge names
+(``[[visibility.data_edges]]`` -- a test opens a data file or launches a python
+writer by path). The last two are **declared, not inferred**: the graph answers
+static imports only, so an import-shaped edge would be a guess, while a row
+naming the loader/glob/tests can be checked in one look.
 
 The **branch** shape is a ladder, and every rung names itself in
 ``Selection.rule``, which the verdict line prints after ``by`` -- so this page and
@@ -48,7 +49,9 @@ the output cannot disagree:
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
-   test directory covers N test file(s) there)``.
+   test directory covers N test file(s) there)``;
+3. ``declared`` -- a changed file matched by a `[visibility] data_edges` row, whose
+   declared tests are selected: ``declared (N changed file(s), M declared test(s))``.
 
 The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
 covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
@@ -62,7 +65,11 @@ selection. Four limits remain, and they are the tree's and the graph's, not the
 rung's: a tree that declares no ``[visibility] path_roots`` (``no layout:``), a
 file a declared load site opens (``load site:``), a deleted path no remaining
 import names (``deletion:``), and a file nothing static reaches, whose only
-consumer may be a subprocess, a fixture or nobody (``no importer:``).
+consumer may be a subprocess, a fixture or nobody (``no importer:``). The blind
+fallback names the file and the two ways out -- declare the real consumer in
+``[[visibility.data_edges]]``, or pin it with a reason in
+``scripts/blind_pins.json`` -- and ``scripts/tests/test_blind_inventory.py``
+refuses a new blind python file until one of the two happens.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
@@ -87,6 +94,7 @@ for entry in (str(BIN), str(ROOT)):
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 from tdt_test_visibility import selector, selector_closure  # noqa: E402
+from tdt_test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
 from tdt_test_visibility.selector_imports import _module_of  # noqa: E402
 
 MAX_LIST = 40
@@ -107,8 +115,17 @@ def report(root: Path, rel: str) -> int:
         print(f"impact: no such file: {rel}", file=sys.stderr)
         return 2
     print(f"# impact — {rel}")
+    declared_edges = [
+        edge for edge in data_edges(root) if edge.tests and Path(rel).full_match(edge.glob)
+    ]
     module = _module_of(rel)
     if not module:
+        if declared_edges:
+            for edge in declared_edges:
+                print(_list_line("declared edge", list(edge.tests), f" ({edge.why})"))
+            print("→ opened by path, not imported: the declared test(s) above are what a change")
+            print("  to this file selects (`scripts/impact.py --base <rev>`)")
+            return 0
         print("module: none — not a python module, so the import graph cannot")
         print("        answer fan-in for it (a frontend or data file's consumers")
         print("        are call sites, not imports)")
@@ -138,19 +155,26 @@ def report(root: Path, rel: str) -> int:
             f"fan-in {len(present)} (declared load site): {site.loader}"
             f" — loaded by path ({site.where}), not by an import"
         )
+    for edge in declared_edges:
+        print(_list_line("declared edge", list(edge.tests), f" ({edge.why})"))
     print(_list_line("fan-out", graph.fan_out(rel)))
     # Order matters, and it is why `fan_in` is tested on the typing-only branch
     # too: `len(typing_only) == len(fan_in)` is `0 == 0` for a file nobody
     # imports, so an unguarded branch turns every unimported file into "no
     # runtime consumer".
-    if not fan_in and present:
-        pass  # the declared line above is the answer, and it is not an import
+    if not fan_in and (present or declared_edges):
+        # The declared line(s) above are the answer, and they are not an import.
+        if declared_edges and not present:
+            print(
+                "→ opened or launched by path, not imported: the declared test(s) above"
+                " are what a change here selects."
+            )
     elif not fan_in and Path(rel).name == "conftest.py":
         print(
             f"→ loaded implicitly by pytest for every test under {Path(rel).parent}:"
             " pytest imports it itself, so a fan-in cannot exist."
         )
-    elif not fan_in and Path(rel).parent.as_posix() in _test_directories(
+    elif not fan_in and Path(rel).parent.as_posix() in test_directories(
         [path for path in graph.files() if selector._is_test_file(path)], graph.layout.scan_roots
     ):
         # The branch-shaped answer selects the directory's tests for exactly this file
@@ -225,6 +249,117 @@ def changed(root: Path, base: str) -> list[str]:
     return sorted({line.strip() for line in (tracked + untracked).splitlines() if line.strip()})
 
 
+def _matches(path: str, edge: DataEdge) -> bool:
+    """Does `edge` name this whole repo-relative path (`Path.full_match`, as load sites do)?"""
+    return bool(edge.glob) and Path(path).full_match(edge.glob)
+
+
+def changed_data(root: Path, base: str, edges: tuple[DataEdge, ...]) -> tuple[str, ...]:
+    """Changed files (python or not) a declared data edge names, tracked or untracked, sorted."""
+    if not edges:
+        return ()
+    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base) + _git(
+        root, "ls-files", "--others", "--exclude-standard"
+    )
+    files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
+    return tuple(path for path in files if any(_matches(path, edge) for edge in edges))
+
+
+def declared_tests(matched: tuple[str, ...], edges: tuple[DataEdge, ...]) -> tuple[str, ...]:
+    """The test files the declared rows for `matched` name, sorted and deduplicated."""
+    return tuple(
+        sorted(
+            {
+                test
+                for edge in edges
+                if edge.tests and any(_matches(path, edge) for path in matched)
+                for test in edge.tests
+            }
+        )
+    )
+
+
+def load_site_files(root: Path) -> set[str]:
+    """The files a declared load site opens by path, and the loader that opens them."""
+    found: set[str] = set()
+    for site in selector_closure.LOAD_SITES:
+        found.update(str(path.relative_to(root)) for path in root.glob(site.glob) if path.is_file())
+        found.add(site.loader)
+    return found
+
+
+def test_directories(tests: list[str], scan_roots: tuple[str, ...]) -> set[str]:
+    """Directories that hold at least one test file, minus the scan roots themselves.
+
+    A `[visibility] scan_roots` entry (``scripts/``) is where the product's own modules live, so
+    it is not a *test* directory even when a top-level ``test_*.py`` sits beside them: a module
+    directly under it with no importer must reach the fallback, not cover every test under the
+    whole root. Both the single-file sentence and the helper rung read this one set.
+    """
+    return {Path(path).parent.as_posix() for path in tests} - set(scan_roots)
+
+
+def is_blind(
+    path: str,
+    graph: selector_closure.ModuleGraph,
+    directories: set[str],
+    load_sites: set[str],
+    edges: tuple[DataEdge, ...],
+    placed: set[str] | frozenset[str] = frozenset(),
+) -> bool:
+    """The one blind predicate: `select`'s fallback and `blind_files` share it."""
+    return (
+        not selector._is_test_file(path)
+        and Path(path).name != "conftest.py"
+        and path not in placed
+        and not graph.importers_of(path)
+        and path not in load_sites
+        and Path(path).parent.as_posix() not in directories
+        and not is_declared(path, edges)
+    )
+
+
+def blind_files(root: Path) -> list[str]:
+    """Every non-test python file in the checkout that no selector rung attributes.
+
+    Tracked and untracked alike, because `changed()` reads both and a new blind file must red
+    `scripts/tests/test_blind_inventory.py` before it is committed.
+    """
+    graph = selector_closure.ModuleGraph(root)
+    candidates = [path for path in graph.files() if selector._is_test_file(path)]
+    directories = test_directories(candidates, graph.layout.scan_roots)
+    load_sites = load_site_files(root)
+    edges = data_edges(root)
+    listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py")
+    files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
+    return [path for path in files if is_blind(path, graph, directories, load_sites, edges)]
+
+
+def declared_edge_problems(root: Path) -> list[str]:
+    """Every problem with this checkout's declared-edge rows, one line each.
+
+    A row is a declaration, so it must say why, name at least one test that exists as a file, and
+    match at least one tracked file: the ways a declaration can silently select nothing.
+    """
+    problems: list[str] = []
+    listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
+    files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
+    for edge in data_edges(root):
+        label = edge.glob or "(empty glob)"
+        if not edge.glob:
+            problems.append("data edge row has an empty glob")
+        if not edge.tests:
+            problems.append(f"data edge {label} names no tests")
+        if not edge.why.strip():
+            problems.append(f"data edge {label} has no why")
+        for test in edge.tests:
+            if not (root / test).is_file():
+                problems.append(f"data edge {label} names a test this tree does not have: {test}")
+        if edge.glob and not any(_matches(path, edge) for path in files):
+            problems.append(f"data edge {label} matches no tracked file")
+    return problems
+
+
 @dataclass(frozen=True)
 class Selection:
     """What a branch's change selects, and -- the honest half -- when it cannot be attributed.
@@ -248,6 +383,9 @@ class Selection:
     #: Python files this tree deleted against the base: a removal is part of the change even
     #: though `changed()` cannot see it, so the verdict line names them.
     removed: tuple[str, ...] = ()
+    #: Non-python files a declared data edge names: kept apart from `changed` (python by
+    #: contract) so a data-only branch reads both and is not called doc-only.
+    data: tuple[str, ...] = ()
     #: Which runner owns `tests`: `pytest` (`make tests`, the python closure) or `frontend`
     #: (`make tests-fe`, the vitest/playwright selection). One field, so the command the gate
     #: runs and the command `--plan` prints are read from the same value.
@@ -290,19 +428,6 @@ class Selection:
 _CONFTEST = "conftest.py"
 
 
-def _load_site_files(root: Path) -> set[str]:
-    """The files a declared load site opens by path, and the loader that opens them.
-
-    The plugin host executes a package no import statement names: an import graph is blind to it by
-    construction, so a change under one of those globs has no edge and must not be scoped.
-    """
-    found: set[str] = set()
-    for site in selector_closure.LOAD_SITES:
-        found.update(str(path.relative_to(root)) for path in root.glob(site.glob) if path.is_file())
-        found.add(site.loader)
-    return found
-
-
 def _deletions(root: Path, base: str) -> list[str]:
     """The `.py` files this tree deleted against `base`: a removal changes who is reachable."""
     status = _git(root, "diff", "--name-status", "--diff-filter=D", base, "--", "*.py")
@@ -313,17 +438,6 @@ def _tests_under(tests: list[str], directory: str) -> tuple[str, ...]:
     """Every test file under ``directory``: pytest's own rule for a conftest or a helper there."""
     prefix = "" if directory in ("", ".") else f"{directory}/"
     return tuple(path for path in tests if path.startswith(prefix))
-
-
-def _test_directories(tests: list[str], scan_roots: tuple[str, ...]) -> set[str]:
-    """Directories that hold at least one test file, minus the scan roots themselves.
-
-    A `[visibility] scan_roots` entry (``scripts/``) is where the product's own modules live, so
-    it is not a *test* directory even when a top-level ``test_*.py`` sits beside them: a module
-    directly under it with no importer must reach the fallback, not cover every test under the
-    whole root. Both the single-file sentence and the helper rung read this one set.
-    """
-    return {Path(path).parent.as_posix() for path in tests} - set(scan_roots)
 
 
 def select(root: Path, base: str) -> Selection:
@@ -337,7 +451,9 @@ def select(root: Path, base: str) -> Selection:
        every test under it, a changed test file is its own selection, and a helper no test imports
        covers the tests in its directory (a precise superset, said out loud);
     3. **deletion** -- a removed file's importers are named by the statements still in the tree,
-       and the tests that reach them are the selection.
+       and the tests that reach them are the selection;
+    4. **declared** -- a changed file matched by a `[visibility] data_edges` row selects the test
+       files the row names (a data file a test opens, or a python writer it launches by path).
 
     `fallback` is the point, not a safety net: a scoped gate that silently runs fewer tests than
     the risk is worse than the slow one, so a change the ladder cannot place names itself and hands
@@ -350,6 +466,12 @@ def select(root: Path, base: str) -> Selection:
     # branch that only deletes arrives here with an empty change set and would otherwise read as
     # "no python changed" -- the one answer a removal makes false.
     removed = _deletions(root, base)
+    edges = data_edges(root)
+    matched = changed_data(root, base, edges)
+    declared = declared_tests(matched, edges)
+    # `changed()` is python-only by contract; a non-python file a declared edge names is kept in
+    # `data` so a data-only branch is not read as doc-only (which would skip its guard).
+    data = tuple(path for path in matched if not path.endswith(".py"))
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
     # The importers of a deleted path are the files the removal breaks, and the graph can name
@@ -365,7 +487,7 @@ def select(root: Path, base: str) -> Selection:
     # an importer of a deleted path is the end of that walk -- so a seed that is itself a test is
     # its own selection. That is the deletion that breaks a test module: run that module.
     seeded = {path for path in naming if path in universe}
-    tests = tuple(sorted(reached | seeded | set(runnable)))
+    tests = tuple(sorted(reached | seeded | set(runnable) | set(declared)))
     selection = Selection(
         base=base,
         changed=tuple(touched),
@@ -374,8 +496,9 @@ def select(root: Path, base: str) -> Selection:
         importers=len(closure.by_file),
         cap_hit=tuple(closure.cap_hit),
         removed=tuple(removed),
+        data=data,
     )
-    if not touched and not removed:
+    if not touched and not removed and not data:
         return selection  # nothing to attribute: the static gate is the whole answer
     if not graph.layout.path_roots:
         # A checkout that declares no `[visibility] path_roots` resolves no import name at all, so
@@ -399,7 +522,7 @@ def select(root: Path, base: str) -> Selection:
                 " it, so nothing here reaches it"
             ),
         )
-    loaded = sorted(set(touched) & _load_site_files(root))
+    loaded = sorted(set(touched) & load_site_files(root))
     if loaded:
         return replace(
             selection,
@@ -412,6 +535,10 @@ def select(root: Path, base: str) -> Selection:
         clauses.append("imports")
     if runnable:
         clauses.append(f"pytest ({len(runnable)} changed test file(s) run themselves)")
+    if declared:
+        clauses.append(
+            f"declared ({len(matched)} changed file(s), {len(declared)} declared test(s))"
+        )
     conftest = [path for path in touched if Path(path).name == _CONFTEST]
     if conftest:
         covered = tuple(
@@ -424,7 +551,7 @@ def select(root: Path, base: str) -> Selection:
     # A helper a test loads from its own directory is an *import* and is resolved by the graph
     # (`ModuleGraph._roots_for`). What is left here is a module in a test directory that no test
     # names at all: pytest-loadable by where it sits, so the directory's tests are the superset.
-    directories = _test_directories(candidates, graph.layout.scan_roots)
+    directories = test_directories(candidates, graph.layout.scan_roots)
     helpers = [
         path
         for path in touched
@@ -446,18 +573,19 @@ def select(root: Path, base: str) -> Selection:
     # attributed file and one file nothing reaches is not attributable, and returning the half that
     # worked would silently run fewer tests than the risk -- the defect this gate exists to avoid.
     placed = set(naming) | set(runnable) | set(conftest) | set(helpers)
-    blind = [
-        path
-        for path in touched
-        if not selector._is_test_file(path) and not graph.importers_of(path) and path not in placed
-    ]
+    load_sites = load_site_files(root)
+    blind = [path for path in touched if is_blind(path, graph, directories, load_sites, edges, placed)]
     if blind:
         return replace(
             selection,
             tests=tests,
             fallback=(
                 f"no importer: nothing static reaches {', '.join(blind[:MAX_LIST])}, so its only"
-                " consumer is a subprocess, a fixture, or nobody -- and the graph cannot say which"
+                " consumer is a subprocess, a fixture, or nobody -- and the graph cannot say"
+                " which. Name the real consumer: declare it in harness/harness.toml"
+                " [[visibility.data_edges]] (glob, tests, why) or, when there is none, pin it"
+                " with a reason in scripts/blind_pins.json; until then the gate runs the whole"
+                " suite"
             ),
         )
     return replace(selection, tests=tests, rule=" + ".join(clauses) or "imports")
@@ -475,16 +603,20 @@ def report_base(root: Path, base: str) -> int:
         # Printed first, because it can be the *only* thing there is to say: a pure deletion has no
         # file in the change set and is still a change.
         print(_list_line("changed", list(found.changed)))
+        if found.data:
+            print(_list_line("data", list(found.data)))
         print(f"→ cannot attribute this change — {found.fallback}")
         print("  So the selection is not the answer and the floor is the suite: make verify-fast")
         return 0
-    if not found.changed and not found.removed:
+    if not found.changed and not found.removed and not found.data:
         print("changed 0 python file(s): this tree is identical to the base for python, so there")
         print("        is nothing to select and this is not a pass — nothing was measured.")
         return 0
     print(_list_line("changed", list(found.changed)))
     if found.removed:
         print(_list_line("removed", list(found.removed)))
+    if found.data:
+        print(_list_line("data", list(found.data), " (declared edges in harness/harness.toml)"))
     print(
         f"closure: {found.importers} file(s) import the changed set within"
         f" {selector_closure.MAX_TEST_DEPTH} edge(s)"
@@ -514,8 +646,9 @@ def report_base(root: Path, base: str) -> int:
         "\nLimits: the closure is static AST imports, depth-capped at"
         f" {selector_closure.MAX_TEST_DEPTH}, so a test that reaches a changed file through a"
         " fixture or a string-bound module is invisible here and this selection is a floor, never"
-        " a ceiling. A non-python change is in `changed` but adds no import edge: only the files"
-        " that import it are selected."
+        " a ceiling. A non-python change adds no import edge, so only importers are selected --"
+        " unless `harness/harness.toml` declares a data edge for it (`[[visibility.data_edges]]`),"
+        " which selects the tests that open or launch it by path."
     )
     return 0
 
