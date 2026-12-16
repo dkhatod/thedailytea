@@ -1899,11 +1899,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 81,
+   "total": 82,
    "code": 40,
    "docs": 11,
    "tests": 20,
-   "records": 10,
+   "records": 11,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1972,9 +1972,9 @@
   "selftest": {
    "total": 82,
    "code": 28,
-   "docs": 8,
+   "docs": 7,
    "tests": 22,
-   "records": 24,
+   "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
     "Makefile",
@@ -2031,9 +2031,9 @@
    ]
   },
   "tip-audit": {
-   "total": 46,
+   "total": 45,
    "code": 24,
-   "docs": 3,
+   "docs": 2,
    "tests": 10,
    "records": 9,
    "code_files": [

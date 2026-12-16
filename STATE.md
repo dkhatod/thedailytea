@@ -1,25 +1,21 @@
-# STATE — lane/nightly-reds
+# STATE — lane/org-map
 
-**Base:** `origin/land/final5` = `522b01138` (rebased from `941748db6`; the lane was 56 behind at landing).
-**Branch:** `lane/nightly-reds`, landed via `lane/land-q41` (merge commit on `land/final5`).
+**Base:** rebased onto `origin/land/final5` `9ee33fc8d` (land-queue 43, landing lane). **HEAD:** see `git log -1`. **Merged into `land/final5`.**
 
-**Next command:** nothing owed; owner may dispatch the next nightly if desired (not run here).
+Landing pass: `STATE.md` conflict took the lane's; numbers moved at `9ee33fc8d` (`scripts/review_verdict.py`
+landed) so MAP.md re-measured 168/91 -> **169/92** (170 with `__init__.py`; 108 targets / 189 lines / 10
+KIT_GUARD held); census re-derived (the three §6 consumer rows' docs/records counts moved; 252-mention sum held) and
+`docs/projection-layer-design.md` §6 updated; `EXPECTED` 169 held; reachable live 291 unchanged.
 
-**Pass 2 (16 Dec), rebase onto moved `land/final5` `522b01138`.**
+Pass 2: probe contract fixed (a probe's `selftest.toml` row is `[[registered]]`, never a gate row),
+named-nowhere re-measured 92 → 91 with the rule stated in MAP.md, MAP.md guarded by
+`scripts/tests/test_harness_docs.py::test_map_page_exists_and_is_routed` (adding it to
+`check_examples.LIVE_HARNESS` would not guard it — `extract()` skips a missing page silently).
 
-- Rebased the 6 commits onto `522b01138` (base had moved from `941748db6`; 56 commits behind).
-  Conflicts: `scripts/tip_stamps.json` (generated, twice) resolved to the base and re-read at the
-  merged tip with `make walls-refresh`; `STATE.md` this file. No `EXPECTED` collision:
-  `scripts/tests/test_script_cli_imports.py` stays at 169 (this lane adds no `scripts/*.py`).
+Next command: run `make log-lint` and the five doc checks after committing, then report.
 
-**Last thing that worked:** `uv run python -m harness.core.selftest --only trial-report` (0.2 s,
-exit 0), `--only knob-proofs` (54.2 s, exit 0), `--only measure` (4.8 s, exit 0); vulture ratchet
-0 new / 0 removed vs baseline (482/482); ruff check 0, format 0, pyrefly 0; `check_sizes --changed
-origin/land/final5` 0 over budget; `make walls-refresh` then `tip-audit --require-tip` exit 0;
-`pytest harness/tests/test_nightly_jobs.py harness/tests/test_verification_workflow.py
-harness/tests/test_workflow_contexts_are_valid.py harness/tests/test_nightly_lake.py` 45 passed;
-`pytest scripts/tests/test_trial_report.py` 19 passed; backend touched-module tests 49 passed.
+Open question: none. `make check BASE=` / `make land-check BASE= [FULL=1]` are named in MAP.md as
+planned and not built at `fbd312df5` (the `landing-floor` lane holds `land-check`); repoint when it lands.
 
-**Open question:** full `make selftest` on this box is load-flaky at the 90 s budget (load avg
-~11); the rows changed here are green alone. Coverage job of run 49819398551 finished red
-(`NIGHTLY_COVERAGE_RC: 1`); not diagnosed here.
+Last thing that worked: all five doc checks exit 0 on the working tree (`harness_docs`,
+`check_doc_headings`, `check_doc_citations`, `vocab`, `check_doc_freshness`).
