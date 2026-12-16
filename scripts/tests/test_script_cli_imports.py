@@ -42,8 +42,8 @@ sys.path.insert(0, str(REPO))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Every top-level script module except the package marker. Pin so a new one cannot go unchecked.
-#: 164 since `lane/view-verb` added `scripts/view.py` (the one read verb).
-EXPECTED = 164
+#: 165 since `lane/pin-collapse` added `scripts/rederive.py` (after `lane/view-verb`'s 164).
+EXPECTED = 165
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.
 _PROBE = (
