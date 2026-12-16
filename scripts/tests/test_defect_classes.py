@@ -4,18 +4,22 @@
 `FOLLOWUPS.md`, a *class* also gets a row in `scripts/defect_classes.json` naming the test that
 guards it. A class row is only worth what its guard can be run against, so this module is the gate:
 
-- every row carries `class`, `finding`, `guard`, `since` and `owner`;
+- every row carries `class`, `finding`, `guard`, `since` and `owner`; `since` is the ISO date
+  the class was first identified, and the document's `measured` is `{at, base}` — the date and
+  sha the roster was last re-measured at, so the block cannot be deleted while green;
 - a class appears once (a duplicate means two owners for one rule);
 - the guard nodeid exists in the tree, is not skipped, and is green (one pytest run over all
   guards, so the guard tests themselves are the proof the loop did not become decor).
 
-The falsifiers live here too: a row without a guard, a guard that names no test, a skipped guard
-and a duplicate class must all red, or the gate is prose.
+The falsifiers live here too: a row without a guard, a guard that names no test, a skipped guard,
+a duplicate class, a missing `measured` block and a non-date `since` must all red, or the gate is
+prose.
 """
 
 from __future__ import annotations
 
 import ast
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -70,12 +74,36 @@ def _guard_problem(guard: str, *, root: Path) -> str | None:
     return None
 
 
+def _iso_date_problem(value: object, label: str) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return f"{label}: missing"
+    try:
+        dt.date.fromisoformat(value)
+    except ValueError:
+        return f"{label}: {value} is not an ISO date (YYYY-MM-DD)"
+    return None
+
+
+def _measured_problems(document: dict[str, Any]) -> list[str]:
+    measured = document.get("measured")
+    if not isinstance(measured, dict):
+        return ["measured: missing or not an object"]
+    problems: list[str] = []
+    at_problem = _iso_date_problem(measured.get("at"), "measured at")
+    if at_problem:
+        problems.append(at_problem)
+    base = measured.get("base")
+    if not isinstance(base, str) or not base.strip():
+        problems.append("measured: no base")
+    return problems
+
+
 def class_problems(document: dict[str, Any], *, root: Path = ROOT) -> list[str]:
     """Why `scripts/defect_classes.json` has rotted. Empty means every class has a real guard."""
     rows = document.get("classes")
     if not isinstance(rows, list) or not rows:
         return ["classes: names no defect class"]
-    problems: list[str] = []
+    problems: list[str] = _measured_problems(document)
     seen: set[str] = set()
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -86,6 +114,11 @@ def class_problems(document: dict[str, Any], *, root: Path = ROOT) -> list[str]:
             value = row.get(key)
             if not isinstance(value, str) or not value.strip():
                 problems.append(f"{name}: no {key}")
+        since = row.get("since")
+        if isinstance(since, str) and since.strip():
+            problem = _iso_date_problem(since, f"{name}: since")
+            if problem:
+                problems.append(problem)
         guard = row.get("guard")
         if isinstance(guard, str) and guard.strip():
             problem = _guard_problem(guard, root=root)
@@ -142,6 +175,24 @@ def test_a_duplicate_class_reds() -> None:
     document = _document()
     document["classes"].append(dict(document["classes"][0]))
     assert any("duplicate class" in one for one in class_problems(document))
+
+
+def test_a_missing_or_malformed_measured_block_reds() -> None:
+    document = _document()
+    del document["measured"]
+    assert any("measured" in one for one in class_problems(document))
+    document = _document()
+    document["measured"] = {"at": "16 Dec", "base": ""}
+    problems = class_problems(document)
+    assert any("measured at" in one and "ISO date" in one for one in problems), problems
+    assert any("no base" in one for one in problems), problems
+
+
+def test_a_non_date_since_reds() -> None:
+    document = _document()
+    document["classes"][0]["since"] = "last Tuesday"
+    problems = class_problems(document)
+    assert any("since" in one and "ISO date" in one for one in problems), problems
 
 
 def test_an_empty_or_malformed_document_reds(tmp_path: Path) -> None:

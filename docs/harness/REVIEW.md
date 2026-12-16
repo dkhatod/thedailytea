@@ -67,13 +67,18 @@ could not run. `trustworthy with the stated gap` is refused unless the gap is re
 **Rule.** A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
 `blockers: []`; every `followups` entry is appended to `FOLLOWUPS.md`; `blockers` non-empty reopens the lane.
 
-**A follow-up that is a class gets a defect row.** The manager classifies each `followups` entry: a
-one-off stays in `FOLLOWUPS.md`; a *class* — the same failure could recur in another lane, or a
-reviewer caught what no gate did — also gets a row in `scripts/defect_classes.json`:
-`{class, finding, guard, since, owner}`, where `guard` is a real pytest nodeid
-(`<path>.py::test_name`). `scripts/tests/test_defect_classes.py` reds if a row has no guard, a class
-is duplicated, or a guard nodeid names no unskipped test; it runs every guard green. It cannot tell
-whether the guard is the *right* test for the class — that is the manager's review of the row.
+**A follow-up that is a class gets a defect row.** The manager classifies each `followups` entry
+with one marker: `"class": "<name>"` or `"one-off": "<why>"`. A `class` must name a row in
+`scripts/defect_classes.json` — otherwise `scripts/review_verdict.py --check` exits 1
+(`CLASS WITHOUT A ROW`); a `one-off` stays in `FOLLOWUPS.md`. A row is
+`{class, finding, guard, since, owner}`, where `since` is the ISO date the class was first
+identified, the document's `measured` is `{at, base}` (the date and sha the roster was last
+re-measured at), and `guard` is a real pytest nodeid (`<path>.py::test_name`).
+`scripts/tests/test_defect_classes.py` reds if a row has no guard, a class is duplicated,
+`measured` or `since` is missing/malformed, or a guard nodeid names no unskipped test; it runs
+every guard green. It cannot tell whether the guard is the *right* test for the class — that is
+the manager's review of the row.
+
 The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>` before merging; exit ≠ 0 refuses the
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
 prints the rows ready to append.
