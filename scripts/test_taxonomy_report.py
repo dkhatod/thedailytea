@@ -215,12 +215,17 @@ def render(
         f"DELETION QUEUE: {len(ordered)} mirror(s), over the kill maps that exist"
         f" ({known[0].rows if known else 0}) -- nothing is deleted by this tool"
     )
-    weak = sum(1 for one in ordered if sum(count for _m, count in one.judged_by) <= 1)
-    if weak:
-        lines.append(
-            f"  of which {weak} rest on their own file killing ONE mutant -- a sibling noticed the"
-            " break, not the test. `judged by:` on each row says which module and how many"
+    shares = sorted((sum(count for _m, count in one.judged_by) for one in ordered), reverse=True)
+    if shares:
+        weak = sum(1 for one in shares if one <= 1)
+        cuts = " · ".join(
+            f">={floor}: {sum(1 for one in shares if one >= floor)}" for floor in (1, 2, 3, 5)
         )
+        lines.append(
+            f"  evidence: {weak} of {len(shares)} rows rest on their own file noticing ONE distinct"
+            " mutant -- a sibling noticed the break, not the test"
+        )
+        lines.append(f"  rows by how many distinct mutants their file noticed: {cuts}")
     for root in sorted(set(found) | set(pinned)):
         have, pin = found.get(root, 0), pinned.get(root, (0, ""))[0]
         lines.append(
@@ -394,13 +399,21 @@ def collection_note(count: int, standing: bool, whole_tree: bool = True) -> str:
 def kill_share(documents: Documents) -> dict[str, dict[str, int]]:
     """file -> {module: mutants in that module this file killed}. The evidence behind `detectors`."""
     share: dict[str, dict[str, int]] = {}
+    counted: set[tuple[str, str, str]] = set()
     for document in documents:
         module = str(document.get("module"))
         for one in document.get("mutants", []):
             if one.get("verdict") != "killed":
                 continue
-            for killer in one.get("killers") or ():
-                file = str(killer).split("::", 1)[0]
+            ident = str(one.get("ident"))
+            # DISTINCT mutants, once per file. A mutant killed by three tests in one file is one
+            # mutant that file noticed, not three: counting killer nodeids made a file's share read
+            # 97 against a map that judged 44, which is how this was caught.
+            for file in {str(k).split("::", 1)[0] for k in (one.get("killers") or ())}:
+                key = (module, ident, file)
+                if key in counted:
+                    continue
+                counted.add(key)
                 per = share.setdefault(file, {})
                 per[module] = per.get(module, 0) + 1
     return share
