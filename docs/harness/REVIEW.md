@@ -83,6 +83,19 @@ The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>`
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
 prints the rows ready to append.
 
+**The floor refuses a code lane without it**: `make land-check BASE=<sha> ARGS='--lane <lane>'` (or
+`scripts/land_check.py --base <sha> --lane <lane>`) adds a `review` stage ahead of the six and asks
+`git diff --name-only <base>..HEAD`: a diff that touches code — a file with a code suffix
+(`.py .ts .svelte .sh .sql .css .html …`, the list is `CODE_SUFFIXES` in `scripts/land_check.py`) or
+named `Makefile`/`Dockerfile` — needs `harness-local/agent-workflow/reviews/<lane>.json` (the lane's
+branch without `lane/`) to pass `review_verdict.check`: exit 2 NOT MEASURED when the file is
+absent, exit 1 with the validator's named refusal (BLOCKED, NOT LANDABLE, …), exit 0 on a landable
+verdict. A docs/config/evidence-only diff owes no verdict and passes without asking. Without
+`--lane` the floor is unchanged (six stages), and **CI never passes it**: the verdict file is
+untracked under `harness-local/` and absent from a fresh checkout, so the rule is a lander-side
+gate, not a workflow check. What it cannot see: whether the verdict was earned, or that `sha`
+names the reviewed tip — that is `scripts/reviews.py`'s ledger question.
+
 ## Where it plugs into the flow
 
 | gate | rule |

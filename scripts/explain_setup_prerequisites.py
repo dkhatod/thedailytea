@@ -32,6 +32,11 @@ ALLOWED_BLOCKING = frozenset(
         ("nightly", "scripts-tests", "Install"),
         ("nightly", "nightly-lake-gc", "Delete all but the newest three nightly-lake artifacts"),
         ("verify", "backend", "Install"),
+        (
+            "verify",
+            "backend",
+            "Install frontend tree (verify-changed's whole-suite fallback)",
+        ),
         ("verify", "backend", "Create disposable test database"),
         ("verify", "backend", "Apply migrations to the disposable test database"),
         ("verify", "backend", "Test gate verdict (observed rc)"),
@@ -41,6 +46,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "e2e", "Install"),
         ("verify", "e2e", "Install Chromium"),
         ("verify", "env-matrix", "Install"),
+        ("verify", "land-suite", "Install"),
         ("verify", "docker-boot", "Stack logs (on failure)"),
     }
 )

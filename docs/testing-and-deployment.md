@@ -23,18 +23,35 @@ verified: 2026-12-16
   run; a `conftest.py` below `backend/tests/conftest.py` that redefines one of
   its fixtures and an explicit `xfail(strict=False)` fail the gate, in
   `backend/tests/test_the_suite_can_fail.py`.
-- **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
-  Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
-  **Docker build-and-boot check**. The build check builds the images, starts the
-  stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
-  (change boundary checks), `harness scrub` (personal-identifier scan) and
-  `scripts/check_doc_citations.py` (a doc's code pointer names code that is
-  there) in `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
-  vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
-  full history, complementing `scrub`). Nightly only, never on a push: `deptry`
-  (declared dependencies vs the imports `backend/app` and `plugins/` make) and
-  the two instrument alarms, `make sabotage` (every guard still fails when its
-  own subject breaks) and bare `make flake-test` (the flake hunt still measures).
+- **CI gates:** the **landing floor verb** first. On every pull request and push the
+  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the six floor stages (owner
+  tests by the diff, parity trio, `check_sizes --changed`, static delta, pins re-derived,
+  `tip-audit --require-tip`), one line each. `COMPARE_BASE` is the seam gate's own
+  expression: the PR base sha for `pull_request`, the push's `before` sha for pushes (a
+  new-branch push has `before` = `0000…`, which the floor refuses exit 2 NOT MEASURED,
+  never guesses). `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
+  `tip-audit` in a step of its own: the floor owns them, and
+  `harness/tests/test_ci_names_the_size_gate.py` parses the workflow and refuses a
+  re-spelled copy. The
+  **merge candidate** (push to `land/**`) also runs the `land-suite` job:
+  `make land-suite` = `scripts/tests` on a clean tree plus the `evidence/suite_green.json`
+  receipt (1843 passed at the floor's tip, 559 s locally) — not a per-PR cost. Then the
+  **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
+  under the visibility observer (against Postgres 17), the fast fault drills D1/D2/D4, the
+  seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
+  `svelte-check`, Vitest, a Playwright **smoke subset**, the OpenAPI and client drift
+  check (`make docs-drift`), and a **Docker build-and-boot check** (builds the images,
+  starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`.
+  Additional gates: `harness check --fail-on-seam` (change boundary checks),
+  `harness scrub` (personal-identifier scan) and `scripts/check_doc_citations.py` (a
+  doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
+  and `npm audit` (dependency vulnerabilities), `zizmor` (workflow lint), and `gitleaks`
+  (secret scan of full history, complementing `scrub`). Nightly only, never on a push:
+  `deptry` (declared dependencies vs the imports `backend/app` and `plugins/` make), the
+  two instrument alarms, `make sabotage` (every guard still fails when its own subject
+  breaks) and bare `make flake-test` (the flake hunt still measures), and `scripts/tests`
+  under `scripts/known_reds.py` (the suite CI ran before the floor; nightly schedules
+  `main` and is out of this page's scope).
 - **The static five, with the exact commands.** Each line below is copy-pasteable: they are
   the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
   `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes

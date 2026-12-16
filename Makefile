@@ -834,14 +834,18 @@ walls-refresh:
 # `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the
 # parity trio, `check_sizes --changed`, the static delta, the pins re-derived and `tip-audit
 # --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is missing or is not a sha. `make land-suite` is the full
+# exit 2 NOT MEASURED when BASE is missing or is not a sha. `ARGS='--lane <lane>'` adds the
+# review-verdict refusal in front of the stages: a diff touching code needs a landable
+# `harness-local/agent-workflow/reviews/<lane>.json` (docs/config only owes none). CI's
+# `verify.yml` calls it on every pull request and push; `make land-suite` is the full
 # `scripts/tests` run on a clean tree, writing `evidence/suite_green.json` (digest over
 # `git ls-files -s` minus the receipt, so committing only the receipt keeps the digest); the
 # receipt is read by tip-audit's `suite green at this tree` check and never re-read by
-# `walls-refresh`. One script hosts both modes; the verbs and gates are unchanged.
+# `walls-refresh`, and CI calls it on the merge candidate (push to `land/**`). One script hosts
+# both modes; the verbs and gates are unchanged.
 .PHONY: land-check land-suite
 land-check:
-	uv run python scripts/land_check.py $(CALLER_BASE_ARG)
+	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(ARGS)
 land-suite:
 	uv run python scripts/land_check.py --suite
 

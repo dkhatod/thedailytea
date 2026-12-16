@@ -15,6 +15,13 @@ the receipt names the tree's content, not the commit date or the receipt's own e
 failing suite writes no receipt at all, and a dirty tree is refused with exit 2 before pytest is
 started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
 and lives here because this module owns the receipt's shape and digest rule.
+
+`--lane <lane>` (`make land-check BASE=<sha> ARGS='--lane <lane>'`) adds the review-verdict rule
+in front of the six stages: a diff that touches code (not docs/config only) needs
+`harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and `blockers: []`,
+read through `scripts/review_verdict.py` (the validator that already owns the shape). The file is
+untracked and local, so a missing one is exit 2 NOT MEASURED; the default path (no `--lane`)
+never asks for it and CI never passes it.
 """
 
 from __future__ import annotations
@@ -35,12 +42,36 @@ for _path in (str(ROOT),):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+#: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
+#: JSON per lane, named by the lane's branch without its `lane/` prefix.
+REVIEWS = Path("harness-local/agent-workflow/reviews")
+#: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
+#: evidence owes no verdict; anything a reader runs does.
+CODE_SUFFIXES = (
+    ".py",
+    ".pyi",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".svelte",
+    ".css",
+    ".html",
+    ".sh",
+    ".sql",
+    ".j2",
+    ".jinja",
+)
+CODE_NAMES = ("Makefile", "Dockerfile")
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
@@ -181,7 +212,54 @@ def pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
     return 0, "pins match this tree (rederive byte-identical)"
 
 
-def run_checks(base: str | None, root: Path = ROOT, run: Runner = proc.run) -> int:
+def is_code(path: str) -> bool:
+    """Whether a changed path owes a review verdict: code, not docs/config/evidence."""
+    return path.endswith(CODE_SUFFIXES) or Path(path).name in CODE_NAMES
+
+
+def lane_stem(lane: str) -> str:
+    """`lane/x` or `x` -> `x`: the verdict file's stem, or empty for a name that escapes the dir."""
+    stem = lane.removeprefix("lane/")
+    if not stem or "/" in stem or "\\" in stem or ".." in stem:
+        return ""
+    return stem
+
+
+def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+    """A code diff needs a landable blind-review verdict; docs/config only owes none.
+
+    The verdict file is `harness-local/agent-workflow/reviews/<lane>.json` -- untracked and local,
+    so a missing one is exit 2 NOT MEASURED (the same convention `review_verdict.py` uses), a
+    refusal from the validator is exit 1, and a diff with no code path passes without asking.
+    """
+    stem = lane_stem(lane)
+    if not stem:
+        return NOT_MEASURED, f"NOT MEASURED: {lane!r} is not a lane name (one path segment)"
+    ran = git(root, "diff", "--name-only", f"{base}..HEAD", run=run)
+    if ran.code != 0:
+        return NOT_MEASURED, f"NOT MEASURED: git diff against {base} failed (exit {ran.code})"
+    code = [one for one in ran.stdout.splitlines() if one.strip() and is_code(one)]
+    if not code:
+        return 0, "no code path in the diff — no verdict owed"
+    rel = REVIEWS / f"{stem}.json"
+    try:
+        data = review_verdict.load(root / rel)
+        return 0, review_verdict.check(data)
+    except FileNotFoundError:
+        return NOT_MEASURED, (
+            f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
+            "writes it (docs/harness/REVIEW.md)"
+        )
+    except review_verdict.Refused as refused:
+        return 1, f"{rel}: {refused.reason}"
+
+
+def run_checks(
+    base: str | None,
+    root: Path = ROOT,
+    run: Runner = proc.run,
+    lane: str | None = None,
+) -> int:
     """Sequence the existing verbs, print one line per step, and return the verdict."""
     if not base:
         print("land-check: exit 2 — NOT MEASURED: no BASE given; pass BASE=<sha>")
@@ -193,7 +271,10 @@ def run_checks(base: str | None, root: Path = ROOT, run: Runner = proc.run) -> i
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     python = sys.executable
-    steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
+    steps: list[tuple[str, Callable[[], tuple[int, str]]]] = []
+    if lane is not None:
+        steps.append(("review", lambda: review_gate(base, lane, root, run)))
+    steps += [
         (
             "owner-tests",
             lambda: _code_summary(
@@ -336,12 +417,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", metavar="SHA", help="the commit this lane started from (a sha)")
     parser.add_argument(
+        "--lane",
+        metavar="LANE",
+        help="the lane's name: a diff touching code then needs a landable verdict in "
+        "harness-local/agent-workflow/reviews/<lane>.json (docs/config only owes none)",
+    )
+    parser.add_argument(
         "--suite", action="store_true", help="run scripts/tests and write the receipt"
     )
     args = parser.parse_args(argv)
+    if args.suite and args.lane:
+        print("land-check: exit 2 — NOT MEASURED: --suite and --lane are different modes")
+        return NOT_MEASURED
     if args.suite:
         return run_suite()
-    return run_checks(args.base)
+    return run_checks(args.base, lane=args.lane)
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point
