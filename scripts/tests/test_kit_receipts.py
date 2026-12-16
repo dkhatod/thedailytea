@@ -243,8 +243,7 @@ def test_the_capacity_helper_strips_the_knobs_and_keeps_the_run_it_was_told(
         **dict(GUARD_KNOBS),
     }
     probe = (
-        "import json, os; "
-        "print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
+        "import json, os; print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
     )
     done = proc.run(
         ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
