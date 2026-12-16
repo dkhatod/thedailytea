@@ -15,7 +15,7 @@ Three things happen before a lane sees an answer, and each one is a defect this 
 
 **Resolution is by running, not by looking.** `command -v rg` resolving is not `rg` working, so
 each candidate is probed with `--version` and skipped when the probe fails. The order is `rg` on
-`PATH`, the absolute `/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`; the first that runs is
+`PATH`, the absolute `~/.pi/agent/bin/rg`, `git grep`, `grep -rn`; the first that runs is
 printed with what it hides. When none runs the command **refuses with exit 2 and says "the search
 did not run"** — never an empty result that could be a no-op.
 
@@ -55,8 +55,10 @@ EXIT_ANSWERED = 0
 EXIT_NOT_RUN = 2
 
 #: The absolute fallback, because a lane's `PATH` is not always a shell's. Named as data so the
-#: probe tests whether it *runs*, not whether the file exists.
-ABS_RG = "/Users/dkat/.pi/agent/bin/rg"
+#: probe tests whether it *runs*, not whether the file exists. Resolved from the running user's own
+#: home at import, never written down: the path is the same fact on every machine, and a committed
+#: home directory is a personal identifier `make verify-docs` refuses.
+ABS_RG = str(Path.home() / ".pi" / "agent" / "bin" / "rg")
 
 #: What the `grep -rn` last resort excludes by name. It honours no ignore file, so this list is the
 #: whole of its hygiene and it names itself in the honour line; a heavier list would be a second
@@ -88,7 +90,7 @@ class Tool:
     def argv(self, term: str, flags: list[str]) -> list[str]:
         """The search itself. `--` first, so a term starting with `-` is a term and not a flag.
 
-        The style follows the **basename**, because the absolute `/Users/.../bin/rg` is the same
+        The style follows the **basename**, because the absolute `~/.pi/agent/bin/rg` is the same
         ripgrep as the one on `PATH` and a test's stub `rg` is the same tool that fails.
         """
         words = self.spec.split()
