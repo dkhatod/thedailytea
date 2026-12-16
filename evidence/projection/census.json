@@ -1753,6 +1753,21 @@
    "why": "gate: make targets named by pages exist"
   },
   {
+   "module": "scripts/vulture_ratchet.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 13,
+   "targets": [
+    "verify-static"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 173,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: vulture @60 ratchet; exit is the verdict"
+  },
+  {
    "module": "harness/bin/claims.py",
    "found_by": "printer",
    "functions": [],
@@ -1903,11 +1918,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
+   "total": 85,
    "code": 40,
-   "docs": 11,
+   "docs": 12,
    "tests": 20,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2035,11 +2050,11 @@
    ]
   },
   "tip-audit": {
-   "total": 56,
+   "total": 57,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 19,
+   "records": 20,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2954,7 +2969,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18291,
+  "explain map": 18372,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -2966,20 +2981,20 @@
   "unclassified": 0
  },
  "counts": {
-  "universe": 94,
+  "universe": 95,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 86,
+  "orphans": 87,
   "views": 23,
   "one_off": 27,
-  "different": 36,
+  "different": 37,
   "unclassified": 0,
-  "view_share": 0.267,
+  "view_share": 0.264,
   "found_by": {
    "renderer": 34,
-   "printer": 52
+   "printer": 53
   },
-  "orphan_lines": 38587,
+  "orphan_lines": 38760,
   "views_without_ir": 0
  }
 }
