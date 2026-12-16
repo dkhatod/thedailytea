@@ -22,11 +22,24 @@ The schema these flows touch is in `docs/schema.md`. The invariants are in
 
 ## 1. Signup and onboarding
 
-Signup creates the account and session. An un-onboarded user reaches the
-onboarding page, where they can preview and confirm a shared default starter
-set. One onboarding transaction creates that user's paper and source links,
-marks the user onboarded, and queues a compose. The worker refreshes sources
-independently, then composes an edition even when one or more sources fail.
+Signup creates the account and session. Until `users.onboarded_at` is set, login
+redirects into onboarding. Opening `/onboarding` **prepares** the first paper
+with a GET that writes — `GET /v1/onboarding/paper`, idempotent like
+`GET /v1/profiles/default` — and shows the shared source manager over it, with
+the starter set already followed. The reader unticks what they do not want and
+presses "Create my paper". `POST /v1/onboarding` takes that selection, unlinks
+the unticked sources from this paper, marks the user onboarded and queues a
+compose job in one transaction; the edition itself is built later by the
+worker. The worker refreshes every source independently under the
+first-edition budget, then composes the edition from whatever arrived; a source
+that fails records its own failure and does not stop the edition.
+
+`skip_setup` is a request-shape field, not a mode: `OnboardingRequest`
+(`backend/app/api/v1/onboarding_shapes.py`) requires the literal `true` and
+forbids unknown keys. The web client always sends it; the handler never
+branches on it. Without it the request is rejected, and it changes nothing
+after validation. `selection` is optional in the shape; the welcome screen
+always sends `{shown, selected}` (the ids it displayed and the ticked subset).
 
 ``` mermaid
 sequenceDiagram
@@ -36,44 +49,71 @@ sequenceDiagram
     participant A  as api (FastAPI)
     participant DB as Postgres
     participant Wk as worker
-    participant P  as RSS plugin
+    participant P  as plugin
 
     U->>W: Open /onboarding
-    W->>A: GET /v1/onboarding/catalog
-    A-->>W: Starter sources
-    W-->>U: Preview default paper and ask for confirmation
-    U->>W: Confirm create my paper
-    W->>A: POST /v1/onboarding {skip_setup: true}
-    A->>DB: BEGIN; lock user
-    A->>DB: INSERT/SELECT profiles (front_page, default schedule)
-    A->>DB: INSERT sources and profile_sources (user-owned)
-    A->>DB: INSERT compose job; UPDATE users.onboarded_at
+    W->>A: GET /v1/onboarding/paper (prepare; a GET that writes)
+    A->>DB: BEGIN; SELECT user FOR UPDATE
+    A->>DB: SELECT or create first paper (My paper, front_page layout, curated composer, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same preset)
+    A->>DB: INSERT starter sources and profile_sources once, if the paper never had a source (6 Substack + configured YouTube, news, RSS, recipe = 14)
     A->>DB: COMMIT
-    A-->>W: 202 {profile_id, job_id}
-    W-->>U: Preparing your first paper
+    A-->>W: {profile_id, name}
+    W->>A: GET /v1/profiles/{profile_id}/sources
+    A-->>W: Paper sources, all pre-checked
+    W->>A: GET /v1/onboarding/catalog (suggestions for the Add field; static)
+    A-->>W: Starter catalog
+    W->>A: GET /v1/plugins (configured-plugin cards)
+    A-->>W: Loaded plugins
+    W-->>U: Welcome: the source manager over the prepared paper
+    U->>W: Untick sources, press Create my paper
+    W->>A: POST /v1/onboarding {skip_setup: true, selection: {shown, selected}}
+    A->>DB: BEGIN; SELECT user FOR UPDATE; prepare again (a no-op when setup already did)
+    Note over A,DB: only while onboarded_at is null
+    A->>DB: unlink (shown - selected) from this paper; sources are not archived and other papers are untouched
+    A->>DB: SELECT latest compose job for the onboarding dedupe key (user, profile)
+    alt job is active or succeeded
+        A->>A: reuse job_id
+    else no job, or it failed or is dead
+        A->>DB: INSERT compose job (slot onboarding, trigger manual, first_edition true, run_at now)
+    end
+    A->>DB: UPDATE users SET onboarded_at = COALESCE(onboarded_at, now()); COMMIT
+    A-->>W: 202 (200 when the job was reused) {profile_id, job_id}
+    W-->>U: 303 to /onboarding?profile=...&job=... (preparing scene)
 
     Wk->>DB: Claim compose job
+    Note over Wk: trigger manual refreshes before composing; first_edition selects the longer refresh budget and pays for pictures
     par Per-source refresh (failure stays local)
-        Wk->>P: Fetch source A
+        Wk->>P: fetch(ctx, config) for source A
         P-->>Wk: Items or typed failure
-        Wk->>DB: Store items and source run state
+        Wk->>DB: INSERT items, item_versions, source_runs (the failure is stated on the source)
     and
-        Wk->>P: Fetch source B
+        Wk->>P: fetch(ctx, config) for source B
         P-->>Wk: Items or typed failure
-        Wk->>DB: Store items and source run state
+        Wk->>DB: INSERT items, item_versions, source_runs
     end
-    Wk->>DB: Compose immutable edition with available items
+    Wk->>DB: Compose immutable edition: number, then date = the paper's calendar day now, then INSERT edition, edition_items, edition_cuts, profile_item_seen
     W->>A: GET /v1/jobs/{job_id} (poll)
     A-->>W: pending/running/succeeded/failed
     W->>A: GET /v1/profiles/{profile_id}/editions
     A-->>W: First edition exists
+    W->>A: GET /v1/profiles/{profile_id}/sources (run rows feed the progress count)
     W-->>U: Open the first edition in the reader (/papers/{profile_id}/editions/{number})
 ```
 
-**Why this matters for review.** Onboarding writes the profile, links normal
-source records, enqueues a job, and sets `onboarded_at` in one transaction.
-Test that transaction, retry idempotency, user scoping, and partial-source
-failure behavior. A failed compose must not leave onboarding half-written.
+**Why this matters for review.** Onboarding is two idempotent calls, not one:
+`GET /v1/onboarding/paper` writes the paper, its default schedule and its
+starter links (14, followed once — a source the reader removes stays removed);
+`POST /v1/onboarding` unlinks only displayed, unticked sources from this paper,
+reuses an active or successful onboarding compose, queues one otherwise, and
+sets `onboarded_at` in the same transaction. The compose payload carries
+`slot=onboarding`, `trigger=manual` and `first_edition=true`; because of the
+manual trigger the worker refreshes before composing, and the edition's date is
+the paper's local calendar day at compose time, not the request time. Test the
+prepare/creation split, retry idempotency, the selection bounds (a selected id
+outside `shown`, or a shown id not on the paper, is a 404), user scoping, and
+that a failing or slow source leaves its own run row and still lets the edition
+ship. A failed compose leaves the prepared paper and its links in place and
+shows the retry action; it does not strand the user.
 
 ---
 
