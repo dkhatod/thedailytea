@@ -25,6 +25,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
+from app.config_telemetry import DEFAULT_TELEMETRY_DIR
 from app.telemetry import PerformanceRecorder
 from app.telemetry_cli import query_report
 from app.telemetry_kinds import KIND_TABLES, parse_kinds
@@ -113,7 +114,10 @@ def test_empty_directory_or_master_off_disables_everything() -> None:
     assert make_settings(telemetry=False, telemetry_dir=".cache/telemetry").telemetry is False
 
 
-def test_env_overrides_and_legacy_aliases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_env_overrides_and_legacy_names_are_rejected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`TDT_TELEMETRY_DIR` is the one name; the two legacy spellings are gone, not aliased."""
     monkeypatch.setenv("TDT_TELEMETRY", "false")
     monkeypatch.setenv("TDT_TELEMETRY_KINDS", "jobs, http")
     monkeypatch.setenv("TDT_TELEMETRY_DIR", str(tmp_path / "new"))
@@ -122,12 +126,19 @@ def test_env_overrides_and_legacy_aliases(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert settings.telemetry_kinds == "jobs,http"
     assert settings.telemetry_dir == str(tmp_path / "new")
 
-    for alias in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
-        monkeypatch.delenv("TDT_TELEMETRY_DIR", raising=False)
-        monkeypatch.delenv("TDT_PERFORMANCE_DIR", raising=False)
-        monkeypatch.delenv("PERFORMANCE_DIR", raising=False)
-        monkeypatch.setenv(alias, str(tmp_path / alias))
-        assert make_settings().telemetry_dir == str(tmp_path / alias)
+    # The legacy TDT_ name is now an unknown TDT_ variable: Settings refuses it outright.
+    monkeypatch.setenv("TDT_PERFORMANCE_DIR", str(tmp_path / "legacy"))
+    with pytest.raises(ValidationError, match="unknown environment variable"):
+        make_settings()
+    monkeypatch.delenv("TDT_PERFORMANCE_DIR")
+
+    # The bare name never had the TDT_ prefix, so it is ignored either way: alone the default
+    # stands, and beside the real name the real name wins.
+    monkeypatch.delenv("TDT_TELEMETRY_DIR")
+    monkeypatch.setenv("PERFORMANCE_DIR", str(tmp_path / "bare"))
+    assert make_settings().telemetry_dir == DEFAULT_TELEMETRY_DIR
+    monkeypatch.setenv("TDT_TELEMETRY_DIR", str(tmp_path / "new"))
+    assert make_settings().telemetry_dir == str(tmp_path / "new")
 
 
 def test_unknown_telemetry_kind_is_rejected() -> None:

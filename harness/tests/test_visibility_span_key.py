@@ -111,3 +111,15 @@ def test_compose_stages_empty_page_says_it_is_not_measured(tmp_path: Path) -> No
     assert "0 rows matched" in md
     assert reports.EMPTY_NOTES["compose-stages"] in md
     assert "TDT_TELEMETRY" in md
+
+
+def test_spans_directory_env_fallback_names_only_tdt_telemetry_dir(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """One env name: `TDT_TELEMETRY_DIR`; the dropped legacy names fall back to the default."""
+    monkeypatch.delenv("TDT_TELEMETRY_DIR", raising=False)
+    monkeypatch.setenv("TDT_PERFORMANCE_DIR", str(tmp_path / "legacy-tdt"))
+    monkeypatch.setenv("PERFORMANCE_DIR", str(tmp_path / "legacy-bare"))
+    assert lake._performance_dir(None) == ROOT / "harness-local" / "performance"
+    monkeypatch.setenv("TDT_TELEMETRY_DIR", str(tmp_path / "telemetry"))
+    assert lake._performance_dir(None) == tmp_path / "telemetry"

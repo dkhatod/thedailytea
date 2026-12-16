@@ -128,7 +128,7 @@ def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
     """An `AliasChoices` field reads its declared names and its own; a bare field reads its own."""
     code, out, err = _run("--key", "telemetry_dir")
     assert code == 0, err
-    assert "env: PERFORMANCE_DIR, TDT_PERFORMANCE_DIR, TDT_TELEMETRY_DIR, TELEMETRY_DIR\n" in out
+    assert "env: TDT_TELEMETRY_DIR, TELEMETRY_DIR\n" in out
     code, out, err = _run("--key", "secrets_key")
     assert code == 0, err
     assert "env: SECRETS_KEY\n" in out

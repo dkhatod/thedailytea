@@ -335,7 +335,7 @@ def test_the_capacity_helper_strips_every_derived_parameter_before_the_child(
 def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: Path) -> None:
     """The rule pops names the tree mentions; a typo nobody mentions still reaches `Settings`.
 
-    `TDT_PERFORMANCE_DIR` is declared by `Settings`, so it passes through unchanged; a mis-typed
+    `TDT_TELEMETRY_DIR` is declared by `Settings`, so it passes through unchanged; a mis-typed
     setting is not in the sources and is not popped, so `Settings` still refuses it (leg (c) in
     `test_the_kit_verb_crosses_under_a_name_the_app_does_not_police` pins the refusal itself).
     """
@@ -346,7 +346,7 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
         "MEMGUARD_QUIET": "1",
         "MEMGUARD_KIT": "verify-fast",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-        "TDT_PERFORMANCE_DIR": str(tmp_path / "perf"),
+        "TDT_TELEMETRY_DIR": str(tmp_path / "telemetry"),
         "TDT_TYPOED_SETTING_NAME": "x",
         "TDT_API_HOST": "0.0.0.0",  # noqa: S104 - a setting value, not a bind
     }
@@ -361,7 +361,7 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
     )
     assert done.code == 0, (done.code, done.stderr[-800:])
     assert done.stdout.strip().splitlines()[-1] == (
-        '["TDT_PERFORMANCE_DIR", "TDT_TYPOED_SETTING_NAME"]'
+        '["TDT_TELEMETRY_DIR", "TDT_TYPOED_SETTING_NAME"]'
     ), (done.stdout, done.stderr)
 
 

@@ -14,7 +14,7 @@ from app.config_telemetry import DEFAULT_TELEMETRY_DIR
 def test_real_settings_accepts_telemetry_directory(monkeypatch, value):
     monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
     monkeypatch.setenv("SECRETS_KEY", "x" * 32)
-    monkeypatch.delenv("PERFORMANCE_DIR", raising=False)
+    monkeypatch.delenv("TDT_PERFORMANCE_DIR", raising=False)
     if value is not None:
         monkeypatch.setenv("TDT_TELEMETRY_DIR", value)
     expected = DEFAULT_TELEMETRY_DIR if value is None else value

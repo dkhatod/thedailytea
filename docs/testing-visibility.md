@@ -535,8 +535,7 @@ Telemetry is on by default. `Settings.telemetry_dir` defaults to
 creates, the path the worker and API both write and `lake._performance_dir`
 already falls back to. `TDT_TELEMETRY=false` (or an empty `telemetry_dir`)
 disables it: no directory, thread, middleware or SQL listener. Override the
-path with `TDT_TELEMETRY_DIR` (legacy `TDT_PERFORMANCE_DIR` / `PERFORMANCE_DIR`
-are still accepted) and narrow the kinds with `TDT_TELEMETRY_KINDS`
+path with `TDT_TELEMETRY_DIR` — the one env name — and narrow the kinds with `TDT_TELEMETRY_KINDS`
 (`jobs,http,resources`, empty = all). Every request appends one `product_spans`
 row: route *template*, status, `duration_ms`, `query_count`, `rows_returned`,
 `response_bytes`. `$OBS ingest` copies it into the lake beside the worker's job

@@ -438,10 +438,9 @@ def ingest_all_pending() -> list[str]:
 def _performance_dir(performance_dir: Path | None) -> Path:
     if performance_dir is not None:
         return Path(performance_dir).expanduser()
-    for name in ("TDT_TELEMETRY_DIR", "TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
-        value = os.environ.get(name)
-        if value:
-            return Path(value).expanduser()
+    value = os.environ.get("TDT_TELEMETRY_DIR")
+    if value:
+        return Path(value).expanduser()
     return REPO_ROOT / "harness-local" / "performance"
 
 

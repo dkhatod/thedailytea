@@ -2,8 +2,8 @@
 
 Only the `TDT_` prefix is policed, because the bare names (DATABASE_URL,
 SECRETS_KEY, ...) collide with unrelated tooling in a developer's shell. A
-declared alias (for example the legacy `TDT_PERFORMANCE_DIR`) is configuration
-too, so the guard reads every alias choice the fields declare.
+declared alias (for example `TDT_TELEMETRY_DIR`) is configuration too, so the
+guard reads every alias choice the fields declare.
 
 Split out of `app/config.py` (same mixin shape as `config_connections.py`) so
 the settings model stays under its size budget.

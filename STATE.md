@@ -1,36 +1,31 @@
-# Lane telemetry-followups — state (final)
+# Lane telemetry-drop-legacy-env — state
 
-Branch `lane/telemetry-followups` off `ab50e2f81` (`lane/telemetry-default-on`; telemetry branch not merged into
-`origin/land/final5` at start).
+Branch `lane/telemetry-drop-legacy-env` off `40179f5aa` (`lane/telemetry-followups`; telemetry branches not
+merged into `origin/land/final5` at start).
 
-## As built (5 review followups)
+## What exists (first commit)
 
-1. `docs/first-edition-performance-telemetry-design.md`: Best-effort and Measured cost are separate bullets.
-2. Same doc cost bullet: per-recorder row width stated; API + worker = 86,400 rows/day ≈ 2.80 MiB CSV
-   (0.42 MiB Parquet); span counts are 47 scheduled-ingest, 49 compose, 50 first-edition.
-3. `harness/tests/test_dev_worker.py` docstring names `<repo>/harness-local/performance`.
-4. Stale refs: `harness/report/test-value.md` nodeid -> `test_master_off_writes_nothing`;
-   `harness/tests/test_visibility_routes.py` uses `TDT_TELEMETRY_DIR`;
-   `backend/tests/test_config_roundtrip.py` derives its six-field alias census from `Settings.model_fields`
-   (stays at its 63-line budget).
-5. One owner for "is telemetry on": `app/config_telemetry.py::telemetry_on(settings)`; `Settings.telemetry_on`
-   delegates to it; `telemetry_boot.start_worker_recorder` and `http_telemetry.enable_if_configured` both call it.
-   New tests in `backend/tests/test_telemetry_defaults.py`: agreement matrix on/off × empty/non-empty and
-   monkeypatching the shared predicate turns both adapters off.
-
-## Checks
-
-- Owning tests: 35 passed, 1 skipped in the four backend files; dev_worker + visibility_routes green;
-  `harness/tests/test_visibility_routes.py` + `scripts/tests/test_config_explain.py`
-  + `scripts/tests/test_kit_receipts.py` = 44 passed.
-- `make verify-changed BASE=ab50e2f81`: green, static 10.8 s + tests 170.7 s = 186.4 s,
-  175 file(s) selected, 1409 passed, 0 failed, 804 skipped.
-- `make check-sizes-changed BASE=ab50e2f81`: 0 over budget, 0 over ceiling.
-- `make verify-static-delta BASE=ab50e2f81`: PASS, 0 new.
-- `scripts/rederive.py`: every pin matches (census/scripts/reachable/report unchanged at final commit).
-- `make walls-refresh`: scenarios wall re-read (49 cases, green in 5.1 s) and recorded at 0bb0bac5a.
-- `make tip-audit ARGS=--require-tip`: 65/65 checks pass, 0 red, 0 of 4 walls STALE, tree clean at faf358b33.
+- Dropped the legacy env aliases for the telemetry directory (owner ruling 16 Dec: no backward compat):
+  `backend/app/config_telemetry.py` `AliasChoices("TDT_TELEMETRY_DIR")` only; `harness/bin/tdt_test_visibility/lake.py`
+  env fallback reads `TDT_TELEMETRY_DIR` only; docstrings in `config_env.py` / `http_telemetry.py` no longer
+  name a legacy alias.
+- Tests red-first: `backend/tests/test_telemetry_defaults.py::test_env_overrides_and_legacy_names_are_rejected`
+  (red at base: alias accepted; green: `TDT_PERFORMANCE_DIR` refused as unknown `TDT_*`, bare `PERFORMANCE_DIR`
+  ignored) and `harness/tests/test_visibility_span_key.py::test_spans_directory_env_fallback_names_only_tdt_telemetry_dir`
+  (was failing at base because lake read the legacy names).
+- Other tests updated: `backend/tests/test_telemetry_worker_bootstrap.py`, `harness/tests/test_dev_worker.py`,
+  `scripts/tests/test_config_explain.py`, `scripts/tests/test_kit_receipts.py`.
+- Docs same commit: design page, `docs/testing-visibility.md`, `docs/decisions.md` (history + new confirmed
+  ruling); `.env.example` and `docs/development-setup.md` were already clean (`TDT_TELEMETRY_DIR` only).
+- `harness/report/test-value.md` removed nodeid and `test_visibility_routes.py:299` were already fixed at base
+  (commit `f13d963d7`, one before the base sha).
 
 ## Next command
 
-Nothing in this lane's scope; no merge/push. Handoff: owner may merge `lane/telemetry-followups`.
+`make verify-changed BASE=40179f5aa`, `static_delta --base 40179f5aa`, `scripts/rederive.py`,
+`make tip-audit ARGS=--require-tip`; then the worklog `evidence/worklogs/lanes/telemetry-drop-legacy-env.md`.
+
+## Open question
+
+None. Tests green: 125 passed, 1 skipped (no TEST_DATABASE_URL); `test_kit_receipts.py` 13 passed.
+`check_sizes.py --changed 40179f5aa`: 0 over budget, 0 over ceiling.

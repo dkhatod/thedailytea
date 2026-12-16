@@ -2,7 +2,7 @@
 
 On by default and free when off: nothing here is imported, no middleware or
 SQLAlchemy listener is installed unless `TDT_TELEMETRY` is on and
-`Settings.telemetry_dir` (``TDT_TELEMETRY_DIR``, legacy ``TDT_PERFORMANCE_DIR``)
+`Settings.telemetry_dir` (``TDT_TELEMETRY_DIR``)
 names a private directory. Then each request appends one ``product_spans`` row
 to the worker's local store, which `observe ingest` folds into the lake.
 

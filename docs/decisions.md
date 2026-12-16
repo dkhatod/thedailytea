@@ -210,8 +210,8 @@ reds; only a history with no merge commits at all (squashed) falls back to an an
 **Confirmed — local telemetry is ON by default, one master switch and a kinds selector (16 December
 2026).** Owner ruling: "telemetry should be default on. We want data, we want visibility into our
 product." `Settings.telemetry` (`TDT_TELEMETRY`, default true) is the master switch;
-`Settings.telemetry_dir` (`TDT_TELEMETRY_DIR`; legacy `TDT_PERFORMANCE_DIR`/`PERFORMANCE_DIR`
-still accepted) defaults to `<repo>/harness-local/performance`, the path `lake._performance_dir`
+`Settings.telemetry_dir` (`TDT_TELEMETRY_DIR`; the legacy `TDT_PERFORMANCE_DIR`/`PERFORMANCE_DIR`
+aliases first shipped here were dropped the same day, see the ruling below) defaults to `<repo>/harness-local/performance`, the path `lake._performance_dir`
 already reads and both the API and worker write; `Settings.telemetry_kinds`
 (`TDT_TELEMETRY_KINDS`, default empty = all) selects `jobs`/`http`/`resources` through the single
 kind→table map in `backend/app/telemetry_kinds.py`. `TDT_TELEMETRY=false` or an empty directory
@@ -222,6 +222,9 @@ rebuilt in place with NULL → '') so concurrent sources in one millisecond stop
 measured in [the design page](first-edition-performance-telemetry-design.md). **Provisional** on
 HTTP sampling: every request is recorded today; add sampling if real traffic fills the 64 MiB
 budget and `dropped` climbs.
+
+**Confirmed — one env name for the telemetry directory, no backward compat (16 December 2026).**
+Owner ruling: "no need for backward compat, legacy is deleted, we high velocity and lean." `TDT_TELEMETRY_DIR` is the only env name for `Settings.telemetry_dir`: `TDT_PERFORMANCE_DIR` and `PERFORMANCE_DIR` left `AliasChoices` in `backend/app/config_telemetry.py` and the lake's env fallback (`harness/bin/tdt_test_visibility/lake.py`), so `TDT_PERFORMANCE_DIR` is now refused like any unknown `TDT_*` name and the bare `PERFORMANCE_DIR` is ignored (it never carried the `TDT_` prefix). `make config --key telemetry_dir` lists only `TDT_TELEMETRY_DIR` and `TELEMETRY_DIR`.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

@@ -37,9 +37,7 @@ class TelemetryConfig(BaseModel):
     )
     telemetry_dir: str = Field(
         default=DEFAULT_TELEMETRY_DIR,
-        validation_alias=AliasChoices(
-            "TDT_TELEMETRY_DIR", "TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"
-        ),
+        validation_alias=AliasChoices("TDT_TELEMETRY_DIR"),
         description=(
             "Private owner-only directory for job spans, HTTP request spans and resource "
             "samples; defaults to the repo's gitignored harness-local/performance; empty "
