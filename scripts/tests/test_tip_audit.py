@@ -1,4 +1,4 @@
-"""`make tip-audit` bites: each of the four checks reds on the defect the review found by hand.
+"""`make tip-audit` bites: each check reds on the defect the review found by hand.
 
 The wall this file guards is the one that audits the other four, so its own failure mode is the
 worst in the tree: an audit that prints `ok` while a certificate is stale is how four walls read
@@ -202,6 +202,51 @@ def test_one_number_read_by_three_walls_reds_when_the_owner_disagrees(tmp_path) 
     assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
     why = audit.findings[0].why
     assert "117" in why and "115" in why and "sabotage" in why
+
+
+def _reachable_tree(tmp_path: Path, *, pin: int) -> Path:
+    """A tree with one live module and its pin: `harness/harness.toml` is the *real* one.
+
+    `path_roots` is that file's fact and a copy here would be a second spelling of it, so the
+    import that makes `harness/core/newbit.py` live resolves the way the shipped tree does.
+    """
+    (tmp_path / "harness" / "core").mkdir(parents=True)
+    (tmp_path / "scripts" / "tests").mkdir(parents=True)
+    (tmp_path / "harness" / "harness.toml").write_text(
+        (REGISTRY.parent / "harness.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (tmp_path / "Makefile").write_text("", encoding="utf-8")
+    (tmp_path / "harness" / "core" / "newbit.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "scripts" / "tests" / "test_newbit.py").write_text(
+        "from harness.core import newbit\n", encoding="utf-8"
+    )
+    (tmp_path / "scripts" / "reachable_pins.json").write_text(
+        json.dumps({"pinned": {"live": pin, "manual": 0, "one-shot": 0, "orphan": 0}}),
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+def test_a_live_module_born_without_its_pin_bump_reds_by_name(tmp_path) -> None:
+    """16 Dec: `lane/kit-guard` added `harness/core/guard_env.py` live and left the pin at 279.
+
+    Both lanes graded 45/45 because no check here read the reachability ratchet; this is that
+    check, on a one-module tree whose only defect is a pin one short of what the owner counts.
+    """
+    root = _reachable_tree(tmp_path, pin=0)
+    audit = tip_audit.Audit()
+    tip_audit.reachability(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
+    assert audit.findings[0].check == "pin"
+    assert "live grew to 1 against a pin of 0" in audit.findings[0].why
+
+
+def test_the_same_tree_is_green_when_the_pin_matches(tmp_path) -> None:
+    """The neighbour of the red above, same tree, only `pinned.live` differs."""
+    root = _reachable_tree(tmp_path, pin=1)
+    audit = tip_audit.Audit()
+    tip_audit.reachability(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
 
 
 def test_an_argument_is_a_refusal() -> None:

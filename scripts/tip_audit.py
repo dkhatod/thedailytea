@@ -14,7 +14,7 @@ whether the four of them still describe the same tree. This is that tool, and it
 cheap: **no proof is re-run** (the mutation wall costs minutes and this costs 0.2 s), because every
 defect above is visible in files the walls read.
 
-Four checks, one verdict each -- red means a certificate in somebody's report is not true here:
+Five checks, one verdict each -- red means a certificate in somebody's report is not true here:
 
 - **anchor** -- a catalogue entry whose `find` no longer occurs in its target proves nothing about
   its guard. `INEFFECTIVE` is the mutation engine's own word for it and it costs a full run to
@@ -36,6 +36,12 @@ Four checks, one verdict each -- red means a certificate in somebody's report is
 - **shared** -- one number read by more than one wall must come from one owner. The spawn counter
   is the exemplar (the wall, the knob proof and the scenario corpus all read it), so the table is
   data: a second shared instrument is a line here, not a new procedure.
+- **pin** -- `scripts/reachable.py --check`'s verdict at *this* tree, read through the owner's own
+  `judged`, `pins_of` and `check_lines` (no graph re-derived here). 16 Dec: kit-guard added
+  `harness/core/guard_env.py` live, imported by `scripts/tests/test_kit_receipts.py` and
+  `harness/core/capacity_guard.py`, without bumping `pinned.live`; both it and `lane/piped` graded
+  45/45 green because no check here read the ratchet, and the composed tip landed at 281 against a
+  pin of 280. A lane that adds a live module without its pin bump is red here, at its own tip.
 
 **One line per wall: `wall · number · sha`** -- the metrology point of the review, and the shape
 the repo already has (`expires` in `evidence/reds.jsonl`, the claim base in
@@ -86,6 +92,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
+import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -412,6 +419,23 @@ def shared(audit: Audit, root: Path = ROOT) -> None:
             )
 
 
+# --- pin: the reachability ratchet must hold at this tree, not at a lane's own tip -------
+def reachability(audit: Audit, root: Path = ROOT) -> None:
+    """`scripts/reachable.py --check` at this tree, in the owner's own words.
+
+    One finding, not one per module: the ratchet is a single verdict (`check_lines` empty or not),
+    and its sentences are `reachable`'s -- a second wording here would be a second owner of the
+    same red and the two would disagree the first time the ratchet's message changed. Pure read
+    (ASTs of the judged and test sources plus `reachable_pins.json`), measured 16 Dec at 1.9 s.
+    """
+    verdicts, live = reachable.judged(root)
+    problems = reachable.check_lines(verdicts, reachable.pins_of(root), live)
+    if problems:
+        audit.red("pin", "reachable --check", "; ".join(problems))
+    else:
+        audit.ok("pin", "reachable --check")
+
+
 # --- the sha a wall's number is true at -------------------------------------------------
 def inputs_digest(paths: tuple[str, ...], root: Path = ROOT) -> str:
     """The wall's input set as one number: `git ls-tree` of exactly those paths at `HEAD`.
@@ -563,7 +587,7 @@ WRITING = frozenset({"--record", "--refresh"})
 
 
 def main(argv: list[str]) -> int:
-    """Run the four checks and the staleness check. An argument is a refusal: a mode nobody
+    """Run the five checks and the staleness check. An argument is a refusal: a mode nobody
     audited must not read green."""
     unknown = [one for one in argv if one not in MODES]
     if unknown or len(set(argv)) != len(argv) or len(argv) > 1:
@@ -579,6 +603,7 @@ def main(argv: list[str]) -> int:
     census(audit)
     agree(audit)
     shared(audit)
+    reachability(audit)
     certs(audit)
     print(render(audit))
     return 1 if audit.failures or not audit.staleness_checked else 0
