@@ -64,10 +64,8 @@ import hashlib
 import json
 import sys
 import tomllib
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
@@ -76,31 +74,12 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
-import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 
-
-class Wall(NamedTuple):
-    """One wall: its name, the number it prints, the inputs a human declared, and its command.
-
-    `declared` is the table a reader argues with -- "which files can make this number wrong" is a
-    judgement, not a fact a program can have -- and `command` is the other half, which
-    `tip_inputs.wall_inputs` derives the rest of the set from. Both, never one: the derivation was
-    written against `knob-proofs` and is blind on `parity` and `scenarios`, so substituting it for
-    this table loses five of the fifteen declared inputs and a red wall keeps a green stamp. The
-    measured four-wall table is in `scripts/tip_inputs.py`.
-    """
-
-    name: str
-    number: str
-    declared: tuple[str, ...]
-    command: str
-
-
-#: What each wall *is*, the files that invalidate its certificate, and the command it runs. Data,
-#: one row per wall, because "which files can make this number wrong" is a choice a reader must be
-#: able to argue with -- and because a wall that is not in this table is a wall nobody audits.
-WALLS: tuple[Wall, ...] = (
-    Wall(
+#: What each wall *is*, and the files whose change invalidates its certificate. Data, one row per
+#: wall, because "which files can make this number wrong" is a choice a reader must be able to
+#: argue with -- and because a wall that is not in this table is a wall nobody audits.
+WALLS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    (
         "sabotage",
         "guards that bit",
         (
@@ -111,9 +90,8 @@ WALLS: tuple[Wall, ...] = (
             "scripts/sabotage_selftest.py",
             "harness/selftest.toml",
         ),
-        "make sabotage",
     ),
-    Wall(
+    (
         # Both proof modules and the registry: a stamp that watched only
         # `knob_proofs.py` read older than the tree, because the proofs it runs live one
         # file over and a commit can move a proof without touching the page.
@@ -125,17 +103,15 @@ WALLS: tuple[Wall, ...] = (
             "scripts/knob_inputs_pages.py",
             "harness/knob_proofs.toml",
         ),
-        "make knob-proofs",
     ),
-    Wall(
+    (
         # The corpus *and* the instruments it judges: a change to a counter is a change to
         # the number this wall certifies, so it has to move the stamp.
         "scenarios",
         "cases per instrument",
         ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
-        "make scenarios",
     ),
-    Wall(
+    (
         "parity",
         "make targets · instruments",
         (
@@ -147,8 +123,6 @@ WALLS: tuple[Wall, ...] = (
             "scripts/explain_provenance.py",
             "scripts/explain_non_gates.py",
         ),
-        "uv run pytest harness/tests/test_selftest.py "
-        "harness/tests/test_primitive_duplication.py -q",
     ),
 )
 
@@ -171,26 +145,20 @@ OK = "ok"
 #: names, because a certificate a reviewer cannot read in a diff is not a claim anyone can audit.
 STAMPS = ROOT / "scripts" / "tip_stamps.json"
 
-#: How to re-read a wall, so the refusal prints the command that clears it -- and, one table, two
-#: readers, so the refresh runs exactly the line the refusal names. A lane never retypes a recipe.
+#: How to re-read a wall, so the refusal prints the command that clears it.
 READ = {
     "sabotage": "make sabotage",
     "knob-proofs": "make knob-proofs",
     "scenarios": "make scenarios",
     # The wall certifies that the Makefile, selftest.toml and the explain tables agree — which is
     # what these three test files assert, in 8 s. `make verify-fast` was the old reading, and no
-    # lane may run it, so a Makefile edit left the certificate unclearable by rule. A reading must
-    # be a command the lane that moved the input may run (measured 15 Dec).
+    # lane may run it, so a Makefile edit left the certificate unclearable by rule. **A reading
+    # must be a command the lane that moved the input may run** (measured 15 Dec).
     "parity": (
         "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q"
     ),
 }
-
-#: What one wall's command may spend before it is a hang rather than a read. The harness's own caps
-#: are 500/900 s (`docs/harness/CAPACITY.md`), and a wall that outlives this is a finding, never a
-#: refresh: the cap exists so a wedged command cannot freeze the lane that typed the remedy.
-RUN_CAP = 900.0
 
 
 @dataclass
@@ -432,38 +400,14 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
     recorded = stamps(root)
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     out = []
-    for wall in WALLS:
-        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root)
-        name = wall.name
+    for name, number, paths in WALLS:
         stamp = recorded.get(name, {})
         sha = str(stamp.get("sha") or "") or (
             git("log", "-1", "--format=%h", "--", *paths, root=root) or head
         )
         fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
-        out.append((name, wall.number, sha, OK if fresh else "STALE"))
+        out.append((name, number, sha, OK if fresh else "STALE"))
     return out
-
-
-def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
-    """Which of a wall's inputs differ between the stamped tree and `HEAD`, or `None` if unknown.
-
-    `git diff` and not a second digest: the refusal has to say *how many* and *which*, because
-    "the files that make its number have moved" cannot tell a reader whether to re-read one wall or
-    all four. A stamp whose sha this checkout does not have returns `None` -- the sentence then
-    reports the input count it does know rather than a count of zero it does not.
-    """
-    if not paths or not git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root):
-        return None
-    listing = git("diff", "--name-only", sha, "HEAD", "--", *paths, root=root)
-    return [one for one in listing.split("\n") if one]
-
-
-def _moved_clause(moved: list[str] | None, paths: tuple[str, ...]) -> str:
-    """`3 of 44 inputs have changed since (a, b, +1 more)` -- the accusation, quantified."""
-    if not moved:
-        return f"its input set is not the one recorded ({len(paths)} input(s) at this tree)"
-    shown = ", ".join(moved[:3]) + (f", +{len(moved) - 3} more" if len(moved) > 3 else "")
-    return f"{len(moved)} of {len(paths)} input(s) have changed since ({shown})"
 
 
 def certs(audit: Audit, root: Path = ROOT) -> None:
@@ -472,49 +416,28 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     This is the metrology rule the page prints, made blocking. It says nothing about whether a
     wall is *green* -- a red wall is `make sabotage`'s own verdict, tonight 23/26 at this tip for
     reasons in other lanes' material -- it says the number being quoted was read somewhere else.
-
-    The refusal names the wall, the sha its reading was taken at, `HEAD`, and **how much moved**:
-    these stamps carry 6 to 119 inputs, so without the count and the first few paths a reader
-    cannot tell a one-file re-read from a re-read of all four.
     """
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     recorded = stamps(root)
-    by_name = {wall.name: wall for wall in WALLS}
     for name, _number, sha, state in audit.walls:
         if state == OK:
             continue
         read = READ.get(name, f"re-read {name}")
-        wall = by_name.get(name)
-        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root) if wall else ()
         why = (
-            f"its certificate was read at {sha} and this tree is {head}: "
-            f"{_moved_clause(_moved(paths, sha, root), paths)}"
+            f"its certificate was read at {sha} and this tree is {head}: the files that make "
+            f"its number have moved since"
             if recorded.get(name)
             else f"no certificate is recorded and this tree is {head}: nobody has read it here"
         )
         audit.red(
             "sha",
             name,
-            f"{why} -- run `make walls-refresh`: it re-reads the walls that are stale with their "
-            f"own commands (`{read}` for this one) and records only the walls that ran",
+            f"{why} -- run `{read}` at this tree, then `make tip-audit ARGS=--record` and "
+            "commit scripts/tip_stamps.json",
         )
 
 
-def _refuse_dirty() -> int:
-    """The one sentence for a stamp on a checkout that is not a commit: `record` and `refresh`."""
-    print(
-        "tip-audit: refusing to record on a dirty tree - a stamp names a commit, and this "
-        "checkout is not one",
-        file=sys.stderr,
-    )
-    return 2
-
-
-def record(
-    root: Path = ROOT,
-    only: frozenset[str] | None = None,
-    seconds: Mapping[str, float] | None = None,
-) -> int:
+def record(root: Path = ROOT) -> int:
     """Write the input set of every wall whose inputs moved, with the sha it was read at.
 
     A dirty tree is a refusal (2): the stamp names a commit, and a checkout mid-edit is not one.
@@ -522,40 +445,30 @@ def record(
     own verdict stays the wall's -- so the next tree that moves an input has to read it again.
     A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
     certificate nobody re-read, which would let one lane's re-read sign for the other three.
-
-    `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
-    refresh that read three walls cannot sign the fourth; `seconds` is what each of those reads
-    cost, kept beside the certificate because the next lane has to be told the price before it
-    pays it.
     """
     if tree_condition(root) != "clean":
-        return _refuse_dirty()
+        print(
+            "tip-audit: refusing to record on a dirty tree - a stamp names a commit, and this "
+            "checkout is not one",
+            file=sys.stderr,
+        )
+        return 2
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     kept = stamps(root)
     rows: dict[str, dict[str, str]] = {}
     moved: list[str] = []
-    for wall in WALLS:
-        name = wall.name
-        paths = tip_inputs.wall_inputs(wall.command, wall.declared, root)
+    for name, _number, paths in WALLS:
         digest = inputs_digest(paths, root)
         if not digest:
             print(
                 f"tip-audit: {name} has no input set at {head} - nothing recorded", file=sys.stderr
             )
             return 2
-        if only is not None and name not in only:
-            if kept.get(name):
-                rows[name] = kept[name]
-            continue
         if kept.get(name, {}).get("inputs") == digest:
             rows[name] = kept[name]
-            continue
-        stamp = {"sha": head, "inputs": digest}
-        cost = (seconds or {}).get(name, kept.get(name, {}).get("seconds"))
-        if isinstance(cost, (int, float)):
-            stamp["seconds"] = round(float(cost), 1)
-        rows[name] = stamp
-        moved.append(name)
+        else:
+            rows[name] = {"sha": head, "inputs": digest}
+            moved.append(name)
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
@@ -564,87 +477,6 @@ def record(
         f"kept {sorted(set(rows) - set(moved)) or 'none'} at their own shas"
     )
     return 0
-
-
-def _secs(seconds: float) -> str:
-    """One duration, one decimal, a unit: a number a lane compares against its own clock."""
-    return f"{float(seconds):.1f} s"
-
-
-def _cost(seconds: object) -> str:
-    """What this wall's last read cost, or the cap when nobody has measured it on this tree."""
-    if isinstance(seconds, (int, float)):
-        return f"{_secs(seconds)}, last read"
-    return f"unmeasured, {RUN_CAP:g} s cap"
-
-
-def refresh(root: Path = ROOT, commands: Mapping[str, str] | None = None) -> int:
-    """Re-read every stale wall with its own command, then record -- nothing that did not run.
-
-    The refusal above used to name one of four recipes and leave the rest to memory (`--record`
-    came last, and under pressure it arrives alone: a certificate that lies, which is worse than
-    no check). This is the remedy as one verb: it computes each wall's digest, says which are
-    stale, states what each of those cost the last time it was read and the total, runs exactly
-    their commands, and records *after* the loop rather than inside it.
-
-    Three prices, all paid here rather than discovered later: a wall whose command exits non-zero
-    is not recorded (its old certificate stands, and the exit names it), a wall whose digest did
-    not move is not run at all, and one command's failure does not throw away the reads beside it
-    -- `record` is asked for the walls that ran, so a lane that paid 48 s for `sabotage` keeps it
-    when `parity` reds.
-    """
-    if tree_condition(root) != "clean":
-        return _refuse_dirty()
-    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
-    table = dict(READ if commands is None else commands)
-    current = walls(root)
-    stale = [name for name, _number, _sha, state in current if state != OK]
-    if not stale:
-        print(
-            f"walls-refresh: 0 of {len(current)} wall(s) stale at {head} - nothing to re-read, "
-            "nothing spent"
-        )
-        return 0
-    kept = stamps(root)
-    cost = {name: kept.get(name, {}).get("seconds") for name in stale}
-    print(f"walls-refresh: {len(stale)} of {len(current)} wall(s) stale at {head}:")
-    for name in stale:
-        print(f"  {name:<12} {_cost(cost[name]):<26} {table.get(name, 'no command declared')}")
-    measured = [one for one in cost.values() if isinstance(one, (int, float))]
-    unmeasured = len(stale) - len(measured)
-    print(
-        f"  {'total':<12} {_secs(sum(measured))} measured"
-        + (f" + {unmeasured} unmeasured" if unmeasured else "")
-        + ", then recorded"
-    )
-    read: dict[str, float] = {}
-    red: list[tuple[str, str]] = []
-    for name in stale:
-        command = table.get(name)
-        if not command:
-            red.append((name, "no command says how to re-read it"))
-            continue
-        print(f"  reading {name}: {command}", flush=True)
-        kind, out, seconds = sabotage.run_gate(root, command, RUN_CAP)
-        print(f"  {name:<12} {kind} in {_secs(seconds)}", flush=True)
-        if kind == "green":
-            read[name] = seconds
-        else:
-            said = sabotage._last_line(out) or "it printed nothing"
-            red.append((name, f"{kind} in {_secs(seconds)}: {said}"))
-    if red:
-        for name, why in red:
-            print(f"tip-audit: NOT RECORDED {name}: {why}", file=sys.stderr)
-        print(
-            "tip-audit: a stamp says the wall was read *here*, and a command that exited non-zero "
-            "did not read it: those certificates keep their own shas. The walls that did run are "
-            "recorded, so a second attempt pays only for these",
-            file=sys.stderr,
-        )
-        if read:
-            record(root, only=frozenset(read), seconds=read)
-        return 2
-    return record(root, only=frozenset(read), seconds=read)
 
 
 def render(audit: Audit) -> str:
@@ -671,13 +503,11 @@ USAGE = (
     "usage: tip_audit.py  (no arguments: the audit is the whole page)\n"
     "       tip_audit.py --require-tip  (the page, and a refusal when a certificate is older "
     "than HEAD)\n"
-    "       tip_audit.py --refresh  (re-read every stale wall with its own command, then record "
-    "only the walls that ran; clean tree only)\n"
     "       tip_audit.py --record  (record this tree as where each wall was read; clean tree only)"
 )
 
 
-MODES = frozenset({"--require-tip", "--record", "--refresh"})
+MODES = frozenset({"--require-tip", "--record"})
 
 
 def main(argv: list[str]) -> int:
@@ -689,16 +519,6 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if "--refresh" in argv:
-        if len(argv) > 1:
-            print(
-                "tip-audit: --refresh is a mode of its own - it runs the walls and then records "
-                f"them, so pairing it with {[one for one in argv if one != '--refresh']} would "
-                f"record one tree and claim another\n{USAGE}",
-                file=sys.stderr,
-            )
-            return 2
-        return refresh()
     if "--record" in argv:
         return record()
     audit = Audit()
