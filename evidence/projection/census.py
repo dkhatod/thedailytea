@@ -114,7 +114,7 @@ PAGE_TOOLS: dict[str, PageTool] = {
     },
 }
 
-#: Stored IR / index each page reads: store -> regex over module text (one pattern per store).
+#: Stored IR each page reads: store -> regex over code (quoted literal or import, not prose).
 IR: dict[str, str] = {
     "reds": r"reds\.jsonl",
     "reviews": r"reviews\.jsonl",
@@ -135,7 +135,7 @@ IR: dict[str, str] = {
     "collected": r"collected\.json|openapi\.json|quarantine\.toml",
     "budgets": r"size_budgets\.json",
     "escalation": r"escalation_paths\.json|verdict_sources",
-    "lanes_ledger": r"tea-lanes|TDT_LANES_DIR|lanes_ledger",
+    "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
     "card_doc": r"HEAD_DOC\s*=",
 }
@@ -176,8 +176,8 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
     "scripts/view.py": (
         "view",
-        "the one read verb: named views as data (explain tables + Makefile -> census, "
-        "tip_stamps/parameter_proofs/selftest -> walls)",
+        "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "
+        "tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)",
     ),
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (

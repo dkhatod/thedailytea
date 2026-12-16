@@ -662,7 +662,6 @@
     "scripts/life_sources.py"
    ],
    "ir": [
-    "lanes_ledger",
     "receipts"
    ],
    "lines": 298,
@@ -1721,6 +1720,7 @@
    ],
    "importers": [],
    "ir": [
+    "claims",
     "explain_tables",
     "parameter_proofs",
     "reds",
@@ -1728,10 +1728,10 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 316,
+   "lines": 405,
    "tool": "",
    "cls": "view",
-   "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls)"
+   "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
   },
   {
    "module": "scripts/vocab.py",
@@ -1759,10 +1759,12 @@
    "prints": 31,
    "targets": [
     "claims",
-    "denominator"
+    "denominator",
+    "view"
    ],
    "importers": [
-    "scripts/denominator.py"
+    "scripts/denominator.py",
+    "scripts/view.py"
    ],
    "ir": [
     "claims"
@@ -2033,11 +2035,11 @@
    ]
   },
   "tip-audit": {
-   "total": 54,
+   "total": 56,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 17,
+   "records": 19,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2977,7 +2979,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38498,
+  "orphan_lines": 38587,
   "views_without_ir": 0
  }
 }
