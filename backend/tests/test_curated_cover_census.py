@@ -2,20 +2,14 @@
 
 Command: `uv run pytest backend/tests/test_curated_cover_census.py`
 
-The witness `test_a_plateless_notice_lead_is_a_type_front_with_a_standfirst` (owner ruling,
-16 Dec) moved here from `test_curated_video.py`, which sat at its 199-line size budget.
-
-The census reads the 8 fixture editions (`tests.curated_fixture.load_editions`; 7 with a lead)
-and, when the owner's corpus is here, the 30 plans `real_day_plans()` loads from it (plain,
-`-desks`, `-refetched-desks`; 27 with a lead). Each lead gets the family `covers_for` admits and
-its `type_front` under the old formula (`not layout.picture and layout.name != "quiet"`) and the
-owner's new one (`not honest_picture and layout.name != "quiet"`), where a lead is *plateless*
-when `not honest_picture` (`layout.picture and has_still(lead)` is false).
-
-Family admission (`covers.json`, `covers_for`) is untouched by the ruling, so a moved family count
-is a regression. A lead with an honest still must get the same front under both formulas, no lead
-may lose a type front (an inversion), and a `picture: false` family with a still available must
-keep its answer (`type_front` stays true unless the family is `quiet`).
+The witness (owner ruling, 16 Dec) moved here from `test_curated_video.py` at its 199-line budget.
+The census reads the 8 fixture editions (7 with a lead) and, when the owner's corpus is here, the
+30 plans `real_day_plans()` loads (27 with a lead). Each lead's family is admitted by `covers_for`,
+and its front is rendered by the real cover builder (`cover_page`), which states a type front as the
+`layout.cover.type_led` finding. Each lead is rendered as its facts stand and again with its own
+still refused (`withdraw`), so the picture-family leads reach the plateless state the 16 Dec ruling
+is about. Family admission is untouched, so a moved count is a regression; no lead may state a front
+the ruling does not give it, and a `picture: false` family with a still stays quiet, never a front.
 """
 
 from __future__ import annotations
@@ -25,12 +19,14 @@ from typing import NamedTuple
 
 import pytest
 
-from app.curated.contracts.absence import stem
+from app.curated.contracts.absence import stem, withdraw
 from app.curated.contracts.blocks import BodyBlock
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.dev.review import CORPUS, real_day_plans
-from app.curated.flow import compose
+from app.curated.flow import compose, cuts_for
+from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import covers_for, floor_family, lead_family
 from tests.curated_fixture import load_editions, load_facts
 from tests.test_curated_video import STYLE, video_lead
@@ -55,24 +51,33 @@ CAPTURED_FAMILIES = {
     "sections": 7,
 }
 
+#: The cover's own tables and frame: one cut per font, the a4 box (`book.cuts_for`).
+CUTS = cuts_for(STYLE)
+FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
+
 
 class Census(NamedTuple):
     leads: int
     plateless: int
     families: dict[str, int]
-    honest_flips: list[str]
-    inversions: list[str]
+    wrong_front: list[str]
+    refused_wrong: list[str]
     picture_off_with_still: list[str]
-    unstable_picture_off: list[str]
+
+
+def _front(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[Reason]:
+    """What the real cover builder states as a type front for this plan's lead."""
+    findings: list[Reason] = []
+    cover_page(STYLE, plan, facts, CUTS, FRAME, findings=findings)
+    return [one for one in findings if one.code == "layout.cover.type_led"]
 
 
 def _census(rows: list[Row]) -> Census:
     families: Counter[str] = Counter()
     leads = plateless = 0
-    honest_flips: list[str] = []
-    inversions: list[str] = []
+    wrong_front: list[str] = []
+    refused_wrong: list[str] = []
     picture_off_with_still: list[str] = []
-    unstable_picture_off: list[str] = []
     for name, plan, facts in rows:
         if plan.lead is None or plan.lead not in facts:
             continue
@@ -81,44 +86,38 @@ def _census(rows: list[Row]) -> Census:
         layout = choices[0].layout if choices else floor_family(STYLE)
         lead = facts[plan.lead]
         honest = layout.picture and has_still(lead)
-        was = not layout.picture and layout.name != "quiet"
-        now = not honest and layout.name != "quiet"
         families[layout.name] += 1
         plateless += not honest
-        if honest and was != now:
-            honest_flips.append(name)
-        if was and not now:
-            inversions.append(name)
         if not layout.picture and has_still(lead):
             picture_off_with_still.append(name)
-            if now != (layout.name != "quiet"):
-                unstable_picture_off.append(name)
+        stated = _front(plan, facts)
+        expected = not honest and layout.name != "quiet"
+        shown = [one.params["family"] for one in stated]
+        if shown != ([layout.name] if expected else []):
+            wrong_front.append(name)
+        refused = facts
+        if lead.picture is not None and lead.picture.url:
+            refused = withdraw(facts, {stem(lead.picture.url)}).items
+        if bool(_front(plan, refused)) != (layout.name != "quiet"):
+            refused_wrong.append(name)
     return Census(
-        leads,
-        plateless,
-        dict(families),
-        honest_flips,
-        inversions,
-        picture_off_with_still,
-        unstable_picture_off,
+        leads, plateless, dict(families), wrong_front, refused_wrong, picture_off_with_still
     )
 
 
 def test_the_fixture_neighbour_census_holds_under_the_new_formula() -> None:
-    """The fixture editions keep their families, and no fixture lead flips or loses its front."""
+    """The fixture editions keep their families; the real cover states each front it should."""
     census = _census([(plan.edition_id, plan, load_facts()) for plan in load_editions()])
     assert census.leads == FIXTURE_LEADS
     assert census.plateless == FIXTURE_PLATELESS
     assert census.families == FIXTURE_FAMILIES
-    assert census.honest_flips == []
-    assert census.inversions == []
-    assert census.picture_off_with_still == []
-    assert census.unstable_picture_off == []
+    assert census.wrong_front == []
+    assert census.refused_wrong == []
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 def test_the_captured_neighbour_census_holds_under_the_new_formula() -> None:
-    """The captured plans keep their families; 0 flips, no inversion, both quiet days unchanged."""
+    """The captured plans keep their families; the real cover states each front it should."""
     plans = real_day_plans()
     rows: list[Row] = [
         (name, plan, {item.item_id: item for item in pool}) for name, plan, pool in plans
@@ -128,12 +127,11 @@ def test_the_captured_neighbour_census_holds_under_the_new_formula() -> None:
     assert census.leads == CAPTURED_LEADS
     assert census.plateless == CAPTURED_PLATELESS
     assert census.families == CAPTURED_FAMILIES
-    assert census.honest_flips == []
-    assert census.inversions == []
-    # The two picture:false-with-still days are the quiet fold: they stay quiet, not flipped
-    # to or away from a type front.
+    assert census.wrong_front == []
+    assert census.refused_wrong == []
+    # The two picture:false-with-still days are the quiet fold: they stay quiet, never a type
+    # front, whether or not their still is served.
     assert census.picture_off_with_still == ["quiet-2026-11-10", "quiet-2026-11-10-desks"]
-    assert census.unstable_picture_off == []
 
 
 def test_a_plateless_notice_lead_is_a_type_front_with_a_standfirst() -> None:
