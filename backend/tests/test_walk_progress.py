@@ -10,11 +10,11 @@ from __future__ import annotations
 import uuid
 
 from app.composition.arrange import Block, BlockItem
-from app.composition.facets import Art, Facets, facets_of
 from app.composition.layout import PageGeometry, Section, place, solve
 from app.composition.plan import LayoutPlan
 from app.composition.typography import TypeSpec
 from app.composition.walk import REASON_OPENING
+from app.core.facets import Art, Facets, facets_of
 from tests.test_layout_pages import _story as _paragraphs
 
 

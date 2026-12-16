@@ -30,7 +30,8 @@ from app.composition.arrange import Block, BlockSpec
 from app.composition.feed import feed_of, matches
 from app.composition.items import block_item
 from app.composition.layout import BlockItem
-from app.composition.pipeline import ItemRef, SectionSpec, window_delta
+from app.composition.pipeline import SectionSpec, window_delta
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
 
 # What a block takes from the archive when it names no `max`. The surface says

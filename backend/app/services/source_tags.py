@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from app.composition.kinds import KIND_WORDS
+from app.core.item_kinds import KIND_WORDS
 
 # A converted label keeps the reader's word where possible, so a section that
 # used it still finds the source. This suffix marks the label as the reader's.

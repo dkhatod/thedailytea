@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.composition.items import Candidate
-from app.composition.kinds import KIND_WORDS
+from app.core.item_kinds import KIND_WORDS
 
 
 class Sender(Protocol):

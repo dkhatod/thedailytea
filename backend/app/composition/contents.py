@@ -38,9 +38,9 @@ from app.composition.layout import (
     Section as LayoutSection,
 )
 from app.composition.page_bounds import POINTER_MAX_LINES
-from app.composition.pipeline import ItemRef
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
+from app.core.item_ref import ItemRef
 
 # How many pointers a contents block takes when it names no `max` (ADR-0045).
 # A front-page contents line is a handful of names, not a second index.

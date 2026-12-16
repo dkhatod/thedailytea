@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 
 from app.composition.layout import Placement
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate
 
 

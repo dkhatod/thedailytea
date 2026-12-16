@@ -86,9 +86,9 @@ from app.composition.arrange import BlockSpec, blocks_of
 from app.composition.block_defaults import block_defaults
 from app.composition.feed import feed_of
 from app.composition.heights import AUTOMATIC_HEIGHT
-from app.composition.kinds import KIND_WORDS
 from app.composition.looks import Resolution, resolve_look
 from app.composition.widths import AUTOMATIC, WIDEST
+from app.core.item_kinds import KIND_WORDS
 
 #: The block names no role, and its selection does not pin one kind: the day's
 #: items decide, and a settings response has not seen them.

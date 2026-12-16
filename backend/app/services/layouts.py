@@ -26,7 +26,6 @@ from typing import Any
 from app.composition.arrange import HEIGHTS
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
-from app.composition.page_bounds import edition_pages_max
 from app.composition.pipeline import window_delta
 from app.composition.sheet import (
     MARGIN_MAX_MM,
@@ -37,6 +36,7 @@ from app.composition.sheet import (
 )
 from app.composition.typography import FACE_FILES, TypeSpec
 from app.composition.widths import WIDTHS
+from app.core.edition_limits import edition_pages_max
 from app.core.errors import AppError
 from app.rankers import RANKERS
 

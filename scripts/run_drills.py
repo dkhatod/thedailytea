@@ -513,7 +513,7 @@ def d3(use_memguard: bool) -> None:
         "PYTHONPATH": str(REPO / "backend"),
     }
     probe = (
-        "from app.composition.page_bounds import edition_pages_max\n"
+        "from app.core.edition_limits import edition_pages_max\n"
         "print(f'DRILL_D3 edition_pages_max={edition_pages_max()}')\n"
     )
     live = run_check(
@@ -529,7 +529,7 @@ def d3(use_memguard: bool) -> None:
         "import os\n"
         "for k in list(os.environ):\n"
         "    if k.startswith(('DATABASE_','TDT_')) or k=='SECRETS_KEY': del os.environ[k]\n"
-        "from app.composition.page_bounds import edition_pages_max\n"
+        "from app.core.edition_limits import edition_pages_max\n"
         "print(f'DRILL_D3 edition_pages_max={edition_pages_max()}')\n"
     )
     stripped = run_check(

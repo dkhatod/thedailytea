@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from functools import lru_cache
 
 # --- 1. Grid confinement ---------------------------------------------------
 
@@ -52,30 +51,6 @@ FOOT_ROWS = 2
 # corrupt or enormous item, not a design tool; only at the ceiling is a story
 # cut, and only there does the foot line print.
 #
-# The bound itself is an operator parameter (`Settings.edition_pages_max`, default
-# 100): EDITION_PAGES_MAX is the contract's stated default, and
-# `edition_pages_max()` resolves the configured value for the running process.
-# The import is lazy so this pure-vocabulary module stays importable without
-# dragging configuration into every consumer at import time.
-EDITION_PAGES_MAX = 100
-
-
-@lru_cache(maxsize=1)
-def edition_pages_max() -> int:
-    """The configured edition page ceiling (default: EDITION_PAGES_MAX).
-
-    Cached: settings are boot-time configuration, and the sheet asks on
-    nearly every page turn. Tests that need another ceiling patch the
-    consumer module's `edition_pages_max` reference, not the environment.
-    """
-    try:
-        from app.config import load_settings
-
-        return int(load_settings().edition_pages_max)
-    except Exception:
-        return EDITION_PAGES_MAX
-
-
 # A page may end this many rows short of the bottom edge and still be finished
 # (the soft bottom, docs/composer-design.md §5.1). A page that ends shorter is
 # a violation unless it is the paper's last page.

@@ -12,9 +12,9 @@ import uuid
 
 from app.composition.arrange import Block, BlockSpec
 from app.composition.contents import reserve
-from app.composition.facets import facets_of
 from app.composition.layout import BlockItem, LayoutPlan, PageGeometry, Section, place
 from app.composition.typography import TypeSpec
+from app.core.facets import facets_of
 
 TALL_TEXT = "harbour " * 250
 

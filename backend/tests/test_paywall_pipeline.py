@@ -4,7 +4,7 @@ This file proves the gate on the **pool**, at the surface a curating paper sees:
 
 - the **pool**: a paid preview and an unproven post are not candidates, and the
   edition's frozen source snapshot says what was refused, per source;
-The rule itself is `app.composition.paywall`, and its other two gates — the
+The rule itself is `app.core.paywall`, and its other two gates — the
 measure step and the edition read — are pinned in `test_paywall.py`. These
 cases are Postgres behaviour (`verify-full`), like `test_compose_service.py`.
 """

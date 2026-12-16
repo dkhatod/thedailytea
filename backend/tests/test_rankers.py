@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.rankers import RankContext, Ranked, get_ranker
 from app.rankers.registry import RANKERS
 

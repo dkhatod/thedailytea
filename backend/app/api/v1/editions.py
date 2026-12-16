@@ -26,8 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_entries import item_entry, preview_entries
 from app.api.v1.pictures import router as pictures_router
-from app.composition.page_bounds import edition_pages_max
 from app.core.auth import service as auth_service
+from app.core.edition_limits import edition_pages_max
 from app.core.errors import AppError
 from app.core.job_keys import dedupe_key
 from app.schemas.editions import (

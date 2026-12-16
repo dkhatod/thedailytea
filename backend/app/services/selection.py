@@ -32,16 +32,16 @@ from app.composition.feed import feed_of, matches
 from app.composition.items import Pending, block_item
 from app.composition.layout import BlockItem, pages_of
 from app.composition.layout import Section as LayoutSection
-from app.composition.paywall import HeldBack, Verdict, classify, verdict
 from app.composition.pipeline import (
     CutReason,
     CutRecord,
-    ItemRef,
     SectionSpec,
     select,
     window_delta,
 )
+from app.core.item_ref import ItemRef
 from app.core.papers import DEFAULT_WINDOW
+from app.core.paywall import HeldBack, Verdict, classify, verdict
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import PoolCandidate, Source
 from app.services.archive import fill as fill_archive

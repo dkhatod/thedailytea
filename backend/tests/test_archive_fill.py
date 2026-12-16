@@ -13,7 +13,8 @@ from datetime import UTC, datetime, timedelta
 
 from app.composition.arrange import Block, BlockSpec
 from app.composition.items import block_item
-from app.composition.pipeline import ItemRef, SectionSpec
+from app.composition.pipeline import SectionSpec
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
 from app.services.archive import fill
 

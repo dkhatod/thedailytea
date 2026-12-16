@@ -34,10 +34,10 @@ import pytest
 
 from app.composition.pipeline import (
     CutReason,
-    ItemRef,
     SectionSpec,
     select,
 )
+from app.core.item_ref import ItemRef
 
 NOW = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)
 

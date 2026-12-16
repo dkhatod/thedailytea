@@ -1,6 +1,6 @@
 """The paywall rule: a body prints only when it is the whole post (ADR-0070).
 
-The vocabulary is `app.composition.paywall`; the three consumers are the pool
+The vocabulary is `app.core.paywall`; the three consumers are the pool
 (`EditionReadRepo.load_pool`, proven in `test_paywall_pipeline.py`), the measure
 step (`composition.items.block_item`) and the edition read
 (`api.v1.edition_entries.item_entry`). This file pins the predicate they share and the two
@@ -16,7 +16,8 @@ import pytest
 
 from app.api.v1.edition_entries import item_entry
 from app.composition.items import block_item
-from app.composition.paywall import (
+from app.core.item_ref import ItemRef
+from app.core.paywall import (
     BodyState,
     PaywallState,
     Tally,
@@ -25,7 +26,6 @@ from app.composition.paywall import (
     classify,
     printable,
 )
-from app.composition.pipeline import ItemRef
 from app.repositories.editions import PoolCandidate
 
 NOW = datetime(2026, 11, 9, 12, 0, tzinfo=UTC)

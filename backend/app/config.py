@@ -203,7 +203,7 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
             "Hard page ceiling for one edition (page contract §3): compose "
             "refuses material that would pass it rather than quietly "
             "truncating (ADR-0051). The operator parameter behind "
-            "composition.page_bounds.edition_pages_max()."
+            "core.edition_limits.edition_pages_max()."
         ),
     )
     ingest_lead_time_minutes: int = Field(

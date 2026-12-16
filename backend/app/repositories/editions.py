@@ -18,9 +18,9 @@ from datetime import datetime
 from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.itemtime import is_current, parse_event_time
-from app.composition.paywall import Tally, Verdict, classify, verdict
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
+from app.core.itemtime import is_current, parse_event_time
+from app.core.paywall import Tally, Verdict, classify, verdict
 from app.models import edition_cuts, edition_items, editions
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
@@ -169,12 +169,12 @@ class EditionReadRepo:
         An item whose own time axis is well past (an event that happened) is
         not in the pool: re-fetched listings would otherwise re-surface it
         forever. The rule is the composition layer's
-        (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
+        (`app.core.itemtime`, ADR-0037), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
 
         An item whose body the paper cannot prove is whole is not in the pool
-        either, for the same reason: `app.composition.paywall` owns that rule,
+        either, for the same reason: `app.core.paywall` owns that rule,
         and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:

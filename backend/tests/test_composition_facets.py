@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.composition.facets import Art, Facets, facets_of
-from app.composition.itemtime import EVENT_TIME_KEYS
+from app.core.facets import Art, Facets, facets_of
+from app.core.itemtime import EVENT_TIME_KEYS
 
 # Payloads in the shape the shipped plugins write, not a summary of them:
 # `plugins/rss` and `plugins/all_events`.

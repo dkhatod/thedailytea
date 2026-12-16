@@ -2,7 +2,7 @@
 
 `api/v1/editions.py` carried two layers: the rows the reader draws and the routes that decide
 what a caller may see. The rows are this module — the join's columns, the body's last gate
-(`app.composition.paywall`) and the source name a reader sees — and the routes are that file. It
+(`app.core.paywall`) and the source name a reader sees — and the routes are that file. It
 grew past its recorded budget with one field (`plan_index_rows`), so the layer moved rather than
 the number.
 
@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.facets import facets_of
-from app.composition.paywall import printable
+from app.core.facets import facets_of
+from app.core.paywall import printable
 from app.schemas.editions import EditionItemEntry, FacetArt, FacetView
 
 if TYPE_CHECKING:  # the composed paper names these rows, so the import stays a type one
@@ -69,7 +69,7 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
     # The last gate before a body reaches a browser: a story the pool refused
     # cannot be in this row, and one that somehow is must not hand over text the
-    # paper cannot prove is the whole post (`app.composition.paywall`,
+    # paper cannot prove is the whole post (`app.core.paywall`,
     # docs/adr/0070). The summary, the deck and the plate do print: they are what
     # the source publishes to everyone.
     body = payload.get("body") if printable(payload) else None

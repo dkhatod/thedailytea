@@ -30,7 +30,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.core.edition_limits import EDITION_PAGES_MAX
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import make_user
 

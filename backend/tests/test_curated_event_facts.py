@@ -138,7 +138,7 @@ def test_an_old_event_without_a_zone_still_parses() -> None:
 
 
 def test_live_event_facets_have_art_and_place() -> None:
-    from app.composition.facets import facets_of
+    from app.core.facets import facets_of
 
     item = next(i for i in _live_items() if "price" in i["payload"])
     facets = facets_of("event", item["title"], item["payload"])

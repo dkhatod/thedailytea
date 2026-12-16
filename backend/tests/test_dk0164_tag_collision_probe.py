@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 
 from app.composition.feed import matches
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)

@@ -29,7 +29,6 @@ from app.composition.arrange import (
     Section,
     height_rows,
 )
-from app.composition.facets import Facets, frozen_facets
 from app.composition.measure import (
     BlockItem,
     Measurer,
@@ -41,6 +40,7 @@ from app.composition.page_contract import (
 )
 from app.composition.sheet import Note, PageGeometry, Paper, Placement
 from app.composition.typography import TypeSpec
+from app.core.facets import Facets, frozen_facets
 
 
 def fit(rows: Sequence[int], start: int, room: int) -> tuple[int, int]:

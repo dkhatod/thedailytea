@@ -519,7 +519,7 @@ class CuratedComposeService:
         An item whose stored version states nothing printable — no title, a body the
         builder cannot measure — is not material: it is left out of the pool the editor
         reads, the way the paywall gate already leaves out a body the paper cannot prove
-        is whole (`app.composition.paywall`). An engine that refused the whole paper for
+        is whole (`app.core.paywall`). An engine that refused the whole paper for
         one unprintable item would let one source stop the paper. A plugin with no
         adapter of its own is not unprintable: the builder reads the item envelope
         (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.

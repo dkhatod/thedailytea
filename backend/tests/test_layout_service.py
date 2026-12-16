@@ -13,7 +13,7 @@ import copy
 
 import pytest
 
-from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.core.edition_limits import EDITION_PAGES_MAX
 from app.core.papers import DEFAULT_LAYOUT, layout_preset
 from app.services.layouts import InvalidLayoutError, validate_layout, without_legacy_feed_keys
 

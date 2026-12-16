@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 
 from app.composition.feed import matches
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
 from app.services.selection import selection_accepts
 

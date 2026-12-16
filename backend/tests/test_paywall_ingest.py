@@ -3,7 +3,7 @@
 The gate is only as good as the version it reads. A claim that never reaches a
 stored version is a proof the paper cannot use, so these cases go through the
 real path — plugin result, `run_ingest`, the hash diff in
-`app.composition.versions`, the latest version `load_pool` reads — and assert on
+`app.core.ingest_versions`, the latest version `load_pool` reads — and assert on
 what the paper ends up with.
 
 Three transitions matter, and each failed before `paywall` joined STABLE_FIELDS:
@@ -26,7 +26,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.paywall import Verdict, classify, verdict
+from app.core.paywall import Verdict, classify, verdict
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest
 from app.repositories.editions import EditionReadRepo

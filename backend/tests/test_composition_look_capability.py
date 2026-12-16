@@ -26,12 +26,12 @@ import pytest
 
 from app.composition.arrange import look_at, resolve_block
 from app.composition.capability import fields_of, look_fields, unmet
-from app.composition.facets import facets_of
 from app.composition.items import block_item
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
 from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
-from app.composition.pipeline import ItemRef
 from app.composition.typography import TypeSpec
+from app.core.facets import facets_of
+from app.core.item_ref import ItemRef
 
 SPEC = TypeSpec()
 

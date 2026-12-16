@@ -22,12 +22,12 @@ from dataclasses import replace
 from datetime import date, tzinfo
 from typing import NamedTuple
 
-from app.composition.facets import Art, Facets
 from app.composition.measure import picture_rows
 from app.composition.page_bounds import DAY_HEADER_ROWS, LINE_MAX_LINES, POINTER_MAX_LINES
 from app.composition.page_measure import pointer_headline
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec, lines_of
+from app.core.facets import Art, Facets
 
 # --- The pixel model -------------------------------------------------------
 

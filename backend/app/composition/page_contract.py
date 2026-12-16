@@ -41,7 +41,6 @@ from app.composition.page_bounds import (
     BRIEF_HEADLINE_LINES,
     BRIEF_ROWS_MAX,
     BRIEF_SOURCE_ROWS,
-    EDITION_PAGES_MAX,
     ENTRY_MAX_PER_PAGE,
     FIGURE_MAX_ROWS,
     FOOT_ROWS,
@@ -69,7 +68,6 @@ from app.composition.page_bounds import (
     TEXT_COLUMNS_MIN_SPAN,
     TYPE_LADDER,
     TYPE_SIZES_PER_PAGE_MAX,
-    edition_pages_max,
     figure_kind,
     image_size,
 )
@@ -86,6 +84,7 @@ from app.composition.page_measure import (
     text_columns,
 )
 from app.composition.page_snapshot import PageContractError, PageSnapshot, PlacementRow, Violation
+from app.core.edition_limits import EDITION_PAGES_MAX, edition_pages_max
 
 __all__ = [
     "BODY_PX",

@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 from typing import Any, cast
 
-from app.composition.versions import content_hash, should_insert_version
+from app.core.ingest_versions import content_hash, should_insert_version
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.repositories.pool import PoolRepository
 from app.services.picture_sizes import HeaderBudget, fill_changed
@@ -78,7 +78,7 @@ async def store_batch(
 
     Three round trips for the whole run: resolve every identity, read every
     latest hash, insert the changed versions in one executemany. The version
-    diff is `should_insert_version` from `app.composition.versions`, the same
+    diff is `should_insert_version` from `app.core.ingest_versions`, the same
     rule the per-item path used. `pictures` states sizes from a range read and nothing more
     (ADR-0136): the ingest records the file's own size and writes the version fast. The decode —
     the whole file, the `contrast` the page needs to tell a plate that paints from one that does

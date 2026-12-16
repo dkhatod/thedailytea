@@ -26,9 +26,9 @@ from app.composition.errors import EditionPageLimitError
 from app.composition.items import Pending
 from app.composition.layout import BlockItem, BlockSpec
 from app.composition.layout import Section as LayoutSection
-from app.composition.pipeline import ItemRef
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
+from app.core.item_ref import ItemRef
 from app.core.papers import DEFAULT_WINDOW
 from app.repositories.editions import PoolCandidate
 

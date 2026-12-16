@@ -16,10 +16,10 @@ import uuid
 from collections.abc import Mapping
 from typing import Protocol
 
-from app.composition.facets import facets_of
 from app.composition.layout import BlockItem, item_blocks, item_text
-from app.composition.paywall import printable
-from app.composition.pipeline import ItemRef
+from app.core.facets import facets_of
+from app.core.item_ref import ItemRef
+from app.core.paywall import printable
 
 #: A placement that has not been made yet: (item version, block key) and, in the
 #: value, the item, the key of the section that owns the row, and the reasons the
@@ -71,7 +71,7 @@ def block_item(cand: Candidate, source_name: Mapping[uuid.UUID, str]) -> BlockIt
     """One item as a block holds it, measured once for every look.
 
     A body the paper cannot prove is the whole post is not measured
-    (`app.composition.paywall`, docs/adr/0070). The pool already refuses such an
+    (`app.core.paywall`, docs/adr/0070). The pool already refuses such an
     item, so this is the second gate: a caller that builds a block some other way
     (a hand-back, a sketch, a test) cannot give half a story a full page of room.
     """

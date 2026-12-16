@@ -27,7 +27,7 @@ CDN can serve a stale body once.
 
 from __future__ import annotations
 
-from app.composition.versions import (
+from app.core.ingest_versions import (
     STABLE_FIELDS,
     content_hash,
     should_insert_version,

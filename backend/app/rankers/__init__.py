@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 
 __all__ = [
     "RankContext",
@@ -60,7 +60,7 @@ def _reason(code: str, **params: object) -> dict[str, object]:
 
 class newest_first:
     """Newest by the window clock (the item's own time axis when it has one,
-    else `coalesce(published_at, first_seen_at)`); see `app.composition.itemtime`.
+    else `coalesce(published_at, first_seen_at)`); see `app.core.itemtime`.
     """
 
     async def rank(

@@ -24,7 +24,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 
 from app.composition.layout import LayoutPlan, pages_of
-from app.composition.paywall import HeldBack
+from app.core.paywall import HeldBack
 from app.services.editions import DEFAULT_QUIET
 
 

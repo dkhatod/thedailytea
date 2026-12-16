@@ -27,10 +27,10 @@ from dataclasses import replace
 import pytest
 
 from app.composition.arrange import Block
-from app.composition.facets import facets_of
 from app.composition.layout import BlockItem, LayoutPlan, PageGeometry, Section, place
 from app.composition.page_bounds import LINE_MAX_LINES, POINTER_MAX_LINES
 from app.composition.typography import TypeSpec, lines_of
+from app.core.facets import facets_of
 
 #: The bound a pointer row is charged at. The pointer's own bound governs, but a contents block is
 #: drawn by the `line` unit today (`looks.py`), so the tighter of the two is what a page pays: two

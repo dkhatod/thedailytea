@@ -13,7 +13,7 @@ import json
 import httpx
 import pytest
 
-from app.composition.paywall import BodyState, PaywallState, Verdict, classify, verdict
+from app.core.paywall import BodyState, PaywallState, Verdict, classify, verdict
 from app.plugins.host import PluginHost
 from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
@@ -81,7 +81,7 @@ def claim(item) -> dict[str, object]:
 def facts(item):
     """The claim read the way the pipeline reads it, so the two cannot drift.
 
-    `app.composition.paywall` owns the vocabulary; a plugin that writes a key or
+    `app.core.paywall` owns the vocabulary; a plugin that writes a key or
     a value this parse does not recognise would store a claim nobody can print,
     and these assertions fail first.
     """

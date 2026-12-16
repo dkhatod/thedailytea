@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
-PROBE = "from app.composition.page_bounds import edition_pages_max\nprint(edition_pages_max())\n"
+PROBE = "from app.core.edition_limits import edition_pages_max\nprint(edition_pages_max())\n"
 #: Placeholder settings env: `load_settings()` only constructs `Settings`
 #: here (no database is contacted), so dummy values suffice — as in drills D3.
 DUMMY_SETTINGS_ENV = {
@@ -125,11 +125,11 @@ def test_probe_detects_a_resolver_that_ignores_the_env(tmp_path: Path) -> None:
     leaked the real backend, which would return 2), this test fails.
     """
     shim = tmp_path / "shim"
-    package = shim / "app" / "composition"
+    package = shim / "app" / "core"
     package.mkdir(parents=True)
     (shim / "app" / "__init__.py").write_text("")
     (package / "__init__.py").write_text("")
-    (package / "page_bounds.py").write_text(
+    (package / "edition_limits.py").write_text(
         "EDITION_PAGES_MAX = 100\n\n\ndef edition_pages_max() -> int:\n    return 100\n"
     )
     got = _probe(

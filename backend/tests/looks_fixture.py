@@ -16,9 +16,9 @@ import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime
 
-from app.composition.facets import facets_of, frozen_facets
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
 from app.composition.typography import TypeSpec
+from app.core.facets import facets_of, frozen_facets
 
 DAY = "2026-11-14"
 
