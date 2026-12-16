@@ -45,8 +45,12 @@ forced the budget-neutral shape before the commit. Bought nothing: re-reading th
   --require-tip`), but it is not in `selftest.toml` `[[instrument]]` (only `[[registered]]`, named not run), not
   in `quick.py`, and `derived_invokers()` omits it (32 targets, no `tip-audit`). Adding a check would either
   duplicate the pins (second owner) or import a test module into a script, and the guard already runs in
-  `verify-static`, `verify-static-changed`, `verify-fast` and CI's verify-fast step. No new target allowed
-  either (it would raise our own pin 109→110).
+  `verify-static`, `verify-static-changed` and `verify-fast` (`Makefile:225,314,323,362`, `SCRIPTS_TESTS`
+  at 145). CI does not run it in the verify-fast step: `.github/workflows/verify.yml:181` runs
+  `pytest backend/tests harness/tests` only; the only CI invocation of `scripts/tests` is nightly's
+  `scripts-tests` job (`.github/workflows/nightly.yml:950-953`) through `scripts/known_reds.py`
+  (pre-existing drift, handed to the CI/harness owner). No new target allowed either (it would raise our
+  own pin 109→110).
 
 ## 4. Dead ends, with their price
 

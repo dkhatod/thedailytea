@@ -1,9 +1,10 @@
-# Lane surface-ratchet — state
+# Lane surface-ratchet-pass2 — state
 
-Adds the surface ratchet inside `scripts/tests/test_explain_targets.py` (same file, no new verb, no Makefile
-edit): `SURFACE_PINS` targets ≤ 109, deletion_queue ≤ 31, unaudited ≤ 1, read through
-`explain_targets.tree_census(GATE_IDS)`, `explain_targets.deletion_queue(PROVENANCE)` and `row.unaudited`; growth
-fails with the way out in the message.
-Base: `7d95332c6` (origin/land/final5). The file is at exactly its budget (229/229), so four stale/verbose
-docstrings were tightened to make room; no test was removed or moved.
-Next command: `make tip-audit ARGS=--require-tip`, then re-derive at the final commit.
+Closes the blind review blocker on `lane/surface-ratchet`: `docs/projection-layer-design.md` §6 consumer
+rows and sum now quote the census at this tip; the stale `tip-audit` PROVENANCE row says `[[registered]]`
++ `verify.yml:111-112` (invoker `ci:verify.yml`); the worklog's CI claim is corrected (verify.yml's
+verify-fast runs no `scripts/tests`; nightly's `scripts-tests` does). `SURFACE_PINS` stayed 109/31/1 and
+matches its owners.
+Base: `8c7d233b6` (`lane/surface-ratchet`). Next command: re-derive at the final clean commit
+(`uv run python scripts/rederive.py`), then `uv run pytest scripts/tests/test_projection_census.py
+scripts/tests/test_explain_targets.py -q` and `make tip-audit ARGS=--require-tip`.
