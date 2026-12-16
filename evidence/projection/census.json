@@ -778,7 +778,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 543,
+   "lines": 549,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -2934,7 +2934,7 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 63,
+  "tip-audit checks": 65,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -2977,7 +2977,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38486,
+  "orphan_lines": 38492,
   "views_without_ir": 0
  }
 }

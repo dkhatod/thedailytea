@@ -91,6 +91,41 @@ def test_a_module_nothing_imports_falls_back_with_its_reason(tmp_path: Path) -> 
     assert "scripts/lonely.py" in found.fallback
 
 
+def test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests(
+    tmp_path: Path,
+) -> None:
+    """Top-level ``scripts/test_*.py`` does not turn the scan root into a test directory.
+
+    impact-recall ``scripts/seam_impact.py:64``: ``scripts/`` holds production CLIs *and* a few
+    top-level tests, so an unimported module directly under it was called a test helper and the
+    selection covered every test under ``scripts/`` (148 files) -- while ``test_seam_impact.py``,
+    which loads `seam_impact.py` by path, was not among them. The fallback is the honest answer.
+    """
+    root = _committed(
+        tmp_path, **{"scripts__test_top.py": "def test_top() -> None:\n    assert True\n"}
+    )
+    _write(root, "scripts/lonely.py", "VALUE = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == ("scripts/lonely.py",)
+    assert found.fallback.startswith("no importer:"), found.fallback
+    assert "scripts/lonely.py" in found.fallback
+    assert found.tests == (), found.tests
+
+
+def test_a_helper_under_a_test_directory_still_covers_the_tests_there(tmp_path: Path) -> None:
+    """The helper rung survives the scan-root exclusion: a helper *inside* a test directory.
+
+    `scripts/tests/helper.py` is not a scan root, so an unimported module there still selects the
+    tests beside it -- the tightening removed only the scan root itself, not the rule.
+    """
+    root = _committed(tmp_path, **{"scripts__tests__helper.py": "VALUE = 1\n"})
+    _write(root, "scripts/tests/helper.py", "VALUE = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert "test helper" in found.rule, found.rule
+
+
 def test_a_changed_conftest_selects_every_test_under_it(tmp_path: Path) -> None:
     """pytest loads every `conftest.py` for the tests under it: that is a selection, not a fallback.
 
