@@ -16,9 +16,10 @@ make test-taxonomy ARGS=--propose      # which modules to map next, with measure
 ```
 
 **Nothing is deleted by any of this.** The queue is a list an owner rules on. `make test-value
-ARGS=--deletion-queue` prints the same redundant/unproven rows from the live measurement with their
-rule, evidence and replacement candidate; this page owns the committed queue, its pin and the
-ratchet over it.
+ARGS=--deletion-queue` shows every redundant/unproven row from the live measurement *before* the
+taxonomy's detector gate (503 today → 416 committed: 148 redundant + 355 unproven live, the 87
+extra unproven rows are dropped by the gate) with their rule, evidence and replacement candidate;
+this page owns the committed queue, its pin and the ratchet over it.
 
 ## The five classes, and what the deletion rule does with each
 
