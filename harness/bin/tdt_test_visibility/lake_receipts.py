@@ -21,7 +21,6 @@ prunes: `lake.prune_lake` already owns retention, and a receipt is a run row lik
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Iterator
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
@@ -31,6 +30,7 @@ from typing import Any
 from .commands import index_fields
 from .common import canonical
 from .home import run_root
+from .receipt_sources import parse, record_source
 
 #: The one file the guard writes and this module reads. A sibling of the run dirs, not inside one:
 #: a guarded run has no run dir, which is exactly why it needed this.
@@ -51,52 +51,16 @@ def receipts_path() -> Path:
     return run_root() / RECEIPTS_NAME
 
 
-def parse(path: Path) -> tuple[list[dict[str, Any]], int]:
-    """Every parseable receipt line, and how many lines were not one.
-
-    The count is returned rather than swallowed because it is a denominator fact: a torn or
-    mangled line leaves every fraction silently, and a reader that cannot say how many left is
-    reading a rate over an unknown population. One owner for the parse -- `_rows` below is this
-    without the count.
-    """
-    rows: list[dict[str, Any]] = []
-    unparsed = 0
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return [], 0
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            unparsed += 1
-            continue
-        if isinstance(row, dict):
-            rows.append(row)
-        else:
-            unparsed += 1
-    return rows, unparsed
-
-
 def _rows(path: Path) -> Iterator[dict[str, Any]]:
     """Every parseable line of the file; a torn or malformed line is skipped, not fatal.
 
-    The guard appends while other guards append (lanes run in parallel), so the last line of a
-    read may be half-written. Skipping it is correct: the next ingest reads it whole.
+    The guard appends while other guards append (lanes run in parallel), so the last line may be
+    half-written: the next ingest reads it whole. One parser (`receipt_sources.parse`), so the row
+    this yields and the row the index counts are the same row.
     """
     if not path.is_file():
         return
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not line.strip():
-            continue
-        try:
-            got = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(got, dict):
-            yield got
+    yield from parse(path)[0]
 
 
 def receipt_run_id(row: dict[str, Any]) -> str:
@@ -132,13 +96,12 @@ def _dirty(value: Any) -> bool | None:
 def ingest_receipts(conn: Any, path: Path | None = None) -> int:
     """Insert one run row per receipt the lake has not seen; return how many were new.
 
-    `conn` is a writable lake connection (`lake.connect()`), and the caller owns it: this module
-    commits one transaction and never closes or prunes. A receipt carries no per-test rows, so
-    none are written -- see the module docstring for why that is the guarantee, not an omission.
+    `conn` is a writable lake connection (`lake.connect()`) and the caller owns it: one transaction,
+    never closed or pruned here. A receipt carries no per-test rows (see the module docstring).
     """
     source = path or receipts_path()
     parsed, unparsed = parse(source)
-    _record_source(conn, source, parsed, unparsed)
+    record_source(conn, source, parsed, unparsed)
     seen = {row[0] for row in conn.execute("SELECT run_id FROM runs").fetchall()}
     fresh: list[tuple[str, dict[str, Any]]] = []
     for row in parsed:
@@ -189,31 +152,3 @@ def _measured(row: dict[str, Any]) -> dict[str, Any]:
     """
     kept = ("cmd", "kit", "lane", "seconds", "peak_mb", "cap_mb", "timeout_s")
     return {**{key: row[key] for key in kept if key in row}, **index_fields(row)}
-
-
-def _record_source(conn: Any, source: Path, parsed: list[dict[str, Any]], unparsed: int) -> None:
-    """Write the index row for the file just read: identity, size, rows, and the lines it lost.
-
-    An index, never a copy: the receipts stay in the append-only JSONL the guard writes, and this
-    row says what was read *of* it, so a report over the lake can print the same denominator and
-    the same unparsed count as a reader of the raw file -- and be caught if it cannot.
-    """
-    stamps = [row["ts"] for row in parsed if isinstance(row.get("ts"), str)]
-    try:
-        raw = source.read_bytes()
-    except OSError:
-        return
-    conn.execute(
-        "INSERT OR REPLACE INTO receipt_sources"
-        " (path, bytes, sha256, rows, unparsed, first_ts, last_ts, ingested_at)"
-        " VALUES (?,?,?,?,?,?,?, now())",
-        [
-            str(source),
-            len(raw),
-            hashlib.sha256(raw).hexdigest(),
-            len(parsed),
-            unparsed,
-            min(stamps) if stamps else None,
-            max(stamps) if stamps else None,
-        ],
-    )

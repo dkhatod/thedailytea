@@ -34,6 +34,7 @@ from typing import Any
 # The classifier lives in `commands.py` -- the DuckDB lake's ingest imports it too, and
 # `lake_receipts` may not import this module (it would be a cycle). Re-exported here so the one
 # documented import site for a reader of receipts stays this module.
+from harness.bin.tdt_test_visibility import commands as _commands  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility.commands import (  # pyrefly: ignore[missing-import]
     KILL_EXITS,
     kit_corroborated,
@@ -43,6 +44,11 @@ from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[m
 )
 
 from . import schema  # pyrefly: ignore[missing-import]
+
+#: Re-exported, not redefined: `harness/scorecard/facts.py` reads the verb set and its payloads
+#: here, and a second copy of that table is what the commands module exists to prevent.
+GUARDED = _commands.GUARDED
+KIT_WITNESS = _commands.KIT_WITNESS
 
 #: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
 TOOL = "guarded-run"

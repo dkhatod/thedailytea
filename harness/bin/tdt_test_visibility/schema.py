@@ -78,16 +78,14 @@ TABLES: tuple[Table, ...] = (
         travels=True,
         per_run=True,
     ),
-    # One row per `receipts.jsonl` an ingest has read: the file's own identity, how many rows it
-    # yielded, and how many lines it could not parse. The third number is the reason the table
-    # exists -- a skipped line leaves every denominator silently, and the raw reader
-    # (`scripts/adoption.py`) can count it while the lake, which only saw the good rows, cannot.
-    # An index of what was read, not a second copy of what was read.
+    # One row per `receipts.jsonl` read: its identity, rows held, lines lost. The lake only ever
+    # saw the parsed rows, so without this it cannot state its own denominator
+    # (`receipt_sources.py`).
     Table(
         "receipt_sources",
         "CREATE TABLE IF NOT EXISTS receipt_sources (path VARCHAR PRIMARY KEY, bytes BIGINT,"
-        " sha256 VARCHAR, rows BIGINT, unparsed BIGINT,"
-        " first_ts VARCHAR, last_ts VARCHAR, ingested_at TIMESTAMP)",
+        " sha256 VARCHAR, rows BIGINT, unparsed BIGINT, first_ts VARCHAR, last_ts VARCHAR,"
+        " ingested_at TIMESTAMP)",
         pk=("path",),
     ),
     Table(

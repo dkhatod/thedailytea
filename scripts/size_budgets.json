@@ -1472,7 +1472,7 @@
   "harness/bin/tdt_test_visibility/route_map.py": 193,
   "harness/bin/tdt_test_visibility/run_core.py": 619,
   "harness/bin/tdt_test_visibility/runner_common.py": 238,
-  "harness/bin/tdt_test_visibility/schema.py": 288,
+  "harness/bin/tdt_test_visibility/schema.py": 298,
   "harness/bin/tdt_test_visibility/selector.py": 624,
   "harness/bin/tdt_test_visibility/selector_imports.py": 88,
   "harness/bin/tdt_test_visibility/summary.py": 696,

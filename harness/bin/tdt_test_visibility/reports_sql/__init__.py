@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from . import usage as _usage
 from ._spec import ReportSpec
+from .adoption import REPORTS_ADOPTION
 from .attribution import REPORTS_ATTRIBUTION
 from .budget import REPORTS_BUDGET
 from .core import REPORTS as _CORE_REPORTS
@@ -14,6 +15,7 @@ from .routes import REPORTS_ROUTES
 
 REPORTS: dict[str, ReportSpec] = {
     **_CORE_REPORTS,
+    **REPORTS_ADOPTION,
     **REPORTS_ATTRIBUTION,
     **REPORTS_BUDGET,
     **REPORTS_PRODUCT,
