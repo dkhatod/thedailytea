@@ -424,7 +424,7 @@
    "module": "scripts/check_sizes.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 20,
    "targets": [
     "check-sizes",
     "check-sizes-changed",
@@ -447,7 +447,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 439,
+   "lines": 438,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -462,7 +462,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 186,
+   "lines": 193,
    "tool": "",
    "cls": "one-off",
    "why": "argument (BASE=, changed files) over check_sizes"
@@ -1162,7 +1162,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 691,
+   "lines": 697,
    "tool": "",
    "cls": "different",
    "why": "driver of the quick page; the page is quick_page.py"
@@ -1371,7 +1371,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 130,
+   "lines": 131,
    "tool": "",
    "cls": "one-off",
    "why": "argument (base) -> the changed-file query"
@@ -1536,7 +1536,7 @@
     "card_doc",
     "explain_tables"
    ],
-   "lines": 202,
+   "lines": 221,
    "tool": "",
    "cls": "view",
    "why": "explain_tables PROVENANCE -> the toolbelt card"
@@ -2054,9 +2054,9 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
+   "total": 60,
    "code": 25,
-   "docs": 3,
+   "docs": 2,
    "tests": 11,
    "records": 22,
    "code_files": [
@@ -2671,7 +2671,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 74,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2730,6 +2730,12 @@
     "scripts/escapes.py",
     "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
+    "scripts/explain_gate_audit.py",
+    "scripts/explain_gate_instruments.py",
+    "scripts/explain_gate_lane.py",
+    "scripts/explain_gate_selfaudit.py",
+    "scripts/explain_gate_shape.py",
+    "scripts/explain_gates.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
@@ -2977,7 +2983,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18301,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -3002,7 +3008,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39034,
+  "orphan_lines": 39066,
   "views_without_ir": 0
  }
 }
