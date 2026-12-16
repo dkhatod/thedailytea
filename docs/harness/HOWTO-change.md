@@ -38,3 +38,17 @@ and you usually do, because you have the file open — keep the constraint that 
 mechanism if a better one is there. Write the constraint you kept, the option you rejected, and the
 cheapest measurement that would have told us sooner. Answering a manager's question with a better
 option than either of theirs, defended by a number, is the system working, not a deviation.
+
+## Never `git stash` in this repo — the stash is shared across every worktree
+
+`git stash` is repository-wide, not worktree-wide. Two lanes lost work to it on 16 Dec: one lane's
+`git stash push Makefile` was taken by another lane's `stash pop`, which then applied a stranger's four-month-old
+docs stash and conflicted seven files. A lane's work appears in a sibling's tree, and the diff that lands is not the
+diff that was written.
+
+The measured cost: six minutes and one redo in the reporting lane, plus a foreign `Makefile` edit appearing in a
+worktree whose owner never touched it — which cost the neighbouring lane a scare and a diagnosis.
+
+**What to do instead**, both of which are worktree-local: `git show HEAD:path > /tmp/path` to park a file, and
+`git worktree add` for a second tree. If you must park changes, commit them (`wip(lane): …`) — a commit inside ten
+minutes is the workflow's own answer to "I might lose this".
