@@ -132,26 +132,28 @@ def fake_run(answers: dict[str, object]) -> object:
     return run
 
 
+def mutation_map(**over: object) -> dict:
+    """One kill map in the probe's own shape; a test overrides only the numbers it measures."""
+    return {
+        "tool": "mutation_probe",
+        "module": "backend/app/core/matte.py",
+        "sha": "deadbeef",
+        "at": "2026-12-14",
+        "mutants": [{"ident": "m1"}, {"ident": "m2"}],
+        "judged": 10,
+        "killed": 4,
+        "survived": 6,
+        "invalid": 0,
+        "skipped": 0,
+        "seconds": 1.0,
+    } | over
+
+
 def full_tree(tmp_path: Path) -> Tree:
     return (
         Tree(tmp_path)
         .corpus()
-        .kill_map(
-            "matte.json",
-            {
-                "tool": "mutation_probe",
-                "module": "backend/app/core/matte.py",
-                "sha": "deadbeef",
-                "at": "2026-12-14",
-                "mutants": [{"ident": "m1"}, {"ident": "m2"}],
-                "judged": 10,
-                "killed": 4,
-                "survived": 6,
-                "invalid": 0,
-                "skipped": 0,
-                "seconds": 1.0,
-            },
-        )
+        .kill_map("matte.json", mutation_map())
         .source(
             "examples.json",
             json.dumps(
@@ -238,24 +240,20 @@ def test_a_live_tool_that_refuses_is_not_measured(tmp_path: Path) -> None:
     assert "0 introduced" not in delta.cells[0].text
 
 
+def _mttc(page: report.Page) -> report.Cell:
+    """The mttc cell of the unscored row, by its source: the row carries three studies."""
+    row = next(row for row in page.rows if "unscored" in row.label)
+    return next(cell for cell in row.cells if "mttc" in cell.source)
+
+
 def test_mttc_exit_3_is_a_measurement_and_exit_1_is_not(tmp_path: Path) -> None:
     """The tool's own legend: 0 measured, 3 UNKNOWN, 2 measured nothing, 1 a broken lake."""
-    unknown = report.build(full_tree(tmp_path).root, run=fake_run(every_fact()))
-    cell = next(
-        c
-        for row in unknown.rows
-        if "unscored" in row.label
-        for c in row.cells
-        if "mttc" in c.source
-    )
+    cell = _mttc(report.build(full_tree(tmp_path).root, run=fake_run(every_fact())))
     assert cell.measured and "UNKNOWN" in cell.text
 
     answers = every_fact()
     answers["mttc"] = _ran(1, "", "observer error: the lake is not readable\n")
-    broken = report.build(full_tree(tmp_path / "two").root, run=fake_run(answers))
-    cell = next(
-        c for row in broken.rows if "unscored" in row.label for c in row.cells if "mttc" in c.source
-    )
+    cell = _mttc(report.build(full_tree(tmp_path / "two").root, run=fake_run(answers)))
     assert not cell.measured and "lake" in cell.why
 
 
@@ -292,11 +290,9 @@ def test_exit_is_zero_only_when_every_fact_is_measured(tmp_path: Path) -> None:
 
 
 def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
-    """The stamp moved from a header into the document; the rule that needs it did not move.
-
-    A run's counts are only evidence beside the tree they were measured on (the same sweep gave
-    3 disagreed in 49 s, then 1 in 15 s). A document that drops `sha` is a transcription, and the
-    page says so rather than printing the counts.
+    """The stamp is in the document and the rule is unchanged: a run's counts are evidence only
+    beside the tree they were measured on (3 disagreed in 49 s, then 1 in 15 s), so a document
+    that drops `sha` is a transcription and the page says so rather than printing the counts.
     """
     tree = full_tree(tmp_path)
     tree.source(
@@ -369,19 +365,7 @@ def test_a_map_at_the_module_path_reaches_the_page_and_a_stem_keyed_one_does_not
     tree = full_tree(tmp_path)
     tree.kill_map(
         "backend/app/core/matte.json",
-        {
-            "tool": "mutation_probe",
-            "module": "backend/app/core/matte.py",
-            "sha": "deadbeef",
-            "at": "2026-12-14",
-            "mutants": [{"ident": "m1"}],
-            "judged": 20,
-            "killed": 10,
-            "survived": 10,
-            "invalid": 0,
-            "skipped": 0,
-            "seconds": 1.0,
-        },
+        mutation_map(mutants=[{"ident": "m1"}], judged=20, killed=10, survived=10),
     )
     page = report.build(tmp_path, run=fake_run(every_fact()))
     floor = next(row for row in page.rows if row.label == "mutation floor")
@@ -475,3 +459,19 @@ def test_sizes_pins_both_cells_against_the_tools_line() -> None:
     compliance, counts = report.report_facts.sizes(fake_run({"check_sizes.py": _ran(0, line)}))
     assert not compliance.unpinned and compliance.text.startswith("1 over budget · 2 over the")
     assert counts.unpinned and counts.text == "2012 files · 1652 with a recorded budget"
+
+
+def test_the_audit_is_compared_and_the_target_count_is_not(tmp_path: Path) -> None:
+    """A landing that adds a make target moves the count, not the audit: only the audit bites."""
+    root = full_tree(tmp_path).root
+    report.write(report.build(root, run=fake_run(every_fact())), root)
+    census = "# 9 gates catalogued; 13 make targets · 8 with an entry · 1 alias · 3 non-gate"
+
+    for unclassified, audit, want in ((1, "8 of 9", 0), (0, "7 of 9", 1)):
+        answers = every_fact()
+        answers["explain.py"] = _ran(
+            0, f"{census} · {unclassified} unclassified\n# {audit} name the decision they change\n"
+        )
+        code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: False)
+        assert code == want, said
+        assert not want or ("gates with a decision" in said and "7 of 9" in said), said
