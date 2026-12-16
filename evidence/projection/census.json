@@ -1922,8 +1922,8 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
-   "code": 40,
+   "total": 84,
+   "code": 41,
    "docs": 11,
    "tests": 20,
    "records": 12,
@@ -1948,6 +1948,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
+    "scripts/explain_shape_ci.py",
     "scripts/explain_shape_steps.py",
     "scripts/explain_shapes.py",
     "scripts/explain_targets.py",
@@ -2054,11 +2055,11 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
+   "total": 63,
    "code": 26,
-   "docs": 3,
+   "docs": 4,
    "tests": 12,
-   "records": 20,
+   "records": 21,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2977,11 +2978,11 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19321,
+  "explain map": 19844,
   "explain one gate": 1337
  },
  "explain_catalogue": {
-  "gates": 47,
+  "gates": 48,
   "targets": 111,
   "with_entry": 35,
   "aliases": 3,
