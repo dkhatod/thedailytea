@@ -537,6 +537,15 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
             "PYTHONPATH": str(root),
         }
         env.pop("TDT_LANE", None)
+        # A row must not inherit this tool's own arguments. Make exports a command-line variable
+        # (`ARGS=--only x`) to every sub-make, so a row whose recipe passes `$(ARGS)` got the flag
+        # meant for the page and answered `unrecognized arguments` — measured at f2a39abf6 as
+        # `make selftest ARGS="--only tip-audit"` red before `--full` existed, so this is a repair,
+        # not a workaround for one flag. Real MAKEFLAGS (`-j2`, `n`) are kept.
+        env.pop("ARGS", None)
+        env["MAKEFLAGS"] = " ".join(
+            word for word in env.get("MAKEFLAGS", "").split() if not word.startswith("ARGS=")
+        )
         if spec.setup:
             _run(f"sh -c {shlex.quote(spec.setup)}", root, env, cap)
         args = " ".join(shlex.quote(a) for a in spec.args)
