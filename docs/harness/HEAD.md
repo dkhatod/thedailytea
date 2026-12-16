@@ -45,6 +45,10 @@ deselected) — name the files a change owns instead of guessing at a `-k` selec
 and `static_delta --base origin/main` cannot be green in a shared checkout because it lints the gitignored `harness-local/**`
 (653 of 819 findings live only there) — use `--base 1084f1eaa` and say so if the tool still names files that are not yours.
 
+**Before you trust a brief, including mine: `make brief-check BRIEF=<path>`.** It runs each premise the brief
+made checkable and refuses `ABSENT`/`DRIFTED`; **exit 2 means nothing in it was checkable**, which is a refusal
+and not a pass. Measured 16 Dec: **3 of 185 briefs** are green, and six of nine carried a false premise.
+
 **Test what you changed: `make verify-changed BASE=<the sha your lane started from>`.** It runs only the tests attributable
 to your diff and prints how many python-changing commits it could attribute — measured **26 of 26 in 6.7 s** against
 `verify-fast`'s **1 364 s**, and it **refuses** (`exit 2`, "NOT MEASURED") rather than run every lane's work when it cannot
