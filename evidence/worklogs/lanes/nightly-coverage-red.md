@@ -90,3 +90,39 @@ error again if the sibling import moved back to module scope.
 **Estimates (tagged):** run cost of the failing five files 11.5 s (`evidenced`); CI run 620 s for
 5331 nodes (`evidenced`, run summary `wall_ms`); full backend suite locally would be ~10 min
 (`evidenced` from the CI summary, not rerun).
+
+## Checks (run on the final tree)
+
+- Owning files (5): `perl -e 'alarm 300; exec @ARGV' env TEST_DATABASE_URL=postgresql+psycopg://
+dailytea:dailytea@localhost:5432/dailytea_test uv run pytest backend/tests/test_composition_dead_names.py
+backend/tests/test_curated_tokens.py backend/tests/test_reason_coverage.py
+backend/tests/test_curated_dev_skeleton.py backend/tests/test_curated_more_title_handles.py -q -p
+no:randomly` → `48 passed in 23.10s` (was `5 failed, 14 errors` = the 19 CI nodeids).
+- `make verify-changed BASE=origin/land/final5` → green · static 10.2 s + tests 21.1 s = 33.0 s ·
+  selected 5 test file(s), `32 passed, 0 failed` · `0 over budget, 0 over ceiling`; the changed
+  code files print their headroom: test_curated_tokens 505/507, test_reason_coverage 666/700,
+  scripts/check_dead_names 528/529.
+- `uv run ruff check` + `ruff format --check` on the four changed Python files → clean.
+- `uv run python scripts/check_doc_headings.py` → exit 0; `scripts/check_doc_citations.py` → exit 0.
+- `uv run pytest scripts/tests/test_projection_census.py` → red after the new worklog/doc change
+  (`orphan_lines` -1 from `check_dead_names.py` 529→528, and `tip-audit` consumers 52→53 because
+  this worklog names the tool); `uv run python scripts/rederive.py` re-derived
+  `evidence/projection/census.json` (94 in universe; EXPECTED 168 unchanged; reachable counts
+  unchanged), `docs/projection-layer-design.md` §3/§6 followed (line 180: 529→528; row: 52→53,
+  15→16; sum: 260→261), and `test_projection_census.py` + `harness/devx/tests/test_worklog_lint.py`
+  run `49 passed`.
+- `make tip-audit ARGS=--require-tip`: first at `4701e1e22` → 65/66 · `scenarios` STALE (4 of 125
+  inputs changed — the four test files this lane edited) → `make walls-refresh` re-read scenarios
+  (`49 cases · 4.3 s`) → at `248a423dc` `65/65 check(s) pass · 0 red · 0 of 4 wall(s) STALE`.
+  `scripts/tip_stamps.json` updated in its own `chore(tip)` commit (the lander convention; the
+  recorded sha names the commit whose tree was read).
+- `make verify-docs BASE=origin/land/final5` → **exit 2 on pre-existing findings only**: the
+  `harness.py scrub` step lists 4 personal-identifier lines in `evidence/worklogs/lanes/arm-b1.md`,
+  `scripts-roles.md`, `test-value-queue.md` and `scripts/tests/test_arm_trace.py` (all present at
+  `7d95332c6`, not touched by this lane); `doc-freshness` prints `docs/postgres-architecture.md:
+  STALE` (also pre-existing). None names this lane's files; the doc-harness seam check reported no
+  seam touches.
+- `make check` does not exist (`make: *** No rule to make target 'check'`), so not run; brief
+  replaced with `make verify-changed BASE=origin/land/final5`.
+- Skipped: full `backend/tests` (~5331 nodes, ~10 min) and a GitHub `workflow_dispatch` re-run of
+  the nightly (owner spending, and no workflow file changed).

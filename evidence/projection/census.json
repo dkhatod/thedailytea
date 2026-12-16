@@ -328,7 +328,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 529,
+   "lines": 528,
    "tool": "",
    "cls": "different",
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
@@ -2033,11 +2033,11 @@
    ]
   },
   "tip-audit": {
-   "total": 52,
+   "total": 53,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 15,
+   "records": 16,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2977,7 +2977,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38492,
+  "orphan_lines": 38491,
   "views_without_ir": 0
  }
 }
