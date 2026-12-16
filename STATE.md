@@ -1,40 +1,27 @@
-# STATE — lane selection-cost-pass2
+# STATE — lane land-q58
 
-**Base:** `lane/test-window-receipts` = `1e8175ecd` (**unmerged stack** — land
-`lane/test-window-receipts` first; `origin/land/final5` @ `9b6d5adb5` does not contain it).
-**Branch:** `lane/selection-cost-pass2`; the selection-cost report commits (`8fc0c2614` vs
-`8c4d8e04f`) are cherry-picked onto it.
+Landing `lane/selection-cost-pass2` @ `d738f8433` (14 commits off `b88af8a04`, stacked on
+`lane/test-window-receipts`) on top of `origin/land/final5` = `c7178e1f5` (which already carries
+`lane/test-window-receipts` from land-q57). Worktree `/tmp/wt-lq58`; branch `lane/land-q58`;
+worklog `evidence/worklogs/lanes/land-q58.md`.
 
-## What exists
+## Replay
 
-- **Writer:** `verify_changed` runs its selected pytest through `observe run verify-changed`
-  (`TDTOBS_TESTS_OBSERVE` in `scripts/tests_cmd.py`; `binding.py` recognises
-  `pytest_counts.py`), publishes the run id to a private `TDTOBS_RUN_ID_OUT` file
-  (`pointers.py`), and records `selection_runs.run_id` = that test-bearing run (fallback joins the
-  inner `observe run verify-fast`). No observed run → `sel-…` selection id shown *not measured*.
-  `MEMGUARD_ROW_COPY` removed. `run_core` uses a plugin-only shim on `PYTHONPATH` (no `harness.py`
-  shadow in child projects).
-- **Report:** `reports_sql/selection.py` LEFT JOINs `verify-changed:%` rows to `runs` with
-  `_shared.TEST_RUNS`, joins `test_results` on `run_id` + normalised file, emits `pr` and `status`
-  (`measured`/`not measured`), selected ms/suite ms/share/worst3; shadow rows excluded.
-  `_catalogue.py` EMPTY_NOTE + `docs/testing-visibility.md` state the real limit.
-- **Tests:** production-shape `test_verify_changed_selection.py` (red-first 3 failed), report tests
-  (pr, nodeid/`./` normalisation, not-measured rows, shadow exclusion), doctrine includes
-  selection-cost, docstrings fixed, product-fact pin kept at 96.
-- **Scenario isolation:** `harness/scenarios/observe.py` runs `verify_changed` under a temp
-  `VISIBILITY_HOME`.
+The 10 `lane/test-window-receipts` commits in the lane were already in the floor (rebased by
+land-q57, different shas), so only the 14 selection-cost commits were replayed onto `c7178e1f5`.
+Conflicts were derived-only and re-derived at the rebased tip:
 
-## Verified
-
-- 193 passed (selection + reports + verify_changed + tests_cmd + memguard + stability + receipts).
-- `check_sizes --changed 1e8175ecd`: 0 over budget (1 pre-existing named debt).
-- `static_delta --base 1e8175ecd`: PASS.
-- Real `VISIBILITY_HOME=/tmp/selc-final-home/runs make verify-changed BASE=1e8175ecd`: green;
-  selection row `20261216T215134-b0febc7cf1` joined a test-bearing run with 1344 results;
-  `observe report selection-cost` measured it (selected_files 94, selected_tests 1344, share 100).
-- `rederive.py` at the final commit; `tip-audit --require-tip` 65/65 on this stacked branch (66/66
-  only after `lane/test-window-receipts` lands on origin/land/final5).
+- `STATE.md` (per-lane state — this file).
+- `evidence/projection/census.json` (95 in universe) and `scripts/reachable_pins.json` (live 302),
+  re-derived with `scripts/rederive.py`; `EXPECTED` 169 -> 170 in
+  `scripts/tests/test_script_cli_imports.py` because the base gained a script and the lane added
+  `scripts/tests_cap.py`.
+- `scripts/tests/test_verify_changed_selection.py` (`e973fa0ff` typed fixture) and
+  `scripts/tip_stamps.json` (`e973fa0ff`, `02234311d`, `d738f8433` wall re-reads) arrived as empty
+  after resolution — the base already carried the typed fixture and the stamps are re-read once at
+  the rebased tip by `make walls-refresh`.
 
 ## Next command
 
-None — owner merges `lane/test-window-receipts` first, then this branch; push/merge not done here.
+`make land-suite` once on the clean rebased tree, then `make land-check BASE=c7178e1f5`, then
+`tip-audit --require-tip`, merge `--no-ff` into `land/final5`, push, re-verify at the merge sha.
