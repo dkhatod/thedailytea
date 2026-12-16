@@ -19,6 +19,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
+import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import check_sizes_delta  # noqa: E402  # pyrefly: ignore[missing-import]
 import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -27,9 +28,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def git(repo: Path, *args: str) -> str:
-    done = proc.run(
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo
-    )
+    done = proc.run(("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo)
     assert done.ok, f"git {' '.join(args)} failed ({done.code}): {done.stderr}"
     return done.stdout.strip()
 
@@ -59,7 +58,7 @@ def track(repo: Path, branch: str, upstream_path: str) -> None:
 def test_start_sha_is_the_merge_base_with_the_branch_upstream(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The branch's own fork point: the upstream moved on, the lane moved on, the base is the join."""
+    """The branch's own fork point: both sides moved on, and the base is still their join."""
     repo, base = make_repo(tmp_path, monkeypatch)
     git(repo, "checkout", "-qb", "lane/x")
     git(repo, "update-ref", "refs/remotes/origin/main", base)
@@ -148,6 +147,37 @@ def test_check_sizes_delta_refuses_without_an_upstream_instead_of_falling_back(
     assert "BASE=<sha>" in said, said
     assert base_refusal.RULE in said, said
     assert "origin/main" not in said, said
+
+
+def test_check_sizes_lane_base_uses_start_sha_when_no_base_and_no_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`check_sizes` resolves its default base through the one owner, `start_sha()`."""
+    repo, base = make_repo(tmp_path, monkeypatch)
+    git(repo, "update-ref", "refs/remotes/origin/main", base)
+    track(repo, "main", "main")
+    (repo / "a.txt").write_text("lane work\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "lane work")
+
+    ref, why = check_sizes.lane_base(None)
+
+    assert ref == base, f"expected start_sha(), got {ref!r}"
+    assert base_refusal.RULE in why, why
+
+
+def test_check_sizes_refuses_clean_tree_with_no_upstream_and_no_failing_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, _base = make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(check_sizes, "ROOT", repo)
+    monkeypatch.setattr(check_sizes, "BUDGETS", repo / "scripts" / "size_budgets.json")
+
+    assert check_sizes.main(["--changed"]) == 2
+    out = capsys.readouterr().out
+    assert "size: refused" in out and "nothing was checked" in out, out
+    assert "NOT MEASURED" in out and "BASE=<sha>" in out, out
+    assert "git merge-base" not in out, f"do not advise a command that exits 128: {out}"
 
 
 def test_quick_affected_refuses_without_an_upstream_instead_of_falling_back(

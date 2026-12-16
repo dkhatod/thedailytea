@@ -428,7 +428,9 @@ def test_make_gate_defaults_do_not_print_origin_main() -> None:
         bare = make_dry(root, target)
         assert "origin/main" not in bare, f"{target} still defaults to origin/main: {bare}"
 
-    assert "--base 'origin/land/final5'" in make_dry(root, "check-sizes-delta", "BASE=origin/land/final5")
+    assert "--base 'origin/land/final5'" in make_dry(
+        root, "check-sizes-delta", "BASE=origin/land/final5"
+    )
     assert "--changed 'origin/land/final5'" in make_dry(
         root, "check-sizes-changed", "BASE=origin/land/final5"
     )

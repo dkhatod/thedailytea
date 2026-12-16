@@ -15,7 +15,8 @@ The wrapper takes the same options.
 **`check_sizes --changed HEAD` is vacuously green - never quote it as proof.** It compares the tree to
 itself, prints `green (vacuous: nothing changed)`, and certifies nothing. The meaningful form is
 `--changed <sha>` where BASE = the sha your lane started from (`git merge-base HEAD @{upstream}` prints
-it), never `origin/main`. The same trap in other tools: any check whose base defaults to `HEAD`.
+it), never `origin/main`. A branch with no upstream cannot name one: pass `BASE=<sha>` yourself — the gates
+refuse exit 2 with that advice instead of falling back to a stale ref. The same trap in other tools: any check whose base defaults to `HEAD`.
 
 ## `make quick` - the four stages a lane may run before a commit
 

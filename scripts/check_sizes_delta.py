@@ -26,8 +26,10 @@ bare `2` teaches nothing.
 What it cannot see: a file under 50 lines has no budget signal (printed `budget —`); a file over
 its *ceiling* at its recorded budget is the gate's `named debt` and carries no label here, so read
 its `now` against `ceiling`; a base ref that does not resolve is exit 2 and named; and the gate's
-named exemptions are skipped by the same `code_like` it uses. It reads the tree and the recorded
-budgets; it never writes them.
+named exemptions are skipped by the same `code_like` it uses. With no `--base`, the default is
+`base_refusal.start_sha()` (the merge-base with the branch's upstream `@{upstream}`); a branch with
+no upstream refuses exit 2 (`NOT MEASURED`, `pass BASE=<sha>`), never a stale `origin/main`
+fallback. It reads the tree and the recorded budgets; it never writes them.
 """
 
 from __future__ import annotations
@@ -177,15 +179,18 @@ def main(argv: list[str]) -> int:
         "--base",
         default=None,
         metavar="REF",
-        help="base ref (default: the upstream merge-base, else verdict_base's answer)",
+        help="base ref (default: base_refusal.start_sha(), the upstream merge-base; refuses exit 2 "
+        "when the branch has no upstream)",
     )
     args = parser.parse_args(argv)
     base = args.base
     if not base:
         import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
-        import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
-        base = base_refusal.start_sha() or verdict_base.resolve(None).ref
+        base = base_refusal.start_sha()
+        if not base:
+            print(f"delta: NOT MEASURED — {base_refusal.no_start()}")
+            return NOTHING
     return report(base)
 
 

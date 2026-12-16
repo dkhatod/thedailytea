@@ -31,6 +31,7 @@ sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared lake fixture, not a pac
 import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected as qa  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from quick_lake import drive  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -651,13 +652,15 @@ def test_quick_refuses_when_git_cannot_name_a_base(
     assert proc.run(("git", "checkout", "-qb", "lane/child"), cwd=repo).ok
     monkeypatch.setattr(lanes_ledger, "ROOT", repo)
     monkeypatch.setattr(
-        quick.verdict_base,
+        verdict_base,
         "resolve",
         lambda *_a, **_kw: pytest.fail("quick must not fall back to verdict_base"),
     )
     for name in ("stage_shape", "stage_static", "stage_sizes", "stage_affected"):
         monkeypatch.setattr(
-            quick, name, lambda *_a, **_kw: pytest.fail(f"{name} ran without a base")
+            quick,
+            name,
+            lambda *_a, _name=name, **_kw: pytest.fail(f"{_name} ran without a base"),
         )
 
     assert quick.main([]) == 2

@@ -18,9 +18,11 @@ This target is the composition, in one order, with one selection:
    row (peak, seconds, command, exit, sha), so the run is visible to `make verdict`.
 
 **The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
-lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
-with main — and this target reads that answer instead of carrying `origin/main` as its own. The
-composed gate and its static stage now refuse the same guessed base in the same words, and the
+lane diffs against" — `--base`, else the sha this checkout's claim recorded, else
+`scripts/base_refusal.py::start_sha()` (the merge-base with the branch's upstream `@{upstream}`,
+never a hard-coded `origin/main`) — and this target reads that answer instead of carrying a
+guessed ref as its own. A branch with no upstream refuses exit 2 with `pass BASE=<sha>`. The
+composed gate and its static stage refuse the same guessed base in the same words, and the
 receipt opens with the base and the clause for choosing it.
 
 **The fallback is the honesty of the whole thing.** The import graph is static and blind by
@@ -270,7 +272,8 @@ def main(
         default=None,
         metavar="REV",
         help="the ref this lane is against; default: the claim this checkout recorded, else the "
-        "merge base with main (scripts/verdict_base.py owns the choice and prints the reason)",
+        "upstream merge-base via base_refusal.start_sha(); a branch with no upstream refuses "
+        "(scripts/verdict_base.py owns the claim and prints the reason)",
     )
     parser.add_argument(
         "--plan",
@@ -279,11 +282,14 @@ def main(
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
     args = parser.parse_args(argv)
-    # The base is resolved, not defaulted. `origin/main` used to be the default here while the
-    # static stage had just learned to refuse it: on this feature line that named a base 1 082
-    # commits behind HEAD, so the composed gate graded 735 files of other lanes' work and called
-    # its own static stage's refusal `static red`. One resolver, and it refuses in one voice.
+    # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
+    # HEAD, so the composed gate graded 735 files of other lanes' work and called its own static
+    # stage's refusal `static red`. One resolver, and it refuses in one voice. When git cannot name
+    # the branch's upstream base, it refuses before any child with `pass BASE=<sha>`.
     chosen = verdict_base.resolve(args.base)
+    if not chosen.ref:
+        print(f"verify-changed: exit 2 — NOT MEASURED: {base_refusal.no_start()}")
+        return 2
     if refusal := base_refusal.stale_guess(chosen):
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2

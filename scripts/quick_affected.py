@@ -45,7 +45,9 @@ It prints `from the manifest (N), not from the lake (0 covered)`, because a fall
 like a measurement is the defect this whole page exists to name.
 
 Usage: `uv run python scripts/quick_affected.py --base <sha> [--json]` (or `import` and call
-`select`, which is what `scripts/quick.py` does).
+`select`, which is what `scripts/quick.py` does). With no `--base`, the default is
+`base_refusal.start_sha()` (the upstream merge-base); a branch with no upstream refuses exit 2
+(`NOT MEASURED`, `pass BASE=<sha>`), never a stale `origin/main` fallback.
 """
 
 from __future__ import annotations
@@ -466,7 +468,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--base",
         default=None,
-        help="the sha the lane started from; default: the upstream merge-base, else verdict_base",
+        help="the sha the lane started from; default: base_refusal.start_sha() (the upstream "
+        "merge-base); refuses exit 2 when git cannot name one",
     )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -474,9 +477,13 @@ def main(argv: list[str] | None = None) -> int:
         base = args.base
     else:
         import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
-        import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
-        base = base_refusal.start_sha() or verdict_base.resolve(None).ref
+        base = base_refusal.start_sha()
+        if not base:
+            print(
+                f"quick-affected: exit 2 — NOT MEASURED: {base_refusal.no_start()}", file=sys.stderr
+            )
+            return 2
     read = select(ROOT, base=base)
     if args.json:
         print(

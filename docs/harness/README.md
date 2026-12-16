@@ -12,8 +12,9 @@ comes back, or if a page that ships still cites the old path.
 
 - What changed since my brief was written? → `STANDARD-CHANGELOG.md` (14 Dec is archived in
   `STANDARD-CHANGELOG-2026-12-14.md` and `STANDARD-CHANGELOG-2026-12-14-early.md`)
-- Where does the loop stand today? → `harness-local/agent-workflow/HANDOFF-CURRENT.md` — a snapshot;
-  if a command disagrees, the command wins
+- Where does the loop stand today? → `harness-local/agent-workflow/HANDOFF-CURRENT.md` in the
+  **shared main checkout** (a snapshot; if a command disagrees, the command wins). It is deliberately
+  not carried into a lane worktree — a lane that needs the loop's state asks the manager
 - What am I held to, and what do I type for my question? → `HEAD.md` (its TOOLBELT-CARD block) or `make card`
 - What does a finished report look like? → `HOWTO-report.md`
 - How do I write a page that earns its bytes? → `WRITING.md`

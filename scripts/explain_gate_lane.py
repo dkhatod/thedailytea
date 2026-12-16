@@ -125,9 +125,10 @@ LANE_GATES: tuple[Gate, ...] = (
             "carries the two doc sweeps and is the whole answer for a sentence",
             "the exit code is the child's - the static stage, the selected run or the fallback's "
             "- so make prints 2 for a red: read the receipt line for which stage failed",
-            "`BASE` unset uses this lane's claim, else the merge-base with origin/main: inside a "
-            "stack pass BASE=<the sha your lane started from>, because the selection is the diff "
-            "and the wrong diff is a green nobody measured",
+            "`BASE` unset uses this lane's claim, else the upstream merge-base "
+            "(`base_refusal.start_sha()`); a branch with no upstream refuses exit 2 and says "
+            "pass BASE=<the sha your lane started from>, because the selection is the diff and "
+            "the wrong diff is a green nobody measured",
         ),
         fix=(
             "read the receipt line first: a red in the static stage is `make verify-static-delta "

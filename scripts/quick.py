@@ -51,6 +51,7 @@ of stages that could not measure, because `ops` reads 1 as `red` and 2 as `NOT M
 travelling as 2 would vanish from the nightly page. **2** only when nothing is red and a stage
 declined to measure, and there are exactly two such sources: the shape budget ran out before its
 candidates did, or a child was killed at its timeout (`static` 45 s, `sizes` 24 s, `affected` 15 s;
+separately, a branch with no named base refuses exit 2 (`pass BASE=<sha>`);
 `harness/core/proc.py:80-81` discards a killed child's every stream, so a kill proves nothing).
 The declined stage still prints `NOT MEASURED` with its reason on its own row: both facts, never
 one. A lake that will not open is **not** a source of 2: it prints `affected: unknown (<file> -- no
@@ -95,12 +96,11 @@ sys.path.insert(0, str(ROOT))
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
-import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The sha the 14 Dec candidate measurements were taken at: a measurement's provenance, never
-#: a base default. BASE is resolved at run time by `base_refusal` (`start_sha`, else its claim /
-#: merge-base answer): a hard-coded sha here was 1,406 commits stale.
+#: a base default. BASE is resolved at run time by `base_refusal.start_sha()` (the upstream
+#: merge-base), or the run refuses, never falls back: a hard-coded sha here was 1,406 commits stale.
 MEASURED_AT = "1084f1eaa"
 
 #: The promise, per stage. Their sum is the ≤ 60 s claim; a stage that overruns prints it.
@@ -616,7 +616,10 @@ def main(argv: list[str] | None = None) -> int:
         "--cap", type=float, default=60.0, help="wall-clock cap for the four stages"
     )
     args = parser.parse_args(argv)
-    base = args.base or base_refusal.start_sha() or verdict_base.resolve(None).ref
+    base = args.base or base_refusal.start_sha()
+    if not base:
+        print(f"quick: exit 2 — NOT MEASURED: {base_refusal.no_start()}")
+        return 2
 
     started = time.perf_counter()
     dirty = porcelain()

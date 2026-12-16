@@ -200,7 +200,7 @@ GATES: tuple[Gate, ...] = (
             "never existed"
         ),
         causes=(
-            "BASE unset uses this lane's claim, else origin's default branch: pass BASE=<sha>",
+            "pass BASE=<sha> (seam gate refuses without it; BASE = the sha your lane started from)",
             "a citation into a gitignored path (harness-local/) is invisible to the check",
             "the scrub flags a home path or hostname you pasted into a log",
         ),
@@ -300,7 +300,7 @@ GATES: tuple[Gate, ...] = (
             "as its own; --changed narrows the report and the exit code to its files"
         ),
         causes=(
-            "BASE defaults to HEAD: `BASE=<sha>` includes branch commits",
+            "bare --changed diffs HEAD only; BASE=<sha> or upstream merge-base adds branch commits",
             "no BASE, no claim, clean tree: it refuses (exit 2), because nothing was checked",
             "--changed is mutually exclusive with --write by design",
             "a file already this large at BASE and not grown is standing debt",

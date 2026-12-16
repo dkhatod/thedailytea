@@ -24,10 +24,13 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
 ## 16 Dec — docs-truth: one base, the door, and the false sentences
 
 41. **One owner for "my base".** `BASE = the sha your lane started from`, never `origin/main` and never a stale
-    hard-coded sha; `git merge-base HEAD @{upstream}` prints it (`scripts/verdict_base.py` owns the sentence and
-    `start_sha`). `make quick`/`check_sizes`/`static_delta`/`base_refusal` print the same rule or resolve it the
-    same way, and every card row reads `BASE=<sha>` instead of `HEAD~3`. No new verb: the one-line git command is
-    the print, because a target would need a card row and a census row for one `merge-base`.
+    hard-coded sha; `git merge-base HEAD @{upstream}` prints it (`scripts/base_refusal.py` owns the sentence and
+    `start_sha`). `make quick`, `check_sizes.py`, `check_sizes_delta.py`, `static_changed.py` and
+    `verify_changed.py` resolve a base not named through that `start_sha` and refuse exit 2 (`NOT MEASURED`,
+    `pass BASE=<sha>`) when the branch has no upstream; `static_delta.py` takes `--base <sha>` only (no
+    default), and no Makefile gate carries a default `origin/main`. Every card row reads `BASE=<sha>` instead of
+    `HEAD~3`. No new verb: the one-line git command is the print, because a target would need a card row and a
+    census row for one `merge-base`.
 
 42. **The `scripts/`/`harness/` question is answerable in 28.5 s.** `make quick`'s affected stage has no lake edge
     for `scripts/` or `harness/` (`coverage_collect._SOURCE_PREFIXES` is `backend/app/` + `frontend/src/`); the answer
@@ -39,12 +42,14 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     lane's last check is `make verdict` (`docs/harness/MAP.md`).
 
 44. **One state page reachable from the law, and no lane state file tracked at the root.** `docs/harness/README.md`
-    points at the loop's current handoff snapshot (if a command disagrees, the command wins); a lane's own state
-    file stays in its worktree untracked and ignored.
+    points at the loop's current handoff snapshot in the shared main checkout (if a command disagrees, the command
+    wins); it is not carried into a lane worktree, and a lane's own state file stays in its worktree untracked and
+    ignored.
 
 45. **Card rows carry cost, and `make view` is on the card.** Costs come from the explain registry where it carries
     one; `make reds` is `~10–30 min` and points at the cheap read `make view ARGS=failures` (~2 s measured at
-    `7d95332c6`, uv startup included). `make help` == `make card` == `HEAD.md`'s block stays byte-equal at 15 lines.
+    `7d95332c6`, uv startup included). `make card`'s stdout == `HEAD.md`'s block (15 lines) == `toolbelt_card.py`'s
+    output; `make help` prints that block plus its one inventory pointer line.
 
 46. **Two instructions that were wrong (moved from `HEAD.md`, measured 16 Dec).** `make evidence PATH=…` cannot work —
     make exports it and breaks every child; the spelling is `make evidence REL=…`. `pytest harness/tests -k "lanes or

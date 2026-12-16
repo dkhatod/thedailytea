@@ -7,12 +7,14 @@ not passed`, and closed with `green`. Four lanes reported that run on 14 Dec; tw
 `make verify-static FILES=<six>` to get a real answer and one disclosed it had only measured a
 dirty tree.
 
-**The base is not re-derived here.** `scripts/verdict_base.py` already owns "which commit does this
-lane diff against" and answers in three ways, each with the clause that says which one it is:
-`--base` from the caller, else the sha this checkout's live claim recorded (a stacked branch's
-merge base with `origin/main` *is* `origin/main`, so git cannot derive it), else the merge base
-with main. `make verdict` and `scripts/check_sizes.py --changed` read the same three answers, and
-this script reads them through that module rather than growing a fourth opinion.
+**The base is not re-derived here.** `scripts/verdict_base.py` owns "which commit does this lane
+diff against" and answers in three ways, each with the clause that says which one it is: `--base`
+from the caller, else the sha this checkout's live claim recorded, else `scripts/base_refusal.py`'s
+`start_sha()` — the merge-base with the branch's own upstream (`@{upstream}`), never a hard-coded
+`origin/main`. When the branch has no upstream the base is empty and this gate refuses exit 2 with
+`pass BASE=<sha>`; it never falls back to a stale ref. `make verdict` and
+`scripts/check_sizes.py --changed` read the same three answers, through that owner rather than
+growing a fourth opinion.
 
 **The file set is not re-derived either.** `quick_affected.changed_files` is the one owner of
 "what changed" that `make verdict` counts coverage against: `git diff` for committed work plus
@@ -39,9 +41,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def base_for(explicit: str | None) -> tuple[str, str, str]:
     """The ref to diff against, the clause that says why, and which of the three answers it is."""
+    import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
     import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
     chosen = verdict_base.resolve(explicit)
+    if chosen.source == "merge-base":
+        # One owner for the default: base_refusal.start_sha(), not a ref of this script's own.
+        start = base_refusal.start_sha()
+        if not start:
+            return "", base_refusal.no_start(), "merge-base"
+        return start, chosen.why, "merge-base"
     return chosen.ref, chosen.why, chosen.source
 
 
@@ -73,7 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         "--base",
         metavar="REF",
         help="the ref this lane is against; default: the claim this checkout recorded, else the "
-        "merge base with main (scripts/verdict_base.py owns the choice and prints the reason)",
+        "upstream merge-base via scripts/base_refusal.py::start_sha(); a branch with no upstream "
+        "refuses (scripts/verdict_base.py owns the claim and prints the reason)",
     )
     parser.add_argument(
         "--print-base",
@@ -85,6 +95,11 @@ def main(argv: list[str] | None = None) -> int:
     import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
     ref, why, source = base_for(args.base)
+    if not ref:
+        print(
+            f"static-changed: refused, nothing was measured — NOT MEASURED: {why}", file=sys.stderr
+        )
+        return 2
     if args.print_base:
         print(ref)
         return 0

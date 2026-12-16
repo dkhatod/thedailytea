@@ -46,11 +46,10 @@ file the branch changed, labelled as not yours:
           branch: 544 changed · 0 over budget · 15 over ceiling · yours since 4f2a1c9d (claim)
 
 "Yours" is the change set of the lane's own base: `--base` when a caller gives one (the gate's floor
-and the lane's base are one ref), otherwise the sha this checkout's live claim recorded - a stacked
-branch's merge base with `origin/main` **is** `origin/main`, so git cannot answer it. With no claim
-and no `--base` the tool cannot split, says so on one line, and keeps the branch's verdict: it never
-guesses a narrower set. Named debt, standing debt and the branch line never enter the exit code;
-a file this change grew past its budget, or a changed code file in no scope, always does.
+and the lane's base are one ref), else the sha this checkout's live claim recorded, else
+`base_refusal.start_sha()` (upstream merge-base, never `origin/main`). With no base and no upstream
+it refuses (`pass BASE=<sha>`) or says it cannot split, keeping the branch's verdict; debt and the
+branch line never enter the exit code, while a grown file or unscoped code file always does.
 """
 
 from __future__ import annotations
@@ -167,9 +166,8 @@ def changed_files(base: str) -> list[str]:
 def lane_base(explicit: str | None) -> tuple[str | None, str]:
     """Which files are this lane's, and the clause a reader can check that against.
 
-    `--base` when the caller gave one: the gate's floor and the lane's own base are one ref, so a
-    caller that names a base also names its change set. Otherwise the commit this checkout's live
-    claim recorded. `None` means the tool cannot split, and `main` prints the reason.
+    `--base` when the caller gave one, else the live claim this checkout recorded, else
+    `base_refusal.start_sha()` (the upstream merge-base). `None` means the tool cannot split.
     """
     if explicit:
         return explicit, "given by --base"
@@ -179,16 +177,16 @@ def lane_base(explicit: str | None) -> tuple[str | None, str]:
 def ledger_base() -> tuple[str | None, str]:
     """This checkout's live claim as the lane's base, or None and why the ledger cannot say.
 
-    `scripts/verdict_base.py` owns which commit a lane diffs against, and it is imported here
-    rather than re-derived: a stacked branch's merge base with `origin/main` **is** `origin/main`,
-    so "which files are mine" is a recorded fact, not a git query. Imported late because a base
-    worktree's copy of this script is run for its own tree and need not ship the ledger's readers.
+    `scripts/verdict_base.py` owns which commit a claim recorded; `base_refusal.start_sha()` is the
+    default with no claim. Imported late: a base worktree runs its own copy, not this ledger.
     """
     import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
 
     chosen = verdict_base.resolve(None)
     if chosen.source == "claim":
         return chosen.ref, chosen.why
+    if start := base_refusal.start_sha():
+        return start, f"{base_refusal.RULE} (base_refusal.start_sha)"
     return None, chosen.why
 
 
@@ -260,10 +258,10 @@ def main(argv: list[str]) -> int:
                 # how a lane whose work is already committed reads its own growth as checked.
                 print(
                     "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
-                    "- nothing was checked"
+                    "— NOT MEASURED: nothing was checked"
                 )
-                print(f"size: name a base — {base_refusal.RULE}: --base <sha>,")
-                print("or --changed <sha>; `git merge-base HEAD @{upstream}` prints it")
+                print(f"size: name a base — {base_refusal.RULE}: pass BASE=<sha>")
+                print("or --base <sha> / --changed <sha>")
                 return 2
             print("size: green (vacuous: nothing changed, so nothing was checked)")
             return 0

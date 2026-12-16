@@ -9,6 +9,11 @@ tell its own red from the branch's.
 
 It judges a *guessed* base, not distance: `verdict_base` still uses a stale claim and prints the
 distance, because a record is a fact and the merge base is an inference.
+
+`start_sha()` is the one owner of "my base" when a caller names none: the merge-base with the
+branch's own upstream (`@{upstream}`), never a hard-coded `origin/main`. When git cannot name one
+(a stacked branch with no upstream), `no_start()` is the refusal: it says *pass `BASE=<sha>`* and
+never advises a command that itself exits 128 there.
 """
 
 from __future__ import annotations
@@ -23,6 +28,13 @@ RULE = "BASE = the sha your lane started from"
 def start_sha() -> str:
     """The sha this lane branch started from: merge-base HEAD with its upstream, or ""."""
     return ledger.git_line("merge-base", "HEAD", "@{upstream}") or ""
+
+
+def no_start() -> str:
+    """The refusal when git cannot name a base: name `BASE=<sha>`, never a failing command."""
+    return (
+        f"no upstream configured for this branch, so no base can be named — {RULE}: pass BASE=<sha>"
+    )
 
 
 def stale_guess(chosen: verdict_base.Base, count: int | None = None) -> str | None:
@@ -40,6 +52,6 @@ def stale_guess(chosen: verdict_base.Base, count: int | None = None) -> str | No
     return (
         f"no claim here and the only base git can name is {behind} commits behind HEAD, so "
         f"{scope} every lane's work since {verdict_base.UPSTREAM}, not this lane's; pass "
-        f"{RULE} once (BASE=<sha>; `git merge-base HEAD @{{upstream}}` prints it), "
+        f"{RULE} once (BASE=<sha>), "
         "or claim with `make lanes CLAIM=<path> LANE=<lane>`, and it selects only its own"
     )

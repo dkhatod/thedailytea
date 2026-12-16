@@ -1,28 +1,18 @@
 """Which commit a lane's verdict diffs against, and the one clause that says why.
 
-`git merge-base HEAD origin/main` **is** `origin/main` on a stacked branch, so a lane inside one
-still diffs against its siblings' commits — measured on this clone: 633 files, none of them the
-lane's own, and 295 commits ahead of the merge base. The per-lane base cannot be derived from
-git; it has to be recorded, and the claim already is a record of a moment in one checkout. So:
-
+A stacked branch's merge base with anything fixed is a guess, so a lane inside one diffs against
+its siblings' commits (measured: 633 files, none the lane's, 295 commits ahead). The base has to
+be recorded, and the claim is a record of a moment in one checkout:
     make verdict    # base 4f2a1c9d (recorded when lane "cover" claimed these paths, 42m ago)
     make verdict ARGS='--base origin/main'   # the caller's own answer, still the override
-
-Three answers, in this order, and every one of them is printed beside the verdict:
-
+Three answers, in this order, printed beside the verdict:
 1. **`--base`**: the caller chose it.
-2. **this checkout's live claim**: the sha it recorded when the lane claimed its paths. A claim is
-   a fact about a *moment*: widening it keeps that sha, because a verdict already running was
-   counting against it. A claim more than `STALE_COMMITS` behind HEAD is still used — the blob
-   join forgives content that did not move — and its distance is printed instead of pretending.
-3. **the merge base of HEAD and `origin/main`**: CI, a fresh clone, a merged branch. Said out loud,
-   never silently substituted for a claim.
-
-The claim record is read through `scripts/lanes.py`, its owner: nothing here parses a ledger file
-by hand, and a claim this module cannot read is a claim that does not exist.
-
-Exit: `resolve` returns a `Base` and never raises — a base that cannot be used becomes the
-fallback with the reason in `why`, and the caller's `git rev-parse` is what refuses to measure.
+2. **this checkout's live claim**: the sha recorded when it claimed; widening keeps it, and a
+   claim past `STALE_COMMITS` is still used with its distance printed.
+3. **the merge base of HEAD with the branch's upstream (`@{upstream}`)**: the integration ref,
+   from `base_refusal.start_sha()`, never `origin/main` — empty with no upstream (gates refuse).
+The claim record is read through `scripts/lanes.py`, its owner; an unreadable claim does not exist.
+Exit: `resolve` never raises; an unusable base returns empty with `why`, and callers refuse.
 """
 
 from __future__ import annotations
@@ -33,8 +23,8 @@ from typing import Any
 
 import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script
 
-#: What a lane with no claim diffs against: the ref this branch merges into.
-UPSTREAM = "origin/main"
+#: What a lane with no claim diffs against: the branch's upstream (owner `base_refusal.start_sha`).
+UPSTREAM = "@{upstream}"
 #: A claim this far behind HEAD stops describing where the lane started. Printed, still used:
 #: this clone was 295 commits past its merge base on 14 Dec, so refusing would be a wall.
 STALE_COMMITS = 20
@@ -65,7 +55,7 @@ def resolve(explicit: str | None, lane: str | None = None, root: Path | None = N
     if len(mine) == 1:
         return claimed(mine[0])
     why = several(mine) if mine else absent(live, lane)
-    return Base(merge_base(), why)
+    return _fallback(why)
 
 
 def live_claims() -> list[Claim]:
@@ -93,18 +83,25 @@ def owned(live: list[Claim], lane: str | None, root: Path | None = None) -> list
     return [claim for claim in live if claim.get("cwd") == here]
 
 
+def _fallback(lead: str) -> Base:
+    ref = merge_base()
+    if ref:
+        return Base(ref, lead)
+    import base_refusal  # pyrefly: ignore[missing-import] - lazy: base_refusal imports this module
+
+    return Base("", f"{lead}; {base_refusal.no_start()}")
+
+
 def claimed(claim: Claim) -> Base:
     """One claim, as the base: its sha, with the age a reader needs and its distance from HEAD."""
     name, sha = claim["lane"], str(claim.get("sha") or "")
     if not sha:
-        return Base(
-            merge_base(),
-            f'lane "{name}" claimed before the sha was recorded: re-claim it - {FALLBACK}',
+        return _fallback(
+            f'lane "{name}" claimed before the sha was recorded: re-claim it - {FALLBACK}'
         )
     if not known(sha):
-        return Base(
-            merge_base(),
-            f'lane "{name}" claimed at {sha[:8]}, which this clone does not have - {FALLBACK}',
+        return _fallback(
+            f'lane "{name}" claimed at {sha[:8]}, which this clone does not have - {FALLBACK}'
         )
     when = ledger.age(ledger.minutes_since(claim["started"]))
     behind = distance(sha)
@@ -134,8 +131,10 @@ def absent(live: list[Claim], lane: str | None) -> str:
 
 
 def merge_base() -> str:
-    """`origin/main`'s fork point with HEAD, or the ref itself when git cannot say."""
-    return ledger.git_line("merge-base", "HEAD", UPSTREAM) or UPSTREAM
+    """This branch's fork point with its upstream, from the one owner start_sha(), or empty."""
+    import base_refusal  # pyrefly: ignore[missing-import] - lazy: base_refusal imports this module
+
+    return base_refusal.start_sha()
 
 
 def known(sha: str) -> bool:

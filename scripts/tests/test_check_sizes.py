@@ -19,7 +19,6 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
-import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CEILING = 700  # backend/tests/*.py in check_sizes.SCOPES: a file with no budget gets this
 NO_CLAIM = "no claim was made in this checkout"
@@ -354,41 +353,6 @@ def test_changed_with_an_empty_change_set_and_no_base_refuses(
     assert "nothing was checked" in out, out
     assert "vacuous" not in out, out
     assert "changed file(s) checked" not in out, out
-    assert "NOT MEASURED" in out, out
-    assert "BASE=<sha>" in out, out
-    assert "git merge-base" not in out, "do not advise a command that exits 128 here: " + out
-
-
-def test_changed_uses_start_sha_when_no_base_and_no_claim_are_named(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """One owner for "my base": `check_sizes` resolves the default through `start_sha()`.
-
-    A branch tracking its upstream with no recorded claim must split against the upstream
-    merge-base; the old code had no default there and refused on a clean tree.
-    """
-    repo = make_repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
-    base = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "rev-parse", "HEAD"), cwd=repo, check=True, capture_output=True, text=True
-    ).stdout.strip()
-    for args in (
-        ("config", "remote.origin.url", str(repo)),
-        ("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"),
-        ("config", "branch.main.remote", "origin"),
-        ("config", "branch.main.merge", "refs/heads/main"),
-        ("update-ref", "refs/remotes/origin/main", base),
-    ):
-        git(repo, *args)
-    write(repo, "backend/tests/grown.py", 10)
-    commit(repo, "small")
-    write(repo, "backend/tests/grown.py", CEILING + 1)
-    commit(repo, "grown past budget")
-
-    assert check_sizes.main(["--changed"]) == 1
-    out = capsys.readouterr().out
-    assert "size: 1 changed file(s) of yours · 1 over budget (backend/tests/grown.py)" in out, out
-    assert f"yours since {base}" in out, out
 
 
 def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(

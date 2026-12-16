@@ -243,11 +243,11 @@ def test_every_promoted_page_still_exists(guard: Any) -> None:
 def test_readme_handoff_pointer_names_the_shared_checkout() -> None:
     """The handoff snapshot is deliberately not carried into lane worktrees: say where it lives."""
     readme = (ROOT / "docs" / "harness" / "README.md").read_text(encoding="utf-8")
-    line = next((one for one in readme.splitlines() if "HANDOFF-CURRENT.md" in one), "")
-    assert line, "README no longer routes to the handoff snapshot"
-    assert "shared" in line and "lane worktree" in line, (
-        "a fresh lane worktree does not carry HANDOFF-CURRENT.md; the pointer must say where it lives: "
-        + line
+    assert "HANDOFF-CURRENT.md" in readme, "README no longer routes to the handoff snapshot"
+    paragraph = readme.split("Where does the loop stand today?", 1)[1].split("\n- ", 1)[0]
+    assert "shared" in paragraph and "lane worktree" in paragraph, (
+        "a fresh lane worktree does not carry HANDOFF-CURRENT.md; "
+        "the pointer must say where it lives: " + paragraph
     )
 
 
