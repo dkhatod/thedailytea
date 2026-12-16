@@ -58,7 +58,6 @@ class TableParse:
     _cell_header: bool
     _caption_table: list[str] | None
     _table_links: list[dict[str, object]]
-    _span_pending: dict[int, int]
 
     def _reset_tables(self) -> None:
         """No table open: the walker starts, and every later table starts here."""
@@ -75,7 +74,6 @@ class TableParse:
         self._cell_header = False
         self._caption_table: list[str] | None = None
         self._table_links: list[dict[str, object]] = []
-        self._span_pending: dict[int, int] = {}
 
     def _table_data(self, data: str) -> bool:
         """One run of text, when a table owns it; False leaves it to the prose walk."""
@@ -237,7 +235,6 @@ class TableParse:
         self._trows = []
         self._thead_depth = 0
         self._tfoot_depth = 0
-        self._span_pending = {}
         self._table_links = []
 
     def _open_cell(self, header: bool, attrs: dict[str, str | None]) -> None:

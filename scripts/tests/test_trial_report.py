@@ -23,6 +23,7 @@ the assertion reads the file.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,6 +34,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import trial_report  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 BRIEFS = Path(__file__).resolve().parents[2] / "harness-local" / "agent-workflow" / "briefs"
 
@@ -327,3 +329,21 @@ def test_the_blind_template_names_no_tool() -> None:
     named = [word for word in trial_report.TOOL_WORDS if word in text]
     assert not named, f"the blind template names a tool ({named}), so the arm measures obedience"
     assert "first" in text.lower()  # the line asking the lane what it chose first
+
+
+def test_the_script_imports_when_selftest_hands_it_pythonpath_on_the_root() -> None:
+    """`make selftest` runs every row with `PYTHONPATH=<root>`; the script must still import.
+
+    `harness/bin/harness.py` is a *module* named `harness`; with `harness/bin` on the path ahead
+    of a root that was already in `sys.path`, `from harness.bin...` failed with "'harness' is not a
+    package" (nightly 49819398551, 16 Dec). A fresh process is the only way to see it: an import
+    test inside pytest has this test module's own path entries.
+    """
+    root = SCRIPTS.parent.resolve()
+    run = proc.run(
+        (sys.executable, str(SCRIPTS / "trial_report.py"), "--help"),
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(root)},
+        timeout=20,
+    )
+    assert run.code == 0, run.stderr
