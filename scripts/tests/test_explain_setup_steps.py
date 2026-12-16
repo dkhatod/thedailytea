@@ -18,44 +18,8 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_setup_prerequisites  # noqa: E402  # pyrefly: ignore[missing-import]
 
-# The SETUP steps that may block: named prerequisites (installs, scratch DB, selftest, lake GC)
-# and verdict re-raises/failure logs; identity only, so an inline token is never exempt.
-ALLOWED_BLOCKING = frozenset(
-    {
-        ("audit", "advisories", "npm ci --no-audit --no-fund"),
-        ("nightly", "e2e", "Install"),
-        ("nightly", "e2e", "Install Chromium and WebKit"),
-        ("nightly", "bombadil-sources", "Install"),
-        ("nightly", "coverage", "Install"),
-        ("nightly", "coverage", "Create disposable test database"),
-        ("nightly", "coverage", "Apply migrations to the disposable test database"),
-        ("nightly", "coverage", "Install frontend tree (nightly vitest coverage)"),
-        ("nightly", "coverage", "Coverage verdict (observed rc)"),
-        ("nightly", "drills", "Install"),
-        ("nightly", "schemathesis", "Install"),
-        ("nightly", "schemathesis", "Provision scratch database"),
-        ("nightly", "schemathesis", "Mint fuzz-user session cookie"),
-        ("nightly", "schemathesis", "Drop scratch database"),
-        ("nightly", "vulture-triage", "Install"),
-        ("nightly", "guards", "Install"),
-        ("nightly", "guards", "Instrument registry (make selftest)"),
-        ("nightly", "deps", "Install"),
-        ("nightly", "scripts-tests", "Install"),
-        ("nightly", "nightly-lake-gc", "Delete all but the newest three nightly-lake artifacts"),
-        ("verify", "backend", "Install"),
-        ("verify", "backend", "Create disposable test database"),
-        ("verify", "backend", "Apply migrations to the disposable test database"),
-        ("verify", "backend", "Test gate verdict (observed rc)"),
-        ("verify", "frontend", "Install"),
-        ("verify", "frontend", "Install (Python toolchain for the observer)"),
-        ("verify", "frontend", "Test gate verdict (observed rc)"),
-        ("verify", "e2e", "Install"),
-        ("verify", "e2e", "Install Chromium"),
-        ("verify", "env-matrix", "Install"),
-        ("verify", "docker-boot", "Stack logs (on failure)"),
-    }
-)
 RC_WRITE = re.compile(r"\b[A-Z][A-Z0-9_]*_RC\s*=")
 
 
@@ -79,10 +43,14 @@ def test_every_setup_step_is_non_blocking_or_a_declared_prerequisite() -> None:
                 step_id = step.get("id")
                 id_pat = rf"steps\.{re.escape(f'{step_id}')}\.(?:outcome|conclusion)"
                 id_read = bool(step_id and re.search(id_pat, text))
-                matched += [ident] if ident in ALLOWED_BLOCKING else []
+                matched += [ident] if ident in explain_setup_prerequisites.ALLOWED_BLOCKING else []
                 # The exemption waives only non_blocking: these two hold on every SETUP step.
                 assert not RC_WRITE.search(run), f"SETUP step {key} writes a *_RC var: {run!r}"
                 assert not id_read, f"SETUP step {key} carries id {step_id!r}, read downstream"
                 non_blocking = step.get("continue-on-error") is True
-                assert non_blocking or ident in ALLOWED_BLOCKING, f"{key} blocks: {step!r}"
-    assert len(matched) == len(set(matched)) == len(ALLOWED_BLOCKING), sorted(matched)
+                assert non_blocking or ident in explain_setup_prerequisites.ALLOWED_BLOCKING, (
+                    f"{key} blocks: {step!r}"
+                )
+    assert len(matched) == len(set(matched)) == len(explain_setup_prerequisites.ALLOWED_BLOCKING), (
+        sorted(matched)
+    )

@@ -1971,9 +1971,9 @@
   },
   "selftest": {
    "total": 82,
-   "code": 28,
+   "code": 29,
    "docs": 7,
-   "tests": 22,
+   "tests": 21,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -1990,6 +1990,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
+    "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
     "scripts/fact_seeds.py",
     "scripts/knob_inputs.py",
@@ -2022,7 +2023,6 @@
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
-    "scripts/tests/test_explain_setup_steps.py",
     "scripts/tests/test_kit_receipts.py",
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2031,11 +2031,11 @@
    ]
   },
   "tip-audit": {
-   "total": 45,
+   "total": 47,
    "code": 24,
-   "docs": 2,
+   "docs": 3,
    "tests": 10,
-   "records": 9,
+   "records": 10,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
