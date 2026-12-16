@@ -22,7 +22,14 @@
 #        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
 #        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
 #        TDT_CAPACITY_NOWAIT=1    do not wait for a core: record bypass=true in the receipt.
-#        TDT_CAPACITY_POLICY=<p>  read the capacity rungs from another file (one-off measurement).
+#        TDT_CLASS=<lane|review|gate|build>  what kind of run this is, recorded as the row's
+#                                 `class`. Unset means the guard writes the fact it measured: `gate`
+#                                 when the capacity policy put this run behind the gate rung, else
+#                                 `lane`. A class nobody set and nothing measured is not guessed.
+#
+# The row also carries `bytes_out`: what the child printed, measured on the stream it wrote to. See
+# `record_row` for why a terminal or piped run writes null instead of the 0 that would read as
+# "printed nothing".
 #
 # Two records, two questions. The text line is the guard's *explanation*: what it measured, why it
 # killed, what to type next. The JSON line is the run's *record* -- peak, seconds, cap, exit, sha,
@@ -211,10 +218,24 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
 }
 record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   cap_read
+  # `class`: what the caller said, else the one fact the guard measured about the run it just
+  # watched. `lane` is the fallback and not a claim -- the page prints the class counts, so a value
+  # nobody uses shows up as absent instead of being spread over `lane`.
+  CLS=${TDT_CLASS:-}
+  if [ -z "$CLS" ]; then if [ "$CAP_GATE" = true ]; then CLS=gate; else CLS=lane; fi; fi
+  BYTES=null
+  if [ -n "$OUT_BYTES_0" ]; then
+    OUT_BYTES_1=$(fd_size)
+    case "$OUT_BYTES_1" in
+      ''|*[!0-9]*) : ;;  # the redirect was closed or replaced under us: unmeasurable, not zero
+      *) [ "$OUT_BYTES_1" -ge "$OUT_BYTES_0" ] && BYTES=$((OUT_BYTES_1 - OUT_BYTES_0)) ;;
+    esac
+  fi
   mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"lane_source":%s,"kit":%s,"dirty":%s,"cmd":"%s","weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","wait_s":%s,"njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"lane_source":%s,"kit":%s,"class":"%s","dirty":%s,"cmd":"%s","bytes_out":%s,"weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","wait_s":%s,"njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
     "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
-    "$LANE_JSON" "$LANE_SRC_JSON" "$KIT_JSON" "$DIRTY" "$(json_escape "$CMD")" "$CAP_WEIGHT" "$LABEL_JSON" \
+    "$LANE_JSON" "$LANE_SRC_JSON" "$KIT_JSON" "$(json_escape "$CLS")" "$DIRTY" "$(json_escape "$CMD")" "$BYTES" \
+    "$CAP_WEIGHT" "$LABEL_JSON" \
     "$CAP_GATE" "$CAP_BYPASS" \
     "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE" \
@@ -228,6 +249,27 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
 # the guard reddened on a *clean* tree with `ModuleNotFoundError: No module named 'harness.core'`.
 # A guard that changes what its child imports reports on a tree nobody has, and with no rewrite of
 # `$@` the receipt's `cmd` keeps saying exactly the command the lane typed.
+# --- what the child prints, measured without touching its streams -------------------------------
+# `bytes_out` is a measurement taken here, never an inference from the command: a row whose command
+# names a tool proves the tool was *started*, and the question the lake is asked ("did it answer, or
+# is this a label over nothing?") needs the size of what came back.
+#
+# The guard may not wrap the child's stdout to count it. A pipe would change what the child sees
+# (block buffering, `isatty` false, SIGPIPE on a closed reader), and a guard that changes what its
+# child prints reports on a tree nobody has -- the same rule as the helper's argv rewrite below. So
+# the only stream this can measure is the one the caller already redirected to a regular file, where
+# the byte count is the file's growth. A terminal, a pipe into `tee`, and a /dev/null all write null:
+# unmeasurable is a fact, and `0` would be a lie a reader counts.
+fd_size() { # bytes written so far to fd 8 (a copy of stdout); empty when not measurable
+  # fd 8, not fd 1: this runs inside `$(...)`, where fd 1 is the substitution's pipe and every
+  # measurement would describe the pipe instead of the caller's redirect.
+  [ -f /dev/fd/8 ] || return 0
+  stat -f%z /dev/fd/8 2>/dev/null || stat -c%s /dev/fd/8 2>/dev/null
+}
+exec 8>&1   # the copy the measurement reads; closed again for the child on both launch paths
+OUT_BYTES_0=$(fd_size)
+case "$OUT_BYTES_0" in ''|*[!0-9]*) OUT_BYTES_0="" ;; esac
+
 HELPER=no
 HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
@@ -246,10 +288,10 @@ if [ -z "$CAP_WHY" ]; then
   NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
   "$CPY" $PYRUN -c "$HELPER_SRC" "${top:-.}" guard \
     --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
-    --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" & PID=$!
+    --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" 8>&- & PID=$!
 else
   say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
-  "$@" & PID=$!
+  "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
   [ "$HELPER" = yes ] || return 0

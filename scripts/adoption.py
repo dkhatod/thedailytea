@@ -284,7 +284,8 @@ class Answer:
     sessions: list[Session]
     first_ts: str = ""
     last_ts: str = ""
-
+    classes: dict[str, int] = field(default_factory=dict)
+    bytes_measured: int = 0
     @property
     def named(self) -> int:
         """Sessions in the lake: one per identity the receipts carry."""
@@ -317,7 +318,7 @@ class Answer:
         return self.named > 0
 
 
-def read(path: Path) -> Answer | None:
+def read(path: Path, since: str = "", until: str = "") -> Answer | None:
     """Parse every row of `path`, or None when the lake is absent or cannot be read.
 
     None is a *finding*, never an empty lake: `render` turns it into exit 2 with the path named,
@@ -332,6 +333,8 @@ def read(path: Path) -> Answer | None:
     unreadable = 0
     rows = 0
     stamps: list[str] = []
+    classes: dict[str, int] = {}
+    bytes_measured = 0
     for line in text.splitlines():
         if not line.strip():
             continue
@@ -343,9 +346,22 @@ def read(path: Path) -> Answer | None:
         if not isinstance(receipt, dict):
             unreadable += 1
             continue
+        # The window is applied per ROW, before anything is folded: a session is a lane's whole
+        # night, and cutting rows inside one would print a fraction over a period no lane worked.
+        # `ts` is `...T..:..:..Z`, so a lexical compare is a time compare.
+        stamp = receipt.get("ts")
+        if isinstance(stamp, str) and ((since and stamp < since) or (until and stamp > until)):
+            continue
         rows += 1
-        if isinstance(receipt.get("ts"), str):
-            stamps.append(receipt["ts"])
+        kind = receipt.get("class")
+        if isinstance(kind, str) and kind:
+            classes[kind] = classes.get(kind, 0) + 1
+        if isinstance(receipt.get("bytes_out"), int) and not isinstance(
+            receipt.get("bytes_out"), bool
+        ):
+            bytes_measured += 1
+        if isinstance(stamp, str):
+            stamps.append(stamp)
         name = session_name(receipt)
         one = found.setdefault(name, Session(name=name, first=first_command(receipt.get("cmd"))))
         one.commands += 1
@@ -365,6 +381,8 @@ def read(path: Path) -> Answer | None:
         sessions=sorted(found.values(), key=lambda one: one.rank),
         first_ts=min(stamps) if stamps else "",
         last_ts=max(stamps) if stamps else "",
+        classes=classes,
+        bytes_measured=bytes_measured,
     )
 
 
@@ -439,12 +457,23 @@ def denominators(answer: Answer) -> list[str]:
 
     The window is on the page because a rate is a fraction of a *period*: a lake keeps growing while
     the reader reads it, and a page that did not say which rows it folded could not be re-derived.
+    `--since`/`--until` cut that period, which is what makes two checkouts comparable: the same
+    window over the same lake is the same fraction, and a window is a thing a reviewer can state.
+
+    `unparsed` is printed even when it is 0. A skipped line is a study leaving the denominator, and a
+    page that mentioned it only when it was non-zero would make its absence indistinguishable from
+    its never having been counted.
     """
-    return [
+    lines = [
         f"rows: {answer.rows} ({answer.first_ts or '?'} -> {answer.last_ts or '?'})",
         f"sessions: {answer.named} in the lake · {answer.commanded} with any command · "
         f"{answer.with_receipt} with a receipt (a `kit` the guard corroborated)",
+        f"unparsed: {answer.unreadable} line(s) were not a JSON object and are in neither count",
+        f"class: "
+        + (" · ".join(f"{one} {count}" for one, count in sorted(answer.classes.items())) or "—")
+        + f" · bytes_out measured on {answer.bytes_measured} of {answer.rows} row(s)",
     ]
+    return lines
 
 
 def mapping() -> list[str]:
@@ -502,6 +531,8 @@ def render(answer: Answer) -> str:
 def main(argv: list[str]) -> int:
     """Print the rate, or refuse with exit 2 when there is no lake to measure a rate in."""
     path: Path | None = None
+    since = ""
+    until = ""
     rest: list[str] = []
     index = 0
     while index < len(argv):
@@ -514,17 +545,32 @@ def main(argv: list[str]) -> int:
             path = Path(word.split("=", 1)[1])
             index += 1
             continue
+        if word in {"--since", "--until"} and index + 1 < len(argv):
+            if word == "--since":
+                since = argv[index + 1]
+            else:
+                until = argv[index + 1]
+            index += 2
+            continue
+        if word.startswith("--since=") or word.startswith("--until="):
+            key, value = word.split("=", 1)
+            if key == "--since":
+                since = value
+            else:
+                until = value
+            index += 1
+            continue
         rest.append(word)
         index += 1
     if rest:
         print(
             f"adoption: no such argument {rest} — nothing measured\n"
-            f"usage: adoption.py [--path {RECEIPTS_NAME}]",
+            f"usage: adoption.py [--path {RECEIPTS_NAME}] [--since TS] [--until TS]",
             file=sys.stderr,
         )
         return 2
     target = path if path is not None else receipts_path()
-    answer = read(target)
+    answer = read(target, since=since, until=until)
     if answer is None:
         print(
             f"adoption: NOT MEASURED — no readable {RECEIPTS_NAME} at {target}. A lake nobody can "
