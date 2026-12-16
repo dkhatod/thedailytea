@@ -1,7 +1,7 @@
 # surface-ratchet-pass2 — work log
 
-**Wall clock:** 2026-12-16T14:51:10-05:00 → (open)   **Commands:** ~12   **Guarded seconds:** unknown
-**Tip at start:** 8c7d233b6   **Tip at end:** see commit   **Files touched:** 6
+**Wall clock:** 2026-12-16T14:51:10-05:00 → 2026-12-16T15:15:00-05:00 (~24 min)   **Commands:** ~14   **Guarded seconds:** ~193
+**Tip at start:** 8c7d233b6   **Tip at end:** see commit   **Files touched:** 7
 
 ## LOG
 
@@ -14,6 +14,7 @@
 {"t": "~19:22Z", "stamp": "derived", "cmd": "make check-sizes-changed BASE=8c7d233b6", "exit": 0, "why": "1 changed file checked, explain_provenance.py 698/700, 0 over budget/ceiling"}
 {"t": "~19:23Z", "stamp": "derived", "cmd": "make verify-static-delta BASE=8c7d233b6", "exit": 0, "why": "ruff/format/pyrefly/sizes 0 introduced, 0 pre-existing; PASS"}
 {"t": "~19:25Z", "stamp": "derived", "cmd": "make verify-changed BASE=8c7d233b6", "exit": 0, "why": "selected 14 of 817 test files; 202 passed, 1 skipped; static 9.9 s + tests 126 s"}
+{"t": "~20:10Z", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at clean commit d51b7b60c: census/EXPECTED/reachable/report unchanged; all 4 wall inputs moved because scripts/explain_provenance.py is a wall input, so walls-refresh re-read and signed them at d51b7b60c (sabotage 111.4 s, parameter-proofs 63.5 s, scenarios 6.2 s, parity 11.5 s)"}
 ```
 
 ## 1. Where I started, and why there
@@ -67,7 +68,10 @@ prose drift visible to a reader instead of only to the table owner.
 ## 6. Where I waited
 
 `make lane-start` waited ~714 s on the shared capacity guard (printout: `cpu 4/4 held by uv run python
-scripts/pytest_counts.py`); every later command was seconds.
+scripts/pytest_counts.py`). `rederive.py` at the clean commit waited ~193 s while `walls-refresh`
+re-read the four walls its input set moved (sabotage 111.4 s, parameter-proofs 63.5 s, scenarios 6.2 s,
+parity 11.5 s; `scripts/explain_provenance.py` is a declared wall input for all four). Every other
+command was seconds.
 
 ## 7. What I would delete, and what I would keep
 
