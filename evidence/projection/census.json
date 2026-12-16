@@ -328,7 +328,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 533,
+   "lines": 529,
    "tool": "",
    "cls": "different",
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
@@ -2979,7 +2979,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38591,
+  "orphan_lines": 38587,
   "views_without_ir": 0
  }
 }
