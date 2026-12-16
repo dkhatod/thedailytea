@@ -1,13 +1,14 @@
 # STATE — lane/view-failures
 
-**Next command:** re-run `census.py`, update the §3 view row and §6 tip-audit consumer row in
-`docs/projection-layer-design.md` to the new counts, then `walls-refresh`, the walls audit with
-`--require-tip`, ruff/format/pyrefly and `check_sizes --changed origin/land/final5`.
+**Next command:** none — lane complete; for a follow-up, `git show 8bcef99e2 --stat` and read
+`evidence/worklogs/lanes/view-failures.md`.
 
-**Open question:** none blocking — `view failures --full` is byte-identical to `scripts/escapes.py`
-(7056 B, cmp clean, exit 0); the temp-copy corrupt-ledger probe matches `escapes.py --root`'s
-exit 2 in brief/full/json/map.
+**Open question:** none. `view-verb` was not landed on `land/final5`; this branch merges
+`lane/view-verb` (shared commits) and adds `failures`.
 
-**Last thing that worked:** `pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py
-scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q` → 48 passed,
-1 skipped (dirty wall baseline), 1 failed only on stale `census.json`.
+**Last thing that worked:** 50 passed on
+`pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q`;
+`cmp` view failures --full vs escapes.py byte-identical (7051 B clean); temp-root corrupt-ledger
+probe matched escapes' exit 2 in all four modes; ruff/format/pyrefly 0; report --check rc 0;
+walls-refresh 0 of 4; tip-audit 60/60 at 8bcef99e2. The census tip-audit consumer row moved to
+37 (docs 2) because STATE.md names it; the §3 view row is 316 L.

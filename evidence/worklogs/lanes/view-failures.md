@@ -1,7 +1,7 @@
 # view-failures — work log
 
-**Wall clock:** 2026-12-16T08:24:47-05:00 → (open)   **Commands:** see LOG   **Guarded seconds:** see LOG
-**Tip at start:** 69b1bf131   **Tip at end:** see branch tip   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, docs/projection-layer-design.md, STATE.md, this worklog
+**Wall clock:** 2026-12-16T08:24:47-05:00 → (close)   **Commands:** see LOG   **Guarded seconds:** see LOG
+**Tip at start:** 69b1bf131   **Tip at end:** 8bcef99e2 (final state commit adds worklog/STATE only)   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, docs/projection-layer-design.md, STATE.md, this worklog
 
 ## LOG
 
@@ -11,6 +11,13 @@
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/view.py failures --full > /tmp/view-full.out; .venv/bin/python scripts/escapes.py > /tmp/esc-full.out; cmp /tmp/view-full.out /tmp/esc-full.out", "exit": 0, "why": "byte-identity"}
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q", "exit": 1, "why": "green except stale census.json"}
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python evidence/projection/census.py", "exit": 0, "why": "census re-derive"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/ruff check scripts/view.py scripts/tests/test_view.py scripts/tests/test_view_failures.py && .venv/bin/ruff format --check scripts/view.py scripts/tests/test_view.py scripts/tests/test_view_failures.py", "exit": 0, "why": "static"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/pyrefly check scripts/view.py scripts/tests/test_view.py scripts/tests/test_view_failures.py", "exit": 0, "why": "types"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/check_sizes.py --changed origin/land/final5", "exit": 0, "why": "sizes"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/report.py --check", "exit": 0, "why": "report currency"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "walls"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "walls audit"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q", "exit": 0, "why": "final green: 50 passed"}
 ```
 
 ## 1. Where I started, and why there
@@ -67,7 +74,19 @@ spawns a fresh interpreter; ~17 spawns).
 Keep `scripts/escapes.py` and `scripts/reds.py` until their `--full`/rows equivalence is proven
 in a follow-up that includes the live-suite half; the view replaces neither yet.
 
-## 8. What I would tell the next lane, in three lines
+## 8. Final evidence
+
+- `cmp` of `view failures --full` vs `scripts/escapes.py`: byte-identical, 7051 B clean (7056 B dirty:
+  the page prints ` (dirty tree)`), both exit 0.
+- Temp-root corrupt-ledger probe (`escapes.py --root tmp` vs `view.main([...], root=tmp)`, both ledgers
+  tested separately): tool exit 2, view exit 2 in brief/full/json/map.
+- `pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py
+  scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q`: 50 passed.
+- ruff check/format/pyrefly 0; `check_sizes --changed origin/land/final5`: 4 changed files, 0 over
+  budget/ceiling (its own line: cannot split, no claim); `report.py --check`: matches at 8bcef99e2
+  (7 rows, 4 re-measured live); `walls-refresh`: 0 of 4 to re-read at 8bcef99e2; audit 60/60, 0 stale.
+
+## 9. What I would tell the next lane, in three lines
 
 `view failures --full` is `escapes.py` byte for byte; `--json` rows are the reds defects in the
 window, not the live suite's untracked/regressed reds (run `make reds` for that). The view
