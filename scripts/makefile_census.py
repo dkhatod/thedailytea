@@ -33,6 +33,9 @@ RUNNER = re.compile(r"^(python[\d.]*|uv|pytest|bash|sh)$")
 #: Python modules whose `-m <module>` form only inspects the named file.
 _READ_ONLY_MODULES = frozenset({"compileall", "json.tool", "py_compile", "tabnanny"})
 
+#: `uv run` flags that make the next path a Python script uv executes, not a tool it looks up.
+_UV_RUN_SCRIPT_FLAGS = frozenset({"-s", "--script", "--gui-script"})
+
 #: `uv run` flags that take a value, so the value is skipped rather than taken for the tool.
 _UV_RUN_VALUE_FLAGS = frozenset(
     {
@@ -256,8 +259,10 @@ def _python_reads_only(args: Sequence[str]) -> bool:
 def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
     """The tool words `uv run` invokes after its flags, or None when this is not `uv run`.
 
-    `-m`/`--module` is uv's own Python module runner (`uv run -m unittest x.py`), so it becomes
-    the `python -m <module>` form and is judged by the same read-only rule.
+    `-m`/`--module` is uv's own boolean Python module flag (`uv run -m unittest x.py`), so the
+    next word becomes a `python -m <module>` call and is judged by the same read-only rule.
+    `-s`/`--script`/`--gui-script` run the next path as Python, and a `.py` first tool word is
+    run by uv directly, so both become the `python <script>` form rather than an unknown tool.
     """
     if "run" not in args:
         return None
@@ -266,21 +271,23 @@ def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
     while index < len(rest):
         one = rest[index]
         if one == "--":
-            return rest[index + 1 :]
+            return _uv_run_python(rest[index + 1 :])
         if not one.startswith("-"):
-            return rest[index:]
-        module = None
+            return _uv_run_python(rest[index:])
+        if one in _UV_RUN_SCRIPT_FLAGS:
+            return ["python", *rest[index + 1 :]]
         if one in ("-m", "--module"):
             module = rest[index + 1] if index + 1 < len(rest) else ""
-            index += 1
-        elif one.startswith("--module="):
-            module = one.split("=", 1)[1]
-        elif one.startswith("-m") and not one.startswith("--"):
-            module = one[2:]
-        if module is not None:
-            return ["python", "-m", module, *rest[index + 1 :]]
+            return ["python", "-m", module, *rest[index + 2 :]]
         index += 2 if one in _UV_RUN_VALUE_FLAGS else 1
     return []
+
+
+def _uv_run_python(tool: list[str]) -> list[str]:
+    """`uv run <tool...>`: a `.py` path is executed by Python, not looked up as a tool."""
+    if tool and Path(tool[0]).name.endswith(".py"):
+        return ["python", *tool]
+    return tool
 
 
 def reads_only(words: Sequence[str]) -> bool:
@@ -288,8 +295,9 @@ def reads_only(words: Sequence[str]) -> bool:
     `python -c'x'` and `uv run cat` all name the file without executing it.
 
     A runner that does execute the file (`bash x.py`, `python x.py`, `uv run python x.py`,
-    `python -m pytest x.py`, `sh -c "python score.py"`) is not read-only; a shell `-c` payload
-    and `uv run <tool>` are judged by what they run, and an unknown tool only reads it.
+    `uv run x.py`, `uv run -s x.py`, `python -m pytest x.py`, `sh -c "python score.py"`) is not
+    read-only; a shell `-c` payload and `uv run <tool>` are judged by what they run, and an
+    unknown tool only reads it.
     """
     if not words:
         return False

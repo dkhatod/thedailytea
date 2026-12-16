@@ -385,6 +385,37 @@ def test_uv_run_m_module_is_the_python_m_rule() -> None:
     assert not escapes._executed("uv run -m py_compile scripts/x.py", "scripts/x.py")
 
 
+def test_uv_run_a_script_path_or_script_flag_runs_the_file() -> None:
+    """`uv run x.py` and `-s`/`--script`/`--gui-script` run the file with Python, not read it."""
+    rows = [
+        (["uv", "run", "scripts/x.py"], False),
+        (["uv", "run", "-s", "scripts/x.py"], False),
+        (["uv", "run", "--script", "scripts/x.py"], False),
+        (["uv", "run", "--gui-script", "scripts/x.py"], False),
+        (["uv", "run", "--no-project", "-s", "scripts/x.py"], False),
+        (["uv", "run", "--script", "scripts/x.py", "--flag"], False),
+        (["uv", "run", "--quiet", "scripts/x.py"], False),
+    ]
+    for words, read_only in rows:
+        assert makefile_census.reads_only(words) is read_only, words
+    assert escapes._executed(
+        'uv run harness/bin/harness.py friction "$OBS"', "harness/bin/harness.py"
+    )
+    assert escapes._executed("uv run -s scripts/x.py arg", "scripts/x.py")
+    assert escapes._executed("uv run --script scripts/x.py", "scripts/x.py")
+    assert escapes._executed("uv run --gui-script scripts/x.py", "scripts/x.py")
+    assert not escapes._executed("uv run cat scripts/x.py", "scripts/x.py")
+
+
+def test_uv_run_attached_m_module_forms_are_not_module_runners() -> None:
+    """uv's `-m`/`--module` is boolean, so `-mX`/`--module=X` never read as a read-only module."""
+    assert not makefile_census.reads_only(["uv", "run", "-mpytest", "scripts/x.py"])
+    assert not makefile_census.reads_only(["uv", "run", "--module=pytest", "scripts/x.py"])
+    assert not makefile_census.reads_only(["uv", "run", "-mpy_compile", "scripts/x.py"])
+    assert not makefile_census.reads_only(["uv", "run", "--module=py_compile", "scripts/x.py"])
+    assert makefile_census.reads_only(["uv", "run", "-m", "py_compile", "scripts/x.py"])
+
+
 def test_a_shell_c_payload_is_classified_by_what_it_runs() -> None:
     """`sh -c "python x.py"` runs the script; `sh -c "bash -n x.py"` only checks it."""
     assert not makefile_census.reads_only(["sh", "-c", "python scripts/x.py"])

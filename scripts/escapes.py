@@ -289,7 +289,7 @@ def _executed(line: str, script: str) -> bool:
         if (inner := makefile_census.shell_command(run)) is not None and _executed(inner, script):
             return True
         cut = -1 if inner is not None else (run.index(script) if run and script in run else -1)
-        runs_it = cut > 0 and not makefile_census.reads_only(run[:cut])
+        runs_it = cut > 0 and not makefile_census.reads_only(run[: cut + 1])
         if cut == 0 or (runs_it and makefile_census.RUNNER.match(Path(run[0]).name)):
             return True
         command = []

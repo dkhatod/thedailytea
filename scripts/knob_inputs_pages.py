@@ -67,6 +67,8 @@ TIER = ROOT / "evidence" / "tier" / "counts.py"
 TIER_TABLE = ROOT / "evidence" / "tier" / "table.tsv"
 KNOB_MANIFEST = ROOT / "harness" / "knob_proofs.toml"
 SPAWN_CASES = ROOT / "harness" / "scenarios" / "cases_spawn.py"
+ESCAPES = ROOT / "scripts" / "escapes.py"
+REDS_LEDGER = ROOT / "evidence" / "reds.jsonl"
 
 #: Three runs of 48 trees take 2.4 s measured; this is a lock or a hung child, not a slow disk.
 CORPUS_BUDGET_S = 120
@@ -523,6 +525,56 @@ def a_labelled_case_moves_the_scenario_count() -> str:
     )
 
 
+# --- 8. escapes: one more escaped reds row is one more escape ----------------------------------
+
+
+def _escape_reading() -> tuple[int, int, int]:
+    """`make escapes`'s headline numbers: escapes, decidable defects, defects observed."""
+    answer = _module(ESCAPES).read(ROOT)
+    if answer is None:
+        raise ProofFailed("`escapes.read` refused the ledgers: no reading to prove")
+    return len(answer.escaped), len(answer.decided), answer.observed
+
+
+def a_phantom_red_moves_the_escape_count() -> str:
+    """`scripts/escapes.py`: duplicating one escaped reds row is one more escape, not a typed 3.
+
+    The numerator is derived from `evidence/reds.jsonl` and asked of git whether the named guard
+    existed at the row's entry sha, so the knob is one more row naming the same guard: the page
+    must print one more escape, one more decidable defect and one more observed defect, and
+    deleting the line must put the reading back.
+    """
+    module = _module(ESCAPES)
+    answer = module.read(ROOT)
+    if answer is None or not answer.escaped:
+        raise ProofFailed("`make escapes` printed no escape to duplicate: the fixture is wrong")
+    escaped, decided, observed = _escape_reading()
+    source_id = answer.escaped[0].id
+    lines = REDS_LEDGER.read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(one) for one in lines if one.strip() and not one.lstrip().startswith("#")]
+    source = next((row for row in rows if row.get("id") == source_id), None)
+    if source is None:
+        raise ProofFailed(f"the escaped row {source_id} is not in {REDS_LEDGER.name}")
+    extra = json.dumps({**source, "id": "knob-escape-proof"}, sort_keys=True) + "\n"
+    original = REDS_LEDGER.read_bytes()
+    with restored(REDS_LEDGER):
+        REDS_LEDGER.write_bytes(original + extra.encode("utf-8"))
+        after = _escape_reading()
+    back = _escape_reading()
+    if after != (escaped + 1, decided + 1, observed + 1):
+        raise ProofFailed(
+            f"one more escaped reds row moved escapes/decided/observed "
+            f"{escaped}/{decided}/{observed} → {after[0]}/{after[1]}/{after[2]}, not +1 each"
+        )
+    if back != (escaped, decided, observed):
+        raise ProofFailed(f"deleting the row gave {back}, not {(escaped, decided, observed)}")
+    return (
+        f"escapes {escaped} of {decided} (of {observed} observed) → "
+        f"{after[0]} of {after[1]} (of {after[2]} observed) → "
+        f"{back[0]} of {back[1]} restored"
+    )
+
+
 #: The proofs this module owns, by the name a row's `proof` field uses. `scripts/knob_proofs.py`
 #: merges this with `knob_inputs.PROOFS`; a row naming a name in neither is red.
 PROOFS: dict[str, Callable[[], str]] = {
@@ -533,4 +585,5 @@ PROOFS: dict[str, Callable[[], str]] = {
     "a_table_row_moves_the_tier_census": a_table_row_moves_the_tier_census,
     "a_phantom_row_moves_the_proof_count": a_phantom_row_moves_the_proof_count,
     "a_labelled_case_moves_the_scenario_count": a_labelled_case_moves_the_scenario_count,
+    "a_phantom_red_moves_the_escape_count": a_phantom_red_moves_the_escape_count,
 }
