@@ -6,12 +6,6 @@
       "sha": "a9387e929",
       "state": "green"
     },
-    "parity": {
-      "inputs": "4166eb1e68e58516",
-      "seconds": 10.2,
-      "sha": "a9387e929",
-      "state": "red"
-    },
     "sabotage": {
       "inputs": "6c52db008ef5e247",
       "seconds": 84.8,
