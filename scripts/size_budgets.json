@@ -1272,7 +1272,7 @@
   "backend/tests/test_worker_observability.py": 170,
   "backend/tests/test_worker_payload.py": 56,
   "backend/tests/wall_fixtures.py": 119,
-  "evidence/projection/census.py": 923,
+  "evidence/projection/census.py": 929,
   "frontend/src/lib/atlas/AtlasChart.svelte": 428,
   "frontend/src/lib/atlas/AtlasControls.svelte": 79,
   "frontend/src/lib/atlas/AtlasKeepsake.svelte": 123,
