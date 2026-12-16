@@ -53,6 +53,11 @@ review of `1f7634f41`, and the assertion that closes each:
    never refused. Every other kind — a narrowed type, a silenced attribute, a bare
    ignore — needs a row with a reason in `scripts/tests/pyrefly_suppressions.toml`, so adding one
    is a visible edit a reviewer reads, and removing the finding means deleting the row.
+   `# type: ignore[...]` is honoured by pyrefly too, so it is classified by the same rules, scoped
+   to `scripts/`, `harness/` and `evidence/` (`suppression_ratchet._TYPE_IGNORE_DIRS`): the walk
+   also reads 63 of them across 30 files there, and the 382 legacy backend ones are stated as out
+   of scope rather than demanded as rows. The walker lives in `scripts/tests/suppression_ratchet.py`
+   since the rule outgrew this file's 700-line budget.
    Its limit, measured: **config entries are not in the printed suppressed count** — emptying
    `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
    review of `1f7634f41` measured 1 022 → 1 105) — so this ratchet sees comments only. The freeze
@@ -62,16 +67,22 @@ review of `1f7634f41`, and the assertion that closes each:
 
 from __future__ import annotations
 
-import io
 import re
 import shlex
-import tokenize
+import sys
 import tomllib
-from collections import Counter
 from pathlib import Path
-from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the shared walker, not a package
 
 import reader_floor  # pyrefly: ignore[missing-import]
+import suppression_ratchet  # pyrefly: ignore[missing-import]
+
+FLOOR_SUPPRESSIONS = suppression_ratchet.FLOOR_SUPPRESSIONS
+Suppression = suppression_ratchet.Suppression
+_suppressions = suppression_ratchet.suppressions
+_suppression_registry = suppression_ratchet.suppression_registry
+_suppression_refusals = suppression_ratchet.suppression_refusals
 
 ROOT = Path(__file__).resolve().parents[2]
 MAKEFILE = ROOT / "Makefile"
@@ -143,35 +154,6 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
 #: Everything else must carry a reason in the sibling `pyrefly_suppressions.toml`, exactly as
 #: `backend/vulture_whitelist.py` carries one per mechanism — and unlike a ceiling, the table says
 #: *which* silence was bought and why, so a reviewer reads an argument instead of a delta.
-HOUSE_PATTERN_KIND = "missing-import"
-#: The trees where code runs by path rather than by package. A `missing-import` ignore is the rig
-#: there; the same ignore in `backend/` or `plugins/` would be a real broken import, so it is not
-#: free — which is why this is a directory list and not a blanket kind exemption.
-HOUSE_PATTERN_DIRS = ("harness", "scripts")
-#: The floor, per population: how many `# pyrefly: ignore` comments this tree holds under exactly
-#: `_SUPPRESSION` below and its `noqa`-prefixed spelling, split by the tree that holds them.
-#: Constants, not a recount: the first version of this walk anchored at the `#` and read 11 of 466
-#: house sites while passing every refusal, so a spelling that leaves the walk (the ruff pragma then
-#: the directive, in one comment, read as a suffix) drops the count here by name instead of green.
-#:
-#: Measured 15 Dec: `{'scripts/': 440, 'harness/': 70}`. Two floors because the house spelling is
-#: two trees: the `noqa: E402` rig lines live in `scripts/`, and a walk that stopped reading them
-#: would lose 440 sites while `harness/`'s 70 kept the total looking healthy. Slack 1 %, because the
-#: blindness is total (the anchored mistake read 11 of 466) and paying a suppression down is an
-#: ordinary honest edit.
-FLOOR_SUPPRESSIONS = {"scripts/": 436, "harness/": 69}
-SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
-
-_SUPPRESSION = re.compile(r"(?<![`\w])#\s*pyrefly:\s*ignore")
-#: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
-#: way, so an anchored match would lose them. A comment that *documents* the pattern, in
-#: backticks as this file does, is not a suppression — which is why a `#` sitting after a backtick
-#: or a word character does not count.
-
-_SUPPRESSION_KIND = re.compile(r"ignore\[([^\]]+)\]")
-_UNREAD_DIRS = frozenset(
-    {".git", ".venv", "node_modules", "harness-local", ".cache", "build", "dist", "__pycache__"}
-)
 _ENTRY = re.compile(r'^"([^"]+)",$')
 _MECHANISM = re.compile(r"^(\d+)\.\s+(\S.*)$")
 
@@ -265,100 +247,6 @@ def _missing_import_whitelist() -> dict[str, str]:
             )
             rows[entry.group(1)] = mechanism
     return rows
-
-
-class Suppression(NamedTuple):
-    """One `# pyrefly: ignore[kind]` comment: where it sits and which kind it silences."""
-
-    file: str
-    kind: str
-    line: int
-
-    @property
-    def house_pattern(self) -> bool:
-        """True for the rig's own unresolvable import, which no one chose to hide."""
-        return self.kind == HOUSE_PATTERN_KIND and self.file.split("/", 1)[0] in HOUSE_PATTERN_DIRS
-
-
-def _suppressions(root: Path = ROOT) -> list[Suppression]:
-    """Every `# pyrefly: ignore` *comment* in the tree, classified by the kind it silences.
-
-    `tokenize`, not a text search: this file's own docstring names the pattern, and a docstring is
-    not a suppression. Only a `COMMENT` token disables a diagnostic. `root` is a parameter so the
-    classification can be shown red and green on a two-line fixture instead of the whole tree.
-    """
-    rows: list[Suppression] = []
-    for path in root.rglob("*"):
-        if path.suffix not in {".py", ".pyi"}:
-            continue
-        relative = path.relative_to(root).as_posix()
-        if any(part in _UNREAD_DIRS for part in relative.split("/")):
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if "pyrefly:" not in text:
-            continue
-        for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type != tokenize.COMMENT or not _SUPPRESSION.search(token.string):
-                continue
-            kind = _SUPPRESSION_KIND.search(token.string)
-            rows.append(Suppression(relative, kind.group(1) if kind else "(bare)", token.start[0]))
-    return rows
-
-
-def _suppression_registry() -> dict[tuple[str, str], tuple[int, str]]:
-    """`(file, kind)` → `(count, reason)` from the sibling TOML: the reasons, read as written.
-
-    A reason under 60 characters is refused here rather than left to a reviewer: the row exists so
-    the next reader learns *why* this one cannot be fixed, and `"legacy"` is not a reason.
-    """
-    data = tomllib.loads(SUPPRESSION_REGISTRY.read_text(encoding="utf-8"))
-    rows: dict[tuple[str, str], tuple[int, str]] = {}
-    for row in data.get("suppression", []):
-        site = (row["file"], row["kind"])
-        reason = row["reason"]
-        assert len(reason) >= 60, (
-            f"pyrefly_suppressions.toml states no reason for {site[0]} [{site[1]}] ({reason!r}): "
-            "say what makes the finding unreachable at run time, in one sentence"
-        )
-        rows[site] = (row["count"], reason)
-    return rows
-
-
-def _suppression_refusals(
-    rows: list[Suppression], registry: dict[tuple[str, str], tuple[int, str]]
-) -> list[str]:
-    """Every way the suppressions and the stated reasons disagree — empty means they agree.
-
-    Pure, so the two directions can be shown on a fixture: one unseen `ignore[bad-argument-type]`
-    in a new file, and one house-pattern import ignore that no one should have to review.
-    """
-    watched: Counter[tuple[str, str]] = Counter()
-    for row in rows:
-        if not row.house_pattern:
-            watched[(row.file, row.kind)] += 1
-    refusals: list[str] = []
-    for site, count in sorted(watched.items()):
-        stated = registry.get(site)
-        if stated is None:
-            refusals.append(
-                f"{count} `# pyrefly: ignore[{site[1]}]` in {site[0]}, with no row in "
-                "scripts/tests/pyrefly_suppressions.toml: this silences a finding at the site "
-                "instead of fixing or naming it. Fix it, or add a row saying why it cannot be "
-                "fixed — a reviewer reads that row, which is the point."
-            )
-        elif stated[0] != count:
-            refusals.append(
-                f"{site[0]} holds {count} `# pyrefly: ignore[{site[1]}]`, and "
-                f"pyrefly_suppressions.toml states {stated[0]}: the table is an exact count, not "
-                "headroom — delete rows you fixed, and justify the ones you added."
-            )
-    for site in sorted(registry.keys() - watched.keys()):
-        refusals.append(
-            f"pyrefly_suppressions.toml states a reason for {site[0]} [{site[1]}], and no such "
-            "suppression is left: delete the row, so the table cannot hold a reason for a finding "
-            "that is gone."
-        )
-    return refusals
 
 
 def test_exactly_one_recipe_line_runs_pyrefly() -> None:
@@ -507,7 +395,7 @@ def test_the_registry_refuses_a_mismatch_and_a_row_left_behind(tmp_path: Path) -
     module.write_text("value = 1  # pyrefly: ignore[bad-argument-type]\n", encoding="utf-8")
     reason = "a reason long enough to pass the registry reader's own floor of sixty chars"
     headroom = _suppression_refusals(
-        _suppressions(tmp_path), {("scripts/held.py", "bad-argument-type"): (2, reason)}
+        _suppressions(tmp_path), {("scripts/held.py", "pyrefly", "bad-argument-type"): (2, reason)}
     )
     assert len(headroom) == 1 and "states 2" in headroom[0], (
         "a registry count above the site's suppressions was accepted as headroom: the table is "
@@ -516,7 +404,7 @@ def test_the_registry_refuses_a_mismatch_and_a_row_left_behind(tmp_path: Path) -
     empty = tmp_path / "empty"
     empty.mkdir()
     stale = _suppression_refusals(
-        _suppressions(empty), {("scripts/gone.py", "(bare)"): (1, reason)}
+        _suppressions(empty), {("scripts/gone.py", "pyrefly", "(bare)"): (1, reason)}
     )
     assert (
         len(stale) == 1 and "gone.py" in stale[0] and "no such suppression is left" in stale[0]
@@ -534,6 +422,58 @@ def test_the_house_pattern_is_not_a_kind_wide_exemption(tmp_path: Path) -> None:
     assert _suppression_refusals(_suppressions(tmp_path), {}), (
         "a typo'd import in backend/ was exempted with the rig's kind: the exemption is the "
         "directory, and this file is not in it"
+    )
+
+
+def test_a_type_ignore_with_no_row_is_red_and_a_row_names_it(tmp_path: Path) -> None:
+    """The blind review's gap: `# type: ignore[...]` silences pyrefly too, so it is watched."""
+    module = tmp_path / "scripts" / "tests" / "test_new_type_silence.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    rows = _suppressions(tmp_path)
+    assert [(row.tool, row.kind, row.line) for row in rows] == [("type", "arg-type", 1)], rows
+    refusals = _suppression_refusals(rows, {})
+    assert refusals and "test_new_type_silence.py" in refusals[0] and "type" in refusals[0], (
+        "a `# type: ignore[...]` in a walked tree went unseen by the registry: a lane can swap "
+        f"`# pyrefly: ignore` for it and stay green — {refusals}"
+    )
+    reason = "a reason long enough to pass the registry reader's own floor of sixty chars"
+    assert not _suppression_refusals(
+        rows, {("scripts/tests/test_new_type_silence.py", "type", "arg-type"): (1, reason)}
+    ), "a `# type: ignore[...]` row with a reason was refused"
+
+
+def test_the_type_ignore_walk_is_scoped_to_the_watched_trees(tmp_path: Path) -> None:
+    """Measured: 382 legacy `# type: ignore` comments in `backend/`; the walk reads three trees."""
+    legacy = tmp_path / "backend" / "app" / "legacy.py"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    assert _suppressions(tmp_path) == [], (
+        "backend/ is out of the type-ignore scope: including it would demand a row for 151 "
+        "files of legacy mypy ignores — a table of guesses, not reasons"
+    )
+    for tree in ("scripts", "harness", "evidence"):
+        root = tmp_path / f"only-{tree}"
+        watched = root / tree / "watched.py"
+        watched.parent.mkdir(parents=True, exist_ok=True)
+        watched.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+        assert [row.file for row in _suppressions(root)] == [f"{tree}/watched.py"], (
+            f"{tree}/ is one of the trees the registry governs and was not read"
+        )
+
+
+def test_the_two_spellings_in_one_file_do_not_share_a_row(tmp_path: Path) -> None:
+    """A `# pyrefly: ignore[k]` and a `# type: ignore[k]` in one file are two counted sites."""
+    module = tmp_path / "scripts" / "both.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(
+        "a = 1  # pyrefly: ignore[arg-type]\nb = 2  # type: ignore[arg-type]\n",
+        encoding="utf-8",
+    )
+    refusals = _suppression_refusals(_suppressions(tmp_path), {})
+    assert len(refusals) == 2 and any("type: ignore[arg-type]" in one for one in refusals), (
+        "the two spellings collapsed into one (file, kind) count, so one could hide the other — "
+        f"{refusals}"
     )
 
 
