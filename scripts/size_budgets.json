@@ -1573,7 +1573,7 @@
   "scripts/explain_gates.py": 935,
   "scripts/explain_queue.py": 130,
   "scripts/explain_shape_setup.py": 68,
-  "scripts/explain_shape_steps.py": 79,
+  "scripts/explain_shape_steps.py": 74,
   "scripts/explain_shapes.py": 105,
   "scripts/explain_targets.py": 159,
   "scripts/export_faces.py": 145,
