@@ -2,28 +2,28 @@
 
 > Source of truth for: guided onboarding, catalog, first-edition flow.
 
-Onboarding is a **guided pass through the real settings screens** (interests,
-source picker, schedule). Each screen runs in "guided mode" and shows a "skip
-to full settings" link. There is no separate wizard with its own code, so
-onboarding and settings cannot drift apart. Every step can be skipped.
+Onboarding is **one welcome screen over the real source manager** — the same
+component the paper controls use, so the two cannot drift apart. There is no
+separate wizard with its own code. Sources stay editable in `/sources`, and the
+schedule in paper settings. The reader can leave to full settings at any point.
 
 ## 1. Steps
 
 1. **Account:** username, password, timezone (detected, editable). Email is
    optional and editable later in settings (ADR-0001).
-2. **Interests:** a pick-list of catalog tags.
-3. **Sources:** catalog entries matching the interests, pre-checked. The user
-   can untick any entry. With no interests chosen, the default starter set is
-   shown. The skip path uses the six Substack publications below without
-   requiring preference selection.
-4. **Schedule:** days and local time. The default is weekdays at 07:00.
+2. **Welcome:** one screen, not a wizard. Opening `/onboarding` opens on the
+   default paper, already made, with the starter set already followed: the six
+   Substack publications below plus the configured YouTube, Google News, RSS and
+   web recipe defaults (§5) — 14 sources, every one pre-checked. The reader adds
+   sources in the same source manager as the paper controls (add by starter
+   name, handle or link; status; fetch now; remove), unchecks the ones to drop,
+   and presses "Create my paper" or "Skip to full settings" (which leaves
+   onboarding for the paper controls). Only "Create my paper" builds the first
+   edition.
 
-The welcome screen opens on the default paper, already made, with the starter
-set already followed. It shows the paper's sources in the same source manager
-as the paper controls (add by starter name, handle or link; status; fetch now;
-remove), then offers "Create my paper" and "Skip to full settings." Only "Create
-my paper" builds the first edition. The full-settings link leaves onboarding for
-the paper controls.
+   There is no interests step and no schedule step: `users.interests` is written
+   by nobody and read by nothing, and the schedule is saved as weekdays at 07:00
+   in the reader's own timezone, editable later in settings.
 
 ## 2. Creation
 
@@ -74,8 +74,9 @@ percentage. Only a finished edition fills the cup.
 
 ## 4. Interests and transparency
 
-Interests only affect which sources are suggested and pre-checked. They never
-silently bias ranking or curation.
+Onboarding asks for no interests: every reader gets the same curated starter set
+(ADR-0023), and nothing reads the reader's taste to silently bias ranking or
+curation.
 
 ## 5. The catalog
 
