@@ -18,11 +18,14 @@ it — a committed report would be a second copy of the same fact, and the first
 
 from __future__ import annotations
 
+import os
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 import yaml
+from harness.core import proc  # pyrefly: ignore[missing-import]
 from scripts import known_reds
 
 REPO = Path(__file__).resolve().parents[2]
@@ -111,6 +114,23 @@ def test_a_junit_classname_resolves_to_the_node_id_pytest_prints() -> None:
     assert known_reds.node_id("scripts.tests.test_known_reds", "test_x") == (
         "scripts/tests/test_known_reds.py::test_x"
     )
+
+
+def test_the_cli_runs_as_a_child_without_pythonpath() -> None:
+    """`nightly.yml` runs `uv run python scripts/known_reds.py` with no PYTHONPATH.
+
+    Importing `known_reds` inside pytest hides the import order: pytest puts the repo root on
+    `sys.path`, so `from harness.core import proc` resolves there. The nightly child has only
+    `scripts/` on `sys.path`; an import above the `ROOT` insert dies with
+    `ModuleNotFoundError: No module named 'harness'`.
+    """
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    ran = proc.run(
+        [sys.executable, str(REPO / "scripts/known_reds.py"), "--help"], cwd=REPO, env=env
+    )
+    assert ran.code == 0, f"known_reds.py as a child: rc {ran.code}\n{ran.stderr}"
+    assert "ModuleNotFoundError" not in str(ran.stderr)
+    assert "usage" in str(ran.stdout).lower()
 
 
 def test_the_nightly_runs_the_suite_and_keeps_its_output() -> None:
