@@ -1,44 +1,14 @@
-# STATE — lane land-q53
+# STATE — lane test-window-receipts
 
-**Landed:** `lane/prune-2` @ `eb713b3e9` (two body-identical test duplicates deleted, pin 416 → 414)
-**Base:** `origin/land/final5` = `7d95332c6` (the brief named `b2830ef7c`; moved by land queues 51/52)
-**Worktree:** `/tmp/wt-lq53` · **Branch:** `lane/land-q53` (tracks `origin/land/final5`).
+**Base:** `origin/land/final5` = `b88af8a04` (brief named `7d95332c6` or later).
+**Worktree:** `/tmp/wt-twr` · **Branch:** `lane/test-window-receipts`.
 
-**Next command:** `git push origin HEAD:refs/heads/land/final5`, then
-`git ls-remote origin land/final5` must equal the merge sha.
+**Next command:** implement `TEST_RUNS` in `reports_sql/_shared.py`, split core.py windows into
+`reports_sql/windows.py` (budgets are pinned to the line), then:
+`uv run pytest harness/tests/test_visibility_report_windows.py -q -p no:randomly`.
 
-## What exists
-
-- `lane/prune-2` rebased onto `7d95332c6` (3 lane commits; the lane's stamps commit went empty
-  against the base's renamed `parameter-proofs` stamp and was dropped).
-- Conflicts resolved by re-deriving, not by picking a side: census `orphan_lines` 38498 at the
-  rebased tree; `docs/projection-layer-design.md` §6 consumer rows read from the census.
-- **The red the lane could not see:** `make sabotage` at the rebased tip was **42/43, 1 BASELINE
-  RED, exit 2** — `doc-citation-symbol`'s gate `check_doc_citations.py` was red before any
-  mutation on four citations in prune-2's new `docs/test-taxonomy.md` paragraph (a deleted
-  test cited in the `file::symbol` form, and three mutation keys written as `module::mutator`). The
-  `sabotage` wall declares only `scripts/sabotage*.py` + `harness/selftest.toml` as inputs, so a
-  doc edit never moves its digest: `tip-audit` said `ok, green read`, `walls-refresh` had nothing
-  to re-read. **Finding reported, not redesigned here.** Fixed the doc honestly (prose names the
-  deleted test; mutants written as mutants) — no `HISTORICAL` license, no assertion weakened.
-- `harness/report/test-taxonomy-queue.json` regenerated at the merged tree with the shared lake
-  **read-only**: 414 rows = 146 redundant + 268 unproven · weak_evidence 200 · cuts 414/214/83/19 ·
-  cost present (143 612 lake rows, 4 411 tests) · 233/414 priced · collection 9 222 nodeids.
-  Diffed against the base's 416-row queue: the two deleted nodeids are the only removals; 119
-  surviving rows differ in `seconds` only.
-- Walls re-read at the rebased tip (parameter-proofs 17/17, scenarios 49 cases; parity and
-  sabotage kept at their own shas) — **no red reading signed**; `sabotage` re-run 43/43 exit 0.
-- `evidence/worklogs/lanes/land-q53.md`, and prune-2's worklog scrubbed of its home path.
-
-## Verified at the pre-merge tip
-
-- `test_taxonomy.py --check` green · `rederive.py` every pin matches · `check_sizes --changed
-  7d95332c6` 0 over budget/ceiling · ruff 0 · format 0 (2 368 files) · pyrefly 0 errors
-- `pytest scripts/tests/test_taxonomy*.py test_test_value*.py test_projection_census.py
-  test_static_argv_parity.py -q` 89 passed · parity trio 76 · owning backend 5 files 125 passed
-- `check_doc_citations.py` exit 0 · `make sabotage` 43/43 exit 0 · `make tip-audit
-  ARGS=--require-tip` 65/65 · 0 red · 0 of 4 STALE · exit 0
-- `reachable.py --check` live 295/9/1/2 as pinned · `report.py --check` matches this tree
-- `make verify-docs BASE=7d95332c6`: no seams; `harness.py scrub` reds on 4 **pre-existing** home
-  paths in files this merge does not touch (the fifth, prune-2's worklog, is fixed in its own
-  commit)
+**Red (committed):** `harness/tests/test_visibility_report_windows.py` — 9 tests, 9 failed at
+`b88af8a04`: slow/regressions/near-timeout/file-budget/flakes/skip-census/env-attributed/
+parameter-flips/route-risk answer 0 rows while 1 393 newer receipt rows starve their windows,
+hermeticity lists receipts, mttr marks reds resolved by a later receipt, mttc counts 1 434 runs,
+and no `suite-wall` report exists.
