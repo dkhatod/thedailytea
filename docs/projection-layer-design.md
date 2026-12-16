@@ -445,8 +445,8 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   path, 2 243 B at 23) and `test_value --report` refusal 442 B + 1 × repo path (461 B at 19 chars,
   465 B at 23) — subtract the printed repo path and the bytes are constant, so compute the expected
   bytes from your checkout's resolved path length. **Only `tip-audit` 409 B / 60 checks reproduces
-  exactly in any clean worktree**, because it prints only shas and certificate states: at
-  `bc41ce133` the sabotage certificate is re-read green at `f2d91820b`, so all four rows say
+  exactly in any clean worktree**, because it prints only shas and certificate states: on the
+  `bc41ce133` tree the sabotage certificate reads green from `f2d91820b`, so all four rows say
   `green read` and the page is 409 B (a `red read` is 2 B shorter: 407 B on `45e0668f2`, 405 B
   on `ec681a919`). All six were re-read by hand in two clean worktrees at the header sha
   (`cc73f6f5d`) and `tip-audit` again on `bc41ce133`.
