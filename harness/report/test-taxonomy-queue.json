@@ -1,6 +1,6 @@
 {
   "about": "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven and redundant tests on files a kill map reached. Nothing here is deleted automatically, and unmeasured tests are never in it.",
-  "generated": "2026-12-16T16:38:33+00:00",
+  "generated": "2026-12-16T17:34:06+00:00",
   "count": 414,
   "weak_evidence": 200,
   "evidence_cuts": {
@@ -13,8 +13,8 @@
     "modules": 5,
     "mutants": 46,
     "measured_files": 36,
-    "judged_tests": 9205,
-    "unmeasured_tests": 8321,
+    "judged_tests": 9222,
+    "unmeasured_tests": 8339,
     "note": "'no unique kill' means no unique kill among these judged mutants. It is a measured zero over this denominator, not over the suite. `judged_tests` may breathe with the untracked artefacts a parametrised test discovers (measured: 8859, 8878, 8885 across this lane), while `count` -- the pinned number -- did not move at all. Collection is deterministic given the filesystem: two back-to-back runs both read 8885 with identical nodeid sets"
   },
   "signals": {
@@ -35,8 +35,8 @@
     },
     "collection": {
       "present": true,
-      "rows": 9205,
-      "note": "9205 nodeid(s) over all three roots, no residue marker standing"
+      "rows": 9222,
+      "note": "9222 nodeid(s) over all three roots, no residue marker standing"
     },
     "cost": {
       "present": true,
@@ -86,12 +86,12 @@
       "excluded_by": "unique-kill: 1 mutant(s) died only to this test"
     },
     {
-      "nodeid": "backend/tests/test_config.py::test_corpus_parameters_are_known_env_vars",
+      "nodeid": "backend/tests/test_curated_critic_membership.py::test_a_more_row_stated_as_a_cut_continuation_is_not_a_second_print",
       "klass": "load-bearing",
       "signal": "defect",
       "points": 2.0,
       "in_queue": false,
-      "excluded_by": "defect-catch: e85ffab3"
+      "excluded_by": "defect-catch: 1e55c567"
     },
     {
       "nodeid": "backend/tests/test_archive_compose.py::test_a_flagged_block_prints_an_old_unseen_story",
