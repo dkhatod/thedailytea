@@ -177,7 +177,7 @@ def test_the_doc_groups_the_views_the_census_groups() -> None:
     text = _doc()
     groups = data["view_groups"]
     counts = data["counts"]
-    assert groups["count"] == 12
+    assert groups["count"] == 13
     heading = re.search(r"^## 4\. The named views they really are \((\d+)\)", text, re.M)
     assert heading, "§4's heading is gone or reworded"
     assert int(heading.group(1)) == groups["count"]
@@ -592,8 +592,8 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
     trap = text[text.index("**The trap") :]
     toml_lines = (ROOT / "harness" / "selftest.toml").read_text(encoding="utf-8").splitlines()
     assert toml_lines[114].strip() == 'entry = "scripts/tip_audit.py"'
-    assert toml_lines[644].strip() == 'entry = "scripts/tip_stamps.py"'
-    assert "(lines 115, 645; all four walls)" in trap
+    assert toml_lines[653].strip() == 'entry = "scripts/tip_stamps.py"'
+    assert "(lines 115, 654; all four walls)" in trap
     assert all("harness/selftest.toml" in path_sets[n] for n in names)
     trap_tokens = set(re.findall(r"`([^`]+)`", trap))
     assert {

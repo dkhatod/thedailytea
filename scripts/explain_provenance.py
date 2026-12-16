@@ -145,6 +145,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "one a stranger asks before their first grep",
     ),
     Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance("config", "none", 1, "gate:selftest"),
     Provenance(
         "claims",
         "claims.jsonl",

@@ -987,6 +987,19 @@ explain:
 view:
 	uv run python scripts/view.py $(ARGS)
 
+# --- Settings explain: every Settings key from the model, without starting the app ---
+# The repo rule: a setting changes a perceptible outcome, has a good default and takes one
+# sentence to explain. The table is read from backend/app/config.py's pydantic model, so a field
+# with no description shows in the MISSING line, never in a second hand-written list. Importing
+# the class constructs no Settings, so no credentials, database or `.env` are needed.
+#   make config                          # key · default · type · what it changes · source
+#   make config KEY=edition_pages_max    # one key, plus the env vars that set it
+# Exit 0 the model was read and the table printed (MISSING is a report, not a red) · 1 KEY=
+# names no field · 2 NOT MEASURED the model could not be imported or read.
+.PHONY: config
+config:
+	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
+
 # --- The card: the same table as `explain`, in the ≤ 15 lines a lane reads first (scripts/toolbelt_card.py) ---
 # `docs/harness/TOOLBELT.md` taught the belt in 116 lines and its own table said why that failed:
 # 39 of 59 targets never ran in 85 guarded runs. So the card is one line per row -- a question a
