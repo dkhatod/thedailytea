@@ -56,7 +56,12 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: fixtures on purpose on 15 Dec and the old zero-slack total told the next lane to "lower the
 #: floor"; `reader_floor.POLICY` now says instead that lowering a floor belongs in the commit that
 #: deletes, with the deletion named.
-FLOOR_CITATIONS = {"root": 1, "docs/": 1740, "scripts/": 58}
+TREE = {"root": 0, "docs/": 1740, "scripts/": 58}
+#: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
+#: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
+#: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
+#: population that is structurally empty; it stays listed so a reader sees it was measured.
+FLOOR_CITATIONS = TREE
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
 #: `flow/pour.py` is `backend/app/curated/flow/pour.py`.

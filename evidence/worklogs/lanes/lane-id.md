@@ -28,7 +28,7 @@
 
 The row writer first (`scripts/memguard.sh` `record_row`) and the lake it feeds, because the
 brief's claim is that a lane's work is unattributable. Measured before any edit: 673 rows in
-`/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/runs/receipts.jsonl`, **57** with
+`<shared checkout>/.cache/tdt-visibility/runs/receipts.jsonl`, **57** with
 `branch:"HEAD"`, **22** on a `lane/*` branch with `lane:null`, and **0** with `wait_s`. No row in
 any of the 84 lakes on this machine mentions `blind`.
 
