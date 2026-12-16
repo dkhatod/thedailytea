@@ -9,8 +9,8 @@ spell it (the default *is* the brief; neither is a declared flag, so the flag su
 declared brief flags stays zero and `--map` is the only alias a caller spelled before this verb).
 
 Nothing here restates a count or a page: each row hands the verb the renderer that already owns
-it (`explain_brief` for the census brief and map, `tip_audit` for the walls page), so the view
-cannot drift from the page it stands in for. A view's `full_budget_bytes` is its first measured
+it (`explain_brief` for the census brief and map, `tip_audit` for the walls page, `escapes` for
+the failures page and rows), so the view cannot drift from the page it stands in for. A view's `full_budget_bytes` is its first measured
 size; `scripts/tests/test_view.py` pins brief (≤ 512 B), full (== the budget and, for the
 census, the live baseline in `evidence/projection/census.json`) and the JSON rows, and proves a
 drifted answer reds.
@@ -21,9 +21,16 @@ drifted answer reds.
   was asked and what exists -- never an empty table with exit 0;
 - a **missing or empty store** is a refusal with **exit 2** ("nothing to read"), never a brief
   that reads clean because there was nothing behind it;
-- the catalogue's own exit code is the census view's (3 when a gate cannot name its decision) and
-  the audit's is the walls view's (1 on a red or unchecked staleness), **in every mode** (brief,
-  full, json, map), so a caller of the view gets the same verdict as a caller of the tool.
+- the catalogue's own exit code is the census view's (3 when a gate cannot name its decision), the
+  audit's is the walls view's (1 on a red or unchecked staleness) and the escapes reading's is
+  the failures view's (2 when a ledger cannot be read or nothing is measurable), **in every mode**
+  (brief, full, json, map), so a caller of the view gets the same verdict as a caller of the tool.
+
+**What `failures` cannot see.** It reads the two ledgers and git through `escapes.read`: a red no
+suite has reported into `evidence/reds.jsonl` has no row, and today's live suite (the
+untracked/regressed half `scripts/reds.py` runs pytest for) is not run here. A review finding with
+no `at` date cannot be placed in any window; a reds row with no `introduced_at`, an unresolvable
+entry sha or no named reporting guard is counted as a gap (`existed: null`), never as an escape.
 """
 
 from __future__ import annotations
@@ -41,6 +48,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import escapes  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_brief  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -67,17 +75,17 @@ class View:
 
     name: str
     reads: tuple[str, ...]
-    query: Callable[[], tuple[Row, ...]]
-    verdict: Callable[[], int]
-    brief: Callable[[], Page]
-    full: Callable[[], Page]
+    query: Callable[[Path], tuple[Row, ...]]
+    verdict: Callable[[Path], int]
+    brief: Callable[[Path], Page]
+    full: Callable[[Path], Page]
     full_budget_bytes: int
 
 
 # --- census: the explain catalogue ---------------------------------------------------------
 
 
-def _census_rows() -> tuple[Row, ...]:
+def _census_rows(_root: Path = ROOT) -> tuple[Row, ...]:
     """One row per catalogued entry: the gates, the aliases and the declared non-gates."""
     rows: list[Row] = [
         {"kind": "gate", "id": gate.id, "type": gate.kind, "proves": gate.proves}
@@ -94,19 +102,19 @@ def _census_rows() -> tuple[Row, ...]:
     return tuple(sorted(rows, key=lambda row: (str(row["kind"]), str(row["id"]))))
 
 
-def _census_brief() -> Page:
+def _census_brief(_root: Path = ROOT) -> Page:
     """The explain brief, byte for byte: `explain_brief` owns the words, the census its code."""
     code, census = explain.render_census()
     return Page(code, explain_brief.render_brief(census) + "\n")
 
 
-def _census_full() -> Page:
+def _census_full(_root: Path = ROOT) -> Page:
     """The whole explain map, byte for byte: the long page `--map` prints today."""
     code, census = explain.render_census()
     return Page(code, explain_brief.render(explain.render_map(), census) + "\n")
 
 
-def _census_verdict() -> int:
+def _census_verdict(_root: Path = ROOT) -> int:
     """The census's own exit code, for the modes (`json`) that print rows instead of the page."""
     return explain.render_census()[0]
 
@@ -131,22 +139,77 @@ def _audit_code(audit: tip_audit.Audit) -> int:
     return 1 if audit.failures or not audit.staleness_checked else 0
 
 
-def _walls_page() -> Page:
+def _walls_page(_root: Path = ROOT) -> Page:
     """The tip-audit page, byte for byte, with tip-audit's own exit code."""
     audit = _audit()
     return Page(_audit_code(audit), tip_audit.render(audit) + "\n")
 
 
-def _walls_verdict() -> int:
+def _walls_verdict(_root: Path = ROOT) -> int:
     """The audit's own exit code, for the modes (`json`) that print rows instead of the page."""
     return _audit_code(_audit())
 
 
-def _walls_rows() -> tuple[Row, ...]:
+def _walls_rows(_root: Path = ROOT) -> tuple[Row, ...]:
     """One row per validation wall: the metrology line as data."""
     return tuple(
         {"wall": name, "number": number, "sha": sha, "state": state, "read": read}
         for name, number, sha, state, read in _audit().walls
+    )
+
+
+# --- failures: the escapes page and the reds ledger rows ------------------------------------
+
+
+def _failures_answer(root: Path = ROOT) -> escapes.Answer | None:
+    """The escapes reading over both ledgers under `root`, or `None` when one cannot be read."""
+    return escapes.read(root)
+
+
+def _failures_code(answer: escapes.Answer | None) -> int:
+    """Escapes' own exit code: 0 when the ledgers support a reading, 2 when nothing is measurable."""
+    return 0 if answer is not None and answer.measured() else 2
+
+
+def _failures_brief(root: Path = ROOT) -> Page:
+    """The rate line alone -- the numerator, the denominator and the window's rate, one screen."""
+    answer = _failures_answer(root)
+    if answer is None:
+        return Page(2, "")
+    return Page(_failures_code(answer), escapes.rate_line(answer) + "\n")
+
+
+def _failures_full(root: Path = ROOT) -> Page:
+    """`scripts/escapes.py`'s page, byte for byte, with escapes' own exit code."""
+    answer = _failures_answer(root)
+    if answer is None:
+        return Page(2, "")
+    return Page(_failures_code(answer), escapes.render(answer) + "\n")
+
+
+def _failures_verdict(root: Path = ROOT) -> int:
+    """Escapes' exit code, for the modes (`json`) that print rows instead of the page."""
+    return _failures_code(_failures_answer(root))
+
+
+def _failures_rows(root: Path = ROOT) -> tuple[Row, ...]:
+    """One row per reds defect in the window: the escape reading as data."""
+    answer = _failures_answer(root)
+    if answer is None:
+        return ()
+    return tuple(
+        {
+            "kind": "defect",
+            "id": one.id,
+            "source": one.source,
+            "opened": one.opened,
+            "introduced_at": one.entered,
+            "guard": one.guard.label if one.guard else None,
+            "existed": one.existed,
+            "escape": one.escape,
+            "gap": one.gap,
+        }
+        for one in answer.defects
     )
 
 
@@ -171,6 +234,15 @@ VIEWS: tuple[View, ...] = (
         full=_walls_page,
         full_budget_bytes=409,
     ),
+    View(
+        name="failures",
+        reads=("evidence/reds.jsonl", "evidence/reviews.jsonl"),
+        query=_failures_rows,
+        verdict=_failures_verdict,
+        brief=_failures_brief,
+        full=_failures_full,
+        full_budget_bytes=7056,
+    ),
 )
 
 BY_NAME: dict[str, View] = {view.name: view for view in VIEWS}
@@ -181,14 +253,14 @@ def json_lines(rows: Sequence[Row]) -> str:
     return "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows)
 
 
-def page(view: View, mode: str) -> Page:
+def page(view: View, mode: str, root: Path = ROOT) -> Page:
     """The one renderer: brief by default, `full` the long page, `json` the rows as data."""
     if mode == "json":
-        rows = view.query()
+        rows = view.query(root)
         if not rows:
             return Page(2, "")
-        return Page(view.verdict(), json_lines(rows))
-    return view.full() if mode == "full" else view.brief()
+        return Page(view.verdict(root), json_lines(rows))
+    return view.full(root) if mode == "full" else view.brief(root)
 
 
 def store_problem(view: View, root: Path = ROOT) -> str | None:
@@ -232,7 +304,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     if problem:
         return _refuse(problem)
     mode = "json" if args.json else "full" if args.full else "brief"
-    answer = page(view, mode)
+    answer = page(view, mode, root)
     if answer.code == 2 and not answer.text:
         return _refuse(f"{view.name} has no rows to print")
     sys.stdout.write(answer.text)

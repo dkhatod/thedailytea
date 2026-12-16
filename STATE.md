@@ -1,10 +1,12 @@
 # STATE — lane/view-failures
 
-**Next command:** implement `failures` in `scripts/view.py` (escapes page + reds ledger rows), then
-`perl -e 'alarm shift; exec @ARGV' 120 .venv/bin/python -m pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py -q`.
+**Next command:** `perl -e 'alarm shift; exec @ARGV' 120 .venv/bin/python evidence/projection/census.py`
+(re-derive `evidence/projection/census.json` for the new view.py line count), then `make walls-refresh` and
+`make tip-audit ARGS=--require-tip`.
 
-**Open question:** none blocking — view-verb was not landed on land/final5, so this branch merges
-lane/view-verb (shared commits) on top of land/final5 and adds the `failures` view.
+**Open question:** none blocking — `view failures --full` is byte-identical to `scripts/escapes.py`
+(7056 B, cmp clean, exit 0); corrupt-ledger temp-root parity passes in all four modes.
 
-**Last thing that worked:** red test run before the view exists — 6 failed / 25 passed / 1 skipped
-(80 s) on `scripts/tests/test_view_failures.py scripts/tests/test_view.py`.
+**Last thing that worked:** 48 passed / 1 skipped (the walls baseline is dirty) on
+`pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q`;
+the one failure is census.json stale (view.py grew past its recorded lines).
