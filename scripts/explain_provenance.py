@@ -410,6 +410,19 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("pr-stack", "the three review branches", 0, "manual"),
     Provenance(
+        "reachable",
+        "none",
+        0,
+        "gate:verify-static",
+        declared="`make reachable` prints the page and no code consumes its answer - readers 0, "
+        "and `scripts/reachable_pins.json` is an input, not a record it leaves. Its `--check` is "
+        "the gate, and `make verify-static` runs that as a stage step directly rather than through "
+        "`make reachable`, so `verify-static` is the invoker and no workflow names the target. "
+        "`harness/selftest.toml` registers `scripts/reachable.py` rather than judging it: its one "
+        "refusal is the committed pins disagreeing with the real tree, which no row `setup` can "
+        "plant in a temp home",
+    ),
+    Provenance(
         "reap",
         "the `reap:` line on evidence/ops/<date>.md",
         1,

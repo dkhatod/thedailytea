@@ -703,3 +703,16 @@ why = """the scoper `verify-static-changed` runs first: it answers "which files 
 and against what base", and its answer is a *list*, not a verdict -- `scripts/check_sizes.py
 --changed` and the three linters are the gates that read it, and each has its own row. A probe
 here would need a checkout with a lane on it, which is the one thing a temp tree cannot have."""
+
+[[registered]]
+entry = "scripts/reachable.py"
+why = """`make reachable` — every module under `scripts/` and `harness/` classified live, manual, one-shot
+or orphan, with `scripts/reachable_pins.json` as the ratchet. Registered rather than judged because
+its one refusal is the committed pin file disagreeing with the real tree, and its answer is read off
+the same tree: the roots are the Makefile's targets and the registry's rows, which no row `setup` can
+plant in a sandbox (the row runs in a temp home, not a forged checkout). `main` reads only `--check`,
+so a `--no-such-flag` probe would print the report and exit 0 — valid = text and nothing that
+refuses. The refusal is owned where a tree can be built along with the script:
+`scripts/tests/test_reachable.py` reds on a grown count or a healed row, and `make verify-static`
+runs `scripts/reachable.py --check` as a stage gate. Landed 2026-12-16 without a row, so the
+manifest called `make reachable`'s script UNREGISTERED (new) and unrouted."""

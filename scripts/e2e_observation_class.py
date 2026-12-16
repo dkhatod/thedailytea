@@ -49,7 +49,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -58,6 +57,8 @@ SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 if str(SCRIPTS) not in sys.path:  # read as a script and imported from any cwd
     sys.path.insert(0, str(SCRIPTS))
+if str(ROOT) not in sys.path:  # `harness.core.proc` is the repo's one proc primitive
+    sys.path.insert(0, str(ROOT))
 
 from e2e_observation_rules import (  # noqa: E402
     CANDIDATE,
@@ -74,9 +75,24 @@ from e2e_observation_rules import (  # noqa: E402
     classify,
     parse_tests,
 )
-
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 # --------------------------------------------------------------------------------------
+#: A `git ls-files` here is a directory read, not a network call; 30 s means a hung filesystem.
+GIT_BUDGET_S = 30
+
+
+def git_files(*patterns: str) -> list[str]:
+    """`git ls-files` through the tree's one runner: no shell, and a missing git is named."""
+    done = proc.run(["git", "ls-files", *patterns], cwd=ROOT, timeout=GIT_BUDGET_S)
+    if not done.ok:
+        raise SystemExit(
+            f"e2e-observation: `git ls-files` failed in {ROOT} (exit {done.code}): "
+            f"{str(done.stderr).strip()}"
+        )
+    return str(done.stdout).split()
+
+
 def signature(result: Classified) -> frozenset[str]:
     """Normalised assertion set, computed once per test."""
     cached = getattr(result, "_sig", None)
@@ -138,19 +154,11 @@ def tokens(text: str) -> set[str]:
 
 
 def corpus() -> list[tuple[str, str, str]]:
-    files = subprocess.run(
-        [  # noqa: S607 - git is on PATH
-            "git",
-            "ls-files",
-            "frontend/**/*.test.ts",
-            "frontend/**/*.spec.ts",
-            "backend/**/*.py",
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.split()
+    files = git_files(
+        "frontend/**/*.test.ts",
+        "frontend/**/*.spec.ts",
+        "backend/**/*.py",
+    )
     rows: list[tuple[str, str, str]] = []
     for path in files:
         if not path.endswith((".test.ts", ".spec.ts")) and not Path(path).name.startswith("test_"):
@@ -268,13 +276,7 @@ def fold_helpers(text: str, body: str) -> str:
 
 
 def collect() -> list[Classified]:
-    files = subprocess.run(
-        ["git", "ls-files", "*.e2e.ts"],  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.split()
+    files = git_files("*.e2e.ts")
     on_disk = [f for f in files if (ROOT / f).exists()]
     results: list[Classified] = []
     for path in sorted(on_disk):
