@@ -188,7 +188,7 @@
    "ir": [
     "registry"
    ],
-   "lines": 682,
+   "lines": 673,
    "tool": "selftest",
    "cls": "",
    "why": ""
@@ -2639,7 +2639,7 @@
    ]
   },
   "knob-proofs": {
-   "paths": 67,
+   "paths": 68,
    "universe": 22,
    "command": "make knob-proofs",
    "declared": [
@@ -2672,6 +2672,7 @@
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/core/__init__.py",
     "harness/core/capacity_report.py",
+    "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/core/registry.py",
@@ -2719,7 +2720,7 @@
    ]
   },
   "scenarios": {
-   "paths": 123,
+   "paths": 124,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2790,6 +2791,7 @@
     "harness/bin/tdt_test_visibility/vtsummary.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
+    "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
@@ -2853,7 +2855,7 @@
    ]
   },
   "parity": {
-   "paths": 39,
+   "paths": 40,
    "universe": 12,
    "command": "uv run pytest harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q",
    "declared": [
@@ -2871,6 +2873,7 @@
     "harness/bin/tdt_test_visibility/__init__.py",
     "harness/bin/tdt_test_visibility/home.py",
     "harness/core/__init__.py",
+    "harness/core/home.py",
     "harness/core/registry.py",
     "harness/core/selftest.py",
     "harness/core/selftest_page.py",
