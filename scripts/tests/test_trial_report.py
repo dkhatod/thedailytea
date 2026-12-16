@@ -23,6 +23,7 @@ the assertion reads the file.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -254,6 +255,68 @@ def test_the_json_answer_carries_the_same_rows(
         "b1_s": 20,
         "queue_s": 0.0,
     }
+
+
+def _harness_targets(makefile: Path) -> set[str]:
+    """Makefile targets whose recipe runs code under `scripts/` or `harness/`."""
+    targets: set[str] = set()
+    current: str | None = None
+    recipe: list[str] = []
+
+    def close() -> None:
+        nonlocal current, recipe
+        if current is not None:
+            text = " ".join(recipe)
+            if re.search(r"(?:scripts|harness)/[\w./-]+|python -m harness", text):
+                targets.add(current)
+        current, recipe = None, []
+
+    for line in makefile.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^([A-Za-z0-9_.-]+):(?!=)", line)
+        if match:
+            close()
+            if not match.group(1).startswith("."):
+                current = match.group(1)
+                recipe = [line[match.end() :]]
+        elif current is not None and line.startswith("\t"):
+            recipe.append(line)
+        elif current is not None and (line.startswith("#") or not line.strip()):
+            continue
+        elif current is not None:
+            close()
+    close()
+    return targets
+
+
+def _tool_targets() -> set[str]:
+    covered: set[str] = set()
+    for _name, prefixes in trial_report.TOOLS:
+        for prefix in prefixes:
+            match = re.match(r"make\s+([a-z0-9-]+)$", prefix)
+            if match:
+                covered.add(match.group(1))
+    return covered
+
+
+def test_every_harness_target_is_a_tool_or_declared_not_a_tool() -> None:
+    """A new harness verb cannot silently fall out of the discovery list (same lesson as knobs)."""
+    targets = _harness_targets(SCRIPTS.parent / "Makefile")
+    assert {"tip-audit", "reds", "selftest", "search", "brief-check", "reachable"} <= targets
+    tools = _tool_targets()
+    uncovered = sorted(
+        target
+        for target in targets
+        if target not in tools and target not in trial_report.NOT_A_TOOL
+    )
+    assert not uncovered, f"harness targets in neither TOOLS nor NOT_A_TOOL: {uncovered}"
+    stale = sorted(trial_report.NOT_A_TOOL - targets)
+    assert not stale, f"NOT_A_TOOL names targets that no longer run harness code: {stale}"
+
+
+def test_the_missing_harness_verbs_are_scoped_tools() -> None:
+    prefixes = {prefix for _name, rows in trial_report.TOOLS for prefix in rows}
+    for verb in ("tip-audit", "reds", "selftest", "search", "brief-check", "reachable"):
+        assert f"make {verb}" in prefixes
 
 
 def test_the_blind_template_names_no_tool() -> None:
