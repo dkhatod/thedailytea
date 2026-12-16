@@ -60,6 +60,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 from tdt_test_visibility.home import run_root  # noqa: E402 - after the path insert
+
 if str(ROOT) not in sys.path:
     # Read as a script *and* imported by a test: `harness.*` must resolve either way.
     sys.path.insert(0, str(ROOT))
