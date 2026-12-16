@@ -139,6 +139,14 @@ number = "sessions it folds the receipts into, and how many of them discovered a
 proves = "per session, not per invocation: one more guarded run inside a session moves no count, one more session moves the session count, and a 20 h gap collapses two sessions back into one"
 proof = "a_new_session_moves_the_discovery_count"
 [[instrument]]
+name = "owns"
+entry = "scripts/owns.py"
+command = "make owns"
+number = "owners of one term, and how many each kind holds"
+proves = "the rows are derived from the tree it indexes, not a map beside it: one more constant whose own name carries the term is one more `constant` owner and one more in the total, and deleting it puts the count back"
+proof = "an_owner_moves_the_owns_page"
+
+[[instrument]]
 name = "adoption"
 entry = "scripts/adoption.py"
 command = "make adoption"

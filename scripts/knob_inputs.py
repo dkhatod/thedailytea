@@ -536,6 +536,57 @@ def a_new_session_moves_the_discovery_count() -> str:
     )
 
 
+def _owns_census(term: str) -> tuple[int, dict[str, int]]:
+    """`owns TERM`'s first line as `(owners, {kind: count})`: the row of numbers, not the table.
+
+    Read from the printed line rather than from `--json`, because the number a lane acts on is the
+    one the page prints, and `--json` is red on this base (`set` is not serialisable) -- a proof
+    that leaned on it would be proving an argument nobody runs.
+    """
+    ran = _python("scripts/owns.py", term)
+    out = _output(ran)
+    first = out.splitlines()[0] if out else ""
+    match = re.match(rf"owns {term}: (\d+) owner\(s\) \u2014 (.*)$", first)
+    if not ran.ok or match is None:
+        raise ProofFailed(f"`owns {term}` printed no census line: {out[-400:]}")
+    kinds = {part.split()[-1]: int(part.split()[0]) for part in match.group(2).split(" \u00b7 ")}
+    return int(match.group(1)), kinds
+
+
+def an_owner_moves_the_owns_page() -> str:
+    """`scripts/owns.py`: one symbol whose name carries the term is one more row, in that kind.
+
+    The row is derived from the tree -- contracts, checks, rules, constants, tests -- so the knob
+    is one module-level constant whose own name holds the word `enlarge`: the page must print one
+    more owner and one more `constant`, and the delete of a source or a rank that stopped
+    matching would print fewer. This is the number the blind lanes lost their minutes to, and a
+    count with no input that moves it is the claim this registry exists to stop.
+    """
+    term, target = "enlarge", "backend/app/core/upscale.py"
+    path = ROOT / target
+    owners, kinds = _owns_census(term)
+    if not kinds.get("constant"):
+        raise ProofFailed(f"`owns {term}` printed no `constant` row to grow: {kinds}")
+    knob = b"\n\n# knob proof: a constant whose own name carries the term\nENLARGED_PROOF_KNOB = 1\n"
+    with restored(path):
+        path.write_bytes(path.read_bytes() + knob)
+        grown, after = _owns_census(term)
+    if grown != owners + 1:
+        raise ProofFailed(f"one more constant moved the owner count {owners} \u2192 {grown}, not +1")
+    if after.get("constant") != kinds["constant"] + 1:
+        raise ProofFailed(
+            f"the new constant landed in {after.get('constant')} `constant` row(s), not "
+            f"{kinds['constant'] + 1}: {after}"
+        )
+    back, _kinds = _owns_census(term)
+    if back != owners:
+        raise ProofFailed(f"the tree did not come back: {owners} owner(s) \u2192 {grown} \u2192 {back}")
+    return (
+        f"owner(s) {owners} \u2192 {grown} with one more constant ({target}) \u2192 {back} restored;"
+        f" constant {kinds['constant']} \u2192 {after['constant']}"
+    )
+
+
 PROOFS: dict[str, Callable[[], str]] = {
     "one_line_at_budget_reds_the_size_gate": one_line_at_budget_reds_the_size_gate,
     "a_result_type_is_not_a_spawn": a_result_type_is_not_a_spawn,
@@ -545,4 +596,5 @@ PROOFS: dict[str, Callable[[], str]] = {
     "a_test_moves_the_selected_count": a_test_moves_the_selected_count,
     "a_new_session_moves_the_discovery_count": a_new_session_moves_the_discovery_count,
     "a_scoped_command_moves_the_rate": a_scoped_command_moves_the_rate,
+    "an_owner_moves_the_owns_page": an_owner_moves_the_owns_page,
 }
