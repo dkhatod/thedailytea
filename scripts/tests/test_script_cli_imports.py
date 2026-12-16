@@ -42,7 +42,7 @@ sys.path.insert(0, str(REPO))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Every top-level script module except the package marker. Pin so a new one cannot go unchecked.
-EXPECTED = 158
+EXPECTED = 159
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.
 _PROBE = (
