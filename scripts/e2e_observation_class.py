@@ -61,13 +61,14 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported from any cwd
 
 from e2e_observation_rules import (  # noqa: E402
     CLASSES,
-    DELETE,
+    CANDIDATE,
     DOM,
     PIXELS,
     PLAN,
     SEQUENCE,
     TIE_ORDER,
     Classified,
+    Test,
     _matching,
     assertion_units,
     classify,
@@ -91,11 +92,13 @@ def signature(result: Classified) -> frozenset[str]:
 
 def find_cover(me: Classified, others: list[Classified]) -> list[str]:
     """Return covering test titles, or [] when something this test asserts is unique."""
+    if not me.test.sound:
+        return []
     mine = signature(me)
     if len(mine) < 1:
         return []
     for other in others:
-        if other is me:
+        if other is me or not other.test.sound:
             continue
         theirs = signature(other)
         if len(theirs) >= len(mine) and mine <= theirs:
@@ -105,7 +108,11 @@ def find_cover(me: Classified, others: list[Classified]) -> list[str]:
             ):
                 return [f"{other.test.file}::{other.test.title}"]
     # Union of the other tests in the same file, minus this one.
-    same_file = [o for o in others if o is not me and o.test.file == me.test.file]
+    same_file = [
+        o
+        for o in others
+        if o is not me and o.test.file == me.test.file and o.test.sound
+    ]
     if not same_file:
         return []
     union: set[str] = set()
@@ -154,6 +161,31 @@ def corpus() -> list[tuple[str, str, str]]:
     return rows
 
 
+def assertion_text(text: str, is_python: bool) -> str:
+    """Only assertions from a twin: an expect(...) chain or an assert statement."""
+    if not is_python:
+        return "\n".join(unit for unit, _ in assertion_units(text))
+    lines = text.splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        if re.match(r"^\s*assert\b", lines[i]):
+            base = len(lines[i]) - len(lines[i].lstrip())
+            block = [lines[i]]
+            i += 1
+            while i < len(lines) and (
+                not lines[i].strip()
+                or len(lines[i]) - len(lines[i].lstrip()) > base
+                or lines[i].rstrip().endswith((",", "(", "\\", "["))
+            ):
+                block.append(lines[i])
+                i += 1
+            out.append("\n".join(block))
+        else:
+            i += 1
+    return "\n".join(out)
+
+
 def twins(results: list[Classified], corpus_rows: list[tuple[str, str, str]]) -> dict[str, dict]:
     index = [(path, name, tokens(name), text) for path, name, text in corpus_rows]
     index = [row for row in index if len(row[2]) >= 3]
@@ -177,17 +209,22 @@ def twins(results: list[Classified], corpus_rows: list[tuple[str, str, str]]) ->
         if not best:
             continue
         score, path, name, text, shared = best
+        asserted = assertion_text(text, path.endswith(".py")).lower()
         literals = []
         for hit in result.hits:
             for literal in re.findall(r"['\"`]([^'\"`]{3,40})['\"`]", hit.quote):
-                if literal.strip() and re.search(r"\d", literal) and literal.lower() in text.lower():
+                if (
+                    literal.strip()
+                    and re.search(r"\d", literal)
+                    and literal.lower() in asserted
+                ):
                     literals.append(literal)
         out[f"{result.test.file}::{result.test.title}"] = {
             "twin": f"{path}::{name}",
             "score": round(score, 2),
             "shared": sorted(shared),
             "literal_shared": sorted(set(literals))[:3],
-            "kind": "supported" if literals else "name-only",
+            "kind": "literal-in-assertion" if literals else "name-only",
         }
     return out
 
@@ -198,11 +235,12 @@ def twins(results: list[Classified], corpus_rows: list[tuple[str, str, str]]) ->
 DIRS = ("frontend/src/routes/", "frontend/tests/")
 
 
-def helper_source(text: str, body: str) -> str:
-    """Bodies of same-file helpers a test calls, for tests whose assertions live in a helper."""
+def helper_source(text: str, body: str, seen: set[str] | None = None) -> str:
+    """Bodies of same-file helpers a test calls, folded recursively (assertions or not)."""
+    seen = set() if seen is None else seen
     out: list[str] = []
     for name in sorted(set(re.findall(r"\b([A-Za-z_$][\w$]*)\s*\(", body))):
-        if len(name) < 3:
+        if len(name) < 3 or name in seen:
             continue
         for pattern in (
             rf"(?:async\s+)?function\s+{re.escape(name)}\b[^{{]*\{{",
@@ -212,9 +250,20 @@ def helper_source(text: str, body: str) -> str:
             found = re.search(pattern, text)
             if found:
                 open_brace = text.rfind("{", found.start(), found.end())
-                out.append(text[open_brace : _matching(text, open_brace)])
+                chunk = text[open_brace : _matching(text, open_brace)]
+                seen.add(name)
+                out.append(chunk)
+                nested = helper_source(text, chunk, seen)
+                if nested:
+                    out.append(nested)
                 break
     return "\n".join(out)
+
+
+def fold_helpers(text: str, body: str) -> str:
+    """Attach same-file helper bodies to a test body, whether or not it has direct expects."""
+    extra = helper_source(text, body)
+    return body + "\n" + extra if extra else body
 
 
 def collect() -> list[Classified]:
@@ -226,12 +275,26 @@ def collect() -> list[Classified]:
     for path in sorted(on_disk):
         text = (ROOT / path).read_text(encoding="utf-8")
         for test in parse_tests(path):
-            if not assertion_units(test.body):
-                extra = helper_source(text, test.body)
-                if extra:
-                    test.body = test.body + "\n" + extra
+            test.body = fold_helpers(text, test.body)
             results.append(classify(test))
     return results
+
+
+NEVER_CI = (
+    "reader.e2e.ts",
+    "pinch-motion.e2e.ts",
+    "magazine-motion.e2e.ts",
+    "page-calibration.e2e.ts",
+    "page-geometry.e2e.ts",
+)
+
+
+def never_in_ci(path: str) -> bool:
+    return any(path.endswith("/" + name) or path == name for name in NEVER_CI)
+
+
+def disabled(test: Test) -> bool:
+    return test.declared_as not in ("test", "it")
 
 
 def main(argv: list[str]) -> int:
@@ -245,53 +308,81 @@ def main(argv: list[str]) -> int:
 
     results = collect()
 
-    # `delete` after the vote, and never across files' whole-directory unions. Tests are
-    # checked against the kept set, largest assertion set first, so two tests cannot delete
-    # each other and an earlier duplicate is the witness that keeps a later one deletable.
+    # `delete-candidate` is a review flag, never a final class. Tests are checked against
+    # the kept set (largest assertion set first) so two tests cannot witness each other, and
+    # an unsound parse (a nested test(/it( in the body) can neither witness nor be witnessed.
     kept: list[Classified] = []
     for result in sorted(
         results, key=lambda r: (-len(signature(r)), r.test.file, r.test.line)
     ):
         result.covering_witness = find_cover(result, kept)
-        result.final = DELETE if result.covering_witness else result.cls
-        if not result.covering_witness:
+        result.delete_candidate = bool(result.covering_witness)
+        result.final = result.cls
+        if not result.delete_candidate:
             kept.append(result)
 
     if args.file:
         for result in results:
             if result.test.file == args.file:
-                print(f"{result.final:12} {result.test.line:5} {result.test.title[:88]}")
+                tags = ""
+                if disabled(result.test):
+                    tags += f" [disabled:{result.test.declared_as}]"
+                if result.delete_candidate:
+                    tags += " [delete-candidate]"
+                print(f"{result.final:12} {result.test.line:5} {result.test.title[:84]}{tags}")
+                if not result.test.sound:
+                    print("             [UNSOUND PARSE — witness refused]")
                 for hit in result.hits:
                     print(f"             {hit.cls:12} [{hit.rule}] {hit.quote[:110]}")
                 if result.sequence_markers:
                     print(f"             markers: {', '.join(result.sequence_markers)}")
+                if result.covering_witness:
+                    print(f"             witness: {result.covering_witness[0]}")
         return 0
 
     if args.show:
         shown = 0
+        candidates_only = args.show == CANDIDATE
         for result in results:
-            if result.final != args.show:
+            if candidates_only:
+                if not result.delete_candidate:
+                    continue
+            elif result.final != args.show:
                 continue
             if shown >= args.limit:
                 break
             shown += 1
-            print(f"\n{result.test.file}:{result.test.line}  {result.test.title}")
+            flags = ""
+            if disabled(result.test):
+                flags += f" [disabled:{result.test.declared_as}]"
+            if result.delete_candidate:
+                flags += " [delete-candidate]"
+            print(f"\n{result.test.file}:{result.test.line}  {result.test.title}{flags}")
             print(f"  -> {result.cls} (margin {result.margin} over {result.runner_up})")
             for hit in result.hits[:6]:
                 print(f"     [{hit.cls}/{hit.rule}] {hit.quote[:150]}")
             if result.sequence_markers:
                 print(f"     markers {result.sequence_markers}")
+            if result.covering_witness:
+                print(f"     witness {result.covering_witness[0]} (shared {len(signature(result))})")
         return 0
 
     table = defaultdict(lambda: Counter())
+    candidates_by_file: Counter = Counter()
     lines = defaultdict(list)
     for result in results:
         table[result.test.file][result.final] += 1
+        if result.delete_candidate:
+            candidates_by_file[result.test.file] += 1
         lines[result.test.file].append(result)
 
     smoke_files = {r.test.file for r in results if r.test.smoke}
     total = len(results)
     votes = Counter(r.final for r in results)
+    active = [r for r in results if not disabled(r.test)]
+    disabled_rows = [r for r in results if disabled(r.test)]
+    candidates = [r for r in results if r.delete_candidate]
+    expanded = [r for r in results if "${" in r.test.title]
     twin_map = twins(results, corpus())
 
     if args.json:
@@ -300,20 +391,32 @@ def main(argv: list[str]) -> int:
                 {
                     "files": len(table),
                     "tests": total,
+                    "active": len(active),
+                    "disabled": len(disabled_rows),
+                    "declared_as": dict(Counter(r.test.declared_as for r in results)),
+                    "loop_template_expanded": len(expanded),
                     "by_class": dict(votes),
+                    "by_class_active": dict(Counter(r.final for r in active)),
+                    "delete_candidates": len(candidates),
                     "twins": twin_map,
                     "rows": [
                         {
                             "file": r.test.file,
                             "line": r.test.line,
                             "title": r.test.title,
+                            "declared_as": r.test.declared_as,
+                            "disabled": disabled(r.test),
                             "class": r.cls,
                             "final": r.final,
+                            "delete_candidate": r.delete_candidate,
+                            "sound": r.test.sound,
                             "margin": r.margin,
                             "smoke": r.test.smoke,
-                            "evidence": [f"{h.cls}/{h.rule}: {h.quote}" for h in r.hits[:3]],
+                            "conditional_skip": r.test.conditional_skip,
+                            "evidence": [f"{h.cls}/{h.rule}: {h.quote}" for h in r.hits[:5]],
                             "markers": r.sequence_markers,
                             "witness": r.covering_witness,
+                            "shared_assertions": len(signature(r)),
                         }
                         for r in results
                     ],
@@ -324,25 +427,18 @@ def main(argv: list[str]) -> int:
         )
         return 0
 
-    print("per-file table — tests · class counts · the file's dominant class and one line of why\n")
-    header = f"{'file':58} {'n':>3}  " + " ".join(
-        f"{c.split('-')[0][:5]:>5}" for c in (*CLASSES, DELETE)
+    print("per-file table — tests · class counts · delete candidates (review only) · dominant class\n")
+    header = (
+        f"{'file':58} {'n':>3}  "
+        + " ".join(f"{c.split('-')[0][:5]:>5}" for c in CLASSES)
+        + f" {'cand':>5}"
     )
     print(header + "  dominant   evidence")
     for path in sorted(table):
         counts = table[path]
-        if counts.get(DELETE, 0) == sum(counts.values()):
-            dominant = DELETE
-        else:
-            dominant = max(CLASSES, key=lambda c: (counts.get(c, 0), -TIE_ORDER.index(c)))
+        dominant = max(CLASSES, key=lambda c: (counts.get(c, 0), -TIE_ORDER.index(c)))
         example = next(
-            (
-                hit
-                for r in lines[path]
-                for hit in r.hits
-                if hit.cls == dominant
-            ),
-            None,
+            (hit for r in lines[path] for hit in r.hits if hit.cls == dominant), None
         )
         ev = f"[{dominant}:{example.rule}] {example.quote[:64]}" if example else "—"
         if dominant == SEQUENCE:
@@ -351,46 +447,71 @@ def main(argv: list[str]) -> int:
             )
             if seq_res:
                 ev = f"[sequence:{','.join(seq_res.sequence_markers)}] {seq_res.test.title[:52]}"
-        elif dominant == DELETE:
-            del_res = next((r for r in lines[path] if r.final == DELETE), None)
-            if del_res and del_res.covering_witness:
-                ev = f"[delete] covered by {del_res.covering_witness[0].split('::')[-1][:44]}"
-        cells = " ".join(f"{counts.get(c, 0):>5}" for c in (*CLASSES, DELETE))
-        print(f"{path:58} {sum(counts.values()):>3}  {cells}  {dominant:10} {ev}")
+        cells = " ".join(f"{counts.get(c, 0):>5}" for c in CLASSES)
+        n = sum(counts.values())
+        print(
+            f"{path:58} {n:>3}  {cells} {candidates_by_file.get(path, 0):>5}"
+            f"  {dominant:10} {ev}"
+        )
 
-    print("\nfour numbers")
+    move_active = sum(1 for r in active if r.final == PLAN)
+    stay_active = sum(1 for r in active if r.final in (DOM, PIXELS))
+    seq_active = sum(1 for r in active if r.final == SEQUENCE)
+    print("\ncounts (final classes; delete-candidate is a review flag, not subtracted)")
     print(f"  tests             {total} in {len(table)} files")
+    print(f"    active          {len(active)}  (move {move_active}, stay {stay_active}, hand {seq_active})")
+    print(f"    test.fixme etc  {len(disabled_rows)}  "
+          f"({', '.join(sorted({r.test.declared_as for r in disabled_rows})) or 'none'})")
     print(f"  move (plan-level) {votes[PLAN]}")
     print(f"  stay (DOM+pixels) {votes[DOM] + votes[PIXELS]}  ({votes[DOM]} DOM, {votes[PIXELS]} pixels)")
-    print(f"  delete            {votes[DELETE]}")
     print(f"  hand to Bombadil  {votes[SEQUENCE]}")
+    print(f"  delete-candidate  {len(candidates)}  (review only; classes unchanged)")
+    print(f"  loop/template-expanded declarations: {len(expanded)} "
+          "(titles with ${}; runtime case count is higher, not enumerated)")
 
-    eligible = {
-        "**/reader.e2e.ts",
-        "**/pinch-motion.e2e.ts",
-        "**/magazine-motion.e2e.ts",
-        "**/page-calibration.e2e.ts",
-        "**/page-geometry.e2e.ts",
-    }
-    ineligible = [r for r in results if any(r.test.file.endswith(p.lstrip("*")) for p in eligible)]
+    never_ci_candidates = [r for r in candidates if never_in_ci(r.test.file)]
+    skip_candidates = [r for r in candidates if r.test.conditional_skip]
+    one_candidates = [r for r in candidates if len(signature(r)) == 1]
+    two_candidates = [r for r in candidates if len(signature(r)) <= 2]
+    print(
+        f"  candidates: {len(never_ci_candidates)} in never-in-CI files, "
+        f"{len(skip_candidates)} conditionally skipped, "
+        f"{len(one_candidates)} on 1 assertion, {len(two_candidates)} on <=2"
+    )
+
+    print("\ndelete candidates — review only; witness pair (final class unchanged)")
+    for r in sorted(candidates, key=lambda r: (r.test.file, r.test.line)):
+        tags = ""
+        if never_in_ci(r.test.file):
+            tags += " [never-in-CI]"
+        if r.test.conditional_skip:
+            tags += " [conditional-skip]"
+        witness = r.covering_witness[0] if r.covering_witness else "?"
+        print(
+            f"  {r.test.file}:{r.test.line} [{r.final}] {r.test.title[:56]}"
+            f"  <- {witness}  shared={len(signature(r))}{tags}"
+        )
+
+    ineligible = [r for r in results if never_in_ci(r.test.file)]
     smoke = [r for r in results if r.test.smoke]
     print("\n(a) does it run in CI")
     print(f"  @smoke (verify.yml, every push)   {len(smoke)} tests in {len(smoke_files)} files")
     print(f"  nightly.yml (CI-eligible, not @smoke) {total - len(smoke) - len(ineligible)}")
     print(f"  never in CI (playwright.config.ts testIgnore) {len(ineligible)}")
     print(f"  runs nowhere but a developer machine: {sorted({r.test.file for r in ineligible})}")
-    skipped = [r for r in results if r.test.conditional_skip]
-    print(f"  conditionally skipped in body (corpus/env): {len(skipped)}")
+    print(f"  conditionally skipped in body (corpus/env): {sum(1 for r in results if r.test.conditional_skip)}")
 
     print("\n(b) duplicated by an existing vitest/python test")
-    supported = [k for k, v in twin_map.items() if v["kind"] == "supported"]
+    literal_asserted = [k for k, v in twin_map.items() if v["kind"] == "literal-in-assertion"]
     name_only = [k for k, v in twin_map.items() if v["kind"] == "name-only"]
     print(f"  candidate by title tokens: {len(twin_map)} of {total}")
-    print(f"    literal-supported (twin's source holds an expected literal): {len(supported)}")
-    print(f"    name-only (candidate, not a proof):                        {len(name_only)}")
+    print(f"    literal in twin assertion (candidate, still not coverage proof): {len(literal_asserted)}")
+    print(f"    name-only (candidate, not a proof):                              {len(name_only)}")
+    for key in literal_asserted:
+        print(f"    {key[:78]}\n      -> {twin_map[key]['twin']} ({twin_map[key]['score']}, {twin_map[key]['literal_shared']})")
     if args.twins:
-        for key in supported:
-            print(f"    {key[:78]}\n      -> {twin_map[key]['twin']} ({twin_map[key]['score']}, {twin_map[key]['literal_shared']})")
+        for key in name_only:
+            print(f"    {key[:78]}\n      -> {twin_map[key]['twin']} ({twin_map[key]['score']}, name-only)")
 
     print(f"\nconfidence: {sum(1 for r in results if r.margin > 0)} of {total} decided outright, "
           f"{sum(1 for r in results if r.margin == 0)} on a tie (tie-break order {', '.join(TIE_ORDER)})")

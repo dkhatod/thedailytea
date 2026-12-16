@@ -13,8 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The four classes plus the proof-obligated one.
-PLAN, DOM, PIXELS, SEQUENCE, DELETE = "plan-level", "DOM contract", "pixels", "sequence", "delete"
+# The four classes and the review-only deletion candidate label (never a final class).
+PLAN, DOM, PIXELS, SEQUENCE = "plan-level", "DOM contract", "pixels", "sequence"
+CANDIDATE = "delete-candidate"
 CLASSES = (PLAN, DOM, PIXELS, SEQUENCE)
 
 # What a hit weighs when the vote is counted. A screenshot, a computed style or a measured box
@@ -56,6 +57,13 @@ def _skip_string(text: str, i: int) -> int:
                 elif text[i] in "\"'`":
                     i = _skip_string(text, i)
                     continue
+                elif text[i] == "/":
+                    j = _skip_code_token(text, i)
+                    if j != i + 1:
+                        i = j
+                        continue
+                    i += 1
+                    continue
                 i += 1
             continue
         i += 1
@@ -72,6 +80,77 @@ def _skip_comment(text: str, i: int) -> int:
     return i
 
 
+REGEX_PREV = set("(=,:[!&|?{};+-*%^~<>")
+REGEX_WORDS = {
+    "return",
+    "case",
+    "typeof",
+    "instanceof",
+    "in",
+    "of",
+    "delete",
+    "void",
+    "throw",
+    "new",
+    "else",
+    "do",
+    "yield",
+    "await",
+}
+
+
+def _looks_like_regex(text: str, i: int) -> bool:
+    """Whether the ``/`` at ``i`` opens a regex literal rather than a division."""
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    if j < 0:
+        return False
+    if text[j] in REGEX_PREV:
+        return True
+    k = j
+    while k >= 0 and (text[k].isalnum() or text[k] in "_$"):
+        k -= 1
+    return text[k + 1 : j + 1] in REGEX_WORDS
+
+
+def _skip_regex(text: str, i: int) -> int:
+    """Return the index just past the regex literal starting at ``i``."""
+    i += 1
+    in_class = False
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "\n":
+            return i  # unterminated regex: stop at the line break
+        if in_class:
+            if ch == "]":
+                in_class = False
+        elif ch == "[":
+            in_class = True
+        elif ch == "/":
+            i += 1
+            while i < len(text) and text[i].isalpha():
+                i += 1
+            return i
+        i += 1
+    return i
+
+
+def _skip_code_token(text: str, i: int) -> int:
+    """Skip a string, comment, regex literal or one fallback char at ``i``."""
+    ch = text[i]
+    if ch in "\"'`":
+        return _skip_string(text, i)
+    if ch == "/" and text.startswith(("//", "/*"), i):
+        return _skip_comment(text, i)
+    if ch == "/" and _looks_like_regex(text, i):
+        return _skip_regex(text, i)
+    return i + 1
+
+
 def _matching(text: str, open_index: int) -> int:
     """Index just past the bracket that closes the one at ``open_index``."""
     pairs = {"(": ")", "{": "}", "[": "]"}
@@ -80,12 +159,11 @@ def _matching(text: str, open_index: int) -> int:
     i = open_index
     while i < len(text):
         ch = text[i]
-        if ch in "\"'`":
-            i = _skip_string(text, i)
-            continue
-        if ch == "/" and text.startswith(("//", "/*"), i):
-            i = _skip_comment(text, i)
-            continue
+        if ch in "\"'`" or ch == "/":
+            j = _skip_code_token(text, i)
+            if j != i + 1:
+                i = j
+                continue
         if ch == text[open_index]:
             depth += 1
         elif ch == closer:
@@ -106,9 +184,15 @@ class Test:
     declared_as: str  # test / it / test.fixme / test.skip
     smoke: bool = False
     conditional_skip: str = ""
+    sound: bool = True  # False when the body parsed a nested test(/it( (overrun)
 
 
 TEST_DECL = re.compile(r"^[ \t]*(test|it)(\.(?:fixme|skip|only|slow|fail))?[ \t]*\(", re.M)
+# A nested declaration has a title string; `test.skip(condition, 'why')` inside a body is a guard.
+NESTED_TEST = re.compile(
+    r"(?:^|[;{}\n])[ \t]*(?:test|it)(?:\.(?:fixme|skip|only|slow|fail))?[ \t]*\(\s*(['\"`])",
+    re.M,
+)
 
 
 def parse_tests(path: str) -> list[Test]:
@@ -129,6 +213,7 @@ def parse_tests(path: str) -> list[Test]:
         line = text.count("\n", 0, match.start()) + 1
         body_line = line + body[:0].count("\n")
         smoke = "@smoke" in title
+        sound = NESTED_TEST.search(body) is None
         skips = re.findall(r"test\.skip\(\s*([^,)]{1,80})", body)
         tests.append(
             Test(
@@ -140,6 +225,7 @@ def parse_tests(path: str) -> list[Test]:
                 declared_as=kind,
                 smoke=smoke,
                 conditional_skip="; ".join(s.strip()[:60] for s in skips),
+                sound=sound,
             )
         )
     return tests
@@ -245,6 +331,7 @@ class Classified:
     sequence_markers: list[str] = field(default_factory=list)
     final: str = ""
     covering_witness: list[str] = field(default_factory=list)
+    delete_candidate: bool = False
 
 
 def assertion_units(body: str) -> list[tuple[str, int]]:
@@ -291,12 +378,11 @@ def _statement_end(text: str, i: int) -> int:
     depth = 0
     while i < len(text):
         ch = text[i]
-        if ch in "\"'`":
-            i = _skip_string(text, i)
-            continue
-        if ch == "/" and text.startswith(("//", "/*"), i):
-            i = _skip_comment(text, i)
-            continue
+        if ch in "\"'`" or ch == "/":
+            j = _skip_code_token(text, i)
+            if j != i + 1:
+                i = j
+                continue
         if ch in "([{":
             depth += 1
         elif ch in ")]}":
