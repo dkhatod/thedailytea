@@ -55,14 +55,19 @@ unmeasured" is the failure this page exists to prevent. The classes line and `TH
 carry the total for that reason, and a test pins the order.
 
 The 14 Dec full run (7 167 tests) read `load-bearing 388 · redundant 9 · declared 0 ·
-unproven 168 · unmeasured 6 602`. **The unmeasured count is a function of the map set, not of
-the tree**: on 16 Dec the taxonomy lane's 5 maps (`picture_quality`, `layouts`, `picture_scope`,
-`source_tag_report`, `matte` — 46 mutants, 36 detector files) read **7 995 of 8 885 (90 %)
-unmeasured**, while the 3 maps in the sample above (`services/compose`, `main`,
-`api/v1/editions` — 36 mutants, 47 detector files) read **8 093 of 8 885**. Neither is newer
-than the other: each is right for its map set on the same 8 885-nodeid collection. Putting the
-taxonomy lane's `layouts.json` and `matte.json` beside these three gives 7 766 of 8 885
-(`--kill-maps` over the five) — quote the map set whenever you quote the count.
+unproven 168 · unmeasured 6 602`. **The unmeasured count is a function of the map set (and the
+tree), not one "newer" number.** On the 8 885-nodeid collection of 16 Dec, three map sets, each
+proved with `--kill-maps <dir>`:
+
+| kill maps | mutants / detector files | unmeasured of 8 885 |
+|---|---|---|
+| the 3 in the sample above (`services/compose`, `main`, `api/v1/editions`) | 36 / 47 | **8 093** |
+| the taxonomy lane's 5 (`picture_quality`, `layouts`, `picture_scope`, `source_tag_report`, `matte`) | 46 / 36 | **7 995** (its recorded figure; **7 998** when its committed files are read on this tree) |
+| these 3 + `layouts.json` + `matte.json` | 54 / 65 | **7 766** |
+
+Each is right for its own map set; the taxonomy lane's `7 995` is its measurement on its own tip,
+not a correction of `8 093`, and the three-test drift between 7 995 and 7 998 is the detector set
+breathing between tips. Quote the map set — and the tree — whenever you quote the count.
 
 **The `measured:` line names the tree, the window and the lake's provenance.** The kill maps and
 the lake are machine-local (`.cache/`), so a saved report is the thing that outlives a run;
