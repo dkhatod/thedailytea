@@ -249,6 +249,31 @@ def test_the_same_tree_is_green_when_the_pin_matches(tmp_path) -> None:
     assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
 
 
+def test_the_default_page_carries_the_pin_verdict_out_of_main(monkeypatch, capsys) -> None:
+    """The call in `main()`, not just the check function: deleting it must fail here.
+
+    The two tests above call `tip_audit.reachability` themselves, so a `main` that never invokes
+    it left every test green and printed `0 red` exit 0 over a pin-280 red tree (the reviewer
+    demonstrated the deletion). This plants the owner's own sentence -- the ratchet read below its
+    pin, in `reachable --check`'s words -- and demands it on the page `main([])` prints: the
+    finding's check column, the subject, the why and the exit all come from the one call site.
+    """
+    monkeypatch.setattr(
+        tip_audit.reachable,
+        "check_lines",
+        lambda verdicts, pins=None, live=(): [
+            "live grew to 1 against a pin of 0: a module may not be born dead or manual"
+        ],
+    )
+    code = tip_audit.main([])
+    page = capsys.readouterr().out
+    assert code == 1, f"a planted reachability red must not exit 0:\n{page}"
+    assert "RED  pin" in page, f"the finding names the pin check:\n{page}"
+    assert "reachable --check: live grew to 1 against a pin of 0" in page, (
+        f"and carries the owner's sentence verbatim:\n{page}"
+    )
+
+
 def test_an_argument_is_a_refusal() -> None:
     """A mode nobody audited must not print a green: the tool has one page and its two modes."""
     assert tip_audit.main(["--only", "anchors"]) == 2
