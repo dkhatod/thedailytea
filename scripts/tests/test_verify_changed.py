@@ -18,6 +18,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from scripts import verify_changed
@@ -41,6 +42,11 @@ def _selection(**overrides: object) -> Selection:
     return Selection(**base)  # type: ignore[arg-type]
 
 
+def _no_fe(_root: Path, _base: str) -> Selection:
+    """No frontend change in the python-only cases: the frontend half is DOC_ONLY."""
+    return Selection(base="origin/main", changed=(), tests=(), universe=0, importers=0)
+
+
 class Recorder:
     """The runner: records the argv it was handed and answers with the next code in the list."""
 
@@ -59,7 +65,7 @@ def test_a_red_static_stage_never_starts_the_suite(capsys: pytest.CaptureFixture
     """The static answer is seconds and the suite is minutes: spend the seconds first, always."""
     run = Recorder(1)
     code = verify_changed.main(
-        ["--base", "HEAD"], run=run, select=lambda _root, _base: _selection()
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection()
     )
     assert code == 1
     assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
@@ -70,7 +76,7 @@ def test_the_exit_code_is_the_selected_run_s_own(capsys: pytest.CaptureFixture[s
     """`| tail -5` once made a red suite read green: the child's code comes back unchanged."""
     run = Recorder(0, 2)
     code = verify_changed.main(
-        ["--base", "HEAD"], run=run, select=lambda _root, _base: _selection()
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection()
     )
     assert code == 2
     assert run.calls == [
@@ -98,7 +104,7 @@ def test_a_deletion_only_branch_runs_its_selection(capsys: pytest.CaptureFixture
         changed=(), removed=("scripts/gone.py",), rule="deletion (1 importer)"
     )
     code = verify_changed.main(
-        ["--base", "HEAD"], run=run, select=lambda _root, _base: removed_only
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: removed_only
     )
     assert code == 0
     assert run.calls[-1] == ("make", "tests FILES=scripts/tests/test_mod.py"), run.calls
@@ -117,7 +123,9 @@ def test_the_receipt_line_names_what_the_depth_cap_dropped(
     """
     run = Recorder(0, 0)
     bounded = _selection(cap_hit=("backend/app/deep/one.py",), rule="imports")
-    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: bounded)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: bounded
+    )
     assert code == 0
     out = capsys.readouterr().out
     assert "depth ≤ 4" in out, out
@@ -134,7 +142,7 @@ def test_an_unattributable_change_runs_the_whole_suite_and_says_why(
         tests=(), fallback="no importer: nothing static reaches scripts/mod.py"
     )
     code = verify_changed.main(
-        ["--base", "HEAD"], run=run, select=lambda _root, _base: unattributable
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: unattributable
     )
     assert code == 0
     assert run.calls == [
@@ -152,7 +160,9 @@ def test_an_empty_selection_with_a_change_runs_the_whole_suite(
     """No fallback reason and no test selected is still not a pass: hand the suite back."""
     run = Recorder(0, 1)
     empty = _selection(tests=())
-    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: empty)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: empty
+    )
     assert code == 1
     assert run.calls[-1] == ("make", "verify-fast"), run.calls
     assert "empty selection" in capsys.readouterr().out
@@ -196,7 +206,9 @@ def test_a_guessed_base_far_behind_head_refuses_before_any_child(
     )
     run = Recorder()
 
-    code = verify_changed.main([], run=run, select=lambda _root, _base: _selection())
+    code = verify_changed.main(
+        [], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection()
+    )
 
     assert code == 2, code
     assert run.calls == [], f"a refused base must not spawn a gate: {run.calls}"
@@ -221,7 +233,10 @@ def test_the_receipt_names_the_base_and_why_it_was_chosen(
     monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: claimed)
     run = Recorder(0, 0)
 
-    assert verify_changed.main([], run=run, select=lambda _root, _base: _selection()) == 0
+    assert (
+        verify_changed.main([], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection())
+        == 0
+    )
 
     out = capsys.readouterr().out
     assert "1a2b3c4d" in out, out
@@ -259,7 +274,9 @@ def test_an_empty_base_is_not_given_and_the_resolver_answers(
     )
     run = Recorder(0, 0)
 
-    code = verify_changed.main(["--base", ""], run=run, select=lambda _root, _base: _selection())
+    code = verify_changed.main(
+        ["--base", ""], run=run, select_fe=_no_fe, select=lambda _root, _base: _selection()
+    )
 
     assert code == 0, code
 
@@ -286,7 +303,9 @@ def test_a_doc_only_change_runs_no_suite_and_says_so(capsys: pytest.CaptureFixtu
     """
     run = Recorder(0)
     doc_only = _selection(changed=(), tests=())
-    code = verify_changed.main(["--base", "HEAD"], run=run, select=lambda _root, _base: doc_only)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: doc_only
+    )
     assert code == 0
     assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
     assert "no python changed against the base" in capsys.readouterr().out
@@ -331,7 +350,12 @@ def test_the_plan_names_exactly_the_files_the_run_ran(capsys: pytest.CaptureFixt
         rule="imports",
     )
     run = Recorder(0, 0)
-    assert verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b: selected) == 0
+    assert (
+        verify_changed.main(
+            ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: selected
+        )
+        == 0
+    )
     out = capsys.readouterr().out
 
     planned, ran = _plan_files(out), _ran(out)
@@ -346,7 +370,7 @@ def test_plan_only_prints_the_plan_and_spends_no_child(capsys: pytest.CaptureFix
     """`--plan` is for piping: the plan alone, exit 0, and no stage paid for to answer."""
     run = Recorder()
     code = verify_changed.main(
-        ["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: _selection()
+        ["--plan", "--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: _selection()
     )
 
     assert code == 0, code
@@ -363,7 +387,9 @@ def test_plan_with_nothing_attributable_says_so_and_exits_non_zero(
     """Never an empty success: a pipe must tell "nothing to run" from "nothing wrong"."""
     run = Recorder()
     empty = _selection(changed=("scripts/mod.py",), tests=())
-    code = verify_changed.main(["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: empty)
+    code = verify_changed.main(
+        ["--plan", "--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: empty
+    )
 
     assert code != 0, "an empty plan that exits 0 reads as a pass"
     assert code != 2, "2 is the refused base's code, not the empty plan's"
@@ -374,7 +400,9 @@ def test_plan_with_nothing_attributable_says_so_and_exits_non_zero(
 
     doc_only = _selection(changed=(), tests=())
     assert (
-        verify_changed.main(["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: doc_only)
+        verify_changed.main(
+            ["--plan", "--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: doc_only
+        )
         != 0
     )
     assert "no python changed against the base" in capsys.readouterr().out
@@ -386,7 +414,12 @@ def test_a_selection_over_the_block_budget_still_names_every_file(
     """Ten lines at most, and no file dropped to fit them: the cap is on lines, not on the set."""
     many = _selection(tests=tuple(f"scripts/tests/test_m{i:02d}.py" for i in range(12)))
     run = Recorder(0, 0)
-    assert verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b: many) == 0
+    assert (
+        verify_changed.main(
+            ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: many
+        )
+        == 0
+    )
     out = capsys.readouterr().out
 
     plan = [line for line in out.splitlines() if line.startswith(("plan:", "  "))]
@@ -399,7 +432,10 @@ def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[s
     spread = _selection(changed=("backend/app/x.py", "scripts/y.py"))
     assert (
         verify_changed.main(
-            ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: spread
+            ["--plan", "--base", "HEAD"],
+            run=Recorder(),
+            select_fe=_no_fe,
+            select=lambda _r, _b: spread,
         )
         == 0
     )
@@ -407,7 +443,10 @@ def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[s
 
     one_area = _selection(changed=("scripts/y.py",))
     verify_changed.main(
-        ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: one_area
+        ["--plan", "--base", "HEAD"],
+        run=Recorder(),
+        select_fe=_no_fe,
+        select=lambda _r, _b: one_area,
     )
     assert "make owns TERM=" not in capsys.readouterr().out
 
@@ -423,7 +462,9 @@ def test_plan_mode_keeps_the_refusal_before_any_plan(
     )
     run = Recorder()
 
-    code = verify_changed.main(["--plan"], run=run, select=lambda _r, _b: _selection())
+    code = verify_changed.main(
+        ["--plan"], run=run, select_fe=_no_fe, select=lambda _r, _b: _selection()
+    )
 
     assert code == 2, code
     assert run.calls == [], run.calls
@@ -445,14 +486,19 @@ def test_no_plan_is_printed_where_no_selection_ran(capsys: pytest.CaptureFixture
     }
     for name, (selection, codes) in cases.items():
         run = Recorder(*codes)
-        verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b, s=selection: s)
+        verify_changed.main(
+            ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b, s=selection: s
+        )
         out = capsys.readouterr().out
         assert "plan:" not in out, f"{name} ran files the plan did not name: {out}"
 
     refused = _selection(tests=(), fallback="declared plugin load site")
     assert (
         verify_changed.main(
-            ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: refused
+            ["--plan", "--base", "HEAD"],
+            run=Recorder(),
+            select_fe=_no_fe,
+            select=lambda _r, _b: refused,
         )
         == 1
     )
@@ -481,7 +527,7 @@ def test_a_fallback_with_tests_left_intact_names_no_file(
     )
     run = Recorder()
     code = verify_changed.main(
-        ["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: reviewed
+        ["--plan", "--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: reviewed
     )
 
     assert code == 1, f"a plan that names no file that will run is not a success: {code}"
@@ -493,10 +539,97 @@ def test_a_fallback_with_tests_left_intact_names_no_file(
 
     # The same selection through the gate: it runs the suite, and prints no plan at all.
     gate = Recorder(0, 0)
-    assert verify_changed.main(["--base", "HEAD"], run=gate, select=lambda _r, _b: reviewed) == 0
+    assert (
+        verify_changed.main(
+            ["--base", "HEAD"], run=gate, select_fe=_no_fe, select=lambda _r, _b: reviewed
+        )
+        == 0
+    )
     assert gate.calls == [
         ("make", "verify-static-changed BASE=HEAD"),
         ("make", "verify-fast"),
     ], gate.calls
     gate_out = capsys.readouterr().out
     assert "plan:" not in gate_out, f"the run executed no file the plan could name: {gate_out}"
+
+
+# --- the frontend half: one more Selection, one more target, no second path ------------------
+
+
+def _fe(**overrides: object) -> Selection:
+    base: dict[str, Any] = {
+        "base": "origin/main",
+        "changed": ("frontend/src/routes/home/+page.svelte",),
+        "tests": ("frontend/src/routes/home/covers.e2e.ts",),
+        "universe": 30,
+        "importers": 0,
+        "runner": "frontend",
+        "rule": "colocated e2e (1 in 1 route dir(s))",
+    }
+    base.update(overrides)
+    return Selection(**base)
+
+
+def test_a_frontend_selection_runs_tests_fe_and_prints_its_plan(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A Svelte route change selects nothing in python; the frontend selection is what runs."""
+    run = Recorder(0, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select=lambda _root, _base: _selection(changed=(), tests=()),
+        select_fe=lambda _root, _base: _fe(),
+    )
+    assert code == 0
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "tests-fe FILES=frontend/src/routes/home/covers.e2e.ts"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "selected 1 of 30 test file(s)" in out, out
+    assert (
+        "frontend/src/routes/home/covers.e2e.ts — make tests-fe FILES="
+        "frontend/src/routes/home/covers.e2e.ts" in out
+    ), out
+
+
+def test_a_frontend_fallback_runs_the_frontend_floor_not_an_empty_pass(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An unattributable shared component hands back vitest suite + @smoke, not nothing."""
+    run = Recorder(0, 0)
+    fe = _fe(
+        changed=("frontend/src/lib/weather/WeatherPanel.svelte",),
+        tests=(),
+        fallback="no frontend test reaches frontend/src/lib/weather/WeatherPanel.svelte",
+    )
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select=lambda _root, _base: _selection(changed=(), tests=()),
+        select_fe=lambda _root, _base: fe,
+    )
+    assert code == 0
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "tests-fe"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "no frontend test reaches" in out, out
+    assert "make tests-fe" in out, out
+
+
+def test_plan_prints_the_frontend_selection_beside_the_python_one(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`--plan` must show the frontend tests, and exit 0 when they are what will run."""
+    code = verify_changed.main(
+        ["--plan", "--base", "HEAD"],
+        run=Recorder(),
+        select=lambda _root, _base: _selection(changed=(), tests=()),
+        select_fe=lambda _root, _base: _fe(),
+    )
+    assert code == 0, code
+    out = capsys.readouterr().out
+    assert " — make tests-fe FILES=frontend/src/routes/home/covers.e2e.ts" in out, out

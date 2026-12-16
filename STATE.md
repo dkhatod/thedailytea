@@ -1,27 +1,29 @@
-# STATE — lane/defect-classes
+# STATE — lane/fe-impact
 
-**Base:** `42680a27b` (`origin/land/final5`; rebased in pass 2).
-**HEAD:** see `git log -1`. **Unpushed.**
+**Base:** `cb5ccbd8b` (`land/final5`). **HEAD:** see `git log -1`. **Unpushed.**
 
-**Next command:** nothing owed; `make tip-audit ARGS=--require-tip` after the stamp refresh commit.
+**What changed.** Wired frontend tests into impact-based selection: `scripts/impact_frontend.py`
+returns the same `Selection` shape (`runner="frontend"`) for Svelte/TS changes; `verify_changed.py`
+runs python and frontend selections side by side (`make tests-fe FILES=…`) and `--plan` prints both;
+Makefile target `tests-fe` runs vitest files then playwright files, or with no FILES the frontend
+floor (vitest suite + 11 `@smoke` playwright tests).
 
-## What exists
+**Measured layout (16 Dec):** 30 `*.e2e.ts` under `frontend/src/routes` (8 dirs: home 11, sources 7,
+papers 7, routes root 1, archive/login/profile/recipes 1 each), 32 `*.e2e.ts` under `frontend/tests`
+(62 total), 171 vitest `*.test.ts` (1708 tests). Timings: `vitest --run` 7.0 s; `vitest list
+--changed origin/land/final5 --filesOnly` 0.8 s (4 files for `src/lib/paper/types.ts`); `playwright
+test --grep @smoke` 16.3 s (11 passed); `make tests-fe` archive selection (1 e2e + 1 vitest) 16.0 s.
 
-- `scripts/defect_classes.json` — 4 pilot class rows:
-  `{class, finding, guard, since, owner}` (cost-signal-lost, env-claim-false,
-  missing-provenance, census-stale-after-merge), plus `measured: {at, base}`.
-- `scripts/tests/test_defect_classes.py` — `class_problems()` + 9 tests: rows have all fields,
-  ISO `since`, `measured` present, guard nodeid names a real unskipped test, all guards run
-  green, plus falsifiers (missing guard / names no test / skipped guard / duplicate class /
-  missing or malformed measured / bad since / empty or bad JSON).
-- `scripts/review_verdict.py` — class-marker rule: each follow-up carries exactly one of
-  `class: <name>` (must have a row in `scripts/defect_classes.json`, else `--check` exits 1
-  `CLASS WITHOUT A ROW`) or `one-off: <why>`; `docs/harness/REVIEW.md` owns the convention and
-  restored its "The lander runs …" paragraph.
-- `evidence/projection/census.json` + `docs/projection-layer-design.md` §6 re-derived at the
-  rebased tip (tip-audit 48/24/3/10/11; consumer sum 255).
+**Verified:**
 
-## Open question
+    uv run pytest scripts/tests/test_impact_frontend.py scripts/tests/test_impact_base.py \
+        scripts/tests/test_verify_changed.py harness/tests/test_visibility*.py -q   # 565 passed, 1 skipped
+    uv run pytest scripts/tests/test_explain_targets.py scripts/tests/test_static_argv_parity.py \
+        harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q  # 89 passed (parity trio 76 in the trio)
+    make verify-static-changed BASE=HEAD   # green, 6 files, ruff/format/pyrefly/vocabulary 0 red
+    uv run python scripts/check_sizes.py --changed HEAD  # 6 files, 0 over budget, 0 over ceiling
+    make verify-changed BASE=cb5ccbd8b     # see report
+    make walls-refresh / make tip-audit ARGS=--require-tip  # see report
 
-- Whether the manager should migrate the older class rows (walk-half-fixed, pin-stale) into the
-  file — the pilot is 4 by brief.
+**Known gap:** `vitest list --changed` is asked once for the change set (not per file); a route change
+selects its route directory's e2e files (top segment under `routes/`), a superset by design.

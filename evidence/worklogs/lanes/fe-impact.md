@@ -1,0 +1,55 @@
+# Lane fe-impact — frontend tests in impact-based selection
+
+**Goal beyond the goal:** a Svelte/TS change must select the tests that exercise it, and a frontend
+change the rule cannot attribute must never read as "nothing to run". The gate had one honest rule
+for python and silently nothing for the frontend's 171 vitest files / 62 Playwright e2e files.
+
+## Measured layout (16 Dec, `cb5ccbd8b`)
+
+- `frontend/src/routes`: 30 `*.e2e.ts` in 8 route dirs — home 11, sources 7, papers 7, routes root 1
+  (`page.svelte.e2e.ts`), archive/login/profile/recipes 1 each.
+- `frontend/tests`: 32 `*.e2e.ts`; total 62 Playwright files (441 tests).
+- 171 vitest `*.test.ts` (1708 tests) colocated under `frontend/src/**`; vite.config.ts declares one
+  project (`server`, node) with `include: ['src/**/*.{test,spec}.{js,ts}']`.
+
+## Timings (measured)
+
+| path | command | result | wall |
+|---|---|---|---|
+| vitest suite (fallback) | `frontend/node_modules/.bin/vitest --run` | 171 files, 1708 passed | 7.0 s |
+| playwright smoke (fallback) | `playwright test --grep @smoke` | 11 passed | 16.3 s |
+| vitest relation | `vitest list --changed <base> --filesOnly` | 4 files for `src/lib/paper/types.ts` | 0.8 s |
+| selected archive e2e + unit | `make tests-fe FILES="…archive.e2e.ts …archive.test.ts"` | 6 playwright + vitest green | 16.0 s |
+| route change plan (`--plan`) | home `+page.svelte` | 11 colocated e2e + `home.test.ts` = 12 files | ~4 s incl. python closure |
+| shared component | `src/lib/weather/WeatherPanel.svelte` | vitest names 0 -> fallback `make tests-fe` | ~4 s |
+| asset/css change | `src/routes/home/DeliveryScene.css` | no frontend selection (static stage only) | ~4 s |
+
+## Rule chosen (all in `scripts/impact_frontend.py`, same `Selection` shape, `runner="frontend"`)
+
+1. **colocated e2e** — change under `frontend/src/routes/<route>/` selects `*.e2e.ts` in that route
+   dir (route = first segment under `routes/`; root files map to `routes/*.e2e.ts`).
+2. **vitest related** — `vitest list --changed <base> --filesOnly` from `frontend/` is vitest 5.1.2's
+   own relation (checked, not assumed: `--changed` exists and works; `vitest related` runs tests so
+   `list --changed --filesOnly` is the selection-only form). A changed test file runs itself.
+3. **fallback** — any source file neither rule attributes, a failed/missing vitest, or a frontend
+   config change returns `fallback` -> `make tests-fe` (vitest suite + `@smoke` playwright), never an
+   empty pass. Docs/CSS select nothing (like a python doc-only branch).
+4. `make tests-fe` runs `vitest --run` on `*.test.ts` and `playwright test` on `*.e2e.ts`; no FILES
+   is the floor. `verify-changed` runs both `Selection`s (python `make tests`, frontend `make
+   tests-fe`), and `--plan` prints both.
+
+## Red first
+
+`scripts/tests/test_impact_frontend.py` was written first and failed collection (`ImportError:
+cannot import name 'impact_frontend'`) — the tree had no frontend attribution at all. Green after
+implementation: 6 passed. `test_verify_changed.py` gained three frontend tests (selected, fallback,
+plan) and all 565 owning tests pass.
+
+## Limits stated
+
+- `vitest list --changed` runs once for the whole change set: two unrelated source edits are
+  attributed together (one reaching tests places the other).
+- Route e2e is per top-level route directory: nested route changes select their top route's e2e set
+  (a superset).
+- `frontend/src/routes/register/+page.svelte` has no e2e/vitest test today; it falls back.
+- `scripts/explain_non_gates.py` carries the `tests-fe` non-gate classification (parity wall 76).

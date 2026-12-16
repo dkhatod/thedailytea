@@ -580,6 +580,14 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="tests-fe",
+        does=(
+            "runs one frontend selection: `vitest --run` on `*.test.ts`, playwright on `*.e2e.ts`"
+            " in order; no FILES is the floor — vitest suite, then `@smoke` playwright"
+        ),
+        because="frontend half: verify-changed runs impact_frontend's selection or this floor",
+    ),
+    NonGate(
         target="reel",
         does="runs the edition reel: renders issue days into a bundle",
         because=(
