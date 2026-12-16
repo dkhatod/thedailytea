@@ -55,6 +55,14 @@ Searching docs for a second home of the layer/role taxonomy: none (`MAP.md` was 
 A `selftest.toml` row for `scripts/check_doc_headings.py` (it is `[[excluded]]`), and any track of
 `make check` / `make land-check` / `FULL=1` on `origin/land/final5`.
 
+## 10. Tools I did not use, and why
+
+- `make find` — `not_known`: the brief named the files to read and the recon was counts on a fixed path.
+- `make explain` — `not_used`: the census was read from `scripts/explain_targets.py`'s source and `docs/harness/HEAD.md`'s card.
+- `make cost` — `not_used`: every command was a stdlib script or one grep under 5 s; no suite ran.
+- `make verdict` — `not_run`: the brief says do not merge or push; no red met.
+- `make lanes` — `not_used`: one lane in one worktree, no shared file to claim.
+
 ## Three lines for the next lane
 
 - `docs/harness/MAP.md` is the vocabulary; moves of `scripts/` into `gates/views/probes` answer to it.
