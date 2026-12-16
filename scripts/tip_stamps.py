@@ -24,11 +24,12 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   `tip_audit.py`, which delegates these two here so that a documented `make tip-audit ARGS=--record`
   keeps working.
 
-**The import runs one way.** A wall's command, its declared inputs, its digest and its staleness
-are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`, `walls`), so this module
-imports `tip_audit` and never re-derives what a wall is. The single reverse edge -- the audit
-asking for the certificate it is grading -- is a call-time import inside `tip_audit`, named where
-it happens.
+**The import runs one way, and `tip_audit` is upstream.** A wall's command, its declared inputs,
+its digest and its staleness are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`,
+`walls`), so this module never re-derives what a wall is. It imports `tip_audit` inside the two
+functions that need the table and not at module load: the audit imports *this* module to read the
+certificate it grades, so a module-level import here would be a cycle, and the direction keeps the
+verb a lane types from pulling the audit's page into its own startup.
 
 Why a file at all, and why a reading is signed by a human's `--record` rather than by a run: see
 `tip_audit.py`'s docstring. In short, on 15 Dec four walls were quoted as current for three hours
@@ -48,7 +49,6 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
-import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Where each wall's certificate lives: `{wall: {sha, inputs, seconds}}`. Data, beside the
 #: catalogues it names, because a certificate a reviewer cannot read in a diff is not a claim
@@ -101,6 +101,8 @@ def record(
     cost, kept beside the certificate because the next lane has to be told the price before it
     pays it.
     """
+    import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
+
     if tip_audit.tree_condition(root) != "clean":
         return _refuse_dirty()
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
@@ -165,13 +167,15 @@ def refresh(root: Path = ROOT) -> int:
     -- `record` is asked for the walls that ran, so a lane that paid 48 s for `sabotage` keeps it
     when `parity` reds.
 
-    Each line it runs is the wall's own `command`, the same string `wall_paths` derives that
-    wall's input set from: one table, so the reading and the inputs cannot drift.
+    Each line it runs is the wall's own `remedy`, and the digest it compares is derived from the
+    wall's `command`: two facts, one row each, adjacent where a reader argues with them.
     """
+    import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
+
     if tip_audit.tree_condition(root) != "clean":
         return _refuse_dirty()
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
-    table = {wall.name: wall.command for wall in tip_audit.WALLS}
+    table = {wall.name: wall.remedy for wall in tip_audit.WALLS}
     current = tip_audit.walls(root)
     stale = [name for name, _number, _sha, state in current if state != tip_audit.OK]
     if not stale:

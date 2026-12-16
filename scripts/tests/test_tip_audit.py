@@ -20,6 +20,7 @@ if str(SCRIPTS) not in sys.path:
 
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REGISTRY = tip_audit.ROOT / "harness" / "knob_proofs.toml"
 
@@ -208,7 +209,15 @@ def test_an_argument_is_a_refusal() -> None:
     assert tip_audit.main(["--only", "anchors"]) == 2
 
 
-@pytest.mark.parametrize("argv", [["--require-tip", "--require-tip"], ["--record", "extra"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--require-tip", "--require-tip"],
+        ["--record", "extra"],
+        ["--refresh", "--record"],
+        ["--refresh", "--require-tip"],
+    ],
+)
 def test_a_repeated_or_mixed_mode_is_a_refusal(argv: list[str]) -> None:
     """Two modes in one run would be a page that measured one thing and printed another."""
     assert tip_audit.main(argv) == 2
@@ -227,8 +236,12 @@ def _repo(tmp_path: Path, monkeypatch) -> Path:
         tip_audit.git(*args, root=root)
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
     _commit(root, "the wall's subject")
-    monkeypatch.setattr(tip_audit, "WALLS", (("sabotage", "guards that bit", ("wall_dep.py",)),))
-    monkeypatch.setattr(tip_audit, "STAMPS", root / "tip_stamps.json")
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), "", "make sabotage"),),
+    )
+    monkeypatch.setattr(tip_stamps, "STAMPS", root / "tip_stamps.json")
     return root
 
 
@@ -254,7 +267,7 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     only `STALE` is what got scrolled past for three hours.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     assert _verdict(root) == [], "a recorded certificate must pass on the tree it was read at"
     read_at = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"][
         "sabotage"
@@ -268,17 +281,48 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     assert red[0].startswith("sabotage:"), red[0]
     assert read_at in red[0], f"the refusal must name the sha its certificate was read at: {red[0]}"
     assert head in red[0], f"the refusal must name HEAD: {red[0]}"
-    assert "--record" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
+    assert "walls-refresh" in red[0], "a refusal a lane cannot clear is a wall, not a gate"
+
+
+def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, monkeypatch) -> None:
+    """A refusal that says only "the files have moved" cannot tell one re-read from four.
+
+    These stamps carry 6 to 119 inputs, so the reader's question is always "how much": the wall,
+    the number of inputs that moved out of the number watched, and the first few paths, because a
+    `STALE` a reader cannot size is a `STALE` a reader scrolls past.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    (root / "second.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "a second input for the same wall")
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (
+            tip_audit.Wall(
+                "sabotage", "guards that bit", ("wall_dep.py", "second.py"), "", "make sabotage"
+            ),
+        ),
+    )
+    assert tip_stamps.record(root) == 0
+
+    (root / "second.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "one of the wall's two inputs moved")
+
+    red = _verdict(root)
+    assert len(red) == 1, red
+    assert "1 of 2 input(s) have changed since" in red[0], red[0]
+    assert "second.py" in red[0], f"and which one: {red[0]}"
+    assert "wall_dep.py" not in red[0], f"but not the one that did not move: {red[0]}"
 
 
 def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> None:
     """The neighbour on the same tree: `--record` at the moved tree clears it, and only there."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     assert _verdict(root), "precondition: the moved tree refuses"
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     assert _verdict(root) == []
 
 
@@ -293,18 +337,18 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
         tip_audit,
         "WALLS",
         (
-            ("sabotage", "guards that bit", ("wall_dep.py",)),
-            ("parity", "make targets", ("other.py",)),
+            tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), "", "make sabotage"),
+            tip_audit.Wall("parity", "make targets", ("other.py",), "", "pytest other"),
         ),
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
 
     (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "parity's inputs moved, sabotage's did not")
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
     assert after["sabotage"] == before["sabotage"], after
     assert after["parity"]["sha"] != before["parity"]["sha"], after
@@ -313,7 +357,7 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
 def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
     """Editing the stamp to a sha that *is* `HEAD` buys nothing: the input set never moved."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root)
@@ -326,7 +370,7 @@ def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
 def test_a_revert_to_the_same_bytes_is_green(tmp_path, monkeypatch) -> None:
     """A content certificate, not a history one: a revert puts the input set back, so it holds."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_audit.record(root) == 0
+    assert tip_stamps.record(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
@@ -338,7 +382,7 @@ def test_recording_on_a_dirty_tree_is_a_refusal(tmp_path, monkeypatch) -> None:
     """A stamp names a commit; a checkout mid-edit is not one, so it cannot mint a certificate."""
     root = _repo(tmp_path, monkeypatch)
     (root / "wall_dep.py").write_text("X = 3\n", encoding="utf-8")
-    assert tip_audit.record(root) == 2
+    assert tip_stamps.record(root) == 2
     assert not (root / "tip_stamps.json").exists()
 
 
@@ -372,3 +416,27 @@ def test_the_real_tree_has_no_stale_anchor() -> None:
     audit = tip_audit.Audit()
     tip_audit.anchors(audit)
     assert not audit.failures, [one.why for one in audit.failures]
+
+
+def test_every_wall_names_a_remedy_any_lane_may_run() -> None:
+    """The refusal prints a command, so every wall needs one -- and one no lane is forbidden.
+
+    `make verify-fast` was parity's old reading and no lane may run it, so a Makefile edit left a
+    certificate nobody could clear by rule. That is the defect the one-string temptation repeats: the
+    fix is *not* to derive the input set from the widest reading, because parity's third test file
+    drags its import closure (`backend/app/`, `pyproject.toml`) into a wall that certifies the
+    Makefile, and every backend commit would re-stale it. Two facts on the row, and the one row that
+    needs them to differ says why. **Known gap, named:** that third file is not in `parity.declared`,
+    so a change to it keeps a green parity stamp; declaring it reddens
+    `test_replacement_is_refused_on_measurement_not_on_taste`, and that file is at its size budget
+    (218/218), so the fix wants that measurement split first.
+    """
+    for wall in tip_audit.WALLS:
+        assert wall.remedy, f"{wall.name} has no remedy: the refusal would print nothing to run"
+        assert "verify-fast" not in wall.remedy, (
+            f"{wall.name}'s remedy is a command no lane may run: {wall.remedy}"
+        )
+    assert [wall.name for wall in tip_audit.WALLS if wall.remedy != wall.command] == ["parity"], (
+        "only the row whose canonical command a lane may not run keeps two strings; a second one "
+        "is a table nobody maintains"
+    )

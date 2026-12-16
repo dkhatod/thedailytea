@@ -674,7 +674,8 @@ tip-audit:
 # certifies a wall nobody re-read at this tree. This target is that remedy as one verb, and it is
 # the whole-file digest's price: 44 % of commits move a wall's inputs, and re-reading the wall is
 # the honest way to pay, so the digest can stay coarse instead of a hand-written selector nobody
-# maintains (see `scripts/tip_audit.py`'s module docstring).
+# maintains (see `scripts/tip_stamps.py`'s module docstring: the certificate, the two modes that
+# write one, and why the audit that grades it is `tip_audit.py` and the ceremony is its own file).
 # It computes each wall's digest, says which are stale, states what each cost the last time it was
 # read plus the total, runs *only those* walls' own commands, and records afterwards -- never
 # inside the loop, so a partial refresh cannot sign for a wall it did not re-read. A wall whose
@@ -685,12 +686,15 @@ tip-audit:
 # itself, and a wall nobody has measured prints the 900 s cap. A dirty tree is a refusal before
 # anything runs: a stamp names a commit, so commit the change that moved the input, refresh, then
 # commit the stamp.
-# `make walls-refresh` is NOT built here: its verb needs `scripts/tip_stamps.py` split out of
-# `tip_audit.py` first, because the mode alone took that file to 717 lines against a 700 ceiling and was
-# reverted (lane/walls-refresh, rebuilt as lane/walls-split). Re-read the stale walls by hand —
-# `make sabotage`, `make knob-proofs`, `make scenarios`, and the three parity tests — then
-# `uv run python scripts/tip_audit.py --record`. A target whose argument the script rejects is the
-# phantom class this repo spent a night removing, so the target is absent rather than broken.
+#   make walls-refresh                            # re-read the stale walls, record those that ran
+# Exit 0 every stale wall was read and recorded · 2 a wall's command failed or the tree is dirty
+# (nothing was signed for a wall that did not run).
+# Absent between the revert and this land, because a target whose script rejects its argument is
+# the phantom class: `--refresh` had no verb until `scripts/tip_stamps.py` was split out of
+# `tip_audit.py` -- the split exists now, so the target does.
+.PHONY: walls-refresh
+walls-refresh:
+	uv run python scripts/tip_stamps.py --refresh
 
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded

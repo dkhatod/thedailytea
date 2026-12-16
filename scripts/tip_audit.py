@@ -57,11 +57,11 @@ its reading was taken at, and `HEAD`.
 **This module grades a certificate; `scripts/tip_stamps.py` mints one.** The file, `record`, and
 the `walls-refresh` verb that earns a certificate live there, one fact each, because the verb took
 this module to 717 lines against a 700-line ceiling -- a ceiling is a design prompt, not a budget.
-The direction of that import is the design: a wall's command, its declared inputs and its digest
-are *this* module's vocabulary, so `tip_stamps` imports this one, and the single reverse edge (the
-certificate this audit cannot grade without) is a call-time import named where it happens. The read
-the refusal prints and the command `refresh` runs are one string, `Wall.command`, so a reading and
-the input set derived from it cannot drift.
+The direction of that import is the design, and it is the direction a page lanes run should point:
+this module imports `tip_stamps` (it reads the certificate it grades), and `tip_stamps` imports this
+one only inside the two functions that need the wall table -- so the verb a lane types loads without
+pulling the audit's page into its own. A wall's `command` is what its input set derives from and its
+`remedy` is the line `refresh` runs; the rows that need them to differ say why.
 
 Exit 1 on any red, 0 when the four walls describe one tree (and, with `--require-tip`, when no
 certificate is older than `HEAD`).
@@ -84,23 +84,33 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 class Wall(NamedTuple):
-    """One wall: its name, the number it prints, the inputs a human declared, and its command.
+    """One wall: its name, the number it prints, its inputs, the command it runs, how to re-read it.
 
     `declared` is the table a reader argues with -- "which files can make this number wrong" is a
-    judgement, not a fact a program can have -- and `command` is the other half, which
-    `tip_inputs.wall_inputs` derives the rest of the set from. Both, never one: the derivation was
+    judgement, not a fact a program can have -- and `command` is its other half: `tip_inputs`
+    derives the rest of the set from the command a wall *is*. Both, never one: the derivation was
     written against `knob-proofs` and is blind on `parity` and `scenarios`, so substituting it for
     this table loses five of the fifteen declared inputs and a red wall keeps a green stamp. The
     measured four-wall table is in `scripts/tip_inputs.py`.
+
+    `remedy` is the line a lane types to re-read this wall at this tree, and it is the same string
+    as `command` wherever the canonical command is one any lane may run. Where it is not, the row
+    says why: `parity`'s canonical command is asserted by two test modules while the reading that
+    clears a Makefile edit is three, and deriving the input set from that third file would pull its
+    whole import closure -- `backend/app/` and `pyproject.toml` -- into a wall that certifies the
+    Makefile, so every backend commit would re-stale it. Two facts, one row, and each says what it
+    is for; `test_every_wall_names_a_remedy_its_own_lane_may_run` holds them to it.
     """
 
     name: str
     number: str
     declared: tuple[str, ...]
     command: str
+    remedy: str = ""
 
 
 #: What each wall *is*, the files that invalidate its certificate, and the command it runs. Data,
@@ -119,6 +129,7 @@ WALLS: tuple[Wall, ...] = (
             "harness/selftest.toml",
         ),
         "make sabotage",
+        "make sabotage",
     ),
     Wall(
         # Both proof modules and the registry: a stamp that watched only
@@ -133,6 +144,7 @@ WALLS: tuple[Wall, ...] = (
             "harness/knob_proofs.toml",
         ),
         "make knob-proofs",
+        "make knob-proofs",
     ),
     Wall(
         # The corpus *and* the instruments it judges: a change to a counter is a change to
@@ -140,6 +152,7 @@ WALLS: tuple[Wall, ...] = (
         "scenarios",
         "cases per instrument",
         ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
+        "make scenarios",
         "make scenarios",
     ),
     Wall(
@@ -154,12 +167,12 @@ WALLS: tuple[Wall, ...] = (
             "scripts/explain_provenance.py",
             "scripts/explain_non_gates.py",
         ),
+        "uv run pytest harness/tests/test_selftest.py "
+        "harness/tests/test_primitive_duplication.py -q",
         # The wall certifies that the Makefile, `selftest.toml` and the explain tables agree --
         # which is what these three files assert, in 8 s. `make verify-fast` was the old reading
         # and no lane may run it, so a Makefile edit left the certificate unclearable by rule: **a
         # reading must be a command the lane that moved the input may run** (measured 15 Dec).
-        # This is the string `refresh` runs *and* the one this wall's inputs are derived from, so
-        # the argv-parity test the reading actually runs is an input of the number it certifies.
         "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q",
     ),
@@ -407,17 +420,6 @@ def wall_paths(wall: Wall, root: Path = ROOT) -> tuple[str, ...]:
     return tip_inputs.wall_inputs(wall.command, wall.declared, root)
 
 
-def stamps_kept() -> dict[str, dict[str, str]]:
-    """The recorded certificates, from the module that owns the file.
-
-    A call-time import: `tip_stamps` imports this module for the wall table, so a module-level
-    import here would be a cycle neither side could start. One edge, one place, one reason.
-    """
-    import tip_stamps
-
-    return tip_stamps.stamps()
-
-
 def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
     """`wall · number · sha` per wall: where its certificate was read, and whether it still holds.
 
@@ -426,7 +428,7 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
     the number. Anything else is `STALE`, the state the merge step refuses: the certificate is
     older than the tree it is being carried onto.
     """
-    recorded = stamps_kept()
+    recorded = tip_stamps.stamps()
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     out = []
     for wall in WALLS:
@@ -475,14 +477,14 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     cannot tell a one-file re-read from a re-read of all four.
     """
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
-    recorded = stamps_kept()
+    recorded = tip_stamps.stamps()
     by_name = {wall.name: wall for wall in WALLS}
     for name, _number, sha, state in audit.walls:
         if state == OK:
             continue
         wall = by_name.get(name)
         paths = wall_paths(wall, root) if wall else ()
-        read = wall.command if wall else f"re-read {name}"
+        read = wall.remedy if wall else f"re-read {name}"
         why = (
             f"its certificate was read at {sha} and this tree is {head}: "
             f"{_moved_clause(_moved(paths, sha, root), paths)}"
@@ -548,8 +550,6 @@ def main(argv: list[str]) -> int:
         )
         return 2
     if argv and argv[0] in WRITING:
-        import tip_stamps  # late: this module owns the wall table that module reads
-
         return tip_stamps.main(argv)
     audit = Audit()
     anchors(audit)
