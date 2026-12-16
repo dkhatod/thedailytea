@@ -138,14 +138,18 @@ def record(
             if kept.get(name):
                 rows[name] = kept[name]
             continue
-        if kept.get(name, {}).get("inputs") == digest:
+        said = (states or {}).get(name)
+        # Keep a certificate on the same tree -- unless a caller brought the verdict it never had.
+        # A hand signature is only ever replaced by a run's, and `refresh` is the caller that has
+        # one; without this, `--record`'s refusal names a verb that cannot clear what it wrote.
+        signed = bool(kept.get(name, {}).get("state"))
+        if kept.get(name, {}).get("inputs") == digest and (signed or not said):
             rows[name] = kept[name]
             continue
         stamp = {"sha": head, "inputs": digest}
         cost = (seconds or {}).get(name, kept.get(name, {}).get("seconds"))
         if isinstance(cost, (int, float)):
             stamp["seconds"] = round(float(cost), 1)
-        said = (states or {}).get(name)
         if said in ("red", "green"):
             stamp["state"] = said
         rows[name] = stamp
@@ -153,11 +157,27 @@ def record(
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     hand = [name for name in moved if not rows[name].get("state")]
     if hand:
+        # Two refusals share this exit code, so say which one a reader hit. `cleared` is a run's
+        # reading about to be dropped; `unread` is a wall that moved with nobody having read it.
+        cleared = [name for name in hand if kept.get(name, {}).get("state")]
+        unread = [name for name in hand if name not in cleared]
+        if cleared:
+            at = ", ".join(f"{name} at {kept[name].get('sha')}" for name in cleared)
+            print(
+                f"tip-audit: {at}: a run signed a reading here, and a hand signature would clear "
+                "it without reading it again",
+                file=sys.stderr,
+            )
+        if unread:
+            print(
+                f"tip-audit: {', '.join(unread)}: the wall moved and no run has read it here, so "
+                "a hand signature cannot make its inputs current",
+                file=sys.stderr,
+            )
         print(
-            f"tip-audit: hand-signed {', '.join(hand)} at {head} with no verdict - `--record` says "
-            "a person read the wall, never that a run did, and a page may not read that as clear. "
-            "`make tip-audit` now grades these UNSIGNED (red) until a wall's own command signs "
-            "one: `make walls-refresh` runs exactly those commands and signs what they printed",
+            "tip-audit: `make tip-audit` grades hand-signed walls UNSIGNED (red) until a wall's "
+            "own command signs one: `make walls-refresh` runs exactly those commands and signs "
+            "what they printed",
             file=sys.stderr,
         )
         return 2

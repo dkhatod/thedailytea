@@ -163,10 +163,9 @@ def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
     tmp_path: Path, monkeypatch
 ) -> None:
     """The lane's whole purpose, end to end: forget an input on purpose, and the stamp must move.
-
-    A wall whose declared table names only the script it runs, while that script *counts* a budget
-    file. Read at one tree, green; commit a change to the budget the table forgot; the merge must
-    refuse. On the table alone this stays green, which is the bug.
+    A wall whose declared table names only the script it runs while that script *counts* a budget
+    file: read green at one tree, then the budget moves and the merge must refuse -- on the table
+    alone this stays green, which is the bug.
     """
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
@@ -190,8 +189,9 @@ def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
         "WALLS",
         (tip_audit.Wall("wall", "a number", ("scripts/wall.py",), "make wall"),),
     )
-    monkeypatch.setattr(tip_audit.tip_stamps, "STAMPS", root / "tip_stamps.json")
-    assert tip_audit.tip_stamps.record(root) == 0
+    monkeypatch.setattr(tip_audit.tip_stamps, "STAMPS", tmp_path / "tip_stamps.json")
+    assert tip_audit.tip_stamps.record(root) == 2  # a hand signature cannot sign a moved wall
+    assert tip_audit.tip_stamps.record(root, states={"wall": "green"}) == 0
     assert _refusals(root) == [], "a certificate read at this tree must pass on this tree"
 
     (root / "scripts" / "size_budgets.json").write_text('{"a": 1, "b": 2}\n', encoding="utf-8")

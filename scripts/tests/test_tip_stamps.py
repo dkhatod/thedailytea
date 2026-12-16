@@ -130,6 +130,27 @@ def _sign(root: Path, **kw) -> int:
 
 # --- the remedy: one command re-reads the walls that are stale, and signs for nothing else ----
 # --- the escape hatch: a hand signature may not clear what nobody read -------------------------
+def test_a_run_may_sign_a_wall_a_hand_signature_marked_unsigned(tmp_path, monkeypatch) -> None:
+    """The remedy the refusal names has to work on the tree it names: same tree, a run signs it.
+
+    A hand signature leaves `UNSIGNED`, and `make walls-refresh` is what the page tells a lane to
+    run -- but refresh only signs what it reads, and a stamp whose inputs already match used to be
+    kept untouched, verdict or no verdict. So the verb would have run every wall and signed none,
+    leaving the page red forever while its exit code said it succeeded. A caller that *brings* a
+    reading may now add it to a certificate the tree has not moved under.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_stamps.record(root) == 2, "the hand signature that leaves it unsigned"
+    _commit(root, "the hand signature")
+    assert "state" not in _stamps(root)["sabotage"], "precondition: unsigned"
+    assert _verdict(root), "precondition: the page refuses an unsigned wall"
+
+    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")))
+    assert tip_stamps.refresh(root) == 0, "the verb the refusal names must clear it"
+    assert _stamps(root)["sabotage"]["state"] == "green", _stamps(root)
+    assert _verdict(root) == [], "a run's verdict at this tree is a certificate"
+
+
 def test_record_alone_cannot_clear_a_stale_tree(tmp_path, monkeypatch, capsys) -> None:
     """The mode that skips the reading may not lower the count -- measured on the real tree 17 Dec.
 
@@ -149,7 +170,11 @@ def test_record_alone_cannot_clear_a_stale_tree(tmp_path, monkeypatch, capsys) -
     assert _verdict(root), "precondition: the moved tree refuses"
 
     assert tip_stamps.record(root) == 2, "a hand signature may not read as a cleared certificate"
-    assert "walls-refresh" in capsys.readouterr().err, "the refusal names the verb that signs"
+    err = capsys.readouterr().err
+    assert "walls-refresh" in err, "the refusal names the verb that signs"
+    assert "would clear it without reading it again" in err, (
+        f"and says which refusal this is: a run's reading dropped, not merely a moved input: {err}"
+    )
 
     stamp = _stamps(root)["sabotage"]
     assert "state" not in stamp, f"a hand signature claims no verdict: {stamp}"
