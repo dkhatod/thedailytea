@@ -55,9 +55,11 @@ review of `1f7634f41`, and the assertion that closes each:
    is a visible edit a reviewer reads, and removing the finding means deleting the row.
    `# type: ignore[...]` is honoured by pyrefly too, so it is classified by the same rules, scoped
    to `scripts/`, `harness/` and `evidence/` (`suppression_ratchet._TYPE_IGNORE_DIRS`): the walk
-   also reads 63 of them across 30 files there, and the 382 legacy backend ones are stated as out
-   of scope rather than demanded as rows. The walker lives in `scripts/tests/suppression_ratchet.py`
-   since the rule outgrew this file's 700-line budget.
+   also reads 63 of them across 30 files there, and the 382 legacy backend ones are frozen by
+   count (`FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, measured over `backend/`, `frontend/`, `plugins/`)
+   rather than demanded as rows — a new ignore in any of those three trees reds the count, and a
+   removed one lowers it in the same commit. The walker lives in
+   `scripts/tests/suppression_ratchet.py` since the rule outgrew this file's 700-line budget.
    Its limit, measured: **config entries are not in the printed suppressed count** — emptying
    `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
    review of `1f7634f41` measured 1 022 → 1 105) — so this ratchet sees comments only. The freeze
@@ -460,6 +462,30 @@ def test_the_type_ignore_walk_is_scoped_to_the_watched_trees(tmp_path: Path) -> 
         assert [row.file for row in _suppressions(root)] == [f"{tree}/watched.py"], (
             f"{tree}/ is one of the trees the registry governs and was not read"
         )
+
+
+def test_a_new_type_ignore_in_an_unwatched_tree_is_red(tmp_path: Path) -> None:
+    """pyrefly checks `.`, so the 382 backend ignores are frozen by count, not left unguarded."""
+    probe = tmp_path / "backend" / "app" / "probe.py"
+    probe.parent.mkdir(parents=True)
+    probe.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
+    seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
+    assert seen == {"backend": 1, "frontend": 0, "plugins": 0} and seen != frozen, (
+        "a new `# type: ignore[...]` in backend/ was not counted: pyrefly checks that tree, so "
+        f"the ignore silences a finding with no row and no refusal — {seen} vs {frozen}"
+    )
+
+
+def test_the_unwatched_type_ignore_population_is_frozen() -> None:
+    """The out-of-scope trees' counted ignores equal the recorded constant, addition or loss."""
+    seen = suppression_ratchet.out_of_scope_type_ignores(ROOT)
+    frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
+    assert seen == frozen, (
+        f"the out-of-scope `# type: ignore` counts read {seen} where the frozen constant says "
+        f"{frozen}: a new ignore in backend/frontend/plugins silences a finding pyrefly checks, "
+        "and a removed one lowers the constant in the commit that pays it down"
+    )
 
 
 def test_the_two_spellings_in_one_file_do_not_share_a_row(tmp_path: Path) -> None:

@@ -9,7 +9,7 @@
 # `# type: ignore[...]` one, so the two spellings in one file can never share a row. pyrefly honours
 # both (`# type: ignore[arg-type]` on a bad call reports 0 errors), so a lane could swap one for
 # the other; the walk classifies `# type: ignore[...]` under `scripts/`, `harness/` and `evidence/`
-# — the trees its registry governs (608 pyrefly suppressions, all under scripts/ or harness/) —
+# — the trees its registry governs (612 pyrefly suppressions, all under scripts/ or harness/) —
 # and deliberately not `backend/`, where 382 legacy mypy-era ignores across 151 files would be
 # 151 invented reasons rather than measured ones. That scope is `_TYPE_IGNORE_DIRS` in the test
 # file, and the excluded trees are stated there, not hidden.
