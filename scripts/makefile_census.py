@@ -73,12 +73,10 @@ _DIRECTIVE = re.compile(r"^(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b|^\s*(?:#|$)"
 _RULE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:\s*(.*)$")
 
 
-def makefile_targets(text: str) -> tuple[str, ...]:
-    """Every target in this Makefile, in file order: something you can type after `make`.
-
-    A target is a rule with a recipe or with prerequisites. `.PHONY` is make's own bookkeeping
-    and a `NAME := value` line is a variable the rule regex reads as a colon, so both are out.
-    """
+def _rules(
+    text: str,
+) -> tuple[dict[str, list[str]], dict[str, list[str]], set[str]]:
+    """The Makefile's grammar, read once: recipes, prerequisites and assignments, per target."""
     recipe: dict[str, list[str]] = {}
     prereqs: dict[str, list[str]] = {}
     assignment: set[str] = set()
@@ -102,11 +100,31 @@ def makefile_targets(text: str) -> tuple[str, ...]:
         prereqs.setdefault(
             name, [w for w in rest.split() if "=" not in w and not w.startswith("$")]
         )
+    return recipe, prereqs, assignment
+
+
+def makefile_targets(text: str) -> tuple[str, ...]:
+    """Every target in this Makefile, in file order: something you can type after `make`.
+
+    A target is a rule with a recipe or with prerequisites. `.PHONY` is make's own bookkeeping
+    and a `NAME := value` line is a variable the rule regex reads as a colon, so both are out.
+    """
+    recipe, prereqs, assignment = _rules(text)
     return tuple(
         name
         for name in recipe
         if not name.startswith(".") and name not in assignment and (recipe[name] or prereqs[name])
     )
+
+
+def recipe_lines(text: str, target: str) -> tuple[str, ...]:
+    """The recipe lines of one target: what typing `make <target>` runs, in the Makefile's order.
+
+    One owner of the grammar above, so a reader asking what a gate runs cannot parse a Makefile
+    differently from the census that lists it.
+    """
+    recipe, _prereqs, _assignment = _rules(text)
+    return tuple(recipe.get(target, ()))
 
 
 def census(

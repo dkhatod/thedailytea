@@ -10,8 +10,9 @@ compressing a row, and a wall that recurs is a missing seam, not bad luck.
 The line between the tables is **what a lane reaches for beside its editor**: the verbs that
 answer "does this already exist / where is it measured / where does this string appear" - `find`,
 `measure`, `search`, and `concepts`, the ledger the first and last of those read - the premise
-check it arrives holding (`brief-check`), and the report over what the harness has measured about
-itself - the test-value queue (`test-taxonomy`). Every one's answer is a table, and a non-zero
+check it arrives holding (`brief-check`), and the reports over what the harness has measured
+about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`). Every
+one's answer is a table, and a non-zero
 exit is a refusal or a red on its own artefact (a missing argument, a queue that would not be the
 rule), not a verdict on the product. `lake`, the other report, is an `Alias` of `adoption`'s own
 entry in `scripts/explain_targets.py`: its recipe is `adoption`'s verbatim, so it has no row of
@@ -82,6 +83,19 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "review. Bare `rg` returned 127 in three lanes in one night while `command -v rg` "
             "succeeded, and empty stdout read exactly like `no matches`; that is why the "
             "refusal lives in the command instead of in a gate a lane must remember to type"
+        ),
+    ),
+    NonGate(
+        target="escapes",
+        does=(
+            "prints escapes per landed gate per week — the defects in `evidence/reds.jsonl` "
+            "whose reporting gate already existed at the sha they entered, with the rows the "
+            "ledgers and git cannot decide counted and printed beside the number"
+        ),
+        because=(
+            "the answer is a reading over two ledgers and git, not a red on the tree: exit 2 "
+            "says it measured nothing (an unreadable ledger, an empty window, or a window whose "
+            "every row is undecidable), and `0 of 0` is not `0 escapes`"
         ),
     ),
     NonGate(

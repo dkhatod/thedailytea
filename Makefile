@@ -913,6 +913,18 @@ REVIEWS_LEGEND ?= 0 every row honoured and no review expired; 1 a row this reade
 .PHONY: reviews
 reviews:
 	uv run python scripts/reviews.py $(ARGS); rc=$$?; echo "reviews: exit $$rc — $(REVIEWS_LEGEND)" >&2; exit $$rc
+# --- The second number: escapes per landed gate per week (scripts/escapes.py) ---
+# For every gate that lands, how many defects of the class it was landed to kill still reach the
+# tree: derived from `evidence/reds.jsonl` + `evidence/reviews.jsonl` + git, never a hand-kept
+# list. A guard counts only when it is a gate the catalogue declares (a catalogue target, a script
+# a gate runs) or a test its file defines at the sha the defect entered, and `introduced_at` must
+# be a hex sha. `--since`/`--until` are YYYY-MM-DD; the reading is a LOWER BOUND over the rows the
+# ledgers and git can decide, and the undecidable ones are printed with why.
+#   make escapes                    # the reading over the window the reds ledger covers
+#   make escapes ARGS="--since 2026-12-14 --until 2026-12-15"
+.PHONY: escapes
+escapes:
+	uv run python scripts/escapes.py $(ARGS)
 # --- The art critique: the review that can overrule a pixel count (scripts/reviews.py crit) ---
 # Twenty minutes on one real page at 100 %, beside a world-class reference, no code. It prints the
 # five questions -- what did you SEE FIRST · what did you SKIP · what could you not TELL · what

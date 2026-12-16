@@ -5,22 +5,32 @@ that lands, how many defects of the class it was landed to kill still reach the 
 here is a hand-kept list of escapes. The defects are the rows of `evidence/reds.jsonl`, the
 review findings are the rows of `evidence/reviews.jsonl`, the landed gates are
 `scripts/explain_gates.py`'s catalogue, and "the guard existed at that sha" is asked of git —
-`git cat-file -e <sha>:<path>` for a file, `git show <sha>:Makefile` for a `make` target — never
-assumed from what the catalogue claims today.
+`git show <sha>:<path>` for a test's file (with the test's name looked up in the text at that
+sha), `git show <sha>:Makefile` for a `make` target — never assumed from what the catalogue claims
+today.
 
 **The criterion, in one sentence** (the same sentence `CRITERION` prints on every run). An
-escape is a defect in `evidence/reds.jsonl` whose reporting guard — the suite/test a `source:
-"red"` row names, or the `make <target>` / `scripts/<name>.py` gate a `source: "review"` row's
-`found_by` citation resolves to — already existed in the tree at the sha the defect entered
-(`introduced_at`), so a gate covering that class was there and the defect landed anyway.
+escape is a defect in `evidence/reds.jsonl` whose reporting guard — the suite test a `source:
+"red"` row names (its file there, and the test's name defined in it when the row gives one), or
+the `make <target>` / `scripts/<name>.py` gate a `source: "review"` row's `found_by` citation
+resolves to, where a catalogue gate declares that target or runs that script — already existed in
+the tree at the sha the defect entered (`introduced_at`), so a gate covering that class was there
+and the defect landed anyway.
+
+**The word is gate, and it is bound to the catalogue.** A helper target that happens to exist in
+the Makefile, a script under `scripts/` no catalogue gate runs, and a test name its file does not
+define are all in the tree and none of them is a gate that could have caught anything: they are
+gap lines, never escapes. `introduced_at` is a **hex sha**, never a ref — `HEAD` resolves to a
+commit, but to today's, and a reading about the sha a defect entered cannot be asked about today.
 
 **What the ledgers cannot decide, and why it is printed.** A row carries no gate to blame when
-its entry sha is absent or `unknown` (no tree to ask about), when a review row's `found_by`
-cites only the review that found it (the ledger's own word for that is "no test reports it"), or
-when the guard the row names is not in this tree. Those rows are counted and printed and never
-folded into the numerator: the reading is a **LOWER BOUND** over decidable rows and the top line
-says so. `0 of 0 measured` is not `0 escapes` — an unreadable ledger, a window that holds no
-defect, or a window whose every row is undecided exits **2**.
+its entry sha is absent, `unknown` or not a hex sha (no tree to ask about), when a review row's
+`found_by` cites only the review that found it (the ledger's own word for that is "no test reports
+it"), when the guard the row names is not in this tree, or when it is in the tree but is no
+gate the catalogue declares. Those rows are counted and printed and never folded into the
+numerator: the reading is a **LOWER BOUND** over decidable rows and the top line says so.
+`0 of 0 measured` is not `0 escapes` — an unreadable ledger, a window that holds no defect, or a
+window whose every row is undecided exits **2**.
 
 **Three denominators, each printed beside the number.** defects observed in the window (reds
 opened in it plus any live review finding with no reds row), the landed gates in the window
@@ -55,6 +65,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import makefile_census  # noqa: E402  # pyrefly: ignore[missing-import]
 import reds  # noqa: E402  # pyrefly: ignore[missing-import]
 import reviews  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -67,15 +78,28 @@ REVIEWS = ("evidence", "reviews.jsonl")
 #: The criterion, one sentence, printed as a line of every reading: a number a reader cannot restate
 #: as a rule is a number nobody can argue with.
 CRITERION = (
-    "an escape is a defect in evidence/reds.jsonl whose reporting guard — the suite/test a "
-    "`source: red` row names, or the `make <target>` / `scripts/<name>.py` gate a `source: review` "
-    "row's `found_by` citation resolves to — already existed in the tree at the sha the defect "
-    "entered (`introduced_at`), so a gate covering that class was there and the defect landed"
+    "an escape is a defect in evidence/reds.jsonl whose reporting guard — the suite test a "
+    "`source: red` row names (its file there, and the test's name defined in it when the row "
+    "gives one), or the `make <target>` / `scripts/<name>.py` gate a `source: review` row's "
+    "`found_by` citation resolves to, where a catalogue gate declares that target or runs that "
+    "script — already existed in the tree at the sha the defect entered (`introduced_at`), so a "
+    "gate covering that class was there and the defect landed"
 )
 
 #: A bare date, the only thing a window bound may be: an ISO stamp compares as a string and an
 #: unvalidated bound discards nothing (`adoption.py` paid for that lesson).
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+#: A hex sha, the only thing `introduced_at` may be. `HEAD` and a branch name are refs that resolve
+#: to today's commit, and a reading about the sha a defect entered cannot ask git about today.
+SHA = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+#: A test the tree defines: the name a `red` row's `test` field gives, looked up in its file. The
+#: file's existence at the sha is not the test's — a file that held other tests then is not this
+#: guard.
+DEF_NAME = re.compile(
+    r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(?P<name>[A-Za-z_]\w*)", re.MULTILINE
+)
 
 #: A `make` target at the head of a line in a Makefile at some sha. `reds.GATE_REF` parses a
 #: citation (`make <target>`); this reads the recipe list the target has to be in to exist there.
@@ -118,73 +142,86 @@ def _dirty(root: Path) -> bool:
 
 @dataclass(frozen=True)
 class Guard:
-    """The reporting guard a defect's own row names: the thing that should have killed its class."""
+    """The reporting guard a defect's own row names: the thing that should have killed its class.
 
-    kind: str  # "path" (a file in the tree) | "make" (a Makefile target)
-    ref: str  # the path, or the target
+    `kind` is `test` (a suite test a `red` row names — `ref` the file and `test` the name inside
+    it, when the row gives one), `make` (a Makefile target a `review` row cites) or `script` (the
+    `scripts/<name>.py` a `review` row cites). A `test` is the reporting gate a `red` row points
+    at; the other two must be a gate the catalogue declares, which `not_a_gate` asks.
+    """
+
+    kind: str  # "test" (a suite test) | "make" (a Makefile target) | "script" (a gate script)
+    ref: str  # the test's file, the target, or the script path
+    test: str = ""  # the test's name inside `ref`, when the row names one
 
     @property
     def label(self) -> str:
-        return self.ref if self.kind == "path" else f"make {self.ref}"
+        said = f"make {self.ref}" if self.kind == "make" else self.ref
+        return f"{said}::{self.test}" if self.test else said
 
     def present(self, root: Path) -> bool:
         """Whether this guard is in the tree read today — a guard the ledger cannot name is a shape
         problem, not an escape and not a gate that came later."""
-        if self.kind == "path":
-            return (root / self.ref).is_file()
         try:
-            text = (root / "Makefile").read_text(encoding="utf-8")
+            text = (root / "Makefile" if self.kind == "make" else root / self.ref).read_text(
+                encoding="utf-8"
+            )
         except OSError:
             return False
-        return any(found["target"] == self.ref for found in MAKEFILE_TARGET.finditer(text))
+        if self.kind == "make":
+            return any(found["target"] == self.ref for found in MAKEFILE_TARGET.finditer(text))
+        return not self.test or _defines(text, self.test)
 
     def existed_at(self, root: Path, sha: str) -> bool:
-        """Whether this guard was in the tree at `sha`: the git question, not a catalogue claim."""
-        if self.kind == "path":
-            code, _ = _git(root, "cat-file", "-e", f"{sha}:{self.ref}")
-            return code == 0
-        code, text = _git(root, "show", f"{sha}:Makefile")
-        return code == 0 and any(
-            found["target"] == self.ref for found in MAKEFILE_TARGET.finditer(text)
-        )
+        """Whether this guard was in the tree at `sha`: the git question, not a catalogue claim.
+
+        The text is read out of git, not off the working tree: a named test has to be defined in
+        the file *at that sha*, because a file that held a different set of tests then is not the
+        guard the row names.
+        """
+        path = "Makefile" if self.kind == "make" else self.ref
+        code, text = _git(root, "show", f"{sha}:{path}")
+        if code != 0:
+            return False
+        if self.kind == "make":
+            return any(found["target"] == self.ref for found in MAKEFILE_TARGET.finditer(text))
+        return not self.test or _defines(text, self.test)
 
 
-def _citations(found_by: str) -> list[str]:
-    """Every candidate citation in a `found_by`, in the spellings `reds.py` already accepts.
-
-    The grammar is `reds.CITATION` + `reds.GATE_REF` + `reds.COMMAND_SCRIPT`, imported rather than
-    copied: a second spelling of "a citation" would be a second rule about what resolves.
-    """
-    found = [one or two for one, two in reds.CITATION.findall(found_by)]
-    for one in list(found):
-        found += [span for span in re.findall(r"`([^`]+)`", one) if span != one]
-    return [said.strip().strip("`").strip() for said in found if said.strip().strip("`").strip()]
+def _defines(text: str, name: str) -> bool:
+    """Whether the file's text defines `name` as a function or class: the test, not its filename."""
+    return any(found["name"] == name for found in DEF_NAME.finditer(text))
 
 
 def guard_of(row: dict[str, Any], root: Path = ROOT) -> Guard | None:
     """The guard a reds row names, from its own fields and nothing else.
 
-    A `red` row names the suite/test that reports it. A `review` row names, in `found_by`, the gate
-    (`make <target>`) or the script that gate runs (`scripts/<name>.py`) — the two citation forms
-    the ledger documents. A path outside `scripts/` is a location, not a guard, and a citation of
-    the review that found the defect names no guard at all: nothing in the tree reports that class.
+    A `red` row names the test that reports it: a suite and a test, as a file (`scripts/tests` +
+    `test_x.py`) or as a file and a name inside it (`scripts/tests/test_x.py` +
+    `test_the_case`). A `review` row names, in `found_by`, the gate (`make <target>`) or the script
+    that gate runs (`scripts/<name>.py`) — the two citation forms the ledger documents. A path
+    outside `scripts/` is a location, not a guard, and a citation of the review that found the
+    defect names no guard at all: nothing in the tree reports that class.
     """
     if row.get("source") == "red":
         suite = str(row.get("suite") or "").strip()
         test = str(row.get("test") or "").strip()
         if suite.endswith(".py"):
-            return Guard("path", suite)
+            # A suite that is itself a file names the test by function or class inside it; a
+            # `test` that is a filename is the file the row names, not a name inside another.
+            named = "" if not test or test.endswith(".py") else test
+            return Guard("test", suite, named)
         if suite and test:
-            return Guard("path", f"{suite}/{test if test.endswith('.py') else f'{test}.py'}")
-        return Guard("path", suite) if suite else None
-    for said in _citations(str(row.get("found_by") or "")):
+            return Guard("test", f"{suite}/{test if test.endswith('.py') else f'{test}.py'}")
+        return Guard("test", suite) if suite else None
+    for said in reds.citations(str(row.get("found_by") or "")):
         if found := reds.GATE_REF.match(said):
             return Guard("make", found["target"])
         if found := reds.COMMAND_SCRIPT.match(said):
             name = found["name"]
             path = name if "/" in name else f"scripts/{name}.py"
             if path.startswith("scripts/") and (root / path).is_file():
-                return Guard("path", path)
+                return Guard("script", path)
     return None
 
 
@@ -207,10 +244,12 @@ class Defect:
 
 @dataclass(frozen=True)
 class Gate:
-    """One catalogue gate: its name and the commit that landed it."""
+    """One catalogue gate: its name, the commit that landed it, and the command it runs."""
 
     id: str
     sha: str
+    kind: str = "make"  # "make" | "ci"
+    runs: str = ""  # the gate's reproduced command, the catalogue's own word for what it runs
 
 
 def catalogue() -> tuple[Gate, ...]:
@@ -223,8 +262,46 @@ def catalogue() -> tuple[Gate, ...]:
     import explain_gates  # pyrefly: ignore[missing-import]  # a sibling script; catalogue owner
 
     return tuple(
-        Gate(gate.id, gate.sha) for gate in explain_gates.GATES if gate.kind in ("make", "ci")
+        Gate(gate.id, gate.sha, gate.kind, gate.reproduce)
+        for gate in explain_gates.GATES
+        if gate.kind in ("make", "ci")
     )
+
+
+def _runs(gate: Gate, script: str, root: Path) -> bool:
+    """Whether a catalogue gate runs `script`: its own command, or the recipe of its make target.
+
+    `makefile_census.recipe_lines` is the one reader of the Makefile's grammar, so what a gate runs
+    cannot be parsed differently here than by the census that lists the target.
+    """
+    if script in gate.runs:
+        return True
+    if gate.kind != "make":
+        return False
+    try:
+        text = (root / "Makefile").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return script in "\n".join(makefile_census.recipe_lines(text, gate.id))
+
+
+def not_a_gate(guard: Guard, gates: Sequence[Gate], root: Path) -> str:
+    """Why the thing a `review` row cites is no gate, or `""` when a catalogue gate is behind it.
+
+    The criterion's word is **gate**: a helper target that happens to exist in the Makefile, and a
+    script no gate runs, are both in the tree and neither would have caught anything. A `test` a
+    `red` row names is the reporting gate by being a test in its suite (its own rule is that the
+    file defines it at the sha); the other two have to be a gate the catalogue declares.
+    """
+    if guard.kind == "test":
+        return ""
+    if guard.kind == "make":
+        if any(gate.id == guard.ref for gate in gates):
+            return ""
+        return f"the guard the row names ({guard.label}) is not a catalogue gate"
+    if any(_runs(gate, guard.ref, root) for gate in gates):
+        return ""
+    return f"the guard the row names ({guard.label}) is run by no catalogue gate"
 
 
 @dataclass
@@ -323,6 +400,7 @@ def read(
         days = (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days + 1
 
     defects: list[Defect] = []
+    known = catalogue() if gates is None else tuple(gates)
     for row in red_rows:
         day = _day(row.get("opened"))
         if not day or not (start <= day <= end):
@@ -333,6 +411,8 @@ def read(
         gap = ""
         if not entered or entered == "unknown":
             gap = "no entry sha (introduced_at absent or unknown)"
+        elif not SHA.match(entered):
+            gap = f"entry sha {entered!r} is not a hex sha"
         elif not _at(root, entered):
             gap = f"entry sha {entered} is not a commit in this tree"
         elif guard is None:
@@ -340,7 +420,9 @@ def read(
         elif not guard.present(root):
             gap = f"the guard the row names ({guard.label}) is not in this tree"
         else:
-            existed = guard.existed_at(root, entered)
+            gap = not_a_gate(guard, known, root)
+            if not gap:
+                existed = guard.existed_at(root, entered)
         defects.append(
             Defect(
                 id=str(row.get("id") or "?"),
@@ -377,7 +459,7 @@ def read(
     read_sha = _head(root)
     landed: list[str] = []
     existed_gates = 0
-    for gate in catalogue() if gates is None else gates:
+    for gate in known:
         if not gate.sha or not _at(root, gate.sha):
             continue
         if not read_sha or _git(root, "merge-base", "--is-ancestor", gate.sha, "HEAD")[0] != 0:

@@ -146,10 +146,124 @@ def test_a_review_row_is_decided_by_its_make_target_and_not_by_the_review(tmp_pa
         ],
         [],
     )
-    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    gates = [escapes.Gate("check", first), escapes.Gate("later", first)]
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=gates)
     assert answer is not None
     assert [one.id for one in answer.escaped] == ["make-there"]
     assert [one.id for one in answer.decided if not one.escape] == ["make-later"]
+
+
+# --- the word is gate: a target, a script and a test name must be one ---------------------------
+
+
+def test_a_make_target_that_is_no_catalogue_gate_is_a_gap_not_an_escape(tmp_path: Path) -> None:
+    """`make helper` exists in the Makefile at the sha and is no gate: a gap, never an escape."""
+    repo, first = tree(tmp_path, {"Makefile": "check:\n\ttrue\n\nhelper:\n\ttrue\n"})
+    ledgers(
+        repo,
+        [
+            {
+                "id": "non-gate-target",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 review (`make helper`): the gate reports it",
+            }
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=[escapes.Gate("check", first)])
+    assert answer is not None
+    assert answer.escaped == [] and answer.decided == []
+    assert answer.gaps == {
+        "the guard the row names (make helper) is not a catalogue gate": 1,
+    }, answer.gaps
+    assert not answer.measured()
+
+
+def test_a_script_no_catalogue_gate_runs_is_a_gap_and_a_gate_run_script_escapes(
+    tmp_path: Path,
+) -> None:
+    """Two scripts in the tree at the sha: one a catalogue gate's recipe runs, one nothing runs."""
+    scripts = {
+        "Makefile": "check:\n\tuv run python scripts/ran.py\n",
+        "scripts/ran.py": "print('checked')\n",
+        "scripts/real_tool.py": "print('nobody gates this')\n",
+    }
+    repo, first = tree(tmp_path, scripts)
+    ledgers(
+        repo,
+        [
+            {
+                "id": "gate-script",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 review (`scripts/ran.py`): the gate reports it",
+            },
+            {
+                "id": "ungated-script",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 review (`scripts/real_tool.py`): it reports it",
+            },
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=[escapes.Gate("check", first)])
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["gate-script"]
+    assert answer.gaps == {
+        "the guard the row names (scripts/real_tool.py) is run by no catalogue gate": 1,
+    }, answer.gaps
+
+
+def test_a_named_test_is_the_name_in_the_file_at_the_sha_not_the_file(tmp_path: Path) -> None:
+    """A `red` row's test is a name in its file: absent today is a gap, absent at the sha not."""
+    suite = "scripts/tests/test_early.py"
+    guard = "def test_there_then() -> None:\n    pass\n"
+    repo, first = tree(tmp_path, {suite: guard})
+    commit(repo, {suite: f"{guard}\n\ndef test_written_after() -> None:\n    pass\n"})
+    ledgers(
+        repo,
+        [
+            red("named-there", suite=suite, test="test_there_then", introduced_at=first),
+            red("named-later", suite=suite, test="test_written_after", introduced_at=first),
+            red("named-nowhere", suite=suite, test="test_no_such_name", introduced_at=first),
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["named-there"]
+    assert [one.id for one in answer.decided if not one.escape] == ["named-later"]
+    assert answer.gaps == {
+        f"the guard the row names ({suite}::test_no_such_name) is not in this tree": 1,
+    }, answer.gaps
+
+
+def test_introduced_at_must_be_a_hex_sha_not_a_ref(tmp_path: Path) -> None:
+    """`HEAD` and a branch name resolve to today's commit; `deadbeef` is not a commit: all gaps."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    ledgers(
+        repo,
+        [
+            red("ref-head", introduced_at="HEAD"),
+            red("ref-branch", introduced_at="main"),
+            red("hex-junk", introduced_at="deadbeef"),
+            red("real", introduced_at=first),
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["real"]
+    assert answer.gaps == {
+        "entry sha 'HEAD' is not a hex sha": 1,
+        "entry sha 'main' is not a hex sha": 1,
+        "entry sha deadbeef is not a commit in this tree": 1,
+    }, answer.gaps
 
 
 # --- where the data cannot decide, printed and refused -----------------------------------------
