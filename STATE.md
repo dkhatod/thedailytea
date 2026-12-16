@@ -23,11 +23,18 @@
 - **Skip per brief:** declared-edge validation, undeclared data DOC_ONLY, shape-based guard
   (recorded in the review only).
 
-**Next command:** `make verify-changed BASE=9b6d5adb5`, then `uv run python scripts/rederive.py` at
-the final commit and `make tip-audit ARGS=--require-tip`.
+**Next command:** none in scope; checks ran at `dd0e9f368`: `pytest` owning tests 108 passed /
+1 skipped (clean-landing simulation: baseline test passes, page 70/70, 413 B), `check_sizes
+--changed` 0 over budget, `verify-static-delta` PASS, `verify-static-changed` green, `rederive`
+0 walls stale, `tip-audit --require-tip` 69/70 (sole red: suite receipt stale).
 
-**Open question:** none in scope. `make land-suite` (559 s) is the lander's; `tip-audit` at a lane
-tip stays 69/70 with only the `suite` check red because the tree digest moved.
+**Open question:** `make verify-changed BASE=9b6d5adb5` cannot scope this tree: the census.py edit is
+a changed python file no static importer reaches (the guard runs it as a subprocess), so
+`impact.select` falls back to the whole suite (`--plan` exit 1); stopped at 300 s per HEAD's ban on
+starting the wide gate in a lane. Its static stage (`verify-static-changed`) and the owning tests
+were run directly. `make land-suite` (559 s) stays the lander's; `tip-audit` at a lane tip stays
+69/70 with only the `suite` check red because the tree digest moved.
 
-**Last thing that worked:** simulated clean-landing receipt in a throwaway worktree at the fixed
-tree → `view.py walls` prints 70/70, 0 red, 413 B, and the baseline test passes.
+**Last thing that worked:** clean-landing simulation at `dd0e9f368` with a current suite receipt →
+`view.py walls` prints 70/70, 0 red, 413 B, and `test_walls_clean_page_equals_the_recorded_baseline`
+passes (before: failed asserting 66/66).

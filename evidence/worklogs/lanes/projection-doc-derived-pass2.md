@@ -1,18 +1,27 @@
 # projection-doc-derived-pass2 — work log
 
-**Wall clock:** 2026-12-16T17:03:45-05:00 → (open)   **Commands:** 7   **Guarded seconds:** unknown
-**Tip at start:** 302b263b5   **Tip at end:** (open)   **Files touched:** 8
+**Wall clock:** 2026-12-16T17:03:45-05:00 → (open)   **Commands:** 15   **Guarded seconds:** unknown
+**Tip at start:** 302b263b5   **Tip at end:** dd0e9f368 (checked tree; this log + pins commit follows)   **Files touched:** 11
 
 ## LOG
 
 ```jsonl
 {"t": "2026-12-16T17:03:45-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~16:50", "stamp": "derived", "cmd": "git coworktree add -b lane/projection-doc-derived-pass2 /tmp/wt-pdd2 lane/projection-doc-derived  # 302b263b5, not merged into origin/land/final5 9b6d5adb5", "exit": 0, "why": "continuation off the lane tip (review sha 302b263b5)"}
-{"t": "~16:52", "stamp": "derived", "cmd": "make brief-check BRIEF=/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/briefs/projection-doc-derived-pass2.md", "exit": 2, "why": "no premise table: a continuation brief"}
+{"t": "~16:52", "stamp": "derived", "cmd": "make brief-check BRIEF=harness-local/agent-workflow/briefs/projection-doc-derived-pass2.md", "exit": 2, "why": "no premise table: a continuation brief"}
 {"t": "~16:54", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_view.py::test_walls_clean_page_equals_the_recorded_baseline -q  # throwaway detached worktree /tmp/wt-pdd2-before at 302b263b5 with a simulated current suite receipt", "exit": 1, "why": "RED before fix: assert '66/66' in page printing '70/70'"}
 {"t": "~16:55", "stamp": "derived", "cmd": "uv run python scripts/view.py walls  # clean detached worktree at base 9b6d5adb5", "exit": 0, "why": "base reads 66/66, 0 red: the +4 is the lane's, not a floor move"}
 {"t": "~17:04", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_impact_base.py scripts/tests/test_verify_changed.py scripts/tests/test_rederive.py harness/tests/test_visibility_impact.py -q", "exit": 0, "why": "65 passed"}
 {"t": "~17:05", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_check_doc_headings.py -q", "exit": 0, "why": "17 passed"}
+{"t": "17:10:31-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py  # clean at 295705573", "exit": 0, "why": "census/report unchanged, 0 of 4 walls to re-read after the 47/47 sabotage re-read at d72d1cfbb"}
+{"t": "17:11:09-05:00", "stamp": "observed", "cmd": "make check-sizes-changed BASE=9b6d5adb5", "exit": 0, "why": "8 changed file(s), 0 over budget, 1 over ceiling (census.py 929/929 recorded debt)"}
+{"t": "17:11:16-05:00", "stamp": "observed", "cmd": "make verify-static-delta BASE=9b6d5adb5", "exit": 1, "why": "1 introduced: scripts/tests/test_view.py E501 on the docstring edit; fixed, then PASS"}
+{"t": "17:12:25-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_impact_base.py scripts/tests/test_verify_changed.py scripts/tests/test_rederive.py harness/tests/test_visibility_impact.py -q", "exit": 0, "why": "108 passed, 1 skipped (baseline test skips in a lane tree: suite receipt stale)"}
+{"t": "17:14:13-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=9b6d5adb5  # stopped at 300 s", "exit": 124, "why": "routed to the whole suite: evidence/projection/census.py is a changed python file no static importer reaches (it runs as a subprocess); HEAD forbids waking the wide gate in a lane"}
+{"t": "~17:19", "stamp": "derived", "cmd": "detached worktree at dd0e9f368 + simulated current suite receipt -> uv run python scripts/view.py walls; uv run pytest scripts/tests/test_view.py::test_walls_clean_page_equals_the_recorded_baseline -q", "exit": 0, "why": "70/70, 0 red, 0 stale, 413 B; baseline test 1 passed"}
+{"t": "17:20:33-05:00", "stamp": "observed", "cmd": "make verify-static-changed BASE=9b6d5adb5", "exit": 0, "why": "green for 8 file(s) (the static stage verify-changed could not reach)"}
+{"t": "17:20:44-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 at the lane tip; sole red is suite receipt stale (5624084ece9d vs dd0e9f368); 0 of 4 walls stale"}
+{"t": "17:21:20-05:00", "stamp": "observed", "cmd": "make verify-docs BASE=9b6d5adb5", "exit": 2, "why": "seam check clean; scrub named 5 home paths: 4 pre-existing + this log's BRIEF path (fixed to relative)"}
 ```
 
 ## 1. Where I started, and why there
@@ -68,6 +77,14 @@ so the pass2 worktree branches off the lane tip.
    unmatched (named, non-fatal) against bases that do not carry that heading.
 5. **Design followups skipped as the brief says** (declared-edge validation, undeclared data
    DOC_ONLY, shape-based guard): recorded in the review only.
+6. **`verify-changed` cannot scope this tree.** Bumping `RECORDED_BASELINES` in
+   `evidence/projection/census.py` makes that file a changed python file, and the import graph sees
+   no importer of it (its guard runs it as a subprocess). `impact.select` puts it in `blind` and
+   `verify-changed` falls back to the whole suite (`--plan` exits 1 with "no importer: nothing
+   static reaches evidence/projection/census.py"); the run was stopped at 300 s because
+   `docs/harness/HEAD.md` forbids starting the wide gate in a lane. Its static stage was run
+   directly (`make verify-static-changed BASE=9b6d5adb5`, green, 8 files) and the owning tests were
+   run directly (108 passed, 1 skipped).
 
 ## 4. Dead ends, with their price
 
@@ -107,8 +124,9 @@ so the pass2 worktree branches off the lane tip.
    same change — that baseline is the one owner of the count.
 2. A clean base can read 66/66 while a lane tip reads 69/70: the suite check is a tree-digest
    compare, and only `make land-suite` re-signs the receipt.
-3. Rewriting `STATE.md`'s H1 against a land base needs one `scripts/doc_heading_allows.toml` row for
-   the dead heading; there is no exclude hook in `check_doc_headings.py`.
+3. Editing `evidence/projection/census.py` makes `verify-changed` fall back to the whole suite (no
+   static importer reaches it: run `verify-static-changed` and the owning tests directly); rewriting
+   `STATE.md`'s H1 needs one `scripts/doc_heading_allows.toml` row (no exclude hook exists).
 
 ## 9. Honest numbers
 
@@ -118,6 +136,8 @@ so the pass2 worktree branches off the lane tip.
 - Before-fix red reproduced on the same input: **evidenced** (pytest exit 1, 5.11 s, 66/66 vs
   70/70).
 - Lane wall clock for the fix: **unevidenced** (estimated ~15 min while writing this).
+- `make verify-changed` fallback cost: stopped after 300 s; **evidenced** by the "no importer" plan
+  line and the 300 s timeout.
 
 ## 10. Tools I did not use, and why
 
