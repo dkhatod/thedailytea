@@ -60,7 +60,7 @@ def test_a_worktree_says_which_checkout_it_is_reading(
 
     assert code == 0
     assert f"shared  this worktree reads and writes {clone}" in out
-    assert f"shared  evidence: {clone}/harness-local/agent-workflow/evidence" in out
+    assert f"shared  evidence: {clone}/harness-local/agent-workflow/scratch" in out
 
 
 def test_the_listing_names_the_evidence_and_runs_dirs(
@@ -76,7 +76,7 @@ def test_the_listing_names_the_evidence_and_runs_dirs(
     code, out, _ = run(capsys)
 
     assert code == 0
-    assert f"shared  evidence: {root}/harness-local/agent-workflow/evidence" in out
+    assert f"shared  evidence: {root}/harness-local/agent-workflow/scratch" in out
     assert f"shared  runs:     {root}/.cache/tdt-visibility/runs" in out
     assert "this worktree reads and writes" not in out, "a main checkout is not a worktree"
 

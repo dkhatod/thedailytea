@@ -1,7 +1,7 @@
 """The blind review's verdict as data: one fixed JSON file and the refusal a lander reads.
 
 `docs/harness/REVIEW.md` owns the convention. The reviewer (or the manager from the review's
-closing block) writes `harness-local/agent-workflow/evidence/reviews/<lane>.json`:
+closing block) writes `harness-local/agent-workflow/reviews/<lane>.json`:
 
     {"lane": "lane/x", "sha": "<reviewed tip>",
      "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",

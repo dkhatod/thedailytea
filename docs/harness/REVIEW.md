@@ -43,7 +43,7 @@ checks running in no workflow, an `AGENTS.md` claim that was false in three copi
   any “review coverage” total, exactly like the claims register.
 - **An unaddressed finding is a `reds` row**, not a paragraph: a review that produces prose nobody tracks is a diary.
 
-## The verdict file — `harness-local/agent-workflow/evidence/reviews/<lane>.json`
+## The verdict file — `harness-local/agent-workflow/reviews/<lane>.json`
 
 The prose report stays; the JSON is the record. A review's **verdict file** (untracked; the reviewer writes it, or the
 manager from the review's closing block) has this fixed shape:

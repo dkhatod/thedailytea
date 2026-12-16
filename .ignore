@@ -22,7 +22,7 @@
 /harness-local/cache/
 /harness-local/corpus/
 /harness-local/review/
-/harness-local/agent-workflow/evidence/
+/harness-local/agent-workflow/scratch/
 /harness-local/evidence/
 /harness-local/scratch/
 /harness-local/runs/

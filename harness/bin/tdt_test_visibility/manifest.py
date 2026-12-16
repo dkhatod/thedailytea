@@ -9,7 +9,7 @@ it loudly (`raw_digest_mismatch`, `binding_mismatch`).
 
 The split was measured, not assumed: three existing runs were read through `observe show
 --json` before and after, and all three answered byte-identically (binding, staleness,
-verdict, killer) — see `harness-local/agent-workflow/evidence/progress/EVIDENCE.md`.
+verdict, killer) — see `harness-local/agent-workflow/scratch/progress/EVIDENCE.md`.
 
 Runner-specific fields (`playwright`, `vitest`) are filled by the adapter that owns them,
 after this returns: this module stays runner-neutral.

@@ -52,7 +52,7 @@ def test_the_evidence_dir_defaults_to_the_checkout_the_owner_reads(tmp_path: Pat
     """A worktree's own `harness-local/` is a private copy; the owner reads the main checkout.
 
     Composing from a worktree with the old default wrote a fresh index and fifteen megabytes of
-    sheets into `wt/harness-local/agent-workflow/evidence/engine-ab`, where nobody looks, and the
+    sheets into `wt/harness-local/agent-workflow/scratch/engine-ab`, where nobody looks, and the
     rule for evidence is that it lands beside the ruling. `--out` still overrides.
     """
     main = _repo(tmp_path)

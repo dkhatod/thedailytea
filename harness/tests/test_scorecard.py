@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO))
 import harness.scorecard as scorecard  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.scorecard import facts, worktree  # noqa: E402  # pyrefly: ignore[missing-import]
 
-LANES = Path("harness-local/agent-workflow/evidence/worklogs/lanes")
+LANES = Path("harness-local/agent-workflow/records/worklogs/lanes")
 
 
 def _ran(code: int = 0, out: str = "", err: str = "") -> scorecard.Ran:

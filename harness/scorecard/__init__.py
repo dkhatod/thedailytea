@@ -156,12 +156,12 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
             *facts.trust(root),
             Row(
                 "interviews",
-                "harness-local/agent-workflow/evidence/worklogs/interviews.jsonl",
+                "harness-local/agent-workflow/records/worklogs/interviews.jsonl",
                 (facts.interviews(root),),
             ),
             Row(
                 "work logs",
-                "harness-local/agent-workflow/evidence/worklogs/lanes/",
+                "harness-local/agent-workflow/records/worklogs/lanes/",
                 (facts.work_logs(root),),
             ),
         ),
