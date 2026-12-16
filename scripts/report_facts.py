@@ -289,24 +289,24 @@ _TARGETS = re.compile(r"# (?P<gates>\d+) gates catalogued; (?P<targets>\d+) make
 _NAMED = re.compile(r"# (?P<named>\d+) of (?P<total>\d+) name the decision they change")
 
 
-def gates_with_a_decision(run: Runner) -> Cell:
+def gates_with_a_decision(run: Runner) -> tuple[Cell, ...]:
     """`make explain ARGS=--map`'s own census: the page asks the owner, it does not count the
-    catalogue.
-
-    Two numbers, two pages: `0 unclassified` is the target **drift** and the brief prints it;
-    "N of N name the decision they change" is the catalogue audit and only `--map` prints it.
+    catalogue. Two cells, two owners: "N of N name the decision they change" is the catalogue
+    audit a commit pins and `--check` compares. The target count is drift — a landing that adds a
+    target moves it and `scripts/tests/test_explain_targets.py` already gates the catalogue
+    against the Makefile — so it is `unpinned`: stamped with the tree, never compared.
     """
     result = run(_argv(CENSUS))
     targets, named = _TARGETS.search(result.stdout), _NAMED.search(result.stdout)
     if not targets or not named:
-        return _refused(result, CENSUS)
+        return (_refused(result, CENSUS),)
     unclassified = re.search(r"(\d+) unclassified", result.stdout)
-    text = (
-        f"{named.group('named')} of {named.group('total')} gates name the decision they change · "
-        f"{targets.group('targets')} make targets, "
-        f"{unclassified.group(1) if unclassified else '?'} unclassified"
+    audit = f"{named['named']} of {named['total']} gates name the decision they change"
+    drift = (
+        f"{targets['targets']} make targets, "
+        f"{unclassified[1] if unclassified else '?'} unclassified"
     )
-    return Cell(text=text, source=CENSUS)
+    return (Cell(audit, CENSUS), Cell(drift, CENSUS, unpinned=True))
 
 
 # --- fact 7: unscored channels -------------------------------------------------------------

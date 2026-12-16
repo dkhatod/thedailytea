@@ -29,8 +29,8 @@ committed page must not hide:
   empty). In a tree with uncommitted changes the same numbers are printed and the exit is 2, never
   0: those are a lane's numbers, not the branch's facts, and rendering the page from such a tree is
   how `sizes` came to read `1764 files … 2 over budget`, a value that matches no sha;
-- **an `unpinned` live value** (`observe mttc` reads a lake; `check_sizes.py`'s file count moves on
-  every landing) is never compared: no commit pins it.
+- **an `unpinned` live value** (`observe mttc` reads a lake; `check_sizes.py`'s file count and
+  `explain --map`'s target count move on every landing) is never compared: no commit pins it.
 
 Every live value also carries the sha and the cleanliness of the tree that measured it, beside the
 value: a number without its tree cannot be checked later. That sentence is provenance, not a fact,
@@ -248,7 +248,7 @@ def build(root: Path = ROOT, run: Runner | None = None) -> Page:
             Row(
                 "gates with a decision",
                 "make explain ARGS=<gate>",
-                (report_facts.gates_with_a_decision(measure),),
+                report_facts.gates_with_a_decision(measure),
             ),
             Row(
                 "unscored channels",
