@@ -48,7 +48,7 @@ Lines (numstat): `test_layout_look_width.py` 0/-5; `assertions.py` 0/-1;
 
 ## Queue regeneration and pin
 
-`uv run python scripts/test_taxonomy.py --queue --lake /Users/dkat/Documents/cs/tea-pgstack/.cache/
+`uv run python scripts/test_taxonomy.py --queue --lake <main checkout>/.cache/
 tdt-visibility/visibility.duckdb --memory …/memory.jsonl` (nodeid collection refreshed with
 `value_signals.collect` first: a fresh worktree has no `.cache/`). Result: **414 rows** (146
 redundant, 268 unproven), weak_evidence **200**, cuts **414/214/83/19**, cost `present: true`
