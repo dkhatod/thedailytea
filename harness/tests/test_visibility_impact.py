@@ -16,6 +16,7 @@ receipt necessary (19 failures surfaced weeks later in CI). These tests pin
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -82,6 +83,45 @@ def test_three_level_import_selects_test_at_depth_three(tmp_path: Path) -> None:
     assert "import:app.comp.deep.c (depth 3)" in sel.selected[DEEP_NODEID]
     assert sel.stats["import_closure_depth"] == 3
     assert sel.stats["import_closure_cap_hit"] == []
+
+
+def test_complete_pytest_coverage_run_with_no_rows_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A complete pytest coverage run with zero test_coverage rows is not usable.
+
+    The shared lake looks like this once leaked fixture rows are removed: real green runs
+    have a coverage_runs row and no test_coverage rows, so the selector must fall back
+    instead of reporting mode=coverage from an empty map.
+    """
+    runs = tmp_path / "runs"
+    (runs / "cov-empty").mkdir(parents=True)
+    monkeypatch.setenv("VISIBILITY_HOME", str(runs))
+    (runs / "cov-empty" / "events.jsonl").write_text(
+        json.dumps({"kind": "run.begin"})
+        + "\n"
+        + json.dumps({"kind": "run.exit", "payload": {"exit": 0, "termination": None}})
+        + "\n",
+        encoding="utf-8",
+    )
+    root, base = _repo(tmp_path)
+    conn = seed_conn()
+    _seed_history(conn)
+    insert_row(
+        conn,
+        "coverage_runs",
+        run_id="cov-empty",
+        ok=True,
+        collected_at=datetime.now(UTC).replace(tzinfo=None),
+    )
+    head = _head(root, _rewrite_c)
+
+    sel = selector.select_tests(conn, base, head_sha=head, root=root)
+
+    assert sel.mode == "fallback"
+    assert sel.stats["coverage_run_id"] == "cov-empty"
+    assert sel.stats["coverage_usable"] is False
+    assert sel.stats["coverage_note"] == "run cov-empty (complete)"
 
 
 def test_depth_cap_stops_a_deep_chain_and_says_so(tmp_path: Path) -> None:

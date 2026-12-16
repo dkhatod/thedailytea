@@ -186,12 +186,24 @@ def tally_run(base: Path, run_id: str, progress: str, collected: int, exit_code:
     )
 
 
-@pytest.fixture()
+@pytest.fixture(autouse=True)
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every test here gets a private lake, never the shared one.
+
+    Six ingest tests called ``lake.connect()`` without requesting this fixture, so with
+    ``VISIBILITY_HOME`` unset they wrote fixture rows (``plugin-only``, ``red-run``,
+    ``short`` and three real run ids) into the developer's live lake. ``autouse`` closes
+    the class: a test added later cannot reach the shared lake by omission.
+    """
     runs = tmp_path / "runs"
     runs.mkdir()
     monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     return runs
+
+
+def test_every_test_gets_a_private_lake(tmp_path: Path) -> None:
+    """RED without autouse: ``lake.lake_path()`` would point at the shared lake."""
+    assert lake.lake_path().parent == tmp_path
 
 
 # --------------------------------------------------------------------------
@@ -374,6 +386,22 @@ def test_consumer_with_only_partial_runs_falls_back_and_says_so(tmp_path: Path, 
     assert pick.note == (
         f"no complete coverage run · skipped {KILLED} (killed: SIGTERM, 2794/6286)"
     )
+
+
+def test_no_coverage_rows_yet_picks_none_and_says_so(tmp_path: Path) -> None:
+    """A lake with no coverage run at all is the cold-start state: None, not a crash.
+
+    Uses ``lake.connect()`` without naming ``home`` on purpose: the autouse fixture is
+    what keeps this write off the shared lake.
+    """
+    conn = lake.connect()
+    try:
+        pick = run_completion.latest_complete_coverage_run(conn)
+    finally:
+        conn.close()
+    assert pick.run_id is None
+    assert pick.collected_at is None
+    assert pick.note == "no complete coverage run"
 
 
 def test_consumer_ignores_a_run_dir_it_cannot_read(tmp_path: Path, home: Path) -> None:
