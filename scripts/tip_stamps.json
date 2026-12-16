@@ -5,12 +5,12 @@
       "sha": "a06148650"
     },
     "parity": {
-      "inputs": "a9a31f3efc070a4f",
-      "sha": "a06148650"
+      "inputs": "57eff7d18f69dcde",
+      "sha": "2e7bfafe3"
     },
     "sabotage": {
-      "inputs": "e1afffa5facf2b9d",
-      "sha": "a06148650"
+      "inputs": "6ffe0e7e6d9d3025",
+      "sha": "2e7bfafe3"
     },
     "scenarios": {
       "inputs": "78f85a50d528e025",
