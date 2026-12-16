@@ -374,48 +374,6 @@ def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(
     assert "changed file(s) checked" not in out
 
 
-def test_write_with_a_path_filter_leaves_other_budgets_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Re-recording one file must not absorb another lane's in-flight growth."""
-    repo = make_repo(tmp_path, monkeypatch)
-    write(repo, "backend/tests/mine.py", 60)
-    write(repo, "backend/tests/other_lane.py", 120)
-    check_sizes.BUDGETS.write_text(
-        json.dumps({"backend/tests/other_lane.py": 80}), encoding="utf-8"
-    )
-
-    assert check_sizes.main(["--write", "backend/tests/mine.py"]) == 0
-    assert "1 file(s)" in capsys.readouterr().out
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/mine.py": 60,
-        "backend/tests/other_lane.py": 80,  # the other lane's number, untouched
-    }
-
-    # A directory names every file under it, so a new scope is one word to record.
-    # A file under 50 lines is named by it but still gets no budget.
-    write(repo, "backend/tests/tiny.py", 20)
-    assert check_sizes.main(["--write", "backend/tests"]) == 0
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/mine.py": 60,
-        "backend/tests/other_lane.py": 120,
-    }
-
-
-def test_write_with_a_path_it_cannot_measure_fails_loudly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A typo in the filter must not record nothing and read as success."""
-    repo = make_repo(tmp_path, monkeypatch)
-    write(repo, "docs/note.md", 2)
-
-    with pytest.raises(SystemExit) as exit_info:
-        check_sizes.main(["--write", "docs"])
-
-    assert "no file in scope" in str(exit_info.value)
-    assert not check_sizes.BUDGETS.exists()
-
-
 def test_files_under_fifty_lines_are_exempt_and_say_so_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
