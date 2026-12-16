@@ -465,7 +465,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard=f"{IMPACT_TESTS}::test_a_declared_data_file_change_selects_the_test_that_opens_it",
         target=IMPACT,
         find="    for row in rows if isinstance(rows, list) else []:\n",
-        replace="    for row in rows if isinstance(rows, dict) else []:  # sabotaged: rows as a table\n",
+        replace="    for row in rows if isinstance(rows, dict) else []:" + "  # rows as a table\n",
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_declared_data_file_change_selects_the_test_that_opens_it -q",
         expect="evidence/projection/census.json",
