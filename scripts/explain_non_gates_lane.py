@@ -95,7 +95,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "the answer is a reading over two ledgers and git, not a red on the tree: exit 2 "
             "says it measured nothing (an unreadable ledger, an empty window, or a window whose "
-            "every row is undecidable), and `0 of 0` is not `0 escapes`"
+            "every row is undecidable), and `0 of 0` is not `0 escapes`. `harness/selftest.toml` "
+            "registers `make escapes` as an `[[instrument]]` row, so `make selftest` runs and "
+            "grades it - an invoker and a reader, still not a gate on the tree"
         ),
     ),
     NonGate(

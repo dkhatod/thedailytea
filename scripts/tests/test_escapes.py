@@ -304,9 +304,10 @@ def test_a_script_only_echoed_commented_or_printed_by_a_gate_is_no_gate(tmp_path
 def test_a_script_a_recipe_only_ls_greps_or_test_fs_is_run_by_no_gate(
     tmp_path: Path, capsys: Any
 ) -> None:
-    """`ls`, `grep -n`, `test -f` and `python -c 'x'` name the token without running it: a gap.
+    """`ls`, `grep -n`, `test -f` and the read-only runner forms name the token: a gap.
 
-    The same recipe running `./scripts/ran.py` does execute that file, so its row is an escape.
+    `bash -n`, `pytest --collect-only`, `python -c'x'` and `uv run cat` only read the file;
+    the same recipe running `./scripts/ran.py` does execute that file, so its row is an escape.
     """
     makefile = (
         "check:\n"
@@ -314,6 +315,10 @@ def test_a_script_a_recipe_only_ls_greps_or_test_fs_is_run_by_no_gate(
         "\tgrep -n foo scripts/x.py\n"
         "\ttest -f scripts/x.py\n"
         "\tpython -c 'print(1)' scripts/x.py\n"
+        "\tbash -n scripts/x.py\n"
+        "\tpytest --collect-only scripts/x.py\n"
+        "\tpython -c'x' scripts/x.py\n"
+        "\tuv run cat scripts/x.py\n"
         "\t./scripts/ran.py\n"
     )
     repo, first = tree(tmp_path, {"Makefile": makefile, "scripts/x.py": "", "scripts/ran.py": ""})

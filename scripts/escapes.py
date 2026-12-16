@@ -266,9 +266,8 @@ def catalogue() -> tuple[Gate, ...]:
     )
 
 
-#: Shell operators that end one command; programs that run the file named as their argument.
+#: Shell operators that end one command.
 SEPARATOR = frozenset({";", "&&", "||", "|", "&", "(", ")"})
-RUNNER = re.compile(r"^(python[\d.]*|uv|pytest|bash|sh)$")
 
 
 def _executed(line: str, script: str) -> bool:
@@ -288,8 +287,8 @@ def _executed(line: str, script: str) -> bool:
             continue
         run = [str(Path(one)) for one in command if not re.match(r"^[A-Za-z_]\w*=", one)]
         cut = run.index(script) if run and script in run else -1
-        runs_it = cut > 0 and not ({"-c", "-m"} & set(run[1:cut]))
-        if cut == 0 or (runs_it and RUNNER.match(Path(run[0]).name)):
+        runs_it = cut > 0 and not makefile_census.reads_only(run[:cut])
+        if cut == 0 or (runs_it and makefile_census.RUNNER.match(Path(run[0]).name)):
             return True
         command = []
     return False

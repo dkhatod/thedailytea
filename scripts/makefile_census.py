@@ -19,11 +19,15 @@ measure. That rule, and the marginals that settled it, are documented next to th
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 ALIAS = "alias"
 NON_GATE = "non-gate"
+
+#: Shell programs that run the file named as their argument.
+RUNNER = re.compile(r"^(python[\d.]*|uv|pytest|bash|sh)$")
 
 
 @dataclass(frozen=True)
@@ -125,6 +129,29 @@ def recipe_lines(text: str, target: str) -> tuple[str, ...]:
     """
     recipe, _prereqs, _assignment = _rules(text)
     return tuple(recipe.get(target, ()))
+
+
+def reads_only(words: Sequence[str]) -> bool:
+    """Whether a runner's words up to a file only read it: `bash -n`, `pytest --collect-only`,
+    `python -c'x'` and `uv run cat` all name the file without executing it.
+
+    A runner that does execute the file (`bash x.py`, `python x.py`, `uv run python x.py`) is
+    not read-only; `uv run <tool>` is judged by the tool, and an unknown tool only reads it.
+    """
+    head, args = Path(words[0]).name, list(words[1:])
+    flags = [one for one in args if one.startswith("-") and not one.startswith("--")]
+    if head.startswith("python"):
+        return any("c" in one or "m" in one for one in flags)
+    if head in ("bash", "sh"):
+        return any("c" in one or "n" in one for one in flags)
+    if head == "pytest":
+        return "--collect-only" in args or "--co" in args
+    if head != "uv" or "run" not in args:
+        return False
+    rest = args[args.index("run") + 1 :]
+    while rest and rest[0].startswith("-"):
+        rest = rest.pop(0)
+    return bool(rest) and (not RUNNER.match(Path(rest[0]).name) or reads_only(rest))
 
 
 def census(
