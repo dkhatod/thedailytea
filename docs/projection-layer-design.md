@@ -97,7 +97,7 @@ which is why the name rule alone undercounted the page population.
 |---|---|---|---|---|---|
 | **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 45 gates, 109 targets, 35 with an entry, 3 aliases, **71 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 18 291 B map / 1 337 B one gate (`sabotage`) (measured) |
 | **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `cc73f6f5d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 63 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 409 B (measured) |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 63 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 413 B (measured) |
 | **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `cc73f6f5d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
@@ -356,7 +356,7 @@ floor):
 |---|---:|---|
 | explain brief / `--map` | 378 B / 18 291 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
 | selftest brief / `--full` | 630–858 B / 4 702–5 067 B | observed range across clean worktrees (exit 1, 5 reds): brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound is the green-trial-report reading 630/4 702; `e201aa01f` recorded 5 108 B |
-| tip-audit | 409 B | measured on the `bc41ce133` tree (60/60 checks, exit 0, all four wall readings green — exact across clean worktrees in that certificate state; 407 B when the `36bb805d5` sabotage certificate reads `red read`, 405 B when parity is red too) |
+| tip-audit | 413 B | measured on the `447f9d928` tree (63/63 checks, exit 0, all four wall readings green — exact across clean worktrees in that certificate state; 411 B when a certificate reads `red read`, 409 B when parity is red too) |
 | scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second; assumes a coworktree-style clean worktree — a bare `git worktree add` without `harness-local/` gives 7 904 B) |
 | test-taxonomy `--report` | 2 197 B + 2 × repo path | normalized across clean worktrees (5 s, exit 0, collection UNMEASURED): the report prints the repo path twice, so bytes minus 2 × the path length are constant — 2 235 B at a 19-char path, 2 243 B at 23 chars; a few bytes move run to run |
 | quick | 35 900–36 400 B | observed range (`make quick` output, exit 1; timings and red rows move it: 36 336 B here, 35 935 B in a second clean worktree) |
@@ -445,12 +445,12 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   factor instead of a range: `test-taxonomy --report` 2 197 B + 2 × repo path (2 235 B at a 19-char
   path, 2 243 B at 23) and `test_value --report` refusal 442 B + 1 × repo path (461 B at 19 chars,
   465 B at 23) — subtract the printed repo path and the bytes are constant, so compute the expected
-  bytes from your checkout's resolved path length. **Only `tip-audit` 409 B / 63 checks reproduces
+  bytes from your checkout's resolved path length. **Only `tip-audit` 413 B / 63 checks reproduces
   exactly in any clean worktree**, because it prints only shas and certificate states: on the
-  `bc41ce133` tree the sabotage certificate reads green from `f2d91820b`, so all four rows say
-  `green read` and the page is 409 B (a `red read` is 2 B shorter: 407 B on `45e0668f2`, 405 B
-  on `ec681a919`). All six were re-read by hand in two clean worktrees at the header sha
-  (`cc73f6f5d`) and `tip-audit` again on `bc41ce133`.
+  `447f9d928` tree all four certificates read green, so all four rows say
+  `green read` and the page is 413 B (a `red read` is 2 B shorter: 411 B, 409 B
+  when parity is red too). All six were re-read by hand in two clean worktrees at the header sha
+  (`cc73f6f5d`) and `tip-audit` again on `447f9d928`.
   Caveat: worklogs, host timings and red rows move the ranged ones
   between clean worktrees, so compare against the range, not a remembered byte count.
 
@@ -459,7 +459,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 1. `scripts/view.py` with `VIEWS` as data and the brief/`--full`/`--json` shape; `make view` target;
    its catalogue row, selftest row and reachable row (the three registrations).
 2. First two views with byte-identity proof: `census` (explain brief 378 B + `--map` 18 291 B) and
-   `walls` (tip-audit 409 B) — both already have a brief or full page to diff against.
+   `walls` (tip-audit 413 B) — both already have a brief or full page to diff against.
 3. Move the 2 default-page parser sites (`verify_commit.py:316-322`, `ops_page.py:25-26` via
    `scripts/ops.py:227` / `367`) to `--full`/`--json` and prove them red before / green after on the same input.
 4. Add views one store at a time (`failures`, `reviews`, `claims`, `adoption`, `taxonomy`, …);
