@@ -685,12 +685,12 @@ tip-audit:
 # itself, and a wall nobody has measured prints the 900 s cap. A dirty tree is a refusal before
 # anything runs: a stamp names a commit, so commit the change that moved the input, refresh, then
 # commit the stamp.
-#   make walls-refresh                            # re-read the stale walls, record those that ran
-# Exit 0 every stale wall was read and recorded · 2 a wall's command failed or the tree is dirty
-# (nothing was signed for a wall that did not run).
-.PHONY: walls-refresh
-walls-refresh:
-	uv run python scripts/tip_audit.py --refresh
+# `make walls-refresh` is NOT built here: its verb needs `scripts/tip_stamps.py` split out of
+# `tip_audit.py` first, because the mode alone took that file to 717 lines against a 700 ceiling and was
+# reverted (lane/walls-refresh, rebuilt as lane/walls-split). Re-read the stale walls by hand —
+# `make sabotage`, `make knob-proofs`, `make scenarios`, and the three parity tests — then
+# `uv run python scripts/tip_audit.py --record`. A target whose argument the script rejects is the
+# phantom class this repo spent a night removing, so the target is absent rather than broken.
 
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded
