@@ -628,9 +628,12 @@
    ],
    "prints": 6,
    "targets": [
-    "escapes"
+    "escapes",
+    "view"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/view.py"
+   ],
    "ir": [
     "explain_tables",
     "reds",
@@ -1698,10 +1701,12 @@
    "ir": [
     "explain_tables",
     "knob_proofs",
+    "reds",
     "registry",
+    "reviews",
     "tip_stamps"
    ],
-   "lines": 243,
+   "lines": 316,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
@@ -2001,11 +2006,11 @@
    ]
   },
   "tip-audit": {
-   "total": 41,
+   "total": 42,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 4,
+   "records": 5,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2929,7 +2934,7 @@
    "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 38135,
+  "orphan_lines": 38208,
   "views_without_ir": 0
  }
 }
