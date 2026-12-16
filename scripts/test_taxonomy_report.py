@@ -282,6 +282,15 @@ def document(
         "weak_evidence": sum(
             1 for one in queue if sum(count for _module, count in one.judged_by) <= 1
         ),
+        # The same cut points `--report` prints, in the data an owner rules from. A reader who only
+        # has the file (a reviewer, a later lane) must be able to draw the line without re-deriving
+        # shares from the raw maps.
+        "evidence_cuts": {
+            f"noticed_{floor}_or_more": sum(
+                1 for one in queue if sum(count for _m, count in one.judged_by) >= floor
+            )
+            for floor in (1, 2, 3, 5)
+        },
         "denominator": {
             "modules": report.signals["kill-map"]["modules"],
             "mutants": report.signals["kill-map"]["mutants"],

@@ -37,8 +37,17 @@ import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-im
 
 
 def committed() -> dict[str, Any]:
+    """The committed queue -- and its absence is a FAILURE, not a skip.
+
+    It used to skip: deleting `harness/report/test-taxonomy-queue.json` skipped 10 of 29 tests, so
+    the ratchet went green by deleting the data it ratchets. The file is committed, so a tree
+    without it is broken, not unmeasured.
+    """
     if not test_taxonomy.QUEUE_FILE.is_file():
-        pytest.skip(f"no committed queue at {test_taxonomy.QUEUE_FILE}")
+        pytest.fail(
+            f"no committed queue at {test_taxonomy.QUEUE_FILE} -- the ratchet cannot pass by"
+            " deleting its own data. Regenerate it: make test-taxonomy ARGS=--queue"
+        )
     return json.loads(test_taxonomy.QUEUE_FILE.read_text(encoding="utf-8"))
 
 
@@ -554,4 +563,31 @@ def test_a_files_share_counts_distinct_mutants_not_killer_nodeids() -> None:
     share = test_taxonomy.kill_share(documents)
     assert share["backend/tests/test_a.py"] == {"backend/app/core/matte.py": 1}, (
         f"three killer nodeids in one file for one mutant counted as {share}"
+    )
+
+
+def test_the_cut_distribution_travels_in_the_committed_data() -> None:
+    """The cuts must be in the file, not only in the printed report.
+
+    A reviewer who has the JSON and not the tool still has to be able to draw a line, and the
+    shares must be recomputable from the maps rather than taken on trust.
+    """
+    document = committed()
+    cuts = document.get("evidence_cuts") or {}
+    assert set(cuts) == {
+        "noticed_1_or_more",
+        "noticed_2_or_more",
+        "noticed_3_or_more",
+        "noticed_5_or_more",
+    }, f"the cut distribution is missing from the committed queue: {cuts}"
+    assert cuts["noticed_1_or_more"] == document["count"]
+    assert cuts["noticed_2_or_more"] <= cuts["noticed_1_or_more"]
+    assert cuts["noticed_3_or_more"] <= cuts["noticed_2_or_more"]
+    assert cuts["noticed_5_or_more"] <= cuts["noticed_3_or_more"]
+    weak = sum(1 for one in document["entries"] if sum(one["judged_by"].values()) <= 1)
+    assert weak == document["weak_evidence"], (
+        f"weak_evidence says {document['weak_evidence']} and the entries give {weak}"
+    )
+    assert cuts["noticed_2_or_more"] == document["count"] - weak, (
+        "noticed_2_or_more must be every row that is NOT the weak-evidence count"
     )

@@ -765,7 +765,7 @@ test-value:
 # Nothing is deleted. A report, plus a committed queue the ratchet in scripts/tests/ reads.
 #   make test-taxonomy                     # the taxonomy, the signal state, the queue
 #   make test-taxonomy ARGS=--queue        # rewrite harness/report/test-taxonomy-queue.json
-#   make test-taxonomy ARGS=--check        # the ratchet alone; exit 1 on red, 2 when unmeasured
+#   make test-taxonomy ARGS=--check        # the ratchet alone; exit 0 when the count holds, 1 on red
 .PHONY: test-taxonomy
 test-taxonomy:
 	uv run python scripts/test_taxonomy.py $(or $(ARGS),--report)

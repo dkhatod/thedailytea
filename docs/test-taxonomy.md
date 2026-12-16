@@ -39,15 +39,16 @@ Read alone, "9 redundant" suggests a lean suite. Read with its denominator it is
 known mirrors, and **92 % of the suite that no signal can judge at all** — because two of the app's
 modules had a kill map. A value model's coverage is its bottleneck, not its arithmetic.
 
-On this tip, after mapping one more module:
+At the tip of this lane, with five modules mapped:
 
 ```
-load-bearing 384 · redundant 15 · declared 0 · unproven 138 · unmeasured 8 322   of 8 859
+load-bearing 386 · redundant 149 · declared 0 · unproven 355 · unmeasured 7 995   of 8 885
 ```
 
-Still **94 % blind**, with three modules mapped. That is the whole finding: the mirror count moved
-from 22 to 34 because 30 more tests became *judgeable*, not because the suite got worse — and the
-unmeasured share barely moved, which is what "the queue is an upper bound" means in practice.
+Still **90 % blind**. That is the whole finding: the mirror count moved 22 → 34 → 208 → 417 as
+modules were mapped, each time because more tests became *judgeable*, not because the suite got
+worse — while the unmeasured share went only 94 % → 90 %, which is what "the queue is an upper
+bound" means in practice. Quote these next to the map count, because the queue is a function of it.
 
 `make test-taxonomy` therefore prints the mirror count and the unmeasured count together or not at
 all, and a test pins that they cannot be separated. The queue is an *upper bound on known mirrors*,
@@ -70,8 +71,9 @@ under `.cache/tdt-visibility/`, which git does not carry. The maps that *do* tra
 are in `harness/report/sources/kill-map/`, and `make test-taxonomy` reads those by default so a
 fresh clone measures something instead of refusing.
 
-Today that is **three** modules (`matte.py`, `picture_scope.py`, `source_tag_report.py` — 30 judged
-mutants between them). What the queue therefore cannot see, stated precisely:
+Today that is **five** modules (`matte.py`, `picture_quality.py`, `layouts.py`, `picture_scope.py`,
+`source_tag_report.py` — 44 judged mutants between them, 24 killed). What the queue therefore cannot
+see, stated precisely:
 
 * every test in `scripts/tests` and `harness/tests` — no map covers a module those tests assert, so
   all of them are `unmeasured`, and none is queued;
@@ -137,9 +139,22 @@ refused to certify its own observation, so read the table, not the exit code.
 Consequence for this queue: a map taken *before* that run chose its tests by "every file that
 imports the module"; a map taken *after* chooses the tests that executed the mutated line. Those are
 not the same measurement, so a committed map whose module now has ranges is **stale** and must be
-re-taken. A test enforces exactly that: it reads the lake and, for any covered module whose committed
-map still says `source=importers`, goes red with the re-take instruction. The limitation announced its
-own expiry — within a minute of the ranges landing, on the map that dominates this queue.
+re-taken.
+
+**What actually guards a stale or ambiguous map** — no test forces `source=lake`, because that
+counter-rule was falsified by the very next measurement (see `matte.py` below, where the lake made a
+map worse). The guards are about ambiguity and expiry, not about which source was chosen:
+
+| guard | where | what it reds on |
+|---|---|---|
+| `map_drift` | `--check` | a map on disk the queue was not built from; a map whose `file_sha256` changed; a map the queue records that has since gone |
+| `test_each_module_has_exactly_one_map_document` | `scripts/tests` | two documents for one module — one silently shadows the other |
+| `test_the_committed_map_still_measures_todays_file` | `scripts/tests` | a map whose module's bytes no longer match the sha it recorded (skips while that module is being mutated in place) |
+| `test_every_map_records_how_it_chose_its_tests` | `scripts/tests` | a map that does not say `lake` or `importers`, so a reader cannot tell a measurement from a neighbourhood |
+
+A reader can therefore always see *which* source produced a map and whether it is current; deciding
+that an importers map should be re-taken from the lake is a judgement, and this lane has one measured
+case where that judgement was wrong.
 
 **Re-taking every covered map was tried and is not automatically better.** `matte.py` was covered
 too — incidentally, by the same picture tests — and a lake-based re-take produced **12 mutants, all
@@ -220,9 +235,9 @@ green inside `--timeout` (default 60 s) — that is the flag `mutation_probe.bas
 `--deadline` bounds the mutation loop that follows, so raising it does not rescue a baseline that
 overruns. The `exit 124` above is our own sentinel (`proc.TIMEOUT`, the value coreutils' `timeout`
 uses), not a pytest exit code. Both failures restored their bytes and left no residue. The practical
-target is a module under roughly a dozen importers — which is why both maps that exist are in
-`backend/app/core/`: the modules with the most churn in this repo are the ones a line-mutation probe
-cannot measure cheaply, and that, not the arithmetic, is why 94 % of the suite is unmeasured.
+target is a module under roughly a dozen importers — which is why every map that exists is a small
+module: the modules with the most churn in this repo are the ones a line-mutation probe cannot
+measure cheaply, and that, not the arithmetic, is why 90 % of the suite is unmeasured.
 
 ### The denominator breathes; the pin does not
 
