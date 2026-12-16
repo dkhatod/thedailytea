@@ -57,14 +57,14 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-
-sys.path.insert(0, str(ROOT / "harness" / "bin"))
-from tdt_test_visibility.home import run_root  # noqa: E402 - after the path insert
-
+# `ROOT` only: `harness/bin/harness.py` is a *module* named `harness`, so putting `harness/bin` on
+# the path ahead of a `ROOT` the caller already supplied makes `import harness.bin.…` fail with
+# "'harness' is not a package" -- exactly what `make selftest`'s `PYTHONPATH=<root>` produced
+# (nightly 49819398551, 16 Dec). Same pattern as `scripts/adoption.py`.
 if str(ROOT) not in sys.path:
-    # Read as a script *and* imported by a test: `harness.*` must resolve either way.
     sys.path.insert(0, str(ROOT))
 
+from harness.bin.tdt_test_visibility.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
     receipts_path,
 )
@@ -89,6 +89,8 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reachable", ("make reachable",)),
     ("fact", ("make fact", "make facts")),
     ("explain", ("make explain",)),
+    ("view", ("make view",)),
+    ("escapes", ("make escapes",)),
     ("impact", ("make impact", "make impact-base")),
     ("verify-changed", ("make verify-changed",)),
     ("verify-static-changed", ("make verify-static-changed",)),
