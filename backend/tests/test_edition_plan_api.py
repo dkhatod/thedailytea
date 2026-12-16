@@ -296,15 +296,16 @@ async def test_a_frame_that_was_never_composed_is_a_404(
     assert response.status_code == 404
 
 
-async def test_a_legacy_edition_has_no_page_plan(
+async def test_a_legacy_flagged_paper_serves_the_curated_plan(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """The dispatch is not a promise: a legacy paper's edition has no plan to serve."""
+    """`profiles.composer` is inert until S3 drops it: a legacy flag composes curated."""
     user = await make_user(session)
     edition_id, _ = await composed_edition(session, user_id=user, composer="legacy")
     await auth(client, session, user)
     response = await client.get(f"/v1/editions/{edition_id}/plan")
-    assert response.status_code == 404
+    assert response.status_code == 200, response.text
+    assert response.json()["frame_id"] == "a4"
 
 
 async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:

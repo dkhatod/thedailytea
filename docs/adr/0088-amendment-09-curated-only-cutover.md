@@ -130,8 +130,7 @@ helpers to `app/core/`. Each cutover-evidence item it advances names its proof:
   A service-level draft layout, sketch or desk-less `fullest` raises a
   `{kind, code, params}` reason: `test_edition_preview_curated.py::test_a_fullest_question_names_the_desk_it_asks_about`.
 - **Removed consumers have no callers.** The layout editor routes answer 404
-  (`test_layout_api_db.py::test_the_layout_route_is_gone`), the tag dry-run route answers
-  404 (`test_dk0164_tag_dry_run_api.py::test_the_tag_dry_run_route_is_gone`), a preview with
+  (`test_layout_api_db.py::test_the_layout_route_is_gone`), the tag dry-run route is gone (405, `test_dk0164_tag_dry_run_api.py::test_the_tag_dry_run_route_is_gone`), a preview with
   a draft layout answers `422 preview_layout_unsupported`
   (`test_edition_preview_curated.py::test_a_curated_preview_refuses_a_draft_layout`) and
   sketch answers `422 invalid_preview_mode`

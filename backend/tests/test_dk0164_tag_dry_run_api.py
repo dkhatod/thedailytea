@@ -17,4 +17,5 @@ pytestmark = pytest.mark.slow
 async def test_the_tag_dry_run_route_is_gone(api: httpx.AsyncClient, users: list[str]) -> None:
     await sign_up(api, users)
     response = await api.get("/v1/sources/tag-dry-run")
-    assert response.status_code == 404, response.text
+    # The GET route is gone; the sibling `/sources/{id}` method set answers 405.
+    assert response.status_code == 405, response.text

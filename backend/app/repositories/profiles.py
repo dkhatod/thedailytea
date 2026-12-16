@@ -94,11 +94,13 @@ class ProfileRepository(BaseRepository):
         next_compose_at: datetime | None,
     ) -> Profile:
         """Create a paper. The legacy `layout` column is NOT NULL until migration 0043 drops
-        it, so it holds an inert `{}`; `composer` comes from its curated server default."""
+        it (and its generated `layout_schema` needs an integer `schema`), so it holds an
+        inert `{"schema": 3}`; `composer` comes from its curated server default."""
         row = await self._session.execute(
             text(
                 "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at)"
-                " VALUES (:user_id, :name, '{}'::jsonb, CAST(:schedule AS jsonb), :next_compose_at)"
+                " VALUES (:user_id, :name, '{\"schema\": 3}'::jsonb,"
+                " CAST(:schedule AS jsonb), :next_compose_at)"
                 " RETURNING id, name, layout, schedule, next_compose_at"
             ),
             {

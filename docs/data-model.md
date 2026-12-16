@@ -104,7 +104,7 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 `layout` (inert legacy JSON) and its generated `layout_schema`, `archived_at`,
 `composer` — `curated` (database default since migration 0042; ADR-0088 am.09).
   S2 stopped writing either legacy choice: every paper is created on the curated
-  engine with an inert `{}` layout (the column is still NOT NULL), and the
+  engine with an inert `{"schema": 3}` layout (the column is still NOT NULL), and the
   `/layout` editor and layout preset were deleted. Migration 0043 (S3) drops
   both columns. The SQL constraint still permits `intent`; it is not an active
   engine, and no writer exists.

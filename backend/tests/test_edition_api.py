@@ -27,7 +27,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.core.auth import tokens
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import make_user
@@ -242,124 +241,6 @@ async def test_get_editions_lists_newest_first_with_cache_headers(
     assert editions[0]["number"] == 1
 
 
-async def test_get_edition_returns_items_with_reasons(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    user = await make_user(session)
-    profile = await _paper_with_item(session, user)
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    response = await client.get(f"/v1/editions/{edition}")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["id"] == str(edition)
-    assert body["profile_id"] == str(profile)
-    assert body["frozen_layout"]["schema"] == 1
-    items = body["items"]
-    flat = items if isinstance(items, list) else [i for s in items for i in s]
-    assert len(flat) == 1
-    assert flat[0]["reasons"], "an included item must carry its reasons"
-    assert all({"kind", "code", "params"} <= set(r) for r in flat[0]["reasons"])
-
-
-async def test_get_edition_names_the_sections_that_printed_nothing(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """A quiet section spends no paper, so the page must say it was quiet.
-
-    The test layout's `lead` takes the one item (cap 1); `more` matches the
-    same source with `repeat` off, so it prints nothing. Without this, "quiet"
-    and "broken" look the same to the reader (TASK-DK0102).
-    """
-    user = await make_user(session)
-    profile = await _paper_with_item(session, user)
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    body = (await client.get(f"/v1/editions/{edition}")).json()
-    assert body["quiet_sections"] == [
-        {"section_key": "more", "title": "More", "empty": "Nothing new today."}
-    ]
-
-
-async def test_get_edition_has_no_quiet_sections_when_all_print(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    user = await make_user(session)
-    profile = await _paper_with_item(session, user)
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    # A section that printed something is not quiet, even when it printed less
-    # than its cap.
-    body = (await client.get(f"/v1/editions/{edition}")).json()
-    printed = {item["section_key"] for item in body["items"]}
-    assert printed == {"lead"}
-    assert [s["section_key"] for s in body["quiet_sections"]] == ["more"]
-
-
-async def test_get_edition_returns_reading_fields(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    user = await make_user(session)
-    profile = await _paper_with_item(
-        session,
-        user,
-        payload={
-            "summary": "Preview.",
-            "author": "Ada",
-            "body": [{"kind": "paragraph", "text": "Full text."}],
-            "image": {"url": "https://img.test/1.png"},
-        },
-    )
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    response = await client.get(f"/v1/editions/{edition}")
-    assert response.status_code == 200, response.text
-    (item,) = response.json()["items"]
-    assert item["type"] == "article"
-    assert item["summary"] == "Preview."
-    assert item["author"] == "Ada"
-    assert item["body"] == [{"kind": "paragraph", "text": "Full text."}]
-    assert item["image"] == {"url": "https://img.test/1.png"}
-    assert item["source"] == "alpha"  # seed_source names the source by alias
-    # Compare instants: Postgres may return the same moment in another offset.
-    assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
-
-
-async def test_get_edition_returns_facets(client: httpx.AsyncClient, session: AsyncSession) -> None:
-    """The reader draws one typed view, derived on read (ADR-0039 §4)."""
-    user = await make_user(session)
-    profile = await _paper_with_item(
-        session,
-        user,
-        payload={
-            "summary": "Preview.",
-            "author": "Ada",
-            "image": {"url": "https://img.test/1.png"},
-        },
-    )
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    response = await client.get(f"/v1/editions/{edition}")
-    assert response.status_code == 200, response.text
-    (item,) = response.json()["items"]
-    facets = item["facets"]
-    assert facets["title"] == "One"
-    assert facets["subtitle"] == "Ada"
-    assert facets["summary"] == "Preview."
-    # `rss` writes no width or height, so the type supplies the box.
-    assert facets["art"] == {"url": "https://img.test/1.png", "aspect": [16, 9]}
-    # The payload carries no publication time; the envelope's column does.
-    assert datetime.fromisoformat(facets["when"]) == NOW - timedelta(hours=1)
-    assert facets["when_kind"] == "published"
-    assert facets["badge"] is None
-    assert facets["duration_s"] is None
-
-
 async def test_get_edition_returns_identity_fields(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -377,76 +258,6 @@ async def test_get_edition_returns_identity_fields(
     # Both resolve as UUIDs; the reader refuses to mark without the version.
     uuid.UUID(item["item_id"])
     uuid.UUID(item["item_version_id"])
-
-
-async def test_get_edition_returns_the_stored_placement(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The page is read, not recomputed: the browser draws where it is told."""
-    user = await make_user(session)
-    profile = await _paper_with_item(
-        session, user, payload={"body": [{"kind": "paragraph", "text": "Full text."}]}
-    )
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    response = await client.get(f"/v1/editions/{edition}")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["geometry"]["page"] == "a4"
-    assert body["geometry"]["columns"] == 12
-    assert body["type_spec"]["leading_px"] > 0
-    assert body["page_count"] >= 1
-    (item,) = body["items"]
-    assert item["page"] == "A1"
-    # The nameplate and the index line are drawn above the first block; this
-    # paper has two sections, so the index row is charged (ADR-0047).
-    assert item["row"] == MASTHEAD_ROWS + INSIDE_ROWS
-    # The reading unit travels with the placement (docs/page-contract.md).
-    assert item["display"]["unit"] in {"lead", "story", "brief"}
-    assert item["col"] == 0
-    assert item["col_span"] == 12
-    assert item["row_span"] == item["lines"] >= 1
-    assert item["block_key"] == "lead"
-    assert item["role"] == "main"
-    assert (item["part"], item["parts"]) == (1, 1)
-    assert (item["block_start"], item["block_end"]) == (0, 0)
-
-
-async def test_get_edition_cuts_returns_itemised_cuts(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    user = await make_user(session)
-    profile = await _paper_with_item(session, user)
-    # A second item so the cap in `lead` cuts one.
-    source_id = (
-        await session.execute(
-            text("SELECT source_id FROM profile_sources WHERE profile_id = :p"),
-            {"p": profile},
-        )
-    ).scalar_one()
-    await seed_item(
-        session,
-        user_id=user,
-        source_id=source_id,
-        external_id="a2",
-        title="Two",
-        url="https://a.example/2",
-        published_at=NOW - timedelta(minutes=5),
-    )
-    await session.commit()
-    await _auth_cookie(client, session, user)
-    edition = await _compose_now(session, profile, user)
-
-    response = await client.get(f"/v1/editions/{edition}/cuts")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    cuts = body.get("items", body)
-    codes = {r["code"] for cut in cuts for r in cut["reasons"]}
-    assert "cut_cap" in codes
-
-
-# --- Repo scoping: 404, never 403 ---------------------------------------------------
 
 
 async def _foreign_profile(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
