@@ -175,3 +175,36 @@ re-measured live); `cmp` `view failures --full` vs `scripts/escapes.py` byte-ide
 temp-root corrupt-`reds.jsonl` probe exit 2 parity (escapes and view failures in brief/full/json);
 ruff check 0, format 0, pyrefly 0; `check_sizes --changed land/final5` 0 over budget (1 over
 ceiling: `evidence/projection/census.py`, named debt, not growth).
+
+## 12. Rebase 4 onto `941748db6` (land queue 34) — doc conflicts reconciled, census re-derived
+
+`origin/land/final5` moved past `bc41ce133` to `941748db6` (followups-1 and followups-2). All 15
+lane commits were replayed onto `941748db6`; the conflicts in `STATE.md`,
+`docs/projection-layer-design.md` and `evidence/projection/census.json` were resolved on the
+merged tree, not by keeping either side's stale numbers:
+
+- `docs/projection-layer-design.md` §6: the `tip-audit` consumer row is `41 | 24 | 3 | 10 | 4`
+  and the sum line `80 + 74 + 41 + 43 = 238`; the matching-line parenthetical was re-measured on
+  the merged tree (`10 test files (196 matching lines: test_tip_audit.py 88, test_tip_stamps.py
+  50, test_tip_inputs.py 27, test_view.py 19, six smaller files 12)`). The base's
+  `scripts/check_sizes_guard.py` importer row and `tip_stamps` 355 lines in `census.json`
+  survived the replay.
+- `evidence/projection/census.json` was re-derived with `uv run python scripts/rederive.py` on
+  the merged tree: `tip-audit` consumers 41 (code 24, docs 3, tests 10, records 4),
+  `unclassified: 0`, `views_without_ir: 0`; `scripts/tests/test_projection_census.py` 10 passed.
+- `scripts/view.py` 316 L, `escapes.py` targets `escapes,view`; `check_sizes.py --changed
+  941748db6`: 4 changed files, 0 over budget, 1 over ceiling (`evidence/projection/census.py`
+  929/929, named debt, not growth).
+
+**Verified on the clean rebased tip (`00eb86d39`):** `pytest scripts/tests/test_view.py
+scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py
+scripts/tests/test_script_cli_imports.py -q` **50 passed**; parity trio `test_static_argv_parity.py
+harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q` **76 passed**;
+`view failures --full` vs `scripts/escapes.py` `cmp` byte-identical **7051 B**, `--map` ==
+`--full`, brief **161 B**, `--json` **74 rows**; temp-root corrupt-`reds.jsonl` probe:
+`escapes.py --root tmp` exit 2 and `view failures` exit 2 in brief/full/json/map; `ruff check .`
+0 (one pre-existing invalid-`# noqa` warning in `scripts/evidence.py:137`); `reachable.py --check`
+`live 288 · manual 9 · one-shot 1 · orphan 2 — as pinned`; `report.py --check` matches (7 rows,
+4 re-measured live at `00eb86d39`); `make walls-refresh` 0 of 4 to re-read at `00eb86d39`;
+`make tip-audit ARGS=--require-tip` **60/60, 0 red, 0 stale, page 409 B** (all four wall readings
+green: sabotage `f2d91820b`, knob-proofs `bcabb5f33`, scenarios and parity `c2263d9b0`).
