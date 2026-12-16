@@ -132,7 +132,7 @@ named patterns.
 | `scripts/test_health.py` | 342 | renderer | test-health,test-taxonomy | collected | taxonomy queue + collected.json -> test health |
 | `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected,taxonomy | taxonomy queue -> the deletion-queue page |
 | `scripts/toolbelt_card.py` | 202 | printer | card,help | card_doc,explain_tables | explain_tables PROVENANCE -> the toolbelt card |
-| `scripts/trial_report.py` | 687 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
+| `scripts/trial_report.py` | 689 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 316 | renderer | view | explain_tables,knob_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
