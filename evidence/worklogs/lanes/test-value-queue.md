@@ -65,3 +65,29 @@ The deletion queue is committed in `harness/report/test-taxonomy-queue.json`; `m
 ARGS=--deletion-queue` is the live view (rule, evidence, replacement). The pin is 416 after the
 first deletion; regenerate with `make test-taxonomy ARGS=--queue` only when collection exists.
 Do not treat a `subset` row as a twin: 201 of 416 rest on one mutant of another file.
+
+## 9. Rebase onto current `land/final5` (16 Dec, continuation)
+
+Fetched: `origin/land/final5` = `ec681a919` (12 commits ahead of the cut base `5b03b700fd`).
+Rebased the 3 commits; two conflicts-free, the third (`chore(walls)`) conflicted only in the
+generated `scripts/tip_stamps.json` — resolved by taking the base bytes and re-reading at the new
+tip with `make walls-refresh` (bytes dropped as empty, certificates re-recorded in the new commit).
+
+Re-derived at the rebased tip `369634e09` (before the final commit):
+- `uv run python scripts/test_taxonomy.py --queue` + `--check`: **green**, count 416, PINNED 416
+  (redundant 148, unproven 268; weak_evidence 201; cuts 416/215/83/19). Base's new tests
+  (`backend/tests/test_curated_cover_census.py`, `scripts/tests/test_adoption.py`) added **no**
+  queued row; the only JSON diff after regeneration was the `generated` stamp, so the committed
+  queue is byte-equivalent.
+- `evidence/projection/census.py`: re-derived (value_report.py 261 → 311 lines, render
+  `render_deletion_queue` 33; test_taxonomy 694 → 696; test_value 684 → 692; tip-audit consumer
+  37/23/2/10/2) and `docs/projection-layer-design.md` numbers updated to match;
+  `test_projection_census.py` 10 passed.
+- Deleted duplicate: `backend/tests/test_layout_height.py::test_a_legacy_block_without_a_height_still_saves`
+  is still gone on the rebased tip; base did not touch `test_layout_height.py` or `assertions.py`.
+  Pin before `ec681a919` = 417, after = 416.
+- `make walls-refresh`: sabotage red 36/38 guards (2 BASELINE RED), knob-proofs green 17/17,
+  scenarios green 49 cases, parity red 2 pre-existing (`test_a_suppression_is_the_house_pattern_or_carries_a_reason`
+  on `scripts/tests/test_view.py`, `test_no_file_under_scripts_gained_a_raw_runner` on
+  `scripts/tests/suppression_ratchet.py` — both files untouched by this lane, red on the base).
+- `make tip-audit ARGS=--require-tip`: 60/60, 0 red, 0 of 4 walls stale.
