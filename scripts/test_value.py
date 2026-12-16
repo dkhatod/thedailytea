@@ -359,6 +359,79 @@ def _redundancy(
     return f"twin: same {len(mine)} kill(s) as {keeper}", False
 
 
+def _tree() -> tuple[str, bool]:
+    """(the commit this measurement sits on, whether tracked files differ from it).
+
+    A durable report states the tree it measured; an empty string prints as `unknown`, never as
+    clean, because a checkout outside git is not evidence of an unmodified one.
+    """
+    head = proc.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, timeout=30)
+    tree = head.stdout.strip() if head.code == 0 else ""
+    status = proc.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, timeout=30
+    )
+    return tree, status.code == 0 and bool(status.stdout.strip())
+
+
+def _lake_provenance(lake: Path, tree: str) -> dict[str, int]:
+    """How many runs the lake holds, and how many of them were recorded on this tree.
+
+    The lake is machine-local and shared across worktrees, so its timings are evidence from *some*
+    tree, not necessarily this one: a report that says `cost: 5049 known` under its own tree's name
+    when 0 of the lake's runs were made there is the kind of confidence this tool must not print.
+    Zero is printed, never hidden; an unreadable lake is zero rows, never an error.
+    """
+    if not lake.is_file():
+        return {"runs": 0, "at_tree": 0}
+    import duckdb
+
+    try:
+        conn = duckdb.connect(str(lake), read_only=True)
+        try:
+            row = conn.execute("SELECT count(*) FROM runs").fetchone()
+            runs = int(row[0]) if row and row[0] is not None else 0
+            at_tree = 0
+            if tree:
+                at = conn.execute(
+                    "SELECT count(*) FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
+                    " WHERE g.sha LIKE ?",
+                    [f"{tree}%"],
+                ).fetchone()
+                at_tree = int(at[0]) if at and at[0] is not None else 0
+        finally:
+            conn.close()
+    except Exception:  # a lake without runs/git_snapshots has no provenance to read
+        return {"runs": 0, "at_tree": 0}
+    return {"runs": runs, "at_tree": at_tree}
+
+
+def _lake_window(lake: Path) -> tuple[str, str]:
+    """The first and last run recorded in the lake: the window the cost evidence covers.
+
+    An absent lake, or one with no run rows, is ("", "") — the report prints `unknown`, never a
+    date it did not measure. The lake is machine-local like the maps, so this is the only part of
+    a saved report that dates the durations it cites.
+    """
+    if not lake.is_file():
+        return "", ""
+    import duckdb
+
+    try:
+        conn = duckdb.connect(str(lake), read_only=True)
+        try:
+            row = conn.execute(
+                "SELECT min(started_at), max(coalesce(finished_at, started_at)) FROM runs"
+            ).fetchone()
+        finally:
+            conn.close()
+    except Exception:  # a lake without the runs table can date nothing
+        return "", ""
+    if not row or row[0] is None:
+        return "", ""
+    first = str(row[0])[:19].replace(" ", "T")
+    return first, str(row[1] or row[0])[:19].replace(" ", "T")
+
+
 def measure(
     *,
     kill_maps: Sequence[Path],
@@ -416,8 +489,43 @@ def measure(
         peaks=peaks,
     )
     stale = sum(1 for nodeid in catches if nodeid not in set(nodeids))
+    tree, dirty = _tree()
+    lake_from, lake_to = _lake_window(lake)
+    provenance = _lake_provenance(lake, tree)
+    stamps = sorted(str(one.get("at")) for one in documents if one.get("at"))
+    built_at = sorted({str(one.get("sha") or "")[:9] for one in documents if one.get("sha")})
+    edges = sorted(one[:19] for one in (lake_from, lake_to, *(stamps[:1] + stamps[-1:])) if one)
     signals = {
+        "measured": {
+            "tree": tree,
+            "dirty": dirty,
+            "kill_maps_sha": built_at,
+            "window": [edges[0], edges[-1]] if edges else [],
+            "kill_maps_at": [stamps[0], stamps[-1]] if stamps else [],
+            "lake_runs": [lake_from, lake_to] if lake_from else [],
+            "lake": provenance,
+        },
         "kill-map": {
+            "maps": [
+                {
+                    "module": str(one.get("module") or ""),
+                    "judged": int(one.get("judged") or 0),
+                    "killed": int(one.get("killed") or 0),
+                    "survived": int(one.get("survived") or 0),
+                    "invalid": int(one.get("invalid") or 0),
+                    "skipped": int(one.get("skipped") or 0),
+                    "files": len(
+                        {
+                            str(name)
+                            for mutant in one.get("mutants", [])
+                            for name in (mutant.get("files") or [])
+                        }
+                    ),
+                    "seconds": one.get("seconds"),
+                    "source": str(one.get("source") or "unknown"),
+                }
+                for one in documents
+            ],
             "modules": len(documents),
             "mutants": sum(len(one.get("mutants", [])) for one in documents),
             "seconds": round(sum(float(one.get("seconds") or 0) for one in documents), 1),
@@ -468,6 +576,12 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--prune-candidates", action="store_true", help="ranked by cost per value")
     parser.add_argument("--json", action="store_true", help="the same rows, for a tool")
     parser.add_argument(
+        "--out",
+        default="",
+        metavar="PATH",
+        help="also write the report to PATH — the record that outlives the run",
+    )
+    parser.add_argument(
         "--kill-map", default="", metavar="MODULE", help="build a kill map for MODULE"
     )
     parser.add_argument("--max", type=int, default=24, help="mutants per module")
@@ -510,11 +624,24 @@ def _refuse_zero(report: Report, lake: Path, memory: Path) -> None:
         )
 
 
+def _emit(page: str, out: Path | None) -> None:
+    """Print the page and — when `--out` names one — write the same bytes to that record path.
+
+    A record outlives the run; stdout does not. The missing-signal page is written too: which
+    signal was missing is the finding of that night.
+    """
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(page + "\n", encoding="utf-8")
+    print(page)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse(argv)
     if args.kill_map:
         return build_kill_map(args)
     cache = Path(args.cache)
+    out = Path(args.out) if args.out else None
     maps_dir = Path(args.kill_maps) if args.kill_maps else cache / "kill-map"
     maps = [maps_dir] if maps_dir.is_file() else kill_maps_in(maps_dir)
     try:
@@ -530,21 +657,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         _refuse_zero(report, Path(args.lake), Path(args.memory))
     except Missing as gap:
-        print(
-            "test-value: cannot report — a signal is missing, and an absent signal is not a zero."
+        page = "\n".join(
+            [
+                "test-value: cannot report — a signal is missing, and an absent signal is not a"
+                " zero.",
+                f"  signal: {gap.signal}",
+                f"  why:    {gap.why}",
+                "  build it with:",
+                f"      {gap.command}",
+                "exit 2: nothing was measured for that signal.",
+            ]
         )
-        print(f"  signal: {gap.signal}")
-        print(f"  why:    {gap.why}")
-        print("  build it with:")
-        print(f"      {gap.command}")
-        print("exit 2: nothing was measured for that signal.")
+        _emit(page, out)
         return 2
     if args.json:
-        print(value_report.as_json(report))
+        page = value_report.as_json(report)
     elif args.prune_candidates:
-        print(value_report.render_candidates(report))
+        page = value_report.render_candidates(report)
     else:
-        print(value_report.render(report))
+        page = value_report.render(report)
+    _emit(page, out)
     return 0
 
 

@@ -1,6 +1,6 @@
 ---
-governs: scripts/test_value.py scripts/mutation_probe.py scripts/defect_replay.py
-verified: 2026-12-14
+governs: scripts/test_value.py scripts/value_report.py scripts/mutation_probe.py scripts/defect_replay.py
+verified: 2026-12-16
 ---
 
 # What is a test worth? — the value model that makes pruning a measurement
@@ -33,17 +33,52 @@ subset, or a named twin whose keeper is chosen by known-and-lower cost) · `decl
 ## What one report prints
 
 ```
-kill maps: 2 module(s), 24 mutants, 94.6s of mutation, 17 test files inside them; every killer recorded (no -x)
+measured: tree 03e6e9ff2 · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21 (128 run(s) in the lake, 0 recorded at this tree)
+           window edges compare kill maps (UTC +00:00) with lake runs (the recorder's local clock, no offset): treat an edge as +-the local offset
+kill maps: 3 module(s), 36 mutants, 297.8s of mutation, 47 test files inside them; every killer recorded (no -x); 3/3 source=importers (no per-line coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 (10 files selected) · main 8/3/1 (12 files selected) · services/compose 1/11 (37 files selected)
 defect corpus: 14 caught / 19 replayed; 45 nodeid(s) in this tree, 41 no longer collected
-refusal codes: 242 asserted (238 owned by one test); census: backend/tests/test_reason_coverage.py
-cost: 948 known / 7167 tests, 13 file(s) with peak MB; flake: named for 1005 test(s)
-classes: load-bearing 388 · redundant 9 · declared 0 · unproven 168 · unmeasured 6602
+refusal codes: 246 asserted (243 owned by one test); census: backend/tests/test_reason_coverage.py
+cost: 5049 known / 8885 tests, 14 file(s) with peak MB; flake: named for 8089 test(s)
+classes: unmeasured 8093 · redundant 20 · load-bearing 380 · declared 0 · unproven 392   of 8885 tests
+
+THE FINDING
+unmeasured: 8093 of 8885 tests — the model is BLIND, not exonerating: 3 app module(s) have a kill map
+redundant: 20 of 8885 tests — another test covers every break they notice; read it against the unmeasured count above, never alone
+unproven: 392 of 8885 tests — inside the modules a kill map covers, and no signal earned them
+  their cost: 0.2s known for 47 of them; 345 have no measured duration (never counted as cheap)
+  a survivor is bounded by the map's reach: in the 3 module(s) mapped source=importers the whole importer set ran for every mutant, so 0 killed there says those importers notice none of these breaks — never that the module's tests are worthless
 ```
 
-The finding is the last two lines, read together: **168 tests are unproven and 13.5 s of them are
-measured, and 6602 tests cannot be judged at all because only 2 of the app's modules have a kill
-map.** The second number is the honest one — a value model's coverage is the bottleneck, not its
-arithmetic.
+**The headline leads with `unmeasured` and `redundant` is second, and the denominator is on the
+same line.** Any sentence that says "only 9 tests are redundant" without "of 7 167, 6 602
+unmeasured" is the failure this page exists to prevent. The classes line and `THE FINDING`
+carry the total for that reason, and a test pins the order.
+
+The 14 Dec full run (7 167 tests) read `load-bearing 388 · redundant 9 · declared 0 ·
+unproven 168 · unmeasured 6 602`. **The unmeasured count is a function of the map set (and the
+tree), not one "newer" number.** On the 8 885-nodeid collection of 16 Dec, three map sets, each
+proved with `--kill-maps <dir>`:
+
+| kill maps | mutants / detector files | unmeasured of 8 885 |
+|---|---|---|
+| the 3 in the sample above (`services/compose`, `main`, `api/v1/editions`) | 36 / 47 | **8 093** |
+| the taxonomy lane's 5 (`picture_quality`, `layouts`, `picture_scope`, `source_tag_report`, `matte`) | 46 / 36 | **7 995** (its recorded figure; **7 998** when its committed files are read on this tree) |
+| these 3 + `layouts.json` + `matte.json` | 54 / 65 | **7 766** |
+
+Each is right for its own map set; the taxonomy lane's `7 995` is its measurement on its own tip,
+not a correction of `8 093`, and the three-test drift between 7 995 and 7 998 is the detector set
+breathing between tips. Quote the map set — and the tree — whenever you quote the count.
+
+**The `measured:` line names the tree, the window and the lake's provenance.** The kill maps and
+the lake are machine-local (`.cache/`), so a saved report is the thing that outlives a run;
+without a commit and a date span it is a number with no tree and no time. `window` is the span of
+the evidence it read (kill maps' `at`, the lake's first/last run), `unknown` when absent — never
+blank, never a zero. It also says how many of the lake's runs were recorded **at this tree**: the
+lake is shared across worktrees, so `cost: 5049 known` can be timings from other lanes' trees, and
+the line prints `128 run(s) in the lake, 0 recorded at this tree` rather than implying they were
+made here. The two frame clocks differ — a kill map stamps UTC (`+00:00`), a lake run carries the
+recorder's local clock with no offset — and the window compares their wall-clock text, so a
+second line says to treat an edge as ± the local offset.
 
 ## Cost, and where it goes
 
@@ -51,8 +86,9 @@ arithmetic.
   mutant runs only the test *files* that executed the mutated line. Measured on this tree:
   `matte.py` 12 mutants in 47–50 s; `api/v1/editions.py` 12 mutants in 54 s with **0 killed** (the
   ten files that import the app never execute those endpoints — a real finding, printed).
-- A second `--report` is ~3 s: the maps are JSON under `.cache/tdt-visibility/test-value/kill-map/`
-  and the collection (7167 nodeids, ~8 s, ~2.1 GB) is cached; `--refresh-collect` re-measures it.
+- A second `--report` is ~4 s: the maps are JSON under `.cache/tdt-visibility/test-value/kill-map/`
+  and the collection is cached (8 885 nodeids on 16 Dec: 139 s to collect the first time,
+  0.9 MB on disk); `--refresh-collect` re-measures it.
   **One file per module, at the module's own path** — `kill-map/backend/app/curated/editor/plan.json`,
   not `kill-map/plan.json`. The document's identity is the module path, so three `plan.py` modules
   are three maps; keyed by stem they were one, each overwriting the last. A stem-keyed map from
@@ -60,21 +96,88 @@ arithmetic.
   a path-keyed map of the same module wins, because two maps of one module are two numbers for one
   fact.
 - The hint `source: importers` in a map means the lake had no per-line rows for that module and the
-  probe fell back to the import graph. Prime it once with
-  `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest <files>`.
+  probe fell back to the import graph: **every mutant then runs the whole importer set**, so a
+  survivor is bounded by that set's reach, not a verdict on the module's tests (`0 killed` in a
+  module whose importers never execute those endpoints says nothing about the endpoints). The
+  `kill maps:` header line prints the reach beside the count — `3/3 source=importers (no per-line
+  coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 (10 files selected) ·
+  main 8/3/1 (12 files selected) · services/compose 1/11 (37 files selected)` — with the selected
+  file count and the `skipped` tail per module, and `THE FINDING` adds one line saying so. Prime
+  per-line coverage with `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> --
+  uv run pytest <files>`.
+- **A map's `source` can change under it without a word.** `has_lake_rows` is true as soon as the
+  lake holds **one** row for the module, so a partial coverage run (or a copied lake with a
+  fixture's rows — measured 16 Dec: `main.py`'s four rows in a sibling's lake) flips the next map
+  from `importers` to `lake`, which then selects only the tests those rows recorded and reads as
+  `0 files selected` / `0 killed` (seen live: `main 0/12 (0 files selected)`). The reach in the
+  `kill maps:` line makes the flip visible; check `source` in the map (and its `file_sha256`)
+  before comparing two counts.
 
 ## What this cannot see, and will not pretend to
 
 - A test that protects a **promise** rather than a line — accessibility, determinism, copy tone,
   time and memory — earns none of the four signals. It looks unproven. That is why every such row
   says so, and why declaring is allowed but is not proof.
-- **Sampling**: `--max 12` of a module's mutants. "Unique" means unique among the mutants we
-  generated. The report says `24 mutants`, never "all of them".
+- **Sampling**: `--max 12` of a module's mutants (the default is 24). "Unique" means unique among
+  the mutants we generated. The report says `36 mutants`, never "all of them".
 - **Stale corpora and hop distance**: 41 of the corpus's nodeids no longer exist; a mutant on a line
   no recorded test executes is a survivor *by construction*, and the probe says so.
 - **A twin is not a duplicate in the world**: an identical kill-set can hide layered assertions
   (recon, composition cluster: coverage overlap overstates redundancy). The evidence here is
   stronger than coverage — the same mutants failed — but it is still only the mutants we generated.
+
+## The nightly record, advisory until `unmeasured` is a minority
+
+`.github/workflows/nightly.yml`'s `coverage` job (the one that builds the accumulated lake, so
+the cost signal exists) primes **both** signals a fresh runner lacks, then runs the report:
+
+```sh
+# Prime kill maps (advisory, never blocks) -- the maps are machine-local by design, so a
+# fresh runner has none; the lake this job just built carries per-line coverage, so each
+# mutant runs only the test files that executed the mutated line (source=lake).
+for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
+  uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 240 --timeout 30 || true
+done
+# Prime memory rows (advisory, never blocks) -- one bounded shard of the test files:
+# without a peak_mb row the report exits 2 on `cost`, not on `kill-map`.
+uv run python scripts/mem_profile.py --globs 'backend/tests/test_*.py' --shard 1/60 --cap-s 45
+# Worth report (advisory, never blocks)
+uv run python scripts/test_value.py --report --out harness/report/test-value.md
+```
+
+Why two primes: with maps present and no `memory.jsonl` the report **still exits 2** — `signal:
+cost … has no peak_mb row` — because nothing else in the job writes one (`.cache/` is gitignored;
+the lake artifact carried only `visibility.duckdb`). Measured on 16 Dec from a fresh state: the
+kill-map loop took 163 s (compose 37 importer files, editions 10, main flipped to `source=lake` on
+four fixture rows and read `0 files selected`), the memory shard took 156 s for 10 files (3 killed
+at the guard's 45 s cap, still measured), and the report then exited **0**. The memory rows ride
+the `nightly-lake-*` artifact (`memory.jsonl` beside `visibility.duckdb`) and the merge step
+restores them, so peak MB accumulates instead of starting from zero each night.
+
+The kill-map prime's `--deadline 240` covers `main`'s measured **174.82 s** of mutation (211 s
+wall, one mutant hung past two 60 s attempts) — at 120 s a fresh runner would have truncated it;
+the outer timeout is deadline + 120 s and `--timeout 30` caps a retry at 60 s, so the step stays
+bounded. A cold runner that still runs past the deadline gets a smaller map, and the report's
+`skipped` count in the reach line says so.
+
+`--out PATH` writes the same page it prints to a path that outlives the run (the missing-signal
+page too — which signal was absent is that night's finding). The workflow uploads that file as
+the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). All three steps are
+`continue-on-error: true` and write no `*_RC` variable: **a failure here is a report, not a merge
+gate.**
+
+**Why advisory.** `unmeasured` is still ~90 % of the suite (8 093 of 8 885 with these 3 maps;
+7 995 with the taxonomy lane's 5, both 16 Dec): a blocking gate over 10 % coverage would be a lie
+with a check attached. What would justify blocking: `unmeasured` below half the collected tests —
+which needs kill maps over far more than the three modules the nightly primes — *and* the report
+green on two consecutive nightly runs, which the two primes make reachable (before them a fresh
+runner exited 2 on `kill-map`, and after a map prime alone it exited 2 on `cost`); even then the
+gate may only fail on a **regression in the count**, never be a deletion tool.
+
+The kill maps are machine-local by design (`.cache/tdt-visibility/test-value/kill-map/`), so a
+fresh CI runner has none until the priming step builds them; if that step fails for a module, its
+map is simply missing and the report says so — an absent signal is not a zero. Locally, a
+`--keep-kills` directory or a per-line coverage run does the same job.
 
 ## The ratchet
 
