@@ -103,7 +103,14 @@ available upgrade to this gate:
 TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- uv run pytest <files>
 ```
 
-until then, `×1` is deliberate and the pin at 208 carries the caveat rather than hiding it.
+Do not add `-p no:cacheprovider` to that pytest call. It disables the plugin that defines
+`cache_dir`, the repo's pytest config sets `cache_dir`, and the run dies in 0.6 s with
+`ERROR: Unknown config option: cache_dir` — `exit 4`, 191 tests `not_run`, nothing measured. That
+is how the first attempt here failed.
+
+Until ranges exist, `×1` is deliberate and the pin at 208 carries the caveat rather than hiding it.
+A test guards the other direction: the moment a real nodeid carries a range, it goes red and says to
+re-map with `source=lake`, regenerate, and lower the pin by what the stricter gate removes.
 
 ### Which modules to map next
 
