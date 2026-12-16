@@ -303,15 +303,15 @@ Then `416 -> 414`: two more exact duplicates that the first pass left, both foun
 bodies rather than the kill-sets — the third `validate_layout(DEFAULT_LAYOUT)` copy in
 `backend/tests/test_layout_look_width.py` (`test_a_legacy_block_with_neither_key_still_saves`, its
 census entry went too; `test_the_default_preset_is_valid` stays), and
-`backend/tests/test_picture_facts_10.py::test_a_photograph_like_ground_states_no_box`, whose
+`test_a_photograph_like_ground_states_no_box` in `backend/tests/test_picture_facts_10.py`, whose
 fixture (`photograph_like`) and assertion are byte-identical to
 `test_a_plain_picture_states_no_baked_text` in `test_picture_facts_9.py` (that copy stays: set 10 skips
 without the OCR model, set 9 does not). The pin in `scripts/test_taxonomy.py`, the committed queue and
 `make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other 134
 non-chain `redundant` rows are NOT pruned**: every one of them rests on a single generic mutant
-(`matte.py::cmp@204#0` for 6, `picture_quality.py::negate@213#0` for 49, `layouts.py::cmp@174#0`
-and `cmp@198#0` for 79) that 86-90 tests kill incidentally; their named replacements assert other
-behaviour and would not catch their breaks.
+(a `cmp` mutant in `matte.py` at line 204 for 6, `negate` in `picture_quality.py` at line 213 for
+49, `cmp` in `layouts.py` at lines 174 and 198 for 79) that 86-90 tests kill incidentally; their
+named replacements assert other behaviour and would not catch their breaks.
 
 ## The ratchet, and what it refuses to pin
 
