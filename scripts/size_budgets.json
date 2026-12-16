@@ -1614,6 +1614,7 @@
   "scripts/tests/test_compose_overlay.py": 70,
   "scripts/tests/test_concepts.py": 640,
   "scripts/tests/test_explain.py": 560,
+  "scripts/tests/test_explain_setup_steps.py": 88,
   "scripts/tests/test_explain_targets.py": 229,
   "scripts/tests/test_flake_hunt.py": 259,
   "scripts/tests/test_kill_map.py": 141,
