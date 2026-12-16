@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1161 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1404 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2565 either way.
+- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1461 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2626 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -39,7 +39,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 30 | 335 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 31 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
@@ -252,13 +252,13 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 210 | 207 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 201 | 9 |
-| `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 195 | 310 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 203 | 9 |
+| `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 197 | 310 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 192 | 32 |
-| `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 112 | 235 |
-| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 93 | 346 |
-| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 85 | 45 |
-| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 83 | 77 |
+| `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 113 | 235 |
+| `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 94 | 346 |
+| `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 86 | 45 |
+| `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 84 | 77 |
 | `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 69 | 3 |
 | `Part` | `backend/app/curated/flow/blocks.py::Part` | One measured part of a block, where it sits in the block, and the space above it. | 65 | 102 |
 | `of` | `backend/app/curated/contracts/picture_facts.py::of` | The one accessor every caller uses; a picture has no second fact record. | 59 | 3 |
@@ -267,7 +267,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `FlowError` | `backend/app/curated/flow/errors.py::FlowError` | The flow cannot compose this input: it says which, and refuses. | 43 | 2 |
 | `Entry` | `backend/app/curated/contracts/facts.py::Entry` | One row of a stated band: a fact, never a zone or a guessed number. | 36 | 26 |
 | `Item` | `backend/app/curated/flow/columns.py::Item` | One thing a column may take, measured before the pour begins. | 35 | 48 |
-| `Context` | `backend/app/curated/critic/rules/base.py::Context` | The four documents one rule reads, and the frame they were composed for. | 32 | 49 |
+| `Context` | `backend/app/curated/critic/rules/base.py::Context` | The four documents one rule reads, and the frame they were composed for. | 33 | 49 |
 | `Section` | `backend/app/curated/flow/section_types.py::Section` | One section of the edition: its head (if any) and the items poured after it. | 31 | 56 |
 | `height_of` | `backend/app/curated/flow/block_layout.py::height_of` | A block's height: the deepest bottom any of its parts reaches. | 29 | 3 |
 | `render` | `backend/app/curated/flow/block_layout.py::render` | The block's parts in reading order, each measured at `w_px` (or its column of a row). | 29 | 17 |
@@ -275,8 +275,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `RuleRow` | `backend/app/curated/critic/rules/base.py::RuleRow` | One finding: which rule, which page, and why — as a structured reason. | 27 | 25 |
 | `make_plan` | `backend/app/curated/editor/plan.py::make_plan` | One cut of one day: the features, the order, the pairings and the rundown. | 27 | 165 |
 | `Picture` | `backend/app/curated/contracts/blocks.py::Picture` | A picture's identity and the one fact record measured from its own pixels. | 26 | 174 |
+| `style_document` | `backend/app/curated/styles/__init__.py::style_document` | The named style as plain data, for a caller that breaks one field. | 25 | 8 |
 | `sized` | `backend/app/curated/facts/pictures.py::sized` | One picture from its payload, stated at the size the source or its URL gives. | 24 | 170 |
-| `style_document` | `backend/app/curated/styles/__init__.py::style_document` | The named style as plain data, for a caller that breaks one field. | 24 | 8 |
 | `DeskPlan` | `backend/app/curated/contracts/editorial.py::DeskPlan` | A desk's ordered ownership and references into the global plan. | 22 | 26 |
 | `FormDirection` | `backend/app/curated/contracts/form_grammar.py::FormDirection` | One selected route's five decisions, with one reason per decision. | 22 | 16 |
 | `Keyed` | `backend/app/curated/flow/keyed.py::Keyed` | Words the paper prints, and the ledger numbers those words state. | 21 | 11 |
@@ -308,9 +308,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Built` | `backend/app/curated/flow/section_types.py::Built` | The working state while the sections are built: notes, pairings, the notice run. | 12 | 52 |
 | `Creator` | `backend/app/curated/contracts/facts.py::Creator` | Who made the item. | 12 | 5 |
 | `Draft` | `backend/app/curated/facts/types.py::Draft` | What one source states about one item, before the shared rules apply. | 12 | 50 |
+| `FitCode` | `backend/app/curated/contracts/common.py::FitCode` | One move the composer made to close a short page. | 12 | 10 |
 | `When` | `backend/app/curated/contracts/facts.py::When` | When the item happened: an instant, and what kind of instant it is. | 12 | 15 |
 | `block_item` | `backend/app/curated/flow/pieces.py::block_item` | Render a style block and wrap it as one item the flow may place. | 12 | 62 |
-| `FitCode` | `backend/app/curated/contracts/common.py::FitCode` | One move the composer made to close a short page. | 11 | 10 |
 | `Box` | `backend/app/curated/critic/geometry.py::Box` | A rectangle in page coordinates, and the primitive it came from, if any. | 10 | 23 |
 | `CutRule` | `backend/app/curated/contracts/body_cut.py::CutRule` | The style's cut values. | 10 | 88 |
 | `Edition` | `backend/app/curated/editor/types.py::Edition` | One cut of one day: the pool, the reader's choices, and what came before. | 10 | 28 |
@@ -605,6 +605,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `own_picture` | `backend/app/curated/flow/page_offers.py::own_picture` | The article's own next picture, at its own size: the page's own material, never forced. | 3 | 64 |
 | `pack_page` | `backend/app/curated/flow/board.py::pack_page` | Fill one page with as much of `entries` as fits, in the entries' own order. | 3 | 138 |
 | `page_badness` | `backend/app/curated/critic/badness.py::page_badness` | One page's cost: the findings on it, and the foot it left empty. | 3 | 3 |
+| `page_holes` | `backend/app/curated/flow/page_end_hole.py::page_holes` | Every page the band ladder may be offered, with the depth its ink reaches. | 3 | 13 |
 | `pairing_items` | `backend/app/curated/flow/pairing.py::pairing_items` | The pairing line that follows a feature, when the editor made one (§5 pairing). | 3 | 84 |
 | `part_words` | `backend/app/curated/flow/pieces.py::part_words` | The words a part prints, its wrapped lines joined as the text they were broken from. | 3 | 10 |
 | `preview_grid` | `backend/app/curated/flow/row.py::preview_grid` | One uniform preview block: outlet, headline, first lines and minutes per cell. | 3 | 101 |
@@ -796,6 +797,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `label` | `backend/app/curated/flow/printed_body.py::label` | The style's label, with figures formatted from this frame's keyed values. | 2 | 7 |
 | `largest_hole` | `backend/app/curated/critic/geometry.py::largest_hole` | The largest empty rectangle inside `content`, above `floor`. | 2 | 40 |
 | `largest_remainder` | `backend/app/curated/contracts/minutes.py::largest_remainder` | Whole shares whose sum is exactly `total`, with ties broken by key. | 2 | 10 |
+| `law_share` | `backend/app/curated/flow/page_air.py::law_share` | The share of a sheet that may stand empty: the style's own row, and no second copy. | 2 | 13 |
 | `leaf` | `backend/app/curated/flow/blocks.py::leaf` | One part that draws something, measured at `w_px`; its place is set by `_place`. | 2 | 39 |
 | `lede` | `backend/app/curated/flow/desk_words.py::lede` | — | 2 | 5 |
 | `ledger_with` | `backend/app/curated/flow/more_entries.py::ledger_with` | A new ledger with the numbers a late page prints, never a replacement of one. | 2 | 12 |
@@ -829,7 +831,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `own_end` | `backend/app/curated/flow/pour_membership.py::own_end` | Where the run of items that belong to the page's own piece ends (§13). | 2 | 20 |
 | `own_picture_reason` | `backend/app/curated/flow/page_offers.py::own_picture_reason` | The article's own picture took the page end: the size it earned and the air it saved. | 2 | 15 |
 | `pacing_of` | `backend/app/curated/critic/rhythm.py::pacing_of` | The pacing series: the dominant block's area share, one number per spread. | 2 | 3 |
-| `page_holes` | `backend/app/curated/flow/page_end_hole.py::page_holes` | Every page the band ladder may be offered, with the depth its ink reaches. | 2 | 24 |
 | `pairings` | `backend/app/curated/editor/order.py::pairings` | One pairing per feature at most, from the items the edition did not feature. | 2 | 29 |
 | `palette` | `backend/app/curated/contracts/palette.py::palette` | The colours the edition prints in, resolved ONCE from the reader's Look (§2.10). | 2 | 35 |
 | `palette_for_look` | `backend/app/curated/contracts/palette.py::palette_for_look` | The colours one named Look prints in; a page may name its own department. | 2 | 27 |
@@ -904,6 +905,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `table_items` | `backend/app/curated/flow/table_part.py::table_items` | One measured item per chunk: header, ruled rows, bands, stacked if wide. | 2 | 226 |
 | `totals` | `backend/app/curated/editor/order.py::totals` | The features' printed minutes, as the cover states them (design §12.5). | 2 | 21 |
 | `unrecoverable` | `backend/app/curated/facts/page_frame.py::unrecoverable` | Why a cleaned body is a short entry rather than a page, or `None` when it is one. | 2 | 23 |
+| `unstated_air` | `backend/app/curated/flow/page_air.py::unstated_air` | The pages over the law that state nothing, as page -> (share of the sheet, slack px). | 2 | 16 |
 | `validate_form_marks` | `backend/app/curated/flow/form_marks.py::validate_form_marks` | One crossing and one monumental, counted on the marks the plan actually carries. | 2 | 11 |
 | `values_for` | `backend/app/curated/flow/composition_facts.py::values_for` | The words a block may state, resolved from typed facts and style labels. | 2 | 24 |
 | `waiting_after` | `backend/app/curated/flow/tempo.py::waiting_after` | Where the section that waits behind a notice run stands in `after`, or None. | 2 | 15 |
@@ -1235,12 +1237,12 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 13 | 16 |
-| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template and output columns. | 10 | 11 |
+| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 11 | 20 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
+| `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 9 | 87 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
-| `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 8 | 87 |
 | `run_root` | `harness/bin/tdt_test_visibility/home.py::run_root` | Every run dir the observer writes and reads: `HOME_ENV`, else the shared one. | 8 | 6 |
 | `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 6 | 39 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 294 |
@@ -1282,6 +1284,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 12 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
+| `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
 | `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 2 | 45 |
 | `inspect_command` | `harness/bin/tdt_test_visibility/binding.py::inspect_command` | Detect a pytest token; never rewrite the caller's selection or flags. | 2 | 68 |
 | `load_events` | `harness/bin/tdt_test_visibility/summary.py::load_events` | — | 2 | 39 |
@@ -1313,6 +1316,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
 | `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
+| `Name` | `scripts/reachable_graph.py::Name` | Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file. | 2 | 42 |
 | `PageChange` | `scripts/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
 | `Pair` | `scripts/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
 | `Ran` | `scripts/ops_types.py::Ran` | One child: its verdict, its seconds, and the text it printed (kept, never re-read). | 2 | 17 |
