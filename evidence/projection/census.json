@@ -1541,7 +1541,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 695,
+   "lines": 693,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -2032,11 +2032,11 @@
    ]
   },
   "tip-audit": {
-   "total": 50,
+   "total": 51,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 13,
+   "records": 14,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2976,7 +2976,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38494,
+  "orphan_lines": 38492,
   "views_without_ir": 0
  }
 }
