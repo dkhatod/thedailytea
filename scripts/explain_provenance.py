@@ -678,15 +678,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="`make verify-static` runs the *script* (Makefile::verify-static) rather than the "
         "target; the [[instrument]] row runs `make vocabulary`, so selftest is its invoker",
     ),
-    Provenance(
-        "view",
-        "none",
-        1,
-        "gate:selftest",
-        declared="`harness/selftest.toml`'s `[[instrument]]` row is its invoker and its reader:"
-        " `make selftest` runs `make view ARGS=census` (a page line) and refuses an unknown view,"
-        " and `scripts/tests/test_view.py` pins the two views byte for byte",
-    ),
+    Provenance("view", "none", 1, "gate:selftest"),
     Provenance(
         "walls-refresh",
         "the certificate file `scripts/tip_stamps.json` and the measured seconds beside it",
