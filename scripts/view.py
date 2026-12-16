@@ -10,8 +10,9 @@ declared brief flags stays zero and `--map` is the only alias a caller spelled b
 
 Nothing here restates a count or a page: each row hands the verb the renderer that already owns
 it (`explain_brief` for the census brief and map, `tip_audit` for the walls page, `escapes` for
-the failures page and rows), so the view cannot drift from the page it stands in for. A view's `full_budget_bytes` is its first measured
-size; `scripts/tests/test_view.py` pins brief (≤ 512 B), full (== the budget and, for the
+the failures page and rows), so the view cannot drift from the page it stands in for. A view's
+`full_budget_bytes` is its first measured size; `scripts/tests/test_view.py` pins brief (≤ 512 B),
+full (== the budget and, for the
 census, the live baseline in `evidence/projection/census.json`) and the JSON rows, and proves a
 drifted answer reds.
 
@@ -167,7 +168,7 @@ def _failures_answer(root: Path = ROOT) -> escapes.Answer | None:
 
 
 def _failures_code(answer: escapes.Answer | None) -> int:
-    """Escapes' own exit code: 0 when the ledgers support a reading, 2 when nothing is measurable."""
+    """Escapes' own exit code: 0 when the ledgers support a reading, 2 when nothing is."""
     return 0 if answer is not None and answer.measured() else 2
 
 
@@ -241,7 +242,7 @@ VIEWS: tuple[View, ...] = (
         verdict=_failures_verdict,
         brief=_failures_brief,
         full=_failures_full,
-        full_budget_bytes=7056,
+        full_budget_bytes=7051,
     ),
 )
 

@@ -1699,7 +1699,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 315,
+   "lines": 316,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
@@ -2916,7 +2916,7 @@
    "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 38140,
+  "orphan_lines": 38141,
   "views_without_ir": 0
  }
 }

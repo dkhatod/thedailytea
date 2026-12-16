@@ -63,7 +63,9 @@ def test_failures_page_size_is_pinned_and_a_drift_reds(monkeypatch: pytest.Monke
     assert answer is not None
     clean = view._failures_full()
     assert clean.code == 0
-    assert len(clean.text.encode("utf-8")) == pinned
+    # The page prints ` (clean)` on a clean tree and ` (dirty tree)` on a lane's dirty one: 5 B.
+    expected = pinned if not answer.dirty else pinned + len(" (dirty tree)") - len(" (clean)")
+    assert len(clean.text.encode("utf-8")) == expected
     monkeypatch.setattr(view.escapes, "render", lambda a: view.escapes.rate_line(a))
     drifted = view._failures_full()
     assert len(drifted.text.encode("utf-8")) != pinned, (
@@ -90,7 +92,7 @@ def test_failures_json_rows_are_one_per_reds_defect_in_window() -> None:
 def test_a_real_corrupt_ledger_gives_the_failures_view_escapes_exit_code(
     corrupt: str, tmp_path: Path
 ) -> None:
-    """A corrupt ledger in a temp copy reds escapes; the view exits with escapes' code in every mode."""
+    """A corrupt ledger in a temp copy reds escapes; the view exits with escapes' code."""
     for rel in LEDGERS:
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -100,10 +102,7 @@ def test_a_real_corrupt_ledger_gives_the_failures_view_escapes_exit_code(
         else:
             target.write_bytes(source.read_bytes())
     want = _run("scripts/escapes.py", "--root", str(tmp_path)).code
-    got = {
-        mode: view.main(["failures", *flags], root=tmp_path)
-        for mode, flags in MODES
-    }
+    got = {mode: view.main(["failures", *flags], root=tmp_path) for mode, flags in MODES}
     assert want == 2, "a corrupt ledger must red escapes, or this parity proves nothing"
     assert set(got.values()) == {want}, f"view dropped escapes' exit {want}: {got}"
 
