@@ -33,6 +33,7 @@ recipe, so a line there is a finding named `fragile`.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from collections.abc import Iterator
@@ -173,179 +174,27 @@ HISTORICAL: dict[tuple[str, str], str] = {
 }
 
 
-#: The debt the whole-path rule found on its first run, 16 Dec: 40 paths in 18 ADRs, every one of
-#: them naming code that the commit which rewrote the subsystem deleted. Licensed rather than
-#: annotated inside the ADR on purpose -- the entry carries its reason, and "the record keeps what
-#: it decided, not a map" is true of all 40, whereas 40 `(removed)` stamps inside 18 accepted
-#: records would edit the owner's decisions to satisfy a linter.
+#: The whole-path absences this sweep licenses, as `((doc, cited), reason)`, read from
+#: `doc_path_ledger.json` beside this script. Data, not a literal here: it is an inventory of the
+#: tree, not a rule about it, and 40 entries of prose would out-size the rule that reads them.
 #:
-#: This ledger may only shrink. `scripts/tests/test_check_doc_citations.py` reads the tree and
-#: fails on an entry the docs no longer say, so a fixed path cannot leave its licence behind for
-#: the next phantom to spend, and the count below is the size of the debt, printed every run.
-_DELETED = "deleted before 16 Dec, when the whole-path rule first read it"
+#: The ledger may only shrink, and both directions are pinned in
+#: `scripts/tests/test_doc_whole_paths.py`: the length, and a walk of the tree, so an entry that
+#: licenses a citation the sweep no longer produces is a spare key and fails there.
+LEDGER = Path(__file__).resolve().parent / "doc_path_ledger.json"
 
-BARE_PATH_LEDGER: dict[tuple[str, str], str] = {
-    (
-        "docs/adr/0013-rss-extraction-settings-and-config-identity.md",
-        "backend/app/core/sources/extraction.py",
-    ): _DELETED,
-    (
-        "docs/adr/0013-rss-extraction-settings-and-config-identity.md",
-        "backend/tests/test_source_extraction_db.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_candidate_service_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_attempt_service_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_height_service_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_height_boundary_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_band_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_band_resume_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_multi_grid_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0052-placement-aware-claims.md",
-        "backend/tests/test_dk0164_owned_queue_probe.py",
-    ): _DELETED,
-    (
-        "docs/adr/0071-a-composition-stance-proposal.md",
-        "backend/app/composition/stance.py",
-    ): _DELETED,
-    (
-        "docs/adr/0071-a-composition-stance-proposal.md",
-        "backend/app/composition/banker.py",
-    ): _DELETED,
-    (
-        "docs/adr/0072-amendment-02-justified-image-promotion.md",
-        "backend/app/composition/intent/pagination.py",
-    ): _DELETED,
-    (
-        "docs/adr/0072-amendment-02-justified-image-promotion.md",
-        "backend/tests/test_composition_pictures.py",
-    ): _DELETED,
-    (
-        "docs/adr/0075-a-repeat-prints-unless-it-proves-itself-a-divider.md",
-        "backend/tests/test_composition_dividers.py",
-    ): _DELETED,
-    (
-        "docs/adr/0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md",
-        "backend/tests/test_composition_dividers.py",
-    ): _DELETED,
-    (
-        "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md",
-        "backend/tests/test_composition_dividers.py",
-    ): _DELETED,
-    (
-        "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md",
-        "backend/tests/test_composition_identity.py",
-    ): _DELETED,
-    (
-        "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md",
-        "backend/app/composition/intent/trailer.py",
-    ): _DELETED,
-    (
-        "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
-        "backend/tests/test_composition_split_devices.py",
-    ): _DELETED,
-    (
-        "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
-        "backend/app/composition/intent/pagination.py",
-    ): _DELETED,
-    (
-        "docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md",
-        "backend/tests/test_compose_intent.py",
-    ): _DELETED,
-    (
-        "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
-        "backend/app/composition/intent/pagination.py",
-    ): _DELETED,
-    (
-        "docs/adr/0084-a-page-states-its-head-once.md",
-        "backend/app/composition/intent/subheads.py",
-    ): _DELETED,
-    (
-        "docs/adr/0084-a-page-states-its-head-once.md",
-        "backend/tests/test_composition_subheads.py",
-    ): _DELETED,
-    (
-        "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md",
-        "backend/app/composition/intent/trailer.py",
-    ): _DELETED,
-    (
-        "docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md",
-        "backend/tests/test_composition_banners.py",
-    ): _DELETED,
-    (
-        "docs/adr/0086-the-pin-is-this-paper.md",
-        "backend/app/composition/intent/pin.py",
-    ): _DELETED,
-    (
-        "docs/adr/0087-a-page-holds-placements-not-an-item.md",
-        "backend/app/services/compose_intent.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/app/curated/editor/memory.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/migrations/versions/20261124_0900_0024_reader_depth.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/tests/test_curated_memory_repo.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/tests/test_curated_retirement.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/tests/test_curated_tomorrow.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
-        "backend/tests/test_read_summary.py",
-    ): _DELETED,
-    (
-        "docs/adr/0096-the-paper-remembers-in-ids.md",
-        "backend/app/curated/editor/memory.py",
-    ): _DELETED,
-    (
-        "docs/adr/0071-a-composition-stance-proposal.md",
-        "backend/app/composition/pages.py",
-    ): _DELETED,
-    (
-        "docs/adr/0071-a-composition-stance-proposal.md",
-        "backend/app/composition/blocks.py",
-    ): _DELETED,
-    (
-        "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
-        "backend/app/composition/intent/plan.py",
-    ): _DELETED,
-    (
-        "docs/adr/0086-the-pin-is-this-paper.md",
-        "backend/app/composition/intent/lead.py",
-    ): _DELETED,
-}
+
+def _ledger(path: Path = LEDGER) -> dict[tuple[str, str], str]:
+    """Every licensed absence, keyed by the doc and the citation as written."""
+    loaded = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        (doc, cited): loaded["reason"]
+        for doc, citations in loaded["licenses"].items()
+        for cited in citations
+    }
+
+
+BARE_PATH_LEDGER: dict[tuple[str, str], str] = _ledger()
 
 HISTORICAL.update(BARE_PATH_LEDGER)
 
