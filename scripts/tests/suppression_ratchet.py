@@ -81,7 +81,7 @@ _TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
 #: belt-and-braces. The exact tokenized count is asserted against this constant, so an addition
 #: reds without demanding rows, and a removal lowers the number in the same diff that pays it
 #: down — a walk that went blind reads 0 and reds too.
-FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {".": 0, "backend": 380, "frontend": 0, "plugins": 0}
+FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {".": 0, "backend": 349, "frontend": 0, "plugins": 0}
 #: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
 #: way, so an anchored match would lose them. A comment that *documents* the pattern, in
 #: backticks as this file does, is not a suppression — which is why a `#` sitting after a backtick

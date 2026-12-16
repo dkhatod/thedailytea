@@ -125,10 +125,9 @@ The S2 backend lane removed the active legacy consumers and rehomed the seven sh
 helpers to `app/core/`. Each cutover-evidence item it advances names its proof:
 
 - **Curated is the only composer; no silent fallback.** A profile deliberately stored
-  with `composer = 'legacy'` composes on the curated engine and stores its plan and page
-  plans: `test_curated_compose_db.py::test_a_legacy_flagged_paper_composes_via_the_curated_engine`.
+  with `composer = 'legacy'` serves the curated plan: `test_edition_plan_api.py::test_a_legacy_flagged_paper_serves_the_curated_plan`.
   A service-level draft layout, sketch or desk-less `fullest` raises a
-  `{kind, code, params}` reason: `test_edition_preview_curated.py::test_a_fullest_question_names_the_desk_it_asks_about`.
+  `{kind, code, params}` reason: `test_curated_only_cutover.py::test_plan_refuses_legacy_questions_with_a_reason`.
 - **Removed consumers have no callers.** The layout editor routes answer 404
   (`test_layout_api_db.py::test_the_layout_route_is_gone`), the tag dry-run route is gone (405, `test_dk0164_tag_dry_run_api.py::test_the_tag_dry_run_route_is_gone`), a preview with
   a draft layout answers `422 preview_layout_unsupported`
