@@ -2,8 +2,10 @@
 
 The real 28 November reel carried a Chess.com promo, an Ars brand mark and an Apple TV
 stock logo as heroes, and printed a podcast transcript as a two-page long read. These
-tests start from those facts and end at the consuming paths: the lead cascade, the
-feature selector, the long-read record and the rundown reason the reader sees.
+tests start from those facts and end at the consuming paths: the feature selector, the
+long-read record and the rundown reason the reader sees. Whether refused art can reach the
+*lead* is not a question here any more: the lead cascade reads no plate at all
+(`test_curated_lead_rank.py`). This file keeps the refusal itself a fact — `picture_ok`.
 """
 
 from __future__ import annotations
@@ -18,8 +20,6 @@ from app.curated.contracts.facts import (
 from app.curated.contracts.picture_facts import facts_for
 from app.curated.editor.eligibility import eligibility_of
 from app.curated.editor.longread import long_read_reason, long_reads
-from app.curated.editor.order import eligible_leads
-from app.curated.editor.types import Placement
 from app.curated.facts import StoredVersion, build_facts
 from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
 from tests.test_curated_editor_corpus import requires_corpus
@@ -155,21 +155,6 @@ def test_a_transcript_is_refused_but_a_written_interview_is_not() -> None:
     assert chrome.reason is not None
     assert chrome.reason.code == "hero_picture_refused"
     assert chrome.reason.params == {"refusal": "source_chrome"}
-
-
-def test_a_refused_picture_cannot_make_a_notice_the_pictured_lead() -> None:
-    """The lead cascade asks the predicate, not merely whether an address exists."""
-    chrome = Placement(item=_chrome_fact(), mode="notice", weight=10, net_weight=10, reasons=())
-    photo = Placement(
-        item=facts("photo", minutes=1, picture=True),
-        mode="notice",
-        weight=9,
-        net_weight=9,
-        reasons=(),
-    )
-    assert eligible_leads([chrome])[0].reason.params["rule"] == "heaviest_notice"
-    assert eligible_leads([chrome, photo])[0].item_id == "photo"
-    assert eligible_leads([chrome, photo])[0].reason.params["rule"] == "pictured_notice"
 
 
 def test_a_transcript_leaves_the_features_and_lands_in_more_with_a_reason() -> None:

@@ -16,7 +16,6 @@ from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.score import art_capacity
 
 from .constants import FEATURES_PER_SITTING
-from .eligibility import eligibility_of
 from .modes import minutes
 from .types import Placement
 
@@ -35,13 +34,20 @@ def eligible_leads(
     """Every placement the lead cascade would consider, heaviest first.
 
     Length does not decide the lead (owner decision 4, amendment 10). When a day
-    has reading features or a notice the reader marked, all of them are eligible; a
-    day of unmarked notices opens on a pictured one if it has one, else on the
-    heaviest. The judge may choose any of these placements; the record states the
-    item, the rule that admitted it, its weight and its minutes, so a lighter lead
-    is visible rather than hidden by a floor. The long sitting's feature count is
-    the one bound on how many choices one day emits.
+    has reading features or a notice the reader marked, all of them are eligible;
+    otherwise every placement is, so a day of unmarked notices opens on its
+    heaviest rather than on the one that happens to carry a plate. The judge may
+    choose any of these placements; the record states the item, the rule that
+    admitted it, its weight and its minutes, so a lighter lead is visible rather
+    than hidden by a floor. The long sitting's feature count is the one bound on
+    how many choices one day emits.
+
+    `eligibility` stays in the signature for the caller that owns the rules: no
+    rule may restrict this pool, because a plate is a form, not a claim of worth
+    (ADR-0123 decision 3). A refusal (`picture_ok`) belongs to the page that
+    draws the plate, not to who may lead.
     """
+    del eligibility
     if not placements:
         raise ValueError("an edition with no feature has no lead")
     marked = {"favourite", "continuity"}
@@ -53,18 +59,6 @@ def eligible_leads(
     ]
     if reading or noticed:
         pool, rule = reading + noticed, "reading_or_marked"
-    elif any(
-        placement.item.picture is not None
-        and eligibility_of(placement.item, eligibility).picture_ok
-        for placement in placements
-    ):
-        pool = [
-            placement
-            for placement in placements
-            if placement.item.picture is not None
-            and eligibility_of(placement.item, eligibility).picture_ok
-        ]
-        rule = "pictured_notice"
     else:
         pool, rule = list(placements), "heaviest_notice"
     cap = FEATURES_PER_SITTING["long"]
@@ -75,8 +69,11 @@ def eligible_leads(
     # multiply it back in: capacity is 1 at best and as low as 0.75, so the product can only
     # *demote* a plated story — it buried the fixture day's heaviest item for being a tall
     # honest portrait (weight 100 -> 82.2, below a weight-90 story).
-    # `test_a_tall_plate_cannot_bury_the_heaviest_story` (test_curated_lead_rank.py) is the
-    # falsifier that fails if this key grows a picture term again.
+    # The *pool* obeys the same rule: no plate may admit a candidate or remove one, so a day
+    # of unmarked notices opens on its heaviest notice. A `pictured_notice` pool was the same
+    # rank wearing a different coat; `test_a_plate_cannot_pick_the_lead_on_a_notice_only_day`
+    # (test_curated_lead_rank.py) fails if it comes back. The falsifier for the key itself is
+    # `test_a_tall_plate_cannot_bury_the_heaviest_story` in the same module.
     scored = [(placement, art_capacity(placement.item.picture)) for placement in pool]
     scored.sort(key=lambda one: (-one[0].weight, one[0].item.item_id))
     return tuple(
