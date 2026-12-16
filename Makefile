@@ -834,9 +834,12 @@ walls-refresh:
 # `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the
 # parity trio, `check_sizes --changed`, the static delta, the pins re-derived and `tip-audit
 # --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is missing or is not a sha. `ARGS='--lane <lane>'` adds the
-# review-verdict refusal in front of the stages: a diff touching code needs a landable
-# `harness-local/agent-workflow/reviews/<lane>.json` (docs/config only owes none). CI's
+# exit 2 NOT MEASURED when BASE is missing or is not a sha. `LANE=<lane>` (or
+# `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
+# touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
+# (docs/config only owes none). LANE is the channel that does not collide with ARGS:
+# GNU Make 3.81 exports a command-line override into the recipe environment as well as
+# MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
 # `verify.yml` calls it on every pull request and push. `make land-suite` is the full
 # `scripts/tests` run on a clean tree in parallel (`-n auto --dist loadfile -p no:randomly`;
 # `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2), writing
@@ -848,7 +851,7 @@ walls-refresh:
 # and gates are unchanged.
 .PHONY: land-check land-suite
 land-check:
-	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(ARGS)
+	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
 	uv run python scripts/land_check.py --suite
 

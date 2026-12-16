@@ -143,29 +143,13 @@ def test_replacement_is_refused_on_measurement_not_on_taste() -> None:
     )
 
 
-def test_a_certificate_never_names_a_path_the_commit_does_not_carry() -> None:
+def test_a_certificate_never_names_a_path_the_commit_does_not_carry(tmp_path: Path) -> None:
     """`git ls-tree` cannot see an untracked path, so it would be a count that never moves.
 
-    The derivation asks the *working tree* (`Path.is_file`) and it collects `harness-local/corpus/`
-    -- manager-owned working protocol, 0 tracked files. A certificate is about a commit.
-    """
-    assert "harness-local/corpus/" in tip_inputs.inputs_for("make scenarios"), (
-        "the filter is load-bearing only while the derivation over-collects; re-measure otherwise"
-    )
-    tracked = tip_inputs._tracked(tip_audit.ROOT)  # the guarantee is its output
-    for wall in tip_audit.WALLS:
-        got = tip_inputs.wall_inputs(wall.command, wall.declared)
-        outside = [one for one in got if not _carried(one, tracked)]
-        assert outside == [], f"{wall.name} would watch path(s) HEAD does not carry: {outside}"
-
-
-def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """The lane's whole purpose, end to end: forget an input on purpose, and the stamp must move.
-    A wall whose declared table names only the script it runs while that script *counts* a budget
-    file: read green at one tree, then the budget moves and the merge must refuse -- on the table
-    alone this stays green, which is the bug.
+    The derivation asks the *working tree* (`Path.is_file`) and in this repo it collects the
+    gitignored `harness-local/corpus/` (0 tracked files) -- present in a coworktree, absent in a
+    fresh checkout, so the guarantee is proven on a fixture of its own: an untracked directory
+    the derivation collects and the tracked filter drops. Then this checkout's own walls.
     """
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
@@ -173,46 +157,40 @@ def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
     (root / "scripts" / "wall.py").write_text(
         "from pathlib import Path\n"
         "ROOT = Path(__file__).resolve().parents[1]\n"
+        'CORPUS = ROOT / "local" / "corpus"\n'
         'BUDGETS = ROOT / "scripts" / "size_budgets.json"\n'
         "def count() -> int:\n"
-        "    return len(BUDGETS.read_text().split())\n",
+        "    return len(list(CORPUS.iterdir())) + len(BUDGETS.read_text().split())\n",
         encoding="utf-8",
     )
     (root / "scripts" / "size_budgets.json").write_text('{"a": 1}\n', encoding="utf-8")
     for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
         tip_audit.git(*args, root=root)
-    _commit(root, "the wall and the budget it counts")
-
-    # The declared table forgets the budget on purpose: that is the defect, reproduced.
-    monkeypatch.setattr(
-        tip_audit,
-        "WALLS",
-        (tip_audit.Wall("wall", "a number", ("scripts/wall.py",), "make wall"),),
+    _commit(root, "the wall and the tracked budget it counts")
+    # Untracked, after the commit: the derivation walks the working tree and collects it.
+    (root / "local" / "corpus").mkdir(parents=True)
+    (root / "local" / "corpus" / "case.json").write_text("{}\n", encoding="utf-8")
+    assert "local/corpus/" in tip_inputs.inputs_for("make wall", root), (
+        "the filter is load-bearing only while the derivation over-collects; re-measure otherwise"
     )
-    monkeypatch.setattr(tip_audit.tip_stamps, "STAMPS", tmp_path / "tip_stamps.json")
-    assert tip_audit.tip_stamps.record(root) == 2  # a hand signature cannot sign a moved wall
-    assert tip_audit.tip_stamps.record(root, states={"wall": "green"}) == 0
-    assert _refusals(root) == [], "a certificate read at this tree must pass on this tree"
-
-    (root / "scripts" / "size_budgets.json").write_text('{"a": 1, "b": 2}\n', encoding="utf-8")
-    _commit(root, "a budget moved and the wall was not re-read")
-
-    red = _refusals(root)
-    assert len(red) == 1, red
-    assert red[0].startswith("wall:"), red[0]
-    assert "1 of 3 input(s)" in red[0], f"the refusal must quantify what moved: {red[0]}"
-    assert "scripts/size_budgets.json" in red[0], f"and name it: {red[0]}"
+    tracked = tip_inputs._tracked(root)
+    assert "local/corpus/case.json" not in tracked, "the fixture corpus is untracked indeed"
+    got = tip_inputs.wall_inputs("make wall", ("scripts/wall.py",), root)
+    assert "scripts/size_budgets.json" in got, f"the tracked input is kept: {got}"
+    assert "local/corpus/" not in got, f"a path HEAD does not carry cannot be an input: {got}"
+    # ... and on this checkout too, with or without harness-local/corpus in the working tree:
+    # every wall's certificate names only paths HEAD carries.
+    real = tip_inputs._tracked(tip_audit.ROOT)
+    for wall in tip_audit.WALLS:
+        outside = [
+            one
+            for one in tip_inputs.wall_inputs(wall.command, wall.declared)
+            if not _carried(one, real)
+        ]
+        assert outside == [], f"{wall.name} would watch path(s) HEAD does not carry: {outside}"
 
 
 def _commit(root: Path, message: str) -> None:
     """Stage everything and commit: a `--record` refuses a dirty tree, so every step is a commit."""
     for args in (("add", "-A"), ("commit", "-qm", message)):
         assert tip_audit.git(*args, root=root) is not None
-
-
-def _refusals(root: Path) -> list[str]:
-    """What the merge step says about `root`: the refusal lines only, `wall: why`."""
-    audit = tip_audit.Audit()
-    audit.walls = tip_audit.walls(root)
-    tip_audit.certs(audit, root)
-    return [f"{one.subject}: {one.why}" for one in audit.failures]

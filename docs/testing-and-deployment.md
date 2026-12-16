@@ -29,7 +29,9 @@ verified: 2026-12-16
   `tip-audit --require-tip`), one line each. `COMPARE_BASE` is the seam gate's own
   expression: the PR base sha for `pull_request`, the push's `before` sha for pushes (a
   new-branch push has `before` = `0000…`, which the floor refuses exit 2 NOT MEASURED,
-  never guesses). `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
+  never guesses; a force-push's old `before` sha may be absent from a fetch-depth: 0
+  checkout, which fetches refs and not unreachable objects, so that push also refuses
+  exit 2 until the next push). `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
   `tip-audit` in a step of its own: the floor owns them, and
   `harness/tests/test_ci_names_the_size_gate.py` parses the workflow and refuses a
   re-spelled copy. The
@@ -42,6 +44,10 @@ verified: 2026-12-16
   `svelte-check`, Vitest, a Playwright **smoke subset**, the OpenAPI and client drift
   check (`make docs-drift`), and a **Docker build-and-boot check** (builds the images,
   starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`.
+  The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
+  makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured),
+  which alone exceeds the old 20-min (1 200 s) budget — worst case is ~1 400 s floor +
+  ~25 s other floor stages + CI-only steps (~1 600–2 000 s), so 40 min holds it.
   Additional gates: `harness check --fail-on-seam` (change boundary checks),
   `harness scrub` (personal-identifier scan) and `scripts/check_doc_citations.py` (a
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`

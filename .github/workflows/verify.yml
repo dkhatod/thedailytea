@@ -70,7 +70,10 @@ env:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 40 min, not 20: a diff the import graph cannot attribute makes land-check's owner-tests
+    # fall back to `make verify-fast` (1 364 s measured), which alone exceeds the old 1 200 s
+    # budget once the other five floor stages (~25 s) and the CI-only steps are added.
+    timeout-minutes: 40
     # Scoped to this job only: the visibility PR-comment step updates one
     # marked comment. All other jobs keep the top-level read-only token.
     permissions:
