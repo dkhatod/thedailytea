@@ -35,3 +35,31 @@
    `MISSING` line rather than added.
 2. The first commit `987511bc0` predates the `lane-start`/STATE.md rule (the brief header did not
    carry the pointer until mid-task); the second commit carries this state and the work log.
+
+## Pass 2 (blind review fixes, rebased onto land/final5 ec681a919)
+
+- Rebased onto `land/final5` (first `5b03b700f`, then `ec681a919` as other lanes landed): resolved
+  the generated `scripts/tip_stamps.json` conflicts by re-reading the walls; `Makefile` keeps both
+  the `view` and `config` targets.
+- `scripts/explain_provenance.py`: added `Provenance("config", "none", 1, "gate:selftest")`.
+- `scripts/config_explain.py`: `_env_names` now prints only the env names pydantic-settings
+  really reads (`validation_alias`/`alias`/field name, `validate_by_name=True`): `EDITION_PAGES_MAX`
+  only, `PERFORMANCE_DIR, TDT_PERFORMANCE_DIR` for the alias field, `SECRETS_KEY` only; the test
+  locks this against the constructed `Settings`.
+- `evidence/projection/census.py`: `config_explain.py` classed `view` (`settings_model` IR) in a
+  new `config` view group; census re-derived and `docs/projection-layer-design.md` numbers updated
+  (94 universe / 86 orphans / 23 views / 13 groups / 108 targets / 70 non-gates).
+- `scripts/reachable_pins.json`: live 285 -> 286 after the rebase.
+- Parity wall addition (item 4) measured and **not** taken: adding
+  `test_explain_provenance.py` grows the wall's input set 39 -> 67 (and with
+  `test_projection_census.py`, 39 -> 80, pulling in docs/evidence and `pyproject.toml`), the same
+  closure-growth trap `tip_audit.py`'s docstring rejects for `test_static_argv_parity.py`.
+- Base reds still present at `land/final5` `ec681a919` (not ours): parity wall fails
+  `test_a_suppression_is_the_house_pattern_or_carries_a_reason` (2 `# type: ignore` in
+  `scripts/tests/test_view.py` have no `pyrefly_suppressions.toml` rows), and
+  `test_view.py::test_walls_clean_page_equals_the_recorded_baseline` (tip-audit prints 407 B vs
+  recorded 409 B; reproduced on a clean `land/final5` worktree).
+- `make walls-refresh` at `0de8aa2cb`: sabotage green 38/38, knob-proofs 17/17, scenarios 49
+  cases, parity red read (base red above); `make tip-audit ARGS=--require-tip` 60/60, 0 stale,
+  exit 0; `report.py --check` green; ruff/format/pyrefly 0; `check_sizes --changed land/final5`
+  0 over budget/ceiling.

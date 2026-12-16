@@ -115,3 +115,26 @@ everything else was seconds.
   knob-proofs 17/17 proved, scenarios 49 cases, parity 76 passed).
 - Commit `668a7b040` carries the selftest row, reachable pin 285, the suppression_ratchet
   `proc.run` fix, this work log and `STATE.md`.
+
+## 12. Pass 2 — blind-review fixes
+
+- **Reds fixed:** `config` has a `PROVENANCE` row; `config_explain.py` is classed `view`
+  (`settings_model` IR) in `evidence/projection/census.py`; census re-derived on the rebased tree
+  and the doc's §1/§2/§3/§4/§6 counts updated (94 universe, 86 orphans, 23 views / 13 named
+  groups, 108 targets, 70 declared non-gates).
+- **`--key` env truth:** printed env names are derived per field from `validation_alias`/`alias`
+  plus the field name (Settings sets `validate_by_name=True`, no `env_prefix`); `make config
+  KEY=edition_pages_max` prints `env: EDITION_PAGES_MAX`, `performance_dir` prints
+  `PERFORMANCE_DIR, TDT_PERFORMANCE_DIR`, `secrets_key` prints `SECRETS_KEY`. The new test
+  constructs the real `Settings` under `EDITION_PAGES_MAX=7` (7) and `TDT_EDITION_PAGES_MAX=7`
+  (100) to hold the claim to the model.
+- **Rebase:** `land/final5` moved from `5b03b700f` to `ec681a919` mid-pass; both rebases resolved
+  the generated `tip_stamps.json` conflict and kept both `view` and `config` Makefile blocks.
+- **Parity-wall addition:** measured, declined — command closure grows parity's inputs 39 -> 67
+  (with `test_explain_provenance.py`) or 80 (`test_projection_census.py`), including `docs/`,
+  `evidence/` and `pyproject.toml`; that is the exact closure-growth cost `tip_audit.py` already
+  refuses for `test_static_argv_parity.py`.
+- **Checks:** config trio 34 passed; parity trio 75 passed, 1 failed (base red:
+  `test_a_suppression_is_the_house_pattern_or_carries_a_reason`); tip-audit 60/60 `--require-tip`
+  exit 0 at `0de8aa2cb`; report `--check` exit 0; ruff/format/pyrefly 0; `check_sizes --changed
+  land/final5` 0 over budget/ceiling.
