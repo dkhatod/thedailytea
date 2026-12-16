@@ -137,6 +137,23 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="search",
+        does=(
+            "resolves a working search binary by *running* it (`rg` on `PATH`, the absolute "
+            "`/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints which one it used and "
+            "what that one hides, then prints the hit lines; a miss is only reported after the "
+            "same binary in the same tree finds the known-present control phrase"
+        ),
+        because=(
+            "the answer is the hit lines, not the exit code: exit 0 covers both `4 hits` and `a "
+            "proved miss`, and the one number a caller could gate on - exit 2 - means the search "
+            "did not run, which is a fact about this host's `PATH` and not about the code under "
+            "review. Bare `rg` returned 127 in three lanes in one night while `command -v rg` "
+            "succeeded, and empty stdout read exactly like `no matches`; that is why the "
+            "refusal lives in the command instead of in a gate a lane must remember to type"
+        ),
+    ),
+    NonGate(
         target="selftest",
         does=(
             "runs every instrument registered in `harness/selftest.toml` with a valid input (it "

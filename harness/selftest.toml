@@ -148,6 +148,20 @@ invoker = "the lane that asks the owner's question before it starts: `make impac
 valid = { args = ["BASE=HEAD~1"], expect = "text" }
 invalid = { args = ["BASE=no-such-ref"], expect = "refuses" }
 
+# The one text search: three blind lanes in one night did not have it. Bare `rg` returned 127 in
+# their shells while `command -v rg` succeeded, so empty stdout read exactly like "no matches".
+[[instrument]]
+name = "search"
+entry = "scripts/repo_search.py"
+command = "make search"
+timeout = 30
+invoker = "manual: a lane's first text search -- `make card` carries it, so nobody has to be told by a brief. No gate runs it because exit 0 covers both `4 hits` and `a proved miss`, and exit 2 is a fact about this host's PATH"
+# The valid input is the control phrase itself: a green row proves the resolution chain reached a
+# binary that answers in this tree. The invalid one is no `TERM` at all -- the empty pattern matches
+# everything, so the usage refusal is the only honest answer.
+valid = { args = ["TERM=single cost rule"], expect = "text" }
+invalid = { args = [], expect = "refuses" }
+
 # The corpus is graded on a whole run: `make scenarios` prints one row per instrument and every
 # cell is a number (`row`), and its refusal is an instrument name no floor declares -- a typo'd
 # `--instrument` that printed an empty table and exited 0 would read as "every instrument is above

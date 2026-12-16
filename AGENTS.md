@@ -12,6 +12,10 @@ real decision or prevents a failure. Prefer making the mistake impossible.
 - Start at the caller. For intent or contracts, use [the topic map](docs/README.md#start-by-task),
   then read the relevant section and verify today's behavior at its consumer.
 - Before editing `backend/` or `frontend/`, read that directory's `AGENTS.md`.
+- Searching text: `make search TERM=<pattern>` is the one command — it names the binary it used,
+  says what that binary hides, and refuses (exit 2, "the search did not run") instead of printing
+  an empty result. Bare `rg` returns 127 in some lanes while `command -v rg` succeeds, and an empty
+  answer from a search that never ran reads exactly like "no matches".
 - For contract changes, check matching rules in `harness/harness.toml`:
   `auto` regenerates in CI; `gated` requires human review and an ADR for
   design changes, not copy edits; **stop** on `spec` until an accepted ADR

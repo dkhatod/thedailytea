@@ -422,6 +422,18 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
+        "search",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row is the invoker and the reader: it "
+        "runs `TERM=single cost rule` for text and no `TERM` at all for the usage refusal. It "
+        "records nothing - `scripts/repo_search.py` prints its hits and leaves no file behind - "
+        "and it is deliberately **not** on `make card`: the card is capped at 15 lines and its 13 "
+        "rows are other lanes', so the one line a lane needs lives in `AGENTS.md`'s search rule "
+        "instead of evicting a row a second reader depends on",
+    ),
+    Provenance(
         "search-selftest",
         "none",
         0,
