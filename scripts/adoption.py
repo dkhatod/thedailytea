@@ -105,7 +105,7 @@ PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 # stores that same verdict at ingest (`commands.index_fields`), so the raw fraction and the lake's
 # fraction cannot drift into two different answers. Re-exported under the names this file's tests
 # have always used.
-from harness.session.commands import (  # noqa: E402  # pyrefly: ignore
+from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore
     DETACHED,
     session_of,
     verdict,

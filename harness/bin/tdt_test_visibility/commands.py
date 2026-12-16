@@ -4,8 +4,9 @@ Two readers ask the same question of the same `cmd` string: `scripts/adoption.py
 `receipts.jsonl`, and the `receipt-adoption` canned report over `visibility.duckdb`. A classifier
 written twice is a fraction that disagrees with itself, and a disagreement between the raw record
 and its index is exactly the thing that makes an adoption number unauditable. So the rules live
-here and both sides import them: the guard writes the row, the lake stores this module's verdict,
-and the report sums what the lake stored.
+here -- in the visibility package, which `harness.session` already depends on, rather than
+above it -- and both sides import them: the guard writes the row, the lake stores this module's
+verdict, and the report sums what the lake stored.
 
 Three vocabularies, each one a word a shell would really run:
 

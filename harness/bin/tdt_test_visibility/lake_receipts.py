@@ -28,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .commands import index_fields
 from .common import canonical
 from .home import run_root
 
@@ -48,6 +49,35 @@ VERDICT = "receipt"
 def receipts_path() -> Path:
     """Where the guard writes its run rows: beside the run dirs, in the runs root."""
     return run_root() / RECEIPTS_NAME
+
+
+def parse(path: Path) -> tuple[list[dict[str, Any]], int]:
+    """Every parseable receipt line, and how many lines were not one.
+
+    The count is returned rather than swallowed because it is a denominator fact: a torn or
+    mangled line leaves every fraction silently, and a reader that cannot say how many left is
+    reading a rate over an unknown population. One owner for the parse -- `_rows` below is this
+    without the count.
+    """
+    rows: list[dict[str, Any]] = []
+    unparsed = 0
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], 0
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            unparsed += 1
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+        else:
+            unparsed += 1
+    return rows, unparsed
 
 
 def _rows(path: Path) -> Iterator[dict[str, Any]]:
@@ -107,9 +137,11 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
     none are written -- see the module docstring for why that is the guarantee, not an omission.
     """
     source = path or receipts_path()
+    parsed, unparsed = parse(source)
+    _record_source(conn, source, parsed, unparsed)
     seen = {row[0] for row in conn.execute("SELECT run_id FROM runs").fetchall()}
     fresh: list[tuple[str, dict[str, Any]]] = []
-    for row in _rows(source):
+    for row in parsed:
         run_id = receipt_run_id(row)
         if run_id not in seen:
             seen.add(run_id)
@@ -149,6 +181,39 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
 
 
 def _measured(row: dict[str, Any]) -> dict[str, Any]:
-    """Every number the receipt carries, `kit` and `lane` included: readers join on those."""
+    """Every number the receipt carries, `kit` and `lane` included: readers join on those.
+
+    Plus the verdict `commands.index_fields` computes, so the lake stores the *answer* and the
+    report sums it instead of re-deriving a second one from a copy of the rule. `class` and
+    `bytes_out` are copied verbatim: the guard is the only party that could know them.
+    """
     kept = ("cmd", "kit", "lane", "seconds", "peak_mb", "cap_mb", "timeout_s")
-    return {key: row[key] for key in kept if key in row}
+    return {**{key: row[key] for key in kept if key in row}, **index_fields(row)}
+
+
+def _record_source(conn: Any, source: Path, parsed: list[dict[str, Any]], unparsed: int) -> None:
+    """Write the index row for the file just read: identity, size, rows, and the lines it lost.
+
+    An index, never a copy: the receipts stay in the append-only JSONL the guard writes, and this
+    row says what was read *of* it, so a report over the lake can print the same denominator and
+    the same unparsed count as a reader of the raw file -- and be caught if it cannot.
+    """
+    stamps = [row["ts"] for row in parsed if isinstance(row.get("ts"), str)]
+    try:
+        raw = source.read_bytes()
+    except OSError:
+        return
+    conn.execute(
+        "INSERT OR REPLACE INTO receipt_sources"
+        " (path, bytes, sha256, rows, unparsed, first_ts, last_ts, ingested_at)"
+        " VALUES (?,?,?,?,?,?,?, now())",
+        [
+            str(source),
+            len(raw),
+            hashlib.sha256(raw).hexdigest(),
+            len(parsed),
+            unparsed,
+            min(stamps) if stamps else None,
+            max(stamps) if stamps else None,
+        ],
+    )
