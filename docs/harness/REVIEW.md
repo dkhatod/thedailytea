@@ -84,8 +84,8 @@ landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absen
 prints the rows ready to append.
 
 **The floor refuses a code lane without it**: `make land-check BASE=<sha> ARGS='--lane <lane>'` (or
-`scripts/land_check.py --base <sha> --lane <lane>`) adds a `review` stage ahead of the six and asks
-`git diff --name-only <base>..HEAD`: a diff that touches code — a file with a code suffix
+`scripts/land_check.py --base <sha> --lane <lane>`) answers first with a `review` check (the six
+stages do not run when it refuses) and asks `git diff --name-only <base>..HEAD`: a diff that touches code — a file with a code suffix
 (`.py .ts .svelte .sh .sql .css .html …`, the list is `CODE_SUFFIXES` in `scripts/land_check.py`) or
 named `Makefile`/`Dockerfile` — needs `harness-local/agent-workflow/reviews/<lane>.json` (the lane's
 branch without `lane/`) to pass `review_verdict.check`: exit 2 NOT MEASURED when the file is
