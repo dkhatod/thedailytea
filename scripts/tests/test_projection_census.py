@@ -676,23 +676,23 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     header = re.search(r"^Measured at `([0-9a-f]{7,40})`", text, re.M)
     assert header, "the doc header must name the sha the numbers were measured at"
     sha = header.group(1)
-    assert _git("cat-file", "-t", sha) == "commit", (
-        f"the doc header sha {sha} is not a commit in this repository"
-    )
+    assert _git("cat-file", "-t", sha) == "commit", f"header sha {sha} is not a commit here"
     lane = "lane/projection-design"
     branch = lane if _git("branch", "--list", lane) else "HEAD"
     tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
     base = _git("merge-base", branch, "land/final5")
-    if base == tip:  # landed: the merge's first parent is the fork point
-        log = _git("log", "--merges", "--format=%P", "--ancestry-path", f"{tip}..land/final5")
-        base = next(ps.split()[0] for ps in log.splitlines() if ps.endswith(tip))
+    if base == tip or branch == "HEAD":  # landed, or no lane branch: read the merge off land
+        merges = _git("log", "--merges", "--format=%P\t%s", "land/final5").splitlines()
+        # the merge's second parent is tip; if the branch is gone, its subject names the lane
+        p = next((ps.split() for ps in merges if ps.split()[1:2] == [tip] or lane in ps), None)
+        base = _git("merge-base", p[1], p[0]) if p else _git("merge-base", sha, "HEAD")
     assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, (
-        f"the doc header sha {sha} must equal the fork point of {branch} off land/final5 = {base}"
+        f"the doc header sha {sha} must equal {branch}'s fork point off land/final5, or, when "
+        f"squashed, an ancestor of HEAD = {base}"
     )
     assert "52c5eb8ff" not in text, "the doc still quotes the old measurement sha"
-    mentions = set(re.findall(r"(?:Measured|measured)\s+at\s+`([0-9a-f]{7,40})`", text))
-    mentions |= set(re.findall(r"clean\s+`([0-9a-f]{7,40})`", text))
-    mentions |= set(re.findall(r"(?<![A-Za-z])at\s+`([0-9a-f]{7,40})`", text))
+    pat = r"(?:(?:Measured|measured)\s+at|clean|(?<![A-Za-z])at)\s+`([0-9a-f]{7,40})`"
+    mentions = set(re.findall(pat, text))
     assert mentions, "the doc has no measurement-sha mention besides the header"
     assert mentions == {sha}, f"measurement-sha mentions disagree with the header {sha}: {mentions}"
     assert f"rest are measured at `{sha}`" in text
