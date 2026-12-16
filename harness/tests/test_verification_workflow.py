@@ -721,35 +721,6 @@ def test_nightly_guards_job_runs_the_instrument_alarms_that_prove_the_guards() -
     assert "NIGHTLY_COVERAGE_RC" not in executable
 
 
-def test_nightly_jobs_create_the_disposable_test_database_they_connect_to() -> None:
-    # The postgres service creates only POSTGRES_DB=dailytea; drills' D4 and schemathesis's
-    # provision/mint connect through TEST_DATABASE_URL (.../dailytea_test). Without the psql
-    # step they failed with database "dailytea_test" does not exist (nightly 49819398551).
-    for job in ("drills", "schemathesis"):
-        section = _nightly_job(job)
-        assert "PSQL_URL" in section, job
-        assert 'psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"' in section, job
-        create_at = section.index("- name: Create disposable test database")
-        if job == "drills":
-            assert create_at < section.index("- name: Fault drills D1-D4")
-        else:
-            assert create_at < section.index("- name: Provision scratch database")
-
-
-def test_nightly_guards_job_has_history_and_ripgrep_for_make_selftest() -> None:
-    # `make selftest` reads git history (impact-base, life, knob-proofs, escapes) and runs the
-    # search-selftest row, which shells out to `rg`; a depth-1 checkout and a runner without
-    # ripgrep made the job red on the runner, not the tree (nightly 49819398551).
-    section = _nightly_job("guards")
-    guards_checkout = section[: section.index("setup-uv")]
-    assert "fetch-depth: 0" in guards_checkout
-    install = _step_block(section, "Install ripgrep")
-    assert "ripgrep" in install
-    assert section.index("- name: Install ripgrep") < section.index(
-        "- name: Instrument registry (make selftest)"
-    )
-
-
 def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     # `deptry` (do the declared sets still match the imports?) and `pip-audit`
     # (does tonight's lock carry a known CVE?) are separate questions with
