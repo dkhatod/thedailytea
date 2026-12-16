@@ -29,15 +29,25 @@ make test-taxonomy ARGS=--propose      # which modules to map next, with measure
 
 ## The headline is `unmeasured`
 
-The last complete run read:
+The 14 Dec complete run read:
 
 ```
 load-bearing 388 · redundant 9 · declared 0 · unproven 168 · unmeasured 6 602     of 7 167
 ```
 
 Read alone, "9 redundant" suggests a lean suite. Read with its denominator it is the opposite: nine
-known mirrors, and **92 % of the suite that no signal can judge at all**, because two of the app's
+known mirrors, and **92 % of the suite that no signal can judge at all** — because two of the app's
 modules had a kill map. A value model's coverage is its bottleneck, not its arithmetic.
+
+On this tip, after mapping one more module:
+
+```
+load-bearing 384 · redundant 15 · declared 0 · unproven 138 · unmeasured 8 322   of 8 859
+```
+
+Still **94 % blind**, with three modules mapped. That is the whole finding: the mirror count moved
+from 22 to 34 because 30 more tests became *judgeable*, not because the suite got worse — and the
+unmeasured share barely moved, which is what "the queue is an upper bound" means in practice.
 
 `make test-taxonomy` therefore prints the mirror count and the unmeasured count together or not at
 all, and a test pins that they cannot be separated. The queue is an *upper bound on known mirrors*,
@@ -60,19 +70,20 @@ under `.cache/tdt-visibility/`, which git does not carry. The maps that *do* tra
 are in `harness/report/sources/kill-map/`, and `make test-taxonomy` reads those by default so a
 fresh clone measures something instead of refusing.
 
-Today that is **one** module. What the queue therefore cannot see, stated precisely:
+Today that is **three** modules (`matte.py`, `picture_scope.py`, `source_tag_report.py` — 30 judged
+mutants between them). What the queue therefore cannot see, stated precisely:
 
 * every test in `scripts/tests` and `harness/tests` — no map covers a module those tests assert, so
   all of them are `unmeasured`, and none is queued;
 * every `backend/tests` file that ran a mutant of `matte.py` but never **killed** one — those files
   are unmapped in the only sense that matters, and `detectors` keeps them out. Without that gate
   the queue would be a function of which module someone happened to map;
-* any break in a mapped module that its twelve mutants do not express.
+* any break in a mapped module that its own mutants do not express — `matte.py` has 12 catalogued
+  of which 10 are judgeable, because two stop the module importing.
 
 **Read the `redundant` rows the same way.** A `redundant` verdict is a claim about kill-sets, so
-under a one-module map it is only ever a claim about that module. Today three of the twenty-two
-queued rows are `redundant` because a cutout-provenance test killed the same single `matte.py`
-mutant as a `matte` test — which says nothing about whether the cutout test is redundant for
+under a thin map it is only ever a claim about the modules mapped. Fifteen of the thirty-four
+queued rows are `redundant` because a test killed the same mutants as another and lost on cost — which says nothing about whether the cutout test is redundant for
 cutouts. Every queued row names the twin or the module it lost to, so an owner can check the claim
 before acting on it; do not delete a `redundant` row on the strength of a thin map alone.
 
@@ -86,6 +97,8 @@ magnitude — an estimate would be wrong for whichever one an owner picked first
 | module | measured cost | mutants judged | detector files |
 |---|---|---|---|
 | `backend/app/core/matte.py` | 82.8 s | 10 | 3 |
+| `backend/app/services/picture_scope.py` | 22.3 s | 10 (8 killed, 80 %) | 1 |
+| `backend/app/services/source_tag_report.py` | 14.2 s | 10 | 0 |
 | `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
 | `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
 
@@ -126,6 +139,12 @@ cannot measure cheaply, and that, not the arithmetic, is why 94 % of the suite i
   `--queue` refuses (exit 2) rather than writing a queue from a blind tree;
 * the committed queue carries the map's own denominator beside the claim it supports, so "no unique
   kill among 10 judged mutants of one module" can never be read as "no unique kill".
+
+The committed queue also records the sha256 of every map it was built from, and the ratchet compares
+that against the maps that ship in `harness/report/sources/kill-map/`. Without it `--check` is green
+on a stale file — it compares committed numbers with committed pins, and both stay put when a new map
+lands. That is not hypothetical: `picture_scope.py` landed a second map, a fresh measurement read 34
+mirrors against a pin of 22, and `--check` still said green until the audit was added.
 
 ## The ratchet, and what it refuses to pin
 

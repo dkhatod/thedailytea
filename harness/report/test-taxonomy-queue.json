@@ -1,20 +1,20 @@
 {
   "about": "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven and redundant tests on files a kill map reached. Nothing here is deleted automatically, and unmeasured tests are never in it.",
-  "generated": "2026-12-16T03:58:32+00:00",
-  "count": 22,
+  "generated": "2026-12-16T04:07:18+00:00",
+  "count": 34,
   "denominator": {
-    "modules": 1,
-    "mutants": 12,
-    "measured_files": 10,
+    "modules": 3,
+    "mutants": 32,
+    "measured_files": 15,
     "judged_tests": 8859,
-    "unmeasured_tests": 8367,
+    "unmeasured_tests": 8322,
     "note": "'no unique kill' means no unique kill among these judged mutants. It is a measured zero over this denominator, not over the suite"
   },
   "signals": {
     "kill-map": {
       "present": true,
-      "rows": 1,
-      "note": "1 map(s): matte.json"
+      "rows": 3,
+      "note": "3 usable map(s): picture_scope.json, source_tag_report.json, matte.json"
     },
     "defect": {
       "present": true,
@@ -32,10 +32,24 @@
       "note": "0 test(s) with a duration of 26680 lake row(s) -- ABSENT: no row carries a duration"
     }
   },
+  "maps": {
+    "backend/app/services/picture_scope.py": {
+      "file_sha256": "03e6629a0584b89a7bdcde1d3b23c3ce49b6a10b9070d62722fd82fc65b27854",
+      "judged": 10
+    },
+    "backend/app/services/source_tag_report.py": {
+      "file_sha256": "ff35c9871f0934950927b8dd96b1f1a65c5c78d292c9b450468414bf536337e6",
+      "judged": 10
+    },
+    "backend/app/core/matte.py": {
+      "file_sha256": "6f4acfa55849b515b4d848f6764940c6900c1875ab9fde333092a5398b2ad90a",
+      "judged": 10
+    }
+  },
   "pinned": {
     "backend/tests": {
-      "count": 22,
-      "reason": "measured on the one committed kill map (backend/app/core/matte.py, 12 mutants, 10 judged, 3 files that killed one). 22 of the 492 tests a signal could judge are mirrors; the other 8367 tests are unmeasured and deliberately unpinned"
+      "count": 34,
+      "reason": "raised 22 -> 34 by MEASURING, not by loosening: two more modules got a kill map (picture_scope.py, 10 judged, 8 killed, 1 detector file; source_tag_report.py, 10 judged, 0 detector files). The 12 new mirrors were unmeasured before, not tests that lost a signal -- so the number rose while the suite did not change, which is the descent working: 8322 of 8859 tests (94 %) are still unmeasured"
     }
   },
   "not_pinned": {
@@ -450,6 +464,210 @@
       "seconds": null,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_a_size_the_page_prints_is_served",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 2 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_a_width_ask_of_the_stated_address_is_served",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 2 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 3 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_the_addresses_a_page_may_print_are_the_stated_ones_and_their_forms",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 2 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 5 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_the_scope_refuses_a_stranger_whose_payload_states_nothing",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_the_scope_speaks_the_routes_interface",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item kills all 2 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_the_stated_address_is_served",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_scope_published_forms.py::test_width_in_reads_the_last_directive",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused kills all 3 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "signals_absent": {

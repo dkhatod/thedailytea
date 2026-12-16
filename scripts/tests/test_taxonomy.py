@@ -280,6 +280,7 @@ def _documents() -> list[dict[str, Any]]:
     return [
         {
             "module": "backend/app/core/matte.py",
+            "file_sha256": "synthetic-sha",
             "all_killers": True,
             "seconds": 2.0,
             "judged": 2,
@@ -329,19 +330,31 @@ def test_an_unmeasured_test_is_never_queued_end_to_end() -> None:
     assert "backend/tests/test_blind.py::test_never_mapped" not in {one.nodeid for one in queue}
 
 
-def test_the_document_and_the_ratchet_round_trip() -> None:
+def test_the_document_and_the_ratchet_round_trip(tmp_path: Path) -> None:
     """The file the ratchet reads is the file the measurement writes, with its denominator."""
+    import json as _json
+
     queue, controls, _problems = test_taxonomy.queue_of(_health(_rows()), _documents())
     states = [test_taxonomy.Signal("kill-map", True, 2, "1 map(s)")]
     written = test_taxonomy.document(
-        queue, queue, controls, states, _report(), {"backend/tests": (1, "why")},
+        queue,
+        queue,
+        controls,
+        states,
+        _report(),
+        {"backend/tests": (1, "why")},
         {"scripts/tests": "x"},
+        _documents(),
     )
     assert written["count"] == len(written["entries"]) == 1
     assert written["denominator"]["mutants"] == 2
     assert written["denominator"]["unmeasured_tests"] == 1
-    assert not test_taxonomy.check(written, {"backend/tests": (1, "why")})
-    grew = test_taxonomy.check(written, {})
+    # the map the document records must also exist on disk, or the drift check reds
+    store = tmp_path / "maps"
+    store.mkdir()
+    (store / "matte.json").write_text(_json.dumps(_documents()[0]), encoding="utf-8")
+    assert not test_taxonomy.check(written, {"backend/tests": (1, "why")}, store)
+    grew = test_taxonomy.check(written, {}, store)
     assert grew and "backend/tests" in grew[0], "an unpinned root must red"
 
 
@@ -395,3 +408,52 @@ def test_the_maps_declare_a_denominator_that_would_notice_a_stop_first_failure_r
         assert document.get("judged", 0) > 0, (
             f"{path.name} judged no mutant: it buys nothing for the queue's denominator"
         )
+
+
+def test_the_queue_records_every_map_it_was_built_from() -> None:
+    """A stale queue is green on its own numbers. This is the only thing that catches it.
+
+    `--check` compares the committed count with the committed pin; both stay put when a new map
+    lands. It happened in this lane: `picture_scope.py` arrived, a fresh measurement said 34 against
+    a pin of 22, and `--check` still said green. The queue now records a sha per map, so a map that
+    appears, changes its file, or disappears is caught with no collection and no probe.
+    """
+    document = committed()
+    recorded = document.get("maps") or {}
+    assert recorded, "the queue records no map: nothing says what it was measured against"
+    assert not test_taxonomy.map_drift(document), test_taxonomy.map_drift(document)
+
+
+def test_a_map_the_queue_never_saw_reds(tmp_path: Path) -> None:
+    """The red, proved by adding a map to a directory the queue does not know about."""
+    import json as _json
+
+    document = committed()
+    rogue = tmp_path / "backend" / "app" / "core"
+    rogue.mkdir(parents=True)
+    (rogue / "rogue.json").write_text(
+        _json.dumps(
+            {"module": "backend/app/core/rogue.py", "file_sha256": "x", "judged": 5, "mutants": []}
+        ),
+        encoding="utf-8",
+    )
+    problems = test_taxonomy.map_drift(document, tmp_path)
+    assert problems and "was not built from" in problems[0]
+
+
+def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
+    """Expired evidence: the denominator is about a file the repo no longer has."""
+    import json as _json
+
+    document = committed()
+    module, one = sorted((document.get("maps") or {}).items())[0]
+    store = tmp_path / "m"
+    store.mkdir()
+    (store / "map.json").write_text(
+        _json.dumps(
+            {"module": module, "file_sha256": "not-the-sha", "judged": one["judged"], "mutants": []}
+        ),
+        encoding="utf-8",
+    )
+    problems = test_taxonomy.map_drift(document, store)
+    assert problems and "different file" in problems[0]

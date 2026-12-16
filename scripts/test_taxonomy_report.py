@@ -252,6 +252,7 @@ def document(
     report: Report,
     pinned: dict[str, tuple[int, str]],
     blind_roots: dict[str, str],
+    documents: Documents = (),
 ) -> dict[str, Any]:
     """The committed queue: its count cannot drift from its entries, and the denominator travels."""
     return {
@@ -278,6 +279,13 @@ def document(
         "signals": {
             one.name: {"present": one.present, "rows": one.rows, "note": one.note}
             for one in states
+        },
+        "maps": {
+            str(one.get("module")): {
+                "file_sha256": one.get("file_sha256"),
+                "judged": one.get("judged"),
+            }
+            for one in documents
         },
         "pinned": {root: {"count": count, "reason": why} for root, (count, why) in sorted(pinned.items())},
         "not_pinned": dict(sorted(blind_roots.items())),

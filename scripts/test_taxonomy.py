@@ -130,10 +130,12 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        22,
-        "measured on the one committed kill map (backend/app/core/matte.py, 12 mutants, 10 judged,"
-        " 3 files that killed one). 22 of the 492 tests a signal could judge are mirrors; the"
-        " other 8367 tests are unmeasured and deliberately unpinned",
+        34,
+        "raised 22 -> 34 by MEASURING, not by loosening: two more modules got a kill map"
+        " (picture_scope.py, 10 judged, 8 killed, 1 detector file; source_tag_report.py, 10"
+        " judged, 0 detector files). The 12 new mirrors were unmeasured before, not tests that"
+        " lost a signal -- so the number rose while the suite did not change, which is the"
+        " descent working: 8322 of 8859 tests (94 %) are still unmeasured",
     ),
 }
 
@@ -162,6 +164,35 @@ class Entry:
 
 
 # --- what the map measured, and what it only ran ----------------------------------------------
+
+
+def useful(paths: Sequence[Path]) -> tuple[list[Path], list[str]]:
+    """The maps that judged at least one mutant, and the modules whose maps judged none.
+
+    A map with `judged == 0` is not a small map, it is not a map: `mutation_probe` catalogued the
+    file and found nothing it could break, so every claim resting on it is a claim about zero
+    mutants. Two of them sat in this worktree's cache after a survey run -- `retention.py` (a
+    frozenset of table names, 0 catalogued) and `item_versions.py` (1 catalogued, 1 judged) -- and
+    `test_value` counts every document as a mapped module, so a report would have said "4 map(s)"
+    and meant one.
+
+    The queue was always safe, because `detectors` keeps a file that killed nothing out of it: with
+    all four maps loaded the queue stayed at exactly its 22. The COUNT was not safe, and a coverage
+    number that flatters is the thing this tool exists to prevent. Dropped rather than hidden, and
+    the caller prints which modules bought nothing.
+    """
+    kept: list[Path] = []
+    empty: list[str] = []
+    for path in paths:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (document.get("judged") or 0) > 0:
+            kept.append(path)
+        else:
+            empty.append(str(document.get("module") or path.name))
+    return kept, empty
 
 
 def detectors(documents: Documents) -> set[str]:
@@ -196,7 +227,7 @@ def root_of(nodeid: str) -> str:
 # --- the four signals, as states rather than counts -------------------------------------------
 
 
-def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
+def signal_states(maps: Sequence[Path], lake: Path, empty: Sequence[str] = ()) -> list[Signal]:
     """What each of the four signals IS this run -- read from its own reader, never from a total.
 
     Each signal is asked separately, because they fail independently: a tree can hold a defect
@@ -209,7 +240,13 @@ def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
             bool(maps),
             len(maps),
             (
-                f"{len(maps)} map(s): " + ", ".join(one.name for one in maps)
+                f"{len(maps)} usable map(s): "
+                + ", ".join(one.name for one in maps)
+                + (
+                    f"; {len(empty)} dropped for judging 0 mutants: {', '.join(empty)}"
+                    if empty
+                    else ""
+                )
                 if maps
                 else "ABSENT -- not 0. Build one: uv run python scripts/mutation_probe.py"
                 " <module> --keep-kills " + str(value_signals.CACHE / "kill-map")
@@ -426,7 +463,50 @@ def committed(path: Path = QUEUE_FILE) -> dict[str, Any]:
         return {}
 
 
-def check(document_: dict[str, Any], pinned: dict[str, tuple[int, str]]) -> list[str]:
+def map_drift(document_: dict[str, Any], maps_dir: Path = COMMITTED_MAPS) -> list[str]:
+    """The evidence the queue claims, against the evidence that ships with the repo.
+
+    Without this, `--check` is green on a stale file: it compares the committed numbers with the
+    committed pins, and both stay put while a new kill map is added or an old one is re-probed. It
+    happened in this very lane -- `picture_scope.py` landed a second map, a fresh measurement said
+    34 mirrors against a pin of 22, and `--check` still reported green because nobody had
+    regenerated. The queue now records the sha of every map it was built from, so a map that
+    appears, disappears or changes its file is caught without a collection and without a probe.
+    """
+    recorded = document_.get("maps") or {}
+    on_disk: dict[str, str] = {}
+    base = Path(maps_dir)
+    for path in (sorted(base.rglob("*.json")) if base.is_dir() else []):
+        try:
+            one = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (one.get("judged") or 0) > 0:
+            on_disk[str(one.get("module"))] = str(one.get("file_sha256"))
+    problems: list[str] = []
+    for module, sha in sorted(on_disk.items()):
+        if module not in recorded:
+            problems.append(
+                f"{module} has a kill map the queue was not built from -- regenerate with"
+                " `make test-taxonomy ARGS=--queue`, then raise the pin by what it finds"
+            )
+        elif recorded[module].get("file_sha256") != sha:
+            problems.append(
+                f"{module}'s map measured a different file than the queue records -- the queue's"
+                " denominator is expired evidence; regenerate"
+            )
+    for module in sorted(set(recorded) - set(on_disk)):
+        problems.append(
+            f"the queue records a map for {module}, which is no longer in {maps_dir} -- regenerate"
+        )
+    return problems
+
+
+def check(
+    document_: dict[str, Any],
+    pinned: dict[str, tuple[int, str]],
+    maps_dir: Path | None = None,
+) -> list[str]:
     """The ratchet over the committed file. Pure: no cache, no kill map, runs on a fresh clone."""
     if not document_:
         return [f"no committed queue at {QUEUE_FILE} -- run `make test-taxonomy ARGS=--queue`"]
@@ -460,6 +540,7 @@ def check(document_: dict[str, Any], pinned: dict[str, tuple[int, str]]) -> list
             " and the ratchet disagree about the number, so neither is the measurement. Lower a pin"
             " and regenerate the file in the same commit"
         )
+    problems.extend(map_drift(document_, maps_dir if maps_dir is not None else COMMITTED_MAPS))
     denominator = document_.get("denominator") or {}
     if not denominator.get("mutants"):
         problems.append(
@@ -496,12 +577,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     maps_dir = Path(args.kill_maps)
     maps = [maps_dir] if maps_dir.is_file() else value_signals.kill_maps_in(maps_dir)
     lake = Path(args.lake)
+    maps, empty = useful(maps)
     documents = value_signals.load_maps(maps)[0] if maps else []
 
     health = test_health.measure(
         tests=list(value_signals.TESTS), today=date.today(), kill_maps=maps, lake=lake
     )
-    states = signal_states(maps, lake)
+    states = signal_states(maps, lake, empty)
 
     if args.propose:
         for one in proposal(documents, detectors, args.days)[: args.top]:
@@ -542,7 +624,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         QUEUE_FILE.write_text(
             json.dumps(
                 document(
-                    queue, ranked(queue), control_rows, states, report, PINNED, blind_roots
+                    queue,
+                    ranked(queue),
+                    control_rows,
+                    states,
+                    report,
+                    PINNED,
+                    blind_roots,
+                    documents,
                 ),
                 indent=2,
             )
