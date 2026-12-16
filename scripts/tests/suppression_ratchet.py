@@ -9,7 +9,7 @@ from __future__ import annotations
 import io
 import os
 import re
-import subprocess
+import sys
 import tokenize
 import tomllib
 from collections import Counter
@@ -17,6 +17,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: **What this ratchet now means, in one line: an import ignore the rig forces is free, and a
 #: silenced finding is not.** A `# pyrefly: ignore[kind]` comment is classified by its kind, so
@@ -154,14 +158,10 @@ def _complement_paths(root: Path) -> list[str]:
     of scope by the repository's own ignore file rather than a hard-coded list. Outside git (the
     test fixtures) the filesystem is walked.
     """
-    top = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ["git", "-C", str(root), "rev-parse", "--show-toplevel"],  # noqa: S607 - git is on PATH
-        capture_output=True,
-        text=True,
-    )
-    if top.returncode == 0 and Path(top.stdout.strip()).resolve() == root.resolve():
-        listed = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            [  # noqa: S607 - git is on PATH
+    top = proc.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], timeout=30)
+    if top.code == 0 and Path(top.stdout.strip()).resolve() == root.resolve():
+        listed = proc.run(
+            [
                 "git",
                 "-C",
                 str(root),
@@ -171,9 +171,11 @@ def _complement_paths(root: Path) -> list[str]:
                 "--others",
                 "--exclude-standard",
             ],
-            capture_output=True,
-            check=True,
+            timeout=60,
+            text=False,
         )
+        if listed.code != 0:
+            raise RuntimeError(f"git ls-files failed: {listed.stderr.decode(errors='replace')}")
         return [
             name
             for name in (os.fsdecode(raw) for raw in listed.stdout.split(b"\0"))
