@@ -459,3 +459,44 @@ def test_no_plan_is_printed_where_no_selection_ran(capsys: pytest.CaptureFixture
     out = capsys.readouterr().out
     assert "no test is attributable to these files" in out, out
     assert "declared plugin load site" in out, "the plan repeats the graph's own refusal"
+
+
+def test_a_fallback_with_tests_left_intact_names_no_file(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The shape this lane got wrong: `fallback` arrives *with* a test file, and the run ignores it.
+
+    `impact.select` leaves `tests` intact on three rungs that refuse the change -- `blind`
+    (`no importer: …`), `loaded` and `removed-and-not-naming` -- because the half it did attribute
+    is still worth naming in the reason. The gate reads `fallback` first and hands the whole suite
+    back, so a plan that read `tests` alone named a file from a run that executed none of it: edit
+    one imported module and one file nothing imports, and `--plan` said `make tests FILES=…` while
+    the gate ran `make verify-fast`. Both modes are driven here so they cannot drift apart again.
+    """
+    reviewed = _selection(
+        changed=("scripts/mod.py", "scripts/lonely.py"),
+        tests=("scripts/tests/test_mod.py",),
+        rule="imports",
+        fallback="no importer: nothing static reaches scripts/lonely.py",
+    )
+    run = Recorder()
+    code = verify_changed.main(
+        ["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: reviewed
+    )
+
+    assert code == 1, f"a plan that names no file that will run is not a success: {code}"
+    out = capsys.readouterr().out
+    assert "no test is attributable to these files" in out, out
+    assert "no importer: nothing static reaches scripts/lonely.py" in out, out
+    assert "make verify-fast" in out, "the plan names the command the gate will run instead"
+    assert _plan_files(out) == set(), f"the half that was attributed is not the plan: {out}"
+
+    # The same selection through the gate: it runs the suite, and prints no plan at all.
+    gate = Recorder(0, 0)
+    assert verify_changed.main(["--base", "HEAD"], run=gate, select=lambda _r, _b: reviewed) == 0
+    assert gate.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "verify-fast"),
+    ], gate.calls
+    gate_out = capsys.readouterr().out
+    assert "plan:" not in gate_out, f"the run executed no file the plan could name: {gate_out}"
