@@ -138,3 +138,26 @@ everything else was seconds.
   `test_a_suppression_is_the_house_pattern_or_carries_a_reason`); tip-audit 60/60 `--require-tip`
   exit 0 at `0de8aa2cb`; report `--check` exit 0; ruff/format/pyrefly 0; `check_sizes --changed
   land/final5` 0 over budget/ceiling.
+
+## 13. Pass 3 — rebase 3 onto land/final5 bc41ce133
+
+- **Rebase:** fetched; rebased the 6 lane commits onto `bc41ce133` (`origin/land/final5`).
+  Conflicts resolved honestly: `Makefile` kept both the `view` and `config` targets;
+  `scripts/tests/suppression_ratchet.py` took the base's `proc.run` fix (it superseded our
+  raw-runner fix); `scripts/tip_stamps.json` is generated (base taken, then `make walls-refresh`);
+  `evidence/projection/census.json` and the doc numbers are generated/derived (base taken, then
+  `uv run python scripts/rederive.py` + doc update); `scripts/reachable_pins.json` live 288
+  (base 287 + our registered `config_explain.py`; `rederive.py` confirmed).
+- **Budget:** `evidence/projection/census.py` sat at its base budget (929 == lines); our two
+  `config_explain` entries were written one line each and one existing over-long `CLASSES` row
+  (`scripts/verdict.py`) was made one line so the file stays 929 — no ceiling or budget changed.
+- **Checks at `e4a59793d`** (walls signed at `15c735464`, tip-audit at `e4a59793d`):
+  config trio (`test_config_explain.py`, `test_explain_provenance.py`, `test_projection_census.py`)
+  34 passed; parity trio 76 passed; `test_view.py` 25 passed; `make config KEY=edition_pages_max`
+  prints `env: EDITION_PAGES_MAX` only; `make config` prints 30 rows and
+  `MISSING: 1 key(s) with no explanation: max_avatar_bytes`; ruff check 0 / format 0 / pyrefly 0;
+  `check_sizes --changed land/final5` 0 over budget (census.py 938 -> 929 before the fix; named
+  debt over the 700 ceiling recorded, unchanged); `make walls-refresh` 4/4 re-read green at
+  `15c735464` (sabotage 38/38, knob-proofs 17/17, scenarios 49 cases, parity 76 passed);
+  `make tip-audit ARGS=--require-tip` 60/60, 0 stale; `report.py --check` exit 0; `rederive.py`
+  rc 0 with every pin matching the clean tree.

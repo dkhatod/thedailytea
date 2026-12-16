@@ -1,10 +1,11 @@
 # STATE — lane/config-explain
 
-**Base:** `827547202` (`land/final5` when the worktree was cut). **HEAD:** see `git log -1`.
+**Base:** rebased onto `land/final5` `bc41ce133` (rebase 3). **HEAD:** see `git log -1`.
 **Unpushed.**
 
-**Next command:** the feature and the harness wiring are green; the remaining work is the second
-`make walls-refresh` after the selftest/pin commit, then `make tip-audit ARGS=--require-tip`.
+**Next command:** nothing owed on the code; the walls are signed green at `15c735464`
+(`make tip-audit ARGS=--require-tip` 60/60) and `report.py --check` is green at the tip. If the
+tree moves again: `uv run python scripts/rederive.py`, then commit and run again on the clean tree.
 
 **What changed.**
 
@@ -35,6 +36,28 @@
    `MISSING` line rather than added.
 2. The first commit `987511bc0` predates the `lane-start`/STATE.md rule (the brief header did not
    carry the pointer until mid-task); the second commit carries this state and the work log.
+
+## Pass 3 (rebase onto land/final5 bc41ce133)
+
+- Rebased `lane/config-explain` (6 commits) onto `bc41ce133`; tip before this state commit is
+  `e4a59793d` (then the STATE/worklog commit). Conflicts resolved honestly: `Makefile` kept both
+  `view` and `config`; `scripts/tests/suppression_ratchet.py` took the base's `proc.run` fix (it
+  supersedes ours); `scripts/tip_stamps.json` and `evidence/projection/census.json` are generated
+  and were re-made (`make walls-refresh`, `uv run python scripts/rederive.py`).
+- `scripts/reachable_pins.json` live 288 (base 287 + our registered `config_explain.py`); rederive
+  re-checked all four pins and `EXPECTED` 166 -> 167 (new scripts test).
+- `evidence/projection/census.py` had to stay at its base budget 929 (base set 929 == lines):
+  our `config_explain` entries are one line each and one existing over-long `CLASSES` row
+  (`scripts/verdict.py`) was shortened from wrapped to one line; no ceiling/budget changed.
+- `docs/projection-layer-design.md` numbers re-derived from the new census: 94 universe / 86
+  orphans / 23 views / 13 groups / 108 targets / 70 non-gates / 239 mentions / 17 render rows
+  (828) / 22 distinct foldable (1 704) / map 18 251 B / trap lines 115, 654.
+- Checks at `e4a59793d`: config trio 34 passed; parity trio 76 passed; `test_view.py` 25 passed;
+  `make config KEY=edition_pages_max` -> `env: EDITION_PAGES_MAX` only; `make config` -> 30 rows,
+  `MISSING: max_avatar_bytes`; ruff check/format/pyrefly 0; `check_sizes --changed land/final5`
+  0 over budget (census.py named debt over ceiling recorded, unchanged); `make walls-refresh` 4/4
+  green at `15c735464`; `make tip-audit ARGS=--require-tip` 60/60, 0 stale; `report.py --check`
+  green; `rederive.py` clean.
 
 ## Pass 2 (blind review fixes, rebased onto land/final5 ec681a919)
 
