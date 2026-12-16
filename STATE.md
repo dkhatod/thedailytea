@@ -21,5 +21,11 @@ fixture (`003e8d7d2`), parity 76 passed. `docs/projection-layer-design.md` §3 l
 Owning tests at the rebased tip: `verify_changed.py --base 0aab0be8e` selected 27 of 821 test
 files, 484 passed / 0 failed / 0 skipped, exit 0.
 
-Next: `make land-check BASE=0aab0be8e` (six stages), then `make land-suite` receipt committed alone,
-then `make tip-audit ARGS=--require-tip`.
+Checks at the rebased tree: `sizes` — check_sizes --changed 0aab0be8e: 15 changed files, 0 over
+budget, 0 over ceiling; `static_delta --base 0aab0be8e`: PASS (0 new, 0 pre-existing); ruff check
+and ruff format --check: 0; pyrefly: 0 errors; parity trio: 76 passed; `lint-imports`: 1 pre-existing
+break (`app.curated.flow.page_air -> app.curated.styles`, l.72) reported, not fixed; owning tests
+484 passed.
+
+Next: `make land-suite` (once, the receipt committed alone), then `make land-check BASE=0aab0be8e`
+and `make tip-audit ARGS=--require-tip`, then merge `--no-ff` and push.
