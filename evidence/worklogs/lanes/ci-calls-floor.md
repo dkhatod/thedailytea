@@ -84,12 +84,31 @@ for `scripts/tests` and no call to the floor at all.
   `harness-local/agent-workflow/reviews/<lane>.json`; the file is untracked, so CI never passes
   `--lane`.
 
+## What the floor itself got wrong (found by running it at this lane's tip)
+
+- `make land-check BASE=<sha>` (and `make verify-changed BASE=<sha>`) exports `BASE` to children
+  through `MAKEFLAGS`, so a selected `scripts/tests/test_verdict_base.py::test_make_verdict_passes_a_base_only_when_the_caller_named_one`
+  failed: its `make -n verdict` probe read `BASE` as if typed. Fixed in the fixture (`make_dry`
+  clears `MAKEFLAGS`); red-before under `MAKEFLAGS='BASE=9b6d5adb5'` (1 failed), green after (20
+  passed).
+- Three pin families moved with a new module + 3 gate rows: the projection doc numbers, the view
+  `census` baseline (18 327 -> 19 844 B), and the `>= 50` written-set sha; `scripts/explain_shape_steps.py`
+  shrank 79 -> 74 so its budget was lowered. Walls staled on `Makefile`, `scripts/explain_provenance.py`,
+  `scripts/explain_non_gates_lane.py`, `evidence/facts.jsonl` and `scripts/view.py` — re-read green
+  (sabotage 43/43, parameter-proofs 17/17, scenarios 49, parity 76).
+- `scripts/tests` was red twice on the way (6 pin failures, then 1 MAKEFLAGS failure), so
+  `make land-suite` ran three times before it wrote a green receipt (1847 passed, 4 skipped,
+  657-693 s).
+
 ## Estimates
 
-- `land-check` locally on this diff: **evidenced** — 256 s total (`owner-tests` 233 s over 37
-  selected test files, parity trio 8.6 s, sizes 0.2 s, static delta 5.1 s, tip-audit 5.0 s);
-  `verify-changed` alone on a doc-only tree was 11.9 s. CI cost (setup-uv, `uv sync`, the cold
-  base venv `static delta` syncs): **unevidenced**.
+- `land-check` locally at the final tip (`32028cbbe`): **evidenced** — 310 s total (`owner-tests`
+  275 s over 38 selected test files, parity trio 9.3 s, sizes 0.2 s, static delta 7.0 s, pins
+  byte-identical, tip-audit 66/66 5.9 s); `verify-changed` alone on a doc-only tree was 11.9 s.
+  CI cost (setup-uv, `uv sync`, the cold base venv `static delta` syncs): **unevidenced**.
 - The `npm ci` added to the backend job: ~10–30 s with the restored npm cache (**unevidenced**).
-- `make land-suite`: 559 s locally (1843 passed, 4 skipped), evidenced at the base tip; CI ran
+- `make land-suite`: 657.0 s locally at the final tip (1847 passed, 4 skipped), evidenced; CI ran
   `scripts/tests` in ~214 s at 1253 tests (nightly comment), so the runner cost is a guess.
+- `verify_changed`'s fallback in CI (whole `make verify-fast`) would be ~23 min at base's
+  measured 1364 s — it fits no 20-min job; the PR body's diff should attribute, and the fallback
+  is reported, not silenced.
