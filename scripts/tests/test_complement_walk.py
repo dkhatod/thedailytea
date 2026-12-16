@@ -9,7 +9,6 @@ raised `FileNotFoundError` from `read_text`, a false red. Git's own file list de
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,16 +16,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # the shared walker, n
 
 import suppression_ratchet  # pyrefly: ignore[missing-import]
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # `harness.core.proc`, the one runner
+
+from harness.core import proc  # pyrefly: ignore[missing-import] - after ROOT
+
 LIVE_IGNORE = "value = 1  # type: ignore[arg-type]\n"
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ["git", "-C", str(repo), *args],  # noqa: S607 - git is on PATH
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    """One git command through the repo's runner: a raw `subprocess` here reds its own gate."""
+    done = proc.run(["git", *args], cwd=repo)
+    assert done.code == 0, done.stderr
 
 
 def _repo(tmp_path: Path) -> Path:
