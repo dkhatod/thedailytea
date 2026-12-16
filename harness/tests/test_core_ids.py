@@ -14,33 +14,13 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-
-
-def _load(name: str):
-    """Load harness/core/<name>.py by path.
-
-    `harness/bin/harness.py` shadows the `harness` package as soon as any test puts
-    `harness/bin` on sys.path -- `import harness` then finds that file, not the package
-    (13 Dec: a full `pytest harness/tests` could not import `harness.core`). Loading by
-    path keeps the primitive testable without depending on sys.path order. The structural
-    fix is to move `tdt_test_visibility` out of `bin/` so `bin/` never needs the path.
-    """
-    import importlib.util as _ilu
-
-    path = REPO / "harness" / "core" / f"{name}.py"
-    spec = _ilu.spec_from_file_location(f"harness_core_{name}", path)
-    # Two statements, not one `and`: pyrefly narrows on each assert, not across a conjunction.
-    assert spec is not None, path
-    assert spec.loader is not None, path
-    module = _ilu.module_from_spec(spec)
-    sys.modules.setdefault(f"harness_core_{name}", module)
-    spec.loader.exec_module(module)
-    return module
-
-
+# `REPO` first: `harness/bin/harness.py` shadows the `harness` package whenever `harness/bin`
+# precedes the root on sys.path (13 Dec, and `test_explain.py`'s import order). The static import
+# is also the edge `scripts/impact.py` reads: loading by path left this test out of the selection
+# for a change to `harness/core/ids.py` (impact-recall false negative, `bool@73#0`).
 sys.path.insert(0, str(REPO))
 
-ids = _load("ids")
+from harness.core import ids  # noqa: E402  # pyrefly: ignore[missing-import] - after REPO
 
 
 def test_a_nodeid_splits_into_its_file_its_classes_and_its_name() -> None:

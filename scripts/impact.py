@@ -151,7 +151,7 @@ def report(root: Path, rel: str) -> int:
             " pytest imports it itself, so a fan-in cannot exist."
         )
     elif not fan_in and Path(rel).parent.as_posix() in _test_directories(
-        [path for path in graph.files() if selector._is_test_file(path)]
+        [path for path in graph.files() if selector._is_test_file(path)], graph.layout.scan_roots
     ):
         # The branch-shaped answer selects the directory's tests for exactly this file
         # (`select`, the pytest rung), so the single-file answer says the same thing: a file a
@@ -315,9 +315,15 @@ def _tests_under(tests: list[str], directory: str) -> tuple[str, ...]:
     return tuple(path for path in tests if path.startswith(prefix))
 
 
-def _test_directories(tests: list[str]) -> set[str]:
-    """Directories that hold at least one test file, as repo-relative paths."""
-    return {Path(path).parent.as_posix() for path in tests}
+def _test_directories(tests: list[str], scan_roots: tuple[str, ...]) -> set[str]:
+    """Directories that hold at least one test file, minus the scan roots themselves.
+
+    A `[visibility] scan_roots` entry (``scripts/``) is where the product's own modules live, so
+    it is not a *test* directory even when a top-level ``test_*.py`` sits beside them: a module
+    directly under it with no importer must reach the fallback, not cover every test under the
+    whole root. Both the single-file sentence and the helper rung read this one set.
+    """
+    return {Path(path).parent.as_posix() for path in tests} - set(scan_roots)
 
 
 def select(root: Path, base: str) -> Selection:
@@ -418,7 +424,7 @@ def select(root: Path, base: str) -> Selection:
     # A helper a test loads from its own directory is an *import* and is resolved by the graph
     # (`ModuleGraph._roots_for`). What is left here is a module in a test directory that no test
     # names at all: pytest-loadable by where it sits, so the directory's tests are the superset.
-    directories = _test_directories(candidates)
+    directories = _test_directories(candidates, graph.layout.scan_roots)
     helpers = [
         path
         for path in touched
