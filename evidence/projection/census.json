@@ -1433,7 +1433,7 @@
     "collected",
     "taxonomy"
    ],
-   "lines": 631,
+   "lines": 637,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -2033,11 +2033,11 @@
    ]
   },
   "tip-audit": {
-   "total": 52,
+   "total": 54,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 15,
+   "records": 17,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2977,7 +2977,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38492,
+  "orphan_lines": 38498,
   "views_without_ir": 0
  }
 }

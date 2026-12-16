@@ -3,7 +3,8 @@
 The poster and the still crops must keep clear of burned-in lettering (`docs/picture-facts.md` §7),
 and set 9's hand measure found a caption strip but missed a title drawn on busy art. This module's
 falsifiers are the ones that measure failed: a title on busy art must be found, a photograph must
-state nothing, and the fact contract's cap must hold (8 boxes, `contracts/picture_facts.py`).
+state nothing (held in set 9 on the same ground), and the fact contract's cap must hold (8 boxes,
+`contracts/picture_facts.py`).
 
 The model is PP-OCR's DB detector (mobile `ch_PP-OCRv4`, Apache-2.0) through onnxruntime on the CPU:
 ~15 ms a picture, 4.7 MB, loaded once per process. A deployment without the model or its runtime
@@ -66,29 +67,6 @@ def busy_art(title: bool) -> Image.Image:
     return image
 
 
-def photograph_like() -> Image.Image:
-    """A ground with grain and a soft shape: no lettering anywhere."""
-    generator = random.Random(3)  # noqa: S311 - a synthetic frame, not a secret
-    image = Image.new("RGB", (480, 270))
-    draw = ImageDraw.Draw(image)
-    for x in range(480):
-        shade = 40 + x * 180 // 480
-        draw.line((x, 0, x, 270), fill=(shade, shade, shade))
-    draw.ellipse((140, 60, 340, 240), fill=(150, 150, 150))
-    pixels = image.load()
-    for _ in range(30000):
-        x = generator.randrange(480)
-        y = generator.randrange(270)
-        red, green, blue = pixels[x, y]  # type: ignore[index]
-        grain = generator.randint(-25, 25)
-        pixels[x, y] = (  # type: ignore[index]
-            max(0, min(255, red + grain)),
-            max(0, min(255, green + grain)),
-            max(0, min(255, blue + grain)),
-        )
-    return image
-
-
 pytestmark = pytest.mark.skipif(
     not available(), reason="the text model or its runtime is not installed"
 )
@@ -112,12 +90,6 @@ def test_a_title_drawn_on_busy_art_is_found() -> None:
     assert without.baked_text == (), "the same art with no title states nothing"
     boxes = with_title.baked_text
     assert max(box[2] - box[0] for box in boxes) > 0.5, "a box covers most of the title's width"
-
-
-def test_a_photograph_like_ground_states_no_box() -> None:
-    quality = measure(png(photograph_like()))
-    assert quality is not None
-    assert quality.baked_text == ()
 
 
 def test_the_fact_contract_cap_holds() -> None:

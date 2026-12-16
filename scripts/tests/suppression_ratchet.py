@@ -73,7 +73,7 @@ _TYPE_IGNORE = re.compile(r"(?<![`\w])#\s*type:\s*ignore")
 #: finding, and `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES` below holds their exact counts.
 _TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
 #: The trees `_TYPE_IGNORE_DIRS` leaves out, whose `# type: ignore` comments are frozen instead of
-#: tabled (382 legacy backend comments in 151 files would be 151 invented reasons). The walk takes
+#: tabled (380 legacy backend comments in 150 files would be 150 invented reasons). The walk takes
 #: the complement rather than this hand-written list: every non-hidden top-level tree holding a
 #: `.py`/`.pyi` is a key, a loose root file is the key `.`, so a new top-level tree (`tools/x.py`)
 #: or a root `probe.py` is a new key (or a raised `.`) and reds instead of staying invisible.
@@ -81,7 +81,7 @@ _TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
 #: belt-and-braces. The exact tokenized count is asserted against this constant, so an addition
 #: reds without demanding rows, and a removal lowers the number in the same diff that pays it
 #: down — a walk that went blind reads 0 and reds too.
-FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {".": 0, "backend": 382, "frontend": 0, "plugins": 0}
+FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {".": 0, "backend": 380, "frontend": 0, "plugins": 0}
 #: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
 #: way, so an anchored match would lose them. A comment that *documents* the pattern, in
 #: backticks as this file does, is not a suppression — which is why a `#` sitting after a backtick
@@ -121,7 +121,7 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
 
     `tokenize`, not a text search: this file's own docstring names the patterns, and a docstring is
     not a suppression. Only a `COMMENT` token disables a diagnostic. `# pyrefly: ignore` is read
-    everywhere; `# type: ignore` only under `_TYPE_IGNORE_DIRS`, so the 382 legacy backend
+    everywhere; `# type: ignore` only under `_TYPE_IGNORE_DIRS`, so the 380 legacy backend
     comments do not demand rows. Same index rule as `out_of_scope_type_ignores`: the paths come
     from `_complement_paths`, so an untracked ignored file is out of scope, a forced-added
     ignored file (`git add -f scripts/build/y.py`) is read wherever it sits, and a tracked path
