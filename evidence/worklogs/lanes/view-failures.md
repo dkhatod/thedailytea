@@ -150,3 +150,27 @@ in brief/full/json/map; the four test files 50 passed; ruff/format/pyrefly 0; `c
 to keep it at its 929-line budget; `report.py --check` went red at 931 lines and green at 929).
 The 50-passed run was repeated in a detached `git coworktree` at the same sha because a second
 process kept running the same tests in this worktree.
+
+## 11. Rebase 3 onto `bc41ce133` — the walls baseline is 409 B again
+
+`land/final5` moved three commits to `bc41ce133` (`lane/walls-baseline`: a red reading at another
+tree is re-read by refresh; sabotage re-read green 38/38 at `f2d91820b`; walls page 409 B).
+`git rebase origin/land/final5` replayed all 12 lane commits with **no conflict** (the three
+base commits touched only `tip_stamps.py/json` and `test_tip_stamps.py`, none of the lane's
+files). New tip `cc6a8d291`.
+
+**The baseline was re-derived, not hand-edited.** `make walls-refresh` was a no-op (0 of 4 to
+re-read, nothing spent) and `scripts/tip_audit.py | wc -c` measured **409 B** on the clean rebased
+tree — all four wall readings green (sabotage now green at `f2d91820b`), 60/60, exit 0. That 409
+replaced the stale 407 in `census.py` (`RECORDED_BASELINES["tip-audit"]` + its comment),
+`census.json` (regenerated), `scripts/view.py` (`full_budget_bytes`), the doc's mentions and the
+`test_walls_clean_page_equals_the_recorded_baseline` docstring. `census.py` stayed at its
+929-line budget (same line count).
+
+**Re-checked on the clean rebased tip** (`cc6a8d291`): `pytest` on the four files **50 passed**;
+`test_projection_census.py` 10 passed (census pin `unclassified: 0`); `make tip-audit
+ARGS=--require-tip` 60/60, 0 red, 0 stale, 409 B; `report.py --check` matches (7 rows, 4
+re-measured live); `cmp` `view failures --full` vs `scripts/escapes.py` byte-identical (7051 B);
+temp-root corrupt-`reds.jsonl` probe exit 2 parity (escapes and view failures in brief/full/json);
+ruff check 0, format 0, pyrefly 0; `check_sizes --changed land/final5` 0 over budget (1 over
+ceiling: `evidence/projection/census.py`, named debt, not growth).
