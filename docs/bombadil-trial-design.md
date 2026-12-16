@@ -9,6 +9,9 @@ verified: 2026-12-16
 dependency, no spec, no Playwright test, no CI job. Approval covers a dev-only dependency, one
 spec file, one `make` target and one nightly job — later, in a lane of its own.
 
+**Approval date (`Approved:`):** ___ (the owner writes the date here or in a Provisional row in
+`docs/decisions.md`; the clock below starts that day, and nothing runs before it).
+
 ## The counts, re-derived before designing on them
 
 At `land/final5` = `52c5eb8ff`, from `uv run python scripts/e2e_observation_class.py --json`:
@@ -47,25 +50,34 @@ controls (ADR-0138), Memory counts with the delayed clear and Undo. Why this sur
 > "Editions stay immutable: a saved choice changes the *next* edition, never a stored one."
 > — `docs/adr/0138-a-reader-states-a-sections-room-hiding-and-order.md` §4 (accepted, 2026-12-06).
 
-As one browser-observable property: **saving a settings choice affects only the next edition —
-an already-stored edition never changes, and the saved choice is what reloading the settings page
-shows.** Both arms are checkable on the surface: `room: more` / `hidden` / `position` persist
-across a reload, and the existing stored edition's rendered page (its body/ETag) is identical
-before and after the save. A foreign paper's settings staying 404 (same ADR §4; AGENTS contract)
-is an expected outcome, not a violation.
+The invariant has **two arms, and only one is observable on this surface**. The fixture
+(`frontend/tests/fake-api.mjs`) gives the v5 profile only `editions: [{number: 14}]`, has no
+`DETAILS` entry for it, no ETag anywhere (the real API's ETag is `backend/app/api/v1/editions.py:122`),
+and `POST /v1/profiles/{id}/editions` is 404 for v5. So the browser can show the **persistence
+arm only**: after any settled save, reloading `/papers/[slug]/settings` shows the saved choice
+(`room: more` / `hidden` / `position`, or the days/time) and the stored value matches.
+
+**The append-only / next-edition arm is not observable on this fixture and moves to a backend
+check**: `backend/tests/test_reader_desk_choices.py` already pins that the saved choices become
+the composed edition's rooms/hides/order; the approving lane adds one assertion that a settings
+save leaves every `editions` row unchanged. Bombadil's custom property claims only persistence.
+A foreign paper's settings staying 404 (ADR-0138 §4; AGENTS contract) is an expected outcome, not
+a violation.
 
 **Default properties kept on** (Bombadil stock, names checked at install): no uncaught page or
 console error, no unhandled rejection, no 5xx/failed internal API request, no enabled control
 that does nothing observable. Turned off for this trial: 404-is-error checks (foreign paper is
 legitimately 404), reduced-motion/media variations, anything outside the settings routes.
-The **one custom property** is the invariant above.
+The **one custom property** is the persistence arm above.
 
 ## Measurement that decides
 
-- **Falsifier:** two calendar weeks (10 nightly runs) from approval. If Bombadil produces **no
-  violation a human calls real** (a defect in the product, replayable and reproducible), **delete
-  it** — remove the spec, the dependency and the nightly job. No "keep for later". Also delete
-  if fewer than 5 runs executed or every reported violation is a property/runner artefact.
+- **Falsifier:** **10 nights** from `Approved:`; the threshold is nights, not runs — a night counts
+  if at least one run completed, and the decision fires after 10 nights (or earlier if the owner
+  stops it, or 5 nights executed with zero human-real violations and ≥80% noise). If Bombadil
+  produces **no violation a human calls real** (a defect in the product, replayable and
+  reproducible), **delete it** — remove the spec, the dependency and the nightly job. No "keep
+  for later". Up to 3 runs/night is a cost ceiling, not the sample size.
 - **Cost ceiling:** `--time-limit=60s` per run, **nightly only** (never `@smoke`/`verify.yml`,
   never on a laptop by default), at most 3 runs/night (fixed seed + 2), **hard cap 30
   CI-minutes/night and 300 minutes over the trial**. The job stops on first violation and uploads
@@ -73,7 +85,11 @@ The **one custom property** is the invariant above.
 - **Where violations go:** one row each in `evidence/reds.jsonl`. A Bombadil run is not in the
   reader's `SUITES`, so the row is `source: "review"`, owner **`paper settings (v5) owner`**,
   expiry 14 days from `opened` if accepted (or open-until-fixed, still expiring), and `found_by`
-  cites a resolvable artifact (`make bombadil-settings` or the committed trace path):
+  cites `` `make bombadil-settings` `` — the only accepted form that will exist. **The approving
+  lane adds that Makefile target in the same commit as the spec**, before any row can be opened,
+  so the citation resolves; a trace path is not a citation `scripts/reds.py` (`reds.shape()`)
+  recognises and is never used as one (the trace is evidence inside the row's `cause`, not the
+  citation):
 
   ```json
   {"id":"bombadil-settings-<slug>","state":"accepted","source":"review",
@@ -104,13 +120,14 @@ reader surface are out of the trial's scope.
 ## Three things that would sink it — and the guard each gets
 
 1. **Property quality** (cries wolf or never fires). Guard: one invariant quoted from AGENTS and
-   ADR-0138, two observable arms; the spec must be shown **red on a seeded defect** before the
-   trial starts (a temporary mutation making a save rewrite a stored edition or a reload lose the
-   choice) and green on the untouched app; the property is reviewed at day 7.
+   ADR-0138, the persistence arm on the browser (the append-only arm is a backend test); the spec
+   must be shown **red on a seeded defect** before the
+   trial starts (a temporary mutation that makes a reload lose a saved choice) and green on the
+   untouched app; the property is reviewed at day 7.
 2. **Replayability of a violation** (chaotic exploration prints a trace nobody can reproduce).
    Guard: bounded surface, `--time-limit=60s`, a fixed seed per run, action trace + seed uploaded
-   and cited in the reds row; only violations replayable from that trace or by a hand-written
-   Playwright repro count as real.
+   and recorded in the row's `cause` (the citation stays `` `make bombadil-settings` ``); only
+   violations replayable from that trace or by a hand-written Playwright repro count as real.
 3. **A surface too stateful to explore** (unreachable states drown the signal). Guard: settings
    form only — fake API reset per run, seeded cookie, no gestures/zoom/cross-tab; the reader's
    gesture/magazine states are excluded; noise ratio is tracked, and ≥80% noise over the two
