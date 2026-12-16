@@ -202,9 +202,10 @@ indexes is never pruned either.
 2026).** The projection doc's header sha is the sha the numbers were measured at, which is the
 lane's fork point off `land/final5`, not land's tip at merge time: when land advances between the
 lane's fork point and its merge, the merge's first parent is already ahead of it. The pinning test
-finds the land merge whose second parent is the lane tip (or whose subject names the lane after the
-branch is deleted), takes `merge-base(tip, first parent)`, and when no such merge exists (squashed
-or cherry-picked) only requires the header sha to be an ancestor of `HEAD`.
+first finds the land merge whose parents include the lane tip (P2, or P1 when parents are swapped),
+and only when none does, the newest merge whose subject names the lane at a word boundary; it takes
+`merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
+reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
