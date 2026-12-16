@@ -243,6 +243,126 @@ def test_a_named_test_is_the_name_in_the_file_at_the_sha_not_the_file(tmp_path: 
     }, answer.gaps
 
 
+def test_a_script_only_echoed_commented_or_printed_by_a_gate_is_no_gate(tmp_path: Path) -> None:
+    """A recipe or reproduce that names a script without executing it runs nothing; a `ci`
+    gate's reproduce is parsed for the same token rule as a make recipe."""
+    makefile = (
+        "check:\n"
+        '\t@echo "see scripts/echoed.py"\n'
+        "\t# scripts/commented.py is a note in the recipe\n"
+        "\tprintf 'scripts/printed.py\\n'\n"
+        "\tuv run python scripts/ran.py\n"
+    )
+    scripts = {
+        "Makefile": makefile,
+        "scripts/echoed.py": "",
+        "scripts/commented.py": "",
+        "scripts/printed.py": "",
+        "scripts/ran.py": "",
+        "scripts/ci_echoed.py": "",
+        "scripts/ci_ran.py": "",
+    }
+    repo, first = tree(tmp_path, scripts)
+    names = [
+        "echoed.py",
+        "commented.py",
+        "printed.py",
+        "ran.py",
+        "ci_echoed.py",
+        "ci_ran.py",
+    ]
+    ledgers(
+        repo,
+        [
+            {
+                "id": name.removesuffix(".py"),
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": f"2026-12-15 review (`scripts/{name}`): the gate reports it",
+            }
+            for name in names
+        ],
+        [],
+    )
+    gates = [
+        escapes.Gate("check", first),
+        escapes.Gate("ci-echo", first, "ci", 'echo "see scripts/ci_echoed.py"'),
+        escapes.Gate("ci-run", first, "ci", "uv run python scripts/ci_ran.py"),
+    ]
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=gates)
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["ran", "ci_ran"]
+    assert answer.gaps == {
+        "the guard the row names (scripts/echoed.py) is run by no catalogue gate": 1,
+        "the guard the row names (scripts/commented.py) is run by no catalogue gate": 1,
+        "the guard the row names (scripts/printed.py) is run by no catalogue gate": 1,
+        "the guard the row names (scripts/ci_echoed.py) is run by no catalogue gate": 1,
+    }, answer.gaps
+
+
+def test_a_ci_kind_gate_id_in_a_make_row_is_not_a_make_gate(tmp_path: Path) -> None:
+    """`make ci-audit` requires a `make`-kind catalogue gate of that id: a `ci` id is no target."""
+    repo, first = tree(
+        tmp_path,
+        {"Makefile": 'check:\n\ttrue\n\nci-audit:\n\techo "local helper"\n'},
+    )
+    ledgers(
+        repo,
+        [
+            {
+                "id": "make-gate",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 review (`make check`): the gate reports it",
+            },
+            {
+                "id": "ci-id-as-make",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 review (`make ci-audit`): the gate reports it",
+            },
+        ],
+        [],
+    )
+    gates = [escapes.Gate("check", first), escapes.Gate("ci-audit", first, "ci")]
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=gates)
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["make-gate"]
+    assert answer.gaps == {
+        "the guard the row names (make ci-audit) is not a catalogue gate": 1,
+    }, answer.gaps
+
+
+def test_a_def_quoted_in_a_docstring_or_comment_is_no_definition(tmp_path: Path) -> None:
+    """The file at the sha is parsed with `ast`: a `def` inside a docstring or a comment is text."""
+    suite = "scripts/tests/test_early.py"
+    source = (
+        '"""\ndef test_ghost_docstring():\n    pass\n"""\n\n'
+        "# def test_ghost_comment():\n\n"
+        "def test_real() -> None:\n    pass\n"
+    )
+    repo, first = tree(tmp_path, {suite: source})
+    ledgers(
+        repo,
+        [
+            red("docstring-def", suite=suite, test="test_ghost_docstring", introduced_at=first),
+            red("comment-def", suite=suite, test="test_ghost_comment", introduced_at=first),
+            red("real-def", suite=suite, test="test_real", introduced_at=first),
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["real-def"]
+    assert answer.gaps == {
+        f"the guard the row names ({suite}::test_ghost_docstring) is not in this tree": 1,
+        f"the guard the row names ({suite}::test_ghost_comment) is not in this tree": 1,
+    }, answer.gaps
+
+
 def test_introduced_at_must_be_a_hex_sha_not_a_ref(tmp_path: Path) -> None:
     """`HEAD` and a branch name resolve to today's commit; `deadbeef` is not a commit: all gaps."""
     repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})

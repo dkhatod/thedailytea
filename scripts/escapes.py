@@ -5,9 +5,8 @@ that lands, how many defects of the class it was landed to kill still reach the 
 here is a hand-kept list of escapes. The defects are the rows of `evidence/reds.jsonl`, the
 review findings are the rows of `evidence/reviews.jsonl`, the landed gates are
 `scripts/explain_gates.py`'s catalogue, and "the guard existed at that sha" is asked of git —
-`git show <sha>:<path>` for a test's file (with the test's name looked up in the text at that
-sha), `git show <sha>:Makefile` for a `make` target — never assumed from what the catalogue claims
-today.
+`git show <sha>:<path>` for a test's file (its name parsed by `ast` there), `git show
+<sha>:Makefile` for a `make` target — never assumed from what the catalogue claims today.
 
 **The criterion, in one sentence** (the same sentence `CRITERION` prints on every run). An
 escape is a defect in `evidence/reds.jsonl` whose reporting guard — the suite test a `source:
@@ -18,10 +17,10 @@ the tree at the sha the defect entered (`introduced_at`), so a gate covering tha
 and the defect landed anyway.
 
 **The word is gate, and it is bound to the catalogue.** A helper target that happens to exist in
-the Makefile, a script under `scripts/` no catalogue gate runs, and a test name its file does not
-define are all in the tree and none of them is a gate that could have caught anything: they are
-gap lines, never escapes. `introduced_at` is a **hex sha**, never a ref — `HEAD` resolves to a
-commit, but to today's, and a reading about the sha a defect entered cannot be asked about today.
+the Makefile, a `ci`-kind gate id reused as a `make` target, a script a gate recipe only echoes or
+comments, and a test name its file only quotes in a docstring are all text, not a gate: gap lines,
+never escapes. `introduced_at` is a **hex sha**, never a ref — `HEAD` resolves to a commit, but to
+today's, and a reading about the sha a defect entered cannot be asked about today.
 
 **What the ledgers cannot decide, and why it is printed.** A row carries no gate to blame when
 its entry sha is absent, `unknown` or not a hex sha (no tree to ask about), when a review row's
@@ -51,8 +50,10 @@ refusal.
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import re
+import shlex
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -93,13 +94,6 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 #: A hex sha, the only thing `introduced_at` may be. `HEAD` and a branch name are refs that resolve
 #: to today's commit, and a reading about the sha a defect entered cannot ask git about today.
 SHA = re.compile(r"^[0-9a-fA-F]{7,40}$")
-
-#: A test the tree defines: the name a `red` row's `test` field gives, looked up in its file. The
-#: file's existence at the sha is not the test's — a file that held other tests then is not this
-#: guard.
-DEF_NAME = re.compile(
-    r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(?P<name>[A-Za-z_]\w*)", re.MULTILINE
-)
 
 #: A `make` target at the head of a line in a Makefile at some sha. `reds.GATE_REF` parses a
 #: citation (`make <target>`); this reads the recipe list the target has to be in to exist there.
@@ -189,8 +183,13 @@ class Guard:
 
 
 def _defines(text: str, name: str) -> bool:
-    """Whether the file's text defines `name` as a function or class: the test, not its filename."""
-    return any(found["name"] == name for found in DEF_NAME.finditer(text))
+    """Whether the Python source defines `name`: parsed, so a `def` in a docstring is no def."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return False
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return any(isinstance(node, kinds) and node.name == name for node in ast.walk(tree))
 
 
 def guard_of(row: dict[str, Any], root: Path = ROOT) -> Guard | None:
@@ -268,21 +267,46 @@ def catalogue() -> tuple[Gate, ...]:
     )
 
 
-def _runs(gate: Gate, script: str, root: Path) -> bool:
-    """Whether a catalogue gate runs `script`: its own command, or the recipe of its make target.
+#: Shell operators that end one command; commands that print their arguments rather than run them.
+SEPARATOR = frozenset({";", "&&", "||", "|", "&", "(", ")"})
+PRINTER = frozenset({"echo", "printf"})
 
-    `makefile_census.recipe_lines` is the one reader of the Makefile's grammar, so what a gate runs
-    cannot be parsed differently here than by the census that lists the target.
-    """
-    if script in gate.runs:
-        return True
-    if gate.kind != "make":
-        return False
+
+def _executed(line: str, script: str) -> bool:
+    """Whether a shell line runs `script` as a whole token, not naming it in echo or a comment."""
+    line = re.sub(r"^[@+-]+", "", line.strip())
+    lex = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = "#"
     try:
-        text = (root / "Makefile").read_text(encoding="utf-8")
-    except OSError:
+        words = list(lex)
+    except ValueError:
+        words = line.split("#", 1)[0].split()
+    command: list[str] = []
+    for word in [*words, ";"]:
+        if word not in SEPARATOR:
+            command.append(word)
+            continue
+        program = next((one for one in command if not re.match(r"^[A-Za-z_]\w*=", one)), "")
+        if program and Path(program).name not in PRINTER and script in command:
+            return True
+        command = []
+    return False
+
+
+def _runs(gate: Gate, script: str, root: Path) -> bool:
+    """Whether a catalogue gate executes `script`: its make target's recipe, or a `ci` reproduce."""
+    if gate.kind == "make":
+        try:
+            text = (root / "Makefile").read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        lines = makefile_census.recipe_lines(text, gate.id)
+    elif gate.kind == "ci":
+        lines = tuple(str(gate.runs or "").splitlines())
+    else:
         return False
-    return script in "\n".join(makefile_census.recipe_lines(text, gate.id))
+    return any(_executed(line, script) for line in lines)
 
 
 def not_a_gate(guard: Guard, gates: Sequence[Gate], root: Path) -> str:
@@ -296,7 +320,7 @@ def not_a_gate(guard: Guard, gates: Sequence[Gate], root: Path) -> str:
     if guard.kind == "test":
         return ""
     if guard.kind == "make":
-        if any(gate.id == guard.ref for gate in gates):
+        if any(gate.id == guard.ref and gate.kind == "make" for gate in gates):
             return ""
         return f"the guard the row names ({guard.label}) is not a catalogue gate"
     if any(_runs(gate, guard.ref, root) for gate in gates):
