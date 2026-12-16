@@ -1,10 +1,8 @@
 """HTTP request spans: default on, one row per request, bounded cardinality.
 
-`TDT_TELEMETRY_DIR` on the API puts every request into the same store the worker
-writes job spans to, so "what is slow in the product?" is `observe report
-product-latency`. Telemetry is on by default (`harness-local/performance`);
-`TDT_TELEMETRY=false` turns it off and stays free: no directory, no recorder,
-no middleware, no SQL listener, no file.
+`TDT_TELEMETRY_DIR` on the API writes every request into the worker's store, so
+"what is slow in the product?" is `observe report product-latency`. On by
+default; `TDT_TELEMETRY=false` turns it off: no dir, recorder, middleware or listener.
 
 The span is what a reader of `product-latency` feels: which route (the
 *template*, never the raw path or an id), how long it took, how many queries it
@@ -83,7 +81,9 @@ def test_master_off_writes_nothing(perf_dir: Path) -> None:
     """Disabled is a choice and leaves no trace: no file, same response."""
     from app.main import create_app
 
-    with TestClient(create_app(make_settings(telemetry=False, telemetry_dir=str(perf_dir)))) as client:
+    with TestClient(
+        create_app(make_settings(telemetry=False, telemetry_dir=str(perf_dir)))
+    ) as client:
         response = client.get("/healthz")
         assert response.json() == {"status": "ok"}
     assert span_files(perf_dir) == [] and list(perf_dir.iterdir()) == []

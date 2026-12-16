@@ -52,18 +52,16 @@ def apply_key_migrations(conn: Any) -> None:
             ).fetchall()
         ]
         projected = ", ".join(
-            f"{defaults[column]} AS \"{column}\""
-            if column in defaults
-            else f'"{column}"'
+            f'{defaults[column]} AS "{column}"' if column in defaults else f'"{column}"'
             for column in columns
         )
         quoted = ", ".join(f'"{column}"' for column in columns)
         conn.execute(f'ALTER TABLE "{table_name}" RENAME TO "{table_name}__old"')
         conn.execute(table.ddl)
-        conn.execute(
-            f'INSERT INTO "{table_name}" ({quoted}) SELECT {projected}'
-            f' FROM "{table_name}__old"'
+        insert_sql = (
+            f'INSERT INTO "{table_name}" ({quoted}) SELECT {projected} FROM "{table_name}__old"'  # noqa: S608
         )
+        conn.execute(insert_sql)
         conn.execute(f'DROP TABLE "{table_name}__old"')
 
 

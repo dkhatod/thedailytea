@@ -23,9 +23,8 @@ reproduce the join by hand.
 
 Both are read-only, and both are empty when the API never ran with telemetry
 on (`TDT_TELEMETRY` off or `TDT_TELEMETRY_DIR` empty): an empty table means
-"not measured", never "fast" and never "tested". Thresholds are SQL
-constants (`thresholds` below), changed by a reviewed edit to this file, not a
-parameter — the same rule as `n-plus-one`.
+"not measured", never "fast" and never "tested". Thresholds are SQL constants
+(`thresholds` below), changed by a reviewed edit to this file, not a parameter.
 """
 
 from __future__ import annotations

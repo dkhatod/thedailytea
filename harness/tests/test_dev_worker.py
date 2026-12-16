@@ -17,8 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.parametrize(
     ("name", "override"),
-    [("TDT_TELEMETRY_DIR", None), ("TDT_TELEMETRY_DIR", "/var/lib/custom-telemetry"),
-     ("TDT_TELEMETRY_DIR", ""), ("TDT_PERFORMANCE_DIR", "/legacy/telemetry")],
+    [
+        ("TDT_TELEMETRY_DIR", None),
+        ("TDT_TELEMETRY_DIR", "/var/lib/custom-telemetry"),
+        ("TDT_TELEMETRY_DIR", ""),
+        ("TDT_PERFORMANCE_DIR", "/legacy/telemetry"),
+    ],
 )
 def test_dev_worker_does_not_force_a_telemetry_directory(
     tmp_path: Path, name: str, override: str | None
