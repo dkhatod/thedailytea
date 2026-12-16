@@ -47,7 +47,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 #: plus `scripts/check_sizes_paths.py` (169 since `lane/review-verdict` added
 #: `scripts/review_verdict.py`; 168: `lane/config-explain`'s `config_explain.py`; 167:
 #: `lane/followups-2`'s `check_sizes_guard.py`; 166: `lane/pin-collapse`'s `rederive.py`).
-EXPECTED = 168
+EXPECTED = 169
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.
 _PROBE = (
