@@ -1,8 +1,8 @@
-"""The gates that prove the harness's own instruments: sabotage, the knob proofs, the flake hunt.
+"""The gates that prove the harness's own instruments: sabotage, the parameter proofs, the flake hunt.
 
 Three entries moved here when the catalogue passed its recorded budget, and they moved because they
 are one kind of thing: each proves that *another* gate can fail. `make sabotage` mutates code and
-asks whether a guard bites; `make knob-proofs` changes a number's input and asks whether it moves;
+asks whether a guard bites; `make parameter-proofs` changes a number's input and asks whether it moves;
 `make flake-test` patches its own classifier into "never unstable" and "always unstable".
 
 They are spliced into `scripts/explain_gates.GATES` where the entries used to sit, the same way
@@ -52,14 +52,14 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         decision="quote a wall's number, or re-run the wall it came from",
         proves=(
             "the four validation walls still describe *this* tree: every mutation anchor "
-            "still occurs in its target, every `expect = row` instrument has a knob proof, "
+            "still occurs in its target, every `expect = row` instrument has a parameter proof, "
             "no two walls disagree about one number, and one number read by several walls "
             "comes from one owner"
         ),
         cost="0.2 s: it reads the catalogues and runs no proof, which is the whole point",
         when=(
-            "before quoting any number from `sabotage`, `knob-proofs`, `scenarios` or the "
-            "parity tests, and after any lane touches `sabotage*`, `knob_proofs*`, "
+            "before quoting any number from `sabotage`, `parameter-proofs`, `scenarios` or the "
+            "parity tests, and after any lane touches `sabotage*`, `parameter_proofs*`, "
             "`harness/scenarios/` or `harness/selftest.toml`"
         ),
         sha="4db013a4",
@@ -78,7 +78,7 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         ),
         fix=(
             "repair what it names -- move the anchor to the line that exists now, write the "
-            "knob proof, or point the wall at the owner the others read"
+            "parameter proof, or point the wall at the owner the others read"
         ),
         reproduce="make tip-audit",
     ),
@@ -100,7 +100,7 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         ),
         when=(
             "when `make tip-audit ARGS=--require-tip` reds `STALE`, in place of the recipe the "
-            "refusal used to make a lane remember (`make sabotage`, `make knob-proofs`, "
+            "refusal used to make a lane remember (`make sabotage`, `make parameter-proofs`, "
             "`make scenarios`, `make verify-fast`, then `--record`)"
         ),
         sha="13843e9a7",
@@ -124,7 +124,7 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         reproduce="make walls-refresh",
     ),
     Gate(
-        id="knob-proofs",
+        id="parameter-proofs",
         kind="make",
         decision="quote a number from a census page, or say which numbers nobody has moved yet",
         proves=(
@@ -149,22 +149,22 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "a red naming `no function` means the row's `proof` and the function in "
-            "`scripts/knob_inputs*.py` disagree - the proof was renamed or deleted",
+            "`scripts/parameter_inputs*.py` disagree - the proof was renamed or deleted",
             "exit 2 is the honest absence, never debt: a page prints a number and no input "
-            "has moved it, so re-derive the knob rather than adding a row saying you will",
+            "has moved it, so re-derive the parameter rather than adding a row saying you will",
             "a red saying `the proof left the tree changed` means a fixture did not restore "
             "- that is a lane's edit wearing a test's clothes, and the message carries both "
             "`git status` snapshots",
         ),
         fix=(
-            "write the proof in `scripts/knob_inputs_pages.py` (a page's fixture) or "
-            "`scripts/knob_inputs.py` (a gate's own output), then name it in the row: "
+            "write the proof in `scripts/parameter_inputs_pages.py` (a page's fixture) or "
+            "`scripts/parameter_inputs.py` (a gate's own output), then name it in the row: "
             "`--only NAME` runs one"
         ),
-        reproduce="make knob-proofs",
+        reproduce="make parameter-proofs",
         exits=(
             (
-                "make knob-proofs",
+                "make parameter-proofs",
                 "0 every registered number moved and came back; 1 a proof is red (the number "
                 "did not move, or the tree was left changed); 2 an instrument prints a number "
                 "with no proof - NOT MEASURED, never a green",

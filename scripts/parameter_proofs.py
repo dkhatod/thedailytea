@@ -1,4 +1,4 @@
-"""`knob proofs`: the page — which numbers a lane acts on, which proofs move them, which are not.
+"""`parameter proofs`: the page — which numbers a lane acts on, which proofs move them, which are not.
 
 `scripts/sabotage.py` proves a *guard* can fail by mutating code. It cannot see a **number**: on
 15 Dec four counted claims were wrong or unmeasurable and every one was caught by a human asking,
@@ -11,10 +11,10 @@ detect growth" and did
 repo already used it ad hoc: hand-add a phantom card row → the guards red by name; change
 `[visibility]` alone → the fan-in appears; append one line to a 715/715 file → "1 over budget".
 
-Ad hoc, those were luck. This module and `harness/knob_proofs.toml` are the registration:
+Ad hoc, those were luck. This module and `harness/parameter_proofs.toml` are the registration:
 
 - one **row per instrument** that prints a number a lane acts on: the file that computes it, the
-  command, the number, the proof that moves it (`harness/knob_proofs.toml`);
+  command, the number, the proof that moves it (`harness/parameter_proofs.toml`);
 - one **function per proof**: change one input whose effect is predicted, assert the number moves
   *in that direction*, then put the tree back **byte for byte** and assert `git status --porcelain`
   is what it was (`restored` below). A proof that leaves the tree changed is a lane's edit wearing
@@ -29,7 +29,7 @@ Ad hoc, those were luck. This module and `harness/knob_proofs.toml` are the regi
   `harness/selftest.toml` declares as `expect = "row"` with no row here is still derived and named.
 
 **Why the proofs are not pytest tests.** They change files other lanes' tests read, and
-`make verify-fast` runs `pytest ... harness/tests scripts/tests -n auto`; a knob proof running in
+`make verify-fast` runs `pytest ... harness/tests scripts/tests -n auto`; a parameter proof running in
 that pool mutates `docs/harness/HEAD.md` and `harness/tests/test_selftest.py` while another worker
 reads them. So they run one at a time, by the registry, as its own command — and a row whose
 `proof` names no function in `PROOFS` is red, so deleting a proof cannot pass silently either.
@@ -44,7 +44,7 @@ row names. And a number whose instrument is in neither `WITNESSES`, this registr
 the table above. That sentence is printed under the page, where a reader meets it.
 
 **The two modules.** This one is the registry, the census and the exit codes;
-`scripts/knob_inputs.py` holds the six proofs (`PROOFS`) and the `restored` machinery that puts
+`scripts/parameter_inputs.py` holds the six proofs (`PROOFS`) and the `restored` machinery that puts
 the tree back byte for byte. The split is the 700-line ceiling — one page that also held six
 fixtures would have no room for the seventh instrument.
 """
@@ -62,16 +62,16 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from knob_inputs import PROOFS as GATE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
-from knob_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
-from knob_inputs_pages import PROOFS as PAGE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
+from parameter_inputs import PROOFS as GATE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
+from parameter_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
+from parameter_inputs_pages import PROOFS as PAGE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Every proof this registry can run. Two modules because the 700-line ceiling is real: the gate
-#: outputs (`knob_inputs`) and the census pages (`knob_inputs_pages`), merged here so a row names
+#: outputs (`parameter_inputs`) and the census pages (`parameter_inputs_pages`), merged here so a row names
 #: one function and the page cannot tell which module it lives in.
 PROOFS: dict[str, Any] = {**GATE_PROOFS, **PAGE_PROOFS}
 
-MANIFEST = ROOT / "harness" / "knob_proofs.toml"
+MANIFEST = ROOT / "harness" / "parameter_proofs.toml"
 SELFTEST_MANIFEST = ROOT / "harness" / "selftest.toml"
 
 #: The three verdicts a row can print. `NO_PROOF` is the one that must never read as debt.
@@ -182,7 +182,7 @@ def derived_numbers(path: Path = SELFTEST_MANIFEST) -> tuple[Row, ...]:
                 entry=str(entry.get("entry", "?")),
                 command=str(entry.get("command", "?")),
                 number="a row of numbers (declared `expect = row`)",
-                proves="nothing yet — no knob proof names this number",
+                proves="nothing yet — no parameter proof names this number",
                 unproved=(
                     f"derived from harness/selftest.toml, which declares this instrument answers"
                     f" `{entry.get('command', '?')}` with a row of numbers"
@@ -211,7 +211,7 @@ def derived_numbers(path: Path = SELFTEST_MANIFEST) -> tuple[Row, ...]:
 #: go on describing a target or a pin that is gone.
 #:
 #: Why here, and not in `scripts/tip_audit.py` where this table was cut: the wall a lane *types* is
-#: `make knob-proofs`, and while the only copy lived in the audit the page derived its denominator
+#: `make parameter-proofs`, and while the only copy lived in the audit the page derived its denominator
 #: from `harness/selftest.toml` alone -- so deleting any number whose witness is not a `row`
 #: instrument left this wall green while the audit beside it named the row. One owner, two readers:
 #: `witness_gaps` below is the whole check and both call it, so neither keeps a second opinion. The
@@ -223,7 +223,7 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     ("capacity-report", "row", "harness/selftest.toml", ""),
     ("claims", "row", "harness/selftest.toml", ""),
     ("denominator", "row", "harness/selftest.toml", ""),
-    ("knob-proofs", "row", "harness/selftest.toml", ""),
+    ("parameter-proofs", "row", "harness/selftest.toml", ""),
     ("scenarios", "row", "harness/selftest.toml", ""),
     ("tier-census", "row", "harness/selftest.toml", ""),
     # The seven whose number is printed by a `make` target, computed by a module a target runs, or
@@ -291,7 +291,7 @@ def witness_gaps(root: Path = ROOT) -> tuple[tuple[str, str], ...]:
     `root` is a parameter because a deletion has to be measurable in a temp copy of the artefacts:
     no test deletes a row from the tree the page is measuring.
     """
-    registry = load_registry(root / "harness" / "knob_proofs.toml")
+    registry = load_registry(root / "harness" / "parameter_proofs.toml")
     registered = {row.name for row in registry}
     gaps: list[tuple[str, str]] = []
     for name, kind, where, needle in WITNESSES:
@@ -302,7 +302,7 @@ def witness_gaps(root: Path = ROOT) -> tuple[tuple[str, str], ...]:
             gaps.append(
                 (
                     name,
-                    f"{where} still declares this number and harness/knob_proofs.toml registers no"
+                    f"{where} still declares this number and harness/parameter_proofs.toml registers no"
                     f" row for it: {len(registry)} row(s), none of them this name",
                 )
             )
@@ -312,7 +312,7 @@ def witness_gaps(root: Path = ROOT) -> tuple[tuple[str, str], ...]:
             gaps.append(
                 (
                     row.name,
-                    "registered, and no witness outside harness/knob_proofs.toml declares it: name"
+                    "registered, and no witness outside harness/parameter_proofs.toml declares it: name"
                     " the artefact that would miss it, or deleting this row would red nothing",
                 )
             )
@@ -350,7 +350,7 @@ def row_verdict(row: Row, gaps: dict[str, str]) -> Verdict:
     A registered number no witness outside the registry declares is red *before* its proof runs,
     because the proof passing says nothing about the one question this row has to answer: would
     deleting it be noticed? This is the check a lane meets at the moment it adds a number, in the
-    command it already types (`make knob-proofs ARGS="--only NAME"`), instead of at merge time
+    command it already types (`make parameter-proofs ARGS="--only NAME"`), instead of at merge time
     with a manager writing the witness line by hand.
     """
     if row.name in gaps:
@@ -366,7 +366,7 @@ def census_verdict(name: str, why: str) -> Verdict:
     return Verdict(
         Row(
             name=name,
-            entry="harness/knob_proofs.toml",
+            entry="harness/parameter_proofs.toml",
             command="",
             number="a number a witness outside this registry still declares",
             proves="",
@@ -388,14 +388,14 @@ def render(verdicts: tuple[Verdict, ...]) -> str:
     red = sum(1 for v in verdicts if v.state == RED)
     missing = sum(1 for v in verdicts if v.state == NO_PROOF)
     lines.append(
-        f"knob proofs: {len(verdicts)} number(s) · {proved} proved · {red} red · "
+        f"parameter proofs: {len(verdicts)} number(s) · {proved} proved · {red} red · "
         f"{missing} with no proof"
     )
     if missing:
         named = ", ".join(v.row.name for v in verdicts if v.state == NO_PROOF)
-        lines.append(f"knob proofs: NOT MEASURED — {missing} number(s) no input has moved: {named}")
+        lines.append(f"parameter proofs: NOT MEASURED — {missing} number(s) no input has moved: {named}")
     lines.append(
-        "knob proofs: what this cannot see — whether a number is *right*, and one whose instrument"
+        "parameter proofs: what this cannot see — whether a number is *right*, and one whose instrument"
         " is in neither WITNESSES, this registry, nor PROOFS: it is undeclared, so no wall can"
         " miss it until somebody names it in the table above"
     )
@@ -411,7 +411,7 @@ def exit_code(verdicts: tuple[Verdict, ...], *, census: bool) -> int:
     return 0
 
 
-USAGE = "usage: knob_proofs.py [--only NAME]"
+USAGE = "usage: parameter_proofs.py [--only NAME]"
 
 
 def main(argv: list[str]) -> int:
@@ -429,13 +429,13 @@ def main(argv: list[str]) -> int:
         at = rest.index("--only")
         if at + 1 >= len(rest):
             print(
-                f"knob-proofs: --only needs a row name - nothing measured\n{USAGE}", file=sys.stderr
+                f"parameter-proofs: --only needs a row name - nothing measured\n{USAGE}", file=sys.stderr
             )
             return 2
         only = rest[at + 1]
         del rest[at : at + 2]
     if rest:
-        print(f"knob-proofs: no such argument {rest} - nothing measured\n{USAGE}", file=sys.stderr)
+        print(f"parameter-proofs: no such argument {rest} - nothing measured\n{USAGE}", file=sys.stderr)
         return 2
     try:
         registry = load_registry()
@@ -445,7 +445,7 @@ def main(argv: list[str]) -> int:
             row for row in derived_numbers() if row.command not in {r.command for r in registry}
         )
     except ConfigError as err:
-        print(f"knob-proofs: CONFIG — {err}", file=sys.stderr)
+        print(f"parameter-proofs: CONFIG — {err}", file=sys.stderr)
         return 2
     registered = {row.name for row in registry}
     verdicts = tuple(row_verdict(row, gaps) for row in chosen)
@@ -458,7 +458,7 @@ def main(argv: list[str]) -> int:
         verdicts += tuple(Verdict(row, NO_PROOF, row.unproved) for row in unregistered)
     print(render(verdicts))
     code = exit_code(verdicts, census=not only)
-    print(f"knob-proofs: exit {code} — {LEGEND}", file=sys.stderr)
+    print(f"parameter-proofs: exit {code} — {LEGEND}", file=sys.stderr)
     return code
 
 

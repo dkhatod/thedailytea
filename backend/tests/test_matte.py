@@ -10,8 +10,8 @@ trusts the stated hold prints a halo. These tests pin the measure that replaces 
 - the plate's edge carries no fringe of the ground it was cut from
   (`test_decontamination_recovers_the_figure_colour`);
 - which model cuts which material, and what a run may spend, are rows: another tools file states
-  another model with no code (the knob), and a machine whose ceiling cannot spare the heavy model
-  states the fallback row (the same knob, one number);
+  another model with no code (the parameter), and a machine whose ceiling cannot spare the heavy model
+  states the fallback row (the same parameter, one number);
 - a picture that cannot win a cut-out states a closed reason, and a repeat pass costs nothing.
 
 The two model-backed tests read the machine's model cache and skip where it is absent: the models
@@ -92,8 +92,8 @@ def test_the_kind_comes_from_the_rows_not_from_the_pixels() -> None:
     assert matte.kind_of(None, None) == matte.tools().default_kind
 
 
-def test_knob_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
-    """The knob: another tools file states another model, another tolerance, with zero code."""
+def test_parameter_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
+    """The parameter: another tools file states another model, another tolerance, with zero code."""
     rows = json.loads(matte.TOOLS.read_text())
     assert rows["matte"]["rows"], "the shipped rows must not be empty"
     rows["matte"]["rows"][0]["model"] = "an-example-model"
@@ -116,7 +116,7 @@ def test_knob_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -
 
 
 def test_a_machine_that_cannot_spare_the_heavy_model_states_the_fallback_row() -> None:
-    """The same knob as a ceiling: a run's megabyte budget picks the lighter row for the kind."""
+    """The same parameter as a ceiling: a run's megabyte budget picks the lighter row for the kind."""
     photo_rows = [row for row in matte.tools().rows if row.kind == "photo"]
     assert len(photo_rows) >= 2, "the tools file must state a fallback row for the heavy model"
     heavy = max(row.peak_mb for row in photo_rows)

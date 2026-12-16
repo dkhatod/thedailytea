@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from app.core.picture_quality import _contrast_hex, measure
 from app.curated.contracts.blocks import Picture
-from app.curated.flow.accent import accent_knobs, accent_of, is_story, named_colour
+from app.curated.flow.accent import accent_parameters, accent_of, is_story, named_colour
 from app.curated.styles import load_style
 from tests.private_study import bytes_of
 
@@ -19,7 +19,7 @@ PAPER = "#f6f2e9"
 
 #: The resolver's taste numbers, read from the style the way `book.py` reads them.
 STYLE = load_style()
-KNOBS = accent_knobs(STYLE)
+PARAMETERS = accent_parameters(STYLE)
 
 
 def picture_of(name: str, kind: str | None = "photograph") -> Picture:
@@ -47,7 +47,7 @@ def test_a_measured_photograph_votes_and_a_marked_picture_does_not() -> None:
 
 def test_the_words_name_the_colour_that_wins() -> None:
     """The author already told the reader where to look: a named colour beats the strongest."""
-    accent = accent_of([picture_of(VERGE)], "the green light on the wheel", "article", knobs=KNOBS)
+    accent = accent_of([picture_of(VERGE)], "the green light on the wheel", "article", parameters=PARAMETERS)
     assert accent.reason.code == "accent.named_by_text"
     assert accent.reason.params["word"] == "green"
     assert accent.reason.params["scope"] == "article"
@@ -57,7 +57,7 @@ def test_the_words_name_the_colour_that_wins() -> None:
 
 def test_a_named_colour_the_picture_does_not_hold_falls_to_the_swatch() -> None:
     """A word the art cannot hold is not an accent: the strongest swatch answers instead."""
-    accent = accent_of([picture_of(VERGE)], "a blue queue and a red sign", "article", knobs=KNOBS)
+    accent = accent_of([picture_of(VERGE)], "a blue queue and a red sign", "article", parameters=PARAMETERS)
     assert accent.reason.code == "accent.from_picture"
     assert "word" not in accent.reason.params
     assert float(accent.reason.params["chroma"]) > 0.2
@@ -66,7 +66,7 @@ def test_a_named_colour_the_picture_does_not_hold_falls_to_the_swatch() -> None:
 def test_no_chromatic_winner_prints_ink() -> None:
     """The Mercedes lead is a sky and a grey cabin: no picture votes, so the accent is ink."""
     accent = accent_of(
-        [picture_of(MERCEDES)], "the green of the hands-free icon", "article", knobs=KNOBS
+        [picture_of(MERCEDES)], "the green of the hands-free icon", "article", parameters=PARAMETERS
     )
     assert accent.reason.code == "accent.ink"
     assert accent.vivid == accent.deep
@@ -75,14 +75,14 @@ def test_no_chromatic_winner_prints_ink() -> None:
 
 def test_an_illustration_cannot_colour_an_article() -> None:
     """The publisher's own drawing is not the story's colour, however loud it is."""
-    accent = accent_of([picture_of(VERGE, kind="illustration")], "green", "article", knobs=KNOBS)
+    accent = accent_of([picture_of(VERGE, kind="illustration")], "green", "article", parameters=PARAMETERS)
     assert accent.reason.code == "accent.ink"
 
 
 def test_every_scope_states_itself_in_the_reason() -> None:
     """One resolver, four scopes: the reason names the scope and the item it speaks for."""
     for scope in ("article", "show", "channel", "day"):
-        accent = accent_of([picture_of(VERGE)], "", scope, item="item-7", knobs=KNOBS)
+        accent = accent_of([picture_of(VERGE)], "", scope, item="item-7", parameters=PARAMETERS)
         assert accent.reason.kind == "accent"
         assert accent.reason.params["scope"] == scope
         assert accent.reason.params["item"] == "item-7"
@@ -123,7 +123,7 @@ def test_a_named_colour_the_story_holds_below_the_voting_floor_is_found() -> Non
         [picture.model_copy(update={"facts": facts})],
         "the green of the car's hands-free icon " * 7,
         "article",
-        knobs=KNOBS,
+        parameters=PARAMETERS,
     )
     assert accent.reason.code == "accent.named_by_text"
     assert accent.reason.params["word"] == "green"
@@ -135,5 +135,5 @@ def test_a_named_colour_the_story_holds_below_the_voting_floor_is_found() -> Non
 def test_a_word_no_picture_holds_still_falls_to_the_picture_s_swatch() -> None:
     """A named colour the story does not hold is not an accent: the strongest swatch answers."""
     picture = picture_of(VERGE)
-    accent = accent_of([picture], "a violet sky", "article", knobs=KNOBS)
+    accent = accent_of([picture], "a violet sky", "article", parameters=PARAMETERS)
     assert accent.reason.code == "accent.from_picture"

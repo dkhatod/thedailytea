@@ -97,7 +97,7 @@ which is why the name rule alone undercounted the page population.
 |---|---|---|---|---|---|
 | **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 45 gates, 109 targets, 35 with an entry, 3 aliases, **71 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 18 261 B map / 1 337 B one gate (`sabotage`) (measured) |
 | **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `cc73f6f5d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 63 checks | `scripts/tip_stamps.json`, `harness/knob_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 409 B (measured) |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 63 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 409 B (measured) |
 | **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `cc73f6f5d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
@@ -122,7 +122,7 @@ named patterns.
 | `scripts/denominator.py` | 619 | renderer | denominator | claims,receipts,report_sources,reviews | instrument registry -> rate/population census |
 | `scripts/escapes.py` | 700 | renderer | escapes,view | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 366 | renderer | fact,facts | facts,report_sources | evidence/facts.jsonl -> one row per fact |
-| `scripts/knob_proofs.py` | 466 | renderer | knob-proofs,tip-audit | knob_proofs,registry | knob_proofs.toml + selftest.toml -> per-number proof |
+| `scripts/parameter_proofs.py` | 466 | renderer | parameter-proofs,tip-audit | parameter_proofs,registry | parameter_proofs.toml + selftest.toml -> per-number proof |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
 | `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
 | `scripts/reachable.py` | 329 | printer | reachable,tip-audit,verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
@@ -135,7 +135,7 @@ named patterns.
 | `scripts/trial_report.py` | 694 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 316 | renderer | view | explain_tables,knob_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
+| `scripts/view.py` | 316 | renderer | view | explain_tables,parameter_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
 | `harness/bin/claims.py` | 626 | printer | claims,denominator | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | report,session-report | receipts | session lake -> aggregate |
@@ -164,7 +164,7 @@ named patterns.
 | `scripts/piped.py` | 699 | renderer | — | receipts | argument (--since/--until/--path) query over the receipts lake -> the piped fraction; no make target |
 | `scripts/quick_page.py` | 85 | renderer | quick | — | one row per stage of one `make quick` run (page half) |
 | `scripts/reap.py` | 449 | printer | reap | lanes_ledger | live query of the process table; kills only on request |
-| `scripts/sabotage.py` | 704 | printer | sabotage,tip-audit,walls-refresh | knob_proofs,registry | one mutation wall run's guard table |
+| `scripts/sabotage.py` | 704 | printer | sabotage,tip-audit,walls-refresh | parameter_proofs,registry | one mutation wall run's guard table |
 | `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
 | `scripts/static_delta_page.py` | 73 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
@@ -221,7 +221,7 @@ one index the tree already owns). The grouping is unchanged; module counts refle
 
 | View | Reads | Modules (orphans + tool) | Folded |
 |---|---|---|---:|
-| `walls` | `tip_stamps.json`, `knob_proofs.toml`, `selftest.toml` | `knob_proofs` + **tip-audit** | 2 |
+| `walls` | `tip_stamps.json`, `parameter_proofs.toml`, `selftest.toml` | `parameter_proofs` + **tip-audit** | 2 |
 | `config` | `backend/app/config.py` | `config_explain` | 1 |
 | `census` | `Makefile`, `selftest.toml`, `explain_*` tables | `denominator`, `toolbelt_card` + **explain**, `view`, **selftest** | 5 |
 | `failures` | `evidence/reds.jsonl`, `evidence/reviews.jsonl` | `reds`, `escapes` | 2 |
@@ -367,10 +367,10 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 33,
-knob-proofs 68, scenarios 125, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 68, scenarios 125, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
-| File a P4 change would touch | sab | knob | scen | parity |
+| File a P4 change would touch | sab | parameter | scen | parity |
 |---|:-:|:-:|:-:|:-:|
 | `harness/selftest.toml` (rows for every tool) | ● | ● | ● | ● |
 | `Makefile` (the new `view` target) | ● | ● | ● | ● |
@@ -379,8 +379,8 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `scripts/explain_gates.py` | | | | ● |
 | `scripts/explain_targets.py`, `explain_queue.py` | | ● | ● | |
 | `harness/core/selftest.py`, `selftest_page.py` | | ● | | ● |
-| `scripts/knob_proofs.py` | | ● | | |
-| `harness/knob_proofs.toml` | ● | ● | | |
+| `scripts/parameter_proofs.py` | | ● | | |
+| `harness/parameter_proofs.toml` | ● | ● | | |
 | `scripts/explain.py`, `explain_brief.py`, `explain_shapes.py` | | | | |
 | `scripts/tip_audit.py`, `tip_inputs.py`, `tip_stamps.py`, `tip_stamps.json` | | | | |
 | `harness/scorecard/*`, `scripts/report_facts.py`, `scripts/report.py` | | | | |
@@ -388,13 +388,13 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `harness/bin/claims.py`, `scripts/lanes.py`, `scripts/toolbelt_card.py` | | ● | | |
 
 Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/denominator.py`,
-`scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → knob-proofs;
+`scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
 `scripts/ops.py` → scenarios + parity; `harness/scenarios/run.py` → scenarios;
 `scripts/edition_reel/loop.py` → scenarios + parity.
 
 **The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls
 watch is its `harness/selftest.toml` row (lines 115, 654; all four walls) and its catalogue rows in
-the `explain_*` tables (parity / knob-proofs / scenarios) — **not** `scripts/tip_audit.py`,
+the `explain_*` tables (parity / parameter-proofs / scenarios) — **not** `scripts/tip_audit.py`,
 `tip_inputs.py`, `tip_stamps.py` or `tip_stamps.json`, which are in **none** of the four input
 sets today. `parity` is the wall that watches it because `parity`'s command includes
 `harness/tests/test_selftest.py` (the registry agreement) and its declared inputs include

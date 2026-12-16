@@ -133,11 +133,11 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance(
-        "knob-proofs",
+        "parameter-proofs",
         "none",
         1,
         "gate:selftest",
-        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make knob-proofs` for "
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make parameter-proofs` for "
         "its valid probe and reads a row of numbers (the party count), so that row is both "
         "invoker and reader; a refusal (`--only no-such-row`) is the invalid probe. The reader "
         "that matters is a lane about to quote one of its numbers, which is not code. No card "
@@ -611,7 +611,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         question="are the four walls still describing this tree?",
         declared="its `[[instrument]]` row in harness/selftest.toml is the invoker, the same "
         "`gate:selftest` shape as `tier-census`: no workflow runs it yet, and the receipt it folds "
-        "is the catalogue's, not its own. `make sabotage` and `make knob-proofs` are the walls it "
+        "is the catalogue's, not its own. `make sabotage` and `make parameter-proofs` are the walls it "
         "watches; it reads their registries and runs none of their proofs",
     ),
     Provenance("test-value", "evidence/test-value", 1, "manual"),

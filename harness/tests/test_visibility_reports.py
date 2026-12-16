@@ -2,7 +2,7 @@
 
 Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing
 a slow test, a regression, a flake, a 3x signature, corpus-reason skips, an
-env-flag-correlated failure, knob-only failures, order dependence, cache
+env-flag-correlated failure, parameter-only failures, order dependence, cache
 spans and an untrustworthy run — then asserts every report's markdown names
 the expected nodeid/signature/count. Also covers the ``run_sql`` guard and
 the missing-lake graceful path.
@@ -43,30 +43,30 @@ seed_conn = _seedutil.seed_conn
 
 LAKE_KEY = f"{_pkg.__name__}.lake"
 
-MODAL_KNOBS = '{"corpus": true, "workers": 4}'
+MODAL_PARAMETERS = '{"corpus": true, "workers": 4}'
 FLAKE_SIG = "sig-flake-001"
 CORPUS_SIG = "sig-corpus-001"
 CORPUS_SIG_2 = "sig-corpus-002"
-KNOB_SIG = "sig-knob-001"
+PARAMETER_SIG = "sig-parameter-001"
 ORDER_SIG = "sig-order-001"
 COFAIL_SIG = "sig-order-002"
 ACTIVE_SIG = "sig-active-001"
 
-# run_id -> (day, stage, host, corpus_present, knobs)
+# run_id -> (day, stage, host, corpus_present, parameters)
 RUNS = {
-    "r01": (1, "suite", "mac", True, MODAL_KNOBS),
-    "r02": (2, "suite", "mac", False, MODAL_KNOBS),
-    "r03": (3, "suite", "mac", True, MODAL_KNOBS),
-    "r04": (4, "suite", "mac", True, MODAL_KNOBS),
-    "r05": (5, "suite", "mac", False, MODAL_KNOBS),
-    "r06": (6, "suite", "mac", True, MODAL_KNOBS),
-    "r07": (7, "suite", "mac", True, MODAL_KNOBS),
-    "r08": (8, "suite", "mac", True, MODAL_KNOBS),
-    "r09": (9, "suite", "mac", True, MODAL_KNOBS),
-    "r10": (10, "suite", "mac", True, MODAL_KNOBS),
+    "r01": (1, "suite", "mac", True, MODAL_PARAMETERS),
+    "r02": (2, "suite", "mac", False, MODAL_PARAMETERS),
+    "r03": (3, "suite", "mac", True, MODAL_PARAMETERS),
+    "r04": (4, "suite", "mac", True, MODAL_PARAMETERS),
+    "r05": (5, "suite", "mac", False, MODAL_PARAMETERS),
+    "r06": (6, "suite", "mac", True, MODAL_PARAMETERS),
+    "r07": (7, "suite", "mac", True, MODAL_PARAMETERS),
+    "r08": (8, "suite", "mac", True, MODAL_PARAMETERS),
+    "r09": (9, "suite", "mac", True, MODAL_PARAMETERS),
+    "r10": (10, "suite", "mac", True, MODAL_PARAMETERS),
     "r11": (11, "suite", "ci", True, '{"corpus": true, "workers": 8}'),
-    "r12": (12, "alone", "mac", True, MODAL_KNOBS),
-    "r13": (13, "suite", "mac", True, MODAL_KNOBS),
+    "r12": (12, "alone", "mac", True, MODAL_PARAMETERS),
+    "r13": (13, "suite", "mac", True, MODAL_PARAMETERS),
 }
 RUN_IDS = [f"r{i:02d}" for i in range(1, 14)]
 
@@ -138,7 +138,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         r05=("failed", 300.0, "assertion", CORPUS_SIG_2),
     )
     every(
-        "test_knob.py::test_workers_sensitive", 150.0, r11=("failed", 150.0, "assertion", KNOB_SIG)
+        "test_parameter.py::test_workers_sensitive", 150.0, r11=("failed", 150.0, "assertion", PARAMETER_SIG)
     )
     every("test_order.py::test_polluted", 250.0, r03=("failed", 250.0, "assertion", ORDER_SIG))
     every("test_order.py::test_cofail", 250.0, r03=("failed", 250.0, "assertion", COFAIL_SIG))
@@ -173,7 +173,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         run_counts[row["outcome"]] = run_counts.get(row["outcome"], 0) + 1
 
     for rid in RUN_IDS:
-        day, stage, host, corpus, knobs = RUNS[rid]
+        day, stage, host, corpus, parameters = RUNS[rid]
         c = counts[rid]
         started = f"2026-01-{day:02d}T09:00:00"
         untrustworthy = rid == "r13"  # no finish, exit 0 despite failures
@@ -200,7 +200,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
             platform="macos",
             corpus_present=corpus,
             model_files_present=True,
-            knobs=knobs,
+            parameters=parameters,
             extra="{}",
         )
         sha = "abc1234deadbeef" if rid == "r02" else f"commit{day:05d}"
@@ -220,7 +220,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         (FLAKE_SIG, "flake assertion", "assert False", "r02", "r11", 3),
         (CORPUS_SIG, "corpus missing", "corpus absent", "r02", "r05", 2),
         (CORPUS_SIG_2, "corpus missing", "corpus absent too", "r02", "r05", 2),
-        (KNOB_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
+        (PARAMETER_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
         (ORDER_SIG, "polluted state", "polluted", "r03", "r03", 1),
         (COFAIL_SIG, "co failure", "cofail", "r03", "r03", 1),
         (ACTIVE_SIG, "still broken", "broken", "r13", "r13", 1),
@@ -405,9 +405,9 @@ def test_env_attributed_report(conn: duckdb.DuckDBPyConnection) -> None:
     assert float(by_bucket["false"][4]) > float(by_bucket["true"][4])
 
 
-def test_knob_flips_report(conn: duckdb.DuckDBPyConnection) -> None:
-    md = reports.run_report("knob-flips", conn=conn)
-    assert "test_knob.py::test_workers_sensitive" in md
+def test_parameter_flips_report(conn: duckdb.DuckDBPyConnection) -> None:
+    md = reports.run_report("parameter-flips", conn=conn)
+    assert "test_parameter.py::test_workers_sensitive" in md
     assert "workers" in md
 
 
@@ -487,7 +487,7 @@ def test_list_reports() -> None:
         "first-seen",
         "flakes",
         "hermeticity",
-        "knob-flips",
+        "parameter-flips",
         "mttr",
         "near-timeout",
         "never-failing",

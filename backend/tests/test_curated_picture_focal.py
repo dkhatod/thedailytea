@@ -5,7 +5,7 @@ composer still judged a centred window: a plate that stated where its window sit
 whole-fit picture instead of the crop the designer placed (FD1b, the atelier's break-out — the
 figure never rose above its frame). These two units pin the composer half:
 
-- **knob**: the same row, one field moved — the part is the plate's own box when a focal places
+- **parameter**: the same row, one field moved — the part is the plate's own box when a focal places
   the window, and the picture's whole rectangle when it does not;
 - **second consumer**: a second host (a koma panel with its own box) states a *different* focal
   and gets its own window, with neither borrowing the other's.
@@ -91,7 +91,7 @@ def drawn(
     return part.w_px, part.height_px, part.focal
 
 
-def test_knob_the_stated_focal_moves_the_crop() -> None:
+def test_parameter_the_stated_focal_moves_the_crop() -> None:
     """One field (`picture_focal`) and nothing else: the plate prints its crop, not the whole."""
     centred = drawn()
     placed = drawn(picture_focal=[0.5, 1.0])

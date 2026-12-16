@@ -42,7 +42,7 @@ DEFAULT_TIMEOUT_S = 300.0
 #
 # Before 13 Dec 2026 only the second one existed: single-shot and unnamed. A lane lost 20
 # minutes auditing `page_end.py` because the dump read `dataclasses._replace` and
-# `<invalid frame>` and named no test at all. TDTOBS_FAULTHANDLER_SECONDS (a probe knob, not a
+# `<invalid frame>` and named no test at all. TDTOBS_FAULTHANDLER_SECONDS (a probe parameter, not a
 # reader setting) overrides the period; a value <= 0 disables this dump and leaves the
 # 120 s backstop alone.
 FAULTHANDLER_SECONDS = 60.0
@@ -420,7 +420,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 # pointer that is always there is a banner nobody reads). A node that also failed the run before is
 # a *different* answer: hunt the flake rather than read about the file.
 _FAILED: list[str] = []
-#: The previous run's failures. `TDTOBS_NEXT_STEP_LEDGER` is a probe knob, so a test never reads or
+#: The previous run's failures. `TDTOBS_NEXT_STEP_LEDGER` is a probe parameter, so a test never reads or
 #: writes the real one (`harness/tests/test_next_step.py`).
 LEDGER = Path(os.environ.get("TDTOBS_NEXT_STEP_LEDGER", ROOT / ".cache" / "tdt-last-failures.txt"))
 

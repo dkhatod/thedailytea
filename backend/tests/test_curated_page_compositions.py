@@ -36,7 +36,7 @@ from app.services.curated_compose import compose_plans
 ROOT = Path(__file__).resolve().parents[2]
 
 #: `slow`: every node here composes the owner's two measured nights through the product composer
-#: (~60 s a night, 121 s the knob's two style arms; measured 13 December 2026) and this road has no
+#: (~60 s a night, 121 s the parameter's two style arms; measured 13 December 2026) and this road has no
 #: bundle cache -- the plans are the oracle -- so the fast lane would pay it in full every run.
 pytestmark = pytest.mark.slow
 
@@ -96,13 +96,13 @@ def _desk_pages(plan: PagePlan, desk: str) -> list:
     return [page for page in plan.pages if page.desk == desk]
 
 
-# ------------------------------------------------------------------------- the knob (one row)
+# ------------------------------------------------------------------------- the parameter (one row)
 
 
-def test_knob_a_desk_row_chooses_its_page_composition() -> None:
+def test_parameter_a_desk_row_chooses_its_page_composition() -> None:
     """Change one row's preference and the desk's page takes the other composition. No code.
 
-    The knob is `compositions[i].preference`, the row ADR-0114 §2 ranks by. The two candidates
+    The parameter is `compositions[i].preference`, the row ADR-0114 §2 ranks by. The two candidates
     draw different pages from the same material (a plate and a wall), so a page's own shape says
     which one printed: the swap is visible in the plan, not inferred from a reason.
 

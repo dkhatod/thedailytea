@@ -1,9 +1,9 @@
-"""Knob-change guardrail: tests must state their knobs, not inherit defaults.
+"""Parameter-change guardrail: tests must state their parameters, not inherit defaults.
 
 History: the edition ceiling default moved 24 -> 100 and silently broke
 oracle after oracle (tests sized to the old default stopped overflowing).
 The fix pattern is the `page_ceiling` fixture (backend/tests/conftest.py):
-the test pins the knob it exercises. This guard makes any NEW test file that
+the test pins the parameter it exercises. This guard makes any NEW test file that
 references the ceiling symbol justify itself in the allowlist below, so the
 next default change starts from a complete, reviewed list — not CI archaeology.
 """
@@ -25,10 +25,10 @@ ALLOWLIST: dict[str, str] = {
     "test_layout_pages.py": "dynamic fill relative to the constant (tail test)",
     # Compares against page_bounds values symbolically (EDITION_PAGES_MAX + 1).
     "test_layout_service.py": "symbolic comparisons (max+1 / == max)",
-    # The subprocess probe that proves the *env knob* drives the resolver in a
+    # The subprocess probe that proves the *env parameter* drives the resolver in a
     # fresh interpreter; naming the symbol is the point (in-process it is inert
     # under the conftest strip — drills D3 finding).
-    "test_ceiling_env_knob.py": "fresh-process env-knob probe; naming the symbol is the subject",
+    "test_ceiling_env_parameter.py": "fresh-process env-parameter probe; naming the symbol is the subject",
     # Inequality assertions (<= ceiling) on small fixtures; name listed in doc.
     "test_page_contract.py": "inequality assertions, not sized to the default",
     # Sketch test pins page_ceiling(2); remaining references are an arbitrary
@@ -49,8 +49,8 @@ def test_no_new_ceiling_bound_oracles_without_allowlist() -> None:
             offenders[path.name] = hits
     assert not offenders, (
         "tests naming EDITION_PAGES_MAX without an allowlist reason: "
-        f"{offenders}. Pin the knob with the page_ceiling fixture instead, "
-        "or add the file to ALLOWLIST in harness/tests/test_knob_guards.py "
+        f"{offenders}. Pin the parameter with the page_ceiling fixture instead, "
+        "or add the file to ALLOWLIST in harness/tests/test_parameter_guards.py "
         "with a reason."
     )
 

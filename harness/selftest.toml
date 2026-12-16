@@ -121,7 +121,7 @@ on a tree whose four walls were re-read (100 s of wall commands) and red on a la
 which is the refusal working exactly as designed; a `refuses` probe would be a claim that the tool
 is *supposed* to fail on any tree. Its falsifiers are `scripts/tests/test_tip_audit.py` and
 `scripts/tests/test_tip_stamps.py` (57 together), and the four numbers it certifies are the rows
-for `sabotage`, `knob-proofs`, `scenarios` and `parity`."""
+for `sabotage`, `parameter-proofs`, `scenarios` and `parity`."""
 
 [[instrument]]
 name = "vocabulary"
@@ -296,9 +296,9 @@ valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--proposal=/nope/PROPOSAL.md"], expect = "refuses" }
 
 [[instrument]]
-name = "knob-proofs"
-entry = "scripts/knob_proofs.py"
-command = "make knob-proofs"
+name = "parameter-proofs"
+entry = "scripts/parameter_proofs.py"
+command = "make parameter-proofs"
 timeout = 90
 invoker = "`make selftest` (the nightly instrument step) runs this row; a lane runs it before quoting one of its numbers, which is what its exit-2 refusal asks for"
 valid = { args = [], expect = "row" }

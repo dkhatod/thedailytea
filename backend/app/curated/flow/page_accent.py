@@ -25,7 +25,7 @@ from app.curated.contracts.common import Reason, mount_tint
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Palette
 
-from .accent import PAPER_HEX, Accent, AccentKnobs, accent_of
+from .accent import PAPER_HEX, Accent, AccentParameters, accent_of
 from .pictures import pictures_of
 
 #: The hue names a folio may print: the resolver's own lexicon, rounded to a reader's word.
@@ -71,7 +71,7 @@ def words_of(item: ItemFacts) -> str:
 def article_accent(
     item: ItemFacts,
     *,
-    knobs: AccentKnobs,
+    parameters: AccentParameters,
     ground: str = PAPER_HEX,
 ) -> Accent:
     """One article's accent: its own pictures offer, the page asks, the winner is stated."""
@@ -80,7 +80,7 @@ def article_accent(
         words_of(item),
         scope="article",
         item=item.item_id,
-        knobs=knobs,
+        parameters=parameters,
         ground=ground,
     )
 
@@ -137,7 +137,7 @@ def accent_pages(
     facts: Mapping[str, ItemFacts],
     *,
     base: Palette | None = None,
-    knobs: AccentKnobs,
+    parameters: AccentParameters,
 ) -> PagePlan:
     """Every page that prints an article takes that article's accent; the rest keep theirs.
 
@@ -157,7 +157,7 @@ def accent_pages(
         if accent is None:
             accent = resolved[item.item_id] = article_accent(
                 item,
-                knobs=knobs,
+                parameters=parameters,
                 ground=palette.paper if palette is not None else PAPER_HEX,
             )
         if accent.source_hex is None or palette is None:

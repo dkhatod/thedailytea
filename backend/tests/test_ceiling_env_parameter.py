@@ -2,13 +2,13 @@
 
 Why a subprocess: `edition_pages_max()` is `lru_cache`d and resolves through
 `load_settings()`, so only a fresh interpreter sees the env — and the in-pytest
-ceiling tests cannot detect a dead env knob at all. Drills D3
-(`scripts/run_drills.py`) proved the knob is live in a real process but inert
+ceiling tests cannot detect a dead env parameter at all. Drills D3
+(`scripts/run_drills.py`) proved the parameter is live in a real process but inert
 under pytest: conftest strips `DATABASE_*`/`SECRETS_KEY`, `load_settings()`
 raises, and the resolver silently falls back to 100 while the `page_ceiling`
 fixture pins the ceiling by monkeypatch. This probe is the detector D3 said
 only a fresh-process resolver probe can be. Pattern mirrors
-`test_corpus_env_knob.py`, with one hardening: `Settings.env_file` is
+`test_corpus_env_parameter.py`, with one hardening: `Settings.env_file` is
 `.env` relative to the cwd, so the probe runs from a `.env`-free tmp cwd with
 the backend on `PYTHONPATH` (the D3 live-probe shape) — a dev machine's
 `backend/.env` can never leak into the unset case.
@@ -79,7 +79,7 @@ def _require_ceiling(got: int, want: int) -> None:
     at a broken resolver (see `test_probe_detects_a_resolver_that_ignores_the_env`)."""
     assert got == want, (
         f"edition_pages_max() returned {got}, expected {want} — "
-        "the EDITION_PAGES_MAX env knob may be broken (drills D3)"
+        "the EDITION_PAGES_MAX env parameter may be broken (drills D3)"
     )
 
 
@@ -91,11 +91,11 @@ def _require_ceiling(got: int, want: int) -> None:
         (None, DEFAULT_CEILING),
         # Invalid input: pydantic validation fails inside load_settings()
         # and the resolver's except returns the default. Pinned as-is —
-        # a misspelt knob value fails silent, indistinguishable from unset.
+        # a misspelt parameter value fails silent, indistinguishable from unset.
         ("banana", DEFAULT_CEILING),
     ],
 )
-def test_ceiling_env_knob_is_live_in_a_fresh_process(
+def test_ceiling_env_parameter_is_live_in_a_fresh_process(
     raw: str | None, want: int, tmp_path: Path
 ) -> None:
     extra = dict(DUMMY_SETTINGS_ENV)
@@ -111,7 +111,7 @@ def test_ceiling_env_is_inert_without_the_settings_env(tmp_path: Path) -> None:
     back to 100 even when `EDITION_PAGES_MAX=2` is set.
 
     The risk this pins: an operator who sets only `EDITION_PAGES_MAX` gets
-    the default ceiling with no error — the knob looks applied and is not.
+    the default ceiling with no error — the parameter looks applied and is not.
     """
     got = _probe({"EDITION_PAGES_MAX": "2"}, cwd=tmp_path, pythonpath_prefix=str(BACKEND))
     _require_ceiling(got, DEFAULT_CEILING)

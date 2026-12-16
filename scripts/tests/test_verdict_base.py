@@ -69,7 +69,7 @@ class Tree:
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "the commit this branch forked from")
         git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
-        # The two knobs the tools take for "this checkout" and "this ledger", pointed at a
+        # The two parameters the tools take for "this checkout" and "this ledger", pointed at a
         # scratch tree so a test can never touch the clone's own ledger (test_lanes.py owns it).
         monkeypatch.setattr(ledger, "ROOT", self.root)
         monkeypatch.setenv("TDTOBS_LANES_DIR", str(tmp_path / "ledger"))

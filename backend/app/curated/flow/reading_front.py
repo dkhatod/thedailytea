@@ -86,7 +86,7 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
     A desk's front is reads and its list is briefs (owner, D149). How many is the edition shape's
     `reads` band (owner, D150), narrowed by the desk's own reading room from the ledger: a quiet
     day opens one read, a full day several, and the rest of the day's articles print as briefs —
-    each stating `news.read_demoted` with the knob that left it out. Each read is cut to the desk's
+    each stating `news.read_demoted` with the parameter that left it out. Each read is cut to the desk's
     `page_cap` by the settle, so a read cannot outgrow the paper.
     """
     # A full feature with no cut (the editor found no legal break) still prints its whole

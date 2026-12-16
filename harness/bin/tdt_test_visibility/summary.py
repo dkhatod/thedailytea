@@ -400,7 +400,7 @@ def build_summary(
             and counts["not_run"] == 0
             and counts["failed"] == 0
             and bool(discovered)
-            # Nothing ran: every case skipped (corpus knob unset, model absent, skip in a
+            # Nothing ran: every case skipped (corpus parameter unset, model absent, skip in a
             # fixture). Zero passes with exit 0 is the blindest green the observer can issue,
             # and its whole product is "a blind gate is worse than a red one".
             and (counts["passed"] + counts["xfail"]) > 0

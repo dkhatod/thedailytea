@@ -91,7 +91,7 @@ TABLES: tuple[Table, ...] = (
         "env_snapshots",
         "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"
         " python_version VARCHAR, pillow_version VARCHAR, platform VARCHAR,"
-        " corpus_present BOOLEAN, model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
+        " corpus_present BOOLEAN, model_files_present BOOLEAN, parameters VARCHAR, extra VARCHAR)",
         pk=("run_id",),
         travels=True,
         per_run=True,

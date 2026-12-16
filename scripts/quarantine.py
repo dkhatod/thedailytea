@@ -24,7 +24,7 @@ The semantics live here, once, for the suite and for `verdict`:
   entry keeps the `first_seen` run, so the diff shows the deadline moving and the evidence not.
 
 Exit contract: **0** wrote or listed · **2** refused, with what and how to fix it.
-`TDTOBS_QUARANTINE` names another ledger: a test probe knob (as `TDTOBS_TEST_TIMEOUT_SECONDS`
+`TDTOBS_QUARANTINE` names another ledger: a test probe parameter (as `TDTOBS_TEST_TIMEOUT_SECONDS`
 is), not a reader setting.
 """
 

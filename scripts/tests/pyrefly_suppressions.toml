@@ -25,10 +25,10 @@
 # suppression of the same kind in the same file is a mismatch, not headroom.
 
 [[suppression]]
-file = "scripts/knob_inputs.py"
+file = "scripts/parameter_inputs.py"
 kind = "missing-attribute"
 count = 3
-reason = "the knob-inputs reader reaches a parser's attributes through a dict it builds at run time; the three sites are the reader's own fields on that dict, and narrowing the dict instead would make every knob proof a typed literal it is not."
+reason = "the parameter-inputs reader reaches a parser's attributes through a dict it builds at run time; the three sites are the reader's own fields on that dict, and narrowing the dict instead would make every parameter proof a typed literal it is not."
 
 [[suppression]]
 file = "scripts/lanes_claims.py"

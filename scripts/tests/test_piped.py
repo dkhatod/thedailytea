@@ -63,8 +63,8 @@ def test_a_piped_instrument_and_a_whole_one_are_one_of_two(tmp_path: Path) -> No
     """The brief's fixture: two instrument invocations, one sliced and one read whole."""
     path = lake(
         tmp_path,
-        _receipt("uv run python scripts/knob_proofs.py | tail -3", lane="slicer"),
-        _receipt("uv run python scripts/knob_proofs.py", lane="reader"),
+        _receipt("uv run python scripts/parameter_proofs.py | tail -3", lane="slicer"),
+        _receipt("uv run python scripts/parameter_proofs.py", lane="reader"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0)
@@ -132,12 +132,12 @@ def test_a_lake_it_cannot_read_exits_two_and_names_the_path(tmp_path: Path) -> N
 @pytest.mark.parametrize(
     ("cmd", "entry"),
     [
-        ("uv run python scripts/knob_proofs.py --only x", "scripts/knob_proofs.py"),
+        ("uv run python scripts/parameter_proofs.py --only x", "scripts/parameter_proofs.py"),
         ("perl -e 'alarm 600; exec @ARGV' uv run python scripts/quick.py", "scripts/quick.py"),
         ("env MEMGUARD_RECEIPTS=/tmp/x.jsonl uv run python scripts/lanes.py", "scripts/lanes.py"),
         ("uv run python -m harness.core.selftest", "harness.core.selftest"),
         ("make explain ARGS=denominator", "scripts/explain.py"),
-        ("make knob-proofs", "scripts/knob_proofs.py"),
+        ("make parameter-proofs", "scripts/parameter_proofs.py"),
         ("bash -c uv run python scripts/explain.py claims | head -3", "scripts/explain.py"),
     ],
 )
@@ -151,12 +151,12 @@ def test_the_instrument_set_is_read_from_the_command_string_and_the_makefile(
 @pytest.mark.parametrize(
     "cmd",
     [
-        "uv run pytest scripts/tests/test_knob_proofs.py -q",
+        "uv run pytest scripts/tests/test_parameter_proofs.py -q",
         "uv run python scripts/tests_cmd.py --files x",
-        "uv run ruff check scripts/knob_proofs.py",
-        "uv run python -m ruff check scripts/knob_proofs.py",
+        "uv run ruff check scripts/parameter_proofs.py",
+        "uv run python -m ruff check scripts/parameter_proofs.py",
         "make tests FILES=a.py",
-        "uv run python -c 'import scripts.knob_proofs'",
+        "uv run python -c 'import scripts.parameter_proofs'",
         "true",
         "git coworktree add -b lane/x /tmp/wt-x",
     ],
@@ -199,9 +199,9 @@ def test_a_quoted_bash_c_script_is_an_instrument_row_and_its_pipe_is_a_pipe(tmp_
     Read unsplit the row named no instrument and left the denominator without a word: a lake that
     held one piped instrument page printed `0 of 0` and exited 2.
     """
-    quoted = "bash -c 'uv run python scripts/knob_proofs.py claims | tail -3'"
+    quoted = "bash -c 'uv run python scripts/parameter_proofs.py claims | tail -3'"
     assert piped.instrument(piped._body(piped.adoption.words(quoted)), piped.recipes()) == (
-        "scripts/knob_proofs.py"
+        "scripts/parameter_proofs.py"
     ), quoted
     assert piped.pipe_state(quoted) == (piped.PIPED, ["tail"], ""), quoted
     path = lake(tmp_path, _receipt(quoted, lane="quoted"))
@@ -217,16 +217,16 @@ def test_a_pipe_inside_a_command_substitution_is_not_a_pipe_of_the_instrument(
     tmp_path: Path,
 ) -> None:
     """`$(ls | head -3)` reads `ls` into an argument; the instrument's page never reaches it."""
-    sub = "uv run python scripts/knob_proofs.py --dir $(ls scripts | head -3)"
+    sub = "uv run python scripts/parameter_proofs.py --dir $(ls scripts | head -3)"
     assert piped.pipe_state(sub) == (piped.UNPIPED, [], ""), sub
-    ticked = "uv run python scripts/knob_proofs.py --dir `ls scripts | head -3`"
+    ticked = "uv run python scripts/parameter_proofs.py --dir `ls scripts | head -3`"
     assert piped.pipe_state(ticked)[0] == piped.UNPIPED, ticked
-    mixed = "uv run python scripts/knob_proofs.py --dir $(ls | head -1) | tail -3"
+    mixed = "uv run python scripts/parameter_proofs.py --dir $(ls | head -1) | tail -3"
     assert piped.pipe_state(mixed) == (piped.PIPED, ["tail"], ""), mixed
     path = lake(
         tmp_path,
         _receipt(sub, lane="subs"),
-        _receipt("uv run python scripts/knob_proofs.py | tail -3", lane="slicer"),
+        _receipt("uv run python scripts/parameter_proofs.py | tail -3", lane="slicer"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
@@ -238,11 +238,11 @@ def test_a_literal_backtick_is_an_argument_and_the_pipe_after_it_is_still_a_pipe
     """One literal backtick used to hide every real pipe after it: bash reads it as a character.
     A single-quoted or escaped backtick is an argument; a double-quoted one still substitutes.
     """
-    quoted = "uv run python scripts/knob_proofs.py --pattern 'a\\`b' | tail -3"
+    quoted = "uv run python scripts/parameter_proofs.py --pattern 'a\\`b' | tail -3"
     assert piped.pipe_state(quoted) == (piped.PIPED, ["tail"], ""), quoted
-    escaped = "uv run python scripts/knob_proofs.py --pattern a\\`b | tail -3"
+    escaped = "uv run python scripts/parameter_proofs.py --pattern a\\`b | tail -3"
     assert piped.pipe_state(escaped) == (piped.PIPED, ["tail"], ""), escaped
-    live = 'uv run python scripts/knob_proofs.py --dir "`ls scripts | head -3`"'
+    live = 'uv run python scripts/parameter_proofs.py --dir "`ls scripts | head -3`"'
     assert piped.pipe_state(live)[0] == piped.UNPIPED, live
     path = lake(tmp_path, _receipt(quoted, lane="literal"))
     got = answer(path)
@@ -255,14 +255,14 @@ def test_a_literal_backtick_is_an_argument_and_the_pipe_after_it_is_still_a_pipe
 def test_a_backtick_that_never_pairs_is_unclassifiable_and_counted(tmp_path: Path) -> None:
     """`shlex` reads a backtick as an ordinary character, so an unmatched one printed unpiped:
     where its pipe sits is unknown, and the row is counted with its reason instead."""
-    unpaired = "uv run python scripts/knob_proofs.py --dir `ls scripts | head -1"
+    unpaired = "uv run python scripts/parameter_proofs.py --dir `ls scripts | head -1"
     state, consumers, why = piped.pipe_state(unpaired)
     assert (state, consumers) == (piped.UNKNOWN, []), (state, consumers, why)
     assert "backtick" in why, why
     path = lake(
         tmp_path,
         _receipt(unpaired, lane="unpaired"),
-        _receipt("uv run python scripts/knob_proofs.py", lane="whole"),
+        _receipt("uv run python scripts/parameter_proofs.py", lane="whole"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 0, 1, 1), got.why
@@ -274,9 +274,9 @@ def test_an_unpaired_backtick_inside_a_quoted_bash_c_script_is_unclassifiable_an
 ) -> None:
     """The `-c` word is re-read by a shell that never saw the outer quotes, so its backticks are
     live: an unmatched one errors that shell, and the row is counted rather than called piped."""
-    unpaired = "bash -c 'uv run python scripts/knob_proofs.py --dir `ls scripts | head -1'"
+    unpaired = "bash -c 'uv run python scripts/parameter_proofs.py --dir `ls scripts | head -1'"
     assert piped.instrument(piped._body(piped.adoption.words(unpaired)), piped.recipes()) == (
-        "scripts/knob_proofs.py"
+        "scripts/parameter_proofs.py"
     ), unpaired
     state, consumers, why = piped.pipe_state(unpaired)
     assert (state, consumers) == (piped.UNKNOWN, []), (state, consumers, why)
@@ -284,7 +284,7 @@ def test_an_unpaired_backtick_inside_a_quoted_bash_c_script_is_unclassifiable_an
     path = lake(
         tmp_path,
         _receipt(unpaired, lane="inner-unpaired"),
-        _receipt("uv run python scripts/knob_proofs.py", lane="whole"),
+        _receipt("uv run python scripts/parameter_proofs.py", lane="whole"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 0, 1, 1), got.why
@@ -296,14 +296,14 @@ def test_a_pipe_inside_a_quoted_bash_c_substitution_is_not_a_pipe_of_the_instrum
 ) -> None:
     """`bash -c '… `ls | head -1`'` and its double-quoted spelling: the pipe is inside the
     substitution the inner shell runs, so the instrument's own page never reaches it."""
-    paired = "bash -c 'uv run python scripts/knob_proofs.py --dir `ls scripts | head -1`'"
+    paired = "bash -c 'uv run python scripts/parameter_proofs.py --dir `ls scripts | head -1`'"
     assert piped.pipe_state(paired) == (piped.UNPIPED, [], ""), paired
-    doubled = 'bash -c "uv run python scripts/knob_proofs.py --dir \\`ls scripts | head -1\\`"'
+    doubled = 'bash -c "uv run python scripts/parameter_proofs.py --dir \\`ls scripts | head -1\\`"'
     assert piped.pipe_state(doubled) == (piped.UNPIPED, [], ""), doubled
     path = lake(
         tmp_path,
         _receipt(paired, lane="inner-paired"),
-        _receipt("uv run python scripts/knob_proofs.py | tail -3", lane="slicer"),
+        _receipt("uv run python scripts/parameter_proofs.py | tail -3", lane="slicer"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
@@ -314,13 +314,13 @@ def test_an_escaped_backslash_before_a_backtick_matches_real_bash(tmp_path: Path
     two backslashes + paired backtick is valid bash (unpiped); one backslash before a bare
     backtick is a syntax error (unclassifiable); a literal backtick before a second instrument
     still pipes to tail."""
-    script = "uv run python scripts/knob_proofs.py"
+    script = "uv run python scripts/parameter_proofs.py"
     doubled = f"bash -c '{script} --dir \\\\`ls`'"
     bare = f"bash -c '{script} --dir \\`ls | head -1`'"
     tailed = f"bash -c '{script} --dir \\`ls; {script} | tail -3'"
     for cmd in (doubled, bare, tailed):
         assert piped.instrument(piped._body(piped.adoption.words(cmd)), piped.recipes()) == (
-            "scripts/knob_proofs.py"
+            "scripts/parameter_proofs.py"
         ), cmd
     assert piped.pipe_state(doubled) == (piped.UNPIPED, [], ""), doubled
     state, consumers, why = piped.pipe_state(bare)
@@ -352,9 +352,9 @@ def test_an_unbalanced_quote_inside_a_quoted_bash_c_script_is_counted_not_droppe
 ) -> None:
     """The entry is named before the quote that will not close, so the row is unclassifiable in
     the denominator — not a row that leaves it, which printed `0 of 0` and exited 2."""
-    broken = "bash -c 'uv run python scripts/knob_proofs.py --pattern \"unterminated | tail -3'"
+    broken = "bash -c 'uv run python scripts/parameter_proofs.py --pattern \"unterminated | tail -3'"
     assert piped.instrument(piped._body(piped.adoption.words(broken)), piped.recipes()) == (
-        "scripts/knob_proofs.py"
+        "scripts/parameter_proofs.py"
     ), broken
     state, _, why = piped.pipe_state(broken)
     assert state == piped.UNKNOWN and "unbalanced quote" in why, (state, why)
@@ -370,11 +370,11 @@ def test_an_unbalanced_quote_is_unclassifiable_and_never_guessed_into_a_column(
     tmp_path: Path,
 ) -> None:
     """A string shlex cannot read is counted with its reason, not called unpiped."""
-    broken = "uv run python scripts/knob_proofs.py 'unterminated"
+    broken = "uv run python scripts/parameter_proofs.py 'unterminated"
     path = lake(
         tmp_path,
         _receipt(broken, lane="broken"),
-        _receipt("uv run python scripts/knob_proofs.py", lane="whole"),
+        _receipt("uv run python scripts/parameter_proofs.py", lane="whole"),
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 0, 1, 1), got.why

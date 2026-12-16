@@ -184,7 +184,7 @@ def seed_run(
                     "platform": "test-platform",
                     "corpus_present": True,
                     "model_files_present": True,
-                    "knobs": {"TDT_FOO": "bar"},
+                    "parameters": {"TDT_FOO": "bar"},
                     "extra": {"hostname": "testhost", "cwd": "/repo"},
                 },
                 "git": {
@@ -260,7 +260,7 @@ def test_ingest_is_idempotent_and_populates_lake(tmp_path: Path, home: Path) -> 
         env = query_one(
             conn,
             "SELECT python_version, pillow_version, corpus_present, "
-            "model_files_present, knobs FROM env_snapshots",
+            "model_files_present, parameters FROM env_snapshots",
         )
         assert env == ("3.13.0", "11.0.0", True, True, '{"TDT_FOO":"bar"}')
         git = query_one(conn, "SELECT sha, branch, dirty, subject FROM git_snapshots")
@@ -469,7 +469,7 @@ def test_write_snapshot_probes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     models.mkdir(parents=True)
     (models / "model.onnx").write_bytes(b"onnx")
     monkeypatch.setattr(runner_common, "REPO_ROOT", fake_root)
-    monkeypatch.setenv("EDITION_KNOB", "on")
+    monkeypatch.setenv("EDITION_PARAMETER", "on")
     monkeypatch.setenv("MAX_JOBS", "2")
     monkeypatch.setenv("TDT_OK", "yes")
     monkeypatch.setenv("TDT_SECRET_TOKEN", "hide-me")
@@ -485,7 +485,7 @@ def test_write_snapshot_probes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert env["python_version"] and env["platform"]
     assert env["corpus_present"] is True
     assert env["model_files_present"] is True
-    assert env["knobs"] == {"EDITION_KNOB": "on", "MAX_JOBS": "2", "TDT_OK": "yes"}
+    assert env["parameters"] == {"EDITION_PARAMETER": "on", "MAX_JOBS": "2", "TDT_OK": "yes"}
     git = snapshot["git"]
     assert len(git["sha"]) == 40
     assert git["subject"] == "base subject"

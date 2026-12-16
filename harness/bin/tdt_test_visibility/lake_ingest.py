@@ -39,7 +39,7 @@ _BODY_CAP = 120
 
 
 _SECRET_MARKERS = ("KEY", "SECRET", "TOKEN", "DATABASE")
-_KNOB_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
+_PARAMETER_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
 
 
 def normalize_failure(text: str) -> tuple[str, str]:
@@ -424,9 +424,9 @@ def _env_git_rows(
     env_extra = _dict_or_empty(env_data.get("extra"))
     git_data = _dict_or_empty(snapshot.get("git"))
     versions = _dict_or_empty(manifest.get("runner_versions"))
-    knobs_raw = env_data.get("knobs")
-    knobs_text = (
-        canonical(knobs_raw) if isinstance(knobs_raw, dict) else _str_or_none(knobs_raw) or "{}"
+    parameters_raw = env_data.get("parameters")
+    parameters_text = (
+        canonical(parameters_raw) if isinstance(parameters_raw, dict) else _str_or_none(parameters_raw) or "{}"
     )
     env_row = (
         run_id,
@@ -436,7 +436,7 @@ def _env_git_rows(
         _str_or_none(env_data.get("platform")),
         _bool_or_none(env_data.get("corpus_present")),
         _bool_or_none(env_data.get("model_files_present")),
-        knobs_text,
+        parameters_text,
         canonical(env_extra) if env_extra else "{}",
     )
     git_row = (

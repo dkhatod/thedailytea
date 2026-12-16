@@ -526,9 +526,9 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
     data = _census()
     text = _doc()
     walls = data["wall_inputs"]
-    names = ("sabotage", "knob-proofs", "scenarios", "parity")
+    names = ("sabotage", "parameter-proofs", "scenarios", "parity")
     quoted = re.search(
-        r"input sets at `[0-9a-f]+`: sabotage (\d+),\s+knob-proofs (\d+), scenarios (\d+), "
+        r"input sets at `[0-9a-f]+`: sabotage (\d+),\s+parameter-proofs (\d+), scenarios (\d+), "
         r"parity (\d+) paths",
         text,
     )
@@ -564,7 +564,7 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
             return True
         return Path(token).suffix in (".py", ".toml", ".json", ".jsonl", ".md", ".yaml", ".yml")
 
-    table = _table(text, "| File a P4 change would touch | sab | knob | scen | parity |")
+    table = _table(text, "| File a P4 change would touch | sab | parameter | scen | parity |")
     assert len(table) >= 10, "§6's wall-input matrix is gone or truncated"
     for cells in table:
         row_tokens = [token for token in re.findall(r"`([^`]+)`", cells[0]) if is_file_token(token)]

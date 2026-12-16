@@ -3,7 +3,7 @@
 `tip_audit.py` decides whether a wall's certificate may be carried onto this tree by comparing the
 content digest of that wall's input set. This module is the half that says what the set *is*, and it
 exists because a hand-written input table is a second opinion about a command that nobody measures:
-the table in `WALLS` listed the two modules `knob-proofs` runs and not `scripts/size_budgets.json`,
+the table in `WALLS` listed the two modules `parameter-proofs` runs and not `scripts/size_budgets.json`,
 which those modules *count*, so the file whose change moves the number did not move the stamp and a
 red wall kept a green certificate.
 
@@ -18,7 +18,7 @@ fifteen declared inputs, on the two walls it was not written against:
 
     wall          declared  derived  declared input MISSING from derived
     sabotage             6       33  none
-    knob-proofs          4       44  none
+    parameter-proofs          4       44  none
     scenarios            2      117  harness/scenarios/, harness/bin/tdt_test_visibility/
     parity               7       35  scripts/explain_gates.py, explain_provenance.py,
                                      explain_non_gates.py

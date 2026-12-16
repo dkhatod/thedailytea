@@ -21,7 +21,7 @@ LOAD-BEARING (380)
      0.0s  backend/tests/test_composition_metamorphic.py::test_conservation_also_holds_when_the_ceiling_takes_the_tail  [refusal-code]
      0.0s  backend/tests/test_composition_metamorphic.py::test_presented_display_states_the_look_and_only_what_negotiated_it  [refusal-code]
      0.0s  backend/tests/test_composition_metamorphic.py::test_a_negotiated_or_refused_look_is_stated_on_its_own_placement  [refusal-code]
-     0.0s  backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars  [defect-catch]
+     0.0s  backend/tests/test_config.py::test_corpus_parameters_are_known_env_vars  [defect-catch]
      0.0s  backend/tests/test_curated_agenda.py::test_the_local_desk_prints_the_week_ahead_and_states_the_window  [refusal-code]
      0.0s  backend/tests/test_curated_agenda.py::test_a_day_with_no_events_prints_no_agenda_and_says_why  [refusal-code]
      0.0s  backend/tests/test_curated_agenda.py::test_a_listing_that_states_no_clock_stays_in_more  [refusal-code]

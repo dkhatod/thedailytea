@@ -110,7 +110,7 @@ def _short(style):
     return style.model_copy(update={"pages": short, "desks": desks}), frames["a4"]
 
 
-def test_knob_edition_shape_reshapes_the_paper() -> None:
+def test_parameter_edition_shape_reshapes_the_paper() -> None:
     """`page_target 25 -> 16`, `reads_max 6 -> 2`, `news page_cap 2 -> 1`: the paper obeys."""
     shipped = _composed(STYLE)
     short_style, numbers = _short(STYLE)
@@ -129,7 +129,7 @@ def test_knob_edition_shape_reshapes_the_paper() -> None:
         }
         assert len(pages) == 1, (item_id, pages)
 
-    # Every story the short paper demoted states the knob that demoted it.
+    # Every story the short paper demoted states the parameter that demoted it.
     demoted = [one for one in short.findings if one.code == "news.read_demoted"]
     assert demoted, "a shorter paper demotes reads, and says so"
     assert demoted[0].params["page_target"] == numbers.page_target
@@ -232,7 +232,7 @@ def _one_page_cap(style):
     return style.model_copy(update={"desks": desks})
 
 
-def test_knob_end_mark_look_draws_as_stated() -> None:
+def test_parameter_end_mark_look_draws_as_stated() -> None:
     """The mark's size and shape are the shape row's: change them and the plan changes."""
     shipped = _marked(_composed(_one_page_cap(STYLE)))
     assert shipped, "a cut read closes on its mark"
@@ -330,8 +330,8 @@ def _with_band_share(style, share: float, *, per_edition: int = 2):
     return style.model_copy(update={"pages": pages})
 
 
-def test_knob_band_ration_prints_a_different_paper() -> None:
-    """`band_min_share` and `band_max_per_edition` are the knobs: change them, the paper changes."""
+def test_parameter_band_ration_prints_a_different_paper() -> None:
+    """`band_min_share` and `band_max_per_edition` are the parameters: change them, the paper changes."""
     generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
     open_plan, open_facts = _with_spares(generous)
@@ -340,7 +340,7 @@ def test_knob_band_ration_prints_a_different_paper() -> None:
     tight_paper = compose(style=strict, plan=tight_plan, facts=tight_facts, frame_id="a4")
     assert len(_bands(open_paper)) > 0, "a band at share 0 prints"
     assert len(_bands(tight_paper)) == 0, "no band at share 0.9"
-    # The refusal states its knob and its value, so the colophon can print it.
+    # The refusal states its parameter and its value, so the colophon can print it.
     refused = [one for one in tight_paper.findings if one.code == "page_end.band_rationed"]
     assert refused, "a refused band states why"
     assert refused[0].params["band_min_share"] == 0.9
@@ -508,7 +508,7 @@ def _with_band_family(style, *, rows_min: float | None = None, preferences=None)
     return style.model_copy(update={"pages": pages})
 
 
-def test_knob_band_family_preference_chooses_the_form() -> None:
+def test_parameter_band_family_preference_chooses_the_form() -> None:
     """Two forms fit the hole; the preference row alone decides which one prints."""
     base = _with_band_family(
         _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), rows_min=0.20
@@ -530,8 +530,8 @@ def test_knob_band_family_preference_chooses_the_form() -> None:
     assert forms[1] == ["briefs"], forms
 
 
-def test_knob_band_columns_reshape_the_band() -> None:
-    """`band_columns` is the knob: one column prints one cell, two print two, no code change."""
+def test_parameter_band_columns_reshape_the_band() -> None:
+    """`band_columns` is the parameter: one column prints one cell, two print two, no code change."""
     wide = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 2)
     narrow = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 1)
     wide_plan, wide_facts = _with_spares(wide)
@@ -540,7 +540,7 @@ def test_knob_band_columns_reshape_the_band() -> None:
     narrow_paper = compose(style=narrow, plan=narrow_plan, facts=narrow_facts, frame_id="a4")
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
 
-    # The knob reshapes the band it cannot fit across. A one-column band now keeps the day's
+    # The parameter reshapes the band it cannot fit across. A one-column band now keeps the day's
     # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages
     # that way: the layout "fixing" itself by deleting material). The count is the promise that
     # matters here, and it is the same promise in both settings.
@@ -703,7 +703,7 @@ def _band_stories(style) -> set[str]:
     return {one.item_id for one in _bands(paper) if one.item_id}
 
 
-def test_knob_band_rows_stack_pairs_into_the_hole() -> None:
+def test_parameter_band_rows_stack_pairs_into_the_hole() -> None:
     """A two-column form that states `rows` grows by whole rows into its hole (GAP-78)."""
     one_row = _band_stories(_only_rows(STYLE, 0))
     stacked = _band_stories(_only_rows(STYLE, 3))

@@ -50,7 +50,7 @@ def test_a_route_with_no_named_composition_prints_through_the_composer() -> None
     assert page.pages
 
 
-def test_the_house_night_is_a_knob_and_moves_the_colour_field() -> None:
+def test_the_house_night_is_a_parameter_and_moves_the_colour_field() -> None:
     """D165 law 2: a work with no usable art prints the sheet's night, and one row moves it.
 
     The falsifier is the reader's own field: the same slab, the same form and the same entry,

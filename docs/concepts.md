@@ -358,7 +358,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `page_chrome` | `backend/app/curated/facts/body_chrome.py::page_chrome` | Whether a paragraph is the page's own furniture rather than the publisher's prose. | 7 | 27 |
 | `select` | `backend/app/curated/editor/select.py::select` | The features, in the order the selector picked them, each with its weight. | 7 | 133 |
 | `BeatStill` | `backend/app/curated/flow/beat/pool.py::BeatStill` | One picture the negotiation may place, with the one measured record. | 6 | 10 |
-| `BeatStyle` | `backend/app/curated/contracts/beat.py::BeatStyle` | The steep's knobs. | 6 | 51 |
+| `BeatStyle` | `backend/app/curated/contracts/beat.py::BeatStyle` | The steep's parameters. | 6 | 51 |
 | `BidTerm` | `backend/app/curated/contracts/bid_terms.py::BidTerm` | One priced capability. | 6 | 18 |
 | `BoardBox` | `backend/app/curated/contracts/board.py::BoardBox` | The area one page gives a board: the body box, in the frame's own pixels. | 6 | 11 |
 | `BodyBlock` | `backend/app/curated/contracts/blocks.py::BodyBlock` | One block of a source's body, in the source's order. | 6 | 88 |
@@ -482,7 +482,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `read_cost` | `backend/app/curated/editor/modes.py::read_cost` | Whole minutes the selector reserves for what the paper will show. | 4 | 15 |
 | `recorded_refusal` | `backend/app/curated/contracts/facts.py::recorded_refusal` | The refusal the facts recorded for this item's own picture, before promotion. | 4 | 13 |
 | `refusal_of` | `backend/app/curated/contracts/facts.py::refusal_of` | Why this item's picture is not a still, or `None` when it is one. | 4 | 11 |
-| `rendition_reasons` | `backend/app/curated/flow/picture_width.py::rendition_reasons` | Why this size, naming the knobs: the host rule, the density, and any form that fell out. | 4 | 44 |
+| `rendition_reasons` | `backend/app/curated/flow/picture_width.py::rendition_reasons` | Why this size, naming the parameters: the host rule, the density, and any form that fell out. | 4 | 44 |
 | `rundown` | `backend/app/curated/editor/order.py::rundown` | Every remaining item, grouped by how the reader will spend the time. | 4 | 17 |
 | `seed_decision` | `backend/app/curated/editor/route.py::seed_decision` | The edition's incumbent form: a seed of a desk that can draw this paper. | 4 | 32 |
 | `shape_of` | `backend/app/curated/contracts/picture_facts.py::shape_of` | The one shape verdict, computed from a capacity when no shape was stated. | 4 | 31 |
@@ -545,7 +545,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_meta` | `backend/app/curated/flow/form_primitives.py::_meta` | One band line from the typed batch, with the style's own words. | 3 | 33 |
 | `_row` | `backend/app/curated/flow/room_support.py::_row` | A type row's size, line and cut: the designer's row, never a number in code. | 3 | 6 |
 | `_shape` | `backend/app/curated/flow/room_support.py::_shape` | — | 3 | 11 |
-| `accent_knobs` | `backend/app/curated/flow/accent.py::accent_knobs` | The two knobs the paper's own style states (D161: the numbers live in the style's data). | 3 | 7 |
+| `accent_parameters` | `backend/app/curated/flow/accent.py::accent_parameters` | The two parameters the paper's own style states (D161: the numbers live in the style's data). | 3 | 7 |
 | `accent_of` | `backend/app/curated/flow/accent.py::accent_of` | One accent for `scope`: the pictures offer, the page asks, the winner is stated. | 3 | 60 |
 | `apply_form_marks` | `backend/app/curated/flow/form_marks.py::apply_form_marks` | Stamp each form on the pages it speaks for, once, before the reader draws it. | 3 | 34 |
 | `art_capacity` | `backend/app/curated/contracts/score.py::art_capacity` | The honest plate affordance of a picture, from its stated pixels only. | 3 | 14 |
@@ -633,7 +633,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `without_furniture` | `backend/app/curated/facts/body.py::without_furniture` | The blocks without the two the page's own frame needs the item to judge. | 3 | 50 |
 | `words_of` | `backend/app/curated/critic/art/base.py::words_of` | One text primitive's words, as the reader reads them. | 3 | 3 |
 | `Accent` | `backend/app/curated/flow/accent.py::Accent` | One resolved accent: its two tones, the swatch it came from, and why. | 2 | 7 |
-| `AccentKnobs` | `backend/app/curated/flow/accent.py::AccentKnobs` | The two numbers the accent negotiation turns: the swatch's floor and the page's ask. | 2 | 6 |
+| `AccentParameters` | `backend/app/curated/flow/accent.py::AccentParameters` | The two numbers the accent negotiation turns: the swatch's floor and the page's ask. | 2 | 6 |
 | `AlcoveRule` | `backend/app/curated/contracts/score.py::AlcoveRule` | The item the editor's lead chose, with the art facts the choice read. | 2 | 9 |
 | `BeatDecision` | `backend/app/curated/flow/beat/negotiate.py::BeatDecision` | The negotiation's answer: the form, the still, the geometry, the reason. | 2 | 12 |
 | `BeatForm` | `backend/app/curated/flow/beat/forms.py::BeatForm` | One form as the negotiation runs it: the style's row bound to its geometry. | 2 | 11 |

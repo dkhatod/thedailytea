@@ -17,7 +17,7 @@ The lake is seeded through ``seedutil`` (the lake's own schema) with one
 deliberate tie in every report: equal p95 ms, equal file totals, equal suite
 fail counts, equal skip totals, equal flip rates, equal risk scores. Its runs
 also share ``started_at`` in pairs, so the window boundary, "the latest run"
-and the modal knob config are ties as well — the three places a report *picks*
+and the modal parameter config are ties as well — the three places a report *picks*
 a row instead of sorting one. The data is a list of ``(table, columns)`` rows
 so the two lakes share one definition and differ only in insertion order.
 """
@@ -45,14 +45,14 @@ _seed_spec.loader.exec_module(_seedutil)
 insert_row = _seedutil.insert_row
 seed_conn = _seedutil.seed_conn
 
-MODAL_KNOBS = '{"workers": 4}'
-OTHER_KNOBS = '{"workers": 8}'
-RARE_KNOBS = '{"workers": 2}'
+MODAL_PARAMETERS = '{"workers": 4}'
+OTHER_PARAMETERS = '{"workers": 8}'
+RARE_PARAMETERS = '{"workers": 2}'
 
 #: Runs share ``started_at`` in pairs, and the two newest share it too, so the
 #: lake has three ties the reports must resolve by key alone: the 20th/newest
 #: run cuts through the (r03, r04) pair, "the latest run" is (r22, r23), and the
-#: modal knob config is 11 runs against 11.
+#: modal parameter config is 11 runs against 11.
 RUN_DAYS = {f"r{i:02d}": (i + 1) // 2 for i in range(1, 22)} | {"r22": 12, "r23": 12}
 RUN_IDS = sorted(RUN_DAYS)
 
@@ -71,9 +71,9 @@ FAILURES = {
         ("test_gamma.py::test_e", "sig-four"),
         ("test_delta.py::test_f", "sig-five"),
     ],
-    # The modal knob config is a tie, and these two fail only in the *other*
+    # The modal parameter config is a tie, and these two fail only in the *other*
     # one: which config counts as modal decides whether they appear at all.
-    "r12": [("test_knob.py::test_k1", "sig-knob"), ("test_knob2.py::test_k2", "sig-knob2")],
+    "r12": [("test_parameter.py::test_k1", "sig-parameter"), ("test_parameter2.py::test_k2", "sig-parameter2")],
 }
 
 #: nodeid -> (total_ms, max-note): 100.0 ms is shared by six tests on purpose.
@@ -90,8 +90,8 @@ NODEIDS = {
     "test_reg.py::test_r2": 100.0,
     "test_gamma.py::test_e": 100.0,
     "test_delta.py::test_f": 100.0,
-    "test_knob.py::test_k1": 100.0,
-    "test_knob2.py::test_k2": 100.0,
+    "test_parameter.py::test_k1": 100.0,
+    "test_parameter2.py::test_k2": 100.0,
 }
 
 #: Skips: two (stage, host, reason) buckets with the same total.
@@ -107,18 +107,18 @@ SIGNATURES = (
     ("sig-three", "norm-three", "assert c", "r09", "r09", 2),
     ("sig-four", "norm-shared", "assert e", "r11", "r11", 1),
     ("sig-five", "norm-shared", "assert f", "r11", "r11", 1),
-    ("sig-knob", "norm-knob", "assert k1", "r12", "r12", 1),
-    ("sig-knob2", "norm-knob2", "assert k2", "r12", "r12", 1),
+    ("sig-parameter", "norm-parameter", "assert k1", "r12", "r12", 1),
+    ("sig-parameter2", "norm-parameter2", "assert k2", "r12", "r12", 1),
     ("sig-hang2", "norm-hang2", "assert h2", "r04", "r04", 1),
 )
 
 
-def _knobs(run_id: str) -> str:
+def _parameters(run_id: str) -> str:
     """11 runs on each of two configs, one run on a third: a real modal tie."""
     index = int(run_id[1:])
     if run_id == "r23":
-        return RARE_KNOBS
-    return OTHER_KNOBS if index % 2 == 0 else MODAL_KNOBS
+        return RARE_PARAMETERS
+    return OTHER_PARAMETERS if index % 2 == 0 else MODAL_PARAMETERS
 
 
 def _rows() -> list[tuple[str, dict[str, Any]]]:
@@ -159,7 +159,7 @@ def _rows() -> list[tuple[str, dict[str, Any]]]:
                     "model_files_present": True,
                     # Two configs at 11 runs each: the modal config is a tie, so
                     # which runs count as "nonmodal" must not be luck.
-                    "knobs": _knobs(run_id),
+                    "parameters": _parameters(run_id),
                     "extra": "{}",
                 },
             )

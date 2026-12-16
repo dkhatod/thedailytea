@@ -8,7 +8,7 @@ dimensions. Each test below names the break it holds down, by the probe's own id
 (``literal@136#0`` is line 136, first break on that line).
 
 A refusal is a code the UI states to a reader, so these assert the code — ``not_eligible``,
-``small_size`` — and never the prose around it. A tools file the test writes is the knob: it
+``small_size`` — and never the prose around it. A tools file the test writes is the parameter: it
 changes the row and the plate moves, with no code.
 
 Two fakes bound what these tests prove, and both are named where they are used: the model's
@@ -131,7 +131,7 @@ def test_a_body_picture_states_not_eligible_while_rows_serve_leads(
         None,
         "not_eligible",
     )
-    # The same picture, with the knob off, earns the row: it was `lead_only` that refused it.
+    # The same picture, with the parameter off, earns the row: it was `lead_only` that refused it.
     tools_file([photo], lead_only=False)
     row, why = matte.choice(url=None, picture_kind=None, width=2040, lead=False)
     assert (row, why) == (matte.tools().rows[0], None)
@@ -183,7 +183,7 @@ def test_a_tools_file_without_the_optional_blocks_states_the_defaults(
     tools_file: Callable[..., Path],
 ) -> None:
     """`bool@127#0`..`literal@159#0`: every optional key's default, so `or` cannot become `and`."""
-    tools_file([_bare_row()])  # no refine, no night, no lead_only, no default_kind, no knobs
+    tools_file([_bare_row()])  # no refine, no night, no lead_only, no default_kind, no parameters
     stated = matte.tools()
     assert (stated.refine, stated.refine_radius, stated.refine_eps) == ("none", 2, 0.01)
     assert (stated.peak_mb, stated.max_seconds) == (12000, 240)

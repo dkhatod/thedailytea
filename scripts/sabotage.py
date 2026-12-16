@@ -24,7 +24,7 @@ simple. One run:
    in a `finally`).
 
 Every run ends with four numbers -- guards in the catalogue, guards with a
-mutation, guards that actually bit, instruments with a knob proof -- so a green
+mutation, guards that actually bit, instruments with a parameter proof -- so a green
 says how much it covered instead of only that nothing complained.
 
 Exit codes, and this is the point of the whole tool:
@@ -78,7 +78,7 @@ from sabotage_discovery import (  # noqa: E402  # pyrefly: ignore[missing-import
     Unproved,
     _instruments,
     catalogue_patterns,
-    coverage_knob_proofs,
+    coverage_parameter_proofs,
     guard_ids,
     unproved,
 )
@@ -198,13 +198,13 @@ class Coverage:
     mutations: int  # guard ids with a mutation that must red them
     bit: int | None  # guard ids whose mutation actually bit; None = no gate was run
     instruments: int  # `[[instrument]]` rows in harness/selftest.toml
-    knob_proofs: int  # of those, the ones harness/knob_proofs.toml proves
+    parameter_proofs: int  # of those, the ones harness/parameter_proofs.toml proves
 
     def line(self) -> str:
         bit = "not run" if self.bit is None else f"{self.bit} bit"
         return (
             f"sabotage coverage: {self.guards} guard(s) · {self.mutations} with a mutation · "
-            f"{bit} · {self.knob_proofs}/{self.instruments} instrument(s) with a knob proof"
+            f"{bit} · {self.parameter_proofs}/{self.instruments} instrument(s) with a parameter proof"
         )
 
 
@@ -510,7 +510,7 @@ def run_catalogue(
     unprovable: dict[str, str] | None = None,
     coverage_from: Sequence[Entry] | None = None,
     strict_coverage: bool = False,
-    knob_proofs: int = 0,
+    parameter_proofs: int = 0,
     unproved_in_file: dict[str, int] | None = None,
 ) -> Report:
     """Run the entries. `coverage_from` is the whole catalogue when `entries` is a
@@ -548,7 +548,7 @@ def run_catalogue(
             mutations=len({entry.guard for entry in catalogue}),
             bit=len({row.entry.guard for row in rows if row.ok}),
             instruments=_instruments(root),
-            knob_proofs=knob_proofs,
+            parameter_proofs=parameter_proofs,
         ),
         tree_before=before,
         tree_after=git_status(root),
@@ -621,7 +621,7 @@ def _print_catalogue() -> None:
             mutations=len({entry.guard for entry in entries}),
             bit=None,
             instruments=_instruments(ROOT),
-            knob_proofs=coverage_knob_proofs(ROOT),
+            parameter_proofs=coverage_parameter_proofs(ROOT),
         ).line()
     )
 
@@ -690,7 +690,7 @@ def main(argv: Sequence[str] | None = None, *, verdict: Callable[[Row], str] | N
         unprovable=unprovable,
         coverage_from=catalogue,
         strict_coverage=args.strict_coverage,
-        knob_proofs=coverage_knob_proofs(root),
+        parameter_proofs=coverage_parameter_proofs(root),
         unproved_in_file=dict(UNPROVED_IN_FILE),
     )
     for finding in report.uncovered:

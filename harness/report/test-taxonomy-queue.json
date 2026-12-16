@@ -86,7 +86,7 @@
       "excluded_by": "unique-kill: 1 mutant(s) died only to this test"
     },
     {
-      "nodeid": "backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars",
+      "nodeid": "backend/tests/test_config.py::test_corpus_parameters_are_known_env_vars",
       "klass": "load-bearing",
       "signal": "defect",
       "points": 2.0,
@@ -5800,7 +5800,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_matte.py::test_knob_the_row_chooses_the_model_and_the_hold_tolerance",
+      "nodeid": "backend/tests/test_matte.py::test_parameter_the_row_chooses_the_model_and_the_hold_tolerance",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",

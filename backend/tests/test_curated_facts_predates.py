@@ -10,7 +10,7 @@ Three things this file proves, in the order the rule requires them:
    versions predate the field, and the scan says exactly that, once;
 2. the same claim is not a blanket "missing": a version stored *after* the field states it,
    so a field it lost some other way is not called a predating one;
-3. the knob and the second consumer: the rows in `predates.json` decide which fields a night
+3. the parameter and the second consumer: the rows in `predates.json` decide which fields a night
    re-fetches and how many items, and a second source's row (`youtube`) re-fetches with data
    only.
 """
@@ -105,8 +105,8 @@ def test_an_empty_word_states_nothing() -> None:
     assert stated({"titles": {"native": "x"}}, "titles.native") is True
 
 
-def test_knob_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
-    """The knob: change only the data, and the paper re-fetches something else, with no code."""
+def test_parameter_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
+    """The parameter: change only the data, and the paper re-fetches something else, with no code."""
     rows = json.loads((Path(__file__).parents[1] / "app/curated/facts/predates.json").read_text())
     versions = [_version("a"), _version("b"), _version("c")]
     wanted = pending(versions, load_policy(_write(tmp_path, rows)))

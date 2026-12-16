@@ -15,7 +15,7 @@ process-scoped only.
 
 The key is the reviewed `dev.real_cache.cached_plans` scheme, one stage narrower: the corpus
 file's own sha, the measured overlay's, the style, and the two engine stages a page passes
-through (`plan` includes `facts`), plus this file's bytes and the two knobs that pick the page
+through (`plan` includes `facts`), plus this file's bytes and the two parameters that pick the page
 (`frame_id`, the judge). Layer 2 is a pickle beside the cached plans, so a second process reads
 the first one's page. A torn entry is a miss, never a failed fixture: the `cached_plans` rule.
 

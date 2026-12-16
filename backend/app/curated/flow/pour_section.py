@@ -128,7 +128,7 @@ class _PourSection(_PourState):
         ):
             # §7.5: a section whose head fits but whose first lines do not moves whole —
             # unless the room it would leave is a gap the reader sees, in which case the head
-            # stands in it and the lines run on (`_fills_large_room`, the knob).
+            # stands in it and the lines run on (`_fills_large_room`, the parameter).
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         fresh = self.page.y == self.top
@@ -379,8 +379,8 @@ class _PourSection(_PourState):
 
         A trailing room above `pour.max_trailing_slack_px` is a gap the reader sees, not air:
         the next section is pulled down to fill it even when the room is shorter than a full
-        column. A room under the knob keeps the measured column-wide floor, so pages that end
-        with a little air are not packed. The knob states the one number behind the choice.
+        column. A room under the parameter keeps the measured column-wide floor, so pages that end
+        with a little air are not packed. The parameter states the one number behind the choice.
         """
         if section.air or self.page.y <= self.top or self.page.air or not self.page.primitives:
             return False
@@ -406,7 +406,7 @@ class _PourSection(_PourState):
         The §7.5 rule moves a section whole when its head fits but its first lines do not, to
         keep a heading from opening a foot with no story under it. But a room above
         `pour.max_trailing_slack_px` is a gap the reader sees, not air: the head is placed in it
-        (its lines run on) and the room is spent, rather than left empty. One knob states the
+        (its lines run on) and the room is spent, rather than left empty. One parameter states the
         line between a page that ends with air and one that ends with a gap.
         """
         slack_px = self._air_share() * (self.bottom - self.top)

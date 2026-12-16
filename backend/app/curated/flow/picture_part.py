@@ -172,7 +172,7 @@ def picture_part(
             )
         )
     if reasons:
-        # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
+        # Every choice states its reason, naming the parameter (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
         scale = scale.model_copy(update={"reasons": tuple(reasons)})
     scale = _move_scale(style, ctx.item, picture, scale)
     return Part(

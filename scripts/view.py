@@ -228,7 +228,7 @@ VIEWS: tuple[View, ...] = (
     ),
     View(
         name="walls",
-        reads=("scripts/tip_stamps.json", "harness/knob_proofs.toml", "harness/selftest.toml"),
+        reads=("scripts/tip_stamps.json", "harness/parameter_proofs.toml", "harness/selftest.toml"),
         query=_walls_rows,
         verdict=_walls_verdict,
         brief=_walls_page,

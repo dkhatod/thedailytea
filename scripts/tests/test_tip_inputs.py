@@ -2,7 +2,7 @@
 
 `tip_audit.certs` compares a content digest of a wall's input set, so this module decides whether a
 red wall keeps a green stamp. A hand-written table is a second opinion about a command that nobody
-measures: `WALLS` listed the two modules `knob-proofs` runs and not `scripts/size_budgets.json`,
+measures: `WALLS` listed the two modules `parameter-proofs` runs and not `scripts/size_budgets.json`,
 which those modules *count*, so the file whose change moved the number did not move the stamp.
 
 The derivation fixes that where it was written. It is **not** a substitute for the table, and the
@@ -55,20 +55,20 @@ def _carried(one: str, tracked: frozenset[str]) -> bool:
     )
 
 
-def test_the_budget_file_knob_proofs_counts_is_one_of_its_inputs() -> None:
+def test_the_budget_file_parameter_proofs_counts_is_one_of_its_inputs() -> None:
     """The bug the lane was opened for: a file the proof modules *count*, derived not tabulated.
 
-    `knob_inputs.py` reads `scripts/size_budgets.json` by path, so a change to a budget moves the
-    number `knob-proofs` prints -- and the declared table did not name it, which is how a red wall
+    `parameter_inputs.py` reads `scripts/size_budgets.json` by path, so a change to a budget moves the
+    number `parameter-proofs` prints -- and the declared table did not name it, which is how a red wall
     kept a green certificate.
     """
-    assert "scripts/size_budgets.json" in tip_inputs.inputs_for("make knob-proofs")
+    assert "scripts/size_budgets.json" in tip_inputs.inputs_for("make parameter-proofs")
 
 
 def test_a_constant_directory_half_does_not_put_the_whole_tree_in_every_stamp() -> None:
     """`SCRIPTS = ROOT / "scripts"` is half of `SCRIPTS / "size_budgets.json"`, and a walk that
     keeps both makes every wall stale on every commit -- a warning that always fires is silence."""
-    derived = tip_inputs.inputs_for("make knob-proofs")
+    derived = tip_inputs.inputs_for("make parameter-proofs")
     assert "scripts/" not in derived, [one for one in derived if one.endswith("/")]
     assert "scripts/size_budgets.json" in derived
     assert not any(one.startswith(".") for one in derived), derived

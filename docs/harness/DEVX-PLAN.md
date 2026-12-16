@@ -60,7 +60,7 @@ receipts + lake + interviews  ──▶  make scorecard (p50/p95, adoption, cost
                                         └────────  re-measure next week  ◀───────┘
 ```
 
-**Rungs** — a knob the owner moves, each with the outcome it changes:
+**Rungs** — a parameter the owner moves, each with the outcome it changes:
 
 | rung | values | what the owner sees |
 |---|---|---|

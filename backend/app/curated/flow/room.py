@@ -94,7 +94,7 @@ def room(
             params={
                 "tier": tier.name,
                 "lead_weight": weight_of(lead, spec.weight),
-                "knob": "tiers",
+                "parameter": "tiers",
             },
         )
     )
@@ -121,7 +121,7 @@ def room(
             Reason(
                 kind="layout",
                 code="room.block_dropped",
-                params={"block": "axis", "why": "no_room", "knob": "axis_px"},
+                params={"block": "axis", "why": "no_room", "parameter": "axis_px"},
             )
         )
     rows_room = room_px - (axis_px if use_axis else 0)
@@ -155,7 +155,7 @@ def room(
             Reason(
                 kind="layout",
                 code="room.rows_cut",
-                params={"printed": len(shown), "more": len(left), "knob": "min_rows"},
+                params={"printed": len(shown), "more": len(left), "parameter": "min_rows"},
             )
         )
     if use_axis:
@@ -250,7 +250,7 @@ def _ground(
         "band": name,
         "covered": round(share, 3),
         "scale": round(size / full, 2),
-        "knob": "ground_max_cover",
+        "parameter": "ground_max_cover",
     }
     if share > spec.ground_max_cover:
         return None, {"ground": "none", "why": "covered", **params}
@@ -374,7 +374,7 @@ def _lead(
                     params={
                         "arrangement": arranged,
                         "ticks": len(outlets),
-                        "knob": "monument_arrangements",
+                        "parameter": "monument_arrangements",
                     },
                 )
             )
@@ -383,7 +383,7 @@ def _lead(
                 Reason(
                     kind="layout",
                     code="room.block_dropped",
-                    params={"block": "monument", "why": "no_room", "knob": "monument_min_pitch_px"},
+                    params={"block": "monument", "why": "no_room", "parameter": "monument_min_pitch_px"},
                 )
             )
     h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
@@ -581,7 +581,7 @@ def _ledger(
                 "tier": chosen.name,
                 "rows": len(shown),
                 "fill": round((y + used) / h, 2),
-                "knob": "tiers",
+                "parameter": "tiers",
             },
         )
     ]
@@ -599,7 +599,7 @@ def _ledger(
             Reason(
                 kind="layout",
                 code="room.rows_cut",
-                params={"printed": len(shown), "more": len(left), "knob": "tiers"},
+                params={"printed": len(shown), "more": len(left), "parameter": "tiers"},
             )
         )
     # A short ledger leaves slack (GAP-65). The foot's block is the room's own axis (its second
@@ -612,7 +612,7 @@ def _ledger(
             Reason(
                 kind="layout",
                 code="room.slack",
-                params={"slack_px": int(slack), "filled_by": "axis", "knob": "axis"},
+                params={"slack_px": int(slack), "filled_by": "axis", "parameter": "axis"},
             )
         )
     ground, ground_params = _ground(style, spec, topic, out, x0=x0, w=w, h=h)

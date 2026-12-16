@@ -5,7 +5,7 @@ left 480 px of the page empty. The plate now runs the measure and stops where it
 more than `beat.rest_plate_share` of the page's content height:
 
 - a square still fills the measure and a tall one narrows to its height (the layout asks);
-- the share is a style row: change only it and the width changes (the knob test);
+- the share is a style row: change only it and the width changes (the parameter test);
 - the phone frame takes the same rule from its own measure and height (the second consumer).
 """
 
@@ -81,7 +81,7 @@ def test_a_wide_still_runs_to_the_trim_and_a_tall_one_keeps_its_air() -> None:
 
 
 def test_the_bleed_is_a_style_row() -> None:
-    """Knob test: only the row changes; 0 is the old paper (the plate stops at the measure)."""
+    """Parameter test: only the row changes; 0 is the old paper (the plate stops at the measure)."""
     assert not breather.bleeds(_with_bleed(0.0), _still(1.6), A4, TRIM_A4)
     assert breather.bleeds(_with_bleed(0.95), _still(1.0), A4, TRIM_A4)
     assert not breather.bleeds(_with_bleed(0.5), _still(1.0), A4, TRIM_A4)

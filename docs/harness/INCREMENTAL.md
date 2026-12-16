@@ -20,7 +20,7 @@ in both directions: it re-runs what you already verified, and it skips your unco
 ```
 
 `closure` comes from what we already have: **the lake's `run_blobs`** (which blobs a test executed) plus the import/coverage edges
-from the impact graph. `env_hash` covers python version, `uv.lock`, the `TDT_*` knob set, and the DB schema hash — the incident
+from the impact graph. `env_hash` covers python version, `uv.lock`, the `TDT_*` parameter set, and the DB schema hash — the incident
 where `TDT_LANE` broke a pinned test is the proof that env must be an input.
 
 ## The gate

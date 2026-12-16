@@ -3,7 +3,7 @@
 The engine half of the A/B instrument (`scripts/engine_ab.py` is the command; the artefact is
 `scripts/engine_ab_index.py`). Four things live here, and each has one job:
 
-- **the pin** — a style copy whose ladder is one step (`pin_style`), or any style knob at all
+- **the pin** — a style copy whose ladder is one step (`pin_style`), or any style parameter at all
   (`restyle_style`). Both copy; neither edits the style it is handed, because `Style` is frozen
   but its lists are not (`styles/__init__.py:117`).
 - **the safety wall** — a pinned paper is never written under the shipped style's cache key. The
@@ -112,7 +112,7 @@ class Engine:
 def slug_for(desks: bool, pin: float | None, fresh: bool = False, variant: str = "") -> str:
     """The shot folder of one engine: the day is the corpus name, these are the paper.
 
-    A variant is whatever else the engine changed (a style knob other than the ladder), so two
+    A variant is whatever else the engine changed (a style parameter other than the ladder), so two
     candidates of one day can never write their sheets over each other.
     """
     feet = "desks" if desks else "deskfree"
@@ -125,7 +125,7 @@ def slug_for(desks: bool, pin: float | None, fresh: bool = False, variant: str =
 def pin_style(step: float) -> Callable[[Style], Style]:
     """The settle's pin as data: the shipped ladder replaced by the one step the walk chose.
 
-    One owner of the copy rule (`restyle_style`), so a pin and any other knob can never disagree
+    One owner of the copy rule (`restyle_style`), so a pin and any other parameter can never disagree
     about whether they mutate the style they were handed. `Style` is frozen and its lists are not
     (`styles/__init__.py:117`), so a pin written as `style.fit.scale_steps[:] = [step]` would
     repin every composition after it in this process and the second engine would be measured
@@ -135,13 +135,13 @@ def pin_style(step: float) -> Callable[[Style], Style]:
 
 
 def restyle_style(path: str, value: Any) -> Callable[[Style], Style]:
-    """Any style knob as a *validated copy*: the pin is this with `fit.scale_steps=[step]`.
+    """Any style parameter as a *validated copy*: the pin is this with `fit.scale_steps=[step]`.
 
     The whole point of an A/B instrument is that B is data. `path` is a dotted path into the style
     (`fit.scale_steps`, `fit.slack_max_px`), `value` is JSON, and the value is validated against the
     field's own declared type before it is used: a typo raises `KeyError` naming the path it could
     not find, and a wrong type raises the contract's error, instead of composing a paper that
-    silently ignored the knob.
+    silently ignored the parameter.
 
     Validating the *field* rather than the whole style is deliberate: `Style.model_validate` of a
     dumped style does not round-trip (nine `tokens.form` references resolve at load time from the

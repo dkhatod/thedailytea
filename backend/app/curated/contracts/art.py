@@ -61,7 +61,7 @@ class ArtRules(CuratedModel):
     accent_chroma_floor: float = Field(default=0.10, ge=0.0, le=0.5)
 
     #: The share of the frame a swatch must hold to vote: the vote's own size floor, style data
-    #: like the chroma floor above (D179: the vote size is a knob).
+    #: like the chroma floor above (D179: the vote size is a parameter).
     accent_min_share: float = Field(default=0.015, ge=0.0, le=1.0)
 
     #: The contrast the chosen ink's printed tone must hold on the page's own ground before the

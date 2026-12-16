@@ -1,10 +1,10 @@
 """The scrim's stated side is data: one row moves the burn, and a second host takes it too.
 
 `top` is a new stated side of the scrim (art call D245: the masthead's ground is a burn across the
-top band, not a patch box). `land.sh` asks a new form capability for a knob and a second consumer,
+top band, not a patch box). `land.sh` asks a new form capability for a parameter and a second consumer,
 and both are small fast units here, on the real sampler and the real judge:
 
-- **knob**: change only `scrim_side` on the row (`left` -> `top`) and the ground the legibility
+- **parameter**: change only `scrim_side` on the row (`left` -> `top`) and the ground the legibility
   sampler reads under the same run moves — the burn's densest part now sits under the letters.
 - **second consumer**: a *second host* — a YouTube feature's title on its still — states
   `scrim_side: "top"` in data only, and its run clears 4.5:1 on the composited ground where the
@@ -35,7 +35,7 @@ def _picture() -> Any:
     return pool["a1"].picture
 
 
-def test_knob_the_scrim_side_row_moves_the_burn() -> None:
+def test_parameter_the_scrim_side_row_moves_the_burn() -> None:
     """One row (`left` -> `top`) moves where the ground is densest under the same run."""
     art = _picture()
     facts = of(art)

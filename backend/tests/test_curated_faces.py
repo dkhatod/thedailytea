@@ -30,7 +30,7 @@ from app.curated.contracts.faces import (
     check_faces,
     face_cut,
 )
-from app.curated.contracts.mood import NEUTRAL_CODE, NEUTRAL_KNOB, Mood
+from app.curated.contracts.mood import NEUTRAL_CODE, NEUTRAL_PARAMETER, Mood
 from app.curated.contracts.rules import ContractError, check_style_fonts
 from app.curated.contracts.style import Style
 from app.curated.styles import load_style, style_document
@@ -298,28 +298,28 @@ def test_an_unmeasured_face_loads_and_a_type_role_that_prints_it_is_refused() ->
 def test_the_neutral_mood_is_the_default_every_shape_can_read() -> None:
     """A style with no mood row is the paper the engine prints today."""
     mood = Mood()
-    assert mood.saturation == mood.density == mood.playfulness == NEUTRAL_KNOB
+    assert mood.saturation == mood.density == mood.playfulness == NEUTRAL_PARAMETER
     assert mood.is_neutral
     assert mood.reason() == Reason(
         kind="mood",
         code=NEUTRAL_CODE,
-        params={"saturation": NEUTRAL_KNOB, "density": NEUTRAL_KNOB, "playfulness": NEUTRAL_KNOB},
+        params={"saturation": NEUTRAL_PARAMETER, "density": NEUTRAL_PARAMETER, "playfulness": NEUTRAL_PARAMETER},
     )
 
 
 def test_the_magazine_states_the_neutral_row() -> None:
-    """The row is data, so a reader sees the knobs before anything measures the day."""
+    """The row is data, so a reader sees the parameters before anything measures the day."""
     style = load_style()
     assert style.mood.is_neutral
     assert style.mood.code == "mood.neutral"
 
 
-def test_a_knob_outside_its_bounds_is_refused() -> None:
-    """A knob is a bounded number: the shape that reads it needs no range check."""
-    for knob in ("saturation", "density", "playfulness"):
+def test_a_parameter_outside_its_bounds_is_refused() -> None:
+    """A parameter is a bounded number: the shape that reads it needs no range check."""
+    for parameter in ("saturation", "density", "playfulness"):
         for value in (-0.1, 1.1):
             with pytest.raises(ValidationError):
-                Mood.model_validate({knob: value})
+                Mood.model_validate({parameter: value})
 
 
 def test_a_day_can_state_a_loud_mood_and_its_reason_carries_the_numbers() -> None:

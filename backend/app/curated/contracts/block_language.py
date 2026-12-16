@@ -62,7 +62,7 @@ Box = Literal["art", "content"]
 #: One composition effect, as a **recipe id**: the name of an ordered combination of the
 #: drawing steps the engine owns, shipped by the style in `effects.json` (ADR-0122 item 7).
 #: The closed list is now the set of shipped recipes; a new look states one more row, and the
-#: style loader refuses a block whose effect names no recipe (that refusal is the knob test).
+#: style loader refuses a block whose effect names no recipe (that refusal is the parameter test).
 type EffectCode = str
 
 #: The recipes every style ships today: the four the closed set held. A style file that omitted

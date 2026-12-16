@@ -1,6 +1,6 @@
-"""The knob: change one recipe row in the style's data and the page's drawing changes, no code.
+"""The parameter: change one recipe row in the style's data and the page's drawing changes, no code.
 
-`land.sh` refuses a lane without a knob test, and it is right to: "effects are recipes" is a
+`land.sh` refuses a lane without a parameter test, and it is right to: "effects are recipes" is a
 claim about *data*, so the only honest proof is to move the data and watch the composed plan
 move. This file moves `effects.json` and nothing else — no engine file, no contract, no
 monkeypatch of a procedure — and composes the same block twice.
@@ -49,14 +49,14 @@ SCRIMMED = Block(
 
 
 def _style_with(recipes: dict[str, EffectRecipe]) -> Style:
-    """The shipped style document with one recipe table swapped: the knob, as data."""
+    """The shipped style document with one recipe table swapped: the parameter, as data."""
     document = style_document("magazine")
     document["effect_recipes"] = {
         key: one.model_dump(exclude_defaults=True) for key, one in recipes.items()
     }
     document["blocks"] = {
         **document["blocks"],
-        "knob-probe": {
+        "parameter-probe": {
             "needs": [],
             "primitives": [one.model_dump() for one in SCRIMMED.primitives],
         },
@@ -66,7 +66,7 @@ def _style_with(recipes: dict[str, EffectRecipe]) -> Style:
 
 def _compose(style: Style) -> Primitive:
     """One page's part, measured and compiled exactly as the composer does it."""
-    parts = render(style, "knob-probe", BlockContext(values={}, item=_item()), 300, CUTS)
+    parts = render(style, "parameter-probe", BlockContext(values={}, item=_item()), 300, CUTS)
     assert parts, "the probe block measures one part"
     return compile_effects(
         SCRIMMED.primitives[0],
@@ -78,7 +78,7 @@ def _compose(style: Style) -> Primitive:
     )
 
 
-def test_knob_a_recipe_row_changes_the_page() -> None:
+def test_parameter_a_recipe_row_changes_the_page() -> None:
     """One row in `effects.json` moves: the same block draws a different plan, zero code."""
     shipped = _compose(_style_with(dict(STYLE.effect_recipes)))
     assert shipped.form is not None

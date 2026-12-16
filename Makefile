@@ -264,8 +264,8 @@ endif
 # runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
 # need to know whose failure it is.
 # It is also the answer to a *green* scoped run, which is the shape that cost us
-# four hours (16 Dec): `Cannot find module 'knob_inputs'` lived at
-# `scripts/knob_inputs_pages.py:45` through a land, because every lane that ran a
+# four hours (16 Dec): `Cannot find module 'parameter_inputs'` lived at
+# `scripts/parameter_inputs_pages.py:45` through a land, because every lane that ran a
 # linter ran it on its own change set and a green beside `3 files` printed the
 # same as a green beside none. A scoped linter cannot see a latent error, so this
 # target prints the whole tree's two numbers: `new:` (fatal) and `pre-existing:`
@@ -369,7 +369,7 @@ verify-fast:
 #   make engine-ab                                     # the pin at the step the ladder chose
 #   make engine-ab ARGS="--also-desk-free --pin 1"     # both day classes and the wrong step
 #   make engine-ab ARGS="--expect identical"           # an identity claim, red if a page moves
-#   make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"   # any style knob as the B
+#   make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"   # any style parameter as the B
 #   make engine-ab ARGS="--render-only"                # re-print and re-render the last run's row
 #
 # The command prints the index path it wrote, from a worktree too (its default is the main
@@ -589,11 +589,11 @@ flake-quarantine:
 # `env -i` (uv resolves its cache and `~` expansion needs HOME; nothing else
 # is kept -- no DATABASE_URL, no SECRETS_KEY, no ambient TDT_*). Model-gated
 # tests must skip cleanly here (exit 0, skips shown by -rs), never error.
-# The corpus-absent segment below adds only the three corpus knobs
+# The corpus-absent segment below adds only the three corpus parameters
 # (TDT_CORPUS_DIR / TDT_REFETCHED_CORPUS / TDT_MEASURED_CORPUS, exempted from
 # conftest's env scrubbing), pointed at NONEXISTENT paths under a tmp dir the
 # recipe creates and removes: an existing empty dir would make is_dir() true
-# and the corpus tests would run. The knobs share one nonexistent `absent/`
+# and the corpus tests would run. The parameters share one nonexistent `absent/`
 # parent because test_facts_discussion derives its measured path from
 # CORPUS.parent. Swept files import CORPUS from app.curated.dev.review /
 # day_source MEASURED. Measured at landing (corpus absent, per file): all
@@ -708,7 +708,7 @@ mttc:
 	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
 
 # Fault-injection drills: prove stated fallbacks under injected faults
-# (absent corpus, absent models, shrunk ceiling knob, drifted DB) — env-level
+# (absent corpus, absent models, shrunk ceiling parameter, drifted DB) — env-level
 # only, fully restored. Nightly-worthy (~15s); D4 needs a reachable Postgres.
 .PHONY: drills
 drills:
@@ -745,7 +745,7 @@ docs-drift: docs-openapi
 # the catalogue unproved and the run still said 0. Now an `UNCOVERED` guard -- or
 # an `UNPROVABLE` stub, which names the engine's limit as the guard's -- fails
 # the run. The four numbers it prints (guards · with a mutation · that bit ·
-# instruments with a knob proof) are the point: a green says how much it covered.
+# instruments with a parameter proof) are the point: a green says how much it covered.
 # Run it in your own worktree: a mutation is a real edit for the length of one
 # gate command. ~48 s warm on this tree (26 entries, measured 15 Dec; it was
 # 32 s/16 before the gates of that night were added -- nightly already pays it,
@@ -762,7 +762,7 @@ sabotage:
 
 # --- Tip audit: are the four walls' certificates true at *this* sha? ---------------------------
 # The night's four validation walls each went green at their own commit and two of them read
-# reject at the tip: a guard whose mutation anchor a refactor had moved, a knob proof that could
+# reject at the tip: a guard whose mutation anchor a refactor had moved, a parameter proof that could
 # not see a registry row landed after it, `0/15` printed beside a sibling wall's twelve, and a
 # coverage denominator that was the catalogue's own row count. None of it needed a human; it
 # needed a comparison. This runs no proof (0.2 s against `make sabotage`'s tens of seconds to
@@ -797,7 +797,7 @@ tip-audit:
 	uv run python scripts/tip_audit.py $(ARGS)
 
 # --- Walls refresh: clear a stale certificate with the one command the refusal names -----------
-# A `STALE` red meant remembering four recipes -- `make sabotage`, `make knob-proofs`,
+# A `STALE` red meant remembering four recipes -- `make sabotage`, `make parameter-proofs`,
 # `make scenarios`, `make verify-fast` -- and then `--record`, and the refusal printed one of the
 # four. Under pressure the `--record` arrives alone, which is worse than no check at all: it signs a
 # wall nobody re-read at this tree. This target is that remedy as one verb, and it is
@@ -820,7 +820,7 @@ tip-audit:
 # printed no verdict (a crash, a timeout, a usage error) or the tree is dirty -- nothing is signed
 # for a wall that did not report.
 # A red wall that *printed its verdict* is signed `state: red`, not refused: `make sabotage` exits 1
-# on its coverage pin and `make knob-proofs` exits 2 on a registry row no proof names, and both ran
+# on its coverage pin and `make parameter-proofs` exits 2 on a registry row no proof names, and both ran
 # and reported. Refusing them called "the gate ran and said red" "nobody read it", which is `rg`
 # exit 1 (absent) beside `rg` exit 127 (never ran).
 # Absent between the revert and this land, because a target whose script rejects its argument is
@@ -1355,20 +1355,20 @@ vocabulary:
 selftest:
 	$(KIT_GUARD) uv run python -m harness.core.selftest $(ARGS)
 
-# --- Knob proofs: which numbers a lane acts on, and the input that moves each one -------------
+# --- Parameter proofs: which numbers a lane acts on, and the input that moves each one -------------
 # The standard (VALIDATION §I3): every instrument that prints a number a lane acts on carries a
-# knob proof — change one input whose effect is predicted, assert the number moved *in that
+# parameter proof — change one input whose effect is predicted, assert the number moved *in that
 # direction*, hand the input back and assert `git status --porcelain` is what it was. This target
 # is the page: one row per registered number with the proof it has, and a 12th instrument cannot
-# print a number quietly, because `harness/knob_proofs.toml` is not its own denominator — every
+# print a number quietly, because `harness/parameter_proofs.toml` is not its own denominator — every
 # `expect = row` instrument in `harness/selftest.toml` with no row here is printed by name.
 # Exit 0 every registered number moved and came back · 1 a proof is red (the number did not move,
 # or a fixture left the tree dirty) · 2 at least one number has no proof — NOT MEASURED, never
 # green. `ARGS=--only <name>` runs one proof. A proof is not a pytest test on purpose: it edits
 # files other lanes' tests read, so it runs one at a time here, never inside `-n auto`.
-.PHONY: knob-proofs
-knob-proofs:
-	$(KIT_GUARD) uv run python scripts/knob_proofs.py $(ARGS); rc=$$?; echo "knob-proofs: exit $$rc — 0 every number moved · 1 a proof is red · 2 a number has no proof" >&2; exit $$rc
+.PHONY: parameter-proofs
+parameter-proofs:
+	$(KIT_GUARD) uv run python scripts/parameter_proofs.py $(ARGS); rc=$$?; echo "parameter-proofs: exit $$rc — 0 every number moved · 1 a proof is red · 2 a number has no proof" >&2; exit $$rc
 
 # --- Defect replay: how many shipped defects would this suite have caught? -------------------
 # Git history is the labelled dataset: a `fix:` commit that also added a python test is a defect

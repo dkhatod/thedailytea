@@ -22,7 +22,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace, page_end
-from .accent import accent_knobs
+from .accent import accent_parameters
 from .arrangement_cost import _cost
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
@@ -511,7 +511,7 @@ def _compose_at(
     composed = with_continuation(drawn, plan, facts, style, frame)
     # The article's accent is its own pictures' colour (ADR-0113 §2); the folio that states it
     # is drawn after, so one pass has the last word on both the palette and the words.
-    composed = accent_pages(composed, facts, base=composed.palette, knobs=accent_knobs(style))
+    composed = accent_pages(composed, facts, base=composed.palette, parameters=accent_parameters(style))
     composed = align_folios(style, plan, frame, tables, composed)
     composed = composed.model_copy(
         update={

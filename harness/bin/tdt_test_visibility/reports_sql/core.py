@@ -324,59 +324,59 @@ REPORTS: dict[str, ReportSpec] = {
         """,
         ("dimension", "bucket", "passes", "fails", "fail_rate"),
     ),
-    "knob-flips": ReportSpec(
-        "Knob flips",
-        "Tests failing only in runs whose knobs JSON differs from the modal knobs JSON "
-        "in the window; differing knob keys are listed (keys added, removed or changed).",
+    "parameter-flips": ReportSpec(
+        "Parameter flips",
+        "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON "
+        "in the window; differing parameter keys are listed (keys added, removed or changed).",
         """
         WITH win AS (SELECT run_id FROM runs ORDER BY started_at DESC, run_id LIMIT $runs_window),
         valid AS (
-            SELECT e.run_id, try_cast(e.knobs AS JSON) AS knobs_json
+            SELECT e.run_id, try_cast(e.parameters AS JSON) AS parameters_json
             FROM env_snapshots e JOIN win USING (run_id)
-            WHERE e.knobs IS NOT NULL AND try_cast(e.knobs AS JSON) IS NOT NULL),
-        modal AS (SELECT knobs_json FROM valid GROUP BY knobs_json
-                  ORDER BY count(*) DESC, CAST(knobs_json AS VARCHAR) LIMIT 1),
+            WHERE e.parameters IS NOT NULL AND try_cast(e.parameters AS JSON) IS NOT NULL),
+        modal AS (SELECT parameters_json FROM valid GROUP BY parameters_json
+                  ORDER BY count(*) DESC, CAST(parameters_json AS VARCHAR) LIMIT 1),
         nonmodal AS (
-            SELECT v.run_id, v.knobs_json FROM valid v, modal m
-            WHERE v.knobs_json IS DISTINCT FROM m.knobs_json),
+            SELECT v.run_id, v.parameters_json FROM valid v, modal m
+            WHERE v.parameters_json IS DISTINCT FROM m.parameters_json),
         fail_nonmodal AS (
-            SELECT DISTINCT tr.nodeid, nm.run_id, nm.knobs_json
+            SELECT DISTINCT tr.nodeid, nm.run_id, nm.parameters_json
             FROM test_results tr JOIN nonmodal nm USING (run_id)
             WHERE lower(tr.outcome) IN ('failed', 'fail', 'error')),
         fail_modal AS (
             SELECT DISTINCT tr.nodeid
             FROM test_results tr JOIN valid v USING (run_id)
-            JOIN modal m ON v.knobs_json = m.knobs_json
+            JOIN modal m ON v.parameters_json = m.parameters_json
             WHERE lower(tr.outcome) IN ('failed', 'fail', 'error')),
         only_nonmodal AS (
             SELECT nodeid FROM fail_nonmodal EXCEPT SELECT nodeid FROM fail_modal),
         diff_keys AS (
             SELECT s.nodeid, s.k AS diff_key FROM (
-                SELECT fn.nodeid, unnest(json_keys(fn.knobs_json)) AS k,
-                       fn.knobs_json, m.knobs_json AS modal_json
+                SELECT fn.nodeid, unnest(json_keys(fn.parameters_json)) AS k,
+                       fn.parameters_json, m.parameters_json AS modal_json
                 FROM fail_nonmodal fn, modal m) s
-            WHERE json_extract_path_text(s.knobs_json, s.k)
+            WHERE json_extract_path_text(s.parameters_json, s.k)
                   IS DISTINCT FROM json_extract_path_text(s.modal_json, s.k)
             UNION
             SELECT s.nodeid, s.k FROM (
-                SELECT fn.nodeid, unnest(json_keys(m.knobs_json)) AS k,
-                       fn.knobs_json, m.knobs_json AS modal_json
+                SELECT fn.nodeid, unnest(json_keys(m.parameters_json)) AS k,
+                       fn.parameters_json, m.parameters_json AS modal_json
                 FROM fail_nonmodal fn, modal m) s
-            WHERE json_extract_path_text(s.knobs_json, s.k)
+            WHERE json_extract_path_text(s.parameters_json, s.k)
                   IS DISTINCT FROM json_extract_path_text(s.modal_json, s.k)),
         runs_per AS (
             SELECT nodeid, count(DISTINCT run_id) AS nonmodal_fail_runs
             FROM fail_nonmodal GROUP BY nodeid),
         keys_per AS (
-            SELECT nodeid, string_agg(DISTINCT diff_key, ', ' ORDER BY diff_key) AS knob_keys
+            SELECT nodeid, string_agg(DISTINCT diff_key, ', ' ORDER BY diff_key) AS parameter_keys
             FROM diff_keys GROUP BY nodeid)
         SELECT o.nodeid, r.nonmodal_fail_runs,
-               coalesce(k.knob_keys, '') AS differing_knob_keys
+               coalesce(k.parameter_keys, '') AS differing_parameter_keys
         FROM only_nonmodal o JOIN runs_per r USING (nodeid)
         LEFT JOIN keys_per k USING (nodeid)
         ORDER BY r.nonmodal_fail_runs DESC, o.nodeid LIMIT $limit
         """,
-        ("nodeid", "nonmodal_fail_runs", "differing_knob_keys"),
+        ("nodeid", "nonmodal_fail_runs", "differing_parameter_keys"),
     ),
     "hermeticity": ReportSpec(
         "Hermeticity trend",

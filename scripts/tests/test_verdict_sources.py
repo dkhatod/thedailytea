@@ -589,7 +589,7 @@ def test_a_receipt_is_named_as_something_that_ran_and_never_as_suite_evidence() 
     conn.execute("DELETE FROM test_results WHERE run_id = 'receipt-1'")
     conn.execute("UPDATE runs SET exit_code = 5 WHERE run_id = 'receipt-1'")
     conn.execute(
-        "INSERT INTO env_snapshots (run_id, knobs, extra) VALUES (?,?,?)",
+        "INSERT INTO env_snapshots (run_id, parameters, extra) VALUES (?,?,?)",
         [
             "receipt-1",
             "{}",

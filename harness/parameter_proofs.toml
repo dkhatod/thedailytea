@@ -1,4 +1,4 @@
-# The knob-proof registry — `uv run python scripts/knob_proofs.py` reads this file and nothing else.
+# The parameter-proof registry — `uv run python scripts/parameter_proofs.py` reads this file and nothing else.
 #
 # Sabotage (`scripts/sabotage.py`) mutates *code* and asks whether a guard bites. It cannot see a
 # wrong **number**: on 15 Dec four counted claims were wrong and every one was caught by a human
@@ -7,16 +7,16 @@
 # `subprocess.CompletedProcess` (a result) as a spawn (pin 117, true 115), and a size budget at
 # 100 % that was said to "cannot detect growth" and did (715/715 + one line → "1 over budget").
 #
-# A **knob proof** is one input whose effect is predicted: change it, assert the number moves *in
+# A **parameter proof** is one input whose effect is predicted: change it, assert the number moves *in
 # that direction*, put the tree back byte for byte (`git status --porcelain` asserted unchanged).
 # Ad hoc, those were luck; here one row registers each one, and a row without a proof is printed
 # as `no proof` and exits 2 — red, not debt.
 #
 # Every field is required; a missing field is a config error, not a default. `proves` is the
 # sentence a reader gets instead of the number, and `proof` names the function in
-# `scripts/knob_inputs.py` that must move it (the page that runs them is `scripts/knob_proofs.py`).
+# `scripts/parameter_inputs.py` that must move it (the page that runs them is `scripts/parameter_proofs.py`).
 # Exactly one of `proof` / `unproved` is required:
-# `unproved` is the honest row for an instrument nobody has built a knob for yet, and the reason
+# `unproved` is the honest row for an instrument nobody has built a parameter for yet, and the reason
 # is printed with it, because "no proof" with no reason is the failure this file exists to end.
 #
 #   name     what the page prints
@@ -24,8 +24,8 @@
 #   command  how a lane runs it, as a person types it
 #   number   which number on that page this proves (one phrase, the unit a lane acts on)
 #   proves   one line: what the proof establishes that reading the code cannot
-#   proof    the function in `scripts/knob_inputs.py`; its line says the before/after numbers
-#   unproved why this number has no knob yet — the reader's question is "what would it take?"
+#   proof    the function in `scripts/parameter_inputs.py`; its line says the before/after numbers
+#   unproved why this number has no parameter yet — the reader's question is "what would it take?"
 
 [[instrument]]
 name = "check-sizes"
@@ -100,9 +100,9 @@ proves = "one row added to table.tsv is one more in its tier, and the pinned pag
 proof = "a_table_row_moves_the_tier_census"
 
 [[instrument]]
-name = "knob-proofs"
-entry = "scripts/knob_proofs.py"
-command = "make knob-proofs"
+name = "parameter-proofs"
+entry = "scripts/parameter_proofs.py"
+command = "make parameter-proofs"
 number = "numbers registered on this page"
 proves = "the count is read from the manifest, so one more row is one more number and a row with both a proof and an unproved reason is refused"
 proof = "a_phantom_row_moves_the_proof_count"

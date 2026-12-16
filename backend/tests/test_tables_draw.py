@@ -79,7 +79,7 @@ def test_height_estimate_is_the_drawn_height() -> None:
         assert all(p.y_px + p.height_px <= i.height_px for i in items for p in i.parts)
 
 
-def test_wide_strategy_knob_flips_stack_vs_fit() -> None:
+def test_wide_strategy_parameter_flips_stack_vs_fit() -> None:
     # 25 columns cannot step down into 330px: the default stacks, labels repeated.
     cells25 = "".join(f"<td>col{i} value{i}</td>" for i in range(25))
     block25 = _block(f"<table><tr>{cells25}</tr><tr>{cells25}</tr></table>")
@@ -104,7 +104,7 @@ def test_wide_strategy_knob_flips_stack_vs_fit() -> None:
     assert all(p.x_px + p.w_px <= 330 for p in fit_parts if p.type == "text")
 
 
-def test_knobs_change_the_drawing() -> None:
+def test_parameters_change_the_drawing() -> None:
     block = _block()
     heavy = STYLE.model_copy(
         update={
@@ -213,7 +213,7 @@ def test_row_labels_fit_three_lines_at_both_measures() -> None:
         )
 
 
-def test_label_max_lines_knob_changes_the_label_column() -> None:
+def test_label_max_lines_parameter_changes_the_label_column() -> None:
     # The second-consumer bar for the new row: data alone (3 -> 2 lines) widens
     # the label column so labels set in fewer, fuller lines.
     block = _block()

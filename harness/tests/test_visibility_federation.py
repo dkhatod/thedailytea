@@ -112,7 +112,7 @@ def _seed_run_rows(
         )
     conn.execute(
         "INSERT INTO env_snapshots (run_id, python_version, pillow_version,"
-        " platform, corpus_present, model_files_present, knobs, extra)"
+        " platform, corpus_present, model_files_present, parameters, extra)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [run_id, "3.13.0", "11.0.0", "mac", True, True, "{}", "{}"],
     )

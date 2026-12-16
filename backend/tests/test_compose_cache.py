@@ -83,7 +83,7 @@ def test_a_compose_the_cache_cannot_key_is_refused(tmp_path) -> None:
     entry = _entry()
     style = load_style()
     pages = tmp_path / "pages"
-    # One call per knob, not `**{knob: value}`: a heterogeneous dict unpacks to a union no
+    # One call per parameter, not `**{parameter: value}`: a heterogeneous dict unpacks to a union no
     # checker can assign to `**refused: object` (pyrefly bad-argument-type, 13 Dec).
     with pytest.raises(TypeError, match="variants"):
         day_page(entry, style=style, cache_dir=pages, variants=())

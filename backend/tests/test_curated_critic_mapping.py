@@ -125,7 +125,7 @@ PRODUCT_RULES: dict[str, str] = {
     ),
     "quotes": (
         "Owner ruling, 14 December 2026: a story shows two of its own quotations large and the "
-        "rest in the reading measure. The knob is the style's `quotes_displayed`, so a page that "
+        "rest in the reading measure. The parameter is the style's `quotes_displayed`, so a page that "
         "shows more is a page that disobeyed its own paper."
     ),
     "room": (

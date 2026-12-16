@@ -8,7 +8,7 @@ this file covers the observer's two boundaries:
 | defect | the line before | now |
 | ------ | --------------- | --- |
 | the child inherits `TDT_COVERAGE_NIGHTLY`, which `Settings` refuses |
-  18 collection errors, 0 tests, `not_run: 6569` | the knob crosses as `TDTOBS_COVERAGE_NIGHTLY` |
+  18 collection errors, 0 tests, `not_run: 6569` | the parameter crosses as `TDTOBS_COVERAGE_NIGHTLY` |
 | a collection error counted as a test result | `failed: 18`, `passed: 0`, no sentence |
   `NOT MEASURED: k collection error(s), first: <file>: <reason>`, exit 2 |
 
@@ -37,7 +37,7 @@ COLLECTION_FAILURE_SUITE = {
 }
 
 
-def test_coverage_knob_crosses_to_the_child_under_a_name_the_app_accepts(
+def test_coverage_parameter_crosses_to_the_child_under_a_name_the_app_accepts(
     tmp_path: Path,
 ) -> None:
     """The visibility var is the harness's; `Settings` is the app's, and it refuses strangers.

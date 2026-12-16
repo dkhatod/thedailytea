@@ -184,7 +184,7 @@ def test_per_edition_ceiling_defaults_to_200() -> None:
 
 
 def test_edition_pages_max_defaults_to_100() -> None:
-    """The page ceiling knob: default 100, operator-settable, always positive."""
+    """The page ceiling parameter: default 100, operator-settable, always positive."""
     assert make_settings().edition_pages_max == 100
     assert make_settings(edition_pages_max=7).edition_pages_max == 7
 
@@ -314,7 +314,7 @@ def test_unknown_environment_raises(environment: str) -> None:
         make_settings(environment=environment)
 
 
-def test_corpus_knobs_are_known_env_vars(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_corpus_parameters_are_known_env_vars(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """TDT_CORPUS_DIR et al. are declared fields, not unknown-env typos.
 
     The curated dev constants read these names directly; without fields the

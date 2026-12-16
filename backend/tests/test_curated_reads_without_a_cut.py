@@ -1,7 +1,7 @@
 """A full feature the editor could not cut still prints as a read, or states why not.
 
 `flow/reading_front` explains itself: a desk opens with reads, "and the rest of the day's articles
-print as briefs — each stating `news.read_demoted` with the knob that left it out". A feature in
+print as briefs — each stating `news.read_demoted` with the parameter that left it out". A feature in
 `full` mode whose body the judge found no legal break for still costs the words the editor priced it
 at (ADR-0088 amendment 13 §5), so the pour prints its whole body; before 13 December the front
 demanded a cut first and such a feature reached neither list — not a read, and no reason either. The

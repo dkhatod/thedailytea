@@ -748,7 +748,7 @@ def test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given() -> None:
 
 
 def test_the_cap_is_style_data_so_moving_the_row_moves_the_paper() -> None:
-    """A knob test: only `more.row.title_max_lines` changes, and the same row prints differently.
+    """A parameter test: only `more.row.title_max_lines` changes, and the same row prints differently.
 
     A three-line phone title prints whole at the shipped cap (4) and shortened at 2, so the choice
     is data a designer tunes, not a constant in the row's code.

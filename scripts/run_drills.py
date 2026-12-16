@@ -11,7 +11,7 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
                         -> matte states model_absent (not over_budget), exit 0
     D3  shrunk ceiling  EDITION_PAGES_MAX=2
                         -> resolver probe live; in-pytest trio passes by fixture
-                           pin (FINDING: env knob inert under conftest strip)
+                           pin (FINDING: env parameter inert under conftest strip)
     D4  drifted DB      scratch DB stamped at head's parent revision
                         -> TestDatabaseDriftError fast, remedy names upgrade head
     D5  hung check      deliberately spinning python child
@@ -61,8 +61,8 @@ MEMGUARD = REPO / "scripts" / "memguard.sh"
 LOGDIR = Path("/tmp/drills/logs")  # noqa: S108 - evidence scratch, never shipped
 WORK = Path(f"/tmp/drills/work-{os.getpid()}")  # noqa: S108 - drill scratch, never shipped
 
-# Knobs a drill must never inherit from the ambient shell of another drill/lane.
-DRILL_KNOBS = [
+# Parameters a drill must never inherit from the ambient shell of another drill/lane.
+DRILL_PARAMETERS = [
     "TDT_CORPUS_DIR",
     "TDT_REFETCHED_CORPUS",
     "TDT_MEASURED_CORPUS",
@@ -154,7 +154,7 @@ RESULTS: list[dict] = []
 
 
 def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k not in DRILL_KNOBS}
+    env = {k: v for k, v in os.environ.items() if k not in DRILL_PARAMETERS}
     env.update(extra or {})
     # Arm faulthandler in every drill child (uv-run python, pytest, probes):
     # env is the one mechanism that reaches all shapes without argv surgery.
@@ -591,7 +591,7 @@ def d3(use_memguard: bool) -> None:
         == 0
         and "1 passed" in tail["out"],
     }
-    # All assertions holding *proves the finding*: the env knob is live in a real
+    # All assertions holding *proves the finding*: the env parameter is live in a real
     # process but inert inside pytest (conftest strips DATABASE_*/SECRETS_KEY and
     # chdirs off .env, so load_settings() raises and the resolver falls back to
     # 100; the trio additionally pins the ceiling via the page_ceiling fixture).
@@ -604,7 +604,7 @@ def d3(use_memguard: bool) -> None:
         checks,
         asserts,
         [
-            "FINDING: trio cannot detect a broken EDITION_PAGES_MAX env knob; "
+            "FINDING: trio cannot detect a broken EDITION_PAGES_MAX env parameter; "
             "only the fresh-process resolver probe can."
         ],
     )

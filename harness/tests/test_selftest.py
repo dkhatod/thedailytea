@@ -387,12 +387,12 @@ def test_a_setup_that_provisions_the_answer_cannot_answer_the_refusal(tmp_path: 
 
 # A row's lake is where the CONSUMER says, never where the exporter thinks it said.
 #
-# The knob has one reader -- `home.run_root()` -- and it used to know one spelling while this
+# The parameter has one reader -- `home.run_root()` -- and it used to know one spelling while this
 # module exported another, so `make selftest` printed "all green" and wrote every row's lake into
 # the SHARED runs dir (measured 14 Dec: six empty `/tmp/selftest-*/lake` dirs and one shared run,
 # `20261214T204413-5ef373c343`). No fixture here names the variable: the probe asks the owner.
 PROBE_FROM_THE_CONSUMER = '''#!/usr/bin/env python3
-"""An instrument that writes its run where the owner of the knob says, and nowhere else."""
+"""An instrument that writes its run where the owner of the parameter says, and nowhere else."""
 
 import sys
 

@@ -69,12 +69,12 @@ STORY_KINDS: tuple[str, ...] = ("photograph", "video still")
 
 #: The resolver's two taste numbers are the style's rows (`art.accent_chroma_floor` and
 #: `art.accent_min_contrast`, D161/ADR-0121). Nothing is written here: a caller with a style
-#: passes its knobs, and a caller without one reads the shipped style, so a designer moves
+#: passes its parameters, and a caller without one reads the shipped style, so a designer moves
 #: taste in data and the paper changes. The decode keeps its own floor for `vivid`.
 
 
 @dataclass(frozen=True)
-class AccentKnobs:
+class AccentParameters:
     """The two numbers the accent negotiation turns: the swatch's floor and the page's ask."""
 
     floor: float
@@ -82,19 +82,19 @@ class AccentKnobs:
     min_share: float
 
 
-def _floor(knobs: AccentKnobs) -> float:
+def _floor(parameters: AccentParameters) -> float:
     """The swatch floor: the style's row, passed in by the caller that holds the style."""
-    return knobs.floor
+    return parameters.floor
 
 
-def _contrast(knobs: AccentKnobs) -> float:
+def _contrast(parameters: AccentParameters) -> float:
     """The page's contrast ask: the style's row, passed in the same way."""
-    return knobs.min_contrast
+    return parameters.min_contrast
 
 
-def accent_knobs(style: Style) -> AccentKnobs:
-    """The two knobs the paper's own style states (D161: the numbers live in the style's data)."""
-    return AccentKnobs(
+def accent_parameters(style: Style) -> AccentParameters:
+    """The two parameters the paper's own style states (D161: the numbers live in the style's data)."""
+    return AccentParameters(
         style.art.accent_chroma_floor,
         style.art.accent_min_contrast,
         style.art.accent_min_share,
@@ -134,7 +134,7 @@ def is_story(picture: Picture) -> bool:
 
 
 def voting(
-    pictures: Iterable[Picture], *, knobs: AccentKnobs
+    pictures: Iterable[Picture], *, parameters: AccentParameters
 ) -> list[tuple[Picture, PictureFacts]]:
     """The pictures that vote, with their facts, strongest swatch first.
 
@@ -153,7 +153,7 @@ def voting(
         if palette.vivid is not None and palette.vivid_hue is not None:
             voters.append((picture, facts))
             continue
-        if swatch(facts, knobs=knobs) is not None:
+        if swatch(facts, parameters=parameters) is not None:
             voters.append((picture, facts))
     return sorted(voters, key=lambda pair: _strength(pair[1]), reverse=True)
 
@@ -175,14 +175,14 @@ class Offer:
     weight: float
 
 
-def offers(pictures: Iterable[Picture], *, knobs: AccentKnobs) -> list[Offer]:
+def offers(pictures: Iterable[Picture], *, parameters: AccentParameters) -> list[Offer]:
     """Every colour the pictures offer, strongest first: the page's menu of inks."""
     found: list[Offer] = []
     for picture in pictures:
         facts = picture.facts
         if facts is None or facts.palette is None or not is_story(picture):
             continue
-        colour = swatch(facts, knobs=knobs)
+        colour = swatch(facts, parameters=parameters)
         if colour is None:
             continue
         hex_colour, share = colour
@@ -205,7 +205,7 @@ def holds(offer: Offer, *, ground: str, min_contrast: float) -> bool:
     return _contrast_hex(deep, ground) >= min_contrast
 
 
-def swatch(facts: PictureFacts, *, knobs: AccentKnobs) -> tuple[str, float] | None:
+def swatch(facts: PictureFacts, *, parameters: AccentParameters) -> tuple[str, float] | None:
     """The picture's own loudest swatch that clears the floor: its hex and its share.
 
     The clusters the decode already wrote, read at the style's floor. Sky is left out by the
@@ -224,7 +224,7 @@ def swatch(facts: PictureFacts, *, knobs: AccentKnobs) -> tuple[str, float] | No
             continue
         share = cluster.share or 0.0
         chroma = _oklch(_hex_rgb(hex_colour))[1]
-        if chroma < _floor(knobs) or share < knobs.min_share:
+        if chroma < _floor(parameters) or share < parameters.min_share:
             continue
         weight = chroma**2 * share**0.3
         if weight > score:
@@ -311,7 +311,7 @@ def accent_of(
     scope: AccentScope = "article",
     *,
     item: str | None = None,
-    knobs: AccentKnobs,
+    parameters: AccentParameters,
     ground: str = PAPER_HEX,
 ) -> Accent:
     """One accent for `scope`: the pictures offer, the page asks, the winner is stated.
@@ -321,7 +321,7 @@ def accent_of(
     the strongest offer still wins — stated with its measured contrast, so the judge can see the
     page took the best ink it was offered rather than an invented one.
     """
-    voters = voting(pictures, knobs=knobs)
+    voters = voting(pictures, parameters=parameters)
     named = named_colour(words)
     if named is not None:
         name, hue = named
@@ -330,7 +330,7 @@ def accent_of(
             if palette is None or palette.vivid_hue is None:
                 continue
             if _hue_gap(palette.vivid_hue, hue) <= HUE_TOLERANCE:
-                return _accent(facts, "accent.named_by_text", scope, item, knobs=knobs, word=name)
+                return _accent(facts, "accent.named_by_text", scope, item, parameters=parameters, word=name)
         # No voting swatch holds the word: search the story pictures' own clusters at the
         # lower floor the author's word justifies, before falling back to the picture's own
         # strongest swatch (NR1d 3).
@@ -339,16 +339,16 @@ def accent_of(
             return _named_accent(held[0], scope, item, name)
     if voters:
         return _chosen(
-            offers(pictures, knobs=knobs),
+            offers(pictures, parameters=parameters),
             scope,
             item,
-            knobs=knobs,
+            parameters=parameters,
             ground=ground,
         )
     # Silence is stated, not implied (D179): the reason carries the floor the pictures were
     # measured against and the loudest swatch any of them offered, so a reader can see that the
     # page looked and found nothing, rather than never looking.
-    best = _best_chroma(pictures, knobs=knobs)
+    best = _best_chroma(pictures, parameters=parameters)
     return Accent(
         vivid=INK_HEX,
         deep=INK_HEX,
@@ -360,14 +360,14 @@ def accent_of(
                 scope,
                 item,
                 why="no chromatic winner",
-                floor=knobs.floor,
+                floor=parameters.floor,
                 best_chroma=best if best is not None else "",
             ),
         ),
     )
 
 
-def _best_chroma(pictures: Sequence[Picture], *, knobs: AccentKnobs) -> float | None:
+def _best_chroma(pictures: Sequence[Picture], *, parameters: AccentParameters) -> float | None:
     """The loudest swatch the story's own pictures offered, floor or no floor."""
     best: float | None = None
     for picture in pictures:
@@ -390,7 +390,7 @@ def _chosen(
     scope: AccentScope,
     item: str | None,
     *,
-    knobs: AccentKnobs,
+    parameters: AccentParameters,
     ground: str,
 ) -> Accent:
     """The offer the page takes: the strongest that holds on its ground, else the strongest.
@@ -401,7 +401,7 @@ def _chosen(
     if not menu:
         raise ValueError("an accent is chosen from at least one offer")
     winner = next(
-        (one for one in menu if holds(one, ground=ground, min_contrast=_contrast(knobs))),
+        (one for one in menu if holds(one, ground=ground, min_contrast=_contrast(parameters))),
         menu[0],
     )
     accent = _accent(
@@ -409,9 +409,9 @@ def _chosen(
         "accent.from_picture",
         scope,
         item,
-        knobs=knobs,
+        parameters=parameters,
         picture=_picture_name(winner.picture),
-        held=1.0 if holds(winner, ground=ground, min_contrast=_contrast(knobs)) else 0.0,
+        held=1.0 if holds(winner, ground=ground, min_contrast=_contrast(parameters)) else 0.0,
     )
     return accent
 
@@ -431,14 +431,14 @@ def _accent(
     scope: AccentScope,
     item: str | None,
     *,
-    knobs: AccentKnobs,
+    parameters: AccentParameters,
     **extra: str | float,
 ) -> Accent:
     """One voting picture's two tones, stated with the reason that chose it."""
     palette = facts.palette
     if palette is None:
         raise ValueError("a voting picture states a palette")
-    found = swatch(facts, knobs=knobs)
+    found = swatch(facts, parameters=parameters)
     if found is None:
         raise ValueError("a voting picture states a swatch")
     source, share = found

@@ -2,7 +2,7 @@
 
 `tip_audit.py` answers one question -- *is each wall's certificate true at this tree* -- and its
 `STALE` red used to end with a four-step recipe a lane had to remember (`make sabotage`,
-`make knob-proofs`, `make scenarios`, `make verify-fast`) and then `--record`. One of those four no
+`make parameter-proofs`, `make scenarios`, `make verify-fast`) and then `--record`. One of those four no
 lane may run, and under pressure the `--record` arrives alone, which is worse than no check at all:
 it signs a certificate for a wall nobody re-read here. This module is the other half of that pair.
 
@@ -216,7 +216,7 @@ def _reported(wall: tip_audit.Wall, kind: str, out: str) -> bool:
     """Did the command finish and print the wall's own verdict line -- or merely fail?
 
     The distinction the whole verb rests on. `make sabotage` exits 1 on its coverage pin *after*
-    printing `26/26 guards bit`, and `make knob-proofs` exits 2 after printing `15 proved`: those
+    printing `26/26 guards bit`, and `make parameter-proofs` exits 2 after printing `15 proved`: those
     ran and reported, so they are red readings. A crash, a missing module or a usage error prints
     output too and reports nothing, and that is `rg` exit 127 beside `rg` exit 1 -- never ran,
     beside ran and found none. A timeout never finished, so its output is not a reading whatever it

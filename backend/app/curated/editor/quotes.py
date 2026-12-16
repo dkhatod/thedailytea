@@ -8,7 +8,7 @@ is a fact about the article, so this module decides and the plan carries the dec
 Two things this module does not own:
 - the pull-quote (owner decision 23, `editor.longread`). It is one large quote per long read and
   it stands where the author set it; when it stands in place it takes one of these slots, so the
-  page still shows the knob's number and never one more.
+  page still shows the parameter's number and never one more.
 - the treatment. A display quote is the style's `quote` body block and an inline one is its
   `paragraph` block: the pour chooses between blocks the style already states.
 """
@@ -44,7 +44,7 @@ def quote_display(
 
     The first `shown` quote blocks print large. A pull-quote that stands in place keeps a slot:
     when the author's own quote block is not already among those, it takes the last one's place,
-    so the page shows the knob's number and not one more (the knob is a page limit, and a pull
+    so the page shows the parameter's number and not one more (the parameter is a page limit, and a pull
     quote is a display quote). `pull_slot` states that block whenever one of the shown blocks IS
     the in-place pull-quote, so the colophon can say which large quote the author set.
     """

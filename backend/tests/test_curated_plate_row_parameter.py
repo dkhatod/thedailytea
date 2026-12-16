@@ -1,9 +1,9 @@
 """Two rows that earn their own proof: a plate's feather, and a picture's stated focal.
 
-`land.sh` asks a new capability for a knob and a second consumer. Both are fast units here, on
+`land.sh` asks a new capability for a parameter and a second consumer. Both are fast units here, on
 the composer's own `render` and `compile_effects`:
 
-- **knob**: state `feather_px` 0 and then 24 on a plate's row, nothing else — the plan's own mark
+- **parameter**: state `feather_px` 0 and then 24 on a plate's row, nothing else — the plan's own mark
   changes, so a designer moves a foot with a number;
 - **second consumer**: state `picture_focal` on a *second host*'s picture (a news plate) and the
   plan carries it for the reader's `object-position`; state none and nothing is emitted, which is
@@ -63,7 +63,7 @@ def _compose(style: Style, name: str = "probe", width: int = 300) -> list[Primit
     ]
 
 
-def test_knob_a_plates_feather_row_changes_its_foot() -> None:
+def test_parameter_a_plates_feather_row_changes_its_foot() -> None:
     """One number on a plate's row (`feather_px` 0 -> 24) moves the foot's dissolve."""
     plate = lambda feather: Row(  # noqa: E731 - one row, stated twice
         type="picture",

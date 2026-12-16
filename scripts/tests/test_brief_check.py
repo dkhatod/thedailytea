@@ -144,7 +144,7 @@ def test_the_output_is_one_line_per_row_for_a_ten_row_table(tmp_path, capsys):
 
 
 def test_a_real_brief_checks_green():
-    brief = ROOT / "harness-local/agent-workflow/briefs/knob-debt.md"
+    brief = ROOT / "harness-local/agent-workflow/briefs/parameter-debt.md"
     if not brief.exists():
         pytest.skip("harness-local/ is not versioned: no real brief to check")
     assert brief_check.report(brief, ROOT)[0] == 0

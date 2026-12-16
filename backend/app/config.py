@@ -202,7 +202,7 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         description=(
             "Hard page ceiling for one edition (page contract §3): compose "
             "refuses material that would pass it rather than quietly "
-            "truncating (ADR-0051). The operator knob behind "
+            "truncating (ADR-0051). The operator parameter behind "
             "composition.page_bounds.edition_pages_max()."
         ),
     )

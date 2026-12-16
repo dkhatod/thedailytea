@@ -22,7 +22,7 @@ import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
-REGISTRY = tip_audit.ROOT / "harness" / "knob_proofs.toml"
+REGISTRY = tip_audit.ROOT / "harness" / "parameter_proofs.toml"
 
 
 def _row(target: str = "guarded.py", find: str = "KEEP = 'k'") -> sabotage.Entry:
@@ -122,7 +122,7 @@ def test_a_registry_row_with_no_witness_reds_by_name(tmp_path) -> None:
     assert "no witness outside" in audit.failures[0].why
 
 
-@pytest.mark.parametrize("name", [row.name for row in tip_audit.knob_proofs.load_registry()])
+@pytest.mark.parametrize("name", [row.name for row in tip_audit.parameter_proofs.load_registry()])
 def test_deleting_any_registry_row_reds_by_name(name: str, tmp_path) -> None:
     """The finding: a deleted row left every wall green, so seven of thirteen numbers could
     vanish. Each is deleted here in a temp copy of the registry -- the shipped tree is never
@@ -151,14 +151,14 @@ def test_the_shipped_tree_has_a_witness_for_every_registered_number() -> None:
     audit = tip_audit.Audit()
     tip_audit.census(audit)
     assert not audit.failures, [one.why for one in audit.failures]
-    registered = [row.name for row in tip_audit.knob_proofs.load_registry()]
+    registered = [row.name for row in tip_audit.parameter_proofs.load_registry()]
     checked = {one.subject for one in audit.findings} - {"proof coverage"}
     assert checked == set(registered)
-    assert len(registered) == len(tip_audit.knob_proofs.WITNESSES)
+    assert len(registered) == len(tip_audit.parameter_proofs.WITNESSES)
 
 
 def _rows(root: Path):
-    return tip_audit.knob_proofs.load_registry(root / "harness" / "knob_proofs.toml")
+    return tip_audit.parameter_proofs.load_registry(root / "harness" / "parameter_proofs.toml")
 
 
 def _row_count(root: Path) -> int:
@@ -170,7 +170,7 @@ def _root(tmp_path: Path, *, drop: str = "", registry: str = "") -> Path:
     Only the artefacts the census reads are copied: this is a copy of the tree's claims, not a
     fixture that answers for them.
     """
-    for where in sorted({one[2] for one in tip_audit.knob_proofs.WITNESSES}):
+    for where in sorted({one[2] for one in tip_audit.parameter_proofs.WITNESSES}):
         target = tmp_path / where
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((tip_audit.ROOT / where).read_bytes())
@@ -181,7 +181,7 @@ def _root(tmp_path: Path, *, drop: str = "", registry: str = "") -> Path:
         assert len(keep) == len(blocks) - 2, f"{drop} is not a row of the registry"
         text = blocks[0] + "".join("[[instrument]]" + one for one in keep)
     (tmp_path / "harness").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "harness" / "knob_proofs.toml").write_text(text, encoding="utf-8")
+    (tmp_path / "harness" / "parameter_proofs.toml").write_text(text, encoding="utf-8")
     return tmp_path
 
 
@@ -560,7 +560,7 @@ def test_a_hand_signed_wall_is_unsigned_and_says_so_on_the_line_a_reader_decides
     assert "walls-refresh" in page, "a refusal a lane cannot clear is a wall, not a gate"
 
 
-@pytest.mark.parametrize("wall", ["sabotage", "knob-proofs", "scenarios", "parity"])
+@pytest.mark.parametrize("wall", ["sabotage", "parameter-proofs", "scenarios", "parity"])
 def test_every_wall_is_stamped_with_a_sha(wall: str) -> None:
     """One line per wall, `wall · number · sha`: the review's metrology point, checked as data."""
     stamped = {one[0]: one[1:] for one in tip_audit.walls()}

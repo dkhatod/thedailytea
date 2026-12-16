@@ -199,8 +199,8 @@ def test_unknown_runner_fails_closed_without_adapter_imports(
 ) -> None:
     from tdt_test_visibility import cli
 
-    # monkeypatch, not os.environ: a bare assignment leaked the knob into every
-    # later test in the same process (test_visibility_lake's knobs probe failed
+    # monkeypatch, not os.environ: a bare assignment leaked the parameter into every
+    # later test in the same process (test_visibility_lake's parameters probe failed
     # only when these files ran together in one process).
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     assert cli.main(["run", "split", "--runner", "nope", "--", "true"]) == 2

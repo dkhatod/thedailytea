@@ -152,7 +152,7 @@ def test_the_cap_prints_no_credit_line_it_was_not_given() -> None:
     )
 
 
-# --- R5: the knob is data, and the paper changes with it ----------------------------------
+# --- R5: the parameter is data, and the paper changes with it ----------------------------------
 
 
 def test_a_paper_that_allows_one_quote_prints_one_large() -> None:

@@ -258,7 +258,7 @@ def fit_lines(
 
     The size follows the measure by exact scaling, `size * measure / widest piece`, which reaches
     the widest legal size in one pass and at most three; a search ladder would be a second
-    negotiation. `floor_share` bounds how small it may go; it is a knob because the honest floor
+    negotiation. `floor_share` bounds how small it may go; it is a parameter because the honest floor
     is "the smallest size this weight may print at", which belongs to the style, not here. The
     default is low enough that a 44 px head in a 141 px cell resolves to 26 px instead of being
     refused — 0.6 refused it, and a refusal is for cells no legal size can serve. When even the

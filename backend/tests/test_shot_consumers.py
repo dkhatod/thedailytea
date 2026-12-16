@@ -1,10 +1,10 @@
-"""The shot procedure's two hosts, and the knob: data changes the crop, no code changes.
+"""The shot procedure's two hosts, and the parameter: data changes the crop, no code changes.
 
-ADR-0121 §5 makes generality the test: a negotiation lands with a KNOB test (change only data →
+ADR-0121 §5 makes generality the test: a negotiation lands with a PARAMETER test (change only data →
 the paper changes) and a SECOND-CONSUMER test (another form uses it with data only). This file
 holds both for `contracts/shots`:
 
-- the knob is a block's shot row (`Primitive.picture_shot`) and the style's `shot_preference`;
+- the parameter is a block's shot row (`Primitive.picture_shot`) and the style's `shot_preference`;
 - the second hosts are the page-end card's picture part and an exhibit's frame, each asking
   `contracts.shots.ask` with a box it wants filled and stating the shot it drew.
 """
@@ -65,7 +65,7 @@ def _render_one(shot: str, *, box: tuple[int, int, int, int] | None = None) -> P
     return result.parts[0]
 
 
-def test_knob_shot_preference_changes_the_crop() -> None:
+def test_parameter_shot_preference_changes_the_crop() -> None:
     """One word of style data — the block's shot row — moves the crop, and no code changes."""
     close = _render_one("close")
     wide = _render_one("wide")
@@ -74,7 +74,7 @@ def test_knob_shot_preference_changes_the_crop() -> None:
     assert _shot_codes(wide) == ["shot.chosen:wide"]
 
 
-def test_knob_the_style_s_preference_row_reaches_a_fill_ask() -> None:
+def test_parameter_the_style_s_preference_row_reaches_a_fill_ask() -> None:
     """The style's `shot_preference` is the row a designer tunes for every fill ask at once."""
     assert STYLE.shot_rules.prefer == ("medium", "close", "band", "wide")
     other = STYLE.model_copy(

@@ -224,7 +224,7 @@ def test_classify_reports_every_kind() -> None:
 
 
 def test_a_changed_row_carries_the_numbers_it_changed() -> None:
-    """The brief's rule: a row says which knob moved and by how much, never `differs` alone."""
+    """The brief's rule: a row says which parameter moved and by how much, never `differs` alone."""
     base = _page(1, [_picture(40, 60, 200, 300), _text(40, 400, 700, 120)])
     wider = _page(1, [_picture(40, 60, 230, 326), _text(40, 400, 700, 120)])
     row = _pair(base, wider)
@@ -535,10 +535,10 @@ def test_the_command_accepts_the_flags_the_doc_names(tmp_path: Path) -> None:
     assert {"day", "pin", "restyle", "expect", "also_desk_free", "pages", "out"} <= names
 
 
-def test_a_knob_that_is_not_json_fails_before_a_forty_second_compose() -> None:
+def test_a_parameter_that_is_not_json_fails_before_a_forty_second_compose() -> None:
     """A malformed `--restyle` must cost a parser error, not a composition of the day.
 
-    Parsed here rather than through `main`: a test that reaches `main` with a *valid* knob
+    Parsed here rather than through `main`: a test that reaches `main` with a *valid* parameter
     composes a real day (measured: 24 MB of sheets and a network warm in one afternoon).
     """
     with pytest.raises(SystemExit) as refused:
@@ -557,7 +557,7 @@ def test_two_frames_in_one_run_is_refused() -> None:
     assert "one frame per run" in str(refused.value)
 
 
-def test_any_style_knob_can_be_the_b() -> None:
+def test_any_style_parameter_can_be_the_b() -> None:
     """A restyle is data: validated, applied to a copy, and the shipped ladder is untouched."""
     from pydantic import ValidationError
 
@@ -571,8 +571,8 @@ def test_any_style_knob_can_be_the_b() -> None:
     assert load_style().fit.scale_steps == shipped
 
     with pytest.raises(KeyError) as missing:
-        machine.restyle_style("fit.no_such_knob", 1)(style)
-    assert "fit.no_such_knob" in str(missing.value), "a typo must name the path it could not find"
+        machine.restyle_style("fit.no_such_parameter", 1)(style)
+    assert "fit.no_such_parameter" in str(missing.value), "a typo must name the path it could not find"
 
     with pytest.raises(ValidationError):
         machine.restyle_style("fit.scale_steps", "not-a-list")(style)

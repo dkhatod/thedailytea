@@ -126,13 +126,13 @@ class Style(CuratedModel):
     #: (`contracts/faces.py`). A style that states no row keeps a house hand of nothing,
     #: and nothing resolves: `faces.json` is where the paper states it.
     faces: Faces = Field(default_factory=Faces)
-    #: The day's tone as three bounded knobs (`contracts/mood.py`). Absent means neutral,
+    #: The day's tone as three bounded parameters (`contracts/mood.py`). Absent means neutral,
     #: which is exactly how the paper composes today, so a shape reads `style.mood` now.
     mood: Mood = Field(default_factory=Mood)
     #: The art judge's limits, as style rows (`contracts/art.py`): the floors, the shares and
     #: how loudly each rule speaks. Absent means the law's own numbers (ORDER.md Layer 2).
     art: ArtRules = Field(default_factory=ArtRules)
-    #: The steep's negotiation knobs, as style rows (`contracts/beat.py`): the cap, the tint
+    #: The steep's negotiation parameters, as style rows (`contracts/beat.py`): the cap, the tint
     #: family, the mosaic floor and the forms the paper may draw. Absent means the law's own
     #: numbers, so a style without the rows keeps composing exactly as it does today.
     beat: BeatStyle | None = None

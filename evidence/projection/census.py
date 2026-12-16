@@ -123,7 +123,7 @@ IR: dict[str, str] = {
     "taxonomy": r"test-taxonomy-queue|taxonomy",
     "facts": r"facts\.jsonl",
     "claims": r"claims\.jsonl",
-    "knob_proofs": r"knob_proofs\.toml",
+    "parameter_proofs": r"parameter_proofs\.toml",
     "registry": r"selftest\.toml",
     "explain_tables": r"explain_targets|explain_gates|explain_non_gates|PROVENANCE",
     "settings_model": r"model_fields",
@@ -152,7 +152,7 @@ CLASSES: dict[str, tuple[str, str]] = {
         "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
     ),
     "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
-    "scripts/knob_proofs.py": ("view", "knob_proofs.toml + selftest.toml -> per-number proof"),
+    "scripts/parameter_proofs.py": ("view", "parameter_proofs.toml + selftest.toml -> per-number proof"),
     "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
     "scripts/report.py": ("view", "seven facts from harness/report/sources -> the report page"),
     "scripts/test_health.py": ("view", "taxonomy queue + collected.json -> test health"),
@@ -177,7 +177,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/view.py": (
         "view",
         "the one read verb: named views as data (explain tables + Makefile -> census, "
-        "tip_stamps/knob_proofs/selftest -> walls)",
+        "tip_stamps/parameter_proofs/selftest -> walls)",
     ),
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (
@@ -298,8 +298,8 @@ CLASSES: dict[str, tuple[str, str]] = {
 #: Reads column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
 VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
     "walls": {
-        "reads": ["tip_stamps.json", "knob_proofs.toml", "selftest.toml"],
-        "modules": ["scripts/knob_proofs.py", "scripts/tip_audit.py"],
+        "reads": ["tip_stamps.json", "parameter_proofs.toml", "selftest.toml"],
+        "modules": ["scripts/parameter_proofs.py", "scripts/tip_audit.py"],
     },
     "config": {"reads": ["backend/app/config.py"], "modules": ["scripts/config_explain.py"]},
     "census": {
