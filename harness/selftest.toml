@@ -488,6 +488,14 @@ assert. A probe here would need a fixture tree over budget, and `check_sizes_del
 that falsifier against a base."""
 
 [[excluded]]
+glob = "scripts/vulture_ratchet.py"
+why = """the vulture @60 dead-code ratchet: its valid input is the live tree against
+`backend/vulture_baseline.txt` (it runs vulture --min-confidence 60 on backend/app), and its
+three states are owned by `scripts/tests/test_vulture_ratchet.py`; a selftest probe would re-scan
+the tree and red this gate whenever the ratchet itself is correctly red, instead of judging
+whether the instrument answers."""
+
+[[excluded]]
 glob = "scripts/verify_*.py"
 why = """the verify stages (`verify_commit`, `verify_stages`, `verify_tally`): steps of `make
 verify-full`, which aggregates their exit codes. Each needs the whole suite or the lake to answer,
