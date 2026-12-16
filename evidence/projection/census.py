@@ -82,7 +82,7 @@ PAGE_TOOLS: dict[str, PageTool] = {
     "explain": {
         "entry": "scripts/explain.py",
         "owns": ["scripts/explain.py", "scripts/explain_brief.py"],
-        "shape": "default brief (378 B), --map full (17 841 B), --from-log, --list; no --json",
+        "shape": "default brief, --map full, --from-log, --list; no --json",
     },
     "selftest": {
         "entry": "harness/core/selftest.py",
@@ -98,7 +98,7 @@ PAGE_TOOLS: dict[str, PageTool] = {
             "scripts/tip_stamps.json",
         ],
         "shape": "one line per wall · --require-tip · --record; wall page, certificates are a wall "
-        "input (403 B measured)",
+        "input",
     },
     "scorecard": {
         "entry": "harness/scorecard/__init__.py",
@@ -109,7 +109,7 @@ PAGE_TOOLS: dict[str, PageTool] = {
             "harness/scorecard/capture.py",
             "harness/scorecard/worktree.py",
         ],
-        "shape": "--json (8 706 B measured), --check, --md; reuses report_facts.py Cell/Row",
+        "shape": "--json, --check, --md; reuses report_facts.py Cell/Row",
     },
 }
 
@@ -279,6 +279,189 @@ CLASSES: dict[str, tuple[str, str]] = {
 }
 
 
+#: The 8 page-half modules §6 splits by AST: renderer-function lines / other top-level logic
+#: (functions + whole class spans) / module overhead (the remainder: imports, constants, blanks).
+PAGE_HALVES: tuple[str, ...] = (
+    "scripts/explain_brief.py",
+    "harness/core/selftest_page.py",
+    "scripts/test_taxonomy_report.py",
+    "scripts/verdict_answer.py",
+    "scripts/ops_page.py",
+    "scripts/quick_page.py",
+    "scripts/static_delta_page.py",
+    "scripts/value_report.py",
+)
+
+#: The gate `explain` measures for the one-gate page, named so the doc can quote it.
+EXPLAIN_GATE = "sabotage"
+
+#: Page byte baselines measured at `0ad568096` (clean worktree) that are not re-run on every
+#: census: `explain` is re-measured live by `measure_pages`; selftest (~60 s, timings move it),
+#: quick (~15 s, timings move it), scorecard (reads `harness-local/`), test-taxonomy (~5 s) and
+#: value_report (its refusal prints the repo path) are recorded here so the doc quotes one owner.
+RECORDED_BASELINES: dict[str, int] = {
+    "selftest brief": 858,
+    "selftest full": 5067,
+    "tip-audit": 405,
+    "tip-audit checks": 45,
+    "scorecard json": 8670,
+    "test-taxonomy report": 2247,
+    "quick": 34861,
+    "value-report refusal": 467,
+}
+
+
+def _line_spans(tree: ast.Module) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
+    """Renderer-function spans and the other top-level logic spans (functions + class spans)."""
+    render_names = set(page_functions(tree))
+    render: list[tuple[str, int]] = []
+    logic: list[tuple[str, int]] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            span = node.end_lineno - node.lineno + 1
+            (render if node.name in render_names else logic).append((node.name, span))
+        elif isinstance(node, ast.ClassDef):
+            span = node.end_lineno - node.lineno + 1
+            inner = 0
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef):
+                    key = f"{node.name}.{item.name}"
+                    if key in render_names:
+                        got = item.end_lineno - item.lineno + 1
+                        render.append((key, got))
+                        inner += got
+            logic.append((node.name, span - inner if inner else span))
+    return render, logic
+
+
+def _render_lines(rel: str) -> int:
+    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    render, _ = _line_spans(tree)
+    return sum(span for _, span in render)
+
+
+def line_split() -> dict[str, object]:
+    """The §6 deletion-line split: per page-half module and its sum, straight from the AST."""
+    rows: list[dict[str, object]] = []
+    for rel in PAGE_HALVES:
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        render, logic = _line_spans(ast.parse(text))
+        r = sum(span for _, span in render)
+        m = sum(span for _, span in logic)
+        total = len(text.splitlines())
+        rows.append(
+            {
+                "module": rel,
+                "total": total,
+                "render": r,
+                "logic": m,
+                "overhead": total - r - m,
+                "render_functions": [name for name, _ in render],
+                "logic_functions": [name for name, _ in logic],
+            }
+        )
+    sums = {
+        key: sum(int(row[key]) for row in rows) for key in ("total", "render", "logic", "overhead")
+    }
+    return {"modules": rows, "sum": sums}
+
+
+def fold_split(orphans: list[Candidate], split: dict[str, object]) -> dict[str, object]:
+    """The §6 fold table: what is foldable, what stays, by the same AST spans."""
+    rows = {str(row["module"]): row for row in split["modules"]}  # type: ignore[index]
+    renderer_views = [c for c in orphans if c.cls == "view" and c.found_by == "renderer"]
+    tools = ("scripts/explain.py", "scripts/tip_audit.py", "harness/scorecard/__init__.py")
+    tool_renderers = {mod: _render_lines(mod) for mod in tools}
+    views_render = sum(_render_lines(c.module) for c in renderer_views)
+    taxonomy = rows["scripts/test_taxonomy_report.py"]
+    explain_brief = rows["scripts/explain_brief.py"]
+    selftest_page = rows["harness/core/selftest_page.py"]
+    different = [c for c in orphans if c.cls == "different" and c.functions]
+    one_off_halves = [
+        row for row in split["modules"] if CLASSES.get(str(row["module"]), ("", ""))[0] == "one-off"
+    ]
+    total = (
+        views_render
+        + (int(taxonomy["total"]) - int(taxonomy["render"]))
+        + int(explain_brief["total"])
+        + int(selftest_page["render"])
+        + sum(tool_renderers.values())
+    )
+    return {
+        "views": {"modules": len(renderer_views), "render": views_render},
+        "taxonomy_nonrender": int(taxonomy["total"]) - int(taxonomy["render"]),
+        "explain_brief": int(explain_brief["total"]),
+        "selftest_page_render": int(selftest_page["render"]),
+        "tool_renderers": {**tool_renderers, "sum": sum(tool_renderers.values())},
+        "total": total,
+        "distinct": len(renderer_views) + 1 + 1 + len(tools),
+        "page_formatting_logic": int(split["sum"]["logic"])
+        - int(rows["scripts/verdict_answer.py"]["logic"]),  # type: ignore[index]
+        "different_renderers": {
+            "modules": len(different),
+            "render": sum(_render_lines(c.module) for c in different),
+        },
+        "one_off_halves": {
+            "modules": len(one_off_halves),
+            "total": sum(int(row["total"]) for row in one_off_halves),
+            "render": sum(int(row["render"]) for row in one_off_halves),
+        },
+    }
+
+
+def wall_input_counts(universe: set[str]) -> dict[str, object]:
+    """Each validation wall's input-set size and how many universe modules sit in it."""
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import tip_audit  # after ROOT is on sys.path
+    import tip_inputs
+
+    out: dict[str, object] = {}
+    union: set[str] = set()
+    for wall in tip_audit.WALLS:
+        paths = set(tip_inputs.wall_inputs(wall.command, wall.declared, ROOT))
+        union |= paths
+        out[wall.name] = {"paths": len(paths), "universe": len(universe & paths)}
+    out["universe_in_any"] = len(universe & union)
+    return out
+
+
+def flag_count(flag: str) -> int:
+    """How many tracked scripts/harness modules declare `add_argument("<flag>"`."""
+    ran = proc.run(
+        ["git", "grep", "-l", "-F", f'add_argument("{flag}"', "--", "scripts", "harness"], cwd=ROOT
+    )
+    return len(ran.stdout.split())
+
+
+def measure_pages() -> dict[str, object]:
+    """Re-measure the cheap deterministic page baselines (`explain`) and its catalogue header."""
+    bytes_out: dict[str, int] = {}
+    brief = ""
+    for key, args in (
+        ("explain brief", []),
+        ("explain map", ["--map"]),
+        ("explain one gate", [EXPLAIN_GATE]),
+    ):
+        ran = proc.run([sys.executable, "scripts/explain.py", *args], cwd=ROOT, timeout=60)
+        if ran.code != 0:
+            raise SystemExit(f"explain.py {args} exited {ran.code}: {ran.stderr.strip()}")
+        bytes_out[key] = len(ran.stdout.encode("utf-8"))
+        if key == "explain brief":
+            brief = ran.stdout
+    catalogue: dict[str, int] = {}
+    found = re.search(
+        r"(\d+) gates · (\d+) make targets · (\d+) with an entry · (\d+) alias · "
+        r"(\d+) declared non-gate · (\d+) unclassified",
+        brief,
+    )
+    if found:
+        keys = ("gates", "targets", "with_entry", "aliases", "non_gate", "unclassified")
+        catalogue = dict(zip(keys, (int(g) for g in found.groups()), strict=True))
+    return {"bytes": bytes_out, "explain_catalogue": catalogue}
+
+
 @dataclass
 class Candidate:
     module: str
@@ -386,8 +569,12 @@ def consumers(needle: str) -> dict[str, object]:
     files = str(ran.stdout).split()
     buckets: dict[str, list[str]] = {"code": [], "docs": [], "tests": [], "records": []}
     for f in files:
-        if f.startswith("evidence/projection/") or f == "docs/projection-layer-design.md":
-            continue  # the census and the document describing it are not consumers
+        if f in {
+            "docs/projection-layer-design.md",
+            "scripts/tests/test_projection_census.py",
+        } or f.startswith("evidence/projection/"):
+            # the census, its pinning test and the doc describing it are not consumers
+            continue
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
         elif "/tests/" in f or f.startswith("scripts/tests") or "test_" in Path(f).name:
@@ -401,6 +588,7 @@ def consumers(needle: str) -> dict[str, object]:
         "total": sum(counts.values()),
         **counts,
         "code_files": sorted(buckets["code"]),
+        "test_files": sorted(buckets["tests"]),
     }
 
 
@@ -506,6 +694,8 @@ def main() -> int:
         m for t in PAGE_TOOLS.values() for m in t["owns"] if m.endswith(".py") and m in tracked
     )
     absent_py = [m for m in owned_py if m not in in_universe]
+    split = line_split()
+    pages = measure_pages()
     doc = {
         "criterion": CRITERION,
         "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ module that is a "
@@ -517,6 +707,11 @@ def main() -> int:
         "tool_modules": [asdict(c) for c in tools],
         "orphans": [asdict(c) for c in orphans],
         "consumers": consumer_counts,
+        "line_split": {**split, "fold": fold_split(orphans, split)},
+        "wall_inputs": wall_input_counts(in_universe),
+        "flags": {"json": flag_count("--json"), "brief": flag_count("--brief")},
+        "byte_baselines": {**RECORDED_BASELINES, **pages["bytes"]},  # type: ignore[dict-item]
+        "explain_catalogue": pages["explain_catalogue"],
         "counts": {
             "universe": len(found),
             "tool_modules": len(tools),

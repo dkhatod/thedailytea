@@ -12,7 +12,7 @@
     "scripts/explain.py",
     "scripts/explain_brief.py"
    ],
-   "shape": "default brief (378 B), --map full (17 841 B), --from-log, --list; no --json"
+   "shape": "default brief, --map full, --from-log, --list; no --json"
   },
   "selftest": {
    "entry": "harness/core/selftest.py",
@@ -30,7 +30,7 @@
     "scripts/tip_stamps.py",
     "scripts/tip_stamps.json"
    ],
-   "shape": "one line per wall \u00b7 --require-tip \u00b7 --record; wall page, certificates are a wall input (403 B measured)"
+   "shape": "one line per wall \u00b7 --require-tip \u00b7 --record; wall page, certificates are a wall input"
   },
   "scorecard": {
    "entry": "harness/scorecard/__init__.py",
@@ -41,7 +41,7 @@
     "harness/scorecard/capture.py",
     "harness/scorecard/worktree.py"
    ],
-   "shape": "--json (8 706 B measured), --check, --md; reuses report_facts.py Cell/Row"
+   "shape": "--json, --check, --md; reuses report_facts.py Cell/Row"
   }
  },
  "page_tools_owned": [
@@ -126,6 +126,7 @@
     "walls-refresh"
    ],
    "importers": [
+    "evidence/projection/census.py",
     "scripts/tip_stamps.py"
    ],
    "ir": [
@@ -283,7 +284,7 @@
    "ir": [
     "receipts"
    ],
-   "lines": 535,
+   "lines": 540,
    "tool": "",
    "cls": "one-off",
    "why": "argument (--lanes): scores the blind arm from git traces (branches, commits, records)"
@@ -1828,6 +1829,25 @@
     "scripts/verdict.py",
     "scripts/verdict_answer.py",
     "scripts/verify_commit.py"
+   ],
+   "test_files": [
+    "harness/tests/test_named_paths.py",
+    "harness/tests/test_scorecard.py",
+    "scripts/tests/pyrefly_suppressions.toml",
+    "scripts/tests/test_explain.py",
+    "scripts/tests/test_explain_brief.py",
+    "scripts/tests/test_explain_provenance.py",
+    "scripts/tests/test_explain_targets.py",
+    "scripts/tests/test_facts.py",
+    "scripts/tests/test_reader_floor.py",
+    "scripts/tests/test_scripts_package.py",
+    "scripts/tests/test_static_argv_parity.py",
+    "scripts/tests/test_tip_inputs.py",
+    "scripts/tests/test_tool_inventory.py",
+    "scripts/tests/test_toolbelt_card.py",
+    "scripts/tests/test_verdict.py",
+    "scripts/tests/test_verdict_sources.py",
+    "scripts/tests/test_verify_commit.py"
    ]
   },
   "selftest": {
@@ -1864,6 +1884,23 @@
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
     "scripts/vocab.py"
+   ],
+   "test_files": [
+    "harness/core/selftest_page.py",
+    "harness/tests/selftestfix.py",
+    "harness/tests/test_observer_refusals.py",
+    "harness/tests/test_ops.py",
+    "harness/tests/test_ops_verdicts.py",
+    "harness/tests/test_registry.py",
+    "harness/tests/test_selftest.py",
+    "harness/tests/test_selftest_brief.py",
+    "harness/tests/test_session_report.py",
+    "scripts/tests/test_adoption.py",
+    "scripts/tests/test_denominator_registry.py",
+    "scripts/tests/test_explain_provenance.py",
+    "scripts/tests/test_kit_receipts.py",
+    "scripts/tests/test_static_argv_parity.py",
+    "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
@@ -1893,6 +1930,16 @@
     "scripts/tip_inputs.py",
     "scripts/tip_stamps.py",
     "scripts/trial_report.py"
+   ],
+   "test_files": [
+    "scripts/tests/test_arm_trace.py",
+    "scripts/tests/test_brief_check.py",
+    "scripts/tests/test_knob_proofs.py",
+    "scripts/tests/test_script_cli_imports.py",
+    "scripts/tests/test_tip_audit.py",
+    "scripts/tests/test_tip_inputs.py",
+    "scripts/tests/test_tip_stamps.py",
+    "scripts/tests/test_trial_report.py"
    ]
   },
   "scorecard": {
@@ -1920,8 +1967,243 @@
     "scripts/reachable_pins.json",
     "scripts/report.py",
     "scripts/trial_report.py"
+   ],
+   "test_files": [
+    "harness/tests/test_ops_verdicts.py",
+    "harness/tests/test_scorecard.py"
    ]
   }
+ },
+ "line_split": {
+  "modules": [
+   {
+    "module": "scripts/explain_brief.py",
+    "total": 62,
+    "render": 19,
+    "logic": 15,
+    "overhead": 28,
+    "render_functions": [
+     "render",
+     "render_brief"
+    ],
+    "logic_functions": [
+     "print_default"
+    ]
+   },
+   {
+    "module": "harness/core/selftest_page.py",
+    "total": 168,
+    "render": 110,
+    "logic": 29,
+    "overhead": 29,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "Report"
+    ]
+   },
+   {
+    "module": "scripts/test_taxonomy_report.py",
+    "total": 475,
+    "render": 89,
+    "logic": 299,
+    "overhead": 87,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "Signal",
+     "churn",
+     "references",
+     "proposal",
+     "mutable",
+     "headline",
+     "document",
+     "collection_state",
+     "collection_note",
+     "kill_share",
+     "detection",
+     "excluded_by"
+    ]
+   },
+   {
+    "module": "scripts/verdict_answer.py",
+    "total": 490,
+    "render": 111,
+    "logic": 283,
+    "overhead": 96,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "Ran",
+     "Missing",
+     "Red",
+     "Found",
+     "Escalated",
+     "Gap",
+     "Basis",
+     "Verdict",
+     "decide",
+     "_vacuous_note",
+     "measured",
+     "not_run",
+     "_header",
+     "_tail",
+     "_found",
+     "_reds",
+     "base_label",
+     "first_line",
+     "as_json"
+    ]
+   },
+   {
+    "module": "scripts/ops_page.py",
+    "total": 274,
+    "render": 70,
+    "logic": 161,
+    "overhead": 43,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "selftest_facts",
+     "reds_facts",
+     "claims_facts",
+     "three_numbers",
+     "escalations",
+     "what_ran"
+    ]
+   },
+   {
+    "module": "scripts/quick_page.py",
+    "total": 85,
+    "render": 38,
+    "logic": 9,
+    "overhead": 38,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "crash_line"
+    ]
+   },
+   {
+    "module": "scripts/static_delta_page.py",
+    "total": 73,
+    "render": 15,
+    "logic": 26,
+    "overhead": 32,
+    "render_functions": [
+     "render"
+    ],
+    "logic_functions": [
+     "exit_note",
+     "note_for",
+     "summary"
+    ]
+   },
+   {
+    "module": "scripts/value_report.py",
+    "total": 261,
+    "render": 41,
+    "logic": 165,
+    "overhead": 55,
+    "render_functions": [
+     "render",
+     "render_candidates"
+    ],
+    "logic_functions": [
+     "header",
+     "_map_name",
+     "_kill_map_reach",
+     "_map_counts",
+     "_measured_lines",
+     "_flake_summary",
+     "finding",
+     "_reach_note",
+     "as_json"
+    ]
+   }
+  ],
+  "sum": {
+   "total": 1888,
+   "render": 493,
+   "logic": 987,
+   "overhead": 408
+  },
+  "fold": {
+   "views": {
+    "modules": 14,
+    "render": 786
+   },
+   "taxonomy_nonrender": 386,
+   "explain_brief": 62,
+   "selftest_page_render": 110,
+   "tool_renderers": {
+    "scripts/explain.py": 214,
+    "scripts/tip_audit.py": 19,
+    "harness/scorecard/__init__.py": 85,
+    "sum": 318
+   },
+   "total": 1662,
+   "distinct": 19,
+   "page_formatting_logic": 704,
+   "different_renderers": {
+    "modules": 4,
+    "render": 223
+   },
+   "one_off_halves": {
+    "modules": 4,
+    "total": 693,
+    "render": 164
+   }
+  }
+ },
+ "wall_inputs": {
+  "sabotage": {
+   "paths": 33,
+   "universe": 5
+  },
+  "knob-proofs": {
+   "paths": 64,
+   "universe": 20
+  },
+  "scenarios": {
+   "paths": 123,
+   "universe": 16
+  },
+  "parity": {
+   "paths": 39,
+   "universe": 12
+  },
+  "universe_in_any": 32
+ },
+ "flags": {
+  "json": 20,
+  "brief": 0
+ },
+ "byte_baselines": {
+  "selftest brief": 858,
+  "selftest full": 5067,
+  "tip-audit": 405,
+  "tip-audit checks": 45,
+  "scorecard json": 8670,
+  "test-taxonomy report": 2247,
+  "quick": 34861,
+  "value-report refusal": 467,
+  "explain brief": 378,
+  "explain map": 17841,
+  "explain one gate": 1337
+ },
+ "explain_catalogue": {
+  "gates": 44,
+  "targets": 104,
+  "with_entry": 34,
+  "aliases": 3,
+  "non_gate": 67,
+  "unclassified": 0
  },
  "counts": {
   "universe": 90,
@@ -1937,7 +2219,7 @@
    "renderer": 30,
    "printer": 52
   },
-  "orphan_lines": 36428,
+  "orphan_lines": 36433,
   "views_without_ir": 0
  }
 }

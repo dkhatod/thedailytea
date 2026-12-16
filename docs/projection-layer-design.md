@@ -7,7 +7,8 @@ this checkout and a proposal that cannot be committed cannot be reviewed. The en
 the one-command re-derivation are in `evidence/projection/` (`census.py`, `census.json`). Nothing
 in this document changes a contract today.
 
-Measured at `0947fc175` (lane `lane/projection-design` off `land/final5`).
+Measured at `0ad568096` (lane `lane/projection-design` off `land/final5`; page bytes in a clean
+`0ad568096` worktree, census re-run from the tree).
 
 ## 1. The honest population, the criterion, and what the falsifier says
 
@@ -92,10 +93,10 @@ which is why the name rule alone undercounted the page population.
 
 | Tool | Entry (owned modules) | What it prints | What it reads | Shape today | Measured bytes |
 |---|---|---|---|---|---|
-| **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 44 gates, 104 targets, 34 with an entry, 3 aliases, **67 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 17 841 B map / 1 200 B one gate (measured) |
-| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 579 B / `--full` 4 878 B (measured, exit 1 at this sha; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 45 checks | `scripts/tip_stamps.json`, `harness/knob_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 403 B (measured) |
-| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 706 B, exit 2 on a dirty tree (measured) |
+| **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 44 gates, 104 targets, 34 with an entry, 3 aliases, **67 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 17 841 B map / 1 337 B one gate (`sabotage`) (measured) |
+| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 858 B / `--full` 5 067 B (clean `0ad568096`, exit 1; timings and red lines move it — the brief was 831–938 B across earlier trees; `e201aa01f` recorded 5 108 B) |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 45 checks | `scripts/tip_stamps.json`, `harness/knob_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 405 B (measured) |
+| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 670 B, exit 2 on a clean tree (measured; moves with `harness-local/` worklogs) |
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
 places already — `scripts/explain_brief.py` (brief default, `--map` long) and
@@ -103,7 +104,7 @@ places already — `scripts/explain_brief.py` (brief default, `--map` long) and
 scripts/harness modules (`git grep -l 'add_argument("--json"'`). There is no `--brief` flag
 anywhere: brief is the default. The layer reuses that shape; it does not invent a third.
 
-## 3. The 70 page-orphans — enumerated, classified, with IR
+## 3. The 82 page-orphans — enumerated, classified, with IR
 
 Full data (found-by leg, targets, importers, lines): `evidence/projection/census.json`. Every
 view's IR is non-empty; a `—` in IR is `different` or `one-off` whose store is not one of the
@@ -138,7 +139,7 @@ named patterns.
 
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
-| `scripts/arm_trace.py` | 535 | renderer | — | receipts | argument (--lanes): scores the blind arm from git traces (branches, commits, records) |
+| `scripts/arm_trace.py` | 540 | renderer | — | receipts | argument (--lanes): scores the blind arm from git traces (branches, commits, records) |
 | `scripts/brief_check.py` | 390 | printer | brief-check | facts | argument (BRIEF=): one brief's premise rows |
 | `scripts/check_examples.py` | 679 | renderer | — | explain_tables,receipts | gate: every documented command runs once; row list |
 | `scripts/check_sizes_delta.py` | 186 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
@@ -252,7 +253,7 @@ make view ARGS="<view> --json"       # the rows as data, one object per row
   reuses it). Views that are row-shaped render through it; the tool pages that are not
   (tip-audit's one-line-per-wall, selftest's table) keep their `--full` renderer behind the same
   verb.
-- **Byte budget per view:** brief ≤ **512 B** (explain's today is 378 B, selftest's is 579 B —
+- **Byte budget per view:** brief ≤ **512 B** (explain's today is 378 B, selftest's is 858 B —
   selftest is already over 512 B and would need a line cut or a 600 B budget), full pinned at its
   first measured size per view, json unbounded rows. The budget is a check in the view's test: a
   brief over budget reds.
@@ -278,16 +279,16 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 | Tool | Files naming it | code | docs | tests | records | Sites that parse the **printed page** |
 |---|---:|---:|---:|---:|---:|---|
 | explain | 74 | 37 | 11 | 17 | 9 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
-| selftest | 70 | 26 | 7 | 15 | 22 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 27 | 19 | 1 | 5 | 2 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `explain_shapes.py:122-123`; witness strings `scripts/knob_proofs.py:27,213,218`; 5 test files (141 hits: `test_tip_audit.py` 79, `test_tip_stamps.py` 46, `test_tip_inputs.py` 16) |
-| scorecard | 42 | 17 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (28 hits in `test_scorecard.py`) |
+| selftest | 71 | 27 | 7 | 15 | 22 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
+| tip-audit | 31 | 20 | 1 | 8 | 2 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `explain_shapes.py:122-123`; witness strings `scripts/knob_proofs.py:27,213,218`; 8 test files (164 matching lines: `test_tip_audit.py` 79, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, five smaller files 11) |
+| scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
 alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/verify_commit.py:316-322`
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-74 + 70 + 27 + 42 = 213 file mentions.
+74 + 71 + 31 + 43 = 219 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -314,8 +315,8 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 | `scripts/ops_page.py` | 274 | 70 | 161 (`selftest_facts` 21, `reds_facts` 4, `claims_facts` 9, `three_numbers` 31, `escalations` 80, `what_ran` 16) | 43 | **one-off** | **not deleted** (§5): render 70 only if the one-off calls the shared renderer. **34 of the 161 logic lines** (`selftest_facts`, `reds_facts`, `claims_facts`) are what `scripts/ops.py:84` imports and stay; the other **127** (`three_numbers`, `escalations`, `what_ran`) are called only inside `render` here and once from `harness/tests/test_ops.py:382` — they stay because the page needs them, not because a driver imports them |
 | `scripts/quick_page.py` | 85 | 38 | 9 (`crash_line`) | 38 | **one-off** | **not deleted**: render 38 only if adopted; `crash_line` stays |
 | `scripts/static_delta_page.py` | 73 | 15 | 26 (`exit_note`, `note_for`, `summary`) | 32 | **one-off** | **not deleted**: render 15 only if adopted; helpers stay |
-| `scripts/value_report.py` | 147 | 41 (`render` 21 + `render_candidates` 20) | 63 (`header`, `finding`, `as_json`, `_flake_summary`) | 43 | **one-off** | **not deleted**: render 41 (+ `as_json` 27 if `--json` replaces it) only if adopted |
-| **sum of the 8** | **1 774** | **493** | **885** | **396** | — | **only 493 render lines fold cleanly; 885 are logic** |
+| `scripts/value_report.py` | 261 | 41 (`render` 21 + `render_candidates` 20) | 165 (`header`, `finding`, `as_json`, `_flake_summary` + map-reach helpers) | 55 | **one-off** | **not deleted**: render 41 (+ `as_json` 27 if `--json` replaces it) only if adopted |
+| **sum of the 8** | **1 888** | **493** | **987** | **408** | — | **only 493 render lines fold cleanly; 987 are logic** |
 
 **What the layer actually buys, counted by class (consistent with §5):**
 
@@ -328,30 +329,32 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 | Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
 | **total foldable if every `--full` is byte-identical first** | **19 distinct** | **1 662** |
 
-Not bought: the **4 one-off page halves** (579 lines total; 164 render lines — they stay with their
-one-offs), the **4 different-things' renderers** (223 lines), and the **885 logic lines** inside the
-8 page-half modules (about 600 of them page formatting, not separately counted as fold; `ops_page`
+Not bought: the **4 one-off page halves** (693 lines total; 164 render lines — they stay with their
+one-offs), the **4 different-things' renderers** (223 lines), and the **987 logic lines** inside the
+8 page-half modules (704 of them page formatting, not separately counted as fold; `ops_page`
 161 — of which only 34 are imported by `scripts/ops.py:84`, the other 127 called only by `render`
 and one test — and `verdict_answer` 283 are measured logic that stays).
 
 **Byte baselines — recorded where cheap, stated where not.** `--full` byte-identity has no
-recorded baseline for `ops_page` or `static_delta_page`; the rest are measured at `52c5eb8ff`:
+recorded baseline for `ops_page` or `static_delta_page`; the rest are measured at `0ad568096`
+(page bytes in a clean worktree; where a page prints its own timings or reads `harness-local/`,
+the note says what moves it):
 
 | Page | Baseline | Note |
 |---|---:|---|
-| explain brief / `--map` | 378 B / 17 841 B | measured |
-| selftest brief / `--full` | 579 B / 4 878 B | measured (`--allow-dirty`, exit 1; `e201aa01f` recorded 5 108 B — the tree moved) |
-| tip-audit | 403 B | measured |
-| scorecard `--json` | 8 706 B | measured (exit 2, dirty tree) |
-| test-taxonomy `--report` | 2 233 B | measured (exit 0, collection UNMEASURED) |
-| quick | 34 411 B | measured (23.6 s, exit 1) |
-| value_report | 460 B refusal | **no page baseline**: `--report` refuses without `collected.json` |
+| explain brief / `--map` | 378 B / 17 841 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
+| selftest brief / `--full` | 858 B / 5 067 B | measured at clean `0ad568096` (`--allow-dirty`, exit 1; timings and red lines move it — the brief was 831–938 B across earlier trees; `e201aa01f` recorded 5 108 B — the tree moved) |
+| tip-audit | 405 B | measured (45/45 checks) |
+| scorecard `--json` | 8 670 B | measured (exit 2, clean tree with `harness-local/`; worklog rows move it) |
+| test-taxonomy `--report` | 2 247 B | measured (5 s, exit 0, collection UNMEASURED) |
+| quick | 34 861 B | measured (13.4 s, exit 1; timings and red rows move it) |
+| value_report | 467 B refusal | **no page baseline**: `--report` refuses without a kill map / `collected.json`, and the refusal prints the repo path (exit 2) |
 | ops_page | **not recorded** | runs the night's instruments (300 s budget) |
 | static_delta_page | **not recorded** | checks out the base and runs four toolchains |
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `52c5eb8ff`: sabotage 33,
+The four validation walls and their derived+declared input sets at `0ad568096`: sabotage 33,
 knob-proofs 64, scenarios 123, parity 39 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
@@ -392,21 +395,22 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 
 - **Re-derivable by one command:** `uv run python evidence/projection/census.py` rewrites
   `evidence/projection/census.json` and prints the counts, every orphan with class/found-by/line
-  count/targets, and the four consumer splits; it is deterministic and its `unclassified` count
-  moves when a module is added.
+  count/targets, and the four consumer splits; it also re-measures `explain` and records the AST
+  line split, each wall's input-set size, the flag count and the remaining page baselines. It is
+  deterministic and its `unclassified` count moves when a module is added.
 - **Counts without a count:** the buckets above are printed by that one command; the consumer
   splits come from `git grep -l -E <pattern>` (patterns in `evidence/projection/census.py::tool_caps`);
-  wall inputs from `tip_inputs.wall_inputs` at `52c5eb8ff`.
+  wall inputs from `tip_inputs.wall_inputs` at `0ad568096`.
 - **Proved here:** population 90 = 8 tool modules + 82 orphans (30 renderer + 52 printer);
   classes 20 view / 26 one-off / 36 different, `unclassified: 0`, `views_without_ir: 0`;
   the 12-view grouping; four tools' shapes and measured page bytes; 20 `--json` flags, no
   `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (493
-  render / 885 logic / 396 overhead); 1 662 foldable lines before byte-identity; live wall-input
+  render / 987 logic / 408 overhead); 1 662 foldable lines before byte-identity; live wall-input
   membership (32 of the 90 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
   the old 36 cross 50 %, and on 82 each flip is 1.2 points; no view's `--brief` was written or
-  measured against 512 B (selftest's current brief is 579 B, already over); `--full` baselines for
+  measured against 512 B (selftest's current brief is 858 B, already over); `--full` baselines for
   `ops_page` and `static_delta_page` are not recorded; that any deletion keeps `--full`
   byte-identical (no implementation yet); that the 12 views cover every row a consumer reads.
 
