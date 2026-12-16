@@ -1025,7 +1025,6 @@
   "backend/tests/test_dk0164_entry_probe.py": 77,
   "backend/tests/test_dk0164_hand_back_contents_probe.py": 83,
   "backend/tests/test_dk0164_hand_back_contract.py": 119,
-  "backend/tests/test_dk0164_hand_back_multi_cap_probe.py": 98,
   "backend/tests/test_dk0164_hand_back_risk_probe.py": 114,
   "backend/tests/test_dk0164_hand_back_service.py": 220,
   "backend/tests/test_dk0164_kind_vocabulary.py": 45,
