@@ -252,14 +252,14 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 210 | 207 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 200 | 9 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 201 | 9 |
 | `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 195 | 310 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 192 | 32 |
 | `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 112 | 235 |
 | `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 93 | 346 |
 | `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 85 | 45 |
 | `PagePlan` | `backend/app/curated/contracts/page_plan.py::PagePlan` | The top-level model of the page plan contract. | 83 | 77 |
-| `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 68 | 3 |
+| `cuts_for` | `backend/app/curated/flow/book.py::cuts_for` | Every cut the style draws, loaded from its committed table (§2.6). | 69 | 3 |
 | `Part` | `backend/app/curated/flow/blocks.py::Part` | One measured part of a block, where it sits in the block, and the space above it. | 65 | 102 |
 | `of` | `backend/app/curated/contracts/picture_facts.py::of` | The one accessor every caller uses; a picture has no second fact record. | 59 | 3 |
 | `CuratedModel` | `backend/app/curated/contracts/common.py::CuratedModel` | The base of every contract model: frozen, no extras, no coercion. | 54 | 4 |
@@ -316,7 +316,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Edition` | `backend/app/curated/editor/types.py::Edition` | One cut of one day: the pool, the reader's choices, and what came before. | 10 | 28 |
 | `Extent` | `backend/app/curated/contracts/editorial.py::Extent` | The edition's own size in minutes, split by how the minutes are spent. | 10 | 10 |
 | `FormMarks` | `backend/app/curated/contracts/form_marks.py::FormMarks` | One primitive's share of the form: a layer, a fill, a scale, a colour, a word. | 10 | 40 |
-| `Placement` | `backend/app/curated/editor/types.py::Placement` | One feature: the item, its mode, its clamped and net scores, and its reasons. | 10 | 15 |
 | `RundownGroup` | `backend/app/curated/contracts/editorial.py::RundownGroup` | One of the paper's sections, in the order the paper prints them. | 10 | 15 |
 | `_real_days` | `backend/app/curated/dev/review.py::_real_days` | Each captured day as the legacy plan, poured through the facts builder and the editor. | 10 | 3 |
 | `_row` | `backend/app/curated/critic/rules/base.py::_row` | One finding, with the reason the contract wants (`kind` = a recorded limit). | 10 | 3 |
@@ -324,6 +323,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `render_primitives` | `backend/app/curated/flow/block_layout.py::render_primitives` | Measure a run of primitives, optionally inside a stated box (a page shape's row). | 10 | 30 |
 | `visible_share` | `backend/app/curated/contracts/type_ground.py::visible_share` | The share of the picture's frame the reader's `cover` crop shows at its focal. | 10 | 25 |
 | `PicturePalette` | `backend/app/curated/contracts/picture_facts.py::PicturePalette` | The picture's own tones: the four printed colours unchanged, plus measured clusters. | 9 | 27 |
+| `Placement` | `backend/app/curated/editor/types.py::Placement` | One feature: the item, its mode, its clamped and net scores, and its reasons. | 9 | 15 |
 | `Refusal` | `backend/app/curated/errors.py::Refusal` | The engine refuses this input. | 9 | 2 |
 | `ShapeGeometry` | `backend/app/curated/contracts/page_draw.py::ShapeGeometry` | One mark in a shape primitive's own box: a path, a circle, an arc or a polygon. | 9 | 65 |
 | `desk_for` | `backend/app/curated/editor/desks.py::desk_for` | Return the item's desk and the one rule that chose it. | 9 | 82 |
@@ -371,7 +371,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `content_size` | `backend/app/curated/contracts/picture_facts.py::content_size` | The content's pixel size: the file's own size, trimmed to the frame box a decode measured. | 6 | 7 |
 | `contents_pages` | `backend/app/curated/flow/furniture/contents.py::contents_pages` | The contents: the features in reading order, then the rundown, in the form that fits. | 6 | 109 |
 | `covers_for` | `backend/app/curated/flow/furniture/covers.py::covers_for` | Every cover the day can draw, strongest first, from the one group that answers it. | 6 | 39 |
-| `eligibility_of` | `backend/app/curated/editor/eligibility.py::eligibility_of` | The one verdict, from recorded facts: a style row, a form, then the picture. | 6 | 38 |
 | `face_cut` | `backend/app/curated/contracts/faces.py::face_cut` | The cut a role names in this scope, falling back to the house hand. | 6 | 10 |
 | `fixture_editions` | `backend/app/curated/dev/fixture_inputs.py::fixture_editions` | The mockup's editorial plans, prepared for a new composition. | 6 | 7 |
 | `fixture_facts` | `backend/app/curated/dev/fixture_inputs.py::fixture_facts` | Every item in the converted mockup, keyed by its item id. | 6 | 7 |
@@ -408,6 +407,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `collect_more` | `backend/app/curated/flow/more_entries.py::collect_more` | The back page's set: the strongest leftovers, a page's worth, four per source. | 5 | 105 |
 | `column_primitives` | `backend/app/curated/flow/write.py::column_primitives` | One column's primitives, and the deepest y they reach. | 5 | 37 |
 | `edition_words` | `backend/app/curated/flow/furniture/words.py::edition_words` | The words the cover, the contents and the end panel print about the edition (§4). | 5 | 66 |
+| `eligibility_of` | `backend/app/curated/editor/eligibility.py::eligibility_of` | The one verdict, from recorded facts: a style row, a form, then the picture. | 5 | 38 |
 | `format_minutes` | `backend/app/curated/contracts/minutes.py::format_minutes` | The one printed form of a minute: nearest quarter, glyphs, never a decimal. | 5 | 13 |
 | `house_night` | `backend/app/curated/flow/form_method.py::house_night` | The style's own night: the ground a desk prints when its work states no usable art. | 5 | 7 |
 | `joined` | `backend/app/curated/flow/keyed.py::joined` | Join labelled pieces, keeping every number a piece states. | 5 | 9 |
@@ -758,7 +758,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `distance` | `backend/app/curated/critic/variety.py::distance` | How far apart two editions are: the mean of the five parts, in `0..1`. | 2 | 4 |
 | `drawn_box` | `backend/app/curated/contracts/page_plan.py::drawn_box` | The box a primitive draws in: its transform's stated bounds, else its own box. | 2 | 10 |
 | `dropped_together` | `backend/app/curated/editor/batches.py::dropped_together` | Whether a band is a binge drop by the style's count and window, never a numeral. | 2 | 4 |
-| `eligible_leads` | `backend/app/curated/editor/lead.py::eligible_leads` | Every placement the lead cascade would consider, heaviest first. | 2 | 69 |
+| `eligible_leads` | `backend/app/curated/editor/lead.py::eligible_leads` | Every placement the lead cascade would consider, heaviest first. | 2 | 67 |
 | `end_panel` | `backend/app/curated/flow/furniture/end.py::end_panel` | The end panel in the form the room left allows (§7.6). | 2 | 152 |
 | `entry_of` | `backend/app/curated/critic/piece.py::entry_of` | The piece the eye enters the spread by: the largest still, else the largest block. | 2 | 9 |
 | `envelope_aspect` | `backend/app/curated/flow/stills.py::envelope_aspect` | The shape the still offers: its whole frame when its lettering must stay whole. | 2 | 10 |
