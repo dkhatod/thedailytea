@@ -1,0 +1,108 @@
+"""`arm_trace.py`: one tracked path and one readable field, so a blind lane is scorable.
+
+The blind template asks each lane for `evidence/<lane>.md` with a `First move: <command>` line. The
+script parses that field before any prose, keeps the older heading and `## LOG` row as fallbacks so
+lanes 13 and 17 still score, and reads both evidence paths the blind lanes used. Each rule is
+checked on hand-built text or a stubbed git, so the arithmetic is known, not tonight's branches.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+import arm_trace  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def test_the_template_path_comes_first_and_the_worklog_path_is_kept() -> None:
+    assert arm_trace.EVIDENCE_PATHS == (
+        "evidence/{lane}.md",
+        "evidence/worklogs/lanes/{lane}.md",
+    )
+
+
+def test_the_first_move_field_is_read_before_any_prose() -> None:
+    text = "# blind-19\n\nFirst move: git grep -n card\n\n## First thing I tried\n\nprose\n"
+    assert arm_trace.first_move_source(text) == "field"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "First move: <command>\n",
+        "First move:\n",
+        "The first move was obvious in hindsight.\n",
+    ],
+)
+def test_a_placeholder_or_prose_is_not_a_recorded_first_move(text: str) -> None:
+    assert arm_trace.first_move_source(text) == ""
+
+
+def test_a_bold_or_fenced_field_still_parses() -> None:
+    assert arm_trace.first_move_source("**First move:** `make search TERM=card`\n") == "field"
+    assert arm_trace.first_move_source("```\nFirst move: ls\n```\n") == "field"
+
+
+def test_old_heading_and_log_row_are_the_fallback() -> None:
+    heading = "## First thing I tried (recorded before anything was tidied)\n\nls\n"
+    assert arm_trace.first_move_source(heading) == "legacy heading"
+    log = '## LOG\n\n```jsonl\n{"t": "~10:00", "cmd": "ls", "why": "first look"}\n```\n'
+    assert arm_trace.first_move_source(log) == "legacy LOG row"
+
+
+def test_trace_reads_the_field_and_the_old_worklog_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    files = {
+        "evidence/blind-19.md": "First move: git grep -n card\n",
+        "evidence/worklogs/lanes/blind-20.md": "## First thing I tried\n\nls\n",
+    }
+
+    def fake_git(*args: str) -> tuple[int, str]:
+        if args[0] == "show":
+            text = files.get(args[1].split(":", 1)[1])
+            return (0, text) if text is not None else (1, "")
+        if args[0] == "log":
+            return 0, "abc msg\n"
+        if args[0] == "merge-base":
+            return 0, "abc\n"
+        return 0, ""
+
+    monkeypatch.setattr(arm_trace, "git", fake_git)
+    new = arm_trace.trace("blind-19", "land/final5")
+    old = arm_trace.trace("blind-20", "land/final5")
+    assert (new.evidence_paths, new.first_move_source, new.status) == (
+        ("evidence/blind-19.md",),
+        "field",
+        "scored: not discovered",
+    )
+    assert old.evidence_paths == ("evidence/worklogs/lanes/blind-20.md",)
+    assert old.first_move_source == "legacy heading"
+    assert old.scorable
+
+
+def test_render_names_every_unscorable_lane_with_its_reason() -> None:
+    traces = [
+        arm_trace.LaneTrace(
+            "blind-13",
+            "lane/blind-13",
+            True,
+            1,
+            ("evidence/blind-13.md",),
+            True,
+            (),
+            (),
+            "field",
+        ),
+        arm_trace.LaneTrace("blind-14", "lane/blind-14", True, 1, (), False, (), (), ""),
+        arm_trace.LaneTrace("blind-18", "lane/blind-18", True, 0, (), False, (), (), ""),
+    ]
+    out = arm_trace.render(traces, "land/final5")
+    assert "discovery: 0 of 1 scorable lane(s) discovered" in out
+    assert "unscorable: blind-14 (no first-move record (diff names no scoped tool)), " in out
+    assert "blind-18 (no commits and no first-move record)" in out

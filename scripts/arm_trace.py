@@ -11,13 +11,18 @@ first-move record and no such mention is scored `not discovered`; a lane with no
 positive diff mention is `unscorable`, named rather than counted as zero. A branch diff cannot
 prove absence -- a guarded run leaves no code -- so only a record can carry a negative score.
 
+The template asks a lane for one tracked path (`evidence/<lane>.md`) and one machine-readable line,
+`First move: <command>`. That field is read first, prose is not trusted over it, and the older
+heading and `## LOG` row patterns stay as fallbacks so lanes recorded before the convention still
+score. Both paths used by the blind lanes are read for the same reason.
+
 Time-to-first-correct-command needs a clock. No per-lane session log exists on this host for these
 lanes and the evidence files carry no absolute start, so this reports it unmeasurable rather than
 inventing one.
 
 Run:
-    uv run python scripts/arm_trace.py --base 2dbcb8e37 \
-        --lanes blind-13,blind-14,blind-15,blind-16,blind-17
+    uv run python scripts/arm_trace.py --base land/final5 \
+        --lanes blind-13,blind-14,blind-15,blind-16,blind-17,blind-18
 """
 
 from __future__ import annotations
@@ -35,12 +40,23 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from trial_report import TOOLS  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: A lane's own evidence can live at either path used by the five blind lanes: the brief's
-#: `evidence/<lane>.md` or the work-log convention `evidence/worklogs/lanes/<lane>.md`.
+#: A lane's own evidence can live at either path used by the blind lanes: `evidence/<lane>.md`,
+#: the one tracked path the template now names, or the work-log convention
+#: `evidence/worklogs/lanes/<lane>.md` (blind-13's record). Both are read so historical lanes do
+#: not vanish when the convention changes.
 EVIDENCE_PATHS: tuple[str, ...] = (
     "evidence/{lane}.md",
     "evidence/worklogs/lanes/{lane}.md",
 )
+
+#: The machine-readable field the template asks for, on its own line: `First move: <command>`.
+#: Parsed before any prose so a score never depends on a heading an agent happened to write.
+FIRST_MOVE_FIELD = re.compile(
+    r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?First[ \t]+move(?:\*\*)?[ \t]*:[ \t]*(?:\*\*)?(\S.*?)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+#: A value that is only the template's own placeholder (`<command>`) is not a recorded move.
+PLACEHOLDER = re.compile(r"^<[^<>]+>$")
 
 #: The heading or opening phrase that says a record holds a first move, or a LOG row with a real
 #: command. Deliberately narrow: prose that merely says "first move" in a conclusion does not count.
@@ -89,6 +105,26 @@ def added_lines(diff: str) -> str:
     )
 
 
+def has_first_move_field(text: str) -> bool:
+    """Whether any `First move:` line carries a real command, not the template's placeholder."""
+    for match in FIRST_MOVE_FIELD.finditer(text):
+        command = match.group(1).strip().strip("`")
+        if command and not PLACEHOLDER.match(command):
+            return True
+    return False
+
+
+def first_move_source(text: str) -> str:
+    """Where a record says its first move: `field` first, then the older heading or LOG row."""
+    if has_first_move_field(text):
+        return "field"
+    if FIRST_MOVE.search(text):
+        return "legacy heading"
+    if LOG_HEADING.search(text) and LOG_ROW.search(text):
+        return "legacy LOG row"
+    return ""
+
+
 @dataclass(frozen=True)
 class LaneTrace:
     lane: str
@@ -99,6 +135,7 @@ class LaneTrace:
     first_move: bool
     diff_hits: tuple[str, ...]
     record_hits: tuple[str, ...]
+    first_move_source: str = ""
 
     @property
     def evidence_present(self) -> bool:
@@ -156,9 +193,7 @@ def trace(lane: str, base: str) -> LaneTrace:
             evidence_paths.append(path)
             texts.append(text)
     joined = "\n".join(texts)
-    first_move = bool(FIRST_MOVE.search(joined)) or bool(
-        LOG_HEADING.search(joined) and LOG_ROW.search(joined)
-    )
+    source = first_move_source(joined)
     record_hits = tuple(mentions(joined, scoped_prefixes()))
     return LaneTrace(
         lane=lane,
@@ -166,9 +201,10 @@ def trace(lane: str, base: str) -> LaneTrace:
         exists=True,
         commits=commits,
         evidence_paths=tuple(evidence_paths),
-        first_move=first_move,
+        first_move=bool(source),
         diff_hits=diff_hits,
         record_hits=record_hits,
+        first_move_source=source,
     )
 
 
@@ -185,13 +221,14 @@ def render(traces: Sequence[LaneTrace], base: str) -> str:
     ]
     for item in traces:
         evidence = "yes: " + ", ".join(item.evidence_paths) if item.evidence_present else "no"
+        record_cell = f"yes ({item.first_move_source})" if item.first_move else "no"
         rows.append(
             (
                 item.lane,
                 item.branch if item.exists else "absent",
                 str(item.commits),
                 evidence,
-                "yes" if item.first_move else "no",
+                record_cell,
                 item.status,
             )
         )
@@ -203,8 +240,12 @@ def render(traces: Sequence[LaneTrace], base: str) -> str:
         if index == 0:
             lines.append("  ".join("-" * width for width in widths))
 
-    recorded = [item.lane for item in traces if item.first_move]
-    unscorable = [item.lane for item in traces if not item.scorable]
+    recorded = [f"{item.lane} ({item.first_move_source})" for item in traces if item.first_move]
+    unscorable = [
+        f"{item.lane} ({item.status.removeprefix('unscorable: ')})"
+        for item in traces
+        if not item.scorable
+    ]
     scorable = [item.lane for item in traces if item.scorable]
     discovered = [item.lane for item in traces if item.scorable and item.hits]
     with_commits = [item for item in traces if item.commits]
@@ -239,7 +280,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--lanes",
-        default="blind-13,blind-14,blind-15,blind-16,blind-17",
+        default="blind-13,blind-14,blind-15,blind-16,blind-17,blind-18",
         help="comma-separated lane ids under lane/<id>",
     )
     parser.add_argument(
