@@ -366,8 +366,8 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (409 B / 60
-#: checks) is exact wherever the tree is clean; **four** entries below are **observed ranges
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (409 B,
+#: 60 checks) is exact where the tree is clean; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads
 #: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that

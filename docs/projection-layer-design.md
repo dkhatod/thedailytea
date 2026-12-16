@@ -119,7 +119,7 @@ named patterns.
 | `scripts/adoption.py` | 588 | renderer | adoption,lake | receipts | receipts lake -> per-session adoption rate |
 | `scripts/concepts.py` | 698 | renderer | concepts,find,upkeep | concepts | docs/concepts.md ledger -> one row per concept |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims,receipts,report_sources,reviews | instrument registry -> rate/population census |
-| `scripts/escapes.py` | 700 | renderer | escapes | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
+| `scripts/escapes.py` | 700 | renderer | escapes,view | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 366 | renderer | fact,facts | facts,report_sources | evidence/facts.jsonl -> one row per fact |
 | `scripts/knob_proofs.py` | 466 | renderer | knob-proofs,tip-audit | knob_proofs,registry | knob_proofs.toml + selftest.toml -> per-number proof |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
@@ -134,7 +134,7 @@ named patterns.
 | `scripts/trial_report.py` | 687 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 243 | renderer | view | explain_tables,knob_proofs,registry,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls) |
+| `scripts/view.py` | 316 | renderer | view | explain_tables,knob_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
 | `harness/bin/claims.py` | 626 | printer | claims,denominator | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | report,session-report | receipts | session lake -> aggregate |
@@ -285,7 +285,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 80 | 40 | 11 | 20 | 9 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 74 | 28 | 7 | 17 | 22 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 40 | 24 | 3 | 10 | 3 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 10 test files (186 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, `test_view.py` 12, six smaller files 12) |
+| tip-audit | 41 | 24 | 3 | 10 | 4 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 10 test files (196 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 19, six smaller files 12) |
 | scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -293,7 +293,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-80 + 74 + 40 + 43 = 237 file mentions.
+80 + 74 + 41 + 43 = 238 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -354,7 +354,7 @@ floor):
 |---|---:|---|
 | explain brief / `--map` | 378 B / 18 243 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
 | selftest brief / `--full` | 630–858 B / 4 702–5 067 B | observed range across clean worktrees (exit 1, 5 reds): brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound is the green-trial-report reading 630/4 702; `e201aa01f` recorded 5 108 B |
-| tip-audit | 409 B | measured (60/60 checks, exit 0) — exact across clean worktrees |
+| tip-audit | 409 B | measured on the `bc41ce133` tree (60/60 checks, exit 0, all four wall readings green — exact across clean worktrees in that certificate state; 407 B when the `36bb805d5` sabotage certificate reads `red read`, 405 B when parity is red too) |
 | scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second; assumes a coworktree-style clean worktree — a bare `git worktree add` without `harness-local/` gives 7 904 B) |
 | test-taxonomy `--report` | 2 197 B + 2 × repo path | normalized across clean worktrees (5 s, exit 0, collection UNMEASURED): the report prints the repo path twice, so bytes minus 2 × the path length are constant — 2 235 B at a 19-char path, 2 243 B at 23 chars; a few bytes move run to run |
 | quick | 35 900–36 400 B | observed range (`make quick` output, exit 1; timings and red rows move it: 36 336 B here, 35 935 B in a second clean worktree) |
@@ -445,8 +445,12 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   path, 2 243 B at 23) and `test_value --report` refusal 442 B + 1 × repo path (461 B at 19 chars,
   465 B at 23) — subtract the printed repo path and the bytes are constant, so compute the expected
   bytes from your checkout's resolved path length. **Only `tip-audit` 409 B / 60 checks reproduces
-  exactly in any clean worktree.** All six were re-read by hand in two clean worktrees at the
-  header sha (`cc73f6f5d`). Caveat: worklogs, host timings and red rows move the ranged ones
+  exactly in any clean worktree**, because it prints only shas and certificate states: on the
+  `bc41ce133` tree the sabotage certificate reads green from `f2d91820b`, so all four rows say
+  `green read` and the page is 409 B (a `red read` is 2 B shorter: 407 B on `45e0668f2`, 405 B
+  on `ec681a919`). All six were re-read by hand in two clean worktrees at the header sha
+  (`cc73f6f5d`) and `tip-audit` again on `bc41ce133`.
+  Caveat: worklogs, host timings and red rows move the ranged ones
   between clean worktrees, so compare against the range, not a remembered byte count.
 
 ## 8. Build sketch (if approved — not this lane)
