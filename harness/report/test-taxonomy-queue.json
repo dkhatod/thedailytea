@@ -78,7 +78,7 @@
   },
   "controls": [
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is",
+      "nodeid": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
       "klass": "load-bearing",
       "signal": "unique",
       "points": 1.6,
@@ -94,12 +94,12 @@
       "excluded_by": "defect-catch: 1e55c567"
     },
     {
-      "nodeid": "backend/tests/test_archive_compose.py::test_a_flagged_block_prints_an_old_unseen_story",
+      "nodeid": "backend/tests/test_curated_only_cutover.py::test_plan_refuses_sketch_with_a_reason",
       "klass": "load-bearing",
       "signal": "code",
       "points": 1.2,
       "in_queue": false,
-      "excluded_by": "refusal-code: archive, within_window (nodeid)"
+      "excluded_by": "refusal-code: curated-question-refused (nodeid)"
     },
     {
       "nodeid": "backend/tests/test_account.py::test_avatar_http_contract_and_scope",
