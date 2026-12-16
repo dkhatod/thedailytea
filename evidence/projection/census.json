@@ -491,6 +491,26 @@
    "why": "docs/concepts.md ledger -> one row per concept"
   },
   {
+   "module": "scripts/config_explain.py",
+   "found_by": "renderer",
+   "functions": [
+    "render_table",
+    "render_key"
+   ],
+   "prints": 4,
+   "targets": [
+    "config"
+   ],
+   "importers": [],
+   "ir": [
+    "settings_model"
+   ],
+   "lines": 216,
+   "tool": "",
+   "cls": "view",
+   "why": "backend/app/config.py Settings -> one row per key"
+  },
+  {
    "module": "scripts/cost.py",
    "found_by": "renderer",
    "functions": [
@@ -1585,7 +1605,7 @@
    "lines": 518,
    "tool": "",
    "cls": "different",
-   "why": "driver of the verdict page; the page is verdict_answer.py"
+   "why": "driver of the verdict page; page is verdict_answer.py"
   },
   {
    "module": "scripts/verdict_answer.py",
@@ -1879,11 +1899,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 80,
+   "total": 81,
    "code": 40,
    "docs": 11,
    "tests": 20,
-   "records": 9,
+   "records": 10,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1950,11 +1970,11 @@
    ]
   },
   "selftest": {
-   "total": 74,
+   "total": 75,
    "code": 28,
    "docs": 7,
    "tests": 17,
-   "records": 22,
+   "records": 23,
    "code_files": [
     ".github/workflows/nightly.yml",
     "Makefile",
@@ -2006,11 +2026,11 @@
    ]
   },
   "tip-audit": {
-   "total": 42,
+   "total": 43,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 5,
+   "records": 6,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2347,8 +2367,8 @@
   },
   "fold": {
    "views": {
-    "modules": 16,
-    "render": 802
+    "modules": 17,
+    "render": 828
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2359,8 +2379,8 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1771,
-   "distinct": 21,
+   "total": 1797,
+   "distinct": 22,
    "page_formatting_logic": 809,
    "different_renderers": {
     "modules": 4,
@@ -2374,7 +2394,7 @@
   }
  },
  "view_groups": {
-  "count": 12,
+  "count": 13,
   "groups": {
    "walls": {
     "reads": [
@@ -2391,6 +2411,18 @@
      "tip-audit"
     ],
     "folded": 2
+   },
+   "config": {
+    "reads": [
+     "backend/app/config.py"
+    ],
+    "modules": [
+     "scripts/config_explain.py"
+    ],
+    "labels": [
+     "config_explain"
+    ],
+    "folded": 1
    },
    "census": {
     "reads": [
@@ -2909,32 +2941,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18243,
+  "explain map": 18251,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 107,
+  "targets": 108,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 69,
+  "non_gate": 70,
   "unclassified": 0
  },
  "counts": {
-  "universe": 93,
+  "universe": 94,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 85,
-  "views": 22,
+  "orphans": 86,
+  "views": 23,
   "one_off": 27,
   "different": 36,
   "unclassified": 0,
-  "view_share": 0.259,
+  "view_share": 0.267,
   "found_by": {
-   "renderer": 33,
+   "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38208,
+  "orphan_lines": 38424,
   "views_without_ir": 0
  }
 }
