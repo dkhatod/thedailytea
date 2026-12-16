@@ -1,5 +1,10 @@
 # Blind review — the seventh artefact, and the only one that can overrule the author
 
+**TL;DR:** a review overrules the author only with the five independence conditions and a named
+sha; its verdict is a fixed JSON file, `scripts/review_verdict.py --check` gates the land, every
+follow-up goes to `FOLLOWUPS.md`, and a follow-up that is a *class* also gets a guarded row in
+`scripts/defect_classes.json` (`scripts/tests/test_defect_classes.py`).
+
 **Why it belongs in the kit.** Every other artefact measures; this one **disagrees**. Tonight it found what no metric did: seven
 checks running in no workflow, an `AGENTS.md` claim that was false in three copies, six instruments invoked by nothing, a
 `capacity-report` printing `—` with exit 0. In each case the author's own summary was confident and wrong.

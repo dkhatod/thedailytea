@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import ast
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,12 +38,12 @@ def _is_skipped(node: ast.FunctionDef | ast.AsyncFunctionDef, tree: ast.Module) 
         if "skip" in ast.unparse(decorator):
             return True
     for statement in tree.body:
-        if isinstance(statement, ast.Assign) and any(
+        marks = isinstance(statement, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "pytestmark"
             for target in statement.targets
-        ):
-            if "skip" in ast.unparse(statement.value):
-                return True
+        )
+        if marks and "skip" in ast.unparse(statement.value):
+            return True
     return False
 
 
@@ -61,7 +60,8 @@ def _guard_problem(guard: str, *, root: Path) -> str | None:
     tests = {
         node.name: node
         for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("test_")
     }
     if name not in tests:
         return "names no test in that file"
@@ -106,14 +106,11 @@ def test_every_guard_nodeid_is_green_and_not_skipped() -> None:
     document = _document()
     assert class_problems(document) == [], "a row with no real guard is not runnable"
     guards = [row["guard"] for row in document["classes"]]
-    ran = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-rs", *guards],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=600,
-    )
-    assert ran.returncode == 0, ran.stdout[-2000:] + ran.stderr[-1000:]
+    sys.path.insert(0, str(ROOT))
+    from harness.core import proc  # pyrefly: ignore[missing-import]
+
+    ran = proc.run([sys.executable, "-m", "pytest", "-q", "-rs", *guards], cwd=ROOT, timeout=600)
+    assert ran.code == 0, ran.stdout[-2000:] + ran.stderr[-1000:]
     assert "skipped" not in ran.stdout, ran.stdout[-500:]
     assert f"{len(guards)} passed" in ran.stdout, ran.stdout[-500:]
 
