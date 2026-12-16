@@ -147,18 +147,26 @@ def owner() -> int:
     """
     table = process_table()
     pid = os.getpid()
+    # Never return `pid` itself: this `python` is the command, dead before the next prompt.
+    # When the table cannot be read (or its chain ends at init inside wrappers), the parent
+    # and the outermost ancestor we saw are the only durable pids on offer; the previous
+    # fallback returned `os.getpid()` and a claim made from a detached shell read `stale`
+    # (pid gone) a command later.
+    best = os.getppid() or pid
+    if not table:
+        return best
     for _ in range(16):
-        parent, command = table.get(pid, (0, ""))
-        if not table or not wrapper(command):
+        entry = table.get(pid)
+        if entry is None:
+            return best
+        parent, command = entry
+        if not wrapper(command):
             return pid
         if parent <= 1:
             break
+        best = parent
         pid = parent
-    return os.getpid()
-    try:
-        return os.getsid(0)
-    except (AttributeError, OSError):  # pragma: no cover - not POSIX
-        return os.getppid()
+    return best
 
 
 # --- reading the rows --------------------------------------------------------
