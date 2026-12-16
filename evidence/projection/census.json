@@ -438,6 +438,7 @@
     "scripts/check_sizes_base.py",
     "scripts/check_sizes_delta.py",
     "scripts/check_sizes_guard.py",
+    "scripts/check_sizes_paths.py",
     "scripts/check_sizes_write.py",
     "scripts/upkeep.py",
     "scripts/verdict.py"
@@ -446,7 +447,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 446,
+   "lines": 439,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -542,7 +543,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 206,
+   "lines": 205,
    "tool": "",
    "cls": "one-off",
    "why": "argument (DAY, FRAME): one front's bands and rung"
@@ -622,23 +623,6 @@
    "tool": "",
    "cls": "different",
    "why": "builds, serves and warms the edition reel"
-  },
-  {
-   "module": "scripts/engine_ab.py",
-   "found_by": "renderer",
-   "functions": [
-    "render_saved"
-   ],
-   "prints": 13,
-   "targets": [
-    "engine-ab"
-   ],
-   "importers": [],
-   "ir": [],
-   "lines": 639,
-   "tool": "",
-   "cls": "different",
-   "why": "composition A/B rig: composes and shoots two editions"
   },
   {
    "module": "scripts/escapes.py",
@@ -1105,6 +1089,23 @@
    "tool": "",
    "cls": "different",
    "why": "cuts three review branches and proves lossless (action)"
+  },
+  {
+   "module": "scripts/probes/engine_ab.py",
+   "found_by": "renderer",
+   "functions": [
+    "render_saved"
+   ],
+   "prints": 13,
+   "targets": [
+    "engine-ab"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 641,
+   "tool": "",
+   "cls": "different",
+   "why": "composition A/B rig: shoots both editions"
   },
   {
    "module": "scripts/quarantine.py",
@@ -1900,11 +1901,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 82,
+   "total": 83,
    "code": 40,
    "docs": 11,
    "tests": 20,
-   "records": 11,
+   "records": 12,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2032,11 +2033,11 @@
    ]
   },
   "tip-audit": {
-   "total": 51,
+   "total": 52,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 14,
+   "records": 15,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2932,7 +2933,7 @@
    "min": 4702,
    "max": 5067
   },
-  "tip-audit": 409,
+  "tip-audit": 413,
   "tip-audit checks": 63,
   "scorecard json": {
    "min": 8600,
@@ -2976,7 +2977,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38492,
+  "orphan_lines": 38486,
   "views_without_ir": 0
  }
 }

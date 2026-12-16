@@ -61,6 +61,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import check_sizes_paths  # pyrefly: ignore[missing-import] - a sibling script
+
 ROOT = Path(__file__).resolve().parent.parent
 BUDGETS = ROOT / "scripts" / "size_budgets.json"
 
@@ -93,9 +95,6 @@ EXEMPT = (
 
 #: A file under 50 lines has no size design signal; its recorded budget is noise.
 SMALL_FILE_LINES = 50
-
-#: How many paths a summary line names before it counts the rest. Enough to recognize your own.
-NAMED = 3
 
 
 def lines(path: Path) -> int:
@@ -196,13 +195,6 @@ def ledger_base() -> tuple[str | None, str]:
 NEAR_SHOWN = 6
 
 
-def names_of(paths: list[str], limit: int = NAMED) -> str:
-    """A capped, sorted list of paths: a count alone never answers "is one of them mine?"."""
-    ordered = sorted(paths)
-    shown = ", ".join(ordered[:limit])
-    return shown + (f" and {len(ordered) - limit} more" if len(ordered) > limit else "")
-
-
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="scripts/check_sizes.py",
@@ -242,6 +234,7 @@ def main(argv: list[str]) -> int:
         import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
 
         return check_sizes_write.record(args.write, files, budgets)
+    check_sizes_paths.refuse_dead_budget_keys({r: s for r, s, _ in files}, budgets)
     unmeasured: list[str] = []
     branch: set[str] = set()
     own: set[str] | None = None
@@ -392,7 +385,7 @@ def main(argv: list[str]) -> int:
         # ledger. They are never summed, and only the first decides the exit code.
         grown_budget = [rel for rel in mine if rel in over_budget_files]
         grown_ceiling = [rel for rel in mine if rel in over_ceiling_files]
-        names = f" ({names_of(grown_budget)})" if grown_budget else ""
+        names = f" ({check_sizes_paths.names_of(grown_budget)})" if grown_budget else ""
         print(
             f"size: {len(own & measured)} changed file(s) of yours · "
             f"{len(grown_budget)} over budget{names} · {len(grown_ceiling)} over ceiling"
@@ -416,17 +409,17 @@ def main(argv: list[str]) -> int:
     if theirs_unmeasured:
         print(
             f"size: {len(theirs_unmeasured)} changed file(s) elsewhere on the branch are outside "
-            f"every scope, not yours: {', '.join(names_of(theirs_unmeasured, 5))}"
+            f"every scope, not yours: {', '.join(check_sizes_paths.names_of(theirs_unmeasured, 5))}"
         )
     if theirs:
         print(
             f"size: {len(theirs)} file(s) grown past budget on the branch and not yours: "
-            f"{names_of(theirs, 5)}"
+            f"{check_sizes_paths.names_of(theirs, 5)}"
         )
     if standing:
         print(
             f"size: {len(standing)} file(s) already this large at {floor_ref} and not grown "
-            f"since — standing debt, not this change's: {names_of(standing, 5)}"
+            f"since — standing debt, not this change's: {check_sizes_paths.names_of(standing, 5)}"
         )
     if named_debt:
         rels = [rel for rel, _size, _ceiling in named_debt]
@@ -437,7 +430,7 @@ def main(argv: list[str]) -> int:
         )
         print(
             f"size: {len(named_debt)} file(s) over the hard ceiling at their recorded budget "
-            f"{whose}: {names_of(rels, 5)}"
+            f"{whose}: {check_sizes_paths.names_of(rels, 5)}"
         )
     return 1 if problems else 0
 

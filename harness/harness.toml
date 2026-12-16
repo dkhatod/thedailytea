@@ -20,12 +20,14 @@ schema      = ["backend/app/repositories/", "backend/migrations/"]
 #
 # `path_roots` is every directory that is a `sys.path` root -- `backend/` for the app,
 # `harness/bin/` for the tool, `scripts/` because the scripts import each other by bare name,
+# `scripts/probes/` because the composition A/B rig adds its own directory to `sys.path` (so
+# `import engine_ab_compose` in a probe resolves the same way a gate's bare import does),
 # `harness/` for `harness.core.*`, `plugins/` for a plugin installed by path, and `""` for a
 # top-level module -- so a dotted import name can be resolved to a file. `scan_roots` is every
 # top-level directory that can hold an importer; `frontend/` has no python module that can
 # import a backend module, and `.venv` is never walked. `harness/tests/test_visibility_impact.py`
 # pins both lists, so a deletion or drift is a red test and not a quietly emptier graph.
-path_roots = ["backend/", "harness/bin/", "harness/", "scripts/", "plugins/", ""]
+path_roots = ["backend/", "harness/bin/", "harness/", "scripts/", "scripts/probes/", "plugins/", ""]
 scan_roots = ["backend", "harness", "scripts", "plugins"]
 
 [seam_warn]

@@ -25,7 +25,7 @@ only `tests/` and `edition_reel/`; `Makefile` defines 108 targets (189 target-an
 |---|---|---|
 | **gate** | refuses; exit ≠ 0 on a red; a refusal test; a row in `harness/selftest.toml` | `scripts/law_check.py`, `scripts/tests/test_law_check.py` |
 | **view** | prints stored data, decides nothing; views as data in `VIEWS`; an unreadable request is exit 2, never an empty green table | `scripts/view.py` (`make view ARGS=census`) |
-| **probe** | research, not a gate — it never refuses; if it carries a `selftest.toml` row that row is `[[registered]]` (named, with why it is not judged), never `[[instrument]]`; a human-driven experiment gets a non-gate verb | `scripts/engine_ab.py` (`make engine-ab`, `harness/selftest.toml:527` `[[registered]]`) |
+| **probe** | research, not a gate — it never refuses; if it carries a `selftest.toml` row that row is `[[registered]]` (named, with why it is not judged), never `[[instrument]]`; a human-driven experiment gets a non-gate verb | `scripts/probes/engine_ab.py` (`make engine-ab`, `harness/selftest.toml:527` `[[registered]]`) |
 | **library** | imported, never typed; no argv | `harness/core/proc.py` |
 | **registry** | facts as data files | `harness/harness.toml`, `scripts/size_budgets.json` |
 | **generated** | written by a tool, committed as evidence | `harness/report/report.md` |
@@ -65,7 +65,7 @@ yet). The first docstring line says the role; the name says *what it is for*, no
 `VIEWS` in `scripts/view.py` (name, stores, the renderer that owns the page) — not a script, not a
 target; `make view ARGS=<name>` is the one read verb.
 
-**"I want a composition experiment."** Research (rule 4) → a script beside `scripts/engine_ab.py`,
+**"I want a composition experiment."** Research (rule 4) → a script beside `scripts/probes/engine_ab.py`,
 a declared non-gate verb (its row in `scripts/explain_non_gates.py`, census entry checked by
 `make explain ARGS=--map`); if it has a `harness/selftest.toml` row it is `[[registered]]` like
 `engine_ab.py`'s, never `[[instrument]]` — it never refuses.

@@ -379,7 +379,7 @@ AB_DAY ?= live-2026-11-16
 AB_OUT ?=
 .PHONY: engine-ab
 engine-ab:
-	uv run python scripts/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
+	uv run python scripts/probes/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already

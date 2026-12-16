@@ -239,7 +239,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
-    "scripts/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
+    "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
         "different",
@@ -366,8 +366,8 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (409 B,
-#: 60 checks) is exact where the tree is clean; **four** entries below are **observed ranges
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
+#: 63 checks) is exact where the tree is clean; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads
 #: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that
@@ -383,7 +383,7 @@ EXPLAIN_GATE = "sabotage"
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
-    "tip-audit": 409,
+    "tip-audit": 413,
     "tip-audit checks": 63,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},

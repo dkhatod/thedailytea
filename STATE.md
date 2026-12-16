@@ -1,24 +1,7 @@
-# STATE — lane/knob-rename
+# Lane scripts-roles — state
 
-**Base:** `origin/land/final5` `97479997c` (fetched at pass 2; lane rebased onto it).
-**Branch:** `lane/knob-rename`. **Unpushed, unmerged.**
-
-## Done
-
-- Renamed `knob` -> `parameter` in living code, docs, Makefile, tests, census and stamps;
-  historical records (`docs/adr/*`, `docs/archive/*`, `evidence/worklogs/*`, `evidence/reds.jsonl`)
-  left as written.
-- Lake schema (pass 2): `SCHEMA_VERSION` 3 renames `env_snapshots.knobs` to `parameters`.
-  `schema.apply_column_renames` guards a `RENAME COLUMN` on `information_schema` and runs on every
-  writable connect, so an existing v2 lake migrates in place; federation maps an old source's
-  `knobs` into `parameters`; the ingest INSERT names `parameters`; reads never migrate (delete the
-  lake and `make visibility-ingest` to rebuild). v2-lake regression tests: migration + ingest +
-  report reader + merge, red-before and green-after.
-- Rebased onto `origin/land/final5` `97479997c` (6 commits conflicted; 10 files resolved: the
-  rename re-applied, generated census/report/stamps re-derived at the merged tree).
-- `scripts/rederive.py` clean; walls re-read at the rebased tip; `report.py --check` green;
-  `tip-audit --require-tip` 60/60 clean at `dac9ddbb8`.
-- Lake suite 543 passed / 1 skipped; rename spot tests 167 passed; parity trio 76 passed;
-  `check_sizes --changed land/final5` 0 over budget; ruff check/format 0; pyrefly 0.
-
-**Next command:** none owed; branch tip is ahead of `origin/land/final5` and ready for review.
+Branch lane/scripts-roles rebased on origin/land/final5 = 3fa1113ef. Pilot done: engine A/B rig moved to scripts/probes/ (6 files: 5 py + html); EXPECTED follows the tree (172 base − 5 moved probes + 1 new check_sizes_paths.py = 168).
+Pass 2: dead budget keys refused by check_sizes_paths.py (recorded key with no file fails; moved key never falls back to the ceiling), projection doc `why` synced, census/doc/EXPECTED/reachable/report/stamps re-derived at the final tree.
+Rebased onto 3fa1113ef by land queue 51: §6 rows explain 83/40/11/20/12, tip-audit 52/24/3/10/15 (sum 260); reachable pin live 295; 11 stale recorded budgets shrunk (pre-existing red on the base) and PINNED_ROWS_50/WRITTEN_50 re-pinned.
+Next command: `make tip-audit ARGS=--require-tip && make verify-changed BASE=origin/land/final5`.
+Open question: whether scripts/gates/ move should precede a size_budgets key rename helper.

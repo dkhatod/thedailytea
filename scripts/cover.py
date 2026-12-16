@@ -29,9 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(SCRIPTS / "edition_reel"))
-sys.path.insert(0, str(SCRIPTS.parent / "backend"))
+for _p in (SCRIPTS / "probes", SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
+    sys.path.insert(0, str(_p))
 
 import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 import plan_reader  # noqa: E402  # pyrefly: ignore[missing-import]

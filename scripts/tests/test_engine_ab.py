@@ -21,6 +21,7 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "probes"))
 sys.path.insert(0, str(SCRIPTS / "edition_reel"))
 sys.path.insert(0, str(SCRIPTS.parent / "backend"))
 
@@ -662,7 +663,7 @@ def test_a_cache_hit_is_priced_by_the_fresh_shot_of_the_same_ladder(tmp_path: Pa
 
 def test_the_page_template_is_a_file_the_review_surface_owns() -> None:
     """The surface is markup, not Python soup: it must carry the review controls and one hole."""
-    page = (SCRIPTS / "engine_ab_page.html").read_text()
+    page = (SCRIPTS / "probes" / "engine_ab_page.html").read_text()
     assert page.count("{{body}}") == 1, "the template has one hole, and it is the body"
     assert 'id="only-changed"' not in page, "the filter is a control, and controls live in the bar"
     assert "only-changed" in page, "the filter's state persists across pairs"
