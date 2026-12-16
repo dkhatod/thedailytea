@@ -1613,7 +1613,7 @@
   "scripts/tests/test_check_doc_citations.py": 203,
   "scripts/tests/test_check_doc_freshness.py": 380,
   "scripts/tests/test_check_examples.py": 360,
-  "scripts/tests/test_check_sizes.py": 482,
+  "scripts/tests/test_check_sizes.py": 438,
   "scripts/tests/test_check_sizes_guard.py": 98,
   "scripts/tests/test_check_sizes_write.py": 154,
   "scripts/tests/test_complement_walk.py": 116,
