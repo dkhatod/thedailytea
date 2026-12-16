@@ -2750,7 +2750,7 @@
    ]
   },
   "scenarios": {
-   "paths": 125,
+   "paths": 126,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2813,6 +2813,7 @@
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
