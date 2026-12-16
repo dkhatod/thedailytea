@@ -2054,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 59,
+   "total": 60,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 20,
+   "records": 21,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2975,7 +2975,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18321,
   "explain one gate": 1337
  },
  "explain_catalogue": {
