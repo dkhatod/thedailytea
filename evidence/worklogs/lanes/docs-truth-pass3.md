@@ -1,7 +1,7 @@
 # docs-truth-pass3 — work log
 
 **Wall clock:** 2026-12-16T17:47:27-05:00 → 2026-12-16T18:20:00-05:00   **Commands:** 18   **Guarded seconds:** unknown
-**Tip at start:** 68bfd26f0   **Tip at end:** PENDING   **Files touched:** PENDING
+**Tip at start:** 68bfd26f0   **Tip at end:** be79d4dbb   **Files touched:** 39
 
 ## LOG
 
@@ -16,6 +16,15 @@
 {"t": "~17:53", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 68bfd26f0", "exit": 0, "why": "ruff/format/pyrefly/sizes 0 introduced, PASS"}
 {"t": "~17:54", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "69/74 at 4e40e6da3: 4 walls STALE (inputs moved by the stacked docs-truth commits) + suite receipt stale"}
 {"t": "~17:55", "stamp": "derived", "cmd": "edit followups: docs/harness/LIFECYCLE.md:155 --base <sha>; scripts/verdict_base.py:7 --base <sha>; docs-truth-pass2.md header 4916eeb55->8f7c918e8, 26 files", "exit": 0, "why": "three cheap review followups"}
+{"t": "~18:02", "stamp": "derived", "cmd": "uv run python scripts/rederive.py  # dirty tree, after worklog commit", "exit": 0, "why": "census updated: consumers explain records 12->13, tip-audit 23->24 (one new lane log)"}
+{"t": "~18:04", "stamp": "derived", "cmd": "uv run python scripts/rederive.py  # clean at 595a37efc", "exit": 0, "why": "report unchanged; walls-refresh 4/4: sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76; recorded at 595a37efc"}
+{"t": "~18:10", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip  # be79d4dbb", "exit": 1, "why": "69/70: 0 of 4 walls STALE, 1 red = suite receipt stale (5624084ece9d vs be79d4dbb)"}
+{"t": "~18:12", "stamp": "derived", "cmd": "throwaway detached worktree at be79d4dbb + simulated current suite receipt (digest over git ls-files -s minus receipt); uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "70/70 check(s) pass, 0 red, 0 of 4 walls STALE, tree clean (throwaway commit 74b49a13f)"}
+{"t": "~18:15", "stamp": "observed", "cmd": "uv run pytest -q scripts/tests/test_projection_census.py scripts/tests/test_explain_targets.py scripts/tests/test_base_refusal.py scripts/tests/test_verdict_base.py scripts/tests/test_toolbelt_card.py scripts/tests/test_static_changed.py scripts/tests/test_verify_changed.py scripts/tests/test_check_sizes.py scripts/tests/test_check_sizes_delta.py scripts/tests/test_check_sizes_guard.py scripts/tests/test_check_sizes_write.py scripts/tests/test_check_sizes_write_tree.py scripts/tests/test_quick.py scripts/tests/test_quick_row.py scripts/tests/test_harness_docs.py scripts/tests/test_defect_classes.py", "exit": 0, "why": "213 passed in 26.7 s at be79d4dbb"}
+{"t": "~18:20", "stamp": "observed", "cmd": "make verify-changed BASE=68bfd26f0", "exit": 0, "why": "green: selected 50 of 820 test files, 774 passed 0 failed 1 skipped (test_view baseline skips: receipt stale), 279.4 s"}
+{"t": "~18:25", "stamp": "observed", "cmd": "uv run python scripts/check_sizes.py --changed 68bfd26f0; uv run python scripts/static_delta.py --base 68bfd26f0", "exit": 0, "why": "24 changed files, 0 over budget, 1 over ceiling debt; static PASS (0 introduced)"}
+{"t": "~18:26", "stamp": "observed", "cmd": "make verify-docs BASE=68bfd26f0", "exit": 1, "why": "seam check clean (no seam touches detected); scrub names 4 pre-existing home paths in tracked files outside this branch"}
+{"t": "~18:28", "stamp": "observed", "cmd": "uv run python scripts/rederive.py  # clean at be79d4dbb", "exit": 0, "why": "every pin matches this tree; 0 of 4 walls to re-read"}
 ```
 
 ## 1. Where I started, and why there
