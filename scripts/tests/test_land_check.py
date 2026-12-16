@@ -78,12 +78,137 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
     assert "make land-suite" in audit.findings[0].why
     assert "abc123456789"[:12] in audit.findings[0].why
     receipt.write_text(
-        json.dumps({"digest": land_check.tree_digest(root), "sha": "abc123456789"}),
+        json.dumps(
+            {
+                "digest": land_check.tree_digest(root),
+                "sha": "abc123456789",
+                "passed": 2,
+                "failed": 0,
+            }
+        ),
         encoding="utf-8",
     )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "receipt only")
     fresh = tip_audit.Audit()
     land_check.suite_green(fresh, root)
     assert [one.state for one in fresh.findings] == [tip_audit.OK]
+
+
+def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
+    tmp_path: Path,
+) -> None:
+    """The index digest cannot see an unstaged edit, so `dirty` catches it; the digest catches a
+    clean tree whose committed content moved; the receipt's own counts catch a hand-edited
+    `failed`."""
+    root = _repo(tmp_path)
+    receipt = root / land_check.RECEIPT
+    good = {
+        "digest": land_check.tree_digest(root),
+        "sha": land_check.head_sha(root),
+        "passed": 2,
+        "failed": 0,
+    }
+    receipt.write_text(json.dumps(good), encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "good receipt")
+
+    # An unstaged edit leaves `git ls-files -s` (the index) unchanged: the digest still matches,
+    # so only `dirty(root)` can red this tree.
+    (root / "a.py").write_text("VALUE = 2\n", encoding="utf-8")
+    assert land_check.tree_digest(root) == good["digest"], "unstaged edit must not move the digest"
+    dirty_audit = tip_audit.Audit()
+    land_check.suite_green(dirty_audit, root)
+    assert [one.state for one in dirty_audit.findings] == [tip_audit.RED]
+    assert (
+        "dirty" in dirty_audit.findings[0].why and "make land-suite" in dirty_audit.findings[0].why
+    )
+
+    # Restored tree, same digest, but the receipt admits a failure: counts must red it.
+    (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+    failed_audit = tip_audit.Audit()
+    land_check.suite_green(failed_audit, root)
+    assert [one.state for one in failed_audit.findings] == [tip_audit.OK]
+    for bad in ({"passed": 2, "failed": 1}, {"passed": 0, "failed": 0}):
+        receipt.write_text(json.dumps({**good, **bad}), encoding="utf-8")
+        _git(root, "commit", "-qam", "non-green counts")
+        counts_audit = tip_audit.Audit()
+        land_check.suite_green(counts_audit, root)
+        assert [one.state for one in counts_audit.findings] == [tip_audit.RED]
+        assert "not green" in counts_audit.findings[0].why
+        assert "make land-suite" in counts_audit.findings[0].why
+
+    # A clean tree whose committed content moved is caught by the digest instead.
+    receipt.write_text(json.dumps(good), encoding="utf-8")
+    _git(root, "commit", "-qam", "good receipt again")
+    (root / "a.py").write_text("VALUE = 3\n", encoding="utf-8")
+    _git(root, "commit", "-qam", "move")
+    moved_audit = tip_audit.Audit()
+    land_check.suite_green(moved_audit, root)
+    assert [one.state for one in moved_audit.findings] == [tip_audit.RED]
+    assert "stale" in moved_audit.findings[0].why
+
+
+def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    sha = land_check.head_sha(root)
+    calls: list[str] = []
+    red = {"sizes": 1}
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        joined = " ".join(argv)
+        if argv[0] == "git":
+            if argv[1:4] == ("rev-parse", "--verify", "--quiet"):
+                return Ran(0, sha + "\n", "", argv)
+            if argv[1:3] == ("status", "--porcelain"):
+                return Ran(0, "", "", argv)
+            if argv[1:3] == ("diff", "--name-only"):
+                return Ran(0, "", "", argv)
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        if "verify_changed.py" in joined:
+            name = "owner-tests"
+        elif "test_static_argv_parity.py" in joined:
+            name = "parity trio"
+        elif "check_sizes.py" in joined:
+            name = "sizes"
+        elif "static_delta.py" in joined:
+            name = "static delta"
+        elif "rederive.py" in joined:
+            name = "pins"
+        elif argv[0] == "make" and "tip-audit" in argv:
+            name = "tip-audit"
+        else:  # pragma: no cover - a step this test did not expect
+            raise AssertionError(argv)
+        calls.append(name)
+        return Ran(red.get(name, 0), "ok\n", "", argv)
+
+    assert land_check.run_checks(sha, root=root, run=fake) == 1
+    assert calls == [
+        "owner-tests",
+        "parity trio",
+        "sizes",
+        "static delta",
+        "pins",
+        "tip-audit",
+    ]
+    out = capsys.readouterr().out
+    assert f"red — 1 of 6 step(s) red against {sha}" in out
+
+    calls.clear()
+    red.clear()
+    assert land_check.run_checks(sha, root=root, run=fake) == 0
+    assert calls == [
+        "owner-tests",
+        "parity trio",
+        "sizes",
+        "static delta",
+        "pins",
+        "tip-audit",
+    ]
+    assert f"green — 6 of 6 step(s) green against {sha}" in capsys.readouterr().out
 
 
 def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_path: Path) -> None:

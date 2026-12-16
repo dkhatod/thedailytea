@@ -82,10 +82,14 @@ def head_sha(root: Path = ROOT, run: Runner = proc.run) -> str:
 
 
 def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
-    """One tip-audit finding: the suite receipt's digest must equal this tree's digest.
+    """One tip-audit finding: the receipt must be green at this clean tree.
 
-    A digest compare over the tracked tree is local -- no wall, no declared input set -- so it
-    adds nothing to any wall's input closure and `make walls-refresh` never has to re-read it.
+    Three mechanisms guard different failures: the digest catches a clean tree whose committed
+    content moved since the receipt; `dirty(root)` catches an unstaged or untracked edit the
+    index digest cannot see; and the receipt's own counts require `failed == 0` and `passed > 0`
+    so a hand-edited or empty receipt cannot read green. A digest compare over the tracked tree
+    is local -- no wall, no declared input set -- so it adds nothing to any wall's input
+    closure and `make walls-refresh` never has to re-read it.
     """
     subject = "suite green at this tree"
     path = root / RECEIPT
@@ -102,6 +106,10 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
         audit.red("suite", subject, f"{RECEIPT} unreadable ({exc}): run `make land-suite`")
         return
     got = tree_digest(root, run)
+    passed = receipt.get("passed", 0) if isinstance(receipt, dict) else 0
+    failed = receipt.get("failed") if isinstance(receipt, dict) else None
+    counts_green = failed == 0 and isinstance(passed, int) and not isinstance(passed, bool)
+    counts_green = counts_green and passed > 0
     if not isinstance(receipt, dict) or not receipt.get("digest"):
         audit.red("suite", subject, f"{RECEIPT} names no digest: run `make land-suite`")
     elif receipt.get("digest") != got:
@@ -111,6 +119,20 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             subject,
             f"{RECEIPT} is stale (read at sha {sha}): the tree moved since --"
             " run `make land-suite` on a clean tree at this tree",
+        )
+    elif dirty(root, run):
+        audit.red(
+            "suite",
+            subject,
+            f"{RECEIPT} names a clean tree but this tree is dirty: commit, then run"
+            " `make land-suite`",
+        )
+    elif not counts_green:
+        audit.red(
+            "suite",
+            subject,
+            f"{RECEIPT} is not green (passed {passed!r}, failed {failed!r}):"
+            " run `make land-suite` on a clean tree",
         )
     else:
         audit.ok("suite", subject)
