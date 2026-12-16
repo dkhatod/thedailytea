@@ -586,7 +586,7 @@ believing this paragraph: `git cat-file -e HEAD:scripts/quick.py` and
 
 ## 82 · A retired instrument leaves a struck name, not silence
 
-**LANDED @ 9c0ab736f**
+**LANDED @ ad3bfc320**
 
 The owner, having watched it work, retired the art director's morning loop: ~~`scripts/nightly_export.py`~~ and ~~`scripts/morning_review/`~~ — 13
 files, 3 238 lines, judged good code and **unreachable**: no `make` target, no CI step and no page named it at `land/final5`. `make engine-ab`, the
@@ -596,4 +596,4 @@ paths they name: a checkout that grows back either one reds here, and the print 
 that it was retired and why, instead of finding nothing (the `who` lesson, §46). **Half a removal is the default failure of this kind of edit:** the
 files gone and their `size_budgets.json` rows, `stack_rules.json` rows, `GRANDFATHERED` entries and `evidence/tier/table.tsv` rows left behind is a
 green tree describing a script nobody can run. So the check is a command a lane re-runs rather than a paragraph it believes:
-`git grep -n 'nightly_export\|morning_review'` returns records only — this page, two ADRs, the review ledger and the tier table's struck row.
+`git grep -n 'nightly_export\|morning_review'` returns records only — this page, two ADRs, the review ledger and the tier table's struck row. The retirement itself landed at `9c0ab736f`; the engine-iteration rig moved into the probes folder at `ad3bfc320`, and the pin above follows the path the gate resolves in this tree.

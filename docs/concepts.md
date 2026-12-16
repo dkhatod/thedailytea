@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1164 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1456 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2620 either way.
+- **1160 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1442 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2602 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -286,7 +286,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `PictureCapacity` | `backend/app/curated/contracts/picture_facts.py::PictureCapacity` | What the picture can hold: pixels, shape, focus and the quiet map from one decode. | 21 | 90 |
 | `Primitive` | `backend/app/curated/contracts/block_language.py::Primitive` | One part of a block. | 21 | 345 |
 | `StoredVersion` | `backend/app/curated/facts/types.py::StoredVersion` | One stored item version, and the source facts that sit beside it. | 19 | 20 |
-| `compose` | `backend/app/curated/flow/book.py::compose` | Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best. | 19 | 201 |
+| `compose` | `backend/app/curated/flow/book.py::compose` | Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best. | 19 | 200 |
 | `facts_for` | `backend/app/curated/contracts/picture_facts.py::facts_for` | State one `PictureFacts` from its parts; the measured first failure wins if unset. | 19 | 49 |
 | `score` | `backend/app/curated/critic/rhythm.py::score` | The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1). | 19 | 39 |
 | `contrast_ratio` | `backend/app/curated/contracts/common.py::contrast_ratio` | The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21. | 18 | 8 |
@@ -545,8 +545,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_meta` | `backend/app/curated/flow/form_primitives.py::_meta` | One band line from the typed batch, with the style's own words. | 3 | 33 |
 | `_row` | `backend/app/curated/flow/room_support.py::_row` | A type row's size, line and cut: the designer's row, never a number in code. | 3 | 6 |
 | `_shape` | `backend/app/curated/flow/room_support.py::_shape` | — | 3 | 11 |
-| `accent_parameters` | `backend/app/curated/flow/accent.py::accent_parameters` | The two parameters the paper's own style states (D161: the numbers live in the style's data). | 3 | 7 |
-| `accent_of` | `backend/app/curated/flow/accent.py::accent_of` | One accent for `scope`: the pictures offer, the page asks, the winner is stated. | 3 | 60 |
+| `accent_of` | `backend/app/curated/flow/accent.py::accent_of` | One accent for `scope`: the pictures offer, the page asks, the winner is stated. | 3 | 61 |
+| `accent_parameters` | `backend/app/curated/flow/accent.py::accent_parameters` | The two parameters the paper's own style states (D161: numbers live in style data). | 3 | 7 |
 | `apply_form_marks` | `backend/app/curated/flow/form_marks.py::apply_form_marks` | Stamp each form on the pages it speaks for, once, before the reader draws it. | 3 | 34 |
 | `art_capacity` | `backend/app/curated/contracts/score.py::art_capacity` | The honest plate affordance of a picture, from its stated pixels only. | 3 | 14 |
 | `at` | `backend/app/curated/flow/screen_picture.py::at` | The picture for one cell: the form that holds the box, at the pixels it claims. | 3 | 109 |
@@ -1280,7 +1280,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
 | `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
-| `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 12 |
+| `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
@@ -1290,6 +1290,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `measured_rows` | `harness/bin/tdt_test_visibility/tablemd.py::measured_rows` | Data rows a rendered page actually shows (0 = nothing matched). | 2 | 7 |
 | `n-plus-one` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row. | 2 | 40 |
 | `pairs_sql` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::pairs_sql` | The ``pairs`` CTE: one row per (file, test, start, end) line range. | 2 | 16 |
+| `parameter-flips` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed). | 2 | 54 |
 | `parse_junit` | `harness/bin/tdt_test_visibility/native.py::parse_junit` | — | 2 | 64 |
 | `product-latency` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history. | 2 | 49 |
 | `reconcile` | `harness/bin/tdt_test_visibility/vitest.py::reconcile` | Bind list keys to both outcome reports; every unmatched row is an issue. | 2 | 189 |
@@ -1311,21 +1312,16 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 4 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 4 | 16 |
 | `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
+| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 3 | 57 |
 | `append` | `scripts/life_sources.py::append` | Append only what is new, one JSON object per line, and never rewrite an old row. | 3 | 10 |
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
 | `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
 | `Name` | `scripts/reachable_graph.py::Name` | Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file. | 2 | 42 |
-| `PageChange` | `scripts/probes/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
-| `Pair` | `scripts/probes/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
 | `Ran` | `scripts/ops_types.py::Ran` | One child: its verdict, its seconds, and the text it printed (kept, never re-read). | 2 | 17 |
 | `Row` | `scripts/report_facts.py::Row` | A fact, its cells, and the one place its rules live. | 2 | 6 |
-| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 2 | 52 |
-| `Space` | `scripts/probes/engine_ab_space.py::Space` | How one page spends its room: the foot it leaves, the air inside, the largest hole. | 2 | 17 |
-| `Verdict` | `scripts/probes/engine_ab_index.py::Verdict` | The claim a run was asked to test, and what the run says about it. | 2 | 5 |
 | `as_utc` | `scripts/life_sources.py::as_utc` | A timestamp as UTC, from an ISO string, an epoch number or a datetime. | 2 | 22 |
 | `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
-| `day_class` | `scripts/probes/engine_ab_index.py::day_class` | Which of the day's two papers an engine composed, in one phrase. | 2 | 3 |
 | `found_nothing` | `scripts/found_nothing.py::found_nothing` | What was searched and the tree it was searched at: the reader's evidence that it ran. | 2 | 3 |
 | `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
 | `read_claims` | `scripts/life_sources.py::read_claims` | Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path). | 2 | 19 |

@@ -113,7 +113,7 @@ def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
 
 
 def test_walls_clean_page_equals_the_recorded_baseline() -> None:
-    """On a clean tree with fresh certificates the page is the pinned 413 B / 65 checks."""
+    """On a clean tree with fresh certificates the page is the pinned 413 B / 66 checks."""
     base = _baselines()
     got = _run("scripts/view.py", "walls")
     checks = int(base["tip-audit checks"])
@@ -132,7 +132,11 @@ def test_walls_clean_page_equals_the_recorded_baseline() -> None:
 def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
     """`--json` prints the rows as data: one parseable object per line, stable keys."""
     ran = _run("scripts/view.py", name, "--json")
-    assert ran.code == 0, ran.stderr
+    # Only `walls` stands in for tip-audit and carries its exit code; `census` and `failures`
+    # exit 0 when they can read their rows, whatever reds the audit itself reports (a stale
+    # receipt must not make this row test un-greenable, or `land-suite` could never write one).
+    want = _run("scripts/tip_audit.py").code if name == "walls" else 0
+    assert ran.code == want, ran.stderr
     lines = ran.stdout.splitlines()
     assert lines, f"view {name} --json printed no rows"
     rows = [json.loads(line) for line in lines]

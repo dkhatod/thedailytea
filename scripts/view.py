@@ -146,6 +146,7 @@ def _audit() -> tip_audit.Audit:
     tip_audit.agree(audit)
     tip_audit.shared(audit)
     tip_audit.reachability(audit)
+    tip_audit.suite_green(audit)
     tip_audit.certs(audit)
     return audit
 
@@ -304,7 +305,7 @@ VIEWS: tuple[View, ...] = (
         verdict=_census_verdict,
         brief=_census_brief,
         full=_census_full,
-        full_budget_bytes=18291,
+        full_budget_bytes=18327,
     ),
     View(
         name="walls",

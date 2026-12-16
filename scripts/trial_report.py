@@ -189,7 +189,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "reap",
         "visibility-ingest",
     }
-)
+) | frozenset({"escapes", "view", "land-check", "land-suite"})  # late lanes/views
 
 #: The coarse gate: what a lane runs when it has not found the scoped path. Kept separate from
 #: `TOOLS` because the pre-registered outcome is a *share*, and two sets are what a share needs.

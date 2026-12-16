@@ -227,8 +227,11 @@ def test_partial_is_exit_1_with_a_known_duration(tmp_path, capsys):
     assert re.search(rf"\d\.\d\s+{re.escape(NO_ROW)}", line), line
 
 
-def test_two_clocks_are_printed_and_never_averaged(tmp_path, capsys):
+def test_two_clocks_are_printed_and_never_averaged(tmp_path, capsys, monkeypatch):
     """Memory says 2.0 s, the lake says 30.0 s: print both, and no number between them."""
+    # The age column is a real-clock float against the fixture's fixed ts (2.5 days today) and
+    # collides with the forbidden strings; age is another test's subject, so pin it here.
+    monkeypatch.setattr(cost, "_age_days", lambda stamp, now: "0.0")
     mem = memory_lake(tmp_path, row(CHEAP, 239, 2.0))
     lake = lake_at(tmp_path, CHEAP)  # 3000 ms
     code = run("--memory", str(mem), "--lake", str(lake), "--", "pytest", CHEAP)

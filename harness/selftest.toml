@@ -729,6 +729,13 @@ and against what base", and its answer is a *list*, not a verdict -- `scripts/ch
 --changed` and the three linters are the gates that read it, and each has its own row. A probe
 here would need a checkout with a lane on it, which is the one thing a temp tree cannot have."""
 
+[[excluded]]
+glob = "scripts/land_check.py"
+why = """the landing floor (`make land-check BASE=<sha>` and `make land-suite`): it sequences the
+existing verbs (owner tests, parity trio, sizes, static delta, rederive, tip-audit) and writes
+the suite-green receipt, so its answer is the steps' own exit codes and the receipt, not a probe
+a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own its refusals."""
+
 [[registered]]
 entry = "scripts/reachable.py"
 why = """`make reachable` — every module under `scripts/` and `harness/` classified live, manual, one-shot
