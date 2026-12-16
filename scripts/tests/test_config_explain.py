@@ -17,7 +17,6 @@ So the tests here read sources outside the tool:
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,22 +25,22 @@ from typing import Any, ClassVar
 from pydantic_core import PydanticUndefined
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "backend"))
 
 import config_explain  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402
 
 from app.config import Settings  # noqa: E402
 
 
-def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 - our own script, fixed argv, no shell
-        [sys.executable, str(REPO / "scripts" / "config_explain.py"), *args],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+def _run(
+    *args: str, env: dict[str, str] | None = None, script: Path | None = None
+) -> tuple[int, str, str]:
+    target = script or REPO / "scripts" / "config_explain.py"
+    ran = proc.run([sys.executable, str(target), *args], env=env, timeout=60)
+    return ran.code, str(ran.stdout), str(ran.stderr)
 
 
 def test_table_covers_every_settings_key_from_the_model() -> None:
@@ -103,40 +102,40 @@ def test_the_real_missing_list_is_exactly_the_fields_without_a_description() -> 
 
 
 def test_table_prints_every_column_for_every_key() -> None:
-    result = _run()
-    assert result.returncode == 0, result.stderr
+    code, out, err = _run()
+    assert code == 0, err
     for key in Settings.model_fields:
-        assert key in result.stdout
-    assert "MISSING" in result.stdout
-    assert "edition_pages_max" in result.stdout
-    assert "backend/app/config.py:edition_pages_max" in result.stdout
+        assert key in out
+    assert "MISSING" in out
+    assert "edition_pages_max" in out
+    assert "backend/app/config.py:edition_pages_max" in out
 
 
 def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
-    result = _run("--key", "edition_pages_max")
-    assert result.returncode == 0, result.stderr
-    assert "EDITION_PAGES_MAX" in result.stdout
-    assert "TDT_EDITION_PAGES_MAX" in result.stdout
-    assert "default: 100" in result.stdout
-    assert "type: int" in result.stdout
-    assert "source: backend/app/config.py:edition_pages_max" in result.stdout
-    assert "page ceiling" in result.stdout
+    code, out, err = _run("--key", "edition_pages_max")
+    assert code == 0, err
+    assert "EDITION_PAGES_MAX" in out
+    assert "TDT_EDITION_PAGES_MAX" in out
+    assert "default: 100" in out
+    assert "type: int" in out
+    assert "source: backend/app/config.py:edition_pages_max" in out
+    assert "page ceiling" in out
 
 
 def test_an_unknown_key_exits_one_and_is_not_a_model_failure() -> None:
-    result = _run("--key", "not_a_setting")
-    assert result.returncode == 1
-    assert "no such key" in result.stderr
-    assert "NOT MEASURED" not in result.stderr + result.stdout
+    code, out, err = _run("--key", "not_a_setting")
+    assert code == 1
+    assert "no such key" in err
+    assert "NOT MEASURED" not in err + out
 
 
 def test_running_does_not_construct_settings_or_need_credentials() -> None:
     """Importing the class is not starting the app: no DATABASE_URL, SECRETS_KEY, or .env."""
     env = {"PATH": "/usr/bin:/bin", "HOME": str(REPO)}
-    result = _run("--key", "secrets_key", env=env)
-    assert result.returncode == 0, result.stderr
-    assert "default: (required)" in result.stdout
-    assert "NOT MEASURED" not in result.stderr
+    code, out, err = _run("--key", "secrets_key", env=env)
+    assert code == 0, err
+    assert "default: (required)" in out
+    assert "NOT MEASURED" not in err
 
 
 def test_an_unreadable_model_is_not_measured_and_exits_two(tmp_path: Path) -> None:
@@ -148,12 +147,7 @@ def test_an_unreadable_model_is_not_measured_and_exits_two(tmp_path: Path) -> No
     broken.mkdir(parents=True)
     (broken / "__init__.py").write_text("")
     (broken / "config.py").write_text('raise RuntimeError("broken settings model")\n')
-    result = subprocess.run(  # noqa: S603 - the copied script, fixed argv, no shell
-        [sys.executable, str(script)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 2
-    assert "NOT MEASURED" in result.stderr
-    assert result.stdout == ""
+    code, out, err = _run(script=script)
+    assert code == 2
+    assert "NOT MEASURED" in err
+    assert out == ""

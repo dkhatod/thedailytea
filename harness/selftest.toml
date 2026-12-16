@@ -202,6 +202,15 @@ valid = { args = ["ARGS=--list"], expect = "text" }
 invalid = { args = ["ARGS=no-such-gate"], expect = "refuses" }
 
 [[instrument]]
+name = "config"
+entry = "scripts/config_explain.py"
+command = "make config"
+timeout = 20
+invoker = "manual: the settings table a lane reads before hardening an instance; `make config KEY=<name>` is one key, no gate runs it"
+valid = { args = ["KEY=edition_pages_max"], expect = "text" }
+invalid = { args = ["KEY=no-such-setting"], expect = "refuses" }
+
+[[instrument]]
 name = "trial-report"
 entry = "scripts/trial_report.py"
 command = "make trial-report"
