@@ -836,7 +836,7 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 12,
    "targets": [
     "land-check",
     "land-suite",
@@ -846,7 +846,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 438,
+   "lines": 443,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3003,7 +3003,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39026,
+  "orphan_lines": 39031,
   "views_without_ir": 0
  }
 }

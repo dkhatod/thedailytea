@@ -386,9 +386,12 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     assert calls == ["review"]
     out = capsys.readouterr().out
     assert "land-check: review" in out, out
-    assert f"green — 7 of 7 step(s) green against {sha}" in out, out
+    assert f"green — 6 of 6 step(s) green against {sha}" in out, out
 
+    # A refused verdict answers before the six stages, so a blocked lane pays one git call.
     calls.clear()
     monkeypatch.setattr(land_check, "review_gate", lambda *a, **k: (1, "example.json: BLOCKED"))
     assert land_check.run_checks(sha, root=root, run=fake, lane="lane/x") == 1
-    assert "red — 1 of 7 step(s) red" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "review refused" in out and "did not run" in out, out
+    assert calls == []

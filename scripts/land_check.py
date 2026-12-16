@@ -270,11 +270,16 @@ def run_checks(
     ):
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
-    python = sys.executable
-    steps: list[tuple[str, Callable[[], tuple[int, str]]]] = []
     if lane is not None:
-        steps.append(("review", lambda: review_gate(base, lane, root, run)))
-    steps += [
+        # Cheap refusal first: the six stages cost minutes, and a missing or blocked verdict is
+        # answered in one git call. The six steps did not run, so say that rather than "0 of 6".
+        code, detail = review_gate(base, lane, root, run)
+        print(f"land-check: {'review':<12} · exit {code} · {detail}", flush=True)
+        if code != 0:
+            print(f"land-check: red — review refused against {base}; the six stages did not run")
+            return code
+    python = sys.executable
+    steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
         (
             "owner-tests",
             lambda: _code_summary(
