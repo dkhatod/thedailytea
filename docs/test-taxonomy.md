@@ -172,15 +172,25 @@ buys almost nothing: the denominator is what a map is worth, so prefer fewer mod
 mutation sets over more modules with `--max 1`.
 
 **And the baseline is the second gate.** A probe first runs every test that imports the module, to
-prove the tree is green before it breaks anything. Two of the four modules measured here never got
+prove the tree is green before it breaks anything. Two of the eight modules tried here never got
 that far — `pytest exit 124`, the baseline timed out — so a map was impossible at any `--max`:
 
 | module | test files importing it | outcome |
 |---|---|---|
 | `backend/app/core/weather_prefs.py` | 2 | green, 1.9 s, 1 mutant judged |
+| `backend/app/core/picture_quality.py` | 10 | green, 91 s, 8 judged — then re-taken from the lake at 59 s |
+| `backend/app/services/source_tag_report.py` | 1 | green, 14.2 s, 10 judged, **0 killed** |
+| `backend/app/services/picture_scope.py` | 1 | green, 22.3 s, 10 judged, 8 killed |
 | `backend/app/core/matte.py` | 12 | green, 82.8 s, 10 judged |
 | `backend/app/curated/flow/book.py` | 89 | **baseline timeout** (`exit 124`) |
 | `backend/app/curated/contracts/facts.py` | 247 | **baseline timeout** (`exit 124`) |
+
+Six modules below thirteen importers went green; two above eighty-nine did not. Nothing between
+thirteen and eighty-nine was measured, so "roughly a dozen" is a bracket, not a threshold — and
+`backend/app/services/layouts.py` (11 importers) remains **unknown**: it was batched with
+`picture_quality` by a command whose output was piped through a `grep`, which hid both the exit code
+and the reason. Do not pipe a probe through a filter that can hide its refusal — redirect to a file
+and read the file.
 
 So a module is worth a map when it has something to mutate **and** few enough importers to baseline
 green inside `--timeout` (default 60 s) — that is the flag `mutation_probe.baseline` is given;
