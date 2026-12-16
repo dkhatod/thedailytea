@@ -13,7 +13,8 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   file has one answer instead of two.
 - `record` -- write the input set of every wall whose inputs moved, with the sha it was read at and
   the seconds the read cost. It may not *upgrade* a certificate nobody re-read: a wall whose inputs
-  did not move keeps its older sha, and `only` narrows the write further, to the walls a caller
+  did not move keeps its older sha -- unless that reading was red at another tree, which a run
+  re-reading the wall here replaces -- and `only` narrows the write further, to the walls a caller
   actually ran.
 - `refresh` -- the remedy as one verb. It says which walls are stale and what each cost the last
   time it was read, runs exactly their own commands, and signs the ones that *reported*: a wall
@@ -101,7 +102,9 @@ def record(
     What the file asserts is that somebody read the wall here -- true or red, `make sabotage`'s
     own verdict stays the wall's -- so the next tree that moves an input has to read it again.
     A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
-    certificate nobody re-read, which would let one lane's re-read sign for the other three.
+    certificate nobody re-read, which would let one lane's re-read sign for the other three. The
+    exception is a red reading taken at another tree: it is evidence about that tree, so a run
+    that re-read the wall here replaces it even when the digest matches.
 
     `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
     refresh that read three walls cannot sign the fourth; `seconds` is what each of those reads
@@ -139,12 +142,17 @@ def record(
                 rows[name] = kept[name]
             continue
         said = (states or {}).get(name)
+        old = kept.get(name, {})
         # Keep a certificate on the same tree -- unless a caller brought the verdict it never had.
         # A hand signature is only ever replaced by a run's, and `refresh` is the caller that has
         # one; without this, `--record`'s refusal names a verb that cannot clear what it wrote.
-        signed = bool(kept.get(name, {}).get("state"))
-        if kept.get(name, {}).get("inputs") == digest and (signed or not said):
-            rows[name] = kept[name]
+        # A *red* reading is the other exception: it is evidence about the tree it was read at,
+        # never a clearance for this one, so a run that re-read the wall here replaces it even
+        # when the digest matches -- a fix outside the declared table cannot move the digest.
+        signed = bool(old.get("state"))
+        red_elsewhere = old.get("state") == "red" and old.get("sha") != head
+        if old.get("inputs") == digest and (signed or not said) and not (said and red_elsewhere):
+            rows[name] = old
             continue
         stamp = {"sha": head, "inputs": digest}
         cost = (seconds or {}).get(name, kept.get(name, {}).get("seconds"))
@@ -241,8 +249,9 @@ def refresh(root: Path = ROOT) -> int:
     own verdict is signed whatever its exit code, with `state` saying what it said -- `make
     sabotage` exits 1 on its coverage pin and that is a red *reading*, not an absentee -- while a
     wall that printed no verdict keeps its old certificate and is named on stderr, a wall whose
-    digest did not move is not run at all, and one command's failure does not throw away the reads
-    beside it.
+    digest did not move is not run at all unless its last reading was red at another tree (a red
+    stamp is not a clearance, and a fix outside the declared table leaves the digest still while
+    the wall moves), and one command's failure does not throw away the reads beside it.
 
     Each line it runs is the wall's own `remedy`, and the digest it compares is derived from the
     wall's `command`: two facts, one row each, adjacent where a reader argues with them.
@@ -254,7 +263,9 @@ def refresh(root: Path = ROOT) -> int:
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
     table = {wall.name: wall.remedy for wall in tip_audit.WALLS}
     current = tip_audit.walls(root)
-    stale = [one[0] for one in current if one[3] != tip_audit.OK]
+    stale = [
+        one[0] for one in current if one[3] != tip_audit.OK or (one[4] == "red" and one[2] != head)
+    ]
     if not stale:
         print(
             f"walls-refresh: 0 of {len(current)} wall(s) to re-read at {head} - nothing to "
