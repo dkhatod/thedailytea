@@ -716,7 +716,7 @@ def test_a_citation_in_parentheses_may_carry_its_own_backticks() -> None:
 
 
 def test_a_backticked_path_inside_parenthesised_prose_is_a_citation() -> None:
-    r"""The parenthesised branch captures prose that contains a backticked path; try the inner span.
+    r"""The parenthesised branch captures prose with a backticked path inside; try the inner span.
 
     Measured twice (15 and 16 Dec): a lane wrote `(a review of X: \`scripts/reds.py\`)`, was refused,
     and reworded the row to get green — so the ledger lost the form the docstring recommends.
