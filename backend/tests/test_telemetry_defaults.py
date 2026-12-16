@@ -1,0 +1,325 @@
+"""Telemetry is on by default: a real private directory, a master switch, and kinds.
+
+The recorder exists to answer "what is slow, and did this change make it
+worse?" from data. Owner ruling (16 Dec): telemetry is default ON — the store
+holds job spans (`jobs`), HTTP request spans (`http`) and resource samples
+(`resources`), so the setting is `telemetry_dir`, the master switch is
+`TDT_TELEMETRY`, and `TDT_TELEMETRY_KINDS` narrows what is written.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import stat
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import duckdb
+import pytest
+from pydantic import ValidationError
+
+from app.config import MIN_SECRETS_KEY_BYTES, Settings
+from app.telemetry import KIND_TABLES, PerformanceRecorder, parse_kinds
+from app.telemetry_cli import query_report
+from app.worker import _Job, _run_ingest
+
+VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
+VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
+
+
+def make_settings(**overrides: object) -> Settings:
+    base: dict = {"database_url": VALID_URL, "secrets_key": VALID_KEY}
+    base.update(overrides)
+    return Settings(**base)
+
+
+def _wait_for_spans(socket_path: Path, job_id: str, count: int) -> dict:
+    deadline = 0
+    while deadline < 250:
+        try:
+            result = query_report(socket_path, job_id)
+        except OSError:
+            result = {}
+        if len(result.get("spans", [])) >= count:
+            return result
+        import time
+
+        time.sleep(0.02)
+        deadline += 2
+    raise AssertionError(f"expected {count} spans for job {job_id}, got {result!r}")
+
+
+def _table_counts(directory: Path) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for path in sorted(directory.glob("*.duckdb")):
+        conn = duckdb.connect(str(path), read_only=True)
+        try:
+            for table in KIND_TABLES.values():
+                try:
+                    counts[table] = counts.get(table, 0) + conn.execute(
+                        f"SELECT COUNT(*) FROM {table}"  # noqa: S608 -- fixed table names
+                    ).fetchone()[0]
+                except duckdb.Error:
+                    counts.setdefault(table, 0)
+        finally:
+            conn.close()
+    return counts
+
+
+# --- Default on -------------------------------------------------------------
+
+
+def test_default_settings_are_telemetry_on_with_a_real_private_directory() -> None:
+    """The default is ON with a non-empty, usable, owner-only directory."""
+    settings = make_settings()
+    assert settings.telemetry is True
+    assert settings.telemetry_on is True
+    assert settings.telemetry_dir == ".cache/telemetry"
+    assert settings.telemetry_kinds == ""
+
+    recorder = PerformanceRecorder(Path(settings.telemetry_dir), worker_id="default")
+    recorder.start()
+    try:
+        directory = Path(settings.telemetry_dir)
+        info = directory.lstat()
+        assert stat.S_ISDIR(info.st_mode)
+        assert info.st_uid == os.getuid()
+        assert info.st_mode & 0o077 == 0, oct(info.st_mode)
+        recorder.span("77", "compose", 12, "ok")
+        result = _wait_for_spans(recorder.socket_path, "77", 1)
+        assert result["spans"][0]["stage"] == "compose"
+    finally:
+        recorder.close()
+
+
+def test_empty_directory_or_master_off_disables_everything() -> None:
+    assert make_settings(telemetry_dir="").telemetry_on is False
+    assert make_settings(telemetry=False).telemetry_on is False
+    assert make_settings(telemetry=False, telemetry_dir=".cache/telemetry").telemetry is False
+
+
+def test_env_overrides_and_legacy_aliases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("TDT_TELEMETRY", "false")
+    monkeypatch.setenv("TDT_TELEMETRY_KINDS", "jobs, http")
+    monkeypatch.setenv("TDT_TELEMETRY_DIR", str(tmp_path / "new"))
+    settings = make_settings()
+    assert settings.telemetry is False
+    assert settings.telemetry_kinds == "jobs,http"
+    assert settings.telemetry_dir == str(tmp_path / "new")
+
+    for alias in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
+        monkeypatch.delenv("TDT_TELEMETRY_DIR")
+        monkeypatch.setenv(alias, str(tmp_path / alias))
+        assert make_settings().telemetry_dir == str(tmp_path / alias)
+
+
+def test_unknown_telemetry_kind_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        make_settings(telemetry_kinds="jobs,bogus")
+
+
+# --- Kinds selector ---------------------------------------------------------
+
+
+def test_kind_mapping_is_the_single_owner() -> None:
+    assert KIND_TABLES == {
+        "jobs": "spans",
+        "http": "product_spans",
+        "resources": "resource_samples",
+    }
+    assert parse_kinds("") == frozenset(KIND_TABLES)
+    assert parse_kinds(None) == frozenset(KIND_TABLES)
+    assert parse_kinds("jobs, http") == frozenset({"jobs", "http"})
+    with pytest.raises(ValueError):
+        parse_kinds("jobs, bogus")
+
+
+@pytest.mark.parametrize(
+    ("kinds", "written", "skipped"),
+    [
+        ("jobs", {"spans": 1, "product_spans": 0}, "resource_samples"),
+        ("http", {"spans": 0, "product_spans": 1}, "resource_samples"),
+        ("resources", {"spans": 0, "product_spans": 0}, "resource_samples"),
+    ],
+)
+def test_recorder_writes_only_the_selected_kinds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kinds: str, written: dict, skipped: str
+) -> None:
+    monkeypatch.setattr("app.telemetry._SAMPLE_INTERVAL_SECONDS", 0.01)
+    directory = tmp_path / f"kinds-{kinds}"
+    directory.mkdir(mode=0o700)
+    recorder = PerformanceRecorder(directory, worker_id="kinds", kinds=kinds)
+    recorder.start()
+    try:
+        recorder.span("123", "compose", 45, "ok")
+        recorder.http_span(
+            method="GET",
+            route="/healthz",
+            status=200,
+            duration_ms=1.5,
+            query_count=0,
+            rows_returned=0,
+            response_bytes=10,
+        )
+        import time
+
+        time.sleep(0.15)
+    finally:
+        recorder.close()
+    counts = _table_counts(directory)
+    for table, count in written.items():
+        assert counts.get(table, 0) == count, (kinds, table, counts)
+    if "resources" in kinds:
+        assert counts.get(skipped, 0) > 0, counts
+    else:
+        assert counts.get(skipped, 0) == 0, counts
+    assert recorder.dropped == 0
+
+
+# --- Ingest path passes the hooks ------------------------------------------
+
+
+async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Path) -> None:
+    """The scheduled path must pass on_source/on_stage so fetch/store spans exist."""
+    directory = tmp_path / "perf"
+    directory.mkdir(mode=0o700)
+    recorder = PerformanceRecorder(directory, worker_id="ingest")
+    recorder.start()
+    source_id = uuid.uuid4()
+
+    async def refresh(*args, **kwargs):
+        kwargs["on_stage"](source_id, "fetch", 11, "ok")
+        kwargs["on_stage"](source_id, "store", 7, "ok")
+        kwargs["on_source"](source_id, 20, "ok")
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("app.worker._refresh", refresh)
+    monkeypatch.setattr("app.worker.pay_owed_for_paper", AsyncMock())
+    monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
+    job = _Job(55, "ingest", uuid.uuid4(), "schedule", None)
+    try:
+        await _run_ingest(
+            AsyncMock(),
+            AsyncMock(),
+            job,
+            uuid.uuid4(),
+            "worker",
+            datetime.now(UTC),
+            None,
+            None,
+            timedelta(),
+            None,
+            1,
+            telemetry=recorder,
+        )
+        result = _wait_for_spans(recorder.socket_path, "55", 4)
+        stages = {(span["stage"], span["source_id"]) for span in result["spans"]}
+        assert ("fetch", str(source_id)) in stages
+        assert ("store", str(source_id)) in stages
+        assert ("source", str(source_id)) in stages
+        assert ("job", None) in stages
+    finally:
+        monkeypatch.undo()
+        recorder.close()
+
+
+async def test_fetch_now_ingest_passes_stage_callback_to_fetch_one(monkeypatch) -> None:
+    source_id = uuid.uuid4()
+    recorder = MagicMock()
+    seen: dict = {}
+
+    async def fetch_one(*args, **kwargs):
+        seen.update(kwargs)
+        kwargs["on_stage"](source_id, "fetch", 3, "ok")
+        kwargs["on_source"](source_id, 4, "ok")
+
+    monkeypatch.setattr("app.worker._fetch_one", fetch_one)
+    monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
+    job = _Job(56, "ingest", uuid.uuid4(), "manual", None, source_id=source_id)
+    await _run_ingest(
+        AsyncMock(),
+        AsyncMock(),
+        job,
+        uuid.uuid4(),
+        "worker",
+        datetime.now(UTC),
+        None,
+        None,
+        timedelta(),
+        None,
+        1,
+        telemetry=recorder,
+    )
+    assert "on_stage" in seen and "on_source" in seen
+    recorder.span.assert_any_call("56", "fetch", 3, "ok", source_id=str(source_id))
+    recorder.span.assert_any_call("56", "source", 4, "ok", source_id=str(source_id))
+
+
+# --- Master toggle at the process adapters ---------------------------------
+
+
+def test_worker_cli_respects_master_toggle(monkeypatch, tmp_path: Path) -> None:
+    from app import worker_cli
+
+    monkeypatch.setenv("RUN_WORKER", "1")
+    monkeypatch.setattr("app.main.setup_logging", lambda: None)
+    monkeypatch.setattr(worker_cli, "worker_id", lambda: "worker")
+    monkeypatch.setattr(worker_cli, "register_plugins", lambda *args: ({}, []))
+    monkeypatch.setattr(worker_cli, "catalog_blocking", lambda *args: None)
+    monkeypatch.setattr(worker_cli, "beat_once_blocking", lambda *args: None)
+    monkeypatch.setattr(worker_cli.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(worker_cli, "async_sessionmaker", lambda *args, **kwargs: MagicMock())
+    monkeypatch.setattr(worker_cli, "load_provider_apps", AsyncMock(return_value={}))
+    monkeypatch.setattr(
+        worker_cli.db,
+        "create_async_engine_from_settings",
+        lambda *args: SimpleNamespace(dispose=AsyncMock()),
+    )
+    settings = SimpleNamespace(
+        plugins_dir=None,
+        telemetry=False,
+        telemetry_dir=str(tmp_path),
+        telemetry_kinds="",
+        ingest_lead_time_minutes=5,
+        secrets_key=SimpleNamespace(get_secret_value=lambda: "test"),
+    )
+    monkeypatch.setattr(worker_cli, "load_settings", lambda: settings)
+    factory = MagicMock()
+    monkeypatch.setattr("app.telemetry.PerformanceRecorder", factory)
+    tick = MagicMock(side_effect=KeyboardInterrupt)
+    monkeypatch.setattr(worker_cli, "work_tick_blocking", tick)
+    with pytest.raises(KeyboardInterrupt):
+        worker_cli.main()
+    factory.assert_not_called()
+    assert tick.call_args.kwargs["telemetry"] is None
+
+
+def test_http_middleware_respects_master_toggle_and_kinds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    off = tmp_path / "off"
+    with TestClient(create_app(make_settings(telemetry=False, telemetry_dir=str(off)))) as client:
+        assert client.get("/healthz").status_code == 200
+    assert not off.exists()
+
+    empty = tmp_path / "empty"
+    with TestClient(create_app(make_settings(telemetry_dir=str(empty)))) as client:
+        assert client.get("/healthz").status_code == 200
+    assert not empty.exists()
+
+    jobs_only = tmp_path / "jobs"
+    jobs_only.mkdir(mode=0o700)
+    with TestClient(
+        create_app(make_settings(telemetry_dir=str(jobs_only), telemetry_kinds="jobs"))
+    ) as client:
+        assert client.get("/healthz").status_code == 200
+    assert _table_counts(jobs_only).get("product_spans", 0) == 0
