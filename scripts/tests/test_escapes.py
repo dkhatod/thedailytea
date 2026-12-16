@@ -9,6 +9,7 @@ that holds no defect are exit 2, never `0 escapes`.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
         sys.path.insert(0, _path)
 
 import escapes  # noqa: E402  # pyrefly: ignore[missing-import]
+import makefile_census  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
@@ -342,6 +344,62 @@ def test_a_script_a_recipe_only_ls_greps_or_test_fs_is_run_by_no_gate(
     argv = ["--root", str(repo), "--since", "2026-12-15", "--until", "2026-12-15"]
     assert escapes.main(argv) == 2
     assert "0 of 0" in capsys.readouterr().err
+
+
+def test_uv_run_flags_before_a_runner_are_walked_never_popped() -> None:
+    """A flagged `uv run` (the denominator gate's `--no-project --with duckdb`) never crashes
+    the classifier and still names `python` as the runner that executes the script."""
+    assert not makefile_census.reads_only(
+        ["uv", "run", "--no-project", "--with", "duckdb", "python", "scripts/x.py"]
+    )
+    assert makefile_census.reads_only(["uv", "run", "--quiet", "cat", "scripts/x.py"])
+    assert makefile_census.reads_only(["uv", "run", "--help"])
+    line = (
+        "@uv run --no-project --with duckdb python scripts/denominator.py $(ARGS); "
+        'rc=$$?; echo "denominator: exit $$rc" >&2; exit $$rc'
+    )
+    assert escapes._executed(line, "scripts/denominator.py")
+
+
+def test_python_m_pytest_and_unittest_run_the_file() -> None:
+    """`python -m pytest x.py` runs pytest on x.py, not a read-only inline command."""
+    assert not makefile_census.reads_only(["python", "-m", "pytest", "scripts/x.py"])
+    assert not makefile_census.reads_only(["python", "-m", "unittest", "scripts/x.py"])
+    assert makefile_census.reads_only(["python", "-m", "py_compile", "scripts/x.py"])
+    assert escapes._executed("python -m pytest scripts/x.py", "scripts/x.py")
+    assert escapes._executed("uv run python -m pytest scripts/x.py", "scripts/x.py")
+    assert not escapes._executed("python -m py_compile scripts/x.py", "scripts/x.py")
+
+
+def test_a_shell_c_payload_is_classified_by_what_it_runs() -> None:
+    """`sh -c "python x.py"` runs the script; `sh -c "bash -n x.py"` only checks it."""
+    assert not makefile_census.reads_only(["sh", "-c", "python scripts/x.py"])
+    assert not makefile_census.reads_only(["bash", "-c", "python scripts/x.py"])
+    assert makefile_census.reads_only(["sh", "-c", "bash -n scripts/x.py"])
+    assert escapes._executed('sh -c "python scripts/x.py"', "scripts/x.py")
+    assert escapes._executed('bash -c "python scripts/x.py"', "scripts/x.py")
+    assert not escapes._executed('sh -c "bash -n scripts/x.py"', "scripts/x.py")
+    assert not escapes._executed('echo sh -c "python scripts/x.py"', "scripts/x.py")
+
+
+def test_every_catalogue_gate_recipe_through_executed_never_crashes() -> None:
+    """Every real gate recipe's script tokens go through `_executed` without an error, and the
+    denominator gate's `--no-project --with duckdb python scripts/denominator.py` is a run."""
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    gates = escapes.catalogue()
+    assert gates
+    ran: list[tuple[str, str]] = []
+    for gate in gates:
+        lines = (
+            makefile_census.recipe_lines(makefile, gate.id)
+            if gate.kind == "make"
+            else tuple(str(gate.runs or "").splitlines())
+        )
+        for line in lines:
+            for script in re.findall(r"(?:scripts|harness)/[\w./-]+\.py", line):
+                if escapes._executed(line, script):
+                    ran.append((gate.id, script))
+    assert ("denominator", "scripts/denominator.py") in ran
 
 
 def test_a_ci_kind_gate_id_in_a_make_row_is_not_a_make_gate(tmp_path: Path) -> None:

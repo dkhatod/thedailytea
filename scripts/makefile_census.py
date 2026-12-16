@@ -19,6 +19,7 @@ measure. That rule, and the marginals that settled it, are documented next to th
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,66 @@ NON_GATE = "non-gate"
 
 #: Shell programs that run the file named as their argument.
 RUNNER = re.compile(r"^(python[\d.]*|uv|pytest|bash|sh)$")
+
+#: Python modules whose `-m <module>` form only inspects the named file.
+_READ_ONLY_MODULES = frozenset({"compileall", "json.tool", "py_compile", "tabnanny"})
+
+#: `uv run` flags that take a value, so the value is skipped rather than taken for the tool.
+_UV_RUN_VALUE_FLAGS = frozenset(
+    {
+        "-C",
+        "-P",
+        "-f",
+        "-i",
+        "-p",
+        "-w",
+        "--allow-insecure-host",
+        "--cache-dir",
+        "--color",
+        "--config-file",
+        "--config-setting",
+        "--config-settings-package",
+        "--constraint",
+        "--default-index",
+        "--directory",
+        "--env-file",
+        "--exclude-newer",
+        "--exclude-newer-package",
+        "--extra",
+        "--extra-index-url",
+        "--find-links",
+        "--fork-strategy",
+        "--group",
+        "--index",
+        "--index-strategy",
+        "--index-url",
+        "--keyring-provider",
+        "--link-mode",
+        "--no-binary-package",
+        "--no-build-isolation-package",
+        "--no-build-package",
+        "--no-editable-package",
+        "--no-extra",
+        "--no-group",
+        "--no-sources-package",
+        "--only-group",
+        "--override",
+        "--package",
+        "--prerelease",
+        "--prerelease-package",
+        "--project",
+        "--python",
+        "--python-platform",
+        "--refresh-package",
+        "--reinstall-package",
+        "--resolution",
+        "--upgrade-group",
+        "--upgrade-package",
+        "--with",
+        "--with-editable",
+        "--with-requirements",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -131,27 +192,112 @@ def recipe_lines(text: str, target: str) -> tuple[str, ...]:
     return tuple(recipe.get(target, ()))
 
 
+def shell_command(words: Sequence[str]) -> str | None:
+    """The command string of a `sh -c` or `bash -c` head, or None when the words are not one.
+
+    Only the head shell counts: `echo sh -c "..."` is data, and a shell without `-c` runs its
+    file argument directly.
+    """
+    if not words or Path(words[0]).name not in ("bash", "sh"):
+        return None
+    for index, word in enumerate(words[1:], start=1):
+        if word == "--":
+            return None
+        if word.startswith("--"):
+            continue
+        if word.startswith("-"):
+            if word.startswith("-c") and len(word) > 2:
+                return word[2:]
+            if "c" in word[1:]:
+                return words[index + 1] if index + 1 < len(words) else ""
+            continue
+        return None
+    return None
+
+
+def _payload_words(payload: str) -> list[str]:
+    """The words of a shell `-c` string; unmatched quotes fall back to a plain split."""
+    lex = shlex.shlex(payload, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    try:
+        return list(lex)
+    except ValueError:
+        return payload.split()
+
+
+def _python_reads_only(args: Sequence[str]) -> bool:
+    """`-c` runs inline code (read-only for the named file); `-m <module>` runs the module.
+
+    `-m pytest` and `-m unittest` are runners; a module like `py_compile` only reads the file,
+    while any other `-m` executes module code and is not read-only.
+    """
+    index = 0
+    while index < len(args):
+        word = args[index]
+        if word.startswith("--"):
+            index += 1
+            continue
+        if word.startswith("-") and word != "-":
+            if "c" in word[1:]:
+                return True
+            if "m" in word[1:]:
+                module = (
+                    word[2:]
+                    if word.startswith("-m") and len(word) > 2
+                    else (args[index + 1] if index + 1 < len(args) else "")
+                )
+                return module in _READ_ONLY_MODULES
+            index += 1
+            continue
+        break
+    return False
+
+
+def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
+    """The tool words `uv run` invokes after its flags, or None when this is not `uv run`."""
+    if "run" not in args:
+        return None
+    rest = list(args)[args.index("run") + 1 :]
+    index = 0
+    while index < len(rest):
+        one = rest[index]
+        if one == "--":
+            return rest[index + 1 :]
+        if not one.startswith("-"):
+            return rest[index:]
+        index += 2 if one in _UV_RUN_VALUE_FLAGS else 1
+    return []
+
+
 def reads_only(words: Sequence[str]) -> bool:
     """Whether a runner's words up to a file only read it: `bash -n`, `pytest --collect-only`,
     `python -c'x'` and `uv run cat` all name the file without executing it.
 
-    A runner that does execute the file (`bash x.py`, `python x.py`, `uv run python x.py`) is
-    not read-only; `uv run <tool>` is judged by the tool, and an unknown tool only reads it.
+    A runner that does execute the file (`bash x.py`, `python x.py`, `uv run python x.py`,
+    `python -m pytest x.py`, `sh -c "python score.py"`) is not read-only; a shell `-c` payload
+    and `uv run <tool>` are judged by what they run, and an unknown tool only reads it.
     """
-    head, args = Path(words[0]).name, list(words[1:])
-    flags = [one for one in args if one.startswith("-") and not one.startswith("--")]
-    if head.startswith("python"):
-        return any("c" in one or "m" in one for one in flags)
-    if head in ("bash", "sh"):
-        return any("c" in one or "n" in one for one in flags)
-    if head == "pytest":
-        return "--collect-only" in args or "--co" in args
-    if head != "uv" or "run" not in args:
+    if not words:
         return False
-    rest = args[args.index("run") + 1 :]
-    while rest and rest[0].startswith("-"):
-        rest = rest.pop(0)
-    return bool(rest) and (not RUNNER.match(Path(rest[0]).name) or reads_only(rest))
+    head, args = Path(words[0]).name, list(words[1:])
+    if head.startswith("python"):
+        return _python_reads_only(args)
+    if head == "pytest":
+        return any(one in ("--collect-only", "--co") for one in args)
+    if head in ("bash", "sh"):
+        payload = shell_command(words)
+        if payload is None:
+            return any(
+                one.startswith("-") and not one.startswith("--") and "n" in one[1:] for one in args
+            )
+        inner = _payload_words(payload)
+        return reads_only(inner) if inner else True
+    if head != "uv":
+        return False
+    tool = _uv_run_tool(args)
+    if tool is None:
+        return False
+    return not tool or not RUNNER.match(Path(tool[0]).name) or reads_only(tool)
 
 
 def census(
