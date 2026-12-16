@@ -11,7 +11,7 @@ sibling wall proved twelve in the same tree. And the owner was told all four num
 
 None of that needed a human. It needed a tool that reads what the walls already emit and asks
 whether the four of them still describe the same tree. This is that tool, and it is deliberately
-cheap: **no proof is re-run** (the mutation wall costs 62-117 s and this costs 0.2 s), because every
+cheap: **no proof is re-run** (the mutation wall costs minutes and this costs 0.2 s), because every
 defect above is visible in files the walls read.
 
 Four checks, one verdict each -- red means a certificate in somebody's report is not true here:
