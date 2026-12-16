@@ -18,7 +18,9 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
 #: land/final5 adds scripts/tests/test_view_claims.py.
-PINNED_WRITTEN_50 = "a58ae25682d16d182ac3ceaffbe3fcc48108350831ccad290bec3e12e09fd647"
+#: lane/quick-clean-tree-sizes adds scripts/tests/test_check_sizes_clean_tree.py and grows
+#: scripts/check_sizes_base.py past 50 lines.
+PINNED_WRITTEN_50 = "bde4707f6eb1cf6cbda656b968589d11c164ae6589b9ab1eb1fcf39fdfb3cdbc"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

@@ -114,6 +114,27 @@ def test_changed_with_a_named_base_on_a_clean_tree_is_vacuous_not_a_refusal(
     assert "size: refused" in capsys.readouterr().out
 
 
+def test_head_aliases_are_the_working_tree_form_not_a_named_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A literal `== "HEAD"` guard was bypassed by git's own other spellings of HEAD.
+
+    Measured at 7f4e16a67 on a clean tree: `--changed @`, `HEAD~0`, `HEAD^0`, `@~0` and `@{0}` all
+    printed `green (vacuous: nothing changed, so nothing was checked)` and exited 0, although they
+    diff the tree against HEAD itself and can never see committed growth. They refuse like `HEAD`;
+    a named ref at HEAD is still a named base and stays a vacuous green.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/grown.py", CEILING + 1)
+    commit(repo, "over budget, committed")
+
+    for alias in ("@", "HEAD~0", "HEAD^0", "@~0", "@{0}"):
+        assert check_sizes.main(["--changed", alias]) == 2, alias
+        out = capsys.readouterr().out
+        assert "size: refused" in out, (alias, out)
+        assert "vacuous" not in out, (alias, out)
+
+
 def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

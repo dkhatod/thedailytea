@@ -13,9 +13,12 @@ worktree; a brief that says plain `git worktree add` costs 200 MB of copy and co
 The wrapper takes the same options.
 
 **`check_sizes --changed HEAD` measures the working tree - never quote it as proof of a branch.**
-It compares the tree to itself: with nothing changed, no claim and no `--base` it refuses (exit 2),
-and otherwise prints `green (vacuous: nothing changed)`, which certifies nothing. The meaningful form
-is `--changed <integration-ref>` (e.g. `origin/main`); an empty diff against a named base is a
+It compares the tree to itself: with nothing changed, no claim and no `--base` it refuses (exit 2);
+with nothing changed and a claim or `--base` it prints `green (vacuous: nothing changed)`, which
+certifies nothing; with changed files it checks the working tree. Every git spelling of HEAD (`@`,
+`HEAD~0`, `@{0}`) is that same form and refuses the same way, while a named ref that happens to point
+at HEAD is a named base and stays a vacuous green. The meaningful form is
+`--changed <integration-ref>` (e.g. `origin/main`); an empty diff against a named base is a
 vacuous green too, and the line says so. The same trap in other tools: any check whose base
 defaults to `HEAD`.
 

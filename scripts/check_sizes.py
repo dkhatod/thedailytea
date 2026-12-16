@@ -22,10 +22,9 @@ dev-only experiments.
 5. **A code file nobody scoped is named, not passed.** `--changed` also answers for files it
    cannot measure: a changed `.py`/`.svelte` outside every scope root is reported as unmeasured
    and fails, so no whole code root can grow giant while the lane is told "green".
-6. **A refusal when the working-tree form measured nothing.** `--changed` (default `HEAD`) with no
-   `--base`, no recorded claim and no working-tree change cannot name a change set: its diff never
-   sees committed growth, so exit 0 would be a verdict about nothing. A named base (`--changed
-   origin/main`) has named the set: an empty diff against it is a vacuous green, not a refusal.
+6. **A refusal when the working-tree form measured nothing.** `--changed` with no `--base`, no
+   recorded claim and no working-tree change (any HEAD spelling: `@`, `HEAD~0`, `@{0}`) cannot
+   name a change set; a named base's empty diff is a vacuous green, not a refusal.
 
     python scripts/check_sizes.py                  # the gate: the whole tree
     python scripts/check_sizes.py --changed        # only files changed vs HEAD, untracked included
@@ -61,6 +60,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import check_sizes_base  # pyrefly: ignore[missing-import] - a sibling script
 import check_sizes_paths  # pyrefly: ignore[missing-import] - a sibling script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -253,10 +253,11 @@ def main(argv: list[str]) -> int:
         unmeasured = sorted(rel for rel in touched - scoped if code_like(rel))
         files = [row for row in files if row[0] in touched]
         if not files and not unmeasured:
-            if not branch and own is None and not args.base and args.changed == "HEAD":
-                # Working-tree form (`--changed` / `--changed HEAD`) with nothing changed and no
-                # base or claim: its diff never sees committed growth, so no change set can be
-                # named. A named base's empty diff is every file since it -- vacuous green.
+            head_form = check_sizes_base.is_head_spelling(args.changed)
+            if not branch and own is None and not args.base and head_form:
+                # Working-tree form (any spelling of HEAD) with nothing changed and no base or
+                # claim: its diff never sees committed growth, so no change set can be named. A
+                # named base's empty diff is every file since it -- vacuous green.
                 print(
                     "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
                     "- nothing was checked"
@@ -272,12 +273,7 @@ def main(argv: list[str]) -> int:
     # The floor a file is measured from: the caller's `--base`, else this lane's own base. Both
     # are "the size before this change", which is why one ref answers both questions.
     floor_ref = args.base or (own_ref if own is not None else None)
-    if floor_ref:
-        import check_sizes_base  # pyrefly: ignore[missing-import] - a sibling script
-
-        base_counts = check_sizes_base.lines_at_ref(floor_ref)
-    else:
-        base_counts = {}
+    base_counts = check_sizes_base.lines_at_ref(floor_ref) if floor_ref else {}
     # Two different readings, named separately and counted per FILE: a recorded budget
     # is the ratchet (this file grew); a ceiling is the design cap, named as debt when a
     # budget is on file and fatal only for a file with none. A file can breach both, and

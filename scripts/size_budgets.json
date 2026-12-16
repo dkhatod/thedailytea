@@ -1534,7 +1534,7 @@
   "scripts/check_doc_freshness.py": 457,
   "scripts/check_examples.py": 679,
   "scripts/check_page_contract.py": 489,
-  "scripts/check_sizes.py": 439,
+  "scripts/check_sizes.py": 435,
   "scripts/check_sizes_guard.py": 88,
   "scripts/check_sizes_paths.py": 64,
   "scripts/concept_scan.py": 174,

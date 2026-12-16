@@ -447,7 +447,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 439,
+   "lines": 435,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -3000,7 +3000,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38942,
+  "orphan_lines": 38938,
   "views_without_ir": 0
  }
 }

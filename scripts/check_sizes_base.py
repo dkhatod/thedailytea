@@ -1,5 +1,8 @@
 """The floor a changed file is measured from: its size at a base ref, not its budget.
 
+Also owns the other ref question `check_sizes.py` asks: whether a `--changed` ref is a git
+spelling of HEAD (the working-tree form) rather than a named base.
+
 Split out of `check_sizes.py` when the `evidence` scope row did not fit under its recorded 476-line
 budget: this is the one chore in that file that spawns a throwaway worktree, and the rules (what a
 scope is, how lines are counted) stay in `check_sizes.py` and are read from it at call time, never
@@ -9,7 +12,9 @@ also points this at the same repo.
 
 from __future__ import annotations
 
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -47,3 +52,31 @@ def lines_at_ref(ref: str) -> dict[str, int]:
     finally:
         proc.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=root)
         shutil.rmtree(worktree, ignore_errors=True)
+
+
+#: A ref that spells this checkout's HEAD itself: `HEAD`, `@`, `HEAD~0`, `@{0}`, `HEAD^0`.
+HEAD_EXPR = re.compile(r"^(?:HEAD|@)(?:$|[~^@:{])")
+
+
+def is_head_spelling(ref: str) -> bool:
+    """Whether `ref` is a git spelling of this checkout's HEAD, i.e. the working-tree form.
+
+    A literal `== "HEAD"` guard was bypassed by `@`, `HEAD~0` and `@{0}`: git resolves all three
+    to HEAD, so `--changed` diffed the tree against itself, saw no change and printed a vacuous
+    green instead of the refusal. A named ref that happens to point at HEAD (a branch, a sha) is
+    a named change set and stays a vacuous green, so the spelling is checked as well as the sha.
+    """
+    if not HEAD_EXPR.match(ref):
+        return False
+
+    def commit(spec: str) -> str | None:
+        done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
+            ("git", "rev-parse", "--verify", "-q", spec),  # noqa: S607 - git is on PATH
+            cwd=check_sizes.ROOT,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    head = commit("HEAD^{commit}")
+    return head is not None and commit(f"{ref}^{{commit}}") == head
