@@ -223,6 +223,28 @@ def test_every_mode_carries_the_tools_exit_code(
     assert capsys.readouterr().out != "", "a red answer still prints its page or rows"
 
 
+def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code() -> None:
+    """No mocks: a red store on disk reds `view walls` with the code `tip_audit.py` itself exits."""
+    stamps = ROOT / "scripts" / "tip_stamps.json"
+    original = stamps.read_bytes()
+    try:
+        stamps.write_text('{"wall": "not a certificate"}', encoding="utf-8")
+        want = _run("scripts/tip_audit.py").code
+        got = {
+            mode: _run("scripts/view.py", "walls", *flags).code
+            for mode, flags in (
+                ("brief", ()),
+                ("full", ("--full",)),
+                ("json", ("--json",)),
+                ("map", ("--map",)),
+            )
+        }
+    finally:
+        stamps.write_bytes(original)
+    assert want != 0, "a corrupt certificate must red tip_audit, or this parity proves nothing"
+    assert set(got.values()) == {want}, f"view dropped tip_audit's exit {want}: {got}"
+
+
 def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     """A query that answers no rows still refuses instead of printing an empty JSONL page."""
     row = view.BY_NAME["census"]
