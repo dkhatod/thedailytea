@@ -76,20 +76,17 @@ def _table(text: str, header: str) -> list[list[str]]:
     return [_cells(line) for line in got.group(1).strip().splitlines()]
 
 
-def test_the_committed_census_is_what_the_script_prints_now() -> None:
+def test_the_committed_census_is_what_the_script_prints_now(head_tree: Path) -> None:
     sys.path.insert(0, str(ROOT))
     from harness.core import proc  # pyrefly: ignore[missing-import]
 
-    before = CENSUS.read_bytes()
-    try:
-        ran = proc.run([sys.executable, "evidence/projection/census.py"], cwd=ROOT, timeout=300)
-        assert ran.code == 0, ran.stderr
-        assert CENSUS.read_bytes() == before, (
-            "evidence/projection/census.json is stale — run "
-            "`uv run python evidence/projection/census.py` and update the doc's numbers"
-        )
-    finally:
-        CENSUS.write_bytes(before)
+    ran = proc.run([sys.executable, "evidence/projection/census.py"], cwd=head_tree, timeout=300)
+    assert ran.code == 0, ran.stderr
+    out = head_tree / "evidence" / "projection" / "census.json"
+    assert out.read_bytes() == CENSUS.read_bytes(), (
+        "evidence/projection/census.json is stale — run "
+        "`uv run python evidence/projection/census.py` and update the doc's numbers"
+    )
 
 
 def test_the_doc_quotes_the_counts_the_census_holds() -> None:
