@@ -29,7 +29,7 @@ by a reviewed edit to this file, not a parameter — the same rule as `n-plus-on
 
 from __future__ import annotations
 
-from ._shared import PAIR_LINES, pairs_sql
+from ._shared import PAIR_LINES, TEST_RUNS, pairs_sql
 from ._spec import ReportSpec
 
 __all__ = ["REPORTS_ROUTES"]
@@ -59,7 +59,7 @@ REPORTS_ROUTES: dict[str, ReportSpec] = {
         newest_runs AS (
             SELECT run_id,
                    row_number() OVER (ORDER BY started_at DESC NULLS LAST, run_id DESC) AS seq
-            FROM runs),
+            FROM runs WHERE {TEST_RUNS}),
         failing AS (
             SELECT tc.source_file, count(DISTINCT tr.nodeid) AS failures
             FROM (SELECT DISTINCT source_file, nodeid FROM test_coverage) tc

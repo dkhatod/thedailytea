@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from .reports_sql import REPORTS, ReportSpec
-from .reports_sql._shared import DEFAULT_LIMITS, EMPTY_NOTES
+from .reports_sql._catalogue import DEFAULT_LIMITS, EMPTY_NOTES
 
 # Reading a rendered page back lives in tablemd (one walk, two readers) and the
 # terminal scrubber in terminal (one ANSI pattern, the repo's). Re-exported
