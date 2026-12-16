@@ -5,8 +5,8 @@ layouts, then the crown last because it reacts to the final plan. The template f
 composed: it never beat the incumbent arrangement in the measured walk (ADR-0088 amendment 38).
 `flow/search.py` owns the bounded search bodies; this module orchestrates the axes and keeps
 thin aliases for callers that learned the helpers here. Nothing draws, and the critic is never
-imported: the
-caller hands in a judge, a cost and (for the whole-paper contour) its reason builder.
+imported: the caller hands in a judge, a cost and (for the whole-paper contour) its reason
+builder.
 """
 
 from __future__ import annotations

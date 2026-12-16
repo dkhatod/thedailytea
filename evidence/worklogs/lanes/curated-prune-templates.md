@@ -16,6 +16,12 @@
 {"t": "2026-12-16T14:43:00-05:00", "stamp": "observed", "cmd": "python /tmp/cpt-run/compare.py", "exit": 0, "why": "paper-proof"}
 {"t": "2026-12-16T14:44:00-05:00", "stamp": "observed", "cmd": "probe_prune.py 7 base vs changed (DB _c/_d, paired)", "exit": 0, "why": "paired"}
 {"t": "2026-12-16T14:46:00-05:00", "stamp": "observed", "cmd": ".venv/bin/python scripts/adr_index.py --write", "exit": 0, "why": "adr-index"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_walk_templates.py -q", "exit": 0, "why": "owning-test"}
+{"t": "2026-12-16T14:47:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/check_sizes.py --changed 8c4d8e04f", "exit": 0, "why": "sizes"}
+{"t": "2026-12-16T14:47:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/static_delta.py --base 8c4d8e04f", "exit": 0, "why": "static-delta"}
+{"t": "2026-12-16T14:50:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/rederive.py", "exit": 0, "why": "rederive"}
+{"t": "2026-12-16T14:52:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/tip_audit.py --require-tip", "exit": 0, "why": "tip-audit"}
+{"t": "2026-12-16T15:00:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=8c4d8e04f", "exit": null, "why": "verify-changed"}
 ```
 
 ## 1. Where I started, and why there
@@ -75,6 +81,11 @@ per-compose CPU time (or run both trees interleaved) would have removed the need
 - Probe after: ~2 min.
 - Paired issue 7: ~90 s.
 - `make lane-start` queued in `memguard.sh` and was killed at my 80 s cap.
+- `make verify-changed BASE=8c4d8e04f`: static stage green in ~50 s; its `make tests` stage
+  (253 attributable test files for the curated flow import closure) queued on the capacity guard
+  behind another lane's `verify-fast` (`cpu 4/4 held`, queue 0-44 s / 900 s observed).
+- One heavy crown test (`test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread`)
+  timed out at conftest's 300 s under load 12 in the four-file curated run; retried alone.
 
 ## 7. What I would delete, and what I would keep
 
