@@ -388,19 +388,21 @@ def _lake_provenance(lake: Path, tree: str) -> dict[str, int]:
     try:
         conn = duckdb.connect(str(lake), read_only=True)
         try:
-            runs = conn.execute("SELECT count(*) FROM runs").fetchone()[0]
+            row = conn.execute("SELECT count(*) FROM runs").fetchone()
+            runs = int(row[0]) if row and row[0] is not None else 0
             at_tree = 0
             if tree:
-                at_tree = conn.execute(
+                at = conn.execute(
                     "SELECT count(*) FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
                     " WHERE g.sha LIKE ?",
                     [f"{tree}%"],
-                ).fetchone()[0]
+                ).fetchone()
+                at_tree = int(at[0]) if at and at[0] is not None else 0
         finally:
             conn.close()
     except Exception:  # a lake without runs/git_snapshots has no provenance to read
         return {"runs": 0, "at_tree": 0}
-    return {"runs": int(runs or 0), "at_tree": int(at_tree or 0)}
+    return {"runs": runs, "at_tree": at_tree}
 
 
 def _lake_window(lake: Path) -> tuple[str, str]:

@@ -33,8 +33,9 @@ subset, or a named twin whose keeper is chosen by known-and-lower cost) · `decl
 ## What one report prints
 
 ```
-measured: tree 918ce0fbc · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21
-kill maps: 3 module(s), 36 mutants, 297.8s of mutation, 47 test files inside them; every killer recorded (no -x)
+measured: tree 615e94ec3 · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21 (128 run(s) in the lake, 0 recorded at this tree)
+           window edges compare kill maps (UTC +00:00) with lake runs (the recorder's local clock, no offset): treat an edge as +-the local offset
+kill maps: 3 module(s), 36 mutants, 297.8s of mutation, 47 test files inside them; every killer recorded (no -x); 3/3 source=importers (no per-line coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 · main 8/3/1 · services/compose 1/11
 defect corpus: 14 caught / 19 replayed; 45 nodeid(s) in this tree, 41 no longer collected
 refusal codes: 246 asserted (243 owned by one test); census: backend/tests/test_reason_coverage.py
 cost: 5049 known / 8885 tests, 14 file(s) with peak MB; flake: named for 8089 test(s)
@@ -45,6 +46,7 @@ unmeasured: 8093 of 8885 tests — the model is BLIND, not exonerating: 3 app mo
 redundant: 20 of 8885 tests — another test covers every break they notice; read it against the unmeasured count above, never alone
 unproven: 392 of 8885 tests — inside the modules a kill map covers, and no signal earned them
   their cost: 0.2s known for 47 of them; 345 have no measured duration (never counted as cheap)
+  a survivor is bounded by the map's reach: in the 3 module(s) mapped source=importers the whole importer set ran for every mutant, so 0 killed there says those importers notice none of these breaks — never that the module's tests are worthless
 ```
 
 **The headline leads with `unmeasured` and `redundant` is second, and the denominator is on the
