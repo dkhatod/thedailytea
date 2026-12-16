@@ -1426,7 +1426,7 @@
   "frontend/src/routes/profile/+page.svelte": 114,
   "frontend/src/routes/recipes/+page.svelte": 422,
   "frontend/src/routes/register/+page.svelte": 12,
-  "frontend/src/routes/sources/+page.svelte": 224,
+  "frontend/src/routes/sources/+page.svelte": 208,
   "frontend/src/routes/sources/HomeOverview.svelte": 265,
   "harness/bin/corpus.py": 58,
   "harness/bin/env.py": 69,
