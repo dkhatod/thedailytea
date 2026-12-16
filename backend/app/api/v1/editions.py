@@ -15,7 +15,6 @@ import json
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from time import perf_counter
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -24,10 +23,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.api.v1.edition_entries import item_entry, preview_entries
+from app.api.v1.edition_entries import item_entry
 from app.api.v1.pictures import router as pictures_router
 from app.core.auth import service as auth_service
-from app.core.edition_limits import edition_pages_max
 from app.core.errors import AppError
 from app.core.job_keys import dedupe_key
 from app.schemas.editions import (
@@ -38,7 +36,6 @@ from app.schemas.editions import (
     EditionNote,
     EditionPreviewResponse,
     EditionSummary,
-    SectionFill,
 )
 from app.schemas.jobs import (
     FailedPaperJobResponse,
@@ -48,21 +45,18 @@ from app.schemas.jobs import (
 )
 from app.schemas.page_plans import EditionPagePlanResponse
 from app.services import curated_preview
-from app.services.compose import ComposeService
 from app.services.composer_record import plan_index_rows
 from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
-from app.services.layouts import validate_layout, without_legacy_feed_keys
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
-# edition will print it; `fullest` is each section with the window and the seen
-# set off, so a reader can see the shape rather than the day's harvest; `sketch`
-# composes the shape with sample type, so a reader with three stories can still
-# judge a ten-page section (`docs/paper-flow-design.md` §5).
-PREVIEW_MODES = frozenset({"today", "fullest", "sketch"})
+# edition will print it; `fullest` is each desk with the window and the seen set
+# off, so a reader can see the shape rather than the day's harvest. `sketch` is
+# no longer a preview question: the legacy engine was its only supplier.
+PREVIEW_MODES = frozenset({"today", "fullest"})
 
 
 class PreviewModeError(AppError):
@@ -125,16 +119,14 @@ async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResp
     )
 
 
-async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> str:
-    """404 (never 403) when the paper is not the caller's, and the engine that prints it."""
+async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
+    """404 (never 403) when the paper is not the caller's."""
     row = await session.execute(
-        text("SELECT composer FROM profiles WHERE id = :p AND user_id = :u"),
+        text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u"),
         {"p": profile_id, "u": user_id},
     )
-    composer = row.scalar_one_or_none()
-    if composer is None:
+    if row.scalar_one_or_none() is None:
         raise NotFoundError("profile")
-    return cast("str", composer)
 
 
 @router.post("/profiles/{profile_id}/editions")
@@ -174,89 +166,37 @@ async def post_edition_preview(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
-    """Draw the edition a submitted layout would make, and write nothing.
+    """Draw the paper the next edition would print, and write nothing.
 
-    The plan runs through the same reads and the same solver as a real compose,
-    so a preview cannot promise a page the scheduler will not print. A layout
-    that would not save is refused here for the same reason: the preview is not
-    a place to test a value the paper may not hold.
+    Preview is curated-only: `services.curated_preview.preview` runs the same
+    engine a compose does and returns the plan it decided. A draft `layout` is
+    refused with `preview_layout_unsupported` (422) and is never composed; a
+    `sketch` request is refused as an unknown mode (`invalid_preview_mode`).
 
     `mode` chooses the question: `today` (default) shows what the next edition
-    prints; `fullest` shows each section when it is full, with the window and the
-    seen set off and every cap kept; `sketch` fills each allowance with sample
-    type from the reader's own items, copied, so the shape can be judged before
-    the stories exist. All of them answer with `fill`, so a short section can say
-    *why* it is short instead of looking broken (TASK-DK0123).
+    prints; `fullest` shows one desk when it is full, with that desk's window
+    and seen set off and every cap kept. Both answer with `fill`, so a short
+    desk can say *why* it is short instead of looking broken (TASK-DK0123).
     """
-    composer = await _own_profile_id(session, user.id, profile_id)
+    await _own_profile_id(session, user.id, profile_id)
     body = await request.json()
     draft = body.get("layout") if isinstance(body, dict) else None
     mode = body.get("mode", "today") if isinstance(body, dict) else "today"
     if mode not in PREVIEW_MODES:
         raise PreviewModeError()
-    # Every question but "today" is about one section (TASK-DK0180). A preview
-    # that names none would have to open the whole paper, which is how one
-    # section with no length used to drag the drawing into the page ceiling.
+    # Every question but "today" is about one desk (TASK-DK0180). A preview that
+    # names none would have to open the whole paper.
     section = body.get("section") if isinstance(body, dict) else None
     if mode != "today" and not isinstance(section, str):
         raise PreviewSectionError()
-    # A draft echoing a stored layout still carries a retired `feed.types`, which
-    # the composer ignores. Drop it before the gate, or a reader is told their own
-    # paper cannot be drawn for a key nobody reads (services/layouts.py).
-    if isinstance(draft, Mapping):
-        draft = without_legacy_feed_keys(draft)
-    if composer == curated_preview.CURATED:
-        # A curated paper has no layout to draw: its preview is the run itself, and
-        # services/curated_preview.py answers with the plan that run decided.
-        return await curated_preview.preview(
-            session=session,
-            user=user,
-            profile_id=profile_id,
-            draft=draft,
-            mode=mode,
-            section=section,
-        )
-    validate_layout(draft)
-    started = perf_counter()
-    composed = await ComposeService(session).plan(
-        profile_id,
-        now=datetime.now(UTC),
-        trigger="preview",
-        layout=cast("Mapping[str, Any]", draft),
-        fullest=mode in ("fullest", "sketch"),
-        sketch=mode == "sketch",
-        subject=section,
-    )
-    ms = int((perf_counter() - started) * 1000)
-    entries = await preview_entries(session, user.id, composed)
-    seen_sections = {entry.section_key for entry in entries}
-    body = EditionPreviewResponse(
-        id="",
-        profile_id=str(profile_id),
-        number=0,
-        composed_at=composed.composed_at,
-        status="preview",
-        frozen_layout=cast("dict[str, Any]", composed.frozen_layout),
-        frozen_sources=cast("dict[str, Any]", composed.frozen_sources),
-        cut_window_count=composed.window_cuts,
-        cut_seen_count=composed.seen_cuts,
-        items=entries,
-        quiet_sections=quiet_sections(composed.frozen_layout, seen_sections),
-        notes=cast("list[EditionNote]", composed.notes),
-        page_count=composed.page_count,
-        geometry=cast("dict[str, Any]", composed.geometry),
-        type_spec=cast("dict[str, Any]", composed.type_spec),
-        composer_version=composed.composer_version,
-        # The preview draws the same sheet as the stored edition, so it states the same count.
-        plan_index_rows=plan_index_rows(composed.composer_plan),
-        ms=ms,
+    return await curated_preview.preview(
+        session=session,
+        user=user,
+        profile_id=profile_id,
+        draft=draft,
         mode=mode,
-        fill=cast("list[SectionFill]", composed.fill),
-        page_ceiling=edition_pages_max(),
-        ceiling_cuts=composed.ceiling_cuts,
+        section=section,
     )
-    # A preview is not addressable and must not sit in a cache.
-    return JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/jobs/failures")

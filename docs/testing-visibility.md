@@ -88,7 +88,7 @@ $OBS report dup-coverage          # same signature, many nodeids ⇒ shared caus
 $OBS report mttr                  # signature-level: first-seen → first later run without it; a resolved *proxy*, not a verified fix
 $OBS report mttc                  # file-level: first red → the run that closed it (below). The speed claim reads this one
 make mttc                         # the same page with a verdict: 0 measured, 3 UNKNOWN, 2 measured nothing, 1 broken lake
-$OBS brief backend/app/services/layouts.py   # scoped brief: active signatures, in-scope flakes, last verdict/stage, ≥5000ms tests
+$OBS brief backend/app/services/compose.py   # scoped brief: active signatures, in-scope flakes, last verdict/stage, ≥5000ms tests
 ```
 
 Ad-hoc (`sql` = one read-only SELECT/WITH; mutating keywords / multiple statements rejected with a `# SQL rejected` page, exit 2 — the page renders for a human, the code says a script cannot branch on it):

@@ -41,12 +41,6 @@ async def test_create_paper_route_and_list(
     blank = await client.post("/v1/profiles", json={"name": "   "})
     assert blank.status_code == 422
 
-    bad_layout = await client.post(
-        "/v1/profiles",
-        json={"name": "Bad layout", "layout": {"schema": 99, "name": "x", "sections": []}},
-    )
-    assert bad_layout.status_code == 422, bad_layout.text
-
 
 async def test_a_new_paper_defaults_to_the_curated_engine(
     client: httpx.AsyncClient, session: AsyncSession
@@ -88,31 +82,6 @@ async def test_create_paper_rejects_a_nul_byte_in_the_name(
 
     created = await client.post("/v1/profiles", json={"name": "Fine paper"})
     assert created.status_code == 201, created.text
-
-
-async def test_create_paper_rejects_a_nul_byte_in_the_layout(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The layout is stored as jsonb, which likewise refuses NUL strings:
-    an otherwise-valid layout carrying one answers 422 `invalid_layout`
-    naming the field, not a 500 on insert, and stores nothing."""
-    import copy
-
-    from app.core.papers import layout_preset
-
-    await reader(client, session)
-    default = (await client.get("/v1/profiles/default")).json()
-
-    layout = copy.deepcopy(layout_preset("front_page"))
-    layout["sections"][0]["title"] = "Bad \x00 title"
-    refused = await client.post("/v1/profiles", json={"name": "Nul layout", "layout": layout})
-    assert refused.status_code == 422, refused.text
-    body = refused.json()
-    assert body["code"] == "invalid_layout"
-    assert {"field": "sections[0].title", "code": "bad_value"} in body["errors"]
-
-    listed = (await client.get("/v1/profiles")).json()
-    assert [p["id"] for p in listed] == [default["id"]]
 
 
 async def test_create_paper_limit_is_enforced_by_the_service(

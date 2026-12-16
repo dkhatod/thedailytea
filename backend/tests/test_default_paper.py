@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.core.papers import DEFAULT_LAYOUT, default_schedule, layout_preset
+from app.core.papers import default_schedule
 from app.core.schedule import compute_next_compose_at
 
 
@@ -29,18 +29,3 @@ def test_default_schedule_is_a_fresh_copy() -> None:
     first = default_schedule("UTC")
     first["days"].append(6)
     assert default_schedule("UTC")["days"] == [1, 2, 3, 4, 5]
-
-
-def test_front_page_preset_is_named_and_returns_an_independent_layout() -> None:
-    preset = layout_preset("front_page")
-    assert preset == DEFAULT_LAYOUT
-    preset["sections"].clear()
-    assert DEFAULT_LAYOUT["sections"]
-
-
-def test_default_layout_selects_every_source_not_a_named_one() -> None:
-    """A new user's sources all match, and no kind filter narrows them."""
-    for section in DEFAULT_LAYOUT["sections"]:
-        feed = section.get("feed", {})
-        assert "aliases" not in feed
-        assert "types" not in feed

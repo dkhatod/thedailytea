@@ -33,7 +33,6 @@ EXPECTED_LAYERS = {
     "models",
     "onboarding",
     "plugins",
-    "rankers",
     "repositories",
     "schemas",
     "services",

@@ -79,14 +79,12 @@ class PaperOut(BaseModel):
 
 
 class PaperCreate(BaseModel):
-    """Create a paper: a name, and optionally an authored layout.
+    """Create a paper: a name.
 
-    Without a layout the paper starts from the same preset as the default
-    paper; its schedule always starts from the reader's default cadence
-    (changeable afterwards in Paper Settings)."""
+    Its schedule starts from the reader's default cadence (changeable
+    afterwards in Paper Settings); the curated engine composes every paper."""
 
     name: str = Field(min_length=1, max_length=80)
-    layout: dict[str, object] | None = None
 
     @field_validator("name", mode="after")
     @classmethod

@@ -89,14 +89,3 @@ async def apply_initial_source_selection(
     await LibraryRepository(session, user_id=user_id).remove_links(
         profile_id=profile_id, source_ids=sorted(shown - selected)
     )
-
-
-async def select_first_composer(
-    session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID, onboarded_at: object
-) -> None:
-    """Use curated for first-paper setup without changing existing readers."""
-    if onboarded_at is None:
-        await session.execute(
-            text("UPDATE profiles SET composer = 'curated' WHERE id = :p AND user_id = :u"),
-            {"p": profile_id, "u": user_id},
-        )

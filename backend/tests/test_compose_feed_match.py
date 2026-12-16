@@ -19,7 +19,6 @@ from datetime import UTC, datetime
 from app.composition.feed import matches
 from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
-from app.services.selection import selection_accepts
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -116,13 +115,3 @@ def test_older_top_level_shape_still_selects() -> None:
     matched = matches(pool, section, sources)
 
     assert _aliases(matched) == ["beta", "beta"]
-
-
-def test_a_block_selection_uses_the_same_vocabulary() -> None:
-    """A block's flat `selection` is read by the same matcher as a section."""
-    tech = _cand("alpha")
-    sport = _cand("beta")
-    sources = [_source("alpha", tags=("tech",)), _source("beta", tags=("sport",))]
-
-    assert selection_accepts({"tags": ["tech"]}, tech, sources)
-    assert not selection_accepts({"tags": ["tech"]}, sport, sources)

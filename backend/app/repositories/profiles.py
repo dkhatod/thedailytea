@@ -90,48 +90,25 @@ class ProfileRepository(BaseRepository):
         self,
         *,
         name: str,
-        layout: dict[str, Any],
         schedule: dict[str, Any],
         next_compose_at: datetime | None,
     ) -> Profile:
+        """Create a paper. The legacy `layout` column is NOT NULL until migration 0043 drops
+        it, so it holds an inert `{}`; `composer` comes from its curated server default."""
         row = await self._session.execute(
             text(
-                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at, composer)"
-                " VALUES (:user_id, :name, CAST(:layout AS jsonb), CAST(:schedule AS jsonb),"
-                # ADR-0088 amendment 09 step 1: new papers default to curated.
-                # The column server_default is still the historical 'legacy'
-                # (migration 0025); step 1b flips it and existing rows.
-                " :next_compose_at, 'curated')"
+                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at)"
+                " VALUES (:user_id, :name, '{}'::jsonb, CAST(:schedule AS jsonb), :next_compose_at)"
                 " RETURNING id, name, layout, schedule, next_compose_at"
             ),
             {
                 "user_id": self.user_id,
                 "name": name,
-                "layout": json.dumps(layout),
                 "schedule": json.dumps(schedule),
                 "next_compose_at": next_compose_at,
             },
         )
         return _profile(row.mappings().one())
-
-    async def update_layout(self, profile_id: uuid.UUID, *, layout: dict[str, Any]) -> Profile:
-        """Store an authored layout. The composer reads it for the next edition.
-
-        The caller validates it first (`services.layouts.validate_layout`): a
-        layout the composer cannot read must never reach this column.
-        """
-        row = await self._session.execute(
-            text(
-                "UPDATE profiles SET layout = CAST(:layout AS jsonb)"
-                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
-                " RETURNING id, name, layout, schedule, next_compose_at"
-            ),
-            {"id": profile_id, "user_id": self.user_id, "layout": json.dumps(layout)},
-        )
-        record = row.mappings().first()
-        if record is None:
-            raise NotFoundError("paper")
-        return _profile(record)
 
     async def update_schedule(
         self, profile_id: uuid.UUID, *, schedule: dict[str, Any], next_compose_at: datetime | None

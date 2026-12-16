@@ -159,7 +159,7 @@ dropped-in plugin, render through the generic fallback, so plugin types need no
 frontend rebuild.
 
 **An item may carry its own time axis.** A type names the payload key that
-holds it (`app.composition.itemtime`; today only `event` → `payload.starts_at`).
+holds it (`app.core.itemtime`; today only `event` → `payload.starts_at`).
 The composer then ages that item by when it *happens*, not by when it was first
 fetched: an event three weeks out stays inside every section window until it
 starts, and a `soonest_first` section orders upcoming events by their start
@@ -204,14 +204,14 @@ stays `preview`. A preview is half a story and an `unknown` body is a post whose
 proof was lost; neither prints. A claim that is present but unreadable — an
 explicit `null`, a string, a pair of values nobody defined — is refused too,
 while an **absent** key is "this type has no paywall". The rule lives in
-`app.composition.paywall` and is applied at the pool, at the measure step and at
+`app.core.paywall` and is applied at the pool, at the measure step and at
 the edition read. The claim is part of the content hash, so a change in it
 appends a version (docs/adr/0070).
 
 The key is **absent** on a type with no paywall, so no other plugin needs to
 write it. A plugin that can meet a paywall writes these exact keys and values;
 `backend/tests/test_plugin_substack.py` parses them back with
-`app.composition.paywall`, so the writer and the reader cannot drift.
+`app.core.paywall`, so the writer and the reader cannot drift.
 
 **The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
 It is populated by the plugin when the source's metadata supports the estimate,

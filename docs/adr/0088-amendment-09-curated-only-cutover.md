@@ -117,3 +117,29 @@ code as well as retained data.
 - `docs/adr/0089-a-curated-edition-stores-its-page-plans.md`
 - `docs/extension-seams.md`
 - `harness/tasks/active/TASK-DK0434-plan-retirement-of-legacy.md` (retired; in git history)
+
+
+## S2 backend evidence (16 December 2026)
+
+The S2 backend lane removed the active legacy consumers and rehomed the seven shared
+helpers to `app/core/`. Each cutover-evidence item it advances names its proof:
+
+- **Curated is the only composer; no silent fallback.** A profile deliberately stored
+  with `composer = 'legacy'` composes on the curated engine and stores its plan and page
+  plans: `test_curated_compose_db.py::test_a_legacy_flagged_paper_composes_via_the_curated_engine`.
+  A service-level draft layout, sketch or desk-less `fullest` raises a
+  `{kind, code, params}` reason: `test_edition_preview_curated.py::test_a_fullest_question_names_the_desk_it_asks_about`.
+- **Removed consumers have no callers.** The layout editor routes answer 404
+  (`test_layout_api_db.py::test_the_layout_route_is_gone`), the tag dry-run route answers
+  404 (`test_dk0164_tag_dry_run_api.py::test_the_tag_dry_run_route_is_gone`), a preview with
+  a draft layout answers `422 preview_layout_unsupported`
+  (`test_edition_preview_curated.py::test_a_curated_preview_refuses_a_draft_layout`) and
+  sketch answers `422 invalid_preview_mode`
+  (`test_edition_preview_curated.py::test_a_preview_refuses_sketch_as_an_unknown_mode`).
+- **Writer binding stays enforced.** Version/plan mismatch is refused before insert
+  (`test_curated_v2_cutover.py::test_curated_binding_matches_all_stored_versions`,
+  `test_curated_compose_db.py::test_a_curated_version_without_a_plan_is_refused_before_the_write`).
+- **Old records stay inert.** No S2 path updates or deletes `editions`, `item_versions`,
+  `composer_plan` or edition page plans; the draft-layout/sketch refusal and the
+  curated-only dispatch above prove no old row is recomposed. The unsupported-edition
+  reader contract (am.09 §6) remains an open owner decision; S2 does not implement it.

@@ -137,11 +137,11 @@ If a clipping has no known issue, show the clipping without attributing it. Poss
 
 ## Keep the morning path small
 
-The [curated caller](../backend/app/services/curated_compose.py) passes its sources to [load_pool](../backend/app/repositories/editions.py), which selects latest versions and payloads without a historical SQL window. The [other compose path](../backend/app/services/compose.py) also requests seen history. A date limit bolted onto either risks losing late corrections, undated items and [older editorial fill](../backend/app/services/archive.py).
+The [curated caller](../backend/app/services/curated_compose.py) passes its sources to [load_pool](../backend/app/repositories/editions.py), which selects latest versions and payloads without a historical SQL window. It is the only compose path since S2 (ADR-0088 am.09); the legacy seen-history path and archive fill were deleted. A date limit bolted onto the pool risks losing late corrections and undated items.
 
 1. Compare a compact current-version pointer and paper qualification seeks against the existing latest-per-item query. Index the clock the actual policy uses. Keep source publication, acquisition, qualification and printing distinct.
 2. Select eligible IDs and needed ranking facts first. Probe indexed seen item and canonical URL pairs for candidates. Keep a separate bounded, paged path for older unprinted material. No fixed top-N cutoff before mandatory coverage or a filter that could change the result.
-3. Hydrate only required versions and measured picture facts. Rankers order with reasons, not network calls. Composition negotiates fit; a crop cannot force unsuitable material. Freeze the chosen treatment, not just a mutable recipe name. See [picture facts](picture-facts.md) and [ranker contract](composition.md#3-ranker-interface).
+3. Hydrate only required versions and measured picture facts. The editor ranks with reasons, not network calls. Composition negotiates fit; a crop cannot force unsuitable material. Freeze the chosen treatment, not just a mutable recipe name. See [picture facts](picture-facts.md).
 4. Commit publication and evidence consistently. Make background projection updates idempotent and report a watermark when behind. Reading an edition must not rerun inference or composition.
 
 ## Intelligence and future extensions

@@ -83,12 +83,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `TypeSpec` | `backend/app/composition/typography.py::TypeSpec` | The frozen type spec of one edition (docs/composer-design.md §11). | 42 | 32 |
-| `ItemRef` | `backend/app/composition/pipeline.py::ItemRef` | One candidate: the latest version of an item, in the caller's pool. | 19 | 23 |
 | `Block` | `backend/app/composition/arrange.py::Block` | A block and the items that landed in it, in reading order. | 15 | 28 |
 | `PageGeometry` | `backend/app/composition/sheet.py::PageGeometry` | The frozen page: size, margins and the 12-column grid. | 13 | 92 |
-| `facets_of` | `backend/app/composition/facets.py::facets_of` | The one view of one item. | 13 | 19 |
 | `EditionPageLimitError` | `backend/app/composition/errors.py::EditionPageLimitError` | The complete edition exceeds the internal page limit. | 10 | 10 |
-| `Facets` | `backend/app/composition/facets.py::Facets` | What a look can draw: one item, no text the item did not carry. | 10 | 12 |
 | `BlockSpec` | `backend/app/composition/arrange.py::BlockSpec` | A block as authored: what it takes, how much of it and how it prints. | 9 | 16 |
 | `LayoutPlan` | `backend/app/composition/arrange.py::LayoutPlan` | A whole paper's placement, plus what found no room. | 9 | 15 |
 | `Placement` | `backend/app/composition/sheet.py::Placement` | Where one item sits. | 9 | 24 |
@@ -97,48 +94,35 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `block_item` | `backend/app/composition/items.py::block_item` | One item as a block holds it, measured once for every look. | 8 | 31 |
 | `BlockItem` | `backend/app/composition/measure.py::BlockItem` | One item as the solve needs it: identity and the text to measure. | 7 | 28 |
 | `lines_of` | `backend/app/composition/typography.py::lines_of` | Convenience for the layout solve, which mostly needs the count. | 7 | 3 |
-| `Art` | `backend/app/composition/facets.py::Art` | A picture and the box it reserves. | 6 | 5 |
-| `Verdict` | `backend/app/composition/paywall.py::Verdict` | What the paper does with one stored item, and why (the frozen snapshot). | 6 | 6 |
 | `matches` | `backend/app/composition/feed.py::matches` | Step 1 of selection: the candidates whose source fits the selector. | 6 | 18 |
 | `CutReason` | `backend/app/composition/pipeline.py::CutReason` | Cut codes (docs/composition.md §5), plus the review's duplicate code. | 5 | 11 |
 | `Paper` | `backend/app/composition/sheet.py::Paper` | The paper printed so far: the sheet being filled and the pages it used. | 5 | 121 |
 | `Resolution` | `backend/app/composition/looks.py::Resolution` | What a block resolved to, and who or what decided it. | 5 | 53 |
 | `blocks_of` | `backend/app/composition/arrange.py::blocks_of` | The blocks of one layout section. | 5 | 56 |
-| `classify` | `backend/app/composition/paywall.py::classify` | The item's claim, or `None` when it makes none. | 5 | 27 |
 | `solve` | `backend/app/composition/plan.py::solve` | The best arrangement of the candidate set (docs/composer-design.md §5). | 5 | 46 |
-| `verdict` | `backend/app/composition/paywall.py::verdict` | What the paper does with one item, from its claim: print it, or refuse it and say why. | 5 | 16 |
 | `Cut` | `backend/app/composition/arrange.py::Cut` | One structured reason an item did not print in full. | 4 | 11 |
 | `SectionSpec` | `backend/app/composition/pipeline.py::SectionSpec` | The selection fields of one layout section (docs/layout-and-rendering.md). | 4 | 11 |
 | `Walk` | `backend/app/composition/walk_state.py::Walk` | One paper being filled: the page cursor, what it holds, and what it cut. | 4 | 226 |
 | `block_defaults` | `backend/app/composition/block_defaults.py::block_defaults` | The triple for a block written with its style alone. | 4 | 34 |
-| `content_hash` | `backend/app/composition/versions.py::content_hash` | Hash the declared stable fields of a normalized payload. | 4 | 10 |
-| `edition_pages_max` | `backend/app/composition/page_bounds.py::edition_pages_max` | The configured edition page ceiling (default: EDITION_PAGES_MAX). | 4 | 13 |
 | `feed_of` | `backend/app/composition/feed.py::feed_of` | Read one selection rule from either stored shape (design §3.2). | 4 | 19 |
 | `fields_of` | `backend/app/composition/capability.py::fields_of` | The fields one item actually fills: what a look may draw from it. | 4 | 38 |
-| `frozen_facets` | `backend/app/composition/facets.py::frozen_facets` | The record as it is frozen on a placement (ADR-0039 D3, design §11). | 4 | 18 |
 | `look_fields` | `backend/app/composition/capability.py::look_fields` | What a block's items carry, asked the way the look reads the block. | 4 | 22 |
 | `resolve_width` | `backend/app/composition/widths.py::resolve_width` | Turn a reader's width into the columns the block prints at. | 4 | 15 |
-| `BodyState` | `backend/app/composition/paywall.py::BodyState` | Whether the stored text is the whole post. | 3 | 6 |
 | `Margins` | `backend/app/composition/sheet.py::Margins` | Page margins in millimetres. | 3 | 21 |
 | `Measurer` | `backend/app/composition/measure.py::Measurer` | One solve's measurements, computed once per (item, span, role). | 3 | 77 |
 | `PageContractError` | `backend/app/composition/page_snapshot.py::PageContractError` | A placement set that does not satisfy the contract. | 3 | 10 |
 | `PageSnapshot` | `backend/app/composition/page_snapshot.py::PageSnapshot` | One edition's placements, plus the page plan they were made under. | 3 | 105 |
 | `Part` | `backend/app/composition/sheet.py::Part` | One part of a story that still needs a page of its own. | 3 | 15 |
-| `PaywallState` | `backend/app/composition/paywall.py::PaywallState` | What the source says the post costs. | 3 | 6 |
 | `PlacementRow` | `backend/app/composition/page_snapshot.py::PlacementRow` | One printed row, as the check and the database see it. | 3 | 23 |
 | `WidthResolution` | `backend/app/composition/widths.py::WidthResolution` | The span a width resolved to, and who moved it. | 3 | 12 |
 | `open_page` | `backend/app/composition/walk_state.py::open_page` | The next page, and the reason to record when it cannot be used. | 3 | 15 |
-| `printable` | `backend/app/composition/paywall.py::printable` | Whether this item's stored body is the whole post. | 3 | 3 |
 | `reason` | `backend/app/composition/arrange.py::reason` | A stored reason (docs/data-model.md): `{kind, code, params}`, never prose. | 3 | 8 |
 | `resolve_block` | `backend/app/composition/arrange.py::resolve_block` | The look a block prints at, and the runs its items print in. | 3 | 45 |
-| `should_insert_version` | `backend/app/composition/versions.py::should_insert_version` | True when this fetch's content differs from the latest stored version. | 3 | 9 |
 | `window_delta` | `backend/app/composition/pipeline.py::window_delta` | Parse a window string into a duration. | 3 | 25 |
 | `Candidate` | `backend/app/composition/items.py::Candidate` | The minimum a read row must offer to become what a block holds. | 2 | 22 |
 | `Cursor` | `backend/app/composition/sheet.py::Cursor` | One sheet, and how far its current band has filled. | 2 | 33 |
-| `HeldBack` | `backend/app/composition/paywall.py::HeldBack` | Refused posts one section's own rules would have considered. | 2 | 13 |
 | `Note` | `backend/app/composition/sheet.py::Note` | A quiet section's line, at the place the section would have printed. | 2 | 13 |
 | `Revised` | `backend/app/composition/revision.py::Revised` | What a post-solve pass decided: the paper, and the rows that follow it. | 2 | 16 |
-| `Tally` | `backend/app/composition/paywall.py::Tally` | How many items of one source were printable, and how many were refused. | 2 | 22 |
 | `Violation` | `backend/app/composition/page_snapshot.py::Violation` | One broken bound. | 2 | 17 |
 | `_number_parts` | `backend/app/composition/plan.py::_number_parts` | Number a story's parts, hang the jump pointers, and mark a cut tail. | 2 | 105 |
 | `_place_once` | `backend/app/composition/plan.py::_place_once` | — | 2 | 28 |
@@ -150,9 +134,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `entry_rows` | `backend/app/composition/look_measure.py::entry_rows` | Rows each entry of a look's block owns, at the width it prints. | 2 | 52 |
 | `height_rows` | `backend/app/composition/heights.py::height_rows` | The rows a height share buys on a page, or `None` when it is `auto`. | 2 | 10 |
 | `honours_roles` | `backend/app/composition/arrange.py::honours_roles` | Whether an arrangement gives every block a span its role allows. | 2 | 21 |
-| `is_current` | `backend/app/composition/itemtime.py::is_current` | False only for an item whose own time axis is well past. | 2 | 9 |
 | `measure_of` | `backend/app/composition/page_measure.py::measure_of` | Characters per line of a block, at the width its type is set to. | 2 | 20 |
-| `parse_event_time` | `backend/app/composition/itemtime.py::parse_event_time` | The item's own time, when its type declares one and the payload has it. | 2 | 17 |
 | `placed_entry` | `backend/app/composition/revision.py::placed_entry` | The `pending` entry for an item a pass has just found a block for. | 2 | 22 |
 | `pointer_headline` | `backend/app/composition/page_measure.py::pointer_headline` | The headline a pointer prints: at most POINTER_MAX_LINES lines. | 2 | 3 |
 | `refuse` | `backend/app/composition/revision.py::refuse` | The paper exactly as it came in. | 2 | 12 |
@@ -172,29 +154,41 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 28 | 5 |
 | `AuthenticatedUser` | `backend/app/core/auth/service.py::AuthenticatedUser` | The user behind a verified session. | 23 | 13 |
+| `ItemRef` | `backend/app/core/item_ref.py::ItemRef` | One candidate: the latest version of an item, in the caller's pool. | 20 | 23 |
+| `facets_of` | `backend/app/core/facets.py::facets_of` | The one view of one item. | 13 | 19 |
 | `ProviderApp` | `backend/app/core/connections/__init__.py::ProviderApp` | The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to. | 11 | 11 |
 | `measure` | `backend/app/core/picture_quality.py::measure` | The picture's measurements, or `None` for bytes that are not a picture Pillow reads. | 11 | 48 |
+| `Facets` | `backend/app/core/facets.py::Facets` | What a look can draw: one item, no text the item did not carry. | 10 | 12 |
 | `decrypt_secrets` | `backend/app/core/source_secrets.py::decrypt_secrets` | The stored secrets; `{}` when none are stored. | 7 | 11 |
 | `hash_password` | `backend/app/core/auth/passwords.py::hash_password` | Return an Argon2id hash string, parameters included. | 7 | 3 |
+| `Art` | `backend/app/core/facets.py::Art` | A picture and the box it reserves. | 6 | 5 |
+| `Verdict` | `backend/app/core/paywall.py::Verdict` | What the paper does with one stored item, and why (the frozen snapshot). | 6 | 6 |
 | `compute_next_compose_at` | `backend/app/core/schedule.py::compute_next_compose_at` | The next slot of a stored schedule, or `None` if it is malformed. | 6 | 13 |
 | `InvalidCredentialsError` | `backend/app/core/auth/errors.py::InvalidCredentialsError` | Wrong password, or a username that does not exist. | 5 | 12 |
 | `InvalidSourceError` | `backend/app/core/sources/__init__.py::InvalidSourceError` | The user-supplied source could not be turned into a valid config. | 5 | 5 |
 | `RoleRequiredError` | `backend/app/core/auth/errors.py::RoleRequiredError` | The caller is authenticated but lacks the role a route requires (§2). | 5 | 9 |
 | `SessionRevokedError` | `backend/app/core/auth/errors.py::SessionRevokedError` | The session row is gone: revoked, or its user's password changed. | 5 | 5 |
+| `classify` | `backend/app/core/paywall.py::classify` | The item's claim, or `None` when it makes none. | 5 | 27 |
 | `encrypt_secrets` | `backend/app/core/source_secrets.py::encrypt_secrets` | The encrypted form of `values`; `None` when there is nothing to store. | 5 | 5 |
 | `layout_preset` | `backend/app/core/papers.py::layout_preset` | Return an independent copy of a named layout preset. | 5 | 6 |
+| `verdict` | `backend/app/core/paywall.py::verdict` | What the paper does with one item, from its claim: print it, or refuse it and say why. | 5 | 16 |
 | `Highlight` | `backend/app/core/highlights.py::Highlight` | One marked range on one version of one item. | 4 | 12 |
 | `PasswordAuthProvider` | `backend/app/core/auth/provider.py::PasswordAuthProvider` | Username + password, checked against `users.password_hash` (§1). | 4 | 31 |
 | `SecretsUnreadableError` | `backend/app/core/source_secrets.py::SecretsUnreadableError` | Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged. | 4 | 8 |
 | `SessionExpiredError` | `backend/app/core/auth/errors.py::SessionExpiredError` | The session is past its idle window or its absolute maximum. | 4 | 9 |
+| `content_hash` | `backend/app/core/ingest_versions.py::content_hash` | Hash the declared stable fields of a normalized payload. | 4 | 10 |
 | `dedupe_key` | `backend/app/core/job_keys.py::dedupe_key` | One reader's job for one paper's slot. | 4 | 8 |
+| `edition_pages_max` | `backend/app/core/edition_limits.py::edition_pages_max` | The configured edition page ceiling (default: EDITION_PAGES_MAX). | 4 | 13 |
+| `frozen_facets` | `backend/app/core/facets.py::frozen_facets` | The record as it is frozen on a placement (ADR-0039 D3, design §11). | 4 | 18 |
 | `normalize_username` | `backend/app/core/auth/signup_rules.py::normalize_username` | Trim, lowercase, and validate. | 4 | 6 |
 | `AppearancePrefs` | `backend/app/core/appearance_prefs.py::AppearancePrefs` | — | 3 | 2 |
+| `BodyState` | `backend/app/core/paywall.py::BodyState` | Whether the stored text is the whole post. | 3 | 6 |
 | `InvalidUsernameError` | `backend/app/core/auth/errors.py::InvalidUsernameError` | The username fails the format rule or is reserved (ADR-0001). | 3 | 5 |
 | `NeedsReconnectError` | `backend/app/core/connections/__init__.py::NeedsReconnectError` | The provider no longer honours this connection: the user must connect again. | 3 | 5 |
 | `Note` | `backend/app/core/notes.py::Note` | One note, as a value. | 3 | 9 |
 | `NotebookPrefs` | `backend/app/core/notebook_prefs.py::NotebookPrefs` | — | 3 | 8 |
 | `PasswordPolicyError` | `backend/app/core/auth/errors.py::PasswordPolicyError` | The candidate password fails policy (§1: min length 12, no composition). | 3 | 5 |
+| `PaywallState` | `backend/app/core/paywall.py::PaywallState` | What the source says the post costs. | 3 | 6 |
 | `ProviderUnavailableError` | `backend/app/core/connections/__init__.py::ProviderUnavailableError` | The provider's account service could not be reached, or answered nonsense. | 3 | 5 |
 | `ReaderPrefs` | `backend/app/core/reader_prefs.py::ReaderPrefs` | One reader's view of the paper. | 3 | 8 |
 | `SessionToucher` | `backend/app/core/auth/touch.py::SessionToucher` | Decides when a session deserves a touch and performs it off-path. | 3 | 54 |
@@ -207,12 +201,15 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `ensure_provider` | `backend/app/core/connections/__init__.py::ensure_provider` | The provider name, or `UnknownProviderError`. | 3 | 5 |
 | `next_slot` | `backend/app/core/schedule.py::next_slot` | The first slot strictly after `now`, in UTC. | 3 | 13 |
 | `parse_timezone` | `backend/app/core/schedule.py::parse_timezone` | — | 3 | 7 |
+| `printable` | `backend/app/core/paywall.py::printable` | Whether this item's stored body is the whole post. | 3 | 3 |
 | `resolve_timezone` | `backend/app/core/auth/signup_rules.py::resolve_timezone` | The client's IANA zone if given and known, else the instance default. | 3 | 10 |
+| `should_insert_version` | `backend/app/core/ingest_versions.py::should_insert_version` | True when this fetch's content differs from the latest stored version. | 3 | 9 |
 | `size_of` | `backend/app/core/image_size.py::size_of` | The picture's `(width, height)` in pixels, or `None` when the header states none. | 3 | 7 |
 | `validate_password` | `backend/app/core/auth/passwords.py::validate_password` | Raise `PasswordPolicyError` unless `password` satisfies §1. | 3 | 13 |
 | `verify_session` | `backend/app/core/auth/service.py::verify_session` | Resolve `raw_token` to its user, or raise. | 3 | 51 |
 | `ComposeJob` | `backend/app/core/paper_status.py::ComposeJob` | The paper's latest *due* scheduled compose job (`run_at <= now`). | 2 | 7 |
 | `EmailTakenError` | `backend/app/core/auth/errors.py::EmailTakenError` | Signup collided with an existing email (`users_email_lower_key`). | 2 | 9 |
+| `HeldBack` | `backend/app/core/paywall.py::HeldBack` | Refused posts one section's own rules would have considered. | 2 | 13 |
 | `InvalidConfigError` | `backend/app/core/sources/settings.py::InvalidConfigError` | A source-creation config the plugin's schema refuses. | 2 | 13 |
 | `InvalidEmailError` | `backend/app/core/auth/errors.py::InvalidEmailError` | The optional email is not a plausible address. | 2 | 5 |
 | `InvalidTimezoneError` | `backend/app/core/auth/errors.py::InvalidTimezoneError` | The timezone is not an IANA name this host knows. | 2 | 5 |
@@ -224,6 +221,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `NoteTitleTaken` | `backend/app/core/notes.py::NoteTitleTaken` | This reader already has a note with this title (`notes_user_id_title_key`). | 2 | 9 |
 | `PaperFacts` | `backend/app/core/paper_status.py::PaperFacts` | — | 2 | 6 |
 | `Quality` | `backend/app/core/picture_quality.py::Quality` | What one picture states about itself, all measured from its own pixels. | 2 | 33 |
+| `Tally` | `backend/app/core/paywall.py::Tally` | How many items of one source were printable, and how many were refused. | 2 | 22 |
 | `WeatherLocation` | `backend/app/core/weather_prefs.py::WeatherLocation` | — | 2 | 5 |
 | `apply_update` | `backend/app/core/sources/settings.py::apply_update` | The new `(config, secrets)` after an edit, or `InvalidSettingsError`. | 2 | 43 |
 | `boxes_of` | `backend/app/core/text_detect.py::boxes_of` | The boxes that carry burned-in lettering, `(x0, y0, x1, y1)` shares, top to bottom. | 2 | 58 |
@@ -231,6 +229,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `edition_notes` | `backend/app/core/paper_status.py::edition_notes` | Notes on the latest edition: `catchup` when it was printed late. | 2 | 13 |
 | `ensure_supported_host` | `backend/app/core/sources/__init__.py::ensure_supported_host` | Raise `NoPluginError` for a link no plugin can use, without fetching it. | 2 | 14 |
 | `hash_state` | `backend/app/core/connections/__init__.py::hash_state` | What is stored for a `state`. | 2 | 3 |
+| `is_current` | `backend/app/core/itemtime.py::is_current` | False only for an item whose own time axis is well past. | 2 | 9 |
 | `new_pkce` | `backend/app/core/connections/__init__.py::new_pkce` | A PKCE pair (RFC 7636, method S256): the challenge goes to the provider now, the verifier when the code is exchanged, so a stolen code is useless. | 2 | 6 |
 | `new_state` | `backend/app/core/connections/__init__.py::new_state` | An unguessable one-time value that ties the callback to the sign-in that began it. | 2 | 3 |
 | `normalize_email` | `backend/app/core/auth/signup_rules.py::normalize_email` | Trim; blank becomes `None`; otherwise check length and shape. | 2 | 12 |
@@ -238,6 +237,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `now_utc` | `backend/app/core/auth/sessions.py::now_utc` | Single clock source, so tests can reason about expiry. | 2 | 3 |
 | `nul_errors` | `backend/app/core/nul.py::nul_errors` | `bad_value` at each field whose string (or key) carries a NUL byte. | 2 | 27 |
 | `paper_status` | `backend/app/core/paper_status.py::paper_status` | The one status to show, or `None` when the paper is on track. | 2 | 26 |
+| `parse_event_time` | `backend/app/core/itemtime.py::parse_event_time` | The item's own time, when its type declares one and the payload has it. | 2 | 17 |
 | `parse_schedule` | `backend/app/core/schedule.py::parse_schedule` | A stored schedule, validated. | 2 | 9 |
 | `safe_return_to` | `backend/app/core/connections/__init__.py::safe_return_to` | Where to send the user after connecting: a path on this site, never another. | 2 | 12 |
 | `secret_status` | `backend/app/core/sources/settings.py::secret_status` | For each secret field, whether a value is stored. | 2 | 3 |

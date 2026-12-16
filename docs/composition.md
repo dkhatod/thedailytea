@@ -1,11 +1,10 @@
 # Composition and provenance
 
-> **Superseded for the page model: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) —
-> the printed page is the witness.** The pipeline in §1–§2 and the ranker interface are still
-> the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
-> page model.
->
-> Use for the ranker interface and decision-model seam. For current page decisions see [engine decisions](composition-engine-decisions.md).
+> **Retired.** The legacy composer, its ranker interface (§3) and its layout consumers
+> were deleted by ADR-0088 amendment 09 (S2 backend, 16 December 2026); the engine files
+> themselves peel in S3. This page records the previous direction — the pipeline in §1–§2
+> and the pagination/reason vocabulary in §4–§6 describe the legacy page model. For current
+> decisions see [the curated engine](composition-engine.md) and [engine decisions](composition-engine-decisions.md).
 
 The **composer is a deterministic function**: frozen layout, source snapshot,
 candidate pool, seen set and an injected clock in; an edition plus decision
@@ -54,7 +53,7 @@ Per section, in layout order:
    are pruned and re-fetched, so a fetch-based clock would make an old, undated
    item look new after every prune; item identity is permanent.
 
-   The clock is **type-declared** (ADR-0037, `app.composition.itemtime`): a
+   The clock is **type-declared** (ADR-0037, `app.core.itemtime`): a
    type names the payload key that carries its own time, and that time wins.
    Today only `event` does (`payload.starts_at`). So an event is aged by when
    it *happens*: an event three weeks out stays inside every window until it
@@ -314,15 +313,16 @@ page show the next compose time in the owner's timezone.
 **Previews are dry runs**: they are not stored and do not consume seen state.
 Multiple editions per day are allowed (`number` is sequential, latest wins).
 
-One endpoint serves both engines and the paper says which one answers
-(`profiles.composer`, ADR-0089 §1). A legacy paper drafts a layout and the
-preview draws it; a curated paper has no layout to draft, so its preview is the
-run: the a4 page plan inline (ADR-0089 §6), one placement-less row per printed
-item, and one fill line per desk. A request that carries a layout, asks for a
-desk the paper does not print, or asks for a sketch is refused with a code, and
-`fullest` is answered one desk at a time — that desk's history is dropped and
-every other desk prints today's paper. Sketching is deferred for the curated
-engine, and it says so rather than drawing today's paper under another name.
+The preview is curated-only (ADR-0088 am.09; S2): the backend has no legacy
+preview branch and the paper's `composer` flag is inert until S3 drops it. A
+preview has no layout to draft, so it is the run itself: the a4 page plan
+inline (ADR-0089 §6), one placement-less row per printed item, and one fill
+line per desk. A request that carries a draft layout is refused `422
+preview_layout_unsupported`; `sketch` is no longer a preview mode and is refused
+`422 invalid_preview_mode`; `fullest` is answered one desk at a time — that
+desk's history is dropped and every other desk prints today's paper. A refused
+service call raises `CuratedQuestionRefused`, whose `reason` is `{kind, code,
+params}`. Old stored editions stay inert; nothing recomposes them.
 
 ## 9. The index row, and why furniture yields
 

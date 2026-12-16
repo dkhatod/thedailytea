@@ -59,7 +59,7 @@ sequenceDiagram
     U->>W: Open /onboarding
     W->>A: GET /v1/onboarding/paper (prepare; a GET that writes)
     A->>DB: BEGIN; SELECT user FOR UPDATE
-    A->>DB: SELECT or create first paper (My paper, front_page layout, curated composer, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same preset)
+    A->>DB: SELECT or create first paper (My paper, curated engine, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same name and schedule, its legacy layout column left inert)
     A->>DB: INSERT 6 Substack publication starters once, if the paper never had a source
     A->>DB: reconcile 8 configured defaults idempotently while onboarded_at is null (14 total)
     A->>DB: COMMIT

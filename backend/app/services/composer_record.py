@@ -8,8 +8,8 @@ old one is the same defect wearing a version string.
 
 So the rule lives here, once, and `write_edition` enforces it at the boundary:
 
-- a version that names an engine which stores a plan (`intent/<schema>`,
-  `curated/<schema>`) is written only when that engine's plan is stored on the same row;
+- a version that names the curated engine (`curated/<schema>`) is written only
+  when that engine's plan is stored on the same row;
 - a legacy version is written only when no plan is stored.
 
 Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `startswith`
@@ -26,20 +26,14 @@ from collections.abc import Mapping
 
 from app.curated.contracts.common import SCHEMA_VERSION
 
-INTENT_PREFIX = "intent/"
-"""The prefix a version carries when the intent engine composed the edition."""
-
 CURATED_PREFIX = "curated/"
 """The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
 
-PLAN_PREFIXES = (INTENT_PREFIX, CURATED_PREFIX)
+PLAN_PREFIXES = (CURATED_PREFIX,)
 """The engines that store a plan on the edition row, and so earn a version naming them."""
 
 REASON_KIND = "composer"
 """`{kind, code, params}`: every reason about *which engine decided* uses this."""
-
-FELL_BACK = "fell-back"
-"""The new engine refused and the legacy path printed the paper."""
 
 
 class ComposerBindingError(ValueError):
@@ -48,16 +42,6 @@ class ComposerBindingError(ValueError):
     Raised before a row is written, so an edition can never carry a claim about
     an engine whose work is not on it.
     """
-
-
-def intent_version(plan: Mapping[str, object]) -> str:
-    """The version string the intent engine's *stored plan* earns.
-
-    Derived from the plan, never typed beside it: the schema number is what the
-    reader of the record needs in order to parse it.
-    """
-    schema = plan.get("schema")
-    return f"{INTENT_PREFIX}{schema if isinstance(schema, int) else 0}"
 
 
 def plan_index_rows(plan: object) -> int | None:

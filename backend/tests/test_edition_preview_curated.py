@@ -3,16 +3,13 @@
 **Written before the implementation** (TDD). Marked `slow`: the claim is that a curated
 paper's preview is the paper the scheduler would print, drawn from the same run.
 
-One endpoint answers both engines (`app/api/v1/editions.py` dispatches on
-`profiles.composer`), and a curated paper answers with its own material: the a4 page plan
-the run decided, one placement-less row per printed item, and one fill line per desk. A
-curated paper has no layout to draft, so a request that carries one is refused rather than
-answered with a paper nobody asked for; `sketch` is deferred and says so.
+One endpoint answers every paper (`app/api/v1/editions.py` is curated-only), and a paper
+answers with its own material: the a4 page plan the run decided, one placement-less row per
+printed item, and one fill line per desk. A paper has no layout to draft, so a request that
+carries one is refused rather than answered with a paper nobody asked for; `sketch` is no
+longer a preview question and is refused as an unknown mode.
 
-The rows a preview must not write are proved for the legacy engine in
-`test_edition_preview_writes_nothing.py`; the curated run is reads-only by construction
-(`CuratedComposeService.run` writes nothing) and this module's last test proves it for the
-curated answer too.
+The rows a preview must not write are proved in `test_edition_preview_writes_nothing.py`.
 """
 
 from __future__ import annotations
@@ -114,22 +111,17 @@ async def test_a_curated_preview_refuses_a_desk_it_does_not_print(
     assert response.json()["code"] == "preview_section_unknown"
 
 
-async def test_a_curated_preview_says_sketch_is_not_available(
+async def test_a_preview_refuses_sketch_as_an_unknown_mode(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """The sketch is deferred for this engine, and says so instead of answering today.
-
-    A curated sketch would have to invent a desk's supply inside the plan, and no surface
-    asks for it yet (step 2 defers it). Today's paper under another mode's name is the one
-    answer a preview must never give.
-    """
+    """Sketch is gone end-to-end (ADR-0088 am.09; S2): it is not a preview question."""
     user = await make_user(session)
     profile = await curated_paper(session, user)
     await auth_cookie(client, session, user)
 
     response = await preview(client, profile, {"mode": "sketch", "section": DESK})
     assert response.status_code == 422, response.text
-    assert response.json()["code"] == "preview_sketch_unavailable"
+    assert response.json()["code"] == "invalid_preview_mode"
 
 
 async def test_a_curated_preview_carries_the_record_a_curated_edition_carries(
@@ -304,3 +296,18 @@ async def test_a_fullest_question_names_the_desk_it_asks_about(session: AsyncSes
     with pytest.raises(CuratedQuestionRefused) as refused:
         await ComposeService(session).plan(profile, now=NOW, trigger="preview", sketch=True)
     assert refused.value.question == "sketch"
+    assert refused.value.reason == {
+        "kind": "composer",
+        "code": "curated-question-refused",
+        "params": {"question": "sketch"},
+    }
+
+    with pytest.raises(CuratedQuestionRefused) as refused:
+        await ComposeService(session).plan(
+            profile, now=NOW, trigger="preview", layout={"schema": 3, "sections": []}
+        )
+    assert refused.value.reason == {
+        "kind": "composer",
+        "code": "curated-question-refused",
+        "params": {"question": "layout"},
+    }

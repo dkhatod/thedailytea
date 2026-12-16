@@ -8,12 +8,10 @@ contract is absent: the red output must name the missing behaviour.
 from __future__ import annotations
 
 import copy
-import uuid
 
 import pytest
 
 from app.curated.styles import load_style
-from app.repositories.editions import Profile
 from tests.curated_form_fixtures import DIRECTION, ROUTE
 
 
@@ -77,44 +75,3 @@ class _UserRow:
 
     def scalar_one_or_none(self) -> str:
         return "Europe/Lisbon"
-
-
-class _RecordingSession:
-    """Records the scoped read instead of opening a database connection."""
-
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, dict[str, object]]] = []
-
-    async def execute(self, statement: object, params: object = None) -> _UserRow:
-        self.calls.append((str(statement), dict(params or {})))
-        return _UserRow()
-
-
-async def test_zone_uses_user_row() -> None:
-    """The compose resolver takes the user row's zone, not the profile's schedule copy."""
-    from zoneinfo import ZoneInfo
-
-    from app.services import compose
-
-    resolver = getattr(compose, "_owner_timezone", None)
-    if resolver is None:
-        pytest.fail("compose has no owner timezone resolver")
-    profile = Profile(
-        id=uuid.uuid4(),
-        user_id=uuid.uuid4(),
-        name="dev paper",
-        layout={},
-        schedule={"timezone": "America/New_York"},
-    )
-    session = _RecordingSession()
-    try:
-        result = resolver(session, profile)
-    except TypeError as error:
-        pytest.fail(f"the resolver cannot read the scoped users row: {error}")
-    if hasattr(result, "__await__"):
-        result = await result
-    assert result == ZoneInfo("Europe/Lisbon")
-    assert len(session.calls) == 1
-    sql, params = session.calls[0]
-    assert "FROM users" in sql
-    assert params == {"user_id": profile.user_id}

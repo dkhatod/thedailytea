@@ -16,13 +16,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.core.papers import DEFAULT_PAPER_NAME, default_schedule, layout_preset
+from app.core.papers import DEFAULT_PAPER_NAME, default_schedule
 from app.core.schedule import compute_next_compose_at
 from app.repositories.profiles import Profile, ProfileRepository
 
 
 async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) -> Profile:
-    """The user's first paper, created from the default layout if they have none.
+    """The user's first paper, created on the curated engine if they have none.
 
     A per-user advisory lock stops two concurrent first requests from both
     creating a paper. The caller commits.
@@ -38,7 +38,6 @@ async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) ->
     schedule = default_schedule(await profiles.owner_timezone())
     return await profiles.create(
         name=DEFAULT_PAPER_NAME,
-        layout=layout_preset("front_page"),
         schedule=schedule,
         next_compose_at=compute_next_compose_at(schedule, datetime.now(UTC)),
     )
@@ -59,19 +58,14 @@ async def create_paper(
     *,
     user_id: uuid.UUID,
     name: str,
-    layout: dict | None = None,
     max_papers: int,
 ) -> Profile:
     """Create one more paper for the reader (slice D3).
 
-    The default layout/schedule machinery is reused, so a created paper is
-    indistinguishable from the first: same preset, same cadence, its own
-    advisory lock serializing the count check against concurrent creates.
-    A supplied layout is validated by the one validator before it is stored.
-    The caller commits.
+    The default schedule machinery is reused, so a created paper is
+    indistinguishable from the first: same cadence, its own advisory lock
+    serializing the count check against concurrent creates. The caller commits.
     """
-    from app.services.layouts import validate_layout
-
     clean = name.strip()
     if not clean:
         raise PaperCreateError("invalid_paper_name", "a paper needs a name")
@@ -90,12 +84,9 @@ async def create_paper(
     )
     if int(count or 0) >= max_papers:
         raise PaperCreateError("paper_limit", f"a reader may have at most {max_papers} papers")
-    chosen_layout = layout if layout is not None else layout_preset("front_page")
-    validate_layout(chosen_layout)
     schedule = default_schedule(await profiles.owner_timezone())
     return await profiles.create(
         name=clean[:80],
-        layout=chosen_layout,
         schedule=schedule,
         next_compose_at=compute_next_compose_at(schedule, datetime.now(UTC)),
     )

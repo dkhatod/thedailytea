@@ -61,7 +61,7 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (�
 | Reader | [Reading modes and gestures](reader-rebuild-design.md), [paper-scoped sources](adr/0140-sources-belong-to-a-paper.md), [user onboarding](onboarding.md), [user flows](user-flows.md) (except historical §§2–3) |
 | Personal material | [Notebook source discovery](notebook-source-discovery-design.md), [marks and notes](data-model.md), [Notebook study](reading-notebook-design.md) (rationale only) |
 | Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md) |
-| Composition | [Picture facts](picture-facts.md), [ranker interface](composition.md) (legacy page model in §§4–6), [comparison evidence](baseline-provenance.md) |
+| Composition | [Picture facts](picture-facts.md), [retired legacy composer](composition.md) (historical page model only), [comparison evidence](baseline-provenance.md) |
 | Prior implementations | [Home](homepage-design.md) separates current behavior from its earlier brief. [Paper Settings v5](paper-settings-v5-design.md) is a historical pointer. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
 | Investigations | [Known issues](KNOWN-ISSUES.md), [historical experiments](decisions-log.md), [earlier decisions](decisions.md) |
 | Find an existing concept before building one | [Concept index](concepts.md) — `make find TERM=<term>` | [The ADR that shapes it](adr/0190-concepts-have-homes.md); a row with one consumer stays inline |

@@ -31,8 +31,10 @@ Creation has two steps, both idempotent:
 
 1. **Prepare the paper** (`GET /v1/onboarding/paper`, called by SvelteKit when
    the welcome screen opens; a GET that writes, like `GET /v1/profiles/default`).
-   It creates or reuses the user's first paper with the `front_page` layout,
-   saves the default weekday 07:00 schedule in the user's timezone, and follows
+   It creates or reuses the user's first paper on the curated engine (the
+   legacy `profiles.layout` column is written as an inert `{}` until migration
+   0043 drops it; there is no layout preset), saves the default weekday 07:00
+   schedule in the user's timezone, and follows
    the publication starters if the paper has never had a source. Configured
    defaults are reconciled while onboarding is incomplete, including for older
    starter papers. Removed sources stay removed, and existing links are kept.

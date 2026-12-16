@@ -101,9 +101,13 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
-`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
-`composer` — `legacy` (database default) or `curated` (ADR-0089).
-  The SQL constraint still permits `intent`; it is not a third active engine.
+`layout` (inert legacy JSON) and its generated `layout_schema`, `archived_at`,
+`composer` — `curated` (database default since migration 0042; ADR-0088 am.09).
+  S2 stopped writing either legacy choice: every paper is created on the curated
+  engine with an inert `{}` layout (the column is still NOT NULL), and the
+  `/layout` editor and layout preset were deleted. Migration 0043 (S3) drops
+  both columns. The SQL constraint still permits `intent`; it is not an active
+  engine, and no writer exists.
 - `profile_desks`: one row per paper and desk. `room`, `hidden` and `position` describe the section, not any one source. A section can contain many sources.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag,
   `desk`, `treatment`. This row is the **per-paper link**: alias, priority,
@@ -192,6 +196,13 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   `edition_items` still gets one row per printed item, with **no placement columns**:
   `item_reads` and the article reader join it, and a row without a page is not a
   placement (ADR-0089 §5).
+- **Old editions are inert, not recomposed.** The S2 backend composes curated only
+  and refuses a draft layout or sketch with a structured `{kind, code, params}`
+  reason; it never rewrites, recomposes or deletes an existing legacy or
+  curated-v1 edition row or its payloads (ADR-0088 am.09 §3, §6). Whether a
+  reader request for such a row answers 404 or `unsupported_edition` is the
+  still-open owner contract (am.09 cutover evidence, unsupported edition);
+  nothing in S2 claims it renders them.
 - **Legacy placements only.** `edition_items` has one row per placement in this model. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,

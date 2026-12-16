@@ -152,8 +152,8 @@ class CuratedQuestionRefused(ValueError):
     `fullest` is answered one desk at a time — that desk's own history is dropped and every
     other desk prints what it prints today — so a question that names no desk has no answer:
     drawing today's paper under the fullest name is the one thing a preview must never do.
-    `sketch` is deferred (step 2): this engine composes the reader's own supply, and a shape
-    made of copies is the legacy engine's promise, not this one's.
+    `sketch` and a draft `layout` were the legacy engine's questions: the curated engine
+    composes the reader's own supply and never draws an unsaved layout, so it refuses them.
     """
 
     code = "curated-question-refused"

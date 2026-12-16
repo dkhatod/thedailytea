@@ -469,30 +469,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sources/tag-dry-run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Tag Dry Run
-         * @description Report the tag edits a default-tag change would make, per paper.
-         *
-         *     ADR-0052: this runs before any backfill. It names each affected selector and
-         *     counts the items it would take, using the composer's own matcher. It writes
-         *     nothing, so a reader can look before anything changes.
-         */
-        get: operations["get_tag_dry_run_v1_sources_tag_dry_run_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/profiles/{profile_id}/library/sources": {
         parameters: {
             query?: never;
@@ -760,19 +736,17 @@ export interface paths {
         put?: never;
         /**
          * Post Edition Preview
-         * @description Draw the edition a submitted layout would make, and write nothing.
+         * @description Draw the paper the next edition would print, and write nothing.
          *
-         *     The plan runs through the same reads and the same solver as a real compose,
-         *     so a preview cannot promise a page the scheduler will not print. A layout
-         *     that would not save is refused here for the same reason: the preview is not
-         *     a place to test a value the paper may not hold.
+         *     Preview is curated-only: `services.curated_preview.preview` runs the same
+         *     engine a compose does and returns the plan it decided. A draft `layout` is
+         *     refused with `preview_layout_unsupported` (422) and is never composed; a
+         *     `sketch` request is refused as an unknown mode (`invalid_preview_mode`).
          *
          *     `mode` chooses the question: `today` (default) shows what the next edition
-         *     prints; `fullest` shows each section when it is full, with the window and the
-         *     seen set off and every cap kept; `sketch` fills each allowance with sample
-         *     type from the reader's own items, copied, so the shape can be judged before
-         *     the stories exist. All of them answer with `fill`, so a short section can say
-         *     *why* it is short instead of looking broken (TASK-DK0123).
+         *     prints; `fullest` shows one desk when it is full, with that desk's window
+         *     and seen set off and every cap kept. Both answer with `fill`, so a short
+         *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
          */
         post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
         delete?: never;
@@ -1409,24 +1383,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/layout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Paper Layout */
-        get: operations["get_paper_layout_v1_profiles__profile_id__layout_get"];
-        /** Put Paper Layout */
-        put: operations["put_paper_layout_v1_profiles__profile_id__layout_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -1656,27 +1612,6 @@ export interface components {
             /** Updated */
             updated: number;
         };
-        /**
-         * AutomaticParams
-         * @description The look the arrangement picked, for a block that named none.
-         */
-        AutomaticParams: {
-            /**
-             * Look
-             * @enum {string}
-             */
-            look: "story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents";
-        };
-        /**
-         * BlockAnswers
-         * @description One block of a layout read: the two answers, and the authored keys beside them.
-         */
-        BlockAnswers: {
-            resolved: components["schemas"]["ResolvedBlock"];
-            chosen: components["schemas"]["ChosenBlock"];
-        } & {
-            [key: string]: unknown;
-        };
         /** @enum {string} */
         BlockKind: "paragraph" | "heading" | "quote" | "list" | "image" | "code" | "divider" | "table";
         /**
@@ -1844,21 +1779,6 @@ export interface components {
             return_to: string;
         };
         /**
-         * ChosenBlock
-         * @description What a person set, and `None` for each key they left to the paper (Q70).
-         *
-         *     A key the person left alone is `null`, never the value the composer will use:
-         *     the surface tells those apart by looking at which keys the layout holds.
-         */
-        ChosenBlock: {
-            /** Look */
-            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
-            /** Width */
-            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
-            /** Height */
-            height: ("auto" | "quarter" | "half" | "page") | null;
-        };
-        /**
          * Clip
          * @description What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.
          *
@@ -1946,150 +1866,6 @@ export interface components {
         };
         /** @enum {string} */
         CutoutAbsent: "small_size" | "over_budget" | "model_absent" | "no_subject" | "not_eligible";
-        /**
-         * DecidedByAutomatic
-         * @description The arrangement picked the look, because the block named none.
-         */
-        DecidedByAutomatic: {
-            /**
-             * Kind
-             * @default composer
-             * @constant
-             */
-            kind: "composer";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "automatic";
-            params: components["schemas"]["AutomaticParams"];
-        };
-        /**
-         * DecidedByItems
-         * @description The day's items decide, and a settings read has not seen them.
-         */
-        DecidedByItems: {
-            /**
-             * Kind
-             * @default paper
-             * @constant
-             */
-            kind: "paper";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "depends-on-items";
-            params: components["schemas"]["NoParams"];
-        };
-        /**
-         * DecidedByLook
-         * @description The person named the look, and the block's own `look` carries which.
-         */
-        DecidedByLook: {
-            /**
-             * Kind
-             * @default block
-             * @constant
-             */
-            kind: "block";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "look";
-            params: components["schemas"]["NoParams"];
-        };
-        /**
-         * DecidedByNothingToPrint
-         * @description The block is capped at no items, so nothing can print whatever the day brings.
-         */
-        DecidedByNothingToPrint: {
-            /**
-             * Kind
-             * @default paper
-             * @constant
-             */
-            kind: "paper";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "nothing-to-print";
-            params: components["schemas"]["NoParams"];
-        };
-        /**
-         * DecidedByPinnedKind
-         * @description The selection pins one item kind, so the look holds *if the block prints*.
-         */
-        DecidedByPinnedKind: {
-            /**
-             * Kind
-             * @default block
-             * @constant
-             */
-            kind: "block";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "selection-pins";
-            params: components["schemas"]["PinnedKindParams"];
-        };
-        /**
-         * DecidedByStyle
-         * @description The role the block names decided its look.
-         */
-        DecidedByStyle: {
-            /**
-             * Kind
-             * @default block
-             * @constant
-             */
-            kind: "block";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "style";
-            params: components["schemas"]["StyleParams"];
-        };
-        /**
-         * DecidedByTags
-         * @description The block's own tags decided its look.
-         */
-        DecidedByTags: {
-            /**
-             * Kind
-             * @default block
-             * @constant
-             */
-            kind: "block";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "selection-tags";
-            params: components["schemas"]["TagsParams"];
-        };
-        /**
-         * DecidedByTypeDefault
-         * @description The selected item type's own default look decided it.
-         */
-        DecidedByTypeDefault: {
-            /**
-             * Kind
-             * @default composer
-             * @constant
-             */
-            kind: "composer";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "type-default";
-            params: components["schemas"]["NoParams"];
-        };
         /** DeskChoiceIn */
         DeskChoiceIn: {
             /** Desk Id */
@@ -2269,11 +2045,6 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
-            /**
-             * Sketch
-             * @default false
-             */
-            sketch: boolean;
             /** Page */
             page?: string | null;
             /** Row */
@@ -3055,47 +2826,6 @@ export interface components {
             item_url: string | null;
         };
         /**
-         * LayoutAnswers
-         * @description A whole layout read, so a missing answer has a path a person can act on.
-         */
-        LayoutAnswers: {
-            /** Sections */
-            sections?: components["schemas"]["SectionAnswers"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * LayoutIn
-         * @description The wrapper exists so an unknown top-level key is refused before the
-         *     validator runs, and so the free-form part is contained.
-         *
-         *     The body stays free-form: `validate_layout` is the authority on an authored
-         *     paper, and it reports every fault as `{field, code}`. Typing the request would
-         *     make this model a second validator the surface has to read.
-         */
-        LayoutIn: {
-            /** Layout */
-            layout: {
-                [key: string]: unknown;
-            };
-        };
-        /**
-         * LayoutOut
-         * @description A layout read: the stored paper, the presets, and each block's answers.
-         *
-         *     `layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the
-         *     answers rather than permitting anything (Q73). A preset is held to the same
-         *     shape: the surface clones a preset's block, so a missing answer there would
-         *     reach the page by a second road.
-         */
-        LayoutOut: {
-            layout: components["schemas"]["LayoutAnswers"];
-            /** Presets */
-            presets: {
-                [key: string]: components["schemas"]["LayoutAnswers"];
-            };
-        };
-        /**
          * Ledger
          * @description The single keyed source of every number the edition prints.
          */
@@ -3307,11 +3037,6 @@ export interface components {
              */
             woff2_b64: string;
         };
-        /**
-         * NoParams
-         * @description A reason whose evidence is the block itself, so `params` says nothing.
-         */
-        NoParams: Record<string, never>;
         /** NoteCreate */
         NoteCreate: {
             /** Title */
@@ -3606,19 +3331,14 @@ export interface components {
         };
         /**
          * PaperCreate
-         * @description Create a paper: a name, and optionally an authored layout.
+         * @description Create a paper: a name.
          *
-         *     Without a layout the paper starts from the same preset as the default
-         *     paper; its schedule always starts from the reader's default cadence
-         *     (changeable afterwards in Paper Settings).
+         *     Its schedule starts from the reader's default cadence (changeable
+         *     afterwards in Paper Settings); the curated engine composes every paper.
          */
         PaperCreate: {
             /** Name */
             name: string;
-            /** Layout */
-            layout?: {
-                [key: string]: unknown;
-            } | null;
         };
         /** PaperOut */
         PaperOut: {
@@ -4077,14 +3797,6 @@ export interface components {
             /** Count */
             count?: number | null;
         };
-        /**
-         * PinnedKindParams
-         * @description The one item kind the block's selection constrains every admitted item to.
-         */
-        PinnedKindParams: {
-            /** Kind */
-            kind: string;
-        };
         /** @enum {string} */
         Plane: "atmosphere" | "art" | "type";
         /**
@@ -4381,18 +4093,6 @@ export interface components {
              * @default
              */
             label_key: string;
-        };
-        /** ProfileTagReportOut */
-        ProfileTagReportOut: {
-            /**
-             * Profile Id
-             * Format: uuid
-             */
-            profile_id: string;
-            /** Name */
-            name: string;
-            /** Impacts */
-            impacts: components["schemas"]["SelectionImpactOut"][];
         };
         /**
          * Provenance
@@ -4741,38 +4441,6 @@ export interface components {
             };
             outline: components["schemas"]["RecipeOutlineOut"] | null;
         };
-        /**
-         * ResolvedBlock
-         * @description What the composer will print, and why (Q65, Q70, Q71, Q74, Q75).
-         *
-         *     Four facts, one field each:
-         *
-         *     - `decided_by` — who or what decided the look at all, as a structured reason.
-         *       Never `null`.
-         *     - `because` — how the composer adjusted that decision: its own code (`role`,
-         *       `too_narrow`). `null` when nothing was adjusted.
-         *     - `adjusted_from` — the look the person asked for, set exactly when the
-         *       composer moved it.
-         *     - the geometry — `null` together exactly when the paper's items decide it,
-         *       which `decided_by` states as `kind: "paper"`.
-         *
-         *     The retired single `because` answered three of those at once, and spelled the
-         *     absence of an adjustment as `"explicit"` (Q74).
-         */
-        ResolvedBlock: {
-            /** Look */
-            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
-            /** Width */
-            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
-            /** Height */
-            height: ("auto" | "quarter" | "half" | "page") | null;
-            /** Decided By */
-            decided_by: components["schemas"]["DecidedByLook"] | components["schemas"]["DecidedByStyle"] | components["schemas"]["DecidedByPinnedKind"] | components["schemas"]["DecidedByTags"] | components["schemas"]["DecidedByAutomatic"] | components["schemas"]["DecidedByTypeDefault"] | components["schemas"]["DecidedByItems"] | components["schemas"]["DecidedByNothingToPrint"];
-            /** Because */
-            because: string | null;
-            /** Adjusted From */
-            adjusted_from?: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
-        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -4797,20 +4465,6 @@ export interface components {
         SecretStatus: {
             /** Set */
             set: boolean;
-        };
-        /**
-         * SectionAnswers
-         * @description One section of a layout read: its blocks, when it declares any.
-         *
-         *     A section that declares none is left as it is by `layout_resolved`: the
-         *     composer prints one `main` block for it, which the surface has no row for.
-         *     `blocks` is therefore absent when it was absent — not `null`.
-         */
-        SectionAnswers: {
-            /** Blocks */
-            blocks?: components["schemas"]["BlockAnswers"][] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** SectionCoverageOut */
         SectionCoverageOut: {
@@ -4872,24 +4526,6 @@ export interface components {
             paid: number;
             /** Unverified */
             unverified: number;
-        };
-        /**
-         * SelectionImpactOut
-         * @description One stored selector whose item set a tag change would alter.
-         */
-        SelectionImpactOut: {
-            /** Section Key */
-            section_key: string;
-            /** Block Key */
-            block_key: string | null;
-            /** Gained */
-            gained: string[];
-            /** Lost */
-            lost: string[];
-            /** Items Before */
-            items_before: number;
-            /** Items After */
-            items_after: number;
         };
         /**
          * SetTagsRequest
@@ -5137,14 +4773,6 @@ export interface components {
             };
         };
         /**
-         * StyleParams
-         * @description The role the block names, which decided its look (`looks.STYLE_LOOKS`).
-         */
-        StyleParams: {
-            /** Style */
-            style: string;
-        };
-        /**
          * TableRow
          * @description One grid row of a table block: its cells, and whether it is a band.
          *
@@ -5159,47 +4787,6 @@ export interface components {
              * @default false
              */
             band: boolean;
-        };
-        /**
-         * TagChangeOut
-         * @description One source's tags before and after a proposed default-tag change.
-         */
-        TagChangeOut: {
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
-            /** Alias */
-            alias: string;
-            /** Before */
-            before: string[];
-            /** After */
-            after: string[];
-            /** Converted */
-            converted: string[];
-            /** Added */
-            added: string[];
-        };
-        /**
-         * TagDryRunOut
-         * @description What a default-tag change would do. Read-only: nothing is applied.
-         */
-        TagDryRunOut: {
-            /** Any Change */
-            any_change: boolean;
-            /** Changes */
-            changes: components["schemas"]["TagChangeOut"][];
-            /** Profiles */
-            profiles: components["schemas"]["ProfileTagReportOut"][];
-        };
-        /**
-         * TagsParams
-         * @description The tags that decided the look, in the order the block names them.
-         */
-        TagsParams: {
-            /** Tags */
-            tags: string[];
         };
         /**
          * TextLine
@@ -6501,37 +6088,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_tag_dry_run_v1_sources_tag_dry_run_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagDryRunOut"];
                 };
             };
             /** @description Validation Error */
@@ -8762,76 +8318,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesksOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_paper_layout_v1_profiles__profile_id__layout_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LayoutOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_paper_layout_v1_profiles__profile_id__layout_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LayoutIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LayoutOut"];
                 };
             };
             /** @description Validation Error */
