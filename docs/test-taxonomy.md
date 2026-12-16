@@ -92,6 +92,23 @@ A full pass at the top of that ranking is hours, not minutes, and a module that 
 buys almost nothing: the denominator is what a map is worth, so prefer fewer modules with denser
 mutation sets over more modules with `--max 1`.
 
+**And the baseline is the second gate.** A probe first runs every test that imports the module, to
+prove the tree is green before it breaks anything. Two of the four modules measured here never got
+that far — `pytest exit 124`, the baseline timed out — so a map was impossible at any `--max`:
+
+| module | test files importing it | outcome |
+|---|---|---|
+| `backend/app/core/weather_prefs.py` | 2 | green, 1.9 s, 1 mutant judged |
+| `backend/app/core/matte.py` | 12 | green, 82.8 s, 10 judged |
+| `backend/app/curated/flow/book.py` | 89 | **baseline timeout** (`exit 124`) |
+| `backend/app/curated/contracts/facts.py` | 247 | **baseline timeout** (`exit 124`) |
+
+So a module is worth a map when it has something to mutate **and** few enough importers to baseline
+green inside `--deadline`. Both failures restored their bytes and left no residue. The practical
+target is a module under roughly a dozen importers — which is why both maps that exist are in
+`backend/app/core/`: the modules with the most churn in this repo are the ones a line-mutation probe
+cannot measure cheaply, and that, not the arithmetic, is why 94 % of the suite is unmeasured.
+
 ## Absence is not a zero
 
 * a row is queued only when its class is `unproven` or `redundant` — a kill map *reached* its file.
