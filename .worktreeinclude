@@ -4,19 +4,39 @@
 # below are taken from THAT worktree, so a worktree made from the main checkout gets main's
 # `.env` and main's dependencies, and one made from a lane gets the lane's.
 #
+# How `git coworktree` reads this file (v0.1.0, `include.go`): in the SOURCE worktree it runs
+# `git ls-files --others --ignored --directory --exclude-from=.worktreeinclude`, intersects
+# that with what git ignores (`--exclude-standard`), and places the topmost matched entries.
+# So the syntax is `.gitignore`'s: one file or subdirectory per line works, and `!` negates.
+# An entry is placed only if git ignores it; a listed path git does not ignore prints one
+# `warning:` line and copies nothing.
+#
 # The gate (`make verify-fast`, `make verify-docs`, `make verify-full`) needs three things
 # that git does not carry:
 #   - `.env` — the database URLs, `SECRETS_KEY`, ports and plugin directory the app reads.
 #   - `frontend/node_modules/` — `npm run check` (svelte-check) and Vitest run from it. It is
 #     ~193 MB and re-installing it costs minutes, so it is copied (copy-on-write on APFS)
 #     rather than rebuilt.
-#   - `harness-local/` — the corpus, the picture/compose cache, the review bundles and this
-#     agent workflow directory. Every probe, every `scripts/page_png.py` day and every
-#     evidence path lives under it.
-#   - `harness-local/AGENTS.md` — the one page a lane's instructions tell it to read first. Without
-#     it a worktree has the protocol but no door, and the lane stops to report that the directory
-#     is missing (three did, 13 Dec). It is a pointer to `agent-workflow/agent-protocol.md`, ~4 KB,
-#     so it travels with the protocol rather than being copied by hand.
+#   - `harness-local/` — the corpus, the picture/compose cache and the review bundles. Every
+#     probe, every `scripts/page_png.py` day and every evidence path lives under it.
+#
+# What a lane needs from `harness-local/agent-workflow` is an ALLOWLIST, not the directory.
+# The rest is trial material: `recon/` (with `GAMEPLAN.md`), `briefs/` (every earlier lane's
+# brief and `BLIND-TEMPLATE.md`), `ADOPTION-TRIAL.md`, `claims.jsonl`, `HANDOFF-CURRENT.md`
+# and `evidence/` (14 GB of earlier lanes' work). Listing the directory whole put the trial's
+# design and the earlier lanes' briefs inside every blind lane's worktree (the P6 arm recon,
+# 16 Dec). A lane gets its own brief by absolute path in its prompt, writes its worklog to
+# the tracked `evidence/worklogs/lanes/<lane>.md`, and reads the law in tracked
+# `docs/harness/*` — so only the door and the two pages it opens are carried here. Add a file
+# only when a lane cannot work without it; never the directory, because a new trial file
+# dropped in it would then reach the next blind lane unreviewed.
+#   - `harness-local/AGENTS.md` — the one page a lane's instructions tell it to read first.
+#     Without it a worktree has the protocol but no door, and the lane stops to report that
+#     the directory is missing (three did, 13 Dec).
+#   - `harness-local/agent-workflow/agent-protocol.md` — the loop `AGENTS.md` names, and
+#     `PIONEER-STANDARD.md`, the page `agent-protocol.md` tells the reader to read first.
+#     Neither names `ADOPTION-TRIAL.md`, `claims.jsonl`, a `blind-*` brief or a recon page
+#     (grep, 16 Dec).
 #
 # `.venv` is deliberately ABSENT: a virtualenv stores absolute paths, so a copied one points
 # at the worktree it came from. Let `uv run` create it (about two seconds from the local
@@ -27,4 +47,5 @@ harness-local/corpus
 harness-local/review
 harness-local/cache
 harness-local/AGENTS.md
-harness-local/agent-workflow
+harness-local/agent-workflow/agent-protocol.md
+harness-local/agent-workflow/PIONEER-STANDARD.md
