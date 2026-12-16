@@ -765,7 +765,7 @@
    "module": "scripts/impact.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 40,
+   "prints": 44,
    "targets": [
     "impact",
     "impact-base",
@@ -777,7 +777,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 549,
+   "lines": 644,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -1663,7 +1663,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 335,
+   "lines": 338,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -2054,9 +2054,9 @@
    ]
   },
   "tip-audit": {
-   "total": 59,
+   "total": 58,
    "code": 25,
-   "docs": 3,
+   "docs": 2,
    "tests": 11,
    "records": 20,
    "code_files": [
@@ -3000,7 +3000,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38936,
+  "orphan_lines": 39034,
   "views_without_ir": 0
  }
 }

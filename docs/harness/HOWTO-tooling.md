@@ -163,3 +163,9 @@ census orphan or a reachable row with no hand `why`/`expires` is named (1), neve
 it derives the worktree pins and skips the two commit-pinned artefacts (report page, stamps) with a line
 saying why: commit, then run it again. The table of what each pin derives, what it cannot, and the order is
 the docstring of `scripts/rederive.py`.
+
+`evidence/projection/census.json` is the one home of the projection design page's numbers —
+`docs/projection-layer-design.md` quotes none of them (`scripts/tests/test_projection_census.py`
+asserts it), so the census step writes one file and no doc follows it; a `census.json` change
+selects that guard in `make verify-changed` through the declared data edge in
+`harness/harness.toml` `[[visibility.data_edges]]` (`scripts/impact.py`'s `data` rung).

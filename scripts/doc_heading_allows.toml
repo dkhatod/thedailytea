@@ -27,3 +27,35 @@ heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<
 why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
   `reviews/`, so the heading named a directory no clone has. The convention and the section are
   unchanged; only the path in the heading is corrected."""
+
+# --- docs/projection-layer-design.md: the census counts left the doc (16 Dec) ---------------
+# The §3/§6 rows were a second home of `evidence/projection/census.json`'s numbers: a census
+# re-derive left them quoting the old counts and redded `test_projection_census.py` outside
+# `verify-changed` (`reviews/surface-ratchet.json`, `reviews/p7-night-dispatch.json`). The doc now
+# quotes no census number and points at the file, so the five section titles that carried a count
+# lost it. The sections and their criterion are unchanged; only the number in the title died.
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "3. The 87 page-orphans — enumerated, classified, with IR"
+why = "§3's title carried the orphan count from census.json; the enumeration now points at the census, so the title names the section without the number."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "4. The named views they really are (13)"
+why = "§4's title carried the named-view count from census.json (`view_groups.count`); the table is in the file, so the title does not restate it."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "named views (23)"
+why = "§3's class subsection title carried the count of views from census.json; the rows are in census.json `orphans` now, so the subsection is `named views`."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "one-offs (27)"
+why = "§3's class subsection title carried the count of one-offs from census.json; the rows are in census.json `orphans` now, so the subsection is `one-offs`."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "different things (37)"
+why = "§3's class subsection title carried the count of different modules from census.json; the rows are in census.json `orphans` now, so the subsection is `different things`."

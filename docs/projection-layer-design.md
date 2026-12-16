@@ -7,9 +7,18 @@ this checkout and a proposal that cannot be committed cannot be reviewed. The en
 the one-command re-derivation are in `evidence/projection/` (`census.py`, `census.json`). Nothing
 in this document changes a contract today.
 
-Measured at `cc73f6f5d` (lane `lane/projection-design` off `land/final5`; the census, the live
-`explain` bytes, the recorded page baselines and the wall inputs were re-read from a clean
-`cc73f6f5d` worktree).
+**This page quotes no number the census derives.** `evidence/projection/census.json` is the one
+home of the measurements, and the committed file is pinned to what `evidence/projection/census.py`
+prints at the commit it sits in. `uv run python evidence/projection/census.py` (or `uv run python
+scripts/rederive.py`, which runs it with the other generated pins) re-derives the file from this
+tree and prints the counts, every page-orphan with its class, found-by leg, line count, targets and
+IR, the four tools' consumer splits, the AST line split, the byte baselines and each wall's input
+set. `scripts/tests/test_projection_census.py` pins the census against the script, the census's own
+invariants, and that this page holds no hand-copy of a census count: a re-derive cannot leave the
+page stale, and a number copied back into it is a red test whose fix is a pointer, not a re-quote.
+The class it replaces is recorded in `reviews/surface-ratchet.json` and
+`reviews/p7-night-dispatch.json`: a census re-derive that left the §3 and §6 rows here quoting the
+old counts, and a `verify-changed` that did not select the guard.
 
 ## 1. The honest population, the criterion, and what the falsifier says
 
@@ -27,25 +36,26 @@ and view vs one-off is decided by a **written criterion**.
 - `printer` — a Makefile recipe names it (path or `-m`) and it has no renderer. It is a make entry
   point that prints its report another way (`print`, `report_lines`, `evaluate`, `block`, …).
   **There is no `print(` call-site threshold**: the count is recorded in `census.json` (`prints`) as
-  measured data, never a gate. `scripts/judge.py` and `scripts/page_end.py` — report pages with 4
-  call sites each — are in the universe, not skipped. Nothing needs a declared `residual` leg any
-  more: `scripts/lanes.py` and `scripts/reachable.py` (which print through `lanes_leases` /
-  `report_lines`) are called by `make lanes` and `make reachable`, so the printer leg reaches both.
+  measured data, never a gate. `scripts/judge.py` and `scripts/page_end.py` are in the universe, not
+  skipped. Nothing needs a declared `residual` leg any more: `scripts/lanes.py` and
+  `scripts/reachable.py` (which print through `lanes_leases` / `report_lines`) are called by
+  `make lanes` and `make reachable`, so the printer leg reaches both.
 
-**One path is carved out, and this is why.** `harness/bin/tdt_test_visibility/` (70 modules) is the
-vendored test-visibility tooling package — its own SQLite lake, runner binding and report specs —
-not a set of pages: no Makefile recipe names it (the recipes reach it through `harness/bin/observe`:
-`test-visible`, `visibility-report`, `visibility-ingest`, `mttc`), and its 6 renderer-named modules
+**One path is carved out, and this is why.** `harness/bin/tdt_test_visibility/` is the vendored
+test-visibility tooling package — its own SQLite lake, runner binding and report specs — not a set
+of pages: no Makefile recipe names it (the recipes reach it through `harness/bin/observe`:
+`test-visible`, `visibility-report`, `visibility-ingest`, `mttc`), and its renderer-named modules
 (`render_markdown.py`, `summary.py`, `vtsummary.py`, `mttc.py`, `progress.py`, `resume.py`) are that
 tool's own terminal/markdown formatters, not pages a reader opens over this repo's stores.
 
 The four page tools are declared data (`PAGE_TOOLS`): explain, selftest, tip-audit, scorecard and
-the 12 `.py` modules each declares it owns (the `-m` entry point included). A declared-owned module
-is a tool module only when a leg finds it: **8 tool modules are what the legs found**, and the 4 it
-does not reach are named in `census.json` (`owned_not_in_universe`: `harness/scorecard/capture.py`,
-`facts.py`, `worktree.py`, `scripts/tip_inputs.py`) rather than silently assumed. Every other
-universe module is a page-orphan; each carries an adjudicated class and reason in
-`evidence/projection/census.py::CLASSES` / `census.json`.
+the modules each declares it owns (the `-m` entry point included). A declared-owned module is a tool
+module only when a leg finds it; the ones no leg finds are named in `census.json`
+(`owned_not_in_universe`: `harness/scorecard/capture.py`, `facts.py`, `worktree.py`,
+`scripts/tip_inputs.py`) rather than silently assumed. Every other universe module is a
+page-orphan; each carries an adjudicated class and reason in `evidence/projection/census.py::CLASSES`
+/ `census.json`. The census's `counts` hold the universe, the tool modules and the three orphan
+classes, split by found-by leg.
 
 **The criterion** (in `evidence/projection/census.py::CRITERION`):
 
@@ -59,186 +69,71 @@ universe module is a page-orphan; each carries an adjudicated class and reason i
   verdict), a mutation or asset build, a doc generator, a driver/mechanism whose page lives in
   another module, or a CLI echo (a path).
 
-**The universe today: 95 modules** = 8 tool modules (4 page tools) + **87 page-orphans** (34
-renderer-name + 53 printer):
-
-| Class | Orphans | Share |
-|---|---:|---:|
-| **view** | **23** | **26.4 %** |
-| one-off | 27 | 31.0 % |
-| different | 37 | 42.5 % |
-| **page-orphans** | **87** | 100 % |
-| tool modules (4 tools) | 8 | — |
-
 **The falsifier is decided against the layer's original shape.** "If most of the page-orphans are
-not views at all, the layer is wrong": over the exhaustive population **most are not views** —
-23 of 87 = 26.4 %; and among the 50 that are reader reports at all, views are 23/50 = 46.0 %
-(still not a majority). **The layer as "collapse the page-orphans into named views" is therefore
-wrong.** What survives is narrower and measured: **the 23 views (13 named views over the stores)
-are worth one read verb; the 64 other orphans are not views and must not be forced into it.** Of
-the 64: 37 are not reader reports at all (gate diagnostics whose exit code is the verdict, drivers
-whose page is another module, actions that write, doc/asset generators), and 27 are argument
-queries or one run's report.
+not views at all, the layer is wrong": the census's `counts` decide it, and the guard pins the
+decision rather than a figure
+(`scripts/tests/test_projection_census.py::test_the_falsifier_is_decided_against_the_original_shape`
+asserts the view share of the page-orphans stays below half). **The layer as "collapse the
+page-orphans into named views" is therefore wrong.** What survives is narrower and measured: the
+views (grouped into named views in §4) are worth one read verb; **the other orphans are not views
+and must not be forced into it.** Of those, the `different` ones are not reader reports at all (gate
+diagnostics whose exit code is the verdict, drivers whose page is another module, actions that
+write, doc/asset generators), and the `one-off` ones are argument queries or one run's report.
 
-**Label sensitivity, stated plainly.** On the earlier 36-module set the view share was
-22/36 = 61.1 %; **4 label flips of 36 move it to 18/36 = 50.0 %** — the falsifier fails on the
-narrow set too. On the 87-orphan population each flip is 1.1 points and **0 flips** are needed to
-be below half. The labels are judgements, not measurements; the criterion is the defence, and the
-IR column now shows what each view reads (one pattern per store in `evidence/projection/census.py::IR`;
-`views_without_ir: 0`). Two specific corrections from applying the criterion to the old 22:
-`scripts/measure.py` and `scripts/owns.py` require an argument (`make measure TERM=`,
-`make owns TERM=`) and are **one-offs**, not views; and 6 views (`reds`, `reviews`, `claims`,
-`lanes`, `reachable`, `toolbelt_card`) are found by the printer leg, not by the renderer-name rule —
-which is why the name rule alone undercounted the page population.
+**Label sensitivity, stated plainly.** On the earlier hand-narrowed set the view share was 61.1 %
+and four label flips of 36 moved it to 50.0 % — the falsifier failed on the narrow set too. On the
+exhaustive population each flip moves the share by one over the population (`counts.views` and
+`counts.orphans`), and the falsifier holds. The labels are judgements, not measurements; the
+criterion is the defence, and the `ir` column in `census.json` shows what each view reads (one
+pattern per store in `evidence/projection/census.py::IR`; the guard pins `views_without_ir` at
+zero). Two corrections from applying the criterion to the old set: `scripts/measure.py` and
+`scripts/owns.py` require an argument (`make measure TERM=`, `make owns TERM=`) and are
+**one-offs**, not views; and the printer leg finds views the renderer-name rule cannot — `reds`,
+`reviews`, `claims`, `lanes`, `reachable`, `toolbelt_card` — which is why the name rule alone
+undercounted the page population.
 
 ## 2. The four page tools — four different kinds of "a page"
 
-| Tool | Entry (owned modules) | What it prints | What it reads | Shape today | Measured bytes |
-|---|---|---|---|---|---|
-| **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 45 gates, 111 targets, 35 with an entry, 3 aliases, **73 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 18 327 B map / 1 337 B one gate (`sabotage`) (measured) |
-| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `cc73f6f5d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 66 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 413 B (measured) |
-| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `cc73f6f5d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
+| Tool | Entry (owned modules) | What it prints | What it reads | Shape today |
+|---|---|---|---|---|
+| **explain** | `scripts/explain.py` + `explain_brief.py` | the catalogue: gates, make targets, entries, aliases, declared non-gates, unclassified (`explain_catalogue` in `census.json`, printed in the brief) | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` |
+| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), one check per proof (`byte_baselines["tip-audit checks"]`) | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json |
+| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` |
+
+A page's measured size is `byte_baselines` in `census.json`; some are live-measured on every census
+(`explain`) and the rest are recorded constants (`evidence/projection/census.py::RECORDED_BASELINES`) — §6 says what
+each kind can and cannot promise.
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
 places already — `scripts/explain_brief.py` (brief default, `--map` long) and
-`harness/core/selftest_page.py` (brief default, `--full` long) — and `--json` exists in **21**
-scripts/harness modules (`git grep -l 'add_argument("--json"'`). There is no `--brief` flag
-anywhere: brief is the default. The layer reuses that shape; it does not invent a third.
+`harness/core/selftest_page.py` (brief default, `--full` long) — and `--json` exists in many
+`scripts/` and `harness/` modules (`flags.json` in `census.json` counts them). There is no
+`--brief` flag anywhere: brief is the default. The layer reuses that shape; it does not invent a
+third.
 
-## 3. The 87 page-orphans — enumerated, classified, with IR
+## 3. The page-orphans — enumerated, classified, with IR
 
-Full data (found-by leg, targets, importers, lines): `evidence/projection/census.json`. Every
-view's IR is non-empty; a `—` in IR is `different` or `one-off` whose store is not one of the
-named patterns.
+The enumeration is **not copied here**: `evidence/projection/census.json` (`orphans`) holds every
+page-orphan with its module, found-by leg, Makefile targets, importers, line count, IR stores, and
+the `cls` + `why` adjudicated in `evidence/projection/census.py::CLASSES`, and `census.py` prints the table and
+re-derives it from the tree. The three classes and the criterion are §1. Every view's IR is
+non-empty (the guard pins `views_without_ir` at zero); a `different` or `one-off` module may read
+none of the named stores.
 
-### named views (23)
+## 4. The named views they really are
 
-| Module | Lines | Found by | Targets | IR read | Why |
-|---|---:|---|---|---|---|
-| `scripts/adoption.py` | 588 | renderer | adoption,lake | receipts | receipts lake -> per-session adoption rate |
-| `scripts/concepts.py` | 698 | renderer | concepts,find,upkeep | concepts | docs/concepts.md ledger -> one row per concept |
-| `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
-| `scripts/denominator.py` | 619 | renderer | denominator | claims,receipts,report_sources,reviews | instrument registry -> rate/population census |
-| `scripts/escapes.py` | 700 | renderer | escapes,view | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
-| `scripts/facts.py` | 367 | renderer | fact,facts | facts,report_sources | evidence/facts.jsonl -> one row per fact |
-| `scripts/parameter_proofs.py` | 481 | renderer | parameter-proofs,tip-audit | parameter_proofs,registry | parameter_proofs.toml + selftest.toml -> per-number proof |
-| `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
-| `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
-| `scripts/reachable.py` | 329 | printer | reachable,tip-audit,verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
-| `scripts/reds.py` | 700 | printer | escapes,reds | reds,reviews | evidence/reds.jsonl -> the failures page |
-| `scripts/report.py` | 507 | renderer | report | report_sources | seven facts from harness/report/sources -> the report page |
-| `scripts/reviews.py` | 615 | printer | crit,escapes,reviews | reds,reviews | evidence/reviews.jsonl -> the reviews page |
-| `scripts/test_health.py` | 342 | renderer | test-health,test-taxonomy | collected | taxonomy queue + collected.json -> test health |
-| `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected,taxonomy | taxonomy queue -> the deletion-queue page |
-| `scripts/toolbelt_card.py` | 202 | printer | card,help | card_doc,explain_tables | explain_tables PROVENANCE -> the toolbelt card |
-| `scripts/trial_report.py` | 693 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
-| `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
-| `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 406 | renderer | view | claims,explain_tables,parameter_proofs,reds,registry,reviews,tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
-| `harness/bin/claims.py` | 626 | printer | claims,denominator,view | claims | claims.jsonl -> the claims page |
-| `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
-| `harness/session/report.py` | 398 | renderer | report,session-report | receipts | session lake -> aggregate |
+The page-orphans classed `view` and the four tools' entries fall into named views — the ones this
+layer would build: `walls`, `config`, `census`, `failures`, `reviews`, `claims`, `adoption`,
+`taxonomy`, `index`, `upkeep`, `facts`, `verdict`, `report` — each a query over one store (or one
+index the tree already owns). Every view's store, member modules and folded count are `view_groups`
+in `census.json`; the data is `evidence/projection/census.py::VIEW_GROUPS`, which refuses a row that names a non-view
+module or lists one twice, so the grouping and the classes cannot quietly disagree. The grouping is
+unchanged from the draft; `measure` and `owns` are argument queries and live in §3 as one-offs.
 
-### one-offs (27)
-
-| Module | Lines | Found by | Targets | IR read | Why |
-|---|---:|---|---|---|---|
-| `scripts/arm_trace.py` | 540 | renderer | — | receipts | argument (--lanes): scores the blind arm from git traces (branches, commits, records) |
-| `scripts/brief_check.py` | 390 | printer | brief-check | facts | argument (BRIEF=): one brief's premise rows |
-| `scripts/check_examples.py` | 679 | renderer | — | explain_tables,receipts | gate: every documented command runs once; row list |
-| `scripts/check_sizes_delta.py` | 186 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
-| `scripts/cost.py` | 659 | renderer | cost,tests | explain_tables | argument query: prices one pytest command from the lake |
-| `scripts/cover.py` | 205 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
-| `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
-| `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
-| `scripts/impact.py` | 549 | printer | impact,impact-base,verify-changed | — | argument (FILE/branch): reverse import closure query |
-| `scripts/judge.py` | 145 | printer | judge | — | argument (PLAN=): the critic's numbers for one stored plan |
-| `scripts/land_gate.py` | 191 | printer | land-gate | events | one static-gate run at a merge sha, recorded to the lake |
-| `scripts/measure.py` | 653 | renderer | measure,owns | index_doc | argument (TERM=) over the measure index (INDEX_DOC) |
-| `scripts/mem_profile.py` | 455 | renderer | cost,tests | — | argument query: prices one selection's memory |
-| `scripts/mutation_probe.py` | 548 | printer | mutation-score | — | one mutation run's detection report |
-| `scripts/ops_page.py` | 274 | renderer | ops | — | the five sections of one `make ops` run (page half) |
-| `scripts/owns.py` | 389 | renderer | owns | styles | argument (TERM=) over the ownership index |
-| `scripts/page_end.py` | 373 | printer | page-end | — | argument (PLAN=): the page-end funnel for one stored plan |
-| `scripts/piped.py` | 699 | renderer | — | receipts | argument (--since/--until/--path) query over the receipts lake -> the piped fraction; no make target |
-| `scripts/quick_page.py` | 85 | renderer | quick | — | one row per stage of one `make quick` run (page half) |
-| `scripts/reap.py` | 449 | printer | reap | lanes_ledger | live query of the process table; kills only on request |
-| `scripts/sabotage.py` | 704 | printer | sabotage,tip-audit,walls-refresh | parameter_proofs,registry | one mutation wall run's guard table |
-| `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
-| `scripts/static_delta_page.py` | 75 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
-| `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
-| `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
-| `scripts/verify_tally.py` | 572 | printer | verdict,verify-commit,verify-tally | — | one fast-suite run: one line per test file |
-| `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |
-
-### different things (37)
-
-| Module | Lines | Found by | Targets | IR read | Why |
-|---|---:|---|---|---|---|
-| `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is the verdict |
-| `scripts/check_dead_names.py` | 529 | printer | dead-names | — | gate: triage table over an AST scan, exit 1 is verdict |
-| `scripts/check_doc_citations.py` | 412 | printer | verify-docs | explain_tables | gate: citations name code that is still there; exit is the verdict |
-| `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
-| `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
-| `scripts/check_search_truth.py` | 300 | printer | search,search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
-| `scripts/check_sizes.py` | 439 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
-| `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
-| `scripts/edition_reel/reel.py` | 503 | printer | reel,reel-loop,reel-serve,reel-warm | — | builds, serves and warms the edition reel |
-| `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
-| `scripts/evidence.py` | 298 | printer | evidence,lane-start | receipts | resolves and prints an evidence path (CLI echo) |
-| `scripts/export_faces.py` | 145 | printer | faces,faces-check | styles | writes the reader's @font-face blocks and face variables from the style rows |
-| `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |
-| `scripts/harness_docs.py` | 316 | printer | harness-docs,law-check,verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
-| `scripts/instance_curated_fonts.py` | 260 | printer | faces,faces-check | styles | builds font assets and the width table |
-| `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 348 | printer | land-check,land-suite,tip-audit | — | gate runner: land-check sequences the existing verbs |
-| `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
-| `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
-| `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
-| `scripts/quarantine.py` | 316 | renderer | flake-quarantine,verdict | collected | writes a flaky test into quarantine.toml |
-| `scripts/quick.py` | 691 | printer | quick | escalation,explain_tables | driver of the quick page; the page is quick_page.py |
-| `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |
-| `scripts/run_drills.py` | 876 | printer | drills | — | fault-injection drill runner (test rig) |
-| `scripts/showcase_png.py` | 376 | printer | showcase-png | — | composes and shoots one showcase page (render rig) |
-| `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
-| `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
-| `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
-| `scripts/tests_cmd.py` | 298 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
-| `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; page is verdict_answer.py |
-| `scripts/verify_changed.py` | 335 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
-| `scripts/verify_stages.py` | 142 | printer | verify-commit,verify-fast | — | gate runner: runs a gate's stages |
-| `scripts/vocab.py` | 524 | printer | verify-docs,verify-static,vocabulary | — | gate: make targets named by pages exist |
-| `harness/bin/harness.py` | 51 | printer | friction,verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
-| `harness/core/capacity.py` | 697 | printer | capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
-| `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
-| `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |
-
-## 4. The named views they really are (13)
-
-The 23 view-orphans and 4 tools fall into **13 named views**; each is a query over one store (or
-one index the tree already owns). The grouping is unchanged; module counts reflect the criterion
-(`measure`, `owns` are argument queries and live in §3 as one-offs).
-
-| View | Reads | Modules (orphans + tool) | Folded |
-|---|---|---|---:|
-| `walls` | `tip_stamps.json`, `parameter_proofs.toml`, `selftest.toml` | `parameter_proofs` + **tip-audit** | 2 |
-| `config` | `backend/app/config.py` | `config_explain` | 1 |
-| `census` | `Makefile`, `selftest.toml`, `explain_*` tables | `denominator`, `toolbelt_card` + **explain**, `view`, **selftest** | 5 |
-| `failures` | `evidence/reds.jsonl`, `evidence/reviews.jsonl` | `reds`, `escapes` | 2 |
-| `reviews` | `evidence/reviews.jsonl` | `reviews` | 1 |
-| `claims` | `claims.jsonl` (the lane ledger `tea-lanes` is not read: `make lanes` stays that page) | `claims`, `lanes` | 2 |
-| `adoption` | `<runs>/receipts.jsonl` | `adoption`, `trial_report`, `capacity_report`, `session/report`, `life` | 5 |
-| `taxonomy` | `harness/report/test-taxonomy-queue.json` | `test_taxonomy_report`, `test_health` | 2 |
-| `index` | `docs/concepts.md`, `reachable_pins.json` | `concepts`, `reachable` | 2 |
-| `upkeep` | git log + import graph + `size_budgets.json` | `upkeep` | 1 |
-| `facts` | `evidence/facts.jsonl` | `facts` | 1 |
-| `verdict` | `escalation_paths.json` + verdict facts | `verdict_answer` | 1 |
-| `report` | `harness/report/sources` | `report` + **scorecard** | 2 |
-
-`adoption` is the clearest case for *views, not tools*: five modules read the same receipts lake
-and print five different cuts of it. `census` is the clearest case for *data, not prose*: explain
-and selftest both print the same registry from two tables.
+`adoption` is the clearest case for *views, not tools*: several modules read the same receipts lake
+and print different cuts of it. `census` is the clearest case for *data, not prose*: explain and
+selftest both print the same registry from two tables.
 
 ## 5. The smallest read verb
 
@@ -261,13 +156,13 @@ make view ARGS="<view> --json"       # the rows as data, one object per row
   reuses it). Views that are row-shaped render through it; the tool pages that are not
   (tip-audit's one-line-per-wall, selftest's table) keep their `--full` renderer behind the same
   verb.
-- **Byte budget per view:** brief ≤ **512 B** (explain's today is 378 B, selftest's is 630–858 B —
-  selftest is already over 512 B and would need a line cut or a 600 B budget), full pinned at its
-  first measured size per view, json unbounded rows. The budget is a check in the view's test: a
-  brief over budget reds.
-- **What does not enter the verb (consistent with §1 and §6):** the **27 one-offs** keep their own
+- **Byte budget per view:** brief ≤ **512 B** (`byte_baselines` in `census.json` says whose brief is
+  already over it — selftest's would need a line cut or a 600 B budget), full pinned at its first
+  measured size per view, json unbounded rows. The budget is a check in the view's test: a brief
+  over budget reds.
+- **What does not enter the verb (consistent with §1 and §6):** the **one-offs** keep their own
   command and their own rows — their page halves are *not* deleted by this layer (see §6); at most
-  they call the shared header/footer/row renderer. The **37 different** modules are untouched.
+  they call the shared header/footer/row renderer. The **different** modules are untouched.
   `measure`/`owns` stay argument queries; a future `make view ARGS="measure TERM=x"` is a separate
   decision, not part of this layer.
 
@@ -282,127 +177,101 @@ test per view pins `--brief` bytes, `--full` byte-identity, and `--json` rows.
 ### Output consumers per tool (`git grep -l`, patterns recorded in `census.json`)
 
 Counts exclude `evidence/projection/*` and this document (not consumers); patterns:
-`evidence/projection/census.py::tool_caps`.
+`evidence/projection/census.py::tool_caps`. The per-tool split — files naming it, split code /
+docs / tests / records, with the file lists — is `consumers` in `census.json`; it moves whenever any
+file in the tree names a tool, so it is re-derived, never restated.
 
-| Tool | Files naming it | code | docs | tests | records | Sites that parse the **printed page** |
-|---|---:|---:|---:|---:|---:|---|
-| explain | 83 | 40 | 11 | 20 | 12 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
-| selftest | 82 | 29 | 7 | 21 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 59 | 25 | 3 | 11 | 20 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 11 test files (220 matching lines: `test_tip_audit.py` 91, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 21, `test_land_check.py` 19, six smaller files 12) |
-| scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
+Sites that parse the **printed page** (hand analysis, not a grep count): explain's default brief is
+parsed by `scripts/verify_commit.py:316-322` (it runs `make explain` and reads the
+`(\d+) make targets … (\d+) unclassified` line); `scripts/report_facts.py` runs `explain.py --map`
+and parses the named census line — **no edit under the `--map`-alias guarantee**. selftest's default
+brief is parsed by `scripts/ops_page.py:25-26` (`SELFTEST_REDS` / `SELFTEST_INSTRUMENTS`, used by
+`selftest_facts`) driven by `scripts/ops.py`; `scripts/ops_types.py` is a **comment only** (not a
+parser). tip-audit has **no stdout parser** — its consumers are exit codes
+(`.github/workflows/verify.yml`, the `Makefile` merge step), catalogue rows
+(`scripts/explain_gate_instruments.py`, `explain_provenance.py`, `scripts/explain_shape_steps.py`)
+and witness strings (`scripts/parameter_proofs.py`). scorecard has **no external parser**; its own
+`--check` compares the committed md/html, its runner is `scripts/ops.py`, its vocabulary consumer
+`scripts/report.py` and its command-form regex `harness/session/utilization.py`.
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
 alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/verify_commit.py:316-322`
-(explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
-the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
-alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-83 + 82 + 59 + 43 = 267 file mentions.
+(explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py`), plus
+the regexes inside `ops_page.py`. `report_facts.py` reads `--map` and needs no edit while the alias
+holds. If `--full` were *not* kept byte-identical the blast radius is every file that names a tool:
+the four totals in `consumers`.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
 At `e201aa01f` a fix-forward recorded the class: `report_facts.CENSUS` ran `scripts/explain.py`
 bare and read an empty `Cell` (`measured=False`) after explain's default became the brief; the
-named census line only prints under `--map`. The same class was swept across **16 call sites**
-read, 5 changed. That is the measured cost of changing a default page without keeping the long
-page — the view verb must keep every existing `--full` byte-identical, and every existing parser
-moves to `--full`/`--json` in the same commit.
+named census line only prints under `--map`. The same class was swept across 16 call sites read, 5
+changed. That is the measured cost of changing a default page without keeping the long page — the
+view verb must keep every existing `--full` byte-identical, and every existing parser moves to
+`--full`/`--json` in the same commit.
 
 ### Deletion list the layer buys — with the line split (and the §5 contradiction fixed)
 
-The earlier draft called the 8 page-half modules "1 774 lines deleted" and 4 of them are classed
+The earlier draft called the page-half modules "1 774 lines deleted" and several of them are classed
 **one-off** in this very census (`ops_page`, `quick_page`, `static_delta_page`, `value_report`) —
-which §5 says stay outside the layer. That was wrong in both directions. Line split by AST
-(renderer function lines / other top-level logic / module overhead):
+which §5 says stay outside the layer. That was wrong in both directions. The AST split (renderer
+function lines / other top-level logic / module overhead, with each module's `logic_spans`) is
+`line_split` in `census.json`; what the layer *buys* per module is the design decision:
 
-| Module | Total | render | logic | overhead | Class | What the layer buys |
-|---|---:|---:|---:|---:|---|---|
-| `scripts/explain_brief.py` | 62 | 19 | 15 (`print_default`) | 28 | tool (census) | **whole file** (render + dispatch): the view verb owns the dispatch |
-| `harness/core/selftest_page.py` | 168 | 110 | 29 (`Report`) | 29 | tool (census) | **render 110**; `Report` (state + exit code) stays |
-| `scripts/test_taxonomy_report.py` | 568 | 89 | 387 (page formatting: `document`, `headline`, `signal_states`, …) | 92 | **view** (taxonomy) | **whole file** — all page-building, no imported logic |
-| `scripts/verdict_answer.py` | 490 | 111 | 283 (`decide` 75 + dataclasses/rules) | 96 | **view** (verdict) | **render 111**; `decide` + rules stay (imported by 4 modules + 4 tests) |
-| `scripts/ops_page.py` | 274 | 70 | 161 (`selftest_facts` 21, `reds_facts` 4, `claims_facts` 9, `three_numbers` 31, `escalations` 80, `what_ran` 16) | 43 | **one-off** | **not deleted** (§5): render 70 only if the one-off calls the shared renderer. **34 of the 161 logic lines** (`selftest_facts`, `reds_facts`, `claims_facts`) are what `scripts/ops.py:84` imports and stay; the other **127** (`three_numbers`, `escalations`, `what_ran`) are called only inside `render` here and once from `harness/tests/test_ops.py:382` — they stay because the page needs them, not because a driver imports them |
-| `scripts/quick_page.py` | 85 | 38 | 9 (`crash_line`) | 38 | **one-off** | **not deleted**: render 38 only if adopted; `crash_line` stays |
-| `scripts/static_delta_page.py` | 75 | 15 | 27 (`exit_note`, `note_for`, `summary`) | 33 | **one-off** | **not deleted**: render 15 only if adopted; helpers stay |
-| `scripts/value_report.py` | 320 | 75 (`render` 21 + `render_candidates` 20 + `render_deletion_queue` 34) | 182 (`header`, `finding`, `as_json`, `_flake_summary`, `_replacement_line` + map-reach helpers) | 63 | **one-off** | **not deleted**: render 75 (+ `as_json` 27 if `--json` replaces it) only if adopted |
-| **sum of the 8** | 2042 | 527 | 1093 | 422 | — | **only 527 render lines fold cleanly; 1 093 are logic** |
+| Module | Class (census) | What the layer buys |
+|---|---|---|
+| `scripts/explain_brief.py` | tool | **whole file** (render + dispatch): the view verb owns the dispatch |
+| `harness/core/selftest_page.py` | tool | **render**; `Report` (state + exit code) stays |
+| `scripts/test_taxonomy_report.py` | **view** (taxonomy) | **whole file** — all page-building, no imported logic |
+| `scripts/verdict_answer.py` | **view** (verdict) | **render**; `decide` + rules stay (imported by four modules + four tests) |
+| `scripts/ops_page.py` | **one-off** | **not deleted** (§5): render only if the one-off calls the shared renderer. The logic `scripts/ops.py` imports (`selftest_facts`, `reds_facts`, `claims_facts`) stays; the rest (`three_numbers`, `escalations`, `what_ran`) is called only inside `render` here and once from `harness/tests/test_ops.py` — it stays because the page needs it, not because a driver imports it |
+| `scripts/quick_page.py` | **one-off** | **not deleted**: render only if adopted; `crash_line` stays |
+| `scripts/static_delta_page.py` | **one-off** | **not deleted**: render only if adopted; helpers stay |
+| `scripts/value_report.py` | **one-off** | **not deleted**: render only if adopted; `as_json` moves to `--json` only if adopted |
 
-**What the layer actually buys, counted by class (consistent with §5):**
+**What the layer actually buys, counted by class (consistent with §5).** Only the render lines fold
+cleanly; the logic lines stay. The items and their sizes are `line_split.fold` in `census.json`:
+the view `render` functions of the renderer-name views (the printer-leg views have no `render`);
+`test_taxonomy_report.py`'s non-render page formatting (`taxonomy_nonrender`); `explain_brief.py`
+whole (`explain_brief`); `selftest_page.py`'s render (`selftest_page_render`); the tool renderers
+`explain.py`, `tip_audit.py`, `scorecard/__init__.py` (`tool_renderers`); and the total foldable
+across the distinct modules (`distinct`, `total`) — **if every `--full` is byte-identical first**.
 
-| Fold item | Modules | Lines |
-|---|---:|---:|
-| View `render` functions of the 17 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 17 | **831** |
-| `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **479** |
-| `explain_brief.py` whole file (render 19 + dispatch 15 + overhead 28) | 1 | **62** |
-| `selftest_page.py` render (`Report` 29 + overhead stay) | 1 | **110** |
-| Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
-| **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 800** |
+Not bought: the one-off page halves (`one_off_halves`), the different-things' renderers
+(`different_renderers`), and the logic inside the page-half modules (`fold.page_formatting_logic`,
+the `ops_page` / `verdict_answer` logic spans) — that is measured logic that stays.
 
-Not bought: the **4 one-off page halves** (754 lines total; 198 render lines — they stay with their
-one-offs), the **4 different-things' renderers** (223 lines), and the **1093 logic lines** inside the
-8 page-half modules (810 of them page formatting, not separately counted as fold; `ops_page`
-161 — of which only 34 are imported by `scripts/ops.py:84`, the other 127 called only by `render`
-and one test — and `verdict_answer` 283 are measured logic that stays).
-
-**Byte baselines — recorded where cheap, stated where not.** `--full` byte-identity has no
-recorded baseline for `ops_page` or `static_delta_page`; the rest are measured at `cc73f6f5d`
-(page bytes in coworktree-style clean worktrees that carry `harness-local/`; where a page prints
-its own timings or reads `harness-local/`, the baseline is a range observed across clean
-worktrees of the same sha; where it prints the repo path, the baseline is normalized to the
-fixed bytes `+ factor × repo path` so it holds in any clean worktree regardless of where it
-sits, and expected bytes are `fixed + factor × len(your resolved repo path)` — each row says
-which; a bare `git worktree add` without `harness-local/` gives scorecard 7 904 B, below its
-floor):
-
-| Page | Baseline | Note |
-|---|---:|---|
-| explain brief / `--map` | 378 B / 18 327 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
-| selftest brief / `--full` | 630–858 B / 4 702–5 067 B | observed range across clean worktrees (exit 1, 5 reds): brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound is the green-trial-report reading 630/4 702; `e201aa01f` recorded 5 108 B |
-| tip-audit | 413 B | measured on the `4aee42709` tree (66/66 checks, exit 0, all four wall readings green — exact across clean worktrees in that certificate state; 411 B when a certificate reads `red read`, 409 B when parity is red too) |
-| scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second; assumes a coworktree-style clean worktree — a bare `git worktree add` without `harness-local/` gives 7 904 B) |
-| test-taxonomy `--report` | 2 197 B + 2 × repo path | normalized across clean worktrees (5 s, exit 0, collection UNMEASURED): the report prints the repo path twice, so bytes minus 2 × the path length are constant — 2 235 B at a 19-char path, 2 243 B at 23 chars; a few bytes move run to run |
-| quick | 35 900–36 400 B | observed range (`make quick` output, exit 1; timings and red rows move it: 36 336 B here, 35 935 B in a second clean worktree) |
-| value_report | 442 B + 1 × repo path refusal | **no page baseline**: `scripts/test_value.py --report` refuses without a kill map / `collected.json`, and the refusal prints the repo path once (exit 2); bytes minus the path length are constant — 461 B at a 19-char path, 465 B at 23 chars |
-| ops_page | **not recorded** | runs the night's instruments (300 s budget) |
-| static_delta_page | **not recorded** | checks out the base and runs four toolchains |
+**Byte baselines — recorded where cheap, stated where not.** `--full` byte-identity has no recorded
+baseline for `ops_page` or `static_delta_page`; the rest are in `byte_baselines` in `census.json`
+(page bytes in coworktree-style clean worktrees that carry `harness-local/`). Where a page prints
+its own timings or reads `harness-local/`, the baseline is a range observed across clean worktrees
+of the same sha; where it prints the repo path, the baseline is normalized to the fixed bytes
+`+ factor × repo path` so it holds in any clean worktree regardless of where it sits, and expected
+bytes are `fixed + factor × len(your resolved repo path)` — each entry says which; a bare
+`git worktree add` without `harness-local/` gives scorecard a size below its floor. `census.py`
+re-measures `explain` live and records the rest as constants (`RECORDED_BASELINES`); the values,
+their ranges and their worked examples are the file, not this page.
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 33,
-parameter-proofs 68, scenarios 125, parity 40 paths. A change to any file in a wall's set makes that
-wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
+Each validation wall's derived+declared input set is `wall_inputs` in `census.json` (per wall:
+`paths`, `path_list`, `universe`, `command`, `declared`; plus `universe_in_any`). A change to any
+file in a wall's set makes that wall's certificate `STALE`; the lane that moves it re-reads and
+signs that wall (`walls-refresh`). `Makefile` and `harness/selftest.toml` are in all four sets;
+`scripts/tip_audit.py`, `tip_inputs.py`, `tip_stamps.py` and `tip_stamps.json` are in none of them;
+the per-file matrix this document used to draw is `wall_inputs[*].path_list` — read it there rather
+than from a table that moves whenever a Makefile recipe or a `selftest.toml` row does.
 
-| File a P4 change would touch | sab | parameter | scen | parity |
-|---|:-:|:-:|:-:|:-:|
-| `harness/selftest.toml` (rows for every tool) | ● | ● | ● | ● |
-| `Makefile` (the new `view` target) | ● | ● | ● | ● |
-| `scripts/explain_provenance.py` | ● | ● | ● | ● |
-| `scripts/explain_non_gates.py` | | ● | ● | ● |
-| `scripts/explain_gates.py` | | | | ● |
-| `scripts/explain_targets.py`, `explain_queue.py` | | ● | ● | |
-| `harness/core/selftest.py`, `selftest_page.py` | | ● | | ● |
-| `scripts/parameter_proofs.py` | | ● | | |
-| `harness/parameter_proofs.toml` | ● | ● | | |
-| `scripts/explain.py`, `explain_brief.py`, `explain_shapes.py` | | | | |
-| `scripts/tip_audit.py`, `tip_inputs.py`, `tip_stamps.py`, `tip_stamps.json` | | | | |
-| `harness/scorecard/*`, `scripts/report_facts.py`, `scripts/report.py` | | | | |
-| `scripts/reds.py`, `reviews.py`, `reachable.py`, `harness/session/report.py` | | | | |
-| `harness/bin/claims.py`, `scripts/lanes.py`, `scripts/toolbelt_card.py` | | ● | | |
-
-Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/denominator.py`,
-`scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
-`scripts/ops.py` → scenarios + parity; `harness/scenarios/run.py` → scenarios;
-`scripts/edition_reel/loop.py` → scenarios + parity.
-
-**The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls
-watch is its `harness/selftest.toml` row (lines 115, 654; all four walls) and its catalogue rows in
-the `explain_*` tables (parity / parameter-proofs / scenarios) — **not** `scripts/tip_audit.py`,
-`tip_inputs.py`, `tip_stamps.py` or `tip_stamps.json`, which are in **none** of the four input
-sets today. `parity` is the wall that watches it because `parity`'s command includes
-`harness/tests/test_selftest.py` (the registry agreement) and its declared inputs include
-`explain_gates.py`, `explain_provenance.py`, `explain_non_gates.py`. So: adding the `view` target
-to the Makefile stales **all four** walls before a single view exists; adding the selftest row
-stales all four again; changing `report_facts.py` stales none of them and is exactly the silent
-break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after it.
+**The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls watch
+is its `harness/selftest.toml` rows (all four walls) and its catalogue rows in the `explain_*`
+tables (parity / parameter-proofs / scenarios) — **not** `scripts/tip_audit.py`, `tip_inputs.py`,
+`tip_stamps.py` or `tip_stamps.json`, which are in **none** of the four input sets today. `parity`
+is the wall that watches it because `parity`'s command includes `harness/tests/test_selftest.py`
+(the registry agreement) and its declared inputs include `explain_gates.py`,
+`explain_provenance.py`, `explain_non_gates.py`. So: adding the `view` target to the Makefile stales
+**all four** walls before a single view exists; adding the selftest row stales all four again;
+changing `report_facts.py` stales none of them and is exactly the silent break class
+(`e201aa01f`). Plan the wall re-reads into the build lane, not after it.
 
 ## 7. Proofs and limits
 
@@ -411,59 +280,49 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   count/targets, and the four consumer splits; it also re-measures `explain` and records the AST
   line split, each wall's input-set size, the flag count and the remaining page baselines. It is
   deterministic and its `unclassified` count moves when a module is added.
-- **Counts without a count:** the buckets above are printed by that one command; the consumer
-  splits come from `git grep -l -E <pattern>` (patterns in `evidence/projection/census.py::tool_caps`);
-  wall inputs from `tip_inputs.wall_inputs` at `cc73f6f5d`.
-- **Proved here:** population 95 = 8 tool modules + 87 orphans (34 renderer + 53 printer);
-  classes 23 view / 27 one-off / 37 different, `unclassified: 0`, `views_without_ir: 0`;
-  the 13-view grouping; four tools' shapes and measured page bytes; 21 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 800 foldable lines before byte-identity; live wall-input
-  membership (34 of the 95 universe modules are in a wall input set; `Makefile` and
-  `harness/selftest.toml` are in all four).
-- **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
-  the old 36 cross 50 %, and on 87 each flip is 1.1 points; no view's `--brief` was written or
-  measured against 512 B (selftest's current brief is 630–858 B, already over); `--full` baselines for
-  `ops_page` and `static_delta_page` are not recorded; that any deletion keeps `--full`
-  byte-identical (no implementation yet); that the 13 views cover every row a consumer reads.
-- **Pinned and not pinned:** `scripts/tests/test_projection_census.py` pins the header sha (it must
-  exist and equal `merge-base(lane/projection-design, land/final5)`), the §1 population/classes/
-  falsifier shares and printer-leg view list, every §3 row's class/targets/IR/lines/leg, the §4
-  13-view grouping and labels, the §2 explain catalogue, flags and byte baselines (selftest as its
-  observed range), the §6 consumer counts and sum, the 8-row AST line split and `ops_page`'s
-  34/127 import split, the fold table, the §6 wall-input matrix and trap membership, and the
-  restated numbers in §5 and §8 (`explain` and `tip-audit` bytes, the one-off/different counts).
-  **Left unpinned by design:** §1's label-sensitivity arithmetic and the rest of its narrative (4
-  flips of 36, 1.1 points per flip); §2's shape prose; §5's 512 B budget prose; §6's per-file
-  parsing-site line citations and matching-line breakdowns; §7's limits narrative; §8's build
-  sketch prose. **Recorded, not live-measured:** the `scorecard`, `test-taxonomy`, `quick`,
-  `test_value --report` refusal and `tip-audit` baselines are pinned to `census.py`'s recorded
-  constants (`RECORDED_BASELINES`), not re-run on every census. **Four** are stored as **observed
-  ranges across clean worktrees of the same sha** rather than one number: `scorecard` (8 600–8 710 B;
-  `harness-local/` worklogs move it — the range assumes a coworktree-style clean worktree that
-  carries `harness-local/`, and a bare `git worktree add` without it gives 7 904 B, below the
-  floor), `quick` (35 900–36 400 B; timings and red rows), `selftest` brief 630–858 B and `--full`
-  4 702–5 067 B (red rows and timings). **Two** path-printing baselines store a constant plus a
-  factor instead of a range: `test-taxonomy --report` 2 197 B + 2 × repo path (2 235 B at a 19-char
-  path, 2 243 B at 23) and `test_value --report` refusal 442 B + 1 × repo path (461 B at 19 chars,
-  465 B at 23) — subtract the printed repo path and the bytes are constant, so compute the expected
-  bytes from your checkout's resolved path length. **Only `tip-audit` 413 B / 66 checks reproduces
-  exactly in any clean worktree**, because it prints only shas and certificate states: on the
-  `4aee42709` tree all four certificates read green, so all four rows say
-  `green read` and the page is 413 B (a `red read` is 2 B shorter: 411 B, 409 B
-  when parity is red too). All six were re-read by hand in two clean worktrees at the header sha
-  (`cc73f6f5d`) and `tip-audit` again on `4aee42709`.
-  Caveat: worklogs, host timings and red rows move the ranged ones
-  between clean worktrees, so compare against the range, not a remembered byte count.
+- **Counts without a count:** this page holds none. The population, the classes, the grouping, the
+  consumer splits, the line split, the byte baselines and the wall input sets are `census.json`; the
+  consumer splits come from `git grep -l -E <pattern>` (patterns in `evidence/projection/census.py::tool_caps`), wall
+  inputs from `tip_inputs.wall_inputs`.
+- **Proved here (and pinned by `scripts/tests/test_projection_census.py`):** the population is
+  exhaustive over Makefile-named printers and every page-orphan carries a class; every view reads a
+  named store (`views_without_ir == 0`, `unclassified == 0`); the view share stays below half — the
+  falsifier decided against the layer's original shape; the view grouping covers every view and
+  every tool entry once, and its folded count sums to the views plus the tool entries; the line
+  split sums to its own rows and its fold rows to the fold total; the four tools' consumer totals
+  are the sum of their four buckets; `Makefile` and `harness/selftest.toml` are in all four walls
+  and the four tip scripts in none; the committed census is what `census.py` prints now; and this
+  page quotes no census number.
+- **Not proved:** the labels are adjudicated under a stated criterion, not measured; no view's
+  `--brief` was written or measured against the 512 B budget; `--full` baselines for `ops_page` and
+  `static_delta_page` are not recorded; that any deletion keeps `--full` byte-identical (no
+  implementation yet); that the named views cover every row a consumer reads.
+- **Pinned and not pinned:** the guard above is a *census* guard — it compares the file to the
+  script and checks the census's own invariants, never a figure in this page, so a census re-derive
+  cannot red it. It also holds the page to *no hand-copied numbers*: the shapes this document used
+  to carry (a consumer row, the sum line, the line-split and fold tables, the wall-input counts and
+  matrix, a byte-baseline table, a "measured at `<sha>`" header) are asserted absent, so
+  reintroducing one is a red test. And a `census.json` change selects that guard in
+  `make verify-changed` through the declared data edge in `harness/harness.toml`
+  `[[visibility.data_edges]]` (`scripts/impact.py`'s `data` rung), pinned by
+  `scripts/tests/test_impact_base.py`. **Left unpinned by design:** all of the design narrative
+  here, the per-file parsing-site citations, the limits, and this §8 sketch. **Recorded, not
+  live-measured:** the `scorecard`, `test-taxonomy`, `quick`, `test_value --report` refusal and
+  `tip-audit` baselines are pinned to `evidence/projection/census.py::RECORDED_BASELINES`, not re-run on every census;
+  each entry in `byte_baselines` says whether it is a single number, a range observed across clean
+  worktrees of one sha, or a constant plus a path factor — compare against the entry, not a
+  remembered byte count. Only `tip-audit` reproduces exactly in any clean worktree, because it
+  prints only shas and certificate states.
 
 ## 8. Build sketch (if approved — not this lane)
 
 1. `scripts/view.py` with `VIEWS` as data and the brief/`--full`/`--json` shape; `make view` target;
    its catalogue row, selftest row and reachable row (the three registrations).
-2. First two views with byte-identity proof: `census` (explain brief 378 B + `--map` 18 327 B) and
-   `walls` (tip-audit 413 B) — both already have a brief or full page to diff against.
-3. Move the 2 default-page parser sites (`verify_commit.py:316-322`, `ops_page.py:25-26` via
-   `scripts/ops.py:227` / `367`) to `--full`/`--json` and prove them red before / green after on the same input.
+2. First two views with byte-identity proof: `census` (explain) and `walls` (tip-audit) — both
+   already have a brief or full page to diff against the baselines in `byte_baselines`.
+3. Move the 2 default-page parser sites (`scripts/verify_commit.py`, `scripts/ops_page.py` via
+   `scripts/ops.py`) to `--full`/`--json` and prove them red before / green after on the same input.
 4. Add views one store at a time (`failures`, `reviews`, `claims`, `adoption`, `taxonomy`, …);
-   delete a page-half module only when its view's `--full` diffs byte-identical against the
-   recorded baseline above. Leave the 27 one-offs and 37 different things alone.
+   delete a page-half module only when its view's `--full` diffs byte-identical against the recorded
+   baseline. Leave the one-offs and the different modules alone.
 5. Re-read the walls the change staled (`make tip-audit`, then `walls-refresh`) in the same lane.
