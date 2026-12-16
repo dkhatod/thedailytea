@@ -1,7 +1,7 @@
 # demo-name-removal — work log
 
-**Wall clock:** 2026-12-16T14:27:11-05:00 → (open)   **Commands:** 1 logged + 30 reported   **Guarded seconds:** unknown
-**Tip at start:** 8c4d8e04f   **Tip at end:** (open)   **Files touched:** 7 (+ worklog/state)
+**Wall clock:** 2026-12-16T14:27:11-05:00 → 14:33 (≈6 min)   **Commands:** 1 logged + 35 reported   **Guarded seconds:** unknown
+**Tip at start:** 8c4d8e04f   **Tip at end:** code `4d61505e7` · elision `5f0f669dc` (this header commit follows)   **Files touched:** 7 code/doc files + `STATE.md` + this worklog
 
 ## LOG
 
