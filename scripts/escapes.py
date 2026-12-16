@@ -17,10 +17,11 @@ the tree at the sha the defect entered (`introduced_at`), so a gate covering tha
 and the defect landed anyway.
 
 **The word is gate, and it is bound to the catalogue.** A helper target that happens to exist in
-the Makefile, a `ci`-kind gate id reused as a `make` target, a script a gate recipe only echoes or
-comments, and a test name its file only quotes in a docstring are all text, not a gate: gap lines,
-never escapes. `introduced_at` is a **hex sha**, never a ref — `HEAD` resolves to a commit, but to
-today's, and a reading about the sha a defect entered cannot be asked about today.
+the Makefile, a `ci`-kind gate id reused as a `make` target, a script a gate recipe only echoes,
+comments or merely names to a program that does not run it (`ls`, `grep`, `test -f` — only a
+runner runs its file argument), and a test name its file only quotes in a docstring are all text,
+not a gate: gap lines, never escapes. `introduced_at` is a **hex sha**, never a ref — `HEAD`
+resolves to today's commit, and a reading about the sha a defect entered cannot ask about today.
 
 **What the ledgers cannot decide, and why it is printed.** A row carries no gate to blame when
 its entry sha is absent, `unknown` or not a hex sha (no tree to ask about), when a review row's
@@ -33,14 +34,12 @@ window whose every row is undecided exits **2**.
 
 **Three denominators, each printed beside the number.** defects observed in the window (reds
 opened in it plus any live review finding with no reds row), the landed gates in the window
-(catalogue gates of kind `make`/`ci` whose landing sha is an ancestor of the sha this is read at
-and whose commit date is in the window), and the window's length in weeks. `escapes per landed
-gate per week` divides by the last two; when no gate landed in the window the rate is not
-computable and the escapes are still printed per defect.
+(`make`/`ci` catalogue gates whose landing sha is an ancestor of the sha read at and whose commit
+date is in the window), and the window's length in weeks. `escapes per landed gate per week`
+divides by the last two; with no gate landed the rate is not computable, the escapes still print.
 
-**A class is the guard, not the defect.** The table holds one row per reporting guard — the
-thing a gate should kill — because the class that recurs is the finding and a defect is one
-instance of it.
+**A class is the guard, not the defect.** One row per reporting guard — the thing a gate should
+kill — because the class that recurs is the finding and a defect is one instance of it.
 
 `--root DIR` reads the ledgers and git of another tree (the pair is one argument, the same rule
 `reviews.py` keeps between its two ledgers). `--since`/`--until` are bare dates, `YYYY-MM-DD`,
@@ -267,13 +266,13 @@ def catalogue() -> tuple[Gate, ...]:
     )
 
 
-#: Shell operators that end one command; commands that print their arguments rather than run them.
+#: Shell operators that end one command; programs that run the file named as their argument.
 SEPARATOR = frozenset({";", "&&", "||", "|", "&", "(", ")"})
-PRINTER = frozenset({"echo", "printf"})
+RUNNER = re.compile(r"^(python[\d.]*|uv|pytest|bash|sh)$")
 
 
 def _executed(line: str, script: str) -> bool:
-    """Whether a shell line runs `script` as a whole token, not naming it in echo or a comment."""
+    """Whether a shell line runs `script`: as its own command, or as a runner's file argument."""
     line = re.sub(r"^[@+-]+", "", line.strip())
     lex = shlex.shlex(line, posix=True, punctuation_chars=True)
     lex.whitespace_split = True
@@ -287,8 +286,10 @@ def _executed(line: str, script: str) -> bool:
         if word not in SEPARATOR:
             command.append(word)
             continue
-        program = next((one for one in command if not re.match(r"^[A-Za-z_]\w*=", one)), "")
-        if program and Path(program).name not in PRINTER and script in command:
+        run = [str(Path(one)) for one in command if not re.match(r"^[A-Za-z_]\w*=", one)]
+        cut = run.index(script) if run and script in run else -1
+        runs_it = cut > 0 and not ({"-c", "-m"} & set(run[1:cut]))
+        if cut == 0 or (runs_it and RUNNER.match(Path(run[0]).name)):
             return True
         command = []
     return False

@@ -437,13 +437,11 @@ def _resolves(reference: str, root: Path) -> bool:
 
 
 def citations(found_by: str) -> list[str]:
-    """Every candidate citation in a `found_by`, in the spellings the ledger already accepts.
+    """Every citation in a `found_by`, in the spellings the ledger accepts; backticks too.
 
-    A parenthesised citation is often prose containing a backticked path, and that branch captures
-    the prose with its backticks, so the path inside was never tried (measured twice, 15-16 Dec).
-    Every backticked span inside a captured citation is a candidate too. One owner: `escapes.py`
-    imports this rather than expanding a citation a second way, so a change to the rule cannot
-    drift between the reader that refuses a row and the reader that blames a gate.
+    A parenthesised citation is often prose with a backticked path, which that branch captures
+    with its backticks, so that path was never tried (measured twice, 15-16 Dec). `escapes.py`
+    imports this one owner, so the rule cannot drift between the refusing reader and the blamer.
     """
     found = [one or two for one, two in CITATION.findall(found_by)]
     for one in list(found):

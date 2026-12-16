@@ -301,6 +301,44 @@ def test_a_script_only_echoed_commented_or_printed_by_a_gate_is_no_gate(tmp_path
     }, answer.gaps
 
 
+def test_a_script_a_recipe_only_ls_greps_or_test_fs_is_run_by_no_gate(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """`ls`, `grep -n`, `test -f` and `python -c 'x'` name the token without running it: a gap.
+
+    The same recipe running `./scripts/ran.py` does execute that file, so its row is an escape.
+    """
+    makefile = (
+        "check:\n"
+        "\tls scripts/x.py\n"
+        "\tgrep -n foo scripts/x.py\n"
+        "\ttest -f scripts/x.py\n"
+        "\tpython -c 'print(1)' scripts/x.py\n"
+        "\t./scripts/ran.py\n"
+    )
+    repo, first = tree(tmp_path, {"Makefile": makefile, "scripts/x.py": "", "scripts/ran.py": ""})
+    rows = [
+        {
+            "id": one,
+            "opened": "2026-12-15",
+            "source": "review",
+            "introduced_at": first,
+            "found_by": f"2026-12-15 review (`scripts/{one}.py`): the gate reports it",
+        }
+        for one in ("x", "ran")
+    ]
+    ledgers(repo, rows, [])
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=[escapes.Gate("check", first)])
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["ran"]
+    assert answer.gaps == {
+        "the guard the row names (scripts/x.py) is run by no catalogue gate": 1,
+    }, answer.gaps
+    argv = ["--root", str(repo), "--since", "2026-12-15", "--until", "2026-12-15"]
+    assert escapes.main(argv) == 2
+    assert "0 of 0" in capsys.readouterr().err
+
+
 def test_a_ci_kind_gate_id_in_a_make_row_is_not_a_make_gate(tmp_path: Path) -> None:
     """`make ci-audit` requires a `make`-kind catalogue gate of that id: a `ci` id is no target."""
     repo, first = tree(
