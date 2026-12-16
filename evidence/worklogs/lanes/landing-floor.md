@@ -5,9 +5,11 @@
 {"t": "2026-12-16T11:46:26-0500", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_land_check.py -q", "exit": 1, "why": "red-before: dirty tree and failed:1 receipt read OK"}
 {"t": "2026-12-16T11:46:26-0500", "stamp": "observed", "cmd": "git rebase origin/land/final5", "exit": 0, "why": "rebase onto current origin tip 680047901 moved to b2830ef7c; generated conflicts re-derived"}
 {"t": "2026-12-16T11:46:26-0500", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "re-derive census, EXPECTED and reachable pins at the rebased tip"}
+{"t": "2026-12-16T12:02:59-0500", "stamp": "observed", "cmd": "make land-suite (at a24c0342f)", "exit": 1, "why": "8 failed: base doc-freshness reds, rg missing from bg PATH, transient test_view exit code; no receipt written"}
+{"t": "2026-12-16T12:02:59-0500", "stamp": "observed", "cmd": "git fetch origin && git rebase origin/land/final5 (3fa1113ef)", "exit": 0, "why": "origin moved again; rebase onto current tip, generated conflicts resolved by re-derive"}
 ```
 **Wall clock:** 2026-12-16T11:33:10-05:00 → 2026-12-16T11:46:26-0500   **Commands:** 4   **Guarded seconds:** unknown
-**Tip at start:** 10bfa35ae   **Tip at end:** pass-2 tip (git log -1)   **Files touched:** see git diff --stat origin/land/final5
+**Tip at start:** 10bfa35ae   **Tip at end:** pass-2 tip at base 3fa1113ef (git log -1)   **Files touched:** see git diff --stat origin/land/final5
 ## 1. Where I started, and why there
 Brief pass 2 at `10bfa35ae`; `land/final5` moved from `680047901` to `b2830ef7c` during the lane, so the rebase targeted the current origin tip. The review's gap was real: `suite_green` compared only the index digest, so an unstaged edit read green and a hand-edited receipt with any counts passed.
 ## 2. The recon that paid, and the recon that did not
