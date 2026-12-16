@@ -1449,9 +1449,10 @@
    ],
    "ir": [
     "collected",
+    "receipts",
     "taxonomy"
    ],
-   "lines": 637,
+   "lines": 647,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -3000,7 +3001,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38935,
+  "orphan_lines": 38945,
   "views_without_ir": 0
  }
 }
