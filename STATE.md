@@ -1,23 +1,19 @@
 # STATE — lane/knob-rename
 
-**Base:** `origin/land/final5` `fbd312df5` (fetched at lane start). **Branch:** `lane/knob-rename`.
-**Unpushed, unmerged.**
+**Base:** `origin/land/final5` `fbd312df5` (fetched at lane start; `4faad4ca5` was stale).
+**Branch:** `lane/knob-rename`, worktree `/tmp/wt-knob-rename`. **Unpushed, unmerged.**
 
-## What this lane does
+## Done
 
-Owner decision (16 Dec): rename the word `knob` -> `parameter` in living code, docs and the wall.
-Token map: `AccentKnobs` -> `AccentParameters`; `knobs` -> `parameters`; `knob` -> `parameter`;
-`knob-proofs` -> `parameter-proofs`; `NEUTRAL_KNOB` -> `NEUTRAL_PARAMETER`; all files named
-`*knob*` renamed to `*parameter*` (`scripts/knob_proofs.py` -> `scripts/parameter_proofs.py`,
-`knob_inputs*.py` -> `parameter_inputs*.py`, `harness/knob_proofs.toml` ->
-`harness/parameter_proofs.toml`, five backend `*_env_knob.py` / `*_knob.py` tests,
-`harness/tests/test_knob_guards.py`, `scripts/tests/test_knob_proofs.py`).
+- Renamed `knob` -> `parameter` in living code, docs, Makefile, tests, census and stamps:
+  188 files edited, 11 `*knob*` files `git mv`'d (`scripts/parameter_proofs.py`,
+  `scripts/parameter_inputs.py`, `scripts/parameter_inputs_pages.py`,
+  `harness/parameter_proofs.toml`, `harness/tests/test_parameter_guards.py`,
+  `scripts/tests/test_parameter_proofs.py`, five backend `*_knob.py` tests).
+- Left historical records: `docs/adr/*` (10), `docs/archive/*` (1),
+  `evidence/worklogs/lanes/*.md` (8), `evidence/reds.jsonl` (1).
+- Re-derived census, report and wall stamps; `make parameter-proofs` green (17 proved);
+  `make walls-refresh` all four walls green; `make tip-audit ARGS=--require-tip` 60/60 clean.
+- `check_sizes --changed fbd312df5` 0 over budget; ruff check/format 0; pyrefly 0.
 
-**Left untouched (historical records):** `docs/adr/*` (10 files), `docs/archive/*` (1),
-`evidence/worklogs/lanes/*.md` (8), `evidence/reds.jsonl` (1).
-
-**Next command:** re-derive (`uv run python scripts/rederive.py`), commit clean, then
-`make walls-refresh`, then `make tip-audit ARGS=--require-tip`.
-
-**Last thing that worked:** mechanical rename applied (188 files) + 11 git mv; `git grep -i knob`
-shows only the historical leftovers.
+**Next command:** none owed; branch tip is ahead of `origin/land/final5` and ready for review.
