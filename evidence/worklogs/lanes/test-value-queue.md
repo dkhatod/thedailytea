@@ -91,3 +91,42 @@ Re-derived at the rebased tip `369634e09` (before the final commit):
   on `scripts/tests/test_view.py`, `test_no_file_under_scripts_gained_a_raw_runner` on
   `scripts/tests/suppression_ratchet.py` — both files untouched by this lane, red on the base).
 - `make tip-audit ARGS=--require-tip`: 60/60, 0 red, 0 of 4 walls stale.
+
+## 10. Pass 2 — the queue lost its cost signal; chains; rebase onto `45e0668f2` (16 Dec)
+
+Blind review finding 1: the committed queue at `60bc3a900` was regenerated in a worktree whose
+`.cache/` had no shared lake, so all 416 rows carried `seconds: null`, `signals.cost.present` went
+`true -> false` and known durations dropped 92 -> 0 while the pin still held and the page still
+claimed dearest-first ranking. Fix:
+- `scripts/test_taxonomy.py`: `--memory` argument (passed to `test_value.measure` instead of the
+  hard-coded default), and `--queue` refuses (exit 2, nothing written) when the cost signal is
+  absent; `check()` calls `signal_gaps()` (new), which reds when `signals.cost.present` is not
+  true or 0 rows carry a duration. Moved `signal_states` to `test_taxonomy_report.py` (it builds
+  Signal objects from `value_signals`) to keep `test_taxonomy.py` under its 700-line ceiling.
+- Red-before: on the committed 60bc3a900 file, `test_taxonomy.py --check` printed
+  `RED the committed queue records signals.cost ABSENT ...` (exit 1) and the new owning tests
+  failed (`test_a_queue_built_without_the_cost_signal_reds`,
+  `test_the_committed_queue_carries_measured_durations`).
+- Regenerated with `--lake .cache/tdt-visibility/visibility.duckdb --memory .../memory.jsonl`
+  from `/Users/dkat/Documents/cs/tea-pgstack`: **214 of 416 rows priced** (was 0/416), cost
+  `present: true`, 135 272 lake rows / 3 112 tests with a duration; dearest-first 4.10 s, 1.82 s.
+  `--check` green; 0/416 -> 214/416 durations.
+
+Finding 2: `value_report.render_deletion_queue` marks `replacement: <nodeid> (itself queued)`
+when the named replacement is also a queue row (`_replacement_line`). **12 rows** in the
+committed queue print the mark (not 4 — the committed queue holds 12 chains, including one of
+depth 3 in `test_picture_scope_published_forms.py`). Test:
+`test_a_replacement_that_is_itself_queued_is_marked` (red before, green after).
+
+Finding 3: rebased onto `land/final5` `45e0668f2` (pin-collapse + parity fixes landed); conflicts
+in STATE.md, `docs/projection-layer-design.md`, `evidence/projection/census.json`,
+`scripts/tip_stamps.json` resolved by taking the base bytes and re-deriving.
+- `uv run pytest scripts/tests/test_value_report.py scripts/tests/test_taxonomy*.py
+  scripts/tests/test_test_value*.py scripts/tests/test_projection_census.py -q`: **74 passed**,
+  exit 0.
+- `uv run python scripts/test_taxonomy.py --check`: green, exit 0.
+- `uv run python scripts/rederive.py`: census re-derived (value_report 320L, test_taxonomy 631L,
+  test_taxonomy_report 568L, tip-audit consumers 40/24/3/10/3); doc numbers updated;
+  `test_projection_census.py` 10 passed.
+- `ruff check .` 0, `ruff format --check .` 0, `pyrefly check` 0 errors,
+  `check_sizes.py --changed land/final5` 8 files 0 over budget.

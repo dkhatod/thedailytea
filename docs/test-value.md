@@ -83,7 +83,9 @@ second line says to treat an edge as ± the local offset.
 **`--deletion-queue` prints the rows a reader can act on, and nothing else.** It lists only the
 `redundant` and `unproven` rows with their rule, their kill-set evidence (`kills`, `unique`, and
 what the model could not see) and the named replacement candidate where the rule names one;
-`replacement: none named` is printed, never guessed. Load-bearing, declared and `unmeasured` rows
+`replacement: none named` is printed, never guessed, and a replacement that is itself a queued row
+is marked `(itself queued)` so taking the queue as one batch cannot strip the named survivor.
+Load-bearing, declared and `unmeasured` rows
 are never queued — `unmeasured` is blindness, not a deletion list. The committed queue file, its
 per-root pin and the ratchet live in [test-taxonomy](test-taxonomy.md):
 `make test-taxonomy` prints the headline and top rows, `ARGS=--queue` rewrites the reviewed file,

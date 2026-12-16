@@ -276,12 +276,17 @@ gate a commit.
 * the committed queue carries the map's own denominator beside the claim it supports, so "no unique
   kill among 10 judged mutants of one module" can never be read as "no unique kill".
 
-**And `cost`, the fourth signal, is measured now too.** It was `ABSENT` through most of this lane —
+**And `cost`, the fourth signal, is measured now too.** It was `ABSENT` early in this lane —
 26 680 lake rows, none carrying a duration — so the queue could not be ranked by cost and every row
-printed "cost unknown (never cheap)". The coverage run recorded durations as well: **191 rows with
-`total_ms`, 105 tests with a non-zero duration**, and the queue is ranked dearest-first (0.94 s,
-0.88 s, …) instead of alphabetically. That covers 1.2 % of the tree, so most rows still say "cost
-unknown", which is still never treated as cheap.
+printed "cost unknown (never cheap)". The shared lake
+(`.cache/tdt-visibility/visibility.duckdb` at the main checkout) now holds **135 272 rows, 3 112
+tests with a duration**; **214 of the 416 committed queue rows carry `seconds`**, and the queue is
+ranked dearest-first (4.10 s, 1.82 s, …) instead of alphabetically. The rest still print "cost
+unknown", which is never treated as cheap. Regenerate with `--lake` **and** `--memory` pointing at
+the shared cache: a worktree without the lake wrote `signals.cost.present: false` and 416
+`seconds: null` rows while the pin still held. The recorded cost signal is now checked on its own —
+`--check` reds when `signals.cost.present` is not true or 0 rows carry a duration, and `--queue`
+refuses (exit 2) rather than writing a queue whose cost signal is absent.
 
 The committed queue also records the sha256 of every map it was built from, and the ratchet compares
 that against the maps that ship in `harness/report/sources/kill-map/`. Without it `--check` is green

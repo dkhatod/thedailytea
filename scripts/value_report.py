@@ -247,6 +247,14 @@ def _replacement(row: Any) -> str:
     return ""
 
 
+def _replacement_line(row: Any, queued: set[str]) -> str:
+    """The replacement, marked when it is itself queued: taking the batch would strip it."""
+    named = _replacement(row)
+    if not named:
+        return "none named"
+    return f"{named} (itself queued)" if named in queued else named
+
+
 def render_deletion_queue(report: Report) -> str:
     """Only the rows a reader can act on: redundant and unproven, with rule, evidence, keeper.
 
@@ -256,6 +264,7 @@ def render_deletion_queue(report: Report) -> str:
     """
     redundant = report.by_case("redundant")
     unproven = report.by_case("unproven")
+    queued = {one.nodeid for one in (*redundant, *unproven)}
     lines = [
         "deletion queue — the rows a reader can act on (nothing is deleted; a queue row is a"
         " reviewed act)",
@@ -273,7 +282,7 @@ def render_deletion_queue(report: Report) -> str:
                 f"  [{row.klass}]  {cost}  {row.nodeid}",
                 f"      rule:    {row.reason}",
                 f"      evidence: {evidence}",
-                f"      replacement: {_replacement(row) or 'none named'}",
+                f"      replacement: {_replacement_line(row, queued)}",
             ]
         )
     if not (redundant or unproven):

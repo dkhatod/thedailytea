@@ -1,18 +1,25 @@
 # STATE — lane/test-value-queue
 
-**Base:** `ec681a919b` (`origin/land/final5`, 12 commits ahead of the cut base `5b03b700fd`;
-rebased 16 Dec). **HEAD:** see `git log -1`. **Unpushed.**
+**Base:** `45e0668f2` (`land/final5`, rebased 16 Dec pass 2). **HEAD:** see `git log -1`. **Unpushed.**
 
 **Next:** land-gate/merge by the owner. Verified at the rebased tip (all below exit 0):
 
     uv run pytest scripts/tests/test_value_report.py scripts/tests/test_taxonomy*.py \
-        scripts/tests/test_test_value*.py scripts/tests/test_projection_census.py -q   # 61 + census
+        scripts/tests/test_test_value*.py scripts/tests/test_projection_census.py -q   # 74 passed
+    make test-taxonomy ARGS=--check      # green (cost signal present, 214/416 rows priced)
     make tip-audit ARGS=--require-tip    # 60/60, 0 stale
     uv run ruff check . ; ruff format --check . ; uv run pyrefly check   # 0 / 0 / 0
-    uv run python scripts/check_sizes.py --changed land/final5   # 6 files, 0 over budget
+    uv run python scripts/check_sizes.py --changed land/final5   # 8 files, 0 over budget
 
-`make test-taxonomy ARGS=--queue` has run: committed queue count 416, pinned 416 (redundant 148,
-unproven 268); `--check` exits 0 and the owning tests pass (184 passed).
+**Pass 2 fixed the two blind-review findings.** (1) The committed queue had been regenerated
+without the shared lake: all 416 rows `seconds: null`, `signals.cost` ABSENT (92 -> 0 durations).
+Regenerated with the shared `--lake`/`--memory`
+(`/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/visibility.duckdb`,
+`.../memory.jsonl`): **214 of 416 rows carry a duration**, cost present, ranked dearest-first
+(4.10 s, 1.82 s, ...). `test_taxonomy.check` now reds when `signals.cost.present` is not true or
+0 rows carry a duration; `--queue` refuses (exit 2) if cost is ABSENT; `--memory` added to
+`test_taxonomy.py`. (2) `render_deletion_queue` marks a replacement that is itself queued as
+`(itself queued)` (12 rows in the committed queue; the brief said 4).
 
 **What changed.**
 

@@ -107,16 +107,14 @@ import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-im
 import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 from test_taxonomy_report import (  # noqa: E402 - the page  # pyrefly: ignore[missing-import]
     QUEUING,
-    Signal,
-    collection_note,
-    collection_state,
-    detection,
+    Signal,  # noqa: F401 - re-exported: scripts/tests builds synthetic documents
     document,
     excluded_by,
     headline,  # noqa: F401 - re-exported: scripts/tests calls test_taxonomy.headline
     kill_share,
     proposal,
     render,
+    signal_states,
 )
 
 #: The committed queue. Committed on purpose: the ratchet must run on a fresh clone, where the kill
@@ -242,99 +240,6 @@ def root_of(nodeid: str) -> str:
     """The test root a nodeid lives under (`<root>/<sub>/test_x.py::y` -> `<root>`)."""
     parts = nodeid.split("/")
     return "/".join(parts[:2]) if len(parts) > 2 else parts[0]
-
-
-# --- the four signals, as states rather than counts -------------------------------------------
-
-
-def signal_states(
-    maps: Sequence[Path],
-    lake: Path,
-    empty: Sequence[str] = (),
-    documents: Documents = (),
-) -> list[Signal]:
-    """What each of the four signals IS this run -- read from its own reader, never from a total.
-
-    Each signal is asked separately, because they fail independently: a tree can hold a defect
-    corpus and a refusal census and still have no kill map, and reporting the three it holds as
-    absent would be as wrong as reporting the one it lacks as zero.
-    """
-    killed, judged, no_detection = detection(documents)
-    states: list[Signal] = [
-        Signal(
-            "kill-map",
-            bool(maps),
-            len(maps),
-            (
-                f"{len(maps)} usable map(s): "
-                + ", ".join(one.name for one in maps)
-                + (f"; {killed} of {judged} judged mutants killed" if judged else "")
-                + (
-                    f"; NO DETECTION in {', '.join(no_detection)} -- judged mutants nothing"
-                    " noticed, so no queue row can come from there"
-                    if no_detection
-                    else ""
-                )
-                + (
-                    f"; {len(empty)} dropped for judging 0 mutants: {', '.join(empty)}"
-                    if empty
-                    else ""
-                )
-                if maps
-                else "ABSENT -- not 0. Build one: uv run python scripts/mutation_probe.py"
-                " <module> --keep-kills " + str(value_signals.CACHE / "kill-map")
-            ),
-        )
-    ]
-    try:
-        _, corpus = value_signals.load_corpus(value_signals.CORPUS)
-        states.append(
-            Signal(
-                "defect",
-                corpus["caught"] > 0,
-                corpus["caught"],
-                f"{corpus['caught']} caught / {corpus['replayed']} replayed -- "
-                + ("measured" if corpus["caught"] else "ABSENT: none replayed as caught"),
-            )
-        )
-    except value_signals.Missing as gap:
-        states.append(Signal("defect", False, 0, f"ABSENT -- not 0. {gap.why}: {gap.command}"))
-    try:
-        owners = value_signals.census_owners(
-            value_signals.APP, list(value_signals.TESTS), value_signals.CACHE
-        )
-        mine = sum(1 for _owners, kind in owners.values() if kind == "nodeid")
-        states.append(
-            Signal(
-                "refusal",
-                bool(owners),
-                len(owners),
-                f"{len(owners)} code(s) a reader is shown, {mine} owned by one test -- "
-                + ("measured" if owners else "ABSENT: the census found no code"),
-            )
-        )
-    except value_signals.Missing as gap:
-        states.append(Signal("refusal", False, 0, f"ABSENT -- not 0. {gap.why}: {gap.command}"))
-    count, whole_tree, standing = collection_state()
-    states.append(
-        Signal(
-            "collection",
-            bool(count) and whole_tree and not standing,
-            count,
-            collection_note(count, standing, whole_tree),
-        )
-    )
-    seconds, _flake, cost = value_signals.load_cost(lake)
-    states.append(
-        Signal(
-            "cost",
-            bool(seconds),
-            cost["rows"],
-            f"{cost['known']} test(s) with a duration of {cost['rows']} lake row(s) -- "
-            + ("measured" if seconds else "ABSENT: no row carries a duration"),
-        )
-    )
-    return states
 
 
 # --- the queue ---------------------------------------------------------------------------------
@@ -538,6 +443,31 @@ def map_drift(document_: dict[str, Any], maps_dir: Path = COMMITTED_MAPS) -> lis
     return problems
 
 
+def signal_gaps(document_: dict[str, Any]) -> list[str]:
+    """The recorded signal states may not regress: a blind queue still satisfies the pin.
+
+    The pass-2 finding: a regeneration in a worktree whose `.cache/` had no shared lake wrote
+    `signals.cost.present: false` and 416 `seconds: null` rows, while the count held and the page
+    still claimed dearest-first ranking. Reads the committed file only, so `--check` needs no
+    cache; cost `present` must stay true and at least one row must carry a measured duration.
+    """
+    gaps: list[str] = []
+    cost = (document_.get("signals") or {}).get("cost") or {}
+    entries = document_.get("entries") or []
+    if not cost.get("present"):
+        gaps.append(
+            "the committed queue records signals.cost ABSENT -- every row prints cost unknown and"
+            " the queue ranks alphabetically, so it was built without the shared lake. Regenerate"
+            " with `--lake` and `--memory` pointing at the shared cache"
+        )
+    elif not any(one.get("seconds") is not None for one in entries):
+        gaps.append(
+            "the committed queue carries 0 known durations: cost says measured and no row is"
+            " priced. Regenerate against the lake that holds test_results.total_ms"
+        )
+    return gaps
+
+
 def check(
     document_: dict[str, Any],
     pinned: dict[str, tuple[int, str]],
@@ -572,6 +502,7 @@ def check(
             " and the ratchet disagree about the number, so neither is the measurement. Lower a pin"
             " and regenerate the file in the same commit"
         )
+    problems.extend(signal_gaps(document_))
     problems.extend(map_drift(document_, maps_dir if maps_dir is not None else COMMITTED_MAPS))
     denominator = document_.get("denominator") or {}
     if not denominator.get("mutants"):
@@ -594,6 +525,9 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--kill-maps", default=str(COMMITTED_MAPS), help="maps for worth (default: the committed)"
     )
     parser.add_argument("--lake", default=str(value_signals.LAKE), help="the lake (read only)")
+    parser.add_argument(
+        "--memory", default=str(value_signals.MEMORY), help="the per-file memory rows"
+    )
     parser.add_argument("--top", type=int, default=10, help="how many queue rows to print")
     parser.add_argument("--days", type=int, default=180, help="churn window for --propose")
     return parser.parse_args(argv)
@@ -640,17 +574,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     queue, control_rows, problems = queue_of(health, documents)
     blind_roots = dict(PINNED_UNMEASURED)
     if args.queue:
-        if not health.rows:
+        cost_absent = not any(one.name == "cost" and one.present for one in states)
+        if not health.rows or cost_absent:
             print(
-                "exit 2: no test has a verdict (no nodeid collection), so the queue is UNKNOWN,"
-                " not empty. Nothing was written."
+                "exit 2: no test has a verdict (no nodeid collection), or the cost signal is"
+                " ABSENT, so the queue is UNKNOWN, not empty. Nothing was written."
             )
             return 2
         report = test_value.measure(
             kill_maps=maps,
             corpus=value_signals.CORPUS,
             lake=lake,
-            memory=value_signals.MEMORY,
+            memory=Path(args.memory),
             collected=value_signals.CACHE / "collected.json",
             cache=value_signals.CACHE,
         )

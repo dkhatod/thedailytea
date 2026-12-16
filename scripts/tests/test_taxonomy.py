@@ -225,7 +225,7 @@ def _rows() -> dict[str, test_value.Row]:
     return {
         # the mirror: in a file that killed a mutant, earning nothing
         "backend/tests/test_a.py::test_the_page_is_grey": row(
-            "backend/tests/test_a.py::test_the_page_is_grey"
+            "backend/tests/test_a.py::test_the_page_is_grey", seconds=1.5
         ),
         # ran a mutant, noticed none: excluded by the detector gate, NOT a mirror
         "backend/tests/test_quiet.py::test_elsewhere": row(
@@ -345,7 +345,10 @@ def test_the_document_and_the_ratchet_round_trip(tmp_path: Path) -> None:
     import json as _json
 
     queue, controls, _problems = test_taxonomy.queue_of(_health(_rows()), _documents())
-    states = [test_taxonomy.Signal("kill-map", True, 2, "1 map(s)")]
+    states = [
+        test_taxonomy.Signal("kill-map", True, 2, "1 map(s)"),
+        test_taxonomy.Signal("cost", True, 1, "1 test(s) with a duration of 1 lake row(s)"),
+    ]
     written = test_taxonomy.document(
         queue,
         queue,
@@ -366,6 +369,40 @@ def test_the_document_and_the_ratchet_round_trip(tmp_path: Path) -> None:
     assert not test_taxonomy.check(written, {"backend/tests": (1, "why")}, store)
     grew = test_taxonomy.check(written, {}, store)
     assert grew and "backend/tests" in grew[0], "an unpinned root must red"
+
+
+def test_a_queue_built_without_the_cost_signal_reds() -> None:
+    """The pass-2 gap: a regeneration without the shared lake wrote `signals.cost.present: false`
+    and 416 `seconds: null` rows while the pin stayed satisfied. The recorded cost signal is
+    evidence too -- absent, or measured with 0 priced rows, must red `--check`."""
+    import copy as _copy
+
+    document = committed()
+    absent = _copy.deepcopy(document)
+    absent["signals"]["cost"]["present"] = False
+    absent["entries"][0]["seconds"] = 1.0
+    problems = test_taxonomy.check(absent, test_taxonomy.PINNED)
+    assert any("cost" in one and "ABSENT" in one for one in problems), problems
+
+    unpriced = _copy.deepcopy(document)
+    unpriced["signals"]["cost"]["present"] = True
+    for one in unpriced["entries"]:
+        one["seconds"] = None
+    problems = test_taxonomy.check(unpriced, test_taxonomy.PINNED)
+    assert any("duration" in one for one in problems), problems
+
+
+def test_the_committed_queue_carries_measured_durations() -> None:
+    """Not only the synthetic red: the committed file itself is priced, dearest-first."""
+    document = committed()
+    assert document["signals"]["cost"]["present"], (
+        "the committed queue records cost ABSENT -- regenerate with the shared --lake/--memory"
+    )
+    priced = [one for one in document["entries"] if one.get("seconds") is not None]
+    assert priced, (
+        f"0 of {document['count']} committed queue rows carry a duration -- the queue would rank"
+        " alphabetically while the docs say dearest-first"
+    )
 
 
 def test_a_declared_test_is_never_queued_even_when_it_asserts_nothing_measured() -> None:

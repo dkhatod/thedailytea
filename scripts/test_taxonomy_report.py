@@ -350,6 +350,99 @@ def document(
     }
 
 
+# --- the four signals, as states rather than counts -------------------------------------------
+
+
+def signal_states(
+    maps: Sequence[Path],
+    lake: Path,
+    empty: Sequence[str] = (),
+    documents: Documents = (),
+) -> list[Signal]:
+    """What each of the four signals IS this run -- read from its own reader, never from a total.
+
+    Each signal is asked separately, because they fail independently: a tree can hold a defect
+    corpus and a refusal census and still have no kill map, and reporting the three it holds as
+    absent would be as wrong as reporting the one it lacks as zero.
+    """
+    killed, judged, no_detection = detection(documents)
+    states: list[Signal] = [
+        Signal(
+            "kill-map",
+            bool(maps),
+            len(maps),
+            (
+                f"{len(maps)} usable map(s): "
+                + ", ".join(one.name for one in maps)
+                + (f"; {killed} of {judged} judged mutants killed" if judged else "")
+                + (
+                    f"; NO DETECTION in {', '.join(no_detection)} -- judged mutants nothing"
+                    " noticed, so no queue row can come from there"
+                    if no_detection
+                    else ""
+                )
+                + (
+                    f"; {len(empty)} dropped for judging 0 mutants: {', '.join(empty)}"
+                    if empty
+                    else ""
+                )
+                if maps
+                else "ABSENT -- not 0. Build one: uv run python scripts/mutation_probe.py"
+                " <module> --keep-kills " + str(value_signals.CACHE / "kill-map")
+            ),
+        )
+    ]
+    try:
+        _, corpus = value_signals.load_corpus(value_signals.CORPUS)
+        states.append(
+            Signal(
+                "defect",
+                corpus["caught"] > 0,
+                corpus["caught"],
+                f"{corpus['caught']} caught / {corpus['replayed']} replayed -- "
+                + ("measured" if corpus["caught"] else "ABSENT: none replayed as caught"),
+            )
+        )
+    except value_signals.Missing as gap:
+        states.append(Signal("defect", False, 0, f"ABSENT -- not 0. {gap.why}: {gap.command}"))
+    try:
+        owners = value_signals.census_owners(
+            value_signals.APP, list(value_signals.TESTS), value_signals.CACHE
+        )
+        mine = sum(1 for _owners, kind in owners.values() if kind == "nodeid")
+        states.append(
+            Signal(
+                "refusal",
+                bool(owners),
+                len(owners),
+                f"{len(owners)} code(s) a reader is shown, {mine} owned by one test -- "
+                + ("measured" if owners else "ABSENT: the census found no code"),
+            )
+        )
+    except value_signals.Missing as gap:
+        states.append(Signal("refusal", False, 0, f"ABSENT -- not 0. {gap.why}: {gap.command}"))
+    count, whole_tree, standing = collection_state()
+    states.append(
+        Signal(
+            "collection",
+            bool(count) and whole_tree and not standing,
+            count,
+            collection_note(count, standing, whole_tree),
+        )
+    )
+    seconds, _flake, cost = value_signals.load_cost(lake)
+    states.append(
+        Signal(
+            "cost",
+            bool(seconds),
+            cost["rows"],
+            f"{cost['known']} test(s) with a duration of {cost['rows']} lake row(s) -- "
+            + ("measured" if seconds else "ABSENT: no row carries a duration"),
+        )
+    )
+    return states
+
+
 # --- the collection, as a state rather than a count -----------------------------------------
 
 
