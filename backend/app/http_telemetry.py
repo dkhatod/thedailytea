@@ -178,8 +178,6 @@ def enable_if_configured(app: Any, engine: Any, settings: Any) -> Any | None:
     if not config_telemetry.telemetry_on(settings):
         return None
     directory = str(getattr(settings, "telemetry_dir", "") or "").strip()
-    if not directory:
-        return None
     from app.telemetry import PerformanceRecorder
 
     try:

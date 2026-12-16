@@ -1,11 +1,10 @@
 """A settings object round-trips its own dump.
 
-`validation_alias` replaces the field name as an accepted input key unless the model says
-otherwise, and `extra="forbid"` turns the rejected name into an error. So without
-`validate_by_name` on `Settings`, every dump→validate path dies on the six alias-bearing
-fields (corpus locations, telemetry directory/switch/kinds): a queue payload, a
-`model_copy(update=...)`, and the rule that re-validates an app's settings — how
-`test_connections_rules.py` found it. Each aliased field is proved separately, then together.
+`validation_alias` replaces the field name as an accepted input key unless the model says otherwise,
+and `extra="forbid"` turns the rejected name into an error. So without `validate_by_name` on
+`Settings`, every dump→validate path dies on the six alias-bearing fields (corpus locations,
+telemetry directory/switch/kinds): a queue payload, `model_copy(update=...)` and settings
+re-validation — what `test_connections_rules.py` found. Each aliased field is proved, then all.
 """
 
 from __future__ import annotations
@@ -26,7 +25,8 @@ ALIASED_FIELDS = tuple(k for k, f in Settings.model_fields.items() if f.validati
 
 def make_settings(**overrides: Any) -> Settings:
     """Valid required fields plus per-test overrides (deliberately loose, as in `test_config`)."""
-    return Settings(**({"database_url": VALID_URL, "secrets_key": VALID_KEY} | overrides))
+    base: dict[str, Any] = {"database_url": VALID_URL, "secrets_key": VALID_KEY}
+    return Settings(**{**base, **overrides})
 
 
 def aliased_values(root: Path) -> dict[str, Any]:
