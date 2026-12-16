@@ -49,12 +49,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+for _path in (str(ROOT), str(ROOT / "scripts")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_check import SuiteConfigError, suite_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 LIST = ROOT / "scripts/tests/known_reds.toml"
-TESTS = "scripts/tests"
 
 OK, FINDING, CONFIG, NOT_MEASURED = 0, 1, 2, 3
 
@@ -124,13 +126,17 @@ def compare(failed: set[str], known: Mapping[str, str], path: Path = LIST) -> li
 def run(xml_path: Path) -> int:
     """Run `scripts/tests` with the report this check reads. Output is never captured: the caller's
     log is the run's evidence, and a truncated log is what made this lane's predecessor re-run a
-    suite three times."""
+    suite three times.
+
+    The argv is `land_check.suite_argv`'s (parallel `-n auto --dist loadfile -p no:randomly`,
+    `LAND_SUITE_WORKERS` cap): one owner for the floor's suite and this nightly one.
+    """
     xml_path.parent.mkdir(parents=True, exist_ok=True)
-    # `-p no:randomly`: a ratchet reads a set, but a frozen test whose verdict depends on which
-    # test ran before it would flip between NEW RED and FIXED from one night to the next (measured:
-    # `test_report.py::test_the_committed_page_is_current` red alone, green in one shuffled run).
-    report = f"--junit-xml={xml_path}"
-    argv = [sys.executable, "-m", "pytest", TESTS, "-q", "-p", "no:randomly", report]
+    try:
+        argv = suite_argv(sys.executable, xml_path)
+    except SuiteConfigError as exc:
+        print(f"known-reds: CONFIG -- {exc}", file=sys.stderr)
+        return CONFIG
     return proc.run(argv, cwd=ROOT).code  # fixed argv, no shell; the seam takes the code
 
 
@@ -164,6 +170,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if args.report is None:
         rc = run(xml_path)
+        if rc == CONFIG:
+            return CONFIG
         if rc not in (0, 1):
             print(
                 f"known-reds: NOT MEASURED -- pytest exited {rc} (collection error): the report "

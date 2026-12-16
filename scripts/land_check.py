@@ -8,13 +8,19 @@ only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or i
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
 `make land-suite` (`--suite`) is the full `scripts/tests` run on a **clean tree**, recorded as
-`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, seconds, junit, when}` where
-`digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
+`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, seconds, workers, junit, when}`
+where `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
 receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:
 the receipt names the tree's content, not the commit date or the receipt's own existence. A
 failing suite writes no receipt at all, and a dirty tree is refused with exit 2 before pytest is
 started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
 and lives here because this module owns the receipt's shape and digest rule.
+
+The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
+`suite_argv`, also used by `scripts/known_reds.py`'s nightly `scripts-tests`). `LAND_SUITE_WORKERS`
+caps the width (`auto` default, `logical`, or a positive whole number; anything else is refused
+with exit 2 before pytest starts). `-n auto` still obeys the root `conftest.py` capacity-profile
+clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not the resolved width.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -40,10 +47,50 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
+WORKERS_ENV = "LAND_SUITE_WORKERS"
+DEFAULT_WORKERS = "auto"
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
+
+
+class SuiteConfigError(ValueError):
+    """The suite worker knob is not a width xdist can run."""
+
+
+def suite_workers(value: str | None = None) -> str:
+    """The width knob: `auto` by default, `logical`, or a positive whole number."""
+    raw = (os.environ.get(WORKERS_ENV, DEFAULT_WORKERS) if value is None else value).strip()
+    if not raw:
+        return DEFAULT_WORKERS
+    if raw in {"auto", "logical"}:
+        return raw
+    if raw.isdigit() and int(raw) >= 1:
+        return str(int(raw))
+    raise SuiteConfigError(
+        f"{WORKERS_ENV} must be 'auto', 'logical' or a positive whole number; got {raw!r}"
+    )
+
+
+def suite_argv(
+    python: str, junit: Path | str, *, tests: str = "scripts/tests", workers: str | None = None
+) -> tuple[str, ...]:
+    """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share."""
+    return (
+        python,
+        "-m",
+        "pytest",
+        tests,
+        "-q",
+        "-n",
+        suite_workers(workers),
+        "--dist",
+        "loadfile",
+        "-p",
+        "no:randomly",
+        f"--junitxml={junit}",
+    )
 
 
 def git(root: Path, *args: str, run: Runner = proc.run) -> Ran:
@@ -294,14 +341,16 @@ def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = No
         print("land-suite: exit 2 — NOT MEASURED: tree is dirty; commit, then run make land-suite")
         return NOT_MEASURED
     exe = python or sys.executable
+    try:
+        workers = suite_workers()
+        argv = suite_argv(exe, root / JUNIT, workers=workers)
+    except SuiteConfigError as exc:
+        print(f"land-suite: exit 2 — NOT MEASURED: {exc}")
+        return NOT_MEASURED
     junit = root / JUNIT
     junit.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    ran = run(
-        (exe, "-m", "pytest", "scripts/tests", "-q", f"--junitxml={junit}"),
-        cwd=root,
-        timeout=3600,
-    )
+    ran = run(argv, cwd=root, timeout=3600)
     seconds = round(time.monotonic() - started, 1)
     counts = _junit_counts(junit)
     if ran.code != 0:
@@ -319,6 +368,7 @@ def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = No
         "failed": failed,
         "skipped": skipped,
         "seconds": seconds,
+        "workers": workers,
         "junit": JUNIT,
         "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -326,8 +376,9 @@ def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = No
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(
-        f"land-suite: green — {passed} passed, {skipped} skipped in {seconds} s; receipt written "
-        f"{RECEIPT} (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]})"
+        f"land-suite: green — {passed} passed, {skipped} skipped in {seconds} s"
+        f" ({workers} workers); receipt written {RECEIPT}"
+        f" (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]})"
     )
     return 0
 

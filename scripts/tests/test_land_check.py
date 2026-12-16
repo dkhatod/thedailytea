@@ -236,14 +236,31 @@ def _fake_pytest(code: int, junit: bool = True):
     return fake
 
 
-def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(tmp_path: Path) -> None:
+def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     root = _repo(tmp_path)
-    assert land_check.run_suite(root=root, run=_fake_pytest(0), python="py") == 0
+    seen: list[tuple[str, ...]] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] != "git":
+            seen.append(argv)
+        return _fake_pytest(0)(argv, cwd=cwd, timeout=timeout)
+
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    assert land_check.run_suite(root=root, run=fake, python="py") == 0
+    argv = seen[-1]
+    assert argv[:3] == ("py", "-m", "pytest")
+    assert argv[argv.index("-n") + 1] == "auto"
+    assert argv[argv.index("--dist") + 1] == "loadfile"
+    assert argv[argv.index("-p") + 1] == "no:randomly"
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
     assert receipt["digest"] == land_check.tree_digest(root)
     assert receipt["sha"] == land_check.head_sha(root)
     assert receipt["junit"] == land_check.JUNIT
+    assert receipt["workers"] == "auto"
     assert set(receipt) == {
         "digest",
         "sha",
@@ -251,11 +268,26 @@ def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(tmp_path:
         "failed",
         "skipped",
         "seconds",
+        "workers",
         "junit",
         "when",
     }
 
+    capped = _repo(tmp_path / "cap")
+    monkeypatch.setenv(land_check.WORKERS_ENV, "3")
+    assert land_check.run_suite(root=capped, run=fake, python="py") == 0
+    assert seen[-1][seen[-1].index("-n") + 1] == "3"
+    assert json.loads((capped / land_check.RECEIPT).read_text())["workers"] == "3"
+
+    refused = _repo(tmp_path / "refused")
+    monkeypatch.setenv(land_check.WORKERS_ENV, "two")
+    calls = len(seen)
+    assert land_check.run_suite(root=refused, run=fake, python="py") == 2
+    assert len(seen) == calls, "a bad worker knob must refuse before pytest starts"
+    assert not (refused / land_check.RECEIPT).exists()
+
     red_root = _repo(tmp_path / "red")
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
     assert land_check.run_suite(root=red_root, run=_fake_pytest(1, junit=False), python="py") == 1
     assert not (red_root / land_check.RECEIPT).exists(), "a failing suite must write no receipt"
 

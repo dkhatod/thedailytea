@@ -1,15 +1,18 @@
 # Lane land-q56 — state
 
-Landed `lane/nightly-coverage-red` @ `4822fa348` (19 nightly backend reds fixed, 5 files) rebased
-onto `origin/land/final5` = `9b6d5adb5` (floor tip). Rebase → merge `--no-ff`, push
-`HEAD:refs/heads/land/final5`. Worktree `/tmp/wt-lq56b`; branch `land-q56b-work`; report
-`evidence/worklogs/lanes/land-q56.md`.
+# Lane land-suite-parallel — state
 
-Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state
-replaces the lane's), `scripts/tip_stamps.json` (scenarios re-read green at the rebased tip; the
-other three walls' inputs did not move), `evidence/projection/census.json` + `docs/projection-layer-design.md`
-(census re-derived: `check_dead_names.py` 528 L, `tip-audit` consumers 60·25·3·11·21, sum 268,
-`orphan_lines` 38935).
+Base `origin/land/final5` = `0aab0be8e`. Branch `lane/land-suite-parallel`; worktree `/tmp/wt-lsp`.
 
-Next command: `make tip-audit ARGS=--require-tip` (expect green with the suite receipt at this
-tree), or `make land-check BASE=9b6d5adb5`.
+Landed work so far: `scripts/land_check.py` owns the parallel suite argv
+(`-n auto --dist loadfile -p no:randomly`) and `LAND_SUITE_WORKERS` (default `auto`, refuses
+invalid values with exit 2); `scripts/known_reds.py` reuses that argv for the nightly
+`scripts-tests`; receipt now carries `workers`. Shared-repo writers in `scripts/tests` were
+isolated in a throwaway HEAD worktree (`head_tree` fixture / two checkouts) so parallel workers
+cannot see each other's temp edits.
+
+Next command: `make verify-changed BASE=0aab0be8e`; re-derive pins; run the clean-tree parallel
+`make land-suite` (with `rg` on PATH) and compare counts/pass-set to the serial baseline; commit
+the receipt; re-run `rederive.py` and `make tip-audit ARGS=--require-tip`.
+
+Open question: whether the wall stamps need one refresh (Makefile moved for the parity wall).
