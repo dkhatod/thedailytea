@@ -303,9 +303,9 @@ def main(
         )
         return static_code
 
-    py_found = select(ROOT, base)
-    fe_found = select_fe(ROOT, base)
-    stages = [(py_found, route(py_found)), (fe_found, route(fe_found))]
+    found = select(ROOT, base)
+    frontend = select_fe(ROOT, base)
+    stages = [(found, route(found)), (frontend, route(frontend))]
     active = [(found, kind) for found, kind in stages if kind != DOC_ONLY]
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
     # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
