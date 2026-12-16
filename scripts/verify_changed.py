@@ -45,8 +45,10 @@ summary's, and never a pipeline's (the defect `scripts/tests_cmd.py` was written
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -198,7 +200,7 @@ def print_plan(found: Selection, frontend: Selection | None = None) -> int:
     return 0 if any(kind == SELECTED for kind in kinds) else 1
 
 
-def _run(argv: list[str], run: Runner) -> tuple[int, float]:
+def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tuple[int, float]:
     """Run a child in this tree, return its own exit code and the seconds it took.
 
     No shell and no pipe: the exit code is the child's, unchanged, which is the lesson
@@ -208,15 +210,49 @@ def _run(argv: list[str], run: Runner) -> tuple[int, float]:
 
     `run` is a parameter with `subprocess.run` as its default, which is the shape
     `scripts/verify_stages.py` already uses: a reference, not a spawn call site, so the raw-runner
-    fence counts nothing here -- and a test can pass a fake.
+    fence counts nothing here -- and a test can pass a fake. `env` is merged over this process's
+    environment for the child only (the guard's row-copy path, never a widened os.environ).
     """
     started = time.monotonic()
-    done = run(("make", *argv), cwd=ROOT, check=False)
+    extra = {"env": {**os.environ, **env}} if env else {}
+    done = run(("make", *argv), cwd=ROOT, check=False, **extra)
     return done.returncode, time.monotonic() - started
 
 
+def _record_selection(found: Selection, kind: str, row_copy: Path) -> None:
+    """Log what this stage selected against the run row its child wrote (best-effort).
+
+    `scripts/impact.py` selects test *files*, so the row's `selected_nodeids` carries them with
+    their rule as the reason, and `mode` names the route (`verify-changed:selected` or
+    `verify-changed:fallback`) so nodeid-level escape scoring never reads it. Recording is
+    telemetry: a failure is printed and never changes the gate's exit code.
+    """
+    if not row_copy.is_file():
+        return
+    mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
+    try:
+        from tdt_test_visibility import verify_selection
+
+        run_id = verify_selection.record(found, row_copy, mode=mode, root=ROOT)
+    except Exception as exc:  # telemetry may never fail the gate
+        print(f"verify-changed: selection not recorded ({type(exc).__name__}: {exc})")
+        return
+    if run_id is None:
+        print(f"verify-changed: selection not recorded — no run row at {row_copy.name}")
+        return
+    print(
+        f"verify-changed: selection recorded · run {run_id} · mode {mode}"
+        f" · {len(found.tests)} test file(s) joined to the run"
+    )
+
+
 def _run_stage(
-    found: Selection, kind: str, static_seconds: float, run: Runner, started: float
+    found: Selection,
+    kind: str,
+    static_seconds: float,
+    run: Runner,
+    started: float,
+    row_copy: Path,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -228,7 +264,8 @@ def _run_stage(
                 f"  cap hit: {len(found.cap_hit)} file(s) sit more than {cap} import edges away"
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
-        code, seconds = _run([_suite_target(found)], run)
+        code, seconds = _run([_suite_target(found)], run, env={"MEMGUARD_ROW_COPY": str(row_copy)})
+        _record_selection(found, kind, row_copy)
         print(
             f"verify-changed: whole suite {verdict(code)}"
             f" · static {static_seconds:.1f} s + suite {seconds:.1f} s"
@@ -242,7 +279,12 @@ def _run_stage(
         f" {missed} not selected, none of them reached from the change by"
         f" {found.rule or 'imports'}"
     )
-    code, tests_seconds = _run([_tests_target(found), found.files_arg()], run)
+    code, tests_seconds = _run(
+        [_tests_target(found), found.files_arg()],
+        run,
+        env={"MEMGUARD_ROW_COPY": str(row_copy)},
+    )
+    _record_selection(found, kind, row_copy)
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
@@ -319,7 +361,12 @@ def main(
             f" static stage above is the whole answer ({static_seconds:.1f} s)"
         )
         return 0
-    codes = [_run_stage(found, kind, static_seconds, run, started) for found, kind in active]
+    with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
+        copies = [Path(tmp) / f"row-{i}.json" for i in range(len(active))]
+        codes = [
+            _run_stage(found, kind, static_seconds, run, started, row_copy)
+            for (found, kind), row_copy in zip(active, copies, strict=True)
+        ]
     code = next((one for one in codes if one), 0)
     # After the verdict, and only where every selection actually ran: a plan printed before the run
     # would promise files, and printing one beside a whole-suite fallback would name files that

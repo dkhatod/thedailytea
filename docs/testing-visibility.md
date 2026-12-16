@@ -211,8 +211,17 @@ $OBS report order-dependent                    # fails in suite, passes alone/si
 $OBS quarantine                                # ≥2 flips or pass+fail mix, + co-fail hints; candidates ONLY — nothing is skipped by it
 $OBS report near-timeout --threshold-ms 240000 # margin to assumed cap shown (cap assumed, not read — see --list)
 $OBS report file-budget                        # total_ms by file, latest run
+$OBS report suite-wall                         # wall seconds per test-bearing run vs the 600 s constant budget
 $OBS report run-health                         # untrustworthy runs only; 0 rows = healthy. $OBS run-health adds last-verdict-per-stage
 ```
+
+Every window that reads `runs` for test results excludes **receipt** rows (a receipt is one guarded
+command with no per-test rows; 16 Dec 2026: 1 393 receipts starved every run-window report on a
+lake of 28 real runs). One predicate owns that rule — `reports_sql/_shared.py::TEST_RUNS`, applied by
+`reports_sql/windows.py`, `attribution.py` (MTTC), `routes.py` (route-risk) and `COMPLETE_RUNS` — and
+`harness/tests/test_visibility_report_windows.py` fails if a window misses it or a copy appears.
+`suite-wall` reads the wall `finished_at - started_at` per test-bearing run against its SQL constant
+(600 s; measured 16 Dec: full `verify-fast` runs 122–161 s, one red 883 s, kill timeout 2 400 s).
 
 A query never skips a test. Holding one is a committed decision with a deadline: `make flake-quarantine NODEID="<path>::<name>" WHY="one sentence" DAYS=14` writes `harness/quarantine.toml`, the suite skips it until that date with the ledger and the date in the reason, and `make verdict` prints the count (`docs/development-setup.md`, command table).
 
@@ -604,7 +613,7 @@ Fan-in (files importing it), fan-out (files it imports) and the tests that reach
 
 **The branch answer is a ladder, and it names its rung.** `make impact-base BASE=<ref>` prints the same selection `make verify-changed` runs, and each rung is named on the verdict line: **`imports`** — the reverse closure, depth-capped at 4; **`pytest`** — a `conftest.py` covers every test under it, a changed test file runs itself (pytest loads that very file, and nothing has to import a leaf), and a helper no test names covers the tests in its directory; **`deletion`** — a removed file has no edge left to follow, so the import statements that named it are read from the tree and the tests that reach its importers are selected. The same verdict line carries the cap's cost (`depth ≤ 4 dropped N file(s)`) and the dropped files are listed, because a bound printed beside a selection is a measurement and a bound hidden behind one is a proof nobody made. The cap is measured, not guessed: a forward walk from all 753 test files on 15 Dec 2026 found 3 of 1 752 files reachable *only* through more than 4 edges (`backend/app/core/highlight_capture.py`, `backend/app/models/item_versions.py`, `backend/app/repositories/highlight_marks.py`), so a cap of 5 would buy those three and nothing else measured. What the ladder cannot place still hands the whole suite back and names the file; one of those causes is about the tree rather than the change — a checkout whose `harness/harness.toml` declares no `[visibility] path_roots` resolves no import name at all, and prints `no layout: …` instead of `nothing imports this` (20 of the 30 commits measured on 15 Dec 2026 sit in such trees). A helper in a test directory that no test names is the other side of the same coin: the single-file answer prints `no import statement names this, and it sits in a test directory …` and the branch answer selects that directory's tests.
 
-Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection. `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
+Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection; and **`make verify-changed` logs its file-level selection itself** — `selection_runs.run_id` is the run row the gate's child wrote (`runs.run_id`, read from the guard's private row copy), `selected_nodeids` carries the selected test *files* with their rule, and `mode` is `verify-changed:selected` or `verify-changed:fallback` (the escape score reads only the shadow selector's `coverage`/`fallback`/`all` rows). `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
 
 ```sh
 $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escaped_nodeids) AS escaped FROM selection_runs ORDER BY created_at DESC LIMIT 5"
@@ -861,7 +870,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
 | `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
-| `selection_runs` | one shadow selector decision: selected nodeids + reasons + escapes | `reach`, selector backtests |
+| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its run (`mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed` |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
@@ -887,7 +896,7 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 
 - No `--help` per subcommand; USAGE now names every group, flag detail lives here. Unknown report / non-integer `--limit` ⇒ same USAGE, exit 2, offender unnamed — check spellings with `report --list`.
 - Empty lake ≠ zero: pre-first-ingest `sql` says `no lake data yet`; after `$OBS ingest` on an empty home, same queries return real 0-row tables.
-- Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards.
+- Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards. It scores only the shadow selector's nodeid-level rows (`mode` `coverage`/`fallback`/`all`); `verify-changed` rows are file-level and stay unscored.
 - Constants, not parameters: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
 - Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is

@@ -39,7 +39,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Slowest tests (p95)",
         "p95 total_ms per test over the last N runs (default 20); worst first.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window)
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window)
         SELECT tr.nodeid,
                quantile_cont(coalesce(tr.total_us / 1000.0, tr.total_ms), 0.95) AS p95_ms,
                median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS median_ms,
@@ -56,7 +58,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Latest run's median total_ms vs median of the previous 5 runs per test; "
         "flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         per_run AS (
             SELECT tr.nodeid, tr.run_id, r.started_at,
                    median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS med_ms
@@ -88,7 +92,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the "
         "assumed 300 s cap); margin to the cap is shown.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         agg AS (
             SELECT tr.nodeid, max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
                    count(*) AS samples
@@ -105,7 +111,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "File time budget (latest run)",
         "Total total_ms by source file in the latest run, with share of that run's total.",
         f"""
-        WITH latest AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id DESC LIMIT 1),
+        WITH latest AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id DESC LIMIT 1),
         per_file AS (
             SELECT coalesce(tr.file, '<unknown>') AS file,
                    sum(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS total_ms,
@@ -125,7 +133,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Tests with both passes and failures in the window: flip rate over consecutive "
         "pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         per_run AS (
             SELECT tr.nodeid, tr.run_id, r.started_at, arg_max(tr.outcome, tr.attempt) AS outcome
             FROM test_results tr JOIN runs r USING (run_id) JOIN win USING (run_id)
@@ -165,7 +175,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         " for runs ingested before reason capture) per stage and host over the"
         " last N runs.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         classified AS (
             SELECT r.stage, r.host,
                    coalesce(nullif(trim(tr.skip_reason), ''), tr.reason_code)
@@ -194,7 +206,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Pass/fail counts and fail rate per env bucket (corpus_present, "
         "model_files_present, pillow_version); compare the true/false buckets for lift.",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         flagged AS (
             SELECT 'corpus_present' AS dimension,
                    CASE WHEN e.corpus_present IS NULL THEN '<null>'
@@ -232,7 +246,9 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON "
         "in the window; differing parameter keys are listed (keys added, removed or changed).",
         f"""
-        WITH win AS (SELECT run_id FROM runs WHERE {TEST_RUNS} ORDER BY started_at DESC, run_id LIMIT $runs_window),
+        WITH win AS (
+            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            ORDER BY started_at DESC, run_id LIMIT $runs_window),
         valid AS (
             SELECT e.run_id, try_cast(e.parameters AS JSON) AS parameters_json
             FROM env_snapshots e JOIN win USING (run_id)

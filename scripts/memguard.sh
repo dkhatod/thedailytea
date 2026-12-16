@@ -7,6 +7,9 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
+#        MEMGUARD_ROW_COPY=<path>  also write this run's exact JSON row to <path> (overwrite), a
+#                                 private copy for a caller that must correlate the row with the
+#                                 command it wrapped; the receipts.jsonl append is unchanged.
 #        MEMGUARD_KIT=<target>    the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
 #                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
@@ -239,14 +242,18 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
     esac
   fi
   mkdir -p "$(dirname "$RECEIPTS")" 2>/dev/null || return 0
-  printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"lane_source":%s,"kit":%s,"class":"%s","dirty":%s,"cmd":"%s","bytes_out":%s,"weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","wait_s":%s,"njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}\n' \
+  ROW=$(printf '{"schema":2,"ts":"%s","seconds":%s,"peak_mb":%s,"cap_mb":%s,"timeout_s":%s,"exit":%s,"sha":"%s","branch":"%s","lane":%s,"lane_source":%s,"kit":%s,"class":"%s","dirty":%s,"cmd":"%s","bytes_out":%s,"weight":%s,"label":%s,"gate":%s,"bypass":%s,"capacity":"%s","wait_s":%s,"njobs":%s,"workers":%s,"children_peak":%s,"cpu_s":%s,"load1_start":%s,"load1_end":%s,"nproc":%s,"nice":%s}' \
     "$START_TS" "$(( $(date +%s) - start ))" "$peak" "$LIMIT" "$T" "$1" "$SHA" "$BRANCH" \
     "$LANE_JSON" "$LANE_SRC_JSON" "$KIT_JSON" "$(json_escape "$CLS")" "$DIRTY" "$(json_escape "$CMD")" "$BYTES" \
     "$CAP_WEIGHT" "$LABEL_JSON" \
     "$CAP_GATE" "$CAP_BYPASS" \
     "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
-    "$CAP_NPROC" "$CAP_NICE" \
-    >> "$RECEIPTS" 2>/dev/null || :
+    "$CAP_NPROC" "$CAP_NICE")
+  printf '%s\n' "$ROW" >> "$RECEIPTS" 2>/dev/null || :
+  if [ -n "${MEMGUARD_ROW_COPY:-}" ]; then
+    mkdir -p "$(dirname "$MEMGUARD_ROW_COPY")" 2>/dev/null || :
+    printf '%s\n' "$ROW" > "$MEMGUARD_ROW_COPY" 2>/dev/null || :
+  fi
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
 # The helper is the branch's own module (`$CPY`, chosen above with the lake's resolver) and this
