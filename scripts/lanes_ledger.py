@@ -148,13 +148,17 @@ def owner() -> int:
     table = process_table()
     pid = os.getpid()
     # Never return `pid` itself: this `python` is the command, dead before the next prompt.
-    # When the table cannot be read (or its chain ends at init inside wrappers), the parent
-    # and the outermost ancestor we saw are the only durable pids on offer; the previous
-    # fallback returned `os.getpid()` and a claim made from a detached shell read `stale`
-    # (pid gone) a command later.
+    # When the chain ends at init inside wrappers (a detached shell re-parents pytest to 1),
+    # the outermost ancestor we saw outlives us; when the table cannot be read, the session
+    # leader is the shared identity of every process in this command, and the parent is the
+    # last resort. The old fallback returned `os.getpid()` and the claim read `stale`
+    # (pid gone) a command later -- measured in the full scripts/tests run at 09:32.
     best = os.getppid() or pid
     if not table:
-        return best
+        try:
+            return os.getsid(0) or best
+        except (AttributeError, OSError):  # pragma: no cover - not POSIX
+            return best
     for _ in range(16):
         entry = table.get(pid)
         if entry is None:

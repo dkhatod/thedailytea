@@ -283,8 +283,10 @@ def test_owner_never_records_its_own_transient_pid(
     monkeypatch.setattr(ledger, "process_table", lambda: chain)
     assert ledger.owner() == outermost, "all wrappers to init: the outermost ancestor outlives us"
 
+    shared = os.getsid(0) if hasattr(os, "getsid") else os.getppid()
     monkeypatch.setattr(ledger, "process_table", lambda: {})
-    assert ledger.owner() == os.getppid(), "no process table: the parent, never the command"
+    assert ledger.owner() == shared, "no process table: the session, never the command"
+    assert ledger.owner() != me
     monkeypatch.setattr(ledger, "process_table", lambda: {1: (0, "launchd")})
     assert ledger.owner() == os.getppid(), "a table missing us says nothing about the command"
 
