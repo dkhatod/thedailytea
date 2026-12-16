@@ -16,8 +16,9 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set.
-PINNED_WRITTEN_50 = "67ec2fa23e2497d969b482128c66cca58b81e29ff25d78a2d0f2fdd5ee6bb426"
+#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
+#: land/final5 adds scripts/tests/test_view_claims.py.
+PINNED_WRITTEN_50 = "a58ae25682d16d182ac3ceaffbe3fcc48108350831ccad290bec3e12e09fd647"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
