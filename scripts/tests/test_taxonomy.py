@@ -457,3 +457,46 @@ def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
     )
     problems = test_taxonomy.map_drift(document, store)
     assert problems and "different file" in problems[0]
+
+
+# --- why the detector gate is file-granular, kept honest ---------------------------------------
+
+
+def test_the_gate_is_file_granular_only_because_no_real_line_ranges_exist() -> None:
+    """A deliberate limitation, not an unnoticed one.
+
+    `detectors` is file-granular because a *test*-granular gate needs `test_coverage.line_ranges`,
+    and the lake holds only synthetic fixtures there. If that ever changes, this test goes red: the
+    rows marked `judged by: ... ×1` could then be judged by the test that actually ran the line,
+    and the pin at 208 should fall. Skipped when there is no lake at all -- a missing lake is not
+    evidence that the coverage is absent.
+    """
+    lake = ROOT / ".cache" / "tdt-visibility" / "visibility.duckdb"
+    if not lake.is_file():
+        pytest.skip("no lake in this tree: coverage cannot be measured either way")
+    duckdb = pytest.importorskip("duckdb")
+    conn = duckdb.connect(str(lake), read_only=True)
+    try:
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "select table_name from information_schema.tables"
+            ).fetchall()
+        }
+        if "test_coverage" not in tables:
+            pytest.skip("this lake predates test_coverage")
+        rows = conn.execute("select nodeid, line_ranges from test_coverage").fetchall()
+    finally:
+        conn.close()
+    # fixtures only: no nodeid that looks like a real test, or none with ranges at all
+    real = [
+        nodeid
+        for nodeid, ranges in rows
+        if ranges and ("/" in str(nodeid) or "test_" in str(nodeid))
+    ]
+    assert not real, (
+        f"{len(real)} real nodeid(s) now carry line ranges ({real[:3]}) -- the detector gate can be"
+        " narrowed from file to test, so the ×1 rows in the committed queue are no longer forced."
+        " Re-map with source=lake, regenerate the queue, and lower the pin by what the stricter gate"
+        " removes"
+    )

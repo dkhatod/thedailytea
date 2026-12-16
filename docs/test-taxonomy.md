@@ -89,8 +89,21 @@ rest on their own file killing exactly one mutant** — a sibling noticed the br
 
 So every row carries `judged by: <module>×N`, where N is how many of that map's mutants *its own
 file* killed, and the report prints the weak-evidence count beside the total. Read a row with `×1`
-as "not contradicted", not as "proved to be a mirror". Narrowing the rule from the file to the test
-would need per-test line ranges in the lake, which this tree does not have.
+as "not contradicted", not as "proved to be a mirror".
+
+Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
+— `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and
+`mutation_probe` already prefers it over the importer fallback when a module has rows. What is
+missing is data: the table holds **7 rows, all synthetic fixtures** (`t::one`, `ranges=[1, 2]`),
+against 8 885 real nodeids, and three of the five `coverage_runs` failed. So 0 of 8 885 tests have
+a recorded range and every map in this repo falls back to importers. Populating it is the cheapest
+available upgrade to this gate:
+
+```sh
+TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- uv run pytest <files>
+```
+
+until then, `×1` is deliberate and the pin at 208 carries the caveat rather than hiding it.
 
 ### Which modules to map next
 
