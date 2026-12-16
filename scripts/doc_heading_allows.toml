@@ -59,3 +59,14 @@ why = "§3's class subsection title carried the count of one-offs from census.js
 doc = "docs/projection-layer-design.md"
 heading = "different things (37)"
 why = "§3's class subsection title carried the count of different modules from census.json; the rows are in census.json `orphans` now, so the subsection is `different things`."
+
+# --- STATE.md: the lane working-state headline ---------------------------------------------
+# `docs/harness/HEAD.md` requires every lane to write `STATE.md` at every commit, so each lane
+# replaces the previous lane's status headline with its own. The file has one H1, the working
+# status, and no section dies with the retitle; the base's heading words are the previous lane's
+# status, not a navigation section. This row records that decision for the lane that rewrote it.
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/landing-floor (pass 2)"
+why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."

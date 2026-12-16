@@ -111,11 +111,7 @@ only in prose (Makefile comment, `scripts/view.py`, `test_view.py`, `census.py` 
 
 ## 5. What I could not find
 
-- No way to make `make tip-audit ARGS=--require-tip` 100 % green at a lane tip: the `suite` check
-  compares `evidence/suite_green.json`'s sha with HEAD, and the receipt in the base tree names
-  `5624084ece9d`, not `9b6d5adb5` — so it is **69/70 red at the floor tip too**, and only the
-  lander's `make land-suite` (559 s) signs it at the landing tip. The brief's "66/66" predates the
-  checks added by landing-floor-v2 (70 rows now).
+- No way to make `make tip-audit ARGS=--require-tip` 100 % green at a lane tip: the `suite` check compares `evidence/suite_green.json`'s tree digest with `git ls-files -s` (receipt excluded), and the base's receipt (sha `5624084ece9d`) matches the base tree, so base `origin/land/final5` `9b6d5adb5` reads 66/66; a lane's edits move the digest, and only the lander's `make land-suite` (559 s) signs it at the landing tip. The brief's "66/66" is the base's own count; this lane's four new sabotage catalogue rows took it 66 → 70 (47 anchors + 23 other checks).
 - No pre-existing reader of `[visibility]` besides `selector_closure.layout_of`; `data_edges` is a
   new table with one reader (`scripts/impact.py`) and one pin.
 
@@ -130,7 +126,7 @@ Sabotage wall (105–122 s × 3), `rederive` wall refresh (~160 s), `verify-chan
   lanes keep paying it with 4 catalogue rows; the pins are right, but the failure text ("2
   UNCOVERED") does not name the new test — it names `guard` only in the coverage row, and
   `_summary` prints just the count.
-- **Keep:** the six-shape doc lint (`HAND_COPIES`) in `test_projection_census.py`; it is what stops
+- **Keep:** the 18-shape doc lint (`HAND_COPIES`) in `test_projection_census.py`; it is what stops
   the numbers walking back into the page.
 - **Named, not fixed:** the 70th tip-audit check (`suite`) is red at every lane tip by construction.
 
@@ -146,7 +142,8 @@ Sabotage wall (105–122 s × 3), `rederive` wall refresh (~160 s), `verify-chan
 ## 9. Estimates
 
 - Census-number fan-out (how many places a re-derived number lives): **evidenced** — the base's
-  §3/§6 had 14 hand-copy shapes, and a one-line comment in a page script redded 2 tests.
+  §3/§6 had 18 hand-copy shapes (all 18 asserted in `HAND_COPIES`), and a one-line comment in a page
+  script redded 2 tests.
 - Cost of the class in lanes: **evidenced** for two reviews (`surface-ratchet`, `p7`), plus the
   land-q54 worklog ("every conflict was a re-derived number or stamp").
 - Time to fix: ~2 h of lane wall clock, 3 slow gates (~7 min) and one 9-min `land-suite` skipped:
