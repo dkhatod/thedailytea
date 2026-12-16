@@ -93,7 +93,7 @@ def record(
     mode: str,
     root: Path | None = None,
     pr: str = "local",
-) -> str | None:
+) -> str:
     """Insert one `selection_runs` row for ``selection`` joined to the run at ``run_pointer``.
 
     Returns the row's ``run_id`` — the observed test-bearing run's id, or a ``sel-…`` selection

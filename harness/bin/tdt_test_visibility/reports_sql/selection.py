@@ -88,8 +88,9 @@ REPORTS_SELECTION: dict[str, ReportSpec] = {
                CASE WHEN m.ok THEN coalesce(ps.results, 0) END AS results,
                CASE WHEN m.ok THEN round(coalesce(ps.selected_ms, 0), 1) END AS selected_ms,
                CASE WHEN m.ok THEN round(m.suite_ms, 1) END AS suite_ms,
-               CASE WHEN m.ok AND m.suite_ms > 0 AND m.selected_files > 0
-                    THEN round(100.0 * coalesce(ps.selected_ms, 0) / m.suite_ms, 1) END AS share_pct,
+               CASE WHEN m.ok AND m.suite_ms > 0 AND m.selected_files > 0 THEN
+                    round(100.0 * coalesce(ps.selected_ms, 0) / m.suite_ms, 1)
+               END AS share_pct,
                CASE WHEN m.ok THEN w.worst3 END AS worst3,
                CASE WHEN m.ok THEN 'measured' ELSE 'not measured' END AS status
         FROM measured m
