@@ -39,6 +39,7 @@ Usage:
     uv run python scripts/mutation_probe.py <module> --keep-kills <dir>   # build a kill map
     uv run python scripts/test_value.py --report                          # the table
     uv run python scripts/test_value.py --prune-candidates                # ranked by cost/value
+    uv run python scripts/test_value.py --deletion-queue                  # only redundant/unproven
     uv run python scripts/test_value.py --json                            # the same, for a tool
 
 Second report is seconds: the expensive part (mutation) is a JSON on disk, and the slow scans
@@ -574,6 +575,11 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--report", action="store_true", help="the table, by class (default)")
     parser.add_argument("--prune-candidates", action="store_true", help="ranked by cost per value")
+    parser.add_argument(
+        "--deletion-queue",
+        action="store_true",
+        help="only redundant/unproven rows with rule, evidence and replacement candidate",
+    )
     parser.add_argument("--json", action="store_true", help="the same rows, for a tool")
     parser.add_argument(
         "--out",
@@ -672,6 +678,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     if args.json:
         page = value_report.as_json(report)
+    elif args.deletion_queue:
+        page = value_report.render_deletion_queue(report)
     elif args.prune_candidates:
         page = value_report.render_candidates(report)
     else:

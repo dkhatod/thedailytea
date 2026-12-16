@@ -162,7 +162,6 @@ KNOWN_UNASSERTED = frozenset(
         "test_layout_answers_contract.py::test_the_projection_it_builds_passes_the_schema",
         "test_layout_contents.py::test_a_contents_block_that_names_a_later_section_saves",
         "test_layout_contents.py::test_the_archive_flag_as_false_still_saves_on_a_contents_block",
-        "test_layout_height.py::test_a_legacy_block_without_a_height_still_saves",
         "test_layout_height.py::test_every_height_is_accepted_on_save",
         "test_layout_look_width.py::test_a_block_look_and_width_are_accepted_on_save",
         "test_layout_look_width.py::test_a_legacy_block_with_neither_key_still_saves",

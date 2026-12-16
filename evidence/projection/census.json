@@ -628,12 +628,9 @@
    ],
    "prints": 6,
    "targets": [
-    "escapes",
-    "view"
+    "escapes"
    ],
-   "importers": [
-    "scripts/view.py"
-   ],
+   "importers": [],
    "ir": [
     "explain_tables",
     "reds",
@@ -1411,7 +1408,7 @@
     "collected",
     "taxonomy"
    ],
-   "lines": 694,
+   "lines": 631,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -1433,7 +1430,7 @@
     "collected",
     "taxonomy"
    ],
-   "lines": 475,
+   "lines": 568,
    "tool": "",
    "cls": "view",
    "why": "taxonomy queue -> the deletion-queue page"
@@ -1458,7 +1455,7 @@
    "ir": [
     "collected"
    ],
-   "lines": 684,
+   "lines": 692,
    "tool": "",
    "cls": "different",
    "why": "measures test worth; the page is value_report.py"
@@ -1549,7 +1546,8 @@
    "found_by": "renderer",
    "functions": [
     "render",
-    "render_candidates"
+    "render_candidates",
+    "render_deletion_queue"
    ],
    "prints": 0,
    "targets": [
@@ -1558,8 +1556,10 @@
    "importers": [
     "scripts/test_value.py"
    ],
-   "ir": [],
-   "lines": 261,
+   "ir": [
+    "taxonomy"
+   ],
+   "lines": 320,
    "tool": "",
    "cls": "one-off",
    "why": "one test-value run's rows (page half)"
@@ -1698,12 +1698,10 @@
    "ir": [
     "explain_tables",
     "knob_proofs",
-    "reds",
     "registry",
-    "reviews",
     "tip_stamps"
    ],
-   "lines": 316,
+   "lines": 243,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
@@ -2123,10 +2121,10 @@
    },
    {
     "module": "scripts/test_taxonomy_report.py",
-    "total": 475,
+    "total": 568,
     "render": 89,
-    "logic": 299,
-    "overhead": 87,
+    "logic": 387,
+    "overhead": 92,
     "render_functions": [
      "render"
     ],
@@ -2138,6 +2136,7 @@
      "mutable",
      "headline",
      "document",
+     "signal_states",
      "collection_state",
      "collection_note",
      "kill_share",
@@ -2155,6 +2154,7 @@
      "mutable": 12,
      "headline": 19,
      "document": 81,
+     "signal_states": 88,
      "collection_state": 26,
      "collection_note": 27,
      "kill_share": 24,
@@ -2290,13 +2290,14 @@
    },
    {
     "module": "scripts/value_report.py",
-    "total": 261,
-    "render": 41,
-    "logic": 165,
-    "overhead": 55,
+    "total": 320,
+    "render": 75,
+    "logic": 182,
+    "overhead": 63,
     "render_functions": [
      "render",
-     "render_candidates"
+     "render_candidates",
+     "render_deletion_queue"
     ],
     "logic_functions": [
      "header",
@@ -2307,11 +2308,15 @@
      "_flake_summary",
      "finding",
      "_reach_note",
+     "_queue_key",
+     "_replacement",
+     "_replacement_line",
      "as_json"
     ],
     "render_spans": {
      "render": 21,
-     "render_candidates": 20
+     "render_candidates": 20,
+     "render_deletion_queue": 34
     },
     "logic_spans": {
      "header": 21,
@@ -2322,22 +2327,25 @@
      "_flake_summary": 3,
      "finding": 23,
      "_reach_note": 11,
+     "_queue_key": 3,
+     "_replacement": 8,
+     "_replacement_line": 6,
      "as_json": 27
     }
    }
   ],
   "sum": {
-   "total": 1888,
-   "render": 493,
-   "logic": 987,
-   "overhead": 408
+   "total": 2040,
+   "render": 527,
+   "logic": 1092,
+   "overhead": 421
   },
   "fold": {
    "views": {
     "modules": 16,
     "render": 802
    },
-   "taxonomy_nonrender": 386,
+   "taxonomy_nonrender": 479,
    "explain_brief": 62,
    "selftest_page_render": 110,
    "tool_renderers": {
@@ -2346,17 +2354,17 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1678,
+   "total": 1771,
    "distinct": 21,
-   "page_formatting_logic": 704,
+   "page_formatting_logic": 809,
    "different_renderers": {
     "modules": 4,
     "render": 223
    },
    "one_off_halves": {
     "modules": 4,
-    "total": 693,
-    "render": 164
+    "total": 752,
+    "render": 198
    }
   }
  },
@@ -2921,7 +2929,7 @@
    "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 38111,
+  "orphan_lines": 38135,
   "views_without_ir": 0
  }
 }

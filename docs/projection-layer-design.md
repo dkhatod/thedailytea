@@ -129,7 +129,7 @@ named patterns.
 | `scripts/report.py` | 507 | renderer | report | report_sources | seven facts from harness/report/sources -> the report page |
 | `scripts/reviews.py` | 615 | printer | crit,escapes,reviews | reds,reviews | evidence/reviews.jsonl -> the reviews page |
 | `scripts/test_health.py` | 342 | renderer | test-health,test-taxonomy | collected | taxonomy queue + collected.json -> test health |
-| `scripts/test_taxonomy_report.py` | 475 | renderer | test-taxonomy | collected,taxonomy | taxonomy queue -> the deletion-queue page |
+| `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected,taxonomy | taxonomy queue -> the deletion-queue page |
 | `scripts/toolbelt_card.py` | 202 | printer | card,help | card_doc,explain_tables | explain_tables PROVENANCE -> the toolbelt card |
 | `scripts/trial_report.py` | 687 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
@@ -166,7 +166,7 @@ named patterns.
 | `scripts/sabotage.py` | 704 | printer | sabotage,tip-audit,walls-refresh | knob_proofs,registry | one mutation wall run's guard table |
 | `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
 | `scripts/static_delta_page.py` | 73 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
-| `scripts/value_report.py` | 261 | renderer | test-value | — | one test-value run's rows (page half) |
+| `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
 | `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
 | `scripts/verify_tally.py` | 572 | printer | verdict,verify-commit,verify-tally | — | one fast-suite run: one line per test file |
 | `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |
@@ -200,8 +200,8 @@ named patterns.
 | `scripts/run_drills.py` | 876 | printer | drills | — | fault-injection drill runner (test rig) |
 | `scripts/showcase_png.py` | 376 | printer | showcase-png | — | composes and shoots one showcase page (render rig) |
 | `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
-| `scripts/test_taxonomy.py` | 694 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
-| `scripts/test_value.py` | 684 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
+| `scripts/test_taxonomy.py` | 631 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
+| `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 298 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; the page is verdict_answer.py |
 | `scripts/verify_changed.py` | 296 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
@@ -315,28 +315,28 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 |---|---:|---:|---:|---:|---|---|
 | `scripts/explain_brief.py` | 62 | 19 | 15 (`print_default`) | 28 | tool (census) | **whole file** (render + dispatch): the view verb owns the dispatch |
 | `harness/core/selftest_page.py` | 168 | 110 | 29 (`Report`) | 29 | tool (census) | **render 110**; `Report` (state + exit code) stays |
-| `scripts/test_taxonomy_report.py` | 475 | 89 | 299 (page formatting: `document`, `headline`, …) | 87 | **view** (taxonomy) | **whole file** — all page-building, no imported logic |
+| `scripts/test_taxonomy_report.py` | 568 | 89 | 387 (page formatting: `document`, `headline`, `signal_states`, …) | 92 | **view** (taxonomy) | **whole file** — all page-building, no imported logic |
 | `scripts/verdict_answer.py` | 490 | 111 | 283 (`decide` 75 + dataclasses/rules) | 96 | **view** (verdict) | **render 111**; `decide` + rules stay (imported by 4 modules + 4 tests) |
 | `scripts/ops_page.py` | 274 | 70 | 161 (`selftest_facts` 21, `reds_facts` 4, `claims_facts` 9, `three_numbers` 31, `escalations` 80, `what_ran` 16) | 43 | **one-off** | **not deleted** (§5): render 70 only if the one-off calls the shared renderer. **34 of the 161 logic lines** (`selftest_facts`, `reds_facts`, `claims_facts`) are what `scripts/ops.py:84` imports and stay; the other **127** (`three_numbers`, `escalations`, `what_ran`) are called only inside `render` here and once from `harness/tests/test_ops.py:382` — they stay because the page needs them, not because a driver imports them |
 | `scripts/quick_page.py` | 85 | 38 | 9 (`crash_line`) | 38 | **one-off** | **not deleted**: render 38 only if adopted; `crash_line` stays |
 | `scripts/static_delta_page.py` | 73 | 15 | 26 (`exit_note`, `note_for`, `summary`) | 32 | **one-off** | **not deleted**: render 15 only if adopted; helpers stay |
-| `scripts/value_report.py` | 261 | 41 (`render` 21 + `render_candidates` 20) | 165 (`header`, `finding`, `as_json`, `_flake_summary` + map-reach helpers) | 55 | **one-off** | **not deleted**: render 41 (+ `as_json` 27 if `--json` replaces it) only if adopted |
-| **sum of the 8** | **1 888** | **493** | **987** | **408** | — | **only 493 render lines fold cleanly; 987 are logic** |
+| `scripts/value_report.py` | 320 | 75 (`render` 21 + `render_candidates` 20 + `render_deletion_queue` 34) | 182 (`header`, `finding`, `as_json`, `_flake_summary`, `_replacement_line` + map-reach helpers) | 63 | **one-off** | **not deleted**: render 75 (+ `as_json` 27 if `--json` replaces it) only if adopted |
+| **sum of the 8** | **2 040** | **527** | **1 092** | **421** | — | **only 527 render lines fold cleanly; 1 092 are logic** |
 
 **What the layer actually buys, counted by class (consistent with §5):**
 
 | Fold item | Modules | Lines |
 |---|---:|---:|
 | View `render` functions of the 16 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 16 | **802** |
-| `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **386** |
+| `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **479** |
 | `explain_brief.py` whole file (render 19 + dispatch 15 + overhead 28) | 1 | **62** |
 | `selftest_page.py` render (`Report` 29 + overhead stay) | 1 | **110** |
 | Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
-| **total foldable if every `--full` is byte-identical first** | **21 distinct** | **1 678** |
+| **total foldable if every `--full` is byte-identical first** | **21 distinct** | **1 771** |
 
-Not bought: the **4 one-off page halves** (693 lines total; 164 render lines — they stay with their
-one-offs), the **4 different-things' renderers** (223 lines), and the **987 logic lines** inside the
-8 page-half modules (704 of them page formatting, not separately counted as fold; `ops_page`
+Not bought: the **4 one-off page halves** (752 lines total; 198 render lines — they stay with their
+one-offs), the **4 different-things' renderers** (223 lines), and the **1092 logic lines** inside the
+8 page-half modules (809 of them page formatting, not separately counted as fold; `ops_page`
 161 — of which only 34 are imported by `scripts/ops.py:84`, the other 127 called only by `render`
 and one test — and `verdict_answer` 283 are measured logic that stays).
 
@@ -414,8 +414,8 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 - **Proved here:** population 93 = 8 tool modules + 85 orphans (33 renderer + 52 printer);
   classes 22 view / 27 one-off / 36 different, `unclassified: 0`, `views_without_ir: 0`;
   the 12-view grouping; four tools' shapes and measured page bytes; 21 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (493
-  render / 987 logic / 408 overhead); 1 678 foldable lines before byte-identity; live wall-input
+  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527
+  render / 1092 logic / 421 overhead); 1 771 foldable lines before byte-identity; live wall-input
   membership (34 of the 93 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of

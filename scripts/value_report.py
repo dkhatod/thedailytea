@@ -232,6 +232,65 @@ def render_candidates(report: Report) -> str:
     return "\n".join(lines)
 
 
+def _queue_key(row: Any) -> tuple[bool, float, str]:
+    """Known cost dearest first, then unknown cost (never ranked as cheap), then nodeid."""
+    return (row.seconds is None, -(row.seconds or 0.0), row.nodeid)
+
+
+def _replacement(row: Any) -> str:
+    """The named replacement a queued row's rule points at, or "" when it names none."""
+    reason = str(row.reason)
+    if reason.startswith("subset: "):
+        return reason.removeprefix("subset: ").split(" kills ", 1)[0]
+    if reason.startswith("twin: "):
+        return reason.removeprefix("twin: ").rsplit(" as ", 1)[-1]
+    return ""
+
+
+def _replacement_line(row: Any, queued: set[str]) -> str:
+    """The replacement, marked when it is itself queued: taking the batch would strip it."""
+    named = _replacement(row)
+    if not named:
+        return "none named"
+    return f"{named} (itself queued)" if named in queued else named
+
+
+def render_deletion_queue(report: Report) -> str:
+    """Only the rows a reader can act on: redundant and unproven, with rule, evidence, keeper.
+
+    Load-bearing, declared and unmeasured rows are never queued. Nothing is deleted here: the
+    queue is a list an owner rules on, and the committed queue plus its ratchet live in
+    `docs/test-taxonomy.md`.
+    """
+    redundant = report.by_case("redundant")
+    unproven = report.by_case("unproven")
+    queued = {one.nodeid for one in (*redundant, *unproven)}
+    lines = [
+        "deletion queue — the rows a reader can act on (nothing is deleted; a queue row is a"
+        " reviewed act)",
+        f"  {len(redundant) + len(unproven)} row(s): redundant {len(redundant)} ·"
+        f" unproven {len(unproven)} — unmeasured {len(report.by_case('unmeasured'))} of"
+        f" {len(report.rows)} tests is never queued",
+    ]
+    for row in sorted(redundant, key=_queue_key) + sorted(unproven, key=_queue_key):
+        cost = f"{row.seconds:6.1f}s" if row.seconds is not None else "     ?s"
+        evidence = f"kills {row.kills}, unique {row.unique}"
+        if row.unseen:
+            evidence += f"; {row.unseen[0]}"
+        lines.extend(
+            [
+                f"  [{row.klass}]  {cost}  {row.nodeid}",
+                f"      rule:    {row.reason}",
+                f"      evidence: {evidence}",
+                f"      replacement: {_replacement_line(row, queued)}",
+            ]
+        )
+    if not (redundant or unproven):
+        lines.append("  none: no redundant or unproven rows in this measurement")
+    lines.extend(["", "WHAT IT CANNOT SEE", f"  {PROMISE}."])
+    return "\n".join(lines)
+
+
 def as_json(report: Report) -> str:
     return json.dumps(
         {

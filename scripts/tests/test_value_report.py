@@ -168,6 +168,96 @@ def test_the_nightly_primes_both_signals_a_fresh_runner_lacks_and_reads_advisory
     assert "prev-lake/memory.jsonl" in str(named["Merge previous lake with tonight"]["run"])
 
 
+def test_deletion_queue_prints_only_redundant_and_unproven_with_rule_evidence_and_replacement(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The queue is the rows a reader can act on, and nothing else: the redundant and unproven
+    rows with the rule, the kill-set evidence and the named replacement candidate. A load-bearing
+    row, an unmeasured row, and the measurement's blind spot are not deletion candidates."""
+    write(
+        tmp_path,
+        "km.json",
+        kill_map(
+            mutants=[
+                mutant("cmp@10#0", killers=["t/a.py::test_keeper", "t/a.py::test_loser"]),
+                mutant("cmp@20#0", killers=["t/a.py::test_keeper"]),
+                mutant("cmp@30#0", killers=["t/a.py::test_alone"]),
+            ]
+        ),
+    )
+    corpus(tmp_path, {})
+    lake(tmp_path, [("t/a.py::test_loser", "t/a.py", 1000, "passed")])
+    _memory(tmp_path, [("t/a.py", 1.0, 200)])
+    (tmp_path / "collected.json").write_text(
+        json.dumps(
+            {
+                "at": "x",
+                "seconds": 0.1,
+                "nodeids": [
+                    "t/a.py::test_keeper",
+                    "t/a.py::test_loser",
+                    "t/a.py::test_alone",
+                    "t/a.py::test_unproven",
+                    "t/b.py::test_blind",
+                ],
+            }
+        )
+    )
+    assert tv.main(_args(tmp_path, "--deletion-queue")) == 0
+    page = capsys.readouterr().out
+    assert "deletion queue" in page and "2 row(s)" in page, page
+    assert "redundant 1" in page and "unproven 1" in page
+    loser = page.split("t/a.py::test_loser", 1)[1]
+    assert "rule:" in loser and "subset:" in loser
+    assert "replacement: t/a.py::test_keeper" in loser
+    unproven = page.split("t/a.py::test_unproven", 1)[1]
+    assert "no-signal-in-a-measured-module" in unproven
+    assert "replacement: none named" in unproven
+    assert "test_alone" not in page, "load-bearing is never queued"
+    assert "test_blind" not in page, "unmeasured is never queued"
+
+
+def test_a_replacement_that_is_itself_queued_is_marked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Taking the queue as one batch would strip the named survivor: a chain (the replacement is
+    itself a queued row) must say so on the replacement line."""
+    write(
+        tmp_path,
+        "km.json",
+        kill_map(
+            mutants=[
+                mutant(
+                    "cmp@10#0",
+                    killers=["t/a.py::test_keeper", "t/a.py::test_loser", "t/a.py::test_titan"],
+                ),
+                mutant("cmp@20#0", killers=["t/a.py::test_titan", "t/a.py::test_keeper"]),
+                mutant("cmp@30#0", killers=["t/a.py::test_titan"]),
+            ]
+        ),
+    )
+    corpus(tmp_path, {})
+    lake(tmp_path, [("t/a.py::test_loser", "t/a.py", 1000, "passed")])
+    _memory(tmp_path, [("t/a.py", 1.0, 200)])
+    (tmp_path / "collected.json").write_text(
+        json.dumps(
+            {
+                "at": "x",
+                "seconds": 0.1,
+                "nodeids": ["t/a.py::test_titan", "t/a.py::test_keeper", "t/a.py::test_loser"],
+            }
+        )
+    )
+    assert tv.main(_args(tmp_path, "--deletion-queue")) == 0
+    page = capsys.readouterr().out
+    assert "2 row(s): redundant 2" in page, page
+    blocks = page.split("  [redundant]")
+    assert "replacement: t/a.py::test_keeper (itself queued)" in blocks[1], blocks[1]
+    assert "replacement: t/a.py::test_titan\n" in blocks[2], blocks[2]
+    assert "(itself queued)" not in blocks[2], "titan is load-bearing, not queued"
+    assert page.count("(itself queued)") == 1, page
+
+
 def test_out_writes_the_record_and_a_missing_signal_still_writes_why(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
