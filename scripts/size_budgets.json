@@ -917,6 +917,7 @@
   "backend/tests/test_curated_numeral_ink.py": 341,
   "backend/tests/test_curated_one_judge.py": 232,
   "backend/tests/test_curated_one_kind.py": 188,
+  "backend/tests/test_curated_only_cutover.py": 53,
   "backend/tests/test_curated_open_from_the_page.py": 176,
   "backend/tests/test_curated_opener.py": 421,
   "backend/tests/test_curated_order_independence.py": 43,

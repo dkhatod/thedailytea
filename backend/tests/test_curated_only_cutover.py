@@ -2,8 +2,8 @@
 
 The compose service is curated-only: a draft `layout`, a `sketch` or a desk-less
 `fullest` is refused with the structured `{kind, code, params}` reason, never a
-silent fallback to another engine. Every check happens before any read, so this
-pins the contract without a database.
+silent fallback to another engine. Every check happens before any read, so these
+pin the contract without a database.
 """
 
 from __future__ import annotations
@@ -21,22 +21,33 @@ from app.services.curated_compose import CuratedQuestionRefused
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
 
 
-@pytest.mark.parametrize(
-    ("kwargs", "question"),
-    [
-        ({"sketch": True}, "sketch"),
-        ({"layout": {"schema": 3, "sections": []}}, "layout"),
-        ({"fullest": True}, "fullest"),
-    ],
-)
-async def test_plan_refuses_legacy_questions_with_a_reason(
-    kwargs: dict[str, object], question: str
-) -> None:
-    service = ComposeService(cast("AsyncSession", object()))
-    with pytest.raises(CuratedQuestionRefused) as refused:
-        await service.plan(uuid.uuid4(), now=NOW, trigger="preview", **kwargs)
-    assert refused.value.reason == {
+def _service() -> ComposeService:
+    return ComposeService(cast("AsyncSession", object()))
+
+
+def _reason(question: str) -> dict[str, object]:
+    return {
         "kind": "composer",
         "code": "curated-question-refused",
         "params": {"question": question},
     }
+
+
+async def test_plan_refuses_a_draft_layout_with_a_reason() -> None:
+    with pytest.raises(CuratedQuestionRefused) as refused:
+        await _service().plan(
+            uuid.uuid4(), now=NOW, trigger="preview", layout={"schema": 3, "sections": []}
+        )
+    assert refused.value.reason == _reason("layout")
+
+
+async def test_plan_refuses_sketch_with_a_reason() -> None:
+    with pytest.raises(CuratedQuestionRefused) as refused:
+        await _service().plan(uuid.uuid4(), now=NOW, trigger="preview", sketch=True)
+    assert refused.value.reason == _reason("sketch")
+
+
+async def test_plan_refuses_fullest_without_a_desk_with_a_reason() -> None:
+    with pytest.raises(CuratedQuestionRefused) as refused:
+        await _service().plan(uuid.uuid4(), now=NOW, trigger="preview", fullest=True)
+    assert refused.value.reason == _reason("fullest")
