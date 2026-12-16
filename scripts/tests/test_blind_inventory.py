@@ -99,6 +99,7 @@ def test_the_checkout_declares_valid_edges_and_the_census_writer_edge() -> None:
     rows = {edge.glob: edge.tests for edge in impact.data_edges(ROOT)}
     assert "evidence/projection/census.py" in rows, sorted(rows)
     assert "scripts/tests/test_projection_census.py" in rows["evidence/projection/census.py"]
+    assert "evidence/projection/census.json" in rows, sorted(rows)
 
 
 def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
@@ -107,10 +108,10 @@ def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
         tmp_path,
         **{
             "harness__harness.toml": (
-                "[visibility]\npath_roots = [\"scripts/\", \"\"]\nscan_roots = [\"scripts\"]\n"
-                "\n[[visibility.data_edges]]\nglob = \"evidence/projection/census.py\"\n"
-                "tests = [\"scripts/tests/test_missing.py\"]\n"
-                "why = \"the guard test does not exist\"\n"
+                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+                '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+                'tests = ["scripts/tests/test_missing.py"]\n'
+                'why = "the guard test does not exist"\n'
             ),
             "evidence__projection__census.py": "VALUE = 1\n",
         },
@@ -124,10 +125,10 @@ def test_blind_files_names_the_unreached_and_skips_declared_imported_and_tests(
 ) -> None:
     """The predicate itself: imported, declared and test files are not blind."""
     edge = (
-        "[visibility]\npath_roots = [\"scripts/\", \"\"]\nscan_roots = [\"scripts\"]\n"
-        "\n[[visibility.data_edges]]\nglob = \"evidence/projection/census.py\"\n"
-        "tests = [\"scripts/tests/test_mod.py\"]\n"
-        "why = \"launched by path in the test; no import statement names it\"\n"
+        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+        '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+        'tests = ["scripts/tests/test_mod.py"]\n'
+        'why = "launched by path in the test; no import statement names it"\n'
     )
     root = _tree(
         tmp_path,

@@ -51,6 +51,11 @@ tests = ["scripts/tests/test_projection_census.py"]
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census.json"
+tests = ["scripts/tests/test_projection_census.py"]
+why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
+
+[[visibility.data_edges]]
 glob = "scripts/brief_check.py"
 tests = ["scripts/tests/test_brief_check.py"]
 why = "loaded by spec_from_file_location in the test; no import statement names it"

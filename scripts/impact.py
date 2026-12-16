@@ -218,10 +218,11 @@ def report(root: Path, rel: str) -> int:
         " conftest.py for the tests under it without an import statement, and"
         " an `if TYPE_CHECKING:` import is a real edge with no runtime consumer"
         " (counted on the fan-in line). A consumer that is not an import is"
-        " never inferred: it is declared in selector_closure.LOAD_SITES and"
-        " printed as declared, and the closure below still counts imports only,"
-        " so the files that import a declared loader hang off that loader — run"
-        " this for the loader to see them. fan-in 0 therefore means no static"
+        " never inferred: it is declared in selector_closure.LOAD_SITES or"
+        " harness.toml [[visibility.data_edges]] and printed as declared, and"
+        " the closure below still counts imports only, so the files that import"
+        " a declared loader hang off that loader — run this for the loader to"
+        " see them. fan-in 0 therefore means no static"
         " importer, not 'safe to delete' without those checks."
     )
     return 0
@@ -574,7 +575,9 @@ def select(root: Path, base: str) -> Selection:
     # worked would silently run fewer tests than the risk -- the defect this gate exists to avoid.
     placed = set(naming) | set(runnable) | set(conftest) | set(helpers)
     load_sites = load_site_files(root)
-    blind = [path for path in touched if is_blind(path, graph, directories, load_sites, edges, placed)]
+    blind = [
+        path for path in touched if is_blind(path, graph, directories, load_sites, edges, placed)
+    ]
     if blind:
         return replace(
             selection,
