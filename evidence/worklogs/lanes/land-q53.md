@@ -16,8 +16,10 @@ choice**:
 | `scripts/tip_stamps.json` | `parameter-proofs` (post `knob-rename`) read at `593194314` | `knob-proofs` at `52edbc37a` | took the base's renamed stamps; the lane's stamps commit went **empty** and was dropped, replaced by re-reading the walls at the rebased tree |
 | `docs/projection-layer-design.md` §6 | `tip-audit 52 · 24 · 3 · 10 · 15`, sum 260, `parameter_inputs`/`parameter_proofs` | `49 · 24 · 3 · 10 · 12`, sum 256, old `knob_*` names | took the base's renamed rows, re-derived the census rows at the rebased tree |
 
-**Prune-2's own worklog is a tip-audit record**, so the census row moves when it lands: at the
-rebased tree it reads `tip-audit 53 · 24 · 3 · 10 · 17`, sum `83 + 82 + 53 + 43 = 261`.
+**Prune-2's own worklog is a tip-audit record**, so the census row moves when it lands: with
+prune-2's worklog in and this one not yet, the rebased tree read `tip-audit 53 · 24 · 3 · 10 · 16`,
+sum `83 + 82 + 53 + 43 = 261`; committing this landing worklog moved it once more to
+`54 · 24 · 3 · 10 · 17`, sum `83 + 82 + 54 + 43 = 262`.
 
 ## The red the lane could not see: `doc-citation-symbol` BASELINE RED
 
