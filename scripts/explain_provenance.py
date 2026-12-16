@@ -80,6 +80,16 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("briefs-lint", "none", 0, "manual"),
     Provenance(
+        "bombadil-sources",
+        "harness-local/scratch/bombadil-sources/run-<n>.trace",
+        0,
+        "ci:nightly.yml",
+        declared="the nightly bombadil-sources job runs one to three 60 s Bombadil runs and "
+        "uploads the traces; the reader is the human reviewing a violation into "
+        "evidence/reds.jsonl and deciding the trial at its 2026-12-26 expiry "
+        "(docs/bombadil-trial-design.md), so no code reads the trace",
+    ),
+    Provenance(
         "capacity-report",
         "none",
         1,

@@ -11,9 +11,9 @@ that can only say "nothing of my own" - a list for the owner to delete, never a
 deletion. A field that is not censused is a field that rots.
 
 The *shapes* that identify a gate - the log lines it writes and the CI steps
-that run it - live in `scripts/explain_shapes.py`: they answer a different
-reader's question (which gate is this?) and their 133 lines were what kept this
-file over its ceiling while this field was added.
+that run it - live in `scripts/explain_shapes.py` and `explain_shape_steps.py`:
+they answer a different reader's question (which gate is this?) and their 133
+lines were what kept this file over its ceiling while this field was added.
 
 What this file calls a gate
 ---------------------------
@@ -26,7 +26,7 @@ with its own parser, from two sources:
   and are entered here with `kind="prep"` so the census is answered without
   pretending they judge the product;
 - **the workflows**: every step whose `run:` is a command, classified by
-  `STEP_RULES` in `scripts/explain_shapes.py` as either a gate (an id with an
+  `STEP_RULES` in `scripts/explain_shape_steps.py` as either a gate (an id with an
   entry here) or `setup` with the reason it is not a gate.
 
 So `kind` is one of `make` (a target you can run locally), `ci` (a CI step with
@@ -604,6 +604,43 @@ GATES: tuple[Gate, ...] = (
         ),
         fix="run the failing spec by name and read the screenshot the run leaves behind",
         reproduce="cd frontend && npm run test:e2e:smoke",
+    ),
+    Gate(
+        id="bombadil-sources",
+        kind="make",
+        decision=(
+            "keep the nightly Bombadil trial for another week, or delete the spec, the "
+            "dependency and the job after ten nights with no violation a human calls real "
+            "(delete after 2026-12-26, guarded by scripts/tests/test_bombadil_trial.py)"
+        ),
+        proves=(
+            "the source-settings card never shows a typed or stored secret in the DOM, browser "
+            "storage or console warnings/errors outside the password input (ADR-0014), and "
+            "exploration stays on that one modal"
+        ),
+        cost=(
+            "about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)"
+        ),
+        when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
+        sha="6f0b7ced7",
+        prevents=(
+            "source settings were hand-written checkboxes with no schema contract and no "
+            "write-only secret path; 6f0b7ced7 made the schema drive the form and the JSON view "
+            "and the secrets write-only — the browser arm the trial watches"
+        ),
+        causes=(
+            "the preview or fake API did not answer: `make bombadil-sources` boots both and "
+            "kills them on exit",
+            "a violation is a real leak only when the trace's `--reproduce` command shows it "
+            "again: replay it before opening a reds row",
+            "`no actions available` means the card selector or the `?settings=` id drifted: "
+            "check `.source-settings-card` and the origin",
+        ),
+        fix=(
+            "replay the trace with `--reproduce <trace> <origin> bombadil/source-settings.ts`; "
+            "fix the card or re-seed the defect; noise with no replay opens no row"
+        ),
+        reproduce="make bombadil-sources BOMBADIL_RUNS=1 BOMBADIL_SECONDS=60",
     ),
     Gate(
         id="ci-zizmor",

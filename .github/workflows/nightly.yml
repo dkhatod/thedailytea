@@ -68,6 +68,40 @@ jobs:
       - name: Playwright, CI-eligible suite
         run: npm run test:e2e
 
+  # Bombadil trial: one surface (the source-settings card on
+  # /papers/[slug]/sources), one invariant (a source's secret is write-only),
+  # 60 s per run, at most 3 runs, stop on first violation. Nightly only, never
+  # on a pull request; the job cap keeps the whole trial inside its approved
+  # ceiling (30 CI-minutes/night, 300 minutes over the trial). Traces are the
+  # reproduction record: a violation opens an evidence/reds.jsonl row citing
+  # `make bombadil-sources`.
+  bombadil-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # Bombadil drives the runner's Chrome (ubuntu-latest ships it); it needs no
+      # Playwright browser install of its own.
+      - name: Bombadil trial — source settings
+        run: make bombadil-sources BOMBADIL_OUT="$GITHUB_WORKSPACE/harness-local/scratch/bombadil-sources"
+      - name: Upload action traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bombadil-sources-${{ github.run_id }}-${{ github.run_attempt }}
+          path: harness-local/scratch/bombadil-sources/
+          if-no-files-found: ignore
+
   # Per-test coverage for the visibility lake, collected only here: the
   # pytest plugin stays inert unless TDT_COVERAGE_NIGHTLY=1 (and the
   # `coverage` package is a dev dependency), so PR runs pay nothing. The
