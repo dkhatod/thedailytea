@@ -28,12 +28,16 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 
 from __future__ import annotations
 
+from explain_non_gates_lane import LANE_NON_GATES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
 # Why each of these is not a gate. The rule is in the module docstring: the answer must be in
 # this line, not in the exit code. Alphabetical, because nobody hunts for a recipe here; they
 # arrive from the census or from a red somebody blamed on the wrong thing.
+# `LANE_NON_GATES` is spliced first: the four look-up verbs moved to their own table when this one
+# reached 699 of its 700 lines, and `explain_non_gates_lane.py` says where that line is drawn.
 NON_GATES: tuple[NonGate, ...] = (
+    *LANE_NON_GATES,
     NonGate(
         target="adoption",
         does=(
@@ -122,35 +126,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "code reports only that the card rendered. The door is the thing this target is, and "
             "`scripts/tests/test_tool_inventory.py::test_first_minute` holds the rc 0, the single "
             "pointer and the rows that resolve"
-        ),
-    ),
-    NonGate(
-        target="concepts",
-        does=(
-            "checks the ledger against the tree it renders (`--check` is the default); "
-            "`ARGS=--write` is the only form that writes"
-        ),
-        because=(
-            "the writing form is explicit because a no-argument write regenerated a tracked "
-            "file and destroyed another lane's uncommitted ledger - twice; the bare form checks, "
-            "exits 1 when the ledger is stale, and never writes"
-        ),
-    ),
-    NonGate(
-        target="search",
-        does=(
-            "resolves a working search binary by *running* it (`rg` on `PATH`, the absolute "
-            "`/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints which one it used and "
-            "what that one hides, then prints the hit lines; a miss is only reported after the "
-            "same binary in the same tree finds the known-present control phrase"
-        ),
-        because=(
-            "the answer is the hit lines, not the exit code: exit 0 covers both `4 hits` and `a "
-            "proved miss`, and the one number a caller could gate on - exit 2 - means the search "
-            "did not run, which is a fact about this host's `PATH` and not about the code under "
-            "review. Bare `rg` returned 127 in three lanes in one night while `command -v rg` "
-            "succeeded, and empty stdout read exactly like `no matches`; that is why the "
-            "refusal lives in the command instead of in a gate a lane must remember to type"
         ),
     ),
     NonGate(
@@ -398,11 +373,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="find",
-        does="searches the concept index for one term (`make find TERM=card`)",
-        because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
-    ),
-    NonGate(
         target="flake-quarantine",
         does=(
             "writes a flaky test into harness/quarantine.toml with an expiry date (`--list` reads)"
@@ -515,15 +485,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "report-only, so exit 1 says a lane's log is thin - a lane commits the fix. No CI "
             "workflow and no `verify-*` chain calls it, so a green here would be claiming a review "
             "nobody did (LAW-QUEUE 71)"
-        ),
-    ),
-    NonGate(
-        target="measure",
-        does="what states a number about a noun, with `file:line` and one runnable command",
-        because=(
-            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
-            "derived sources, the shape `find` has; a gate would promise a red on a noun nothing "
-            "measures"
         ),
     ),
     NonGate(
