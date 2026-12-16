@@ -8,8 +8,8 @@ nothing. That gap is the failure this module and its test exist to close:
 
 - a **gate** (one thing that can turn red) has a `Gate` entry in `scripts/explain_gates.py`: what
   it proves, what it costs, the failure it prevents, the smallest honest fix;
-- an **alias** composes gates and has no verdict of its own; its one line names the parts, and
-  each part's own entry is the answer;
+- an **alias** composes other entries - a gate or a declared non-gate - and has no verdict of
+  its own; its one line names the parts, and each part's own entry is the answer;
 - a **non-gate** is a declared decision, not an omission: a dev server, a setup step, a render, a
   report, or an oracle whose exit code is not the answer. Its line says what it does instead and
   the fact that settled it, so the census can tell "classified" from "forgotten".
@@ -140,6 +140,20 @@ ALIASES: tuple[Alias, ...] = (
         when=(
             "when the question is about the branch rather than one file - what does this commit "
             "reach; `make verify-changed BASE=<ref>` runs that same selection"
+        ),
+    ),
+    Alias(
+        target="lake",
+        composes=("adoption",),
+        proves=(
+            "nothing of its own: the recipe is `adoption`'s verbatim - `scripts/adoption.py` over "
+            "<runs>/receipts.jsonl - and only the legend it echoes on stderr differs; "
+            "`adoption`'s own row says why the rate is not a status"
+        ),
+        cost="seconds: the same one read of the receipts lake that `adoption` does",
+        when=(
+            'when the question is what the lake says - the name the audit uses, so "did my '
+            'brief route anyone" and `make adoption` cannot resolve to two printers'
         ),
     ),
 )
