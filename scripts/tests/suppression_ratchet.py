@@ -41,10 +41,11 @@ HOUSE_PATTERN_DIRS = ("harness", "scripts")
 #: two trees: the `noqa: E402` rig lines live in `scripts/`, and a walk that stopped reading them
 #: would lose 440 sites while `harness/`'s 70 kept the total looking healthy. Slack 1 %, because the
 #: blindness is total (the anchored mistake read 11 of 466) and paying a suppression down is an
-#: ordinary honest edit. Measured 16 Dec on `3fd7d1725` with the type-ignore half in: scripts/ 566,
-#: harness/ 108 — the floors below sit 1 % under those (6 and 1 sites of slack), so losing the
-#: whole type half (62 sites) reads 504/41 and the floors refuse it, while an honest paydown stays
-#: green. The floors moved with the rebase's 4 new `missing-import` ignores under `scripts/`.
+#: ordinary honest edit. Measured 16 Dec on `3fd7d1725` with the type-ignore half in: scripts/ 566
+#: (537 `# pyrefly:` + 29 `# type:`), harness/ 108 (75 + 33) — the floors below sit 1 % under those
+#: (6 and 1 sites of slack), so losing the whole type half (62 sites in these two trees, 63 with
+#: evidence/) reads 537/75 and the floors refuse it, while an honest paydown stays green. The
+#: floors moved with the rebase's 4 new `missing-import` ignores under `scripts/`.
 FLOOR_SUPPRESSIONS = {"scripts/": 560, "harness/": 107}
 SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
 
@@ -61,16 +62,18 @@ _TYPE_IGNORE = re.compile(r"(?<![`\w])#\s*type:\s*ignore")
 #: `# pyrefly:` suppressions lives under `scripts/` (537) or `harness/` (75), zero in `backend/`;
 #: `evidence/` holds the live `# type: ignore[dict-item]` in `evidence/projection/census.py:884`.
 #: So the registry's type-ignore half covers those three trees (62 comments in 29 files + 1 in
-#: evidence) and the trees outside it are backend/frontend/plugins, which carry legacy mypy
+#: evidence) and the trees outside it are backend/frontend/plugins today, which carry legacy mypy
 #: ignores. Those are not unguarded: pyrefly checks `.`, so a new ignore there still silences a
 #: finding, and `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES` below holds their exact counts.
 _TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
 #: The trees `_TYPE_IGNORE_DIRS` leaves out, whose `# type: ignore` comments are frozen instead of
-#: tabled (382 legacy backend comments in 151 files would be 151 invented reasons). pyrefly checks
-#: them all (`uv run pyrefly check .`), so a lane could add one there and silence a finding with the
-#: registry never seeing it: the exact tokenized count is asserted against this constant, so an
-#: addition reds without demanding rows, and a removal lowers the number in the same diff that
-#: pays it down — a walk that went blind reads 0 and reds too.
+#: tabled (382 legacy backend comments in 151 files would be 151 invented reasons). The walk takes
+#: the complement rather than this hand-written list: every non-hidden top-level tree holding a
+#: `.py`/`.pyi` is a key, so a new top-level tree (`tools/x.py`) is a new key and reds instead of
+#: staying invisible. `frontend/scripts/**` is excluded from pyrefly (`PYREFLY_EXCLUDES`), so the
+#: frontend 0 there is belt-and-braces. The exact tokenized count is asserted against this
+#: constant, so an addition reds without demanding rows, and a removal lowers the number in the
+#: same diff that pays it down — a walk that went blind reads 0 and reds too.
 FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {"backend": 382, "frontend": 0, "plugins": 0}
 #: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
 #: way, so an anchored match would lose them. A comment that *documents* the pattern, in
@@ -139,22 +142,26 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
 
 
 def out_of_scope_type_ignores(root: Path = ROOT) -> dict[str, int]:
-    """How many `# type: ignore` comments each `_TYPE_IGNORE_DIRS` tree *does not* govern holds.
+    """How many `# type: ignore` comments each top-level tree outside `_TYPE_IGNORE_DIRS` holds.
 
-    Same tokenize walk and same regex as `suppressions`, keyed by the trees frozen in
-    `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, so a new ignore under `backend/` reds the parity test
-    instead of slipping past a registry that deliberately demands no rows there.
+    Same tokenize walk and same regex as `suppressions`, over the complement of
+    `_TYPE_IGNORE_DIRS` rather than a hand-written list: every non-hidden top-level directory
+    holding a `.py`/`.pyi` gets a key (0 when it carries none), so a new tree like `tools/` is a
+    new key and reds the parity test instead of staying invisible to the watched walk and the
+    frozen count alike. Loose root files and hidden trees are not top-level project trees.
     """
-    counts = dict.fromkeys(FROZEN_OUT_OF_SCOPE_TYPE_IGNORES, 0)
+    counts: dict[str, int] = {}
     for path in root.rglob("*"):
         if path.suffix not in {".py", ".pyi"}:
             continue
         relative = path.relative_to(root).as_posix()
-        if any(part in _UNREAD_DIRS for part in relative.split("/")):
+        parts = relative.split("/")
+        if len(parts) < 2 or any(part in _UNREAD_DIRS for part in parts):
             continue
-        tree = relative.split("/", 1)[0]
-        if tree not in counts:
+        tree = parts[0]
+        if tree.startswith(".") or tree in _TYPE_IGNORE_DIRS:
             continue
+        counts.setdefault(tree, 0)
         text = path.read_text(encoding="utf-8", errors="replace")
         if "type:" not in text:
             continue

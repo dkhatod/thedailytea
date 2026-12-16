@@ -56,9 +56,10 @@ review of `1f7634f41`, and the assertion that closes each:
    `# type: ignore[...]` is honoured by pyrefly too, so it is classified by the same rules, scoped
    to `scripts/`, `harness/` and `evidence/` (`suppression_ratchet._TYPE_IGNORE_DIRS`): the walk
    also reads 63 of them across 30 files there, and the 382 legacy backend ones are frozen by
-   count (`FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, measured over `backend/`, `frontend/`, `plugins/`)
-   rather than demanded as rows — a new ignore in any of those three trees reds the count, and a
-   removed one lowers it in the same commit. The walker lives in
+   count (`FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, measured over the complement of `_TYPE_IGNORE_DIRS`:
+   `backend/` 382, `frontend/` 0, `plugins/` 0 today) rather than demanded as rows — a new ignore
+   in an existing tree reds the count, a new top-level tree is a new key and reds too, and a
+   removed one lowers the constant in the same commit. The walker lives in
    `scripts/tests/suppression_ratchet.py` since the rule outgrew this file's 700-line budget.
    Its limit, measured: **config entries are not in the printed suppressed count** — emptying
    `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
@@ -471,9 +472,29 @@ def test_a_new_type_ignore_in_an_unwatched_tree_is_red(tmp_path: Path) -> None:
     probe.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
     frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
     seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
-    assert seen == {"backend": 1, "frontend": 0, "plugins": 0} and seen != frozen, (
+    assert seen == {"backend": 1} and seen != frozen, (
         "a new `# type: ignore[...]` in backend/ was not counted: pyrefly checks that tree, so "
         f"the ignore silences a finding with no row and no refusal — {seen} vs {frozen}"
+    )
+
+
+def test_a_new_type_ignore_in_a_new_top_level_tree_is_red(tmp_path: Path) -> None:
+    """The walk takes the complement: a new tree like `tools/` is a new key, never invisible."""
+    probe = tmp_path / "tools" / "x.py"
+    probe.parent.mkdir(parents=True)
+    probe.write_text(
+        'DOC = """# type: ignore[arg-type]"""\n'
+        "# `# type: ignore[arg-type]` is a mention, not a suppression\n",
+        encoding="utf-8",
+    )
+    assert suppression_ratchet.out_of_scope_type_ignores(tmp_path) == {"tools": 0}, (
+        "a docstring or backticked mention in a new tree was counted as a suppression"
+    )
+    probe.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
+    seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
+    assert seen == {"tools": 1} and seen != frozen, (
+        f"a `# type: ignore[...]` in a new top-level tree stayed invisible: {seen} vs {frozen}"
     )
 
 
@@ -483,8 +504,9 @@ def test_the_unwatched_type_ignore_population_is_frozen() -> None:
     frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
     assert seen == frozen, (
         f"the out-of-scope `# type: ignore` counts read {seen} where the frozen constant says "
-        f"{frozen}: a new ignore in backend/frontend/plugins silences a finding pyrefly checks, "
-        "and a removed one lowers the constant in the commit that pays it down"
+        f"{frozen}: a new ignore in backend/frontend/plugins or a new top-level tree silences a "
+        "finding pyrefly checks, and a removed one lowers the constant in the commit that pays "
+        "it down"
     )
 
 
