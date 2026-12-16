@@ -15,10 +15,12 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
+PINNED_ROWS_50 = "9d064b49c70933eea13f83760ec61b044e0456188d75faa6f33ad07b7d3efb09"
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py.
-PINNED_WRITTEN_50 = "a58ae25682d16d182ac3ceaffbe3fcc48108350831ccad290bec3e12e09fd647"
+#: land/final5 adds scripts/tests/test_view_claims.py; the telemetry chain adds its >= 50-line
+#: modules (config_env, config_telemetry, telemetry_report, worker_refresh, worker_telemetry,
+#: schema_migrate, test_visibility_span_key) to both sets.
+PINNED_WRITTEN_50 = "0dc976f6c3d314a9d4b95b641918e6faa0f5930e89b54fcdfa10be3e7b2793c6"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

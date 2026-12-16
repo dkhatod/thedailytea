@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1160 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1442 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2602 either way.
+- **1168 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1441 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2609 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -39,29 +39,36 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
-| `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 33 | 278 |
+| `create_app` | `backend/app/main.py::create_app` | — | 16 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
-| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 5 | 359 |
+| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 7 | 288 |
+| `_Job` | `backend/app/worker.py::_Job` | — | 5 | 9 |
 | `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 5 | 24 |
 | `to_sync_url` | `backend/app/db.py::to_sync_url` | Return `url` with the sync psycopg driver explicit. | 5 | 6 |
-| `_Job` | `backend/app/worker.py::_Job` | — | 4 | 9 |
-| `_run_compose` | `backend/app/worker.py::_run_compose` | — | 4 | 147 |
+| `_run_compose` | `backend/app/worker.py::_run_compose` | — | 4 | 131 |
 | `alembic_config` | `backend/app/migrations.py::alembic_config` | Build the Alembic config. | 3 | 12 |
+| `parse_kinds` | `backend/app/telemetry_kinds.py::parse_kinds` | The kinds a comma-separated setting names; empty means every known kind. | 3 | 18 |
 | `safe_exception` | `backend/app/logging_utils.py::safe_exception` | — | 3 | 13 |
 | `SignupMode` | `backend/app/config.py::SignupMode` | §10 signup modes, the first-start default for `instance_settings`. | 2 | 6 |
 | `_JsonFormatter` | `backend/app/main.py::_JsonFormatter` | — | 2 | 15 |
 | `_job` | `backend/app/worker.py::_job` | A claimed job's kind and payload: the paper, the trigger, the slot. | 2 | 25 |
+| `_run_ingest` | `backend/app/worker.py::_run_ingest` | — | 2 | 69 |
+| `acquire_lease` | `backend/app/telemetry_retention.py::acquire_lease` | Acquire a worker's lease while the caller holds the maintenance lock. | 2 | 11 |
 | `assert_direct_connection` | `backend/app/migrations.py::assert_direct_connection` | Warn when the direct URL looks like a transaction pooler (§13). | 2 | 15 |
 | `create_async_engine_from_settings` | `backend/app/db.py::create_async_engine_from_settings` | Build the API/worker engine. | 2 | 22 |
+| `enable_if_configured` | `backend/app/http_telemetry.py::enable_if_configured` | Attach the request instrumentation when telemetry is on and has a directory. | 2 | 23 |
 | `event_loop_factory` | `backend/app/db.py::event_loop_factory` | The loop factory psycopg's async mode needs: a selector loop on Windows. | 2 | 7 |
+| `maintenance_lock` | `backend/app/telemetry_retention.py::maintenance_lock` | Serialize cleanup and worker lease acquisition within a local volume. | 2 | 10 |
 | `origin_only` | `backend/app/config_connections.py::origin_only` | An origin only: http(s), a host, no path (the callback path is added). | 2 | 15 |
 | `prune_inactive` | `backend/app/telemetry_retention.py::prune_inactive` | Delete only recognized old or over-budget databases with no active owner. | 2 | 32 |
+| `query_report` | `backend/app/telemetry_cli.py::query_report` | Return the fixed report for a job over the owner's local socket. | 2 | 21 |
 | `redact` | `backend/app/log_redaction.py::redact` | Mask credential-shaped substrings in a log line. | 2 | 6 |
 | `register_plugins` | `backend/app/worker.py::register_plugins` | Discover plugins; log loaded and skipped. | 2 | 12 |
 | `run_migrations` | `backend/app/migrations.py::run_migrations` | Apply migrations to `revision` under the advisory lock. | 2 | 26 |
 | `setup_logging` | `backend/app/main.py::setup_logging` | Attach JSON formatter + redaction filter to the root logger. | 2 | 19 |
+| `start_worker_recorder` | `backend/app/telemetry_boot.py::start_worker_recorder` | The recorder for this worker process, or None when off/unavailable. | 2 | 17 |
 
 ## backend/api
 
@@ -172,7 +179,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 28 | 5 |
 | `AuthenticatedUser` | `backend/app/core/auth/service.py::AuthenticatedUser` | The user behind a verified session. | 23 | 13 |
-| `ProviderApp` | `backend/app/core/connections/__init__.py::ProviderApp` | The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to. | 11 | 11 |
+| `ProviderApp` | `backend/app/core/connections/__init__.py::ProviderApp` | The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to. | 12 | 11 |
 | `measure` | `backend/app/core/picture_quality.py::measure` | The picture's measurements, or `None` for bytes that are not a picture Pillow reads. | 11 | 48 |
 | `decrypt_secrets` | `backend/app/core/source_secrets.py::decrypt_secrets` | The stored secrets; `{}` when none are stored. | 7 | 11 |
 | `hash_password` | `backend/app/core/auth/passwords.py::hash_password` | Return an Argon2id hash string, parameters included. | 7 | 3 |
@@ -927,7 +934,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `build_client` | `backend/app/fetch/__init__.py::build_client` | The client handed to plugins as `ctx.http`. | 8 | 19 |
-| `RenderService` | `backend/app/fetch/render.py::RenderService` | One per process. | 5 | 33 |
+| `RenderService` | `backend/app/fetch/render.py::RenderService` | One per process. | 6 | 33 |
 | `RenderError` | `backend/app/fetch/render.py::RenderError` | A render that produced no page. | 4 | 7 |
 | `ScrapeError` | `backend/app/fetch/scrape.py::ScrapeError` | A recipe that could not be fetched or resolved. | 4 | 10 |
 | `ScrapeService` | `backend/app/fetch/scrape.py::ScrapeService` | Resolve one recipe against one page, through the host's fetch layer. | 3 | 35 |
@@ -948,7 +955,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `TypedFailure` | `backend/app/plugins/sdk.py::TypedFailure` | A typed error a fetch returns when it cannot produce items. | 30 | 13 |
-| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 22 | 7 |
+| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 23 | 7 |
 | `PluginHost` | `backend/app/plugins/host.py::PluginHost` | Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR. | 22 | 74 |
 | `Item` | `backend/app/plugins/sdk.py::Item` | The open item envelope (§3). | 12 | 15 |
 | `RenderedPage` | `backend/app/plugins/sdk.py::RenderedPage` | The result of a stealth render (ADR-0036). | 12 | 10 |
@@ -1249,6 +1256,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `_redact_secrets` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_redact_secrets` | Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value). | 4 | 7 |
 | `_scrub_paths` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_scrub_paths` | — | 4 | 4 |
+| `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 4 | 21 |
 | `compress_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::compress_lines` | Sorted line numbers -> flattened ``[start, end, ...]`` range pairs. | 4 | 16 |
 | `regressions` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 4 | 32 |
 | `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
@@ -1260,6 +1268,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `blind-spots` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot. | 3 | 28 |
 | `cache-hit` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Cache-stage spans by outcome (hit/miss effectiveness). | 3 | 13 |
 | `defect-density` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures. | 3 | 42 |
+| `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 3 | 42 |
 | `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Total total_ms by source file in the latest run, with share of that run's total. | 3 | 19 |
 | `lake_path_text` | `harness/bin/tdt_test_visibility/provenance.py::lake_path_text` | The lake file these commands read, resolved at call time. | 3 | 8 |
 | `line` | `harness/bin/tdt_test_visibility/killer.py::line` | One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`). | 3 | 16 |
@@ -1279,9 +1288,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_module_of` | `harness/bin/tdt_test_visibility/selector_imports.py::_module_of` | Dotted import name for a python file, sys.path roots stripped. | 2 | 23 |
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
-| `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
 | `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
-| `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
 | `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 2 | 45 |
@@ -1299,6 +1306,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `render` | `harness/bin/tdt_test_visibility/summary.py::render` | — | 2 | 33 |
 | `sanitize` | `harness/bin/tdt_test_visibility/summary.py::sanitize` | Return an allowlisted code or an opaque, body-free classification. | 2 | 4 |
 | `scrub_run_evidence` | `harness/bin/tdt_test_visibility/evidence_scrub.py::scrub_run_evidence` | Scrub native/pytest.xml and top-level logs under ``run_path`` in place. | 2 | 17 |
+| `statements` | `harness/bin/tdt_test_visibility/schema.py::statements` | Every DDL statement in execution order: tables, then migrations, then indexes. | 2 | 8 |
 | `versions_digest` | `harness/bin/tdt_test_visibility/vitest.py::versions_digest` | — | 2 | 2 |
 | `vitest_versions` | `harness/bin/tdt_test_visibility/vitest.py::vitest_versions` | — | 2 | 6 |
 | `with_staleness` | `harness/bin/tdt_test_visibility/summary.py::with_staleness` | Refuse evidence whose binding no longer describes the working tree. | 2 | 27 |
