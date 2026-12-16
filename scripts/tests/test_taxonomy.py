@@ -30,6 +30,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import mutation_residue  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_health  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_taxonomy  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
@@ -391,6 +392,16 @@ def test_the_committed_map_still_measures_todays_file() -> None:
         document = json.loads(path.read_text(encoding="utf-8"))
         module = ROOT / str(document["module"])
         assert module.is_file(), f"{path.name} names {document['module']}, which is gone"
+        # A probe mutates its module IN PLACE and says so in the residue marker. During that window
+        # the bytes on disk are the mutant, not the source, so the sha cannot match -- that is a
+        # measurement in flight, not expired evidence. Distinguished rather than excused: the marker
+        # names the one file, and every other map is still checked.
+        standing = mutation_residue.read(ROOT) or {}
+        if standing.get("file") and str(standing["file"]).endswith(str(document["module"])):
+            pytest.skip(
+                f"{document['module']} is mutated in place right now by pid {standing.get('pid')}"
+                " -- the sha check cannot run mid-mutation"
+            )
         measured = hashlib.sha256(module.read_bytes()).hexdigest()
         assert measured == document["file_sha256"], (
             f"{path.name} was measured against a different {module.name} -- the queue's"
@@ -462,49 +473,52 @@ def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
 # --- why the detector gate is file-granular, kept honest ---------------------------------------
 
 
-def test_a_map_uses_the_coverage_when_the_coverage_exists() -> None:
-    """The gate is file-granular only while no real line ranges exist -- and it has now expired.
+def test_each_module_has_exactly_one_map_document() -> None:
+    """Two documents for one module: one of them is silently discarded, and it may be the good one.
 
-    `mutation_probe` chooses the tests a mutant is run against from `test_coverage.line_ranges` when
-    the mutated module has rows, and falls back to "every file that imports it" otherwise. The
-    fallback is what makes `detectors` file-granular, so a map taken after coverage lands must be
-    re-taken: built from importers it measures a neighbourhood, not a test.
+    `kill_map.maps` keeps one document per module and prefers the module-path layout, so a flat
+    `kill-map/matte.json` beside a nested `kill-map/backend/app/core/matte.json` is not a duplicate,
+    it is a *shadowing*: the nested one wins and the other vanishes from every number. It bit here.
+    A lake-based re-take of `matte.py` produced 12 mutants, all 12 SURVIVED, because the lake holds
+    only the lines some unrelated picture tests happened to execute -- and it shadowed an importers
+    map that killed 9 of 10. The report said matte had no detection, which was false.
 
-    Coverage arrived in this lane -- 1 645 rows over 191 passing picture tests -- so the invariant
-    is no longer "there are no ranges" but "no committed map ignored the ranges there are".
+    The counter-rule this replaces was "a covered module must be mapped from the lake". That was
+    falsified by the same run: `source=lake` is not universally better, it is better exactly when the
+    lake covers the lines being mutated. So the guard checks the ambiguity, not the source.
     """
-    lake = ROOT / ".cache" / "tdt-visibility" / "visibility.duckdb"
-    if not lake.is_file():
-        pytest.skip("no lake in this tree: coverage cannot be measured either way")
-    duckdb = pytest.importorskip("duckdb")
-    conn = duckdb.connect(str(lake), read_only=True)
-    try:
-        tables = {
-            row[0]
-            for row in conn.execute(
-                "select table_name from information_schema.tables"
-            ).fetchall()
-        }
-        if "test_coverage" not in tables:
-            pytest.skip("this lake predates test_coverage")
-        covered = {
-            str(row[0])
-            for row in conn.execute(
-                "select distinct source_file from test_coverage where line_ranges is not null"
-            ).fetchall()
-        }
-    finally:
-        conn.close()
-    if not covered:
-        pytest.skip("no real line ranges yet: the importer fallback is the only option")
-    stale = []
-    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
-        document = json.loads(path.read_text(encoding="utf-8"))
-        if str(document["module"]) in covered and document.get("source") != "lake":
-            stale.append(f"{document['module']} (source={document.get('source')})")
-    assert not stale, (
-        f"{stale} were built from importers although the lake now holds line ranges for them --"
-        " they measured every file that imports the module instead of the tests that ran it."
-        " Re-take them (the probe picks source=lake), regenerate the queue with"
-        " `make test-taxonomy ARGS=--queue`, and lower the pin by what the sharper gate removes"
+    by_module: dict[str, list[Path]] = {}
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if "module" not in document:
+            continue
+        by_module.setdefault(str(document["module"]), []).append(path.relative_to(ROOT))
+    doubled = {module: paths for module, paths in by_module.items() if len(paths) > 1}
+    assert not doubled, (
+        f"{doubled} -- more than one map document for a module. Only one is read and the other is"
+        " silently discarded, so a bad re-take can shadow a good map. Delete the one you do not"
+        " mean, then regenerate the queue"
     )
+
+
+def test_every_map_records_how_it_chose_its_tests() -> None:
+    """"lake" or "importers" is the difference between a measurement and a neighbourhood."""
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if "module" not in document:
+            continue
+        assert document.get("source") in {"lake", "importers"}, (
+            f"{path.relative_to(ROOT)} does not say whether its tests came from the lake or from"
+            " the importer fallback"
+        )
+        if not document.get("killed"):
+            assert document.get("judged"), (
+                f"{path.relative_to(ROOT)} killed nothing and judged nothing: it is neither a map"
+                " nor a detection finding"
+            )

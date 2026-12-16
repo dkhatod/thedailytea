@@ -121,6 +121,27 @@ re-taken. A test enforces exactly that: it reads the lake and, for any covered m
 map still says `source=importers`, goes red with the re-take instruction. The limitation announced its
 own expiry — within a minute of the ranges landing, on the map that dominates this queue.
 
+**Re-taking every covered map was tried and is not automatically better.** `matte.py` was covered
+too — incidentally, by the same picture tests — and a lake-based re-take produced **12 mutants, all
+12 survived**, because the lake holds only the lines those unrelated tests happened to execute, so
+`select_files` found no test for most mutant sites (`ran 0 file(s) green: none`). Its importers map
+kills 9 of 10. `source=lake` is better exactly when the lake covers the lines being mutated, and this
+lake does not for matte.
+
+Worse, that bad re-take **shadowed** the good map: it landed at
+`kill-map/backend/app/core/matte.json` while the committed one is `kill-map/matte.json`, and
+`kill_map.maps` keeps one document per module and prefers the module-path layout. The report said
+matte had no detection — false — while the good map sat there unread. Deleted the shadow; a test now
+asserts one document per module, because a duplicate is not a duplicate, it is a silent vote.
+
+Re-taking `picture_quality.py` measured the difference, and it was **not** the one predicted. The map
+now reads `mapping from lake`, ran **191 tests per mutant** instead of every importer, and produced
+**3 mutants killed by exactly one test** where the importer-built map had none — a real gain in
+resolution, since those unique kills are load-bearing tests the old map could not see at all. But the
+detector *file* set was identical: the same fifteen files, each of which does kill a mutant. So the
+queue stayed at 208 and the pin did not move. Those fifteen files are genuine detectors; the `×1`
+rows are tests sharing a file with the one test that noticed a single mutant.
+
 Until the re-take lands, `×1` is deliberate and the pin carries the caveat rather than hiding it.
 
 ### Which modules to map next
@@ -202,6 +223,13 @@ gate a commit.
   `--queue` refuses (exit 2) rather than writing a queue from a blind tree;
 * the committed queue carries the map's own denominator beside the claim it supports, so "no unique
   kill among 10 judged mutants of one module" can never be read as "no unique kill".
+
+**And `cost`, the fourth signal, is measured now too.** It was `ABSENT` through most of this lane —
+26 680 lake rows, none carrying a duration — so the queue could not be ranked by cost and every row
+printed "cost unknown (never cheap)". The coverage run recorded durations as well: **191 rows with
+`total_ms`, 105 tests with a non-zero duration**, and the queue is ranked dearest-first (0.94 s,
+0.88 s, …) instead of alphabetically. That covers 1.2 % of the tree, so most rows still say "cost
+unknown", which is still never treated as cheap.
 
 The committed queue also records the sha256 of every map it was built from, and the ratchet compares
 that against the maps that ship in `harness/report/sources/kill-map/`. Without it `--check` is green
