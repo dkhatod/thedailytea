@@ -374,6 +374,34 @@ def test_changed_with_nothing_in_scope_is_green_and_says_vacuous(
     assert "changed file(s) checked" not in out
 
 
+def test_changed_with_a_named_base_on_a_clean_tree_is_vacuous_not_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A base named on the command line is a change set: its empty diff is a complete zero.
+
+    Measured on a clean checkout at origin/land/final5 (16 Dec): `make quick
+    BASE=origin/land/final5` ran `check_sizes --changed origin/land/final5` and came back RED
+    with `size: name a base to measure the branch: --base origin/main, or --changed origin/main`
+    — a refusal that asked for the base it had just been given. The refusal above exists for the
+    working-tree form (`--changed`, default HEAD), whose diff can never see committed growth; a
+    caller that named its base has measured every file since it and found none.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/grown.py", CEILING + 1)
+    commit(repo, "over budget, committed")
+    git(repo, "branch", "base-ref")  # a named ref at HEAD: nothing has changed since it
+
+    assert check_sizes.main(["--changed", "base-ref"]) == 0
+    out = capsys.readouterr().out
+    assert "size: green (vacuous: nothing changed, so nothing was checked)" in out, out
+    assert "refused" not in out, out
+
+    # The working-tree form is unchanged: it cannot see the committed growth above, so it still
+    # refuses rather than print a green it did not earn.
+    assert check_sizes.main(["--changed", "HEAD"]) == 2
+    assert "size: refused" in capsys.readouterr().out
+
+
 def test_files_under_fifty_lines_are_exempt_and_say_so_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

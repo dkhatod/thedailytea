@@ -458,6 +458,24 @@ def test_a_killed_sizes_run_is_not_measured_and_never_a_blank_red(
     assert "24 s" in stage.unmeasurable, stage.unmeasurable
 
 
+def test_a_clean_tree_sizes_run_arrives_as_vacuous_green_not_a_blank_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Measured on a clean checkout at origin/land/final5: `sizes` was RED asking for a base.
+
+    `check_sizes --changed <base>` on a clean tree now answers `green (vacuous: nothing changed,
+    so nothing was checked)`. That is the stage's whole verdict, so the row has to carry it: a
+    `green` with nothing under it read the same as a measured zero, which is the one thing the
+    vacuous line exists to stop.
+    """
+    vacuous = "size: green (vacuous: nothing changed, so nothing was checked)\n"
+    monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (0, vacuous))
+    stage = quick.stage_sizes(base="HEAD")
+
+    assert not stage.reds and not stage.unmeasurable, (stage.reds, stage.unmeasurable)
+    assert any("vacuous" in line for line in stage.detail), stage.detail
+
+
 def test_a_static_red_with_no_output_at_all_still_names_something(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
