@@ -197,6 +197,32 @@ def test_empty_store_refuses_rather_than_answering_empty(tmp_path: Path, capsys)
     assert "empty" in out.err and "nothing to read" in out.err
 
 
+@pytest.mark.parametrize("name", sorted(view.BY_NAME))
+@pytest.mark.parametrize(
+    "mode,flags", [("brief", ()), ("full", ("--full",)), ("json", ("--json",)), ("map", ("--map",))]
+)
+def test_every_mode_carries_the_tools_exit_code(
+    name: str,
+    mode: str,
+    flags: tuple[str, ...],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A red tool reds the view in every mode: brief, full, json and the map alias alike."""
+    if name == "census":
+        monkeypatch.setattr(view.explain, "render_census", lambda *a, **k: (3, "drifted"))
+        expected = 3
+    else:
+        audit = view.tip_audit.Audit()
+        audit.red("anchors", "probe", f"red store probe ({mode})")
+        audit.walls.append(("sabotage", "60", "0" * 12, "red", f"red probe ({mode})"))
+        audit.staleness_checked = True
+        monkeypatch.setattr(view, "_audit", lambda: audit)
+        expected = 1
+    assert view.main([name, *flags]) == expected, f"{name} {mode} dropped the tool's exit code"
+    assert capsys.readouterr().out != "", "a red answer still prints its page or rows"
+
+
 def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     """A query that answers no rows still refuses instead of printing an empty JSONL page."""
     row = view.BY_NAME["census"]
@@ -204,6 +230,7 @@ def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, c
         name=row.name,
         reads=row.reads,
         query=lambda: (),
+        verdict=row.verdict,
         brief=row.brief,
         full=row.full,
         full_budget_bytes=row.full_budget_bytes,
@@ -222,5 +249,10 @@ def test_views_table_declares_every_field_a_row_needs() -> None:
     for row in view.VIEWS:
         assert row.reads, f"view {row.name} names no store"
         assert row.full_budget_bytes > 0
-        assert callable(row.query) and callable(row.brief) and callable(row.full)
+        assert (
+            callable(row.query)
+            and callable(row.verdict)
+            and callable(row.brief)
+            and callable(row.full)
+        )
     assert set(view.BY_NAME) == set(names)

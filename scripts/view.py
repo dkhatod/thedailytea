@@ -22,8 +22,8 @@ drifted answer reds.
 - a **missing or empty store** is a refusal with **exit 2** ("nothing to read"), never a brief
   that reads clean because there was nothing behind it;
 - the catalogue's own exit code is the census view's (3 when a gate cannot name its decision) and
-  the audit's is the walls view's (1 on a red or unchecked staleness), so a caller of the view
-  gets the same verdict as a caller of the tool.
+  the audit's is the walls view's (1 on a red or unchecked staleness), **in every mode** (brief,
+  full, json, map), so a caller of the view gets the same verdict as a caller of the tool.
 """
 
 from __future__ import annotations
@@ -68,6 +68,7 @@ class View:
     name: str
     reads: tuple[str, ...]
     query: Callable[[], tuple[Row, ...]]
+    verdict: Callable[[], int]
     brief: Callable[[], Page]
     full: Callable[[], Page]
     full_budget_bytes: int
@@ -105,6 +106,11 @@ def _census_full() -> Page:
     return Page(code, explain_brief.render(explain.render_map(), census) + "\n")
 
 
+def _census_verdict() -> int:
+    """The census's own exit code, for the modes (`json`) that print rows instead of the page."""
+    return explain.render_census()[0]
+
+
 # --- walls: tip-audit's page ---------------------------------------------------------------
 
 
@@ -120,11 +126,20 @@ def _audit() -> tip_audit.Audit:
     return audit
 
 
+def _audit_code(audit: tip_audit.Audit) -> int:
+    """The audit's own exit code: 1 on a red check or an unchecked staleness certificate."""
+    return 1 if audit.failures or not audit.staleness_checked else 0
+
+
 def _walls_page() -> Page:
     """The tip-audit page, byte for byte, with tip-audit's own exit code."""
     audit = _audit()
-    code = 1 if audit.failures or not audit.staleness_checked else 0
-    return Page(code, tip_audit.render(audit) + "\n")
+    return Page(_audit_code(audit), tip_audit.render(audit) + "\n")
+
+
+def _walls_verdict() -> int:
+    """The audit's own exit code, for the modes (`json`) that print rows instead of the page."""
+    return _audit_code(_audit())
 
 
 def _walls_rows() -> tuple[Row, ...]:
@@ -142,6 +157,7 @@ VIEWS: tuple[View, ...] = (
         name="census",
         reads=("Makefile", "scripts/explain_targets.py", "harness/selftest.toml"),
         query=_census_rows,
+        verdict=_census_verdict,
         brief=_census_brief,
         full=_census_full,
         full_budget_bytes=18243,
@@ -150,6 +166,7 @@ VIEWS: tuple[View, ...] = (
         name="walls",
         reads=("scripts/tip_stamps.json", "harness/knob_proofs.toml", "harness/selftest.toml"),
         query=_walls_rows,
+        verdict=_walls_verdict,
         brief=_walls_page,
         full=_walls_page,
         full_budget_bytes=409,
@@ -170,7 +187,7 @@ def page(view: View, mode: str) -> Page:
         rows = view.query()
         if not rows:
             return Page(2, "")
-        return Page(0, json_lines(rows))
+        return Page(view.verdict(), json_lines(rows))
     return view.full() if mode == "full" else view.brief()
 
 
