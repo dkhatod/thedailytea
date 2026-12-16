@@ -1,6 +1,6 @@
 # STATE — lane/test-value-queue
 
-**Base:** `45e0668f2` (`land/final5`, rebased 16 Dec pass 2). **HEAD:** see `git log -1`. **Unpushed.**
+**Base:** `941748db6` (`land/final5`, rebased 16 Dec pass 3). **HEAD:** see `git log -1`. **Unpushed.**
 
 **Next:** land-gate/merge by the owner. Verified at the rebased tip (all below exit 0):
 
@@ -20,6 +20,16 @@ Regenerated with the shared `--lake`/`--memory`
 0 rows carry a duration; `--queue` refuses (exit 2) if cost is ABSENT; `--memory` added to
 `test_taxonomy.py`. (2) `render_deletion_queue` marks a replacement that is itself queued as
 `(itself queued)` (12 rows in the committed queue; the brief said 4).
+
+**Pass 3 fixed the two over-claiming doc sentences and rebased onto `land/final5` `941748db6`.**
+(1) `docs/test-taxonomy.md` now says `--deletion-queue` shows the live rows *before* the taxonomy's
+detector gate (503 today -> 416 committed: 148 redundant + 355 unproven live; the 87 extra are
+unproven rows the gate drops). (2) `docs/test-value.md` now says `(itself queued)` marks a
+replacement in the queue and the chain is followed by reading that row (9 of today's 12 end at a
+queued `unproven` row with no replacement named, not a named keeper). Census re-derived on the
+base: tip-audit consumer row 40/24/3/10/3 -> 41/24/3/10/4 and §6 sum 237 -> 238. Walls re-read
+at `4271cf148` (all four green: sabotage 38/38, knob-proofs 17/17, scenarios 49 cases, parity 76
+passed); tip-audit 60/60, 0 stale at the tip.
 
 **What changed.**
 

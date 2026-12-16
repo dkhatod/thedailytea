@@ -130,3 +130,41 @@ in STATE.md, `docs/projection-layer-design.md`, `evidence/projection/census.json
   `test_projection_census.py` 10 passed.
 - `ruff check .` 0, `ruff format --check .` 0, `pyrefly check` 0 errors,
   `check_sizes.py --changed land/final5` 8 files 0 over budget.
+
+## Pass 3 (16 Dec): the two over-claiming doc sentences, rebased onto 941748db6
+
+Blind review: trustworthy with the stated gap — two doc sentences claimed more than the artifacts.
+
+Measurement at the rebased tip (`scripts/test_value.py --deletion-queue --kill-maps
+harness/report/sources/kill-map` with the shared lake/memory): **503 rows = 148 redundant + 355
+unproven**; the committed queue holds **416 = 148 + 268**; the 87 difference is unproven rows the
+taxonomy's detector gate drops. Of the 12 `(itself queued)` chains in the committed queue, **9**
+end at another queued `unproven` row with `replacement: none named`; only **3** end at a named
+keeper.
+
+Fixes:
+- `docs/test-taxonomy.md`: `--deletion-queue` shows every redundant/unproven row from the live
+  measurement *before* the taxonomy's detector gate (503 today → 416 committed: 148 + 355 live,
+  the 87 extra unproven rows dropped by the gate).
+- `docs/test-value.md`: `(itself queued)` marks a replacement that is itself in the queue; the
+  chain is followed by reading that row (9 of today's 12 end at a queued `unproven` row with no
+  replacement named, not a named keeper).
+
+Rebase onto `origin/land/final5` `941748db6`: conflicts in STATE.md (took the lane side) and
+scripts/tip_stamps.json (took the base stamps, then refreshed). Census re-derived because the
+base added a tip-audit record row: `tip-audit` 40/24/3/10/3 → **41/24/3/10/4**, §6 sum
+`80 + 74 + 41 + 43 = 238 file mentions`. `make walls-refresh` at `4271cf148`: sabotage green
+38/38 (95.8 s), knob-proofs 17/17 (48.2 s), scenarios 49 cases (4.3 s), parity 76 passed (9.2 s).
+
+Checks (all exit 0 unless noted):
+- owning tests (`test_value_report.py`, `test_taxonomy*.py`, `test_test_value*.py`,
+  `test_projection_census.py`): **74 passed** (one intermediate run caught the stale census
+  doc row — §6 still quoted 40/records 3 — fixed to 41/4, then 74 passed).
+- parity trio: **76 passed**.
+- `make test-taxonomy ARGS=--check`: green.
+- `ruff check .` 0, `ruff format --check .` 0, `pyrefly check . <PYREFLY_EXCLUDES>` 0 errors
+  (plain `pyrefly check .` without the Makefile's `harness-local/**` exclude reads untracked
+  local review shots).
+- `scripts/check_sizes.py --changed land/final5`: 17 changed files, 0 over budget, 0 over ceiling.
+- `make tip-audit ARGS=--require-tip`: **60/60, 0 red, 0 of 4 walls stale**.
+- `python scripts/report.py --check`: matches the tree.
