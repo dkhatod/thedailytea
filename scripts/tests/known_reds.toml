@@ -19,27 +19,20 @@
 # Measured at `6bc281c03`: `uv run pytest scripts/tests -q --junit-xml=…` → **10 failed, 1253 passed
 # in 213.84 s**. Five of those ten are the two trivial causes this lane fixed (four
 # `test_run_drills_watchdog.py` callers writing to a fixed `/tmp/drills/logs`, and
-# `test_verify_stages.py::_recipe()` stopping on `verify-fast: KIT_CAP := 6144`); the five below are
-# other owners' work, frozen so tonight's red is loud and tomorrow's diff is honest. The twelve
-# `test_sabotage.py` reds the finding was measured on are already green at that commit — the floor fix
-# is the commit itself — which is exactly the class of red a nightly ratchet would have surfaced a day
-# earlier.
+# `test_verify_stages.py::_recipe()` stopping on `verify-fast: KIT_CAP := 6144`); the five it froze
+# that night were other owners' work, frozen so tonight's red is loud and tomorrow's diff is honest.
+# The twelve `test_sabotage.py` reds the finding was measured on are already green at that commit — the
+# floor fix is the commit itself — which is exactly the class of red a nightly ratchet would have
+# surfaced a day earlier.
+#
+# **Empty since 16 Dec.** All five frozen rows went green and were deleted, each in the commit that
+# made its test green: `test_static_argv_parity.py` in `81f9ffcae`; `test_check_doc_freshness.py` in
+# `lane/doc-freshness` (its six stale pages re-read against the files that moved); `test_concepts.py`
+# and `test_quick.py` in `lane/base-drift` (the ledger regenerated, the quick legend fixed); and
+# `test_report.py` in `lane/report-structural` and `lane/base-er` (the report page re-derived and its
+# sizes counts unpinned). An empty list is legal only once the suite is green: from here
+# `known_reds.py` refuses any red as `NEW RED` until a row names why it is red, and
+# `test_known_reds.py` proves the `FIXED` refusal on a synthetic list rather than a shipped row.
 #
 # `count` does not exist here because a test is red or it is not: the identity of every row is the
 # pytest node id, and pytest already refuses to run a selection it cannot collect.
-
-[[red]]
-id = "scripts/tests/test_check_doc_freshness.py::test_this_tree_is_green_and_measures_the_dozen"
-reason = "the doc-freshness gate reads docs/test-value.md and harness/README.md as STALE (verified 2026-12-14, their subjects moved 2026-12-15); re-reading each page against its subject is that page owner's edit, not this lane's"
-
-[[red]]
-id = "scripts/tests/test_concepts.py::test_the_committed_ledger_is_not_stale"
-reason = "`concepts --check` finds 1 stale row in the committed concept ledger: a definition whose subject moved, and only the concepts owner can say which of the two is now wrong"
-
-[[red]]
-id = "scripts/tests/test_quick.py::test_the_makefile_legend_does_not_call_exit_2_a_dirty_tree"
-reason = "the `quick` recipe's legend still prints `2 = dirty tree` while `scripts/quick.py` answers 2 for an untrustworthy observation; the Makefile line belongs to the quick lane"
-
-[[red]]
-id = "scripts/tests/test_report.py::test_the_committed_page_is_current"
-reason = "harness/report prints 3 live values that moved with no committed change (static delta 13 introduced vs 12 committed, 1944 files vs 1877, 93 make targets vs 75); the committed page is another lane's snapshot to regenerate"
