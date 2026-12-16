@@ -171,9 +171,27 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # the 0-changed arm returns early and a fixture is a file no change selects.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
+# The card's currency check, in one place for the four arms that run it: both forms of
+# `verify-static` and both branches of `verify-static-changed` (see the comment at the first call
+# site for why it is a stage and not a line in a lane's memory). 0.03 s warm, measured 16 Dec.
+#
+# The second half of the same sentence is `scripts/tests/test_explain_targets.py`, which is *not*
+# in this variable because it can ride a pytest process the stage is already paying for; a second
+# `uv run pytest` for 0.04 s of test would cost 0.78 s of startup.
+CARD_CHECK = echo "card: the <=15-line toolbelt in docs/harness/HEAD.md must render from scripts/explain_targets.py - a stale copy is how a lane loses the belt" && uv run python scripts/toolbelt_card.py --check || { echo "verify-static: RED at card - docs/harness/HEAD.md no longer renders from scripts/explain_targets.py; the fix is CARD_WRITE=1 make card"; exit 1; }
+
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
+# First, and deliberately ahead of the linters: the card is the twelve question->command rows a
+# lane holds, generated into `docs/harness/HEAD.md` by `make card` from `scripts/explain_targets.py`.
+# It is a fact about a page and a table, so no file list selects it and no linter reads it: on
+# 16 Dec a `cp` from an older checkout put an old block back over this page, `test_toolbelt_card`
+# went 3 failed, and no gate a landing runs had ever invoked it - a lane spent 35 minutes unable
+# to earn a certificate. The union test below cannot see it either: a row with the wrong text
+# still covers its target. 0.03 s, so it goes first - and ahead of pyrefly, whose red would
+# otherwise hide a page fact behind a type count.
+	@$(CARD_CHECK)
 # The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
 # that: measured adoption was 0 of 92 runs (`harness/scorecard/scorecard.md`). A gate nobody runs is
 # decoration. This one reads the whole tree in 0.2 s, so it belongs in the stage verify-fast runs.
@@ -196,9 +214,17 @@ ifeq ($(strip $(FILES)),)
 # The inventory test reads this Makefile and the explain tables; a Makefile-only change cannot
 # turn `verify-changed` red (impact.select() takes *.py), so without this line a new target with
 # no verdict is invisible to every gate. 0.02 s of test, measured 15 Dec.
-	uv run pytest scripts/tests/test_tool_inventory.py -q
+# `test_explain_targets.py` is the *other half of the same question* and joined it on 16 Dec: the
+# inventory test asks whether a target is classified *somewhere*, the census asks whether it is
+# classified exactly once and its counts still add up. A merge that classified `find` and
+# `measure` twice (a `non-gate` row beside the gate entry) passed every scoped gate this lane's
+# habit runs - `verify-static-changed` picks no tests from the Makefile, and the scoped linters
+# cannot see a table - and left `make explain ARGS=<id>` choosing between two rows. It rides in
+# the pytest process this line already pays for: +0.04 s wall measured warm, 16 Dec.
+	uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
+	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
 endif
 
@@ -252,7 +278,8 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
-		uv run pytest scripts/tests/test_tool_inventory.py -q || exit $$?; \
+		$(CARD_CHECK); \
+		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
@@ -260,8 +287,9 @@ verify-static-changed:
 		exit 0; \
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
+	$(CARD_CHECK) && \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run pytest harness/tests/test_primitive_duplication.py -q && \
+	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
