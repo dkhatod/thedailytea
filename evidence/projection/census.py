@@ -1,18 +1,32 @@
 #!/usr/bin/env python3
-"""Re-derive the P4 page census from the tree: page tools, page-orphans, consumers, IR reads.
+"""Re-derive the P4 page census from the tree: the population, the criterion, the classes, the IR.
 
-Operational rule used here (the brief's 21 was measured at an earlier sha; re-run this to check):
+**The population (exhaustive over Makefile-named printers, not hand-narrowed).** A non-test, tracked
+module under `scripts/`, `harness/` or `evidence/` (excluding the visibility library's own
+formatters, `harness/bin/tdt_test_visibility/`) is in the universe when it is any of:
 
-  A *page module* is a non-test module under `scripts/` or `harness/` (excluding the visibility
-  library's own formatters, `harness/bin/tdt_test_visibility/`) that defines a page renderer:
-  a top-level function named `render`, `render_*` or `page`, or a class method `render_md` /
-  `render_html`. `targets` are the Makefile recipes that name the module directly, or that name a
-  module which imports it (the page halves split out at the 700-line budget).
+* `renderer`  -- it defines a page renderer by name: a top-level `render`, `render_*` or `page`
+  function, or a `Page.render_md` / `render_html` method;
+* `printer`   -- a Makefile recipe names it (by path or `-m`) and it has >= 5 `print(` calls and no
+  renderer (it prints a human report some other way: `report_lines`, `evaluate`, `block`, ...);
+* `residual`  -- a declared page-printing module neither of the two reaches (`scripts/lanes.py`,
+  `scripts/reachable.py`: their rows are printed through helpers or imported printers).
 
-  The *four page tools* are declared data (`PAGE_TOOLS`): the four the brief names, with the page
-  modules each owns. Every other page module is a *page-orphan*, and each carries a hand
-  adjudication (`ORPHANS`) into `view` / `one-off` / `different` with its reason, so the split is
-  auditable data, not an implication of the script.
+The four *page tools* are declared data (`PAGE_TOOLS`: explain, selftest, tip-audit, scorecard and
+the modules each owns). Every other universe module is a *page-orphan* and carries a hand
+adjudication (`CLASSES`) with its reason -- data, not an algorithm, so the split is auditable.
+
+**The criterion (view vs one-off vs different).** Applied by hand under the rules below; a label is
+a judgement and the report states how many flips move the bar.
+
+* `view`      -- the whole population of one stored IR/index, printed with no required argument
+  (bare `make <x>`); every reader gets the same rows from the same store.
+* `one-off`   -- either (a) an argument-parameterised query over the same lake/index (`TERM=`,
+  `BASE=`, `FILE=`, `DAY=`, a commit sha, a brief path), or (b) a report of one run/selection's
+  measurement (one stage list, one delta, one replay, one mutation run), not a stored population.
+* `different` -- not a reader's report of a data population: a gate's diagnostic (exit code is the
+  verdict; only failures/rows of a run), a mutation or asset build (writes branches, fonts, toml),
+  a doc generator, a driver/mechanism whose page lives in another module, or a CLI echo (a path).
 
 Run: `uv run python evidence/projection/census.py` (writes evidence/projection/census.json).
 """
@@ -32,15 +46,21 @@ if str(ROOT) not in sys.path:
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 
-#: The four page tools the brief names, and the page modules each owns. Data, one row per tool.
+CRITERION = {
+    "view": "whole population of one stored IR/index, printed with no required argument (bare "
+    "`make <x>`); every reader gets the same rows from the same store",
+    "one-off": "an argument-parameterised query over the same lake/index (TERM=, BASE=, FILE=, "
+    "DAY=, a sha, a brief path), or a report of one run/selection's measurement",
+    "different": "not a reader's report of a data population: gate diagnostic (exit code is the "
+    "verdict), mutation/asset build, doc generator, driver whose page is another module, CLI echo",
+}
+
+#: The four page tools the brief names, and the modules each owns. Data, one row per tool.
 PAGE_TOOLS: dict[str, dict[str, object]] = {
     "explain": {
         "entry": "scripts/explain.py",
-        "owns": [
-            "scripts/explain.py",
-            "scripts/explain_brief.py",
-        ],
-        "shape": "default brief (<400 B), --map full, --from-log, --list; no --json yet",
+        "owns": ["scripts/explain.py", "scripts/explain_brief.py"],
+        "shape": "default brief (378 B), --map full (17 841 B), --from-log, --list; no --json",
     },
     "selftest": {
         "entry": "harness/core/selftest.py",
@@ -49,9 +69,14 @@ PAGE_TOOLS: dict[str, dict[str, object]] = {
     },
     "tip-audit": {
         "entry": "scripts/tip_audit.py",
-        "owns": ["scripts/tip_audit.py", "scripts/tip_inputs.py", "scripts/tip_stamps.py"],
-        "shape": "one line per wall · --require-tip · --record; wall page, "
-        "certificates are a wall input",
+        "owns": [
+            "scripts/tip_audit.py",
+            "scripts/tip_inputs.py",
+            "scripts/tip_stamps.py",
+            "scripts/tip_stamps.json",
+        ],
+        "shape": "one line per wall · --require-tip · --record; wall page, certificates are a wall "
+        "input (403 B measured)",
     },
     "scorecard": {
         "entry": "harness/scorecard/__init__.py",
@@ -61,113 +86,144 @@ PAGE_TOOLS: dict[str, dict[str, object]] = {
             "harness/scorecard/capture.py",
             "harness/scorecard/worktree.py",
         ],
-        "shape": "--json, --check, --md; reuses scripts/report_facts.py Cell/Row vocabulary",
+        "shape": "--json (8 706 B measured), --check, --md; reuses report_facts.py Cell/Row",
     },
 }
 
-#: Stored IR each page reads: name -> regex over module text.
+#: Stored IR / index each page reads: store -> regex over module text (one pattern per store).
 IR: dict[str, str] = {
     "reds": r"reds\.jsonl",
     "reviews": r"reviews\.jsonl",
     "receipts": r"receipts|run_root",
-    "tip_stamps": r"tip_stamps|tip_stamps\.json",
+    "tip_stamps": r"tip_stamps",
     "taxonomy": r"test-taxonomy-queue|taxonomy",
     "facts": r"facts\.jsonl",
     "claims": r"claims\.jsonl",
     "knob_proofs": r"knob_proofs\.toml",
     "registry": r"selftest\.toml",
+    "explain_tables": r"explain_targets|explain_gates|explain_non_gates|PROVENANCE",
+    "concepts": r"concepts\.(?:md|json)",
+    "events": r"events\.jsonl|life_sources",
+    "index_doc": r"composition-engine-operating\.md",
+    "styles": r"curated/styles|styles/",
+    "report_sources": r"harness/report/sources|report_facts|STUDIES\.md",
+    "collected": r"collected\.json|openapi\.json|quarantine\.toml",
+    "budgets": r"size_budgets\.json",
+    "escalation": r"escalation_paths\.json|verdict_sources",
+    "lanes_ledger": r"tea-lanes|TDT_LANES_DIR|lanes_ledger",
+    "pins": r"reachable_pins\.json",
+    "card_doc": r"HEAD_DOC\s*=",
 }
 
-#: Page-printing modules the name rule cannot see: they render through their own vocabulary
-#: (`report_lines`, `evaluate`, `block`, `write_page`, `cmd_list`) instead of a function named
-#: `render` -- which is itself the finding (there is no one name for "render a page"), so they are
-#: declared here and counted with the rule's output instead of being dropped silently.
-RULE_BLIND_SPOT: dict[str, str] = {
-    "scripts/reds.py": "prints the reds page from evidence/reds.jsonl via evaluate helpers",
-    "scripts/reviews.py": "prints the reviews page from evidence/reviews.jsonl through check/due",
-    "harness/bin/claims.py": "prints the claims page through cmd_list/cmd_expired",
-    "scripts/lanes.py": "prints the claim ledger through main",
-    "scripts/reachable.py": "prints the reachability table through report_lines",
-    "scripts/ops.py": "writes the morning page through write_page (page module ops_page)",
-    "scripts/toolbelt_card.py": "prints the card through block/line over explain PROVENANCE",
+#: Page-printing modules neither the renderer-name nor the printer rule reaches. Declared, with
+#: the mechanism that hides them.
+RESIDUAL: dict[str, str] = {
+    "scripts/lanes.py": "prints the lane ledger via lanes_leases/lanes_ledger (0 print calls)",
+    "scripts/reachable.py": "prints the reachability table through report_lines (4 print calls)",
 }
 
-#: Hand adjudication of every orphan: class + reason. view = a projection of stored IR a named read
-#: verb could serve; one-off = renders one instrument's own computed rows (not a stored-IR
-#: projection); different = not a terminal page/projection at all.
-ORPHANS: dict[str, tuple[str, str]] = {
+#: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
+CLASSES: dict[str, tuple[str, str]] = {
+    # --- view: whole-store projection, bare `make <x>` --------------------------------------
     "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
-    "scripts/concepts.py": ("view", "concept ledger -> one row per concept"),
+    "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
-    "scripts/knob_proofs.py": ("view", "knob_proofs.toml + selftest.toml -> per-number proof"),
-    "scripts/life.py": ("view", "claims + receipts + git log -> lifecycle numbers"),
-    "scripts/measure.py": ("view", "measure index -> which command prints a number for a noun"),
-    "scripts/owns.py": ("view", "ownership index -> which module owns a word"),
-    "scripts/upkeep.py": ("view", "git log + import graph + lake -> maintainability ranking"),
-    "scripts/verdict_answer.py": ("view", "verdict rows -> the verdict page (split page module)"),
-    "scripts/report.py": (
-        "view",
-        "seven facts from artefacts -> the report page; page vocabulary owner",
-    ),
-    "scripts/explain.py": ("view", "target/gate catalogue; page tool"),
-    "scripts/explain_brief.py": ("view", "catalogue brief; page tool module"),
     "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
-    "scripts/test_health.py": ("view", "taxonomy queue + goldens -> test health"),
+    "scripts/knob_proofs.py": ("view", "knob_proofs.toml + selftest.toml -> per-number proof"),
+    "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
+    "scripts/report.py": ("view", "seven facts from harness/report/sources -> the report page"),
+    "scripts/test_health.py": ("view", "taxonomy queue + collected.json -> test health"),
     "scripts/test_taxonomy_report.py": ("view", "taxonomy queue -> the deletion-queue page"),
     "scripts/trial_report.py": ("view", "receipts lake -> per-session trial rows"),
+    "scripts/upkeep.py": ("view", "git log + import graph + budgets -> maintainability ranking"),
+    "scripts/verdict_answer.py": ("view", "verdict rows -> the verdict page (split page module)"),
     "harness/core/capacity_report.py": ("view", "receipts lake -> per-command-class p50/p95"),
     "harness/session/report.py": ("view", "session lake -> aggregate"),
-    "scripts/check_examples.py": (
+    "harness/bin/claims.py": ("view", "claims.jsonl -> the claims page"),
+    "scripts/lanes.py": ("view", "the shared lane ledger (tea-lanes) -> lanes page"),
+    "scripts/reachable.py": ("view", "module graph + reachable_pins.json -> reachability table"),
+    "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
+    "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
+    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
+    # --- one-off: argument query or one run's report ----------------------------------------
+    "scripts/brief_check.py": ("one-off", "argument (BRIEF=): one brief's premise rows"),
+    "scripts/check_examples.py": ("one-off", "gate: every documented command runs once; row list"),
+    "scripts/check_sizes_delta.py": ("one-off", "argument (BASE=, changed files) over check_sizes"),
+    "scripts/cost.py": ("one-off", "argument query: prices one pytest command from the lake"),
+    "scripts/cover.py": ("one-off", "argument (DAY, FRAME): one front's bands and rung"),
+    "scripts/defect_replay.py": ("one-off", "one replay run over git history's fix: commits"),
+    "scripts/flake_hunt.py": ("one-off", "one repeat-run measurement of a test-file selection"),
+    "scripts/impact.py": ("one-off", "argument (FILE/branch): reverse import closure query"),
+    "scripts/land_gate.py": ("one-off", "one static-gate run at a merge sha, recorded to the lake"),
+    "scripts/mem_profile.py": ("one-off", "argument query: prices one selection's memory"),
+    "scripts/measure.py": ("one-off", "argument (TERM=) over the measure index (INDEX_DOC)"),
+    "scripts/mutation_probe.py": ("one-off", "one mutation run's detection report"),
+    "scripts/owns.py": ("one-off", "argument (TERM=) over the ownership index"),
+    "scripts/reap.py": ("one-off", "live query of the process table; kills only on request"),
+    "scripts/sabotage.py": ("one-off", "one mutation wall run's guard table"),
+    "harness/scenarios/run.py": ("one-off", "one scenarios wall run's case table"),
+    "scripts/static_changed.py": ("one-off", "argument (base) -> the changed-file query"),
+    "scripts/ops_page.py": ("one-off", "the five sections of one `make ops` run (page half)"),
+    "scripts/quick_page.py": ("one-off", "one row per stage of one `make quick` run (page half)"),
+    "scripts/static_delta_page.py": (
         "one-off",
-        "gate: documented commands run once; failure rows only",
+        "one static-delta run's per-check rows (page half)",
     ),
-    "scripts/cost.py": ("one-off", "prices one pytest command from the lake; a query"),
-    "scripts/mem_profile.py": ("one-off", "prices one selection's memory; a query"),
-    "scripts/ops_page.py": ("one-off", "the five sections of one `make ops` run"),
-    "scripts/quick_page.py": ("one-off", "one row per stage of one `make quick` run"),
-    "scripts/static_delta_page.py": ("one-off", "one static-delta run's per-check rows"),
-    "scripts/value_report.py": ("one-off", "test-value rows -> the page a reader acts on"),
-    "scripts/verify_commit.py": ("one-off", "one line per proof for one commit"),
-    "harness/scenarios/run.py": ("one-off", "the scenarios wall's own table of case results"),
-    "scripts/reds.py": (
-        "view",
-        "evidence/reds.jsonl -> the failures page (missed by the name rule)",
-    ),
-    "scripts/reviews.py": (
-        "view",
-        "evidence/reviews.jsonl -> the reviews page (missed by the name rule)",
-    ),
-    "harness/bin/claims.py": (
-        "view",
-        "claims.jsonl -> the claims ledger page (missed by the name rule)",
-    ),
-    "scripts/lanes.py": ("view", "the shared claim ledger -> lanes page (missed by the name rule)"),
-    "scripts/reachable.py": (
-        "view",
-        "module graph + pins -> reachability table (missed by the name rule)",
-    ),
-    "scripts/ops.py": (
-        "one-off",
-        "one unattended night run's five sections (missed by the name rule)",
-    ),
-    "scripts/toolbelt_card.py": (
-        "view",
-        "explain_targets.PROVENANCE -> the toolbelt card (missed by the name rule)",
-    ),
-    "scripts/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
-    "scripts/edition_reel/loop.py": (
+    "scripts/value_report.py": ("one-off", "one test-value run's rows (page half)"),
+    "scripts/verify_commit.py": ("one-off", "argument (commit): one line per proof for one commit"),
+    "scripts/verify_tally.py": ("one-off", "one fast-suite run: one line per test file"),
+    # --- different: not a reader's report of a data population ------------------------------
+    "scripts/adr_index.py": ("different", "gate: ADR index proof; exit is the verdict"),
+    "scripts/check_dead_names.py": (
         "different",
-        "renders the edition reel (browser pages, not a report page)",
+        "gate: triage table over an AST scan, exit 1 is verdict",
+    ),
+    "scripts/check_doc_freshness.py": ("different", "gate: stale-doc list; exit is the verdict"),
+    "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
+    "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
+    "scripts/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
+    "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
+    "evidence/tier/counts.py": (
+        "different",
+        "gate: re-derives the tier counts and refuses a mismatch",
     ),
     "scripts/gen_schema_doc.py": ("different", "regenerates the DDL block of docs/schema.md"),
+    "scripts/instance_curated_fonts.py": ("different", "builds font assets and the width table"),
+    "scripts/law_check.py": ("different", "gate: law-rule statuses; exit is the verdict"),
+    "scripts/ops.py": ("different", "driver of the morning page; the page is ops_page.py"),
+    "scripts/pr_stack.py": ("different", "cuts three review branches and proves lossless (action)"),
+    "scripts/quick.py": ("different", "driver of the quick page; the page is quick_page.py"),
     "scripts/quarantine.py": ("different", "writes a flaky test into quarantine.toml"),
+    "scripts/repo_search.py": (
+        "different",
+        "wraps an external search binary; not a store projection",
+    ),
+    "scripts/run_drills.py": ("different", "fault-injection drill runner (test rig)"),
+    "scripts/showcase_png.py": ("different", "composes and shoots one showcase page (render rig)"),
+    "scripts/static_delta.py": (
+        "different",
+        "runs the four checks; the page is static_delta_page.py",
+    ),
+    "scripts/test_taxonomy.py": (
+        "different",
+        "measures the taxonomy; the page is test_taxonomy_report.py",
+    ),
+    "scripts/test_value.py": ("different", "measures test worth; the page is value_report.py"),
+    "scripts/tests_cmd.py": ("different", "runs one pytest selection under memguard; summary echo"),
+    "scripts/verify_changed.py": ("different", "gate runner: scoped gate composed of three pieces"),
+    "scripts/verify_stages.py": ("different", "gate runner: runs a gate's stages"),
+    "scripts/vocab.py": ("different", "gate: make targets named by pages exist"),
+    "harness/core/capacity.py": ("different", "capacity mechanism; the page is capacity_report.py"),
+    "harness/devx/worklog_lint.py": ("different", "gate: worklog §10 block rules"),
 }
 
 
 @dataclass
 class Candidate:
     module: str
+    found_by: str
     functions: list[str] = field(default_factory=list)
+    prints: int = 0
     targets: list[str] = field(default_factory=list)
     importers: list[str] = field(default_factory=list)
     ir: list[str] = field(default_factory=list)
@@ -205,8 +261,24 @@ def page_functions(tree: ast.Module) -> list[str]:
     return names
 
 
+def invoked_by_makefile(targets: dict[str, list[str]], tracked: set[str]) -> dict[str, set[str]]:
+    """module rel path -> the Makefile targets that name it (by path, or via `-m`)."""
+    out: dict[str, set[str]] = {}
+    for target, recipe in targets.items():
+        for line in recipe:
+            for m in re.finditer(r"([\w./-]+\.py)\b", line):
+                if m.group(1) in tracked:
+                    out.setdefault(m.group(1), set()).add(target)
+            for m in re.finditer(r"-m\s+([\w.]+)", line):
+                mod = m.group(1).replace(".", "/") + ".py"
+                if mod in tracked:
+                    out.setdefault(mod, set()).add(target)
+                elif mod.replace(".py", "/__main__.py") in tracked:
+                    out.setdefault(mod.replace(".py", "/__main__.py"), set()).add(target)
+    return out
+
+
 def import_edges(files: list[Path]) -> dict[str, set[str]]:
-    """module rel path -> rel paths it imports (same repo, by module stem or dotted path)."""
     by_stem: dict[str, str] = {}
     for p in files:
         rel = str(p.relative_to(ROOT))
@@ -272,13 +344,17 @@ def consumers(needle: str) -> dict[str, object]:
 
 
 def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
+    tracked = set(proc.run(["git", "ls-files"], cwd=ROOT).stdout.split())
     targets = makefile_targets()
+    invoked = invoked_by_makefile(targets, tracked)
     owned = {m: tool for tool, t in PAGE_TOOLS.items() for m in t["owns"]}
+    bases = ("scripts", "harness", "evidence")
     all_py = [
         p
-        for base in ("scripts", "harness")
+        for base in bases
         for p in sorted((ROOT / base).rglob("*.py"))
-        if "/tests/" not in str(p.relative_to(ROOT))
+        if str(p.relative_to(ROOT)) in tracked
+        and "/tests/" not in str(p.relative_to(ROOT))
         and "conftest" not in p.name
         and "harness/bin/tdt_test_visibility/" not in str(p.relative_to(ROOT))
     ]
@@ -295,7 +371,19 @@ def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
         except SyntaxError:
             continue
         fns = page_functions(tree)
-        if not fns:
+        prints = sum(
+            1
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "print"
+        )
+        found_by = ""
+        if fns:
+            found_by = "renderer"
+        elif rel in invoked and prints >= 5:
+            found_by = "printer"
+        elif rel in RESIDUAL:
+            found_by = "residual"
+        if not found_by:
             continue
         text = path.read_text(encoding="utf-8")
         hits = {t for t, recipe in targets.items() if module_hits(rel, recipe)}
@@ -307,7 +395,9 @@ def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
         found.append(
             Candidate(
                 module=rel,
+                found_by=found_by,
                 functions=fns,
+                prints=prints,
                 targets=sorted(hits),
                 importers=imps,
                 ir=sorted(k for k, pat in IR.items() if re.search(pat, text)),
@@ -320,26 +410,13 @@ def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
 
 def main() -> int:
     found, _ = scan()
-    seen = {c.module for c in found}
-    for rel in sorted(RULE_BLIND_SPOT):
-        if rel in seen or not (ROOT / rel).is_file():
-            continue
-        text = (ROOT / rel).read_text(encoding="utf-8")
-        found.append(
-            Candidate(
-                module=rel,
-                functions=[],
-                targets=sorted(t for t, r in makefile_targets().items() if module_hits(rel, r)),
-                ir=sorted(k for k, pat in IR.items() if re.search(pat, text)),
-                lines=len(text.splitlines()),
-                tool="",
-            )
-        )
     tools = [c for c in found if c.tool]
     orphans = [c for c in found if not c.tool]
     for c in orphans:
-        cls, why = ORPHANS.get(c.module, ("UNCLASSIFIED", ""))
+        cls, why = CLASSES.get(c.module, ("UNCLASSIFIED", ""))
         c.cls, c.why = cls, why
+    views = sum(1 for c in orphans if c.cls == "view")
+    total = len(orphans)
     tool_caps = {
         "explain": {
             "code": r"scripts/explain\.py|from explain|import explain|explain_gates"
@@ -361,26 +438,30 @@ def main() -> int:
     }
     consumer_counts = {tool: consumers(pat["code"]) for tool, pat in tool_caps.items()}
     doc = {
-        "rule": "non-test scripts/ or harness/ module (excluding tdt_test_visibility) defining a "
-        "renderer (top-level render/render_*/page, or Page.render_md/render_html), plus the "
-        "declared RULE_BLIND_SPOT modules that print through their own vocabulary; page tools "
-        "declared in PAGE_TOOLS; every other page module is an orphan classified in ORPHANS",
+        "criterion": CRITERION,
+        "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ (excluding "
+        "tdt_test_visibility) module that is a renderer by name, a Makefile-named printer with "
+        ">= 5 print( calls, or one of the declared RESIDUAL page modules",
         "page_tools": PAGE_TOOLS,
         "tool_modules": [asdict(c) for c in tools],
         "orphans": [asdict(c) for c in orphans],
         "consumers": consumer_counts,
         "counts": {
-            "page_tools": len(PAGE_TOOLS),
+            "universe": len(found),
             "tool_modules": len(tools),
-            "orphans": len(orphans),
-            "views": sum(1 for c in orphans if c.cls == "view"),
+            "page_tools": len(PAGE_TOOLS),
+            "orphans": total,
+            "views": views,
             "one_off": sum(1 for c in orphans if c.cls == "one-off"),
             "different": sum(1 for c in orphans if c.cls == "different"),
             "unclassified": sum(1 for c in orphans if c.cls == "UNCLASSIFIED"),
+            "view_share": round(views / total, 3) if total else 0.0,
+            "found_by": {
+                leg: sum(1 for c in orphans if c.found_by == leg)
+                for leg in ("renderer", "printer", "residual")
+            },
             "orphan_lines": sum(c.lines for c in orphans),
-            "rule_found_orphans": len(orphans)
-            - sum(1 for c in orphans if c.module in RULE_BLIND_SPOT),
-            "rule_blind_spot": len(RULE_BLIND_SPOT),
+            "views_without_ir": sum(1 for c in orphans if c.cls == "view" and not c.ir),
         },
     }
     out = ROOT / "evidence" / "projection" / "census.json"
@@ -389,7 +470,7 @@ def main() -> int:
     for c in orphans:
         targets = ",".join(c.targets) or "-"
         print(  # noqa: T201
-            f"{c.cls:10s} {c.module:38s} {c.lines:4d}L targets={targets}"
+            f"{c.cls:10s} {c.module:40s} {c.lines:4d}L {c.found_by:8s} targets={targets}"
         )
     print(  # noqa: T201
         "UNCLASSIFIED:", [c.module for c in orphans if c.cls == "UNCLASSIFIED"]
