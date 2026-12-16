@@ -678,3 +678,38 @@ def test_the_committed_ledger_is_itself_well_formed() -> None:
     # about this file's coverage, not an axis of well formedness, so it lives here and not in
     # `faults`: a repo whose floor is honestly all red is not malformed.
     assert {row["source"] for row in rows} == {"red", "review"}, "the ledger carries both kinds"
+
+
+def test_a_citation_in_parentheses_may_carry_its_own_backticks() -> None:
+    r"""Both spellings are one reference; the backticks inside parentheses were a false refusal.
+
+    The docstring recommends `found_by` "in backticks or in parentheses, and both", so a lane
+    wrote one and was refused (measured 15 Dec, in a lane that then dropped the backticks to get
+    green — the ledger lost the spelling the docstring asks for).
+    """
+    assert (
+        reds.shape(
+            {
+                "id": "x",
+                "state": "open",
+                "source": "review",
+                "opened": "2026-12-15",
+                "found_by": "2026-12-15 a review (`scripts/reds.py`)",
+                "cause": "c",
+            }
+        )
+        == ""
+    )
+    assert (
+        reds.shape(
+            {
+                "id": "y",
+                "state": "open",
+                "source": "review",
+                "opened": "2026-12-15",
+                "found_by": "2026-12-15 a review (scripts/reds.py)",
+                "cause": "c",
+            }
+        )
+        == ""
+    )

@@ -401,6 +401,10 @@ def _names_a_row(text: str, wanted: str) -> bool:
 
 
 def _resolves(reference: str, root: Path) -> bool:
+    # A citation inside parentheses often carries backticks of its own, and the form the docstring
+    # recommends then failed to resolve — a false refusal that cost a lane a round trip on 15 Dec.
+    # Both spellings are the same reference, so the wrappers are stripped here.
+    reference = reference.strip().strip("`").strip()
     """Whether one `found_by` citation names something this repo has **today**.
 
     Four readings, and no fifth: a review row (`evidence/reviews.jsonl#<id>`), a numbered section
