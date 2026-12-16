@@ -17,7 +17,7 @@ There is no "run" in the product, so a window here is a count of *requests
 per route* (`--runs-window`, default 20; widen it — 200+ — before trusting
 p99). Both reports are read-only and empty when the API never ran with the
 setting on: an empty table means "not measured", never "fast". The `n-plus-one`
-thresholds are SQL constants in this file, not knobs.
+thresholds are SQL constants in this file, not parameters.
 """
 
 from __future__ import annotations

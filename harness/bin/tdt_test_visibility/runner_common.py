@@ -19,7 +19,7 @@ from .common import TOOL_DIR, digest_file, write_json
 REPO_ROOT = TOOL_DIR.parents[1]
 
 _SECRET_MARKERS = ("KEY", "SECRET", "TOKEN", "DATABASE")
-_KNOB_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
+_PARAMETER_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
 
 
 def input_path(pairs: list[str], name: str, cwd: Path) -> Path | None:
@@ -74,8 +74,8 @@ def _model_files_present() -> bool:
         return False
 
 
-def _knobs(env: dict[str, str] | None = None) -> dict[str, str]:
-    """Edition knobs worth remembering, minus anything secret-shaped.
+def _parameters(env: dict[str, str] | None = None) -> dict[str, str]:
+    """Edition parameters worth remembering, minus anything secret-shaped.
 
     Keys must start with ``EDITION_``/``CUT_``/``MAX_``/``TDT_`` and must not
     contain KEY, SECRET, TOKEN or DATABASE (case-insensitive substring).
@@ -84,7 +84,7 @@ def _knobs(env: dict[str, str] | None = None) -> dict[str, str]:
     return {
         key: source[key]
         for key in sorted(source)
-        if key.startswith(_KNOB_PREFIXES)
+        if key.startswith(_PARAMETER_PREFIXES)
         and not any(marker in key.upper() for marker in _SECRET_MARKERS)
     }
 
@@ -179,7 +179,7 @@ PROBES: list[tuple[str, Callable[[Path], Any]]] = [
         lambda cwd: bool((REPO_ROOT / "harness-local" / "corpus").is_dir()),
     ),
     ("env.model_files_present", lambda cwd: _model_files_present()),
-    ("env.knobs", lambda cwd: _knobs()),
+    ("env.parameters", lambda cwd: _parameters()),
     ("env.extra", lambda cwd: {"hostname": _hostname(), "cwd": str(cwd)}),
     ("git", _git_snapshot),
     # A bare "git" key whose callable returns a dict MERGES into the section above, so this lands

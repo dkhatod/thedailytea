@@ -17,7 +17,7 @@ absolute, so a uniformly small lake still qualifies.
   exceeds budget; fewer than 3 runs in the window, or no prior p95, reads
   ``insufficient history`` with no percentage, never a fake number.
   ``reports.py``'s param whitelist (limit/runs_window/threshold_ms) carries no
-  budget knob: a budget is a reviewed edit to this file, not a per-run option.
+  budget parameter: a budget is a reviewed edit to this file, not a per-run option.
 - ``desk-debt`` — the same window grouped by desk, clean desks last so zero
   debt stays visible. Desk heuristic: ``test_curated_<topic>_*.py`` is
   ``curated/<topic>``; any other ``test_<desk>_*.py`` (in any directory) is

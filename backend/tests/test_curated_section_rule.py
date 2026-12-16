@@ -9,7 +9,7 @@ before drawing it, and the page's own section still moves on.
 This is the one case no end-to-end fixture reaches: a page has to end *within one pixel* of its
 foot, which a composed day will not do on demand. `_PourSection._begin` is the seam, and the two
 cases below are one data change apart — the page's own `y` — so a rule that appears or vanishes
-names the knob rather than a mock.
+names the parameter rather than a mock.
 """
 
 from __future__ import annotations

@@ -1,9 +1,8 @@
 """Per-run folding for the visibility lake: events -> runs/test_results rows.
 
-Kept apart from lake.py (schema, connection, span sync, pruning) so each
-module carries one responsibility under the size ceiling. lake.py imports
-``_ingest_conn`` and re-exports ``normalize_failure``; nothing here imports
-lake.py.
+Kept apart from lake.py (schema, connection, span sync, pruning) so each module carries one
+responsibility under its size ceiling; lake.py imports ``_ingest_conn`` and re-exports
+``normalize_failure``; nothing here imports lake.py.
 """
 
 from __future__ import annotations
@@ -33,23 +32,20 @@ _GROUPED_NUM_RE = re.compile(r"\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b")
 _DECIMAL_RE = re.compile(r"\b\d+\.\d+\b")
 _LONG_NUM_RE = re.compile(r"\b\d{4,}\b")
 
-# Message bodies are bounded so only a short scrubbed prefix of any long
-# prose (modeled item-body text) can survive into lake columns.
+# Message bodies are capped so only a short scrubbed prefix of any long prose survives into lakes.
 _BODY_CAP = 120
 
 
 _SECRET_MARKERS = ("KEY", "SECRET", "TOKEN", "DATABASE")
-_KNOB_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
+_PARAMETER_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
 
 
 def normalize_failure(text: str) -> tuple[str, str]:
     """Return ``(signature16hex, normalized)`` for a failure excerpt.
 
-    Absolute paths collapse to their basename, UUIDs and hex ids become
-    ``<hex>``, timings ``<time>``, grouped/decimal/long numbers ``<num>``;
-    whitespace collapses and the result truncates to 120 chars, so only a
-    short scrubbed prefix of any long message body survives. Two excerpts
-    differing only in those volatile parts share a signature.
+    Absolute paths collapse to basename, UUIDs/hex ids to ``<hex>``, timings to ``<time>`` and
+    grouped/decimal/long numbers to ``<num>``; whitespace collapses and the result truncates to
+    120 chars. Two excerpts differing only in those volatile parts share a signature.
     """
     normalized = _redact_secrets(_scrub_paths(str(text or "")))
     normalized = _UUID_RE.sub("<hex>", normalized)
@@ -186,9 +182,9 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
         note_attempt(row, event)
         note_location(row, payload)
         if kind == "phase.end":
-            # Duplicate reporters of ONE phase execution (same phase_id from
-            # several pids) count once: the first report wins, repeats of the
-            # same phase_id never re-add duration/outcome/failure.
+            # Duplicate reporters of ONE phase execution (same phase_id from several pids) count
+            # once: the first report wins, repeats of the same phase_id never re-add
+            # duration/outcome/failure.
             phase_id = event.get("phase_id")
             if phase_id is not None:
                 report_key = (phase_id, nodeid, str(event.get("phase")))
@@ -197,10 +193,9 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 seen_phase_reports.add(report_key)
             phase = event.get("phase")
             duration = _int_or_none(payload.get("duration_ms"))
-            # Judge Nov28 shape: a second pid reports the SAME execution with
-            # its own phase_id but identical node/phase/attempt/duration/
-            # outcome. That is one execution reported twice - count it once.
-            # (A repeat from the SAME pid is a separate report and still sums.)
+            # Judge Nov28 shape: a second pid reports the SAME execution with its own phase_id but
+            # identical node/phase/attempt/duration/ outcome. That is one execution reported twice -
+            # count it once. (A repeat from the SAME pid is a separate report and still sums.)
             reporter_key = (
                 nodeid,
                 str(phase),
@@ -226,8 +221,8 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 if isinstance(payload.get("failure"), str) and payload["failure"]:
                     row["_failure"] = row["_failure"] or payload["failure"]
             if payload.get("outcome") == "skipped" and row["_skip_reason_text"] is None:
-                # Re-scrub at ingest (events can come from any producer):
-                # same path/secret scrub and 120-char bound as samples.
+                # Re-scrub at ingest (events can come from any producer): same path/secret scrub and
+                # 120-char bound as samples.
                 raw_reason = _str_or_none(payload.get("skip_reason"))
                 if raw_reason:
                     row["_skip_reason_text"] = _scrub_sample(raw_reason) or None
@@ -377,9 +372,9 @@ def _refresh_signatures(conn: Any, signatures: Any) -> None:
             conn.execute("DELETE FROM signatures WHERE signature = ?", [sig])
 
 
-# Shared run-row plumbing for every ingestor: identity, stage/stamps and
-# the env/git snapshot rows are runner-neutral; only the per-test rows
-# differ (events fold for pytest/generic, summary units for vitest).
+# Shared run-row plumbing for every ingestor: identity, stage/stamps and the env/git snapshot rows
+# are runner-neutral; only the per-test rows differ (events fold for pytest/generic, summary units
+# for vitest).
 
 
 def _resolve_run_id(
@@ -424,9 +419,11 @@ def _env_git_rows(
     env_extra = _dict_or_empty(env_data.get("extra"))
     git_data = _dict_or_empty(snapshot.get("git"))
     versions = _dict_or_empty(manifest.get("runner_versions"))
-    knobs_raw = env_data.get("knobs")
-    knobs_text = (
-        canonical(knobs_raw) if isinstance(knobs_raw, dict) else _str_or_none(knobs_raw) or "{}"
+    parameters_raw = env_data.get("parameters")
+    parameters_text = (
+        canonical(parameters_raw)
+        if isinstance(parameters_raw, dict)
+        else _str_or_none(parameters_raw) or "{}"
     )
     env_row = (
         run_id,
@@ -436,7 +433,7 @@ def _env_git_rows(
         _str_or_none(env_data.get("platform")),
         _bool_or_none(env_data.get("corpus_present")),
         _bool_or_none(env_data.get("model_files_present")),
-        knobs_text,
+        parameters_text,
         canonical(env_extra) if env_extra else "{}",
     )
     git_row = (
@@ -526,7 +523,12 @@ def _write_run_tx(
                 "?, ?, ?, ?, ?, ?, ?)",
                 [_result_row(run_id, row) for row in rows],
             )
-        conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))
+        conn.execute(
+            "INSERT INTO env_snapshots (run_id, python_version, pillow_version, platform,"
+            " corpus_present, model_files_present, parameters, extra)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            list(env_row),
+        )
         conn.execute("INSERT INTO git_snapshots VALUES (?, ?, ?, ?, ?, ?)", list(git_row))
         if worktree_blobs:
             conn.executemany(
@@ -597,11 +599,9 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     return run_id
 
 
-# Ingestor registry: manifest runner/source kind -> ingestor callable
-# (run_dir, manifest, conn) -> run_id | None, writing that run's rows in one
-# transaction. Adding a runner (playwright/custom) = registering one entry
-# here plus its normalizer; existing ingestors stay untouched and unknown
-# kinds fall back to the generic events.jsonl ingestor.
+# Ingestor registry: manifest runner/source kind -> ingestor callable (run_dir, manifest, conn) ->
+# run_id | None, writing that run's rows in one transaction. Adding a runner = one entry here plus
+# its normalizer; unknown kinds fall back to the generic events.jsonl ingestor.
 INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
     "generic": ingest_events_run,
     "pytest": ingest_events_run,

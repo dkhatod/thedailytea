@@ -10,7 +10,7 @@ rule of that negotiation:
 - the editor offers what lies past the window and inside the reach, in time order, and only it;
 - the pour prints whole days of the offer into the last page's room, opens no page for them,
   and states what it reached as a `layout.listing_reached` reason;
-- the format's reach is a style row: with none, the paper is the old one (the knob test);
+- the format's reach is a style row: with none, the paper is the old one (the parameter test);
 - a second listing format reaches with data alone (the second-consumer test).
 """
 
@@ -101,7 +101,7 @@ def test_the_pour_spends_the_pages_room_on_whole_days_and_opens_no_page() -> Non
     assert not set(offered) & _printed(old)
 
 
-def test_the_reach_states_its_reason_and_its_knob() -> None:
+def test_the_reach_states_its_reason_and_its_parameter() -> None:
     style = load_style()
     today, later = _week_and_fortnight()
     plan, pool = _paper(style, *today, *later)
@@ -118,7 +118,7 @@ def test_the_reach_states_its_reason_and_its_knob() -> None:
 
 
 def test_without_a_reach_the_paper_is_the_old_paper() -> None:
-    """The knob test: only the style row changes, and the later days stay in More."""
+    """The parameter test: only the style row changes, and the later days stay in More."""
     style = _without_reach(load_style())
     today, later = _week_and_fortnight()
     plan, pool = _paper(style, *today, *later)

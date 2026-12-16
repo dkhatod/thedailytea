@@ -1,6 +1,6 @@
-"""The inputs a knob proof changes: one value in, one number out, and the tree put back.
+"""The inputs a parameter proof changes: one value in, one number out, and the tree put back.
 
-The registry (`harness/knob_proofs.toml`) says which instrument prints a number a lane acts on;
+The registry (`harness/parameter_proofs.toml`) says which instrument prints a number a lane acts on;
 this module owns the *input* for each one — the six functions `PROOFS` names, and the machinery
 that makes a proof impossible to confuse with a lane's edit (`restored`: change these files, put
 their bytes back, assert `git status --porcelain` is what it was).
@@ -10,7 +10,8 @@ Every function returns the line the page prints — `0 over budget → 1 → 0`,
 merely *ran* proves nothing: the assertion is that the number moved, in that direction, and that
 the tree came back.
 
-`scripts/knob_proofs.py` is the page (the registry, the census, the exit codes); this is what it
+`scripts/parameter_proofs.py` is the page (the registry, the census, the exit codes); this is what
+it
 runs. The split is the 700-line ceiling, not a taste: the two together are what the front door
 runs, and a page that also held six fixtures would have no room for the seventh instrument.
 """
@@ -53,7 +54,7 @@ from harness.core import proc, selftest  # noqa: E402
 
 
 class ProofFailed(Exception):
-    """A knob proof that did not move its number: red, and the message names the number."""
+    """A parameter proof that did not move its number: red, and the message names the number."""
 
 
 # --- the tree a proof has to leave where it found it -----------------------------------
@@ -103,7 +104,7 @@ def _output(ran: proc.Ran) -> str:
 
 def _load(path: Path) -> ModuleType:
     """A `harness/tests` module as a module, for the counter it owns (it is not importable)."""
-    spec = importlib.util.spec_from_file_location(f"knob_proof_{path.stem}", path)
+    spec = importlib.util.spec_from_file_location(f"parameter_proof_{path.stem}", path)
     if spec is None or spec.loader is None:
         raise ProofFailed(f"{path} is not importable")
     module = importlib.util.module_from_spec(spec)
@@ -122,7 +123,8 @@ def one_line_at_budget_reds_the_size_gate() -> str:
     """`scripts/check_sizes.py`: a file AT its budget is the tightest row, not a display.
 
     This is the claim that was wrong tonight ("100 % cannot detect growth"): a 715/715 row plus one
-    line prints `1 over budget` and exits 1, and the same tree without the line exits 0. The knob is
+    line prints `1 over budget` and exits 1, and the same tree without the line exits 0. The
+    parameter is
     one line in the file a lane would edit; the predicted direction is the count of files over
     budget, 0 → 1.
     """
@@ -137,9 +139,13 @@ def one_line_at_budget_reds_the_size_gate() -> str:
         )
     before = _python("scripts/check_sizes.py", "--quiet")
     if not before.ok or "0 over budget" not in _output(before):
-        raise ProofFailed(f"the size gate is already red before the knob: {_output(before)[-400:]}")
+        raise ProofFailed(
+            f"the size gate is already red before the parameter: {_output(before)[-400:]}"
+        )
     with restored(path):
-        path.write_bytes(path.read_bytes() + b"\n# knob proof: one line over a recorded budget\n")
+        path.write_bytes(
+            path.read_bytes() + b"\n# parameter proof: one line over a recorded budget\n"
+        )
         red = _python("scripts/check_sizes.py", "--quiet")
     red_output = _output(red)
     if red.code != 1:
@@ -230,7 +236,8 @@ def a_result_type_is_not_a_spawn() -> str:
     if real.get("harness") != pins["harness"]:
         raise ProofFailed(
             f"the counter reads {real.get('harness')} spawns under harness/ against a pin of "
-            f"{pins['harness']}: the pin is red before the knob, so this proof cannot attribute it"
+            f"{pins['harness']}: the pin is red before the parameter, so this proof cannot "
+            "attribute it"
         )
     honest = module.raw_spawns
     module.raw_spawns = _pre_fix_counter(module)  # pyrefly: ignore[missing-attribute]
@@ -275,7 +282,7 @@ def a_phantom_row_moves_the_card() -> str:
     table = explain_targets.PROVENANCE
     rows_before = len(toolbelt_card.rows(table))
     lines_before = len(toolbelt_card.block(table).splitlines())
-    phantom = replace(table[0], target="knob-proof-phantom", question="a row no table has")
+    phantom = replace(table[0], target="parameter-proof-phantom", question="a row no table has")
     grown = (*table, phantom)
     rows_after = len(toolbelt_card.rows(grown))
     lines_after = len(toolbelt_card.block(grown).splitlines())
@@ -317,7 +324,7 @@ def one_more_row_is_one_more_instrument() -> str:
     real = selftest.load_manifest(SELFTEST_MANIFEST)
     extra = """
 [[instrument]]
-name = "knob-proof-extra"
+name = "parameter-proof-extra"
 entry = "harness/core/capacity.py"
 command = "make capacity-report"
 timeout = 20
@@ -358,7 +365,7 @@ def _impact_fixture() -> tuple[Path, str]:
     `fan-in 0 — nothing imports this; a change here cannot reach a consumer` and exits 0, which is
     tonight's wrong sentence with no way to tell "no importer" from "I read no files".
     """
-    root = Path(tempfile.mkdtemp(prefix="knob-impact-"))
+    root = Path(tempfile.mkdtemp(prefix="parameter-impact-"))
     (root / "pkg").mkdir()
     (root / "tests").mkdir()
     (root / "harness").mkdir()
@@ -391,7 +398,8 @@ def _impact(root: Path, rel: str) -> tuple[int, int]:
 def an_importer_moves_the_fan_in() -> str:
     """`scripts/impact.py`: one importer in, one more on the fan-in line; delete it, one fewer.
 
-    The number that shipped wrong tonight was a fan-in nobody had moved. The knob is an importer
+    The number that shipped wrong tonight was a fan-in nobody had moved. The parameter is an
+    importer
     in a fixture checkout: 2 with `pkg/user.py` and the test that imports the same module, 1 with
     `pkg/user.py` deleted, 2 again when it is written back — and the file itself is untouched, so
     the direction cannot be read off the change you made.
@@ -458,7 +466,7 @@ def a_scoped_command_moves_the_rate() -> str:
     input is a lake in a temporary directory, so `restored` has nothing to put back and the check
     below says the bytes really are the lake's own.
     """
-    root = Path(tempfile.mkdtemp(prefix="knob-adoption-"))
+    root = Path(tempfile.mkdtemp(prefix="parameter-adoption-"))
     try:
         path = root / "receipts.jsonl"
 
@@ -491,7 +499,8 @@ def a_scoped_command_moves_the_rate() -> str:
 def a_new_session_moves_the_discovery_count() -> str:
     """`scripts/trial_report.py`: sessions, and how many of them found a scoped tool.
 
-    The knob is one receipt line, not the tree, because the number is arithmetic over rows: a lane
+    The parameter is one receipt line, not the tree, because the number is arithmetic over rows: a
+    lane
     at 10:00 and 10:10 is one session with one discovery; a third run at 20:00 -- no scoped tool --
     is 2 sessions and still 1 discovery, and `gap_s` at 20 h collapses it back to 1 and 1. The
     invocation trap is the direction that matters: the same three rows are *two* tool invocations
@@ -556,7 +565,8 @@ def _owns_census(term: str) -> tuple[int, dict[str, int]]:
 def an_owner_moves_the_owns_page() -> str:
     """`scripts/owns.py`: one symbol whose name carries the term is one more row, in that kind.
 
-    The row is derived from the tree -- contracts, checks, rules, constants, tests -- so the knob
+    The row is derived from the tree -- contracts, checks, rules, constants, tests -- so the
+    parameter
     is one module-level constant whose own name holds the word `enlarge`: the page must print one
     more owner and one more `constant`, and the delete of a source or a rank that stopped
     matching would print fewer. This is the number the blind lanes lost their minutes to, and a
@@ -567,11 +577,12 @@ def an_owner_moves_the_owns_page() -> str:
     owners, kinds = _owns_census(term)
     if not kinds.get("constant"):
         raise ProofFailed(f"`owns {term}` printed no `constant` row to grow: {kinds}")
-    knob = (
-        b"\n\n# knob proof: a constant whose own name carries the term\nENLARGED_PROOF_KNOB = 1\n"
+    parameter = (
+        b"\n\n# parameter proof: a constant whose own name carries the term\n"
+        b"ENLARGED_PROOF_PARAMETER = 1\n"
     )
     with restored(path):
-        path.write_bytes(path.read_bytes() + knob)
+        path.write_bytes(path.read_bytes() + parameter)
         grown, after = _owns_census(term)
     if grown != owners + 1:
         raise ProofFailed(

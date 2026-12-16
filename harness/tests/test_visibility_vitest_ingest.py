@@ -172,7 +172,7 @@ def seed_vitest_run(
                     "platform": "test-platform",
                     "corpus_present": True,
                     "model_files_present": True,
-                    "knobs": {"TDT_FOO": "bar"},
+                    "parameters": {"TDT_FOO": "bar"},
                     "extra": {"hostname": "testhost", "cwd": "/repo"},
                 },
                 "git": {
@@ -256,7 +256,7 @@ def test_vitest_ingest_populates_lake_and_is_idempotent(
 
         env = conn.execute(
             "SELECT python_version, pillow_version, corpus_present, "
-            "model_files_present, knobs FROM env_snapshots"
+            "model_files_present, parameters FROM env_snapshots"
         ).fetchone()
         assert env == ("3.13.0", "11.0.0", True, True, '{"TDT_FOO":"bar"}')
         git = conn.execute("SELECT sha, branch, dirty, subject FROM git_snapshots").fetchone()

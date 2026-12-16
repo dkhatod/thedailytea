@@ -9,7 +9,7 @@ decided it. Read one of these before designing an instrument; the ordering is th
 throwaway script that composes two ways and prints a table. It would have answered once and been deleted. Instead the
 owner's instruction was explicit — *build it as a portion of the app, because if we change how we compose and want to
 compare again, we need that* — so the A/B shipped as `engine_ab*` with `--render-only` (re-render the ruling with no
-composition), `changes.json` **v2**, and a named second caller (`--restyle <any knob>`). **The test of a seam is the
+composition), `changes.json` **v2**, and a named second caller (`--restyle <any parameter>`). **The test of a seam is the
 second user, and one was named before the first was finished.**
 
 **2. Then we measured the cost of *asking*, not the cost of the app.** The A/B needed eight compose/shoot runs:

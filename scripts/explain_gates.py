@@ -355,7 +355,7 @@ GATES: tuple[Gate, ...] = (
         id="drills",
         kind="make",
         decision="trust the stated fallback, or find out it errors where it promised to skip",
-        proves="each stated fallback holds under an injected fault: corpus, models, knob, DB",
+        proves="each stated fallback holds under an injected fault: corpus, models, parameter, DB",
         cost="about 14 s; D4 needs a reachable Postgres",
         when="by hand, nightly, and CI's backend job with D1,D2,D4",
         sha="2a736e08",
@@ -365,7 +365,7 @@ GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "D4 needs a database: without one the drill fails and the code is innocent",
-            "env -i strips TDT_*, so a knob read through conftest looks inert (a finding)",
+            "env -i strips TDT_*, so a parameter read through conftest looks inert (a finding)",
             "a drill asserts the stated fallback; a deliberate change means editing the drill",
         ),
         fix="read the assertion: it names the exact code it expects, e.g. model_absent",
@@ -384,8 +384,8 @@ GATES: tuple[Gate, ...] = (
             "skipped or errored differently on another, with nothing to show which"
         ),
         causes=(
-            "only PATH and HOME survive env -i: a knob you need belongs in the recipe",
-            "the corpus knobs point at NONEXISTENT paths by design, so corpus tests skip",
+            "only PATH and HOME survive env -i: a parameter you need belongs in the recipe",
+            "the corpus parameters point at NONEXISTENT paths by design, so corpus tests skip",
             "a test that reads .env through app config fails here, and is right to",
         ),
         fix="make the environment read explicit and optional; a gated test skips with a reason",

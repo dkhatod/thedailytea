@@ -7,7 +7,8 @@ owns the saying, and it holds no parser and runs no checker, so it can be read a
 toolchain.
 
 The second number is the point. A scoped linter's zero is a claim about the files it was handed:
-`Cannot find module 'knob_inputs'` sat in `scripts/knob_inputs_pages.py:45` for four hours and
+`Cannot find module 'parameter_inputs'` sat in `scripts/parameter_inputs_pages.py:45` for four hours
+and
 through a land (16 Dec) because every lane that ran a linter ran it on its own change set, and a
 green printed beside `3 files` read the same as a green printed beside none. So the whole-tree run
 prints **`new`** — the branch's own debt, fatal — and **`pre-existing`** — the debt we looked at and
@@ -63,7 +64,8 @@ def render(
 def summary(introduced: int, preexisting: int) -> list[str]:
     """The whole tree's two numbers, which a scoped run cannot print and must not imply.
 
-    `new` is fatal; `pre-existing` is *stated* — it is what the reviewer of `knob_inputs` had to
+    `new` is fatal; `pre-existing` is *stated* — it is what the reviewer of `parameter_inputs` had
+    to
     derive by hand from a full tree diff. Printing only `new` would leave a green readable as
     "clean tree" when it means "clean in the files I named".
     """

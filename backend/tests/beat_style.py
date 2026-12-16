@@ -1,4 +1,4 @@
-"""One typed way for a test to turn a style's beat knobs: data only, the paper changes."""
+"""One typed way for a test to turn a style's beat parameters: data only, the paper changes."""
 
 from __future__ import annotations
 

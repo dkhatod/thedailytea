@@ -1,4 +1,4 @@
-"""Corpus locations honour env knobs, so a lane can simulate absence.
+"""Corpus locations honour env parameters, so a lane can simulate absence.
 
 The private corpus is absent in CI and present on dev machines; tests that
 gate on its presence must be runnable in both worlds on either machine.

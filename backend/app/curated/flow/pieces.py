@@ -166,7 +166,7 @@ def body_items(
             if block.kind == "heading" and block.text and title_key(block.text) == headline:
                 continue
             if block.kind == "quote" and index in inline_quotes:
-                # Owner ruling, 14 December 2026: a story sets at most the knob's number of its
+                # Owner ruling, 14 December 2026: a story sets at most the parameter's number of its
                 # own quotations large. The rest is still the author's words, at the reading
                 # measure, under a paragraph's gap, with no rule and no display size.
                 if items:

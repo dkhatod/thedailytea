@@ -144,7 +144,7 @@ def test_every_cut_is_a_structured_reason_not_prose(page_ceiling) -> None:
     as that look) — so code and params can never disagree about which loss
     happened. Every placement likewise carries `presented_as` stating the
     look it printed at. Promise: ADR-0121 §4 — every choice states
-    `{kind, code, params}` naming the knob — and `arrange.Cut`, whose params
+    `{kind, code, params}` naming the parameter — and `arrange.Cut`, whose params
     carry block and part so the Left out page can name them. Failure means a
     loss (or a printed look) the reader cannot be told about by name, or
     told under the wrong section."""

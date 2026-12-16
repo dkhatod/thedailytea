@@ -52,7 +52,7 @@ FOOT_ROWS = 2
 # corrupt or enormous item, not a design tool; only at the ceiling is a story
 # cut, and only there does the foot line print.
 #
-# The bound itself is an operator knob (`Settings.edition_pages_max`, default
+# The bound itself is an operator parameter (`Settings.edition_pages_max`, default
 # 100): EDITION_PAGES_MAX is the contract's stated default, and
 # `edition_pages_max()` resolves the configured value for the running process.
 # The import is lazy so this pure-vocabulary module stays importable without

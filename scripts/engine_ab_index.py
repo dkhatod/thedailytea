@@ -7,7 +7,7 @@ composer, so a row's claim is testable without a 45-second composition.
 
 Two independent readings of a pair, never one:
 
-- **the plan** (`classify`) — which knob moved, with its numbers, so "30 pages differ" becomes
+- **the plan** (`classify`) — which parameter moved, with its numbers, so "30 pages differ" becomes
   "12 pages moved a picture box, 3 added a page". `type_rescaled` is checked and measured *empty*
   on every compared pair today: a scale step reprices pictures and previews, not type. The rule
   exists so that claim could fail.

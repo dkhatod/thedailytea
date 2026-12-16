@@ -139,7 +139,7 @@
    ],
    "ir": [
     "explain_tables",
-    "knob_proofs",
+    "parameter_proofs",
     "pins",
     "receipts",
     "reds",
@@ -167,7 +167,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 355,
+   "lines": 357,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -183,7 +183,7 @@
    "importers": [
     "harness/core/registry.py",
     "harness/core/selftest_page.py",
-    "scripts/knob_inputs.py"
+    "scripts/parameter_inputs.py"
    ],
    "ir": [
     "registry"
@@ -258,7 +258,7 @@
     "lake"
    ],
    "importers": [
-    "scripts/knob_inputs.py",
+    "scripts/parameter_inputs.py",
     "scripts/piped.py"
    ],
    "ir": [
@@ -720,7 +720,7 @@
     "facts",
     "report_sources"
    ],
-   "lines": 366,
+   "lines": 367,
    "tool": "",
    "cls": "view",
    "why": "evidence/facts.jsonl -> one row per fact"
@@ -848,29 +848,6 @@
    "tool": "",
    "cls": "one-off",
    "why": "argument (PLAN=): the critic's numbers for one stored plan"
-  },
-  {
-   "module": "scripts/knob_proofs.py",
-   "found_by": "renderer",
-   "functions": [
-    "render"
-   ],
-   "prints": 5,
-   "targets": [
-    "knob-proofs",
-    "tip-audit"
-   ],
-   "importers": [
-    "scripts/tip_audit.py"
-   ],
-   "ir": [
-    "knob_proofs",
-    "registry"
-   ],
-   "lines": 466,
-   "tool": "",
-   "cls": "view",
-   "why": "knob_proofs.toml + selftest.toml -> per-number proof"
   },
   {
    "module": "scripts/land_gate.py",
@@ -1073,6 +1050,29 @@
    "tool": "",
    "cls": "one-off",
    "why": "argument (PLAN=): the page-end funnel for one stored plan"
+  },
+  {
+   "module": "scripts/parameter_proofs.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 5,
+   "targets": [
+    "parameter-proofs",
+    "tip-audit"
+   ],
+   "importers": [
+    "scripts/tip_audit.py"
+   ],
+   "ir": [
+    "parameter_proofs",
+    "registry"
+   ],
+   "lines": 481,
+   "tool": "",
+   "cls": "view",
+   "why": "proofs registry + selftest -> per-number proof"
   },
   {
    "module": "scripts/piped.py",
@@ -1319,7 +1319,7 @@
     "scripts/tip_stamps.py"
    ],
    "ir": [
-    "knob_proofs",
+    "parameter_proofs",
     "registry"
    ],
    "lines": 704,
@@ -1389,7 +1389,7 @@
     "scripts/static_delta.py"
    ],
    "ir": [],
-   "lines": 73,
+   "lines": 75,
    "tool": "",
    "cls": "one-off",
    "why": "one static-delta run's per-check rows (page half)"
@@ -1511,7 +1511,7 @@
     "help"
    ],
    "importers": [
-    "scripts/knob_inputs.py"
+    "scripts/parameter_inputs.py"
    ],
    "ir": [
     "card_doc",
@@ -1534,14 +1534,14 @@
    ],
    "importers": [
     "scripts/arm_trace.py",
-    "scripts/knob_inputs.py"
+    "scripts/parameter_inputs.py"
    ],
    "ir": [
     "receipts",
     "registry",
     "taxonomy"
    ],
-   "lines": 694,
+   "lines": 695,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1721,7 +1721,7 @@
    "importers": [],
    "ir": [
     "explain_tables",
-    "knob_proofs",
+    "parameter_proofs",
     "reds",
     "registry",
     "reviews",
@@ -1730,7 +1730,7 @@
    "lines": 316,
    "tool": "",
    "cls": "view",
-   "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
+   "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls)"
   },
   {
    "module": "scripts/vocab.py",
@@ -1900,9 +1900,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
+   "total": 82,
    "code": 40,
-   "docs": 12,
+   "docs": 11,
    "tests": 20,
    "records": 11,
    "code_files": [
@@ -1931,9 +1931,9 @@
     "scripts/explain_targets.py",
     "scripts/fact_seeds.py",
     "scripts/instruments.py",
-    "scripts/knob_inputs.py",
     "scripts/land_gate.py",
     "scripts/makefile_census.py",
+    "scripts/parameter_inputs.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
@@ -1982,7 +1982,7 @@
     "harness/bin/tdt_test_visibility/commands.py",
     "harness/core/registry.py",
     "harness/core/selftest.py",
-    "harness/knob_proofs.toml",
+    "harness/parameter_proofs.toml",
     "harness/selftest.toml",
     "pyproject.toml",
     "scripts/adoption.py",
@@ -1994,11 +1994,11 @@
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
     "scripts/fact_seeds.py",
-    "scripts/knob_inputs.py",
-    "scripts/knob_proofs.py",
     "scripts/memguard.sh",
     "scripts/ops.py",
     "scripts/ops_types.py",
+    "scripts/parameter_inputs.py",
+    "scripts/parameter_proofs.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
@@ -2032,11 +2032,11 @@
    ]
   },
   "tip-audit": {
-   "total": 49,
+   "total": 50,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 12,
+   "records": 13,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2049,9 +2049,9 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
-    "scripts/knob_proofs.py",
     "scripts/known_reds.py",
     "scripts/measure.py",
+    "scripts/parameter_proofs.py",
     "scripts/reader_floor.py",
     "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
@@ -2066,7 +2066,7 @@
    "test_files": [
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
-    "scripts/tests/test_knob_proofs.py",
+    "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
@@ -2298,10 +2298,10 @@
    },
    {
     "module": "scripts/static_delta_page.py",
-    "total": 73,
+    "total": 75,
     "render": 15,
-    "logic": 26,
-    "overhead": 32,
+    "logic": 27,
+    "overhead": 33,
     "render_functions": [
      "render"
     ],
@@ -2316,7 +2316,7 @@
     "logic_spans": {
      "exit_note": 3,
      "note_for": 12,
-     "summary": 11
+     "summary": 12
     }
    },
    {
@@ -2366,15 +2366,15 @@
    }
   ],
   "sum": {
-   "total": 2040,
+   "total": 2042,
    "render": 527,
-   "logic": 1092,
-   "overhead": 421
+   "logic": 1093,
+   "overhead": 422
   },
   "fold": {
    "views": {
     "modules": 17,
-    "render": 828
+    "render": 831
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2385,16 +2385,16 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1797,
+   "total": 1800,
    "distinct": 22,
-   "page_formatting_logic": 809,
+   "page_formatting_logic": 810,
    "different_renderers": {
     "modules": 4,
     "render": 223
    },
    "one_off_halves": {
     "modules": 4,
-    "total": 752,
+    "total": 754,
     "render": 198
    }
   }
@@ -2405,15 +2405,15 @@
    "walls": {
     "reads": [
      "tip_stamps.json",
-     "knob_proofs.toml",
+     "parameter_proofs.toml",
      "selftest.toml"
     ],
     "modules": [
-     "scripts/knob_proofs.py",
+     "scripts/parameter_proofs.py",
      "scripts/tip_audit.py"
     ],
     "labels": [
-     "knob_proofs",
+     "parameter_proofs",
      "tip-audit"
     ],
     "folded": 2
@@ -2620,9 +2620,9 @@
     "harness/core/__init__.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
-    "harness/knob_proofs.toml",
+    "harness/parameter_proofs.toml",
     "harness/selftest.toml",
-    "harness/tests/test_knob_guards.py",
+    "harness/tests/test_parameter_guards.py",
     "harness/tests/test_primitive_duplication.py",
     "harness/tests/test_selftest.py",
     "harness/tests/test_visibility_secrecy.py",
@@ -2644,15 +2644,15 @@
     "scripts/verify_tally.py"
    ]
   },
-  "knob-proofs": {
+  "parameter-proofs": {
    "paths": 68,
    "universe": 22,
-   "command": "make knob-proofs",
+   "command": "make parameter-proofs",
    "declared": [
-    "harness/knob_proofs.toml",
-    "scripts/knob_inputs.py",
-    "scripts/knob_inputs_pages.py",
-    "scripts/knob_proofs.py"
+    "harness/parameter_proofs.toml",
+    "scripts/parameter_inputs.py",
+    "scripts/parameter_inputs_pages.py",
+    "scripts/parameter_proofs.py"
    ],
    "path_list": [
     "Makefile",
@@ -2686,7 +2686,7 @@
     "harness/core/selftest_page.py",
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
-    "harness/knob_proofs.toml",
+    "harness/parameter_proofs.toml",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
@@ -2711,13 +2711,13 @@
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
-    "scripts/knob_inputs.py",
-    "scripts/knob_inputs_pages.py",
-    "scripts/knob_proofs.py",
     "scripts/lanes.py",
     "scripts/law_check.py",
     "scripts/makefile_census.py",
     "scripts/owns.py",
+    "scripts/parameter_inputs.py",
+    "scripts/parameter_inputs_pages.py",
+    "scripts/parameter_proofs.py",
     "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/size_budgets.json",
@@ -2951,7 +2951,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18261,
+  "explain map": 18291,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -2976,7 +2976,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38475,
+  "orphan_lines": 38494,
   "views_without_ir": 0
  }
 }

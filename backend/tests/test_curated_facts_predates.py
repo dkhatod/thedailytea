@@ -1,18 +1,17 @@
 """Stored versions that predate a field are stated, and re-fetched within a stated cap (G19).
 
-A version is append-only, so a field a plugin began asking for after the version was written
-is absent from it for ever, and the paper prints the blank with no word about why. The scan
-states one reason per field and hands the export a bounded list to re-fetch.
+A version is append-only, so a field a plugin began asking for after the version was written is
+absent from it for ever, and the paper prints the blank with no word about why. The scan states one
+reason per field and hands the export a bounded list to re-fetch.
 
 Three things this file proves, in the order the rule requires them:
 
-1. the falsifier: 30 Nov's two diptych items state no native title because their stored
-   versions predate the field, and the scan says exactly that, once;
-2. the same claim is not a blanket "missing": a version stored *after* the field states it,
-   so a field it lost some other way is not called a predating one;
-3. the knob and the second consumer: the rows in `predates.json` decide which fields a night
-   re-fetches and how many items, and a second source's row (`youtube`) re-fetches with data
-   only.
+1. the falsifier: 30 Nov's two diptych items state no native title because their stored versions
+predate the field, and the scan says exactly that, once; 2. the same claim is not a blanket
+"missing": a version stored *after* the field states it, so a field it lost some other way is not
+called a predating one; 3. the parameter and the second consumer: the rows in `predates.json` decide
+which fields a night re-fetches and how many items, and a second source's row (`youtube`) re-fetches
+with data only.
 """
 
 from __future__ import annotations
@@ -105,8 +104,9 @@ def test_an_empty_word_states_nothing() -> None:
     assert stated({"titles": {"native": "x"}}, "titles.native") is True
 
 
-def test_knob_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
-    """The knob: change only the data, and the paper re-fetches something else, with no code."""
+def test_parameter_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
+    """The parameter: change only the data, and the paper re-fetches something else, with no
+    code."""
     rows = json.loads((Path(__file__).parents[1] / "app/curated/facts/predates.json").read_text())
     versions = [_version("a"), _version("b"), _version("c")]
     wanted = pending(versions, load_policy(_write(tmp_path, rows)))
@@ -131,10 +131,9 @@ def test_knob_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
 def test_second_consumer_a_second_source_re_fetches_with_data_only(tmp_path: Path) -> None:
     """Second consumer: another plugin's row, another field, the same mechanism.
 
-    YouTube's own duration (`video.duration_s`) arrived with the watch-page pass on
-    2026-11-11 15:46Z: a version stored before it states no length at all, so the row
-    re-fetches it exactly as AniList's row re-fetches a native title. No engine line names
-    either source.
+    YouTube's own duration (`video.duration_s`) arrived with the watch-page pass on 2026-11-11
+    15:46Z: a version stored before it states no length at all, so the row re-fetches it exactly as
+    AniList's row re-fetches a native title. No engine line names either source.
     """
     policy = load_policy()
     before = datetime(2026, 11, 11, 9, 0, tzinfo=UTC)

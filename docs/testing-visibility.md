@@ -188,7 +188,7 @@ The 120 s one is C-level, so it dumps even while a C call holds the GIL — the 
 Python thread cannot see. Before 13 Dec 2026 it was the only one, single-shot and unnamed,
 which is why a lane spent 20 minutes auditing `page_end.py` from a dump reading
 `dataclasses._replace` and `<invalid frame>`. `TDTOBS_FAULTHANDLER_SECONDS` overrides the 60 s
-period (a probe knob: a test uses `1` to prove the repeat cheaply; `<= 0` disables it).
+period (a probe parameter: a test uses `1` to prove the repeat cheaply; `<= 0` disables it).
 
 Finally, at the end of a session the root conftest prints one line for the nodes that ran
 with **no** per-test alarm:
@@ -362,7 +362,7 @@ a real assertion red (14 of the 19 replayed defects are caught by a test the fix
 this gate is what stops a merge that has no evidence at all, and what keeps somebody else's red
 from stopping yours.
 
-**`mttc` supersedes `mttr` for the speed claim.** `mttr` times a *signature* until some later run no longer carries it, so a run that never executed that test counts as resolution — a proxy for "someone fixed it". `mttc` times a *test file* from its first red to the run that **closed** it: green there with the file observed at least as widely as when it failed, or a failure recorded as pre-existing (`$OBS attribute <run-id> <file>`, INSERT-only; `test_results` is never mutated). A red nobody closed is counted in `never_attributed` and never folded into a median; until the lake holds enough runs **and** enough closed episodes — the page names both floors, which are constants in `reports_sql/attribution.py`, not knobs — the answer is `UNKNOWN — insufficient history`, never `0`. The page states both rules, and prints the run count beside every duration: wall clock moves with the machine, counts do not.
+**`mttc` supersedes `mttr` for the speed claim.** `mttr` times a *signature* until some later run no longer carries it, so a run that never executed that test counts as resolution — a proxy for "someone fixed it". `mttc` times a *test file* from its first red to the run that **closed** it: green there with the file observed at least as widely as when it failed, or a failure recorded as pre-existing (`$OBS attribute <run-id> <file>`, INSERT-only; `test_results` is never mutated). A red nobody closed is counted in `never_attributed` and never folded into a median; until the lake holds enough runs **and** enough closed episodes — the page names both floors, which are constants in `reports_sql/attribution.py`, not parameters — the answer is `UNKNOWN — insufficient history`, never `0`. The page states both rules, and prints the run count beside every duration: wall clock moves with the machine, counts do not.
 
 ## 2c. `make tests`: a suite run that reaches the lake
 
@@ -412,7 +412,7 @@ by hand. The eight guarded targets (`quick`, `selftest`, `lane-start`, `law-chec
 `harness-docs`, `lanes`, and `verify-fast`) now run under this same guard: one `KIT_GUARD` in the
 Makefile sets `MEMGUARD_KIT=$@` (not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
 the guarded child builds the app — 16 Dec, `TDT_KIT` made the gate's suite stage uncollectable for
-every lane; the guard's own caller knobs are `MEMGUARD_LANE`, `MEMGUARD_CLASS`, `MEMGUARD_WEIGHT`,
+every lane; the guard's own caller parameters are `MEMGUARD_LANE`, `MEMGUARD_CLASS`, `MEMGUARD_WEIGHT`,
 `MEMGUARD_LABEL`, `MEMGUARD_CAPACITY`, `MEMGUARD_CAPACITY_NOWAIT` and `MEMGUARD_CAPACITY_POLICY`
 for the same reason, so a nested guard keeps them), so the row carries **`kit`** — the target make
 actually ran, `null` for a plain guarded command — and **`lane`**, derived so that a lane never has
@@ -478,7 +478,12 @@ about the lake, and a disagreement names a defect in it — which is why the pai
 second copy of it. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
 (`run_root()`; `VISIBILITY_HOME` moves both), it is gitignored and rebuildable from the JSONL with
 `make visibility-ingest` — so a fresh clone states no number until it has run something, which is
-the honest answer and not a green zero. To reproduce the adoption page without a real lake, point
+the honest answer and not a green zero. **Schema version 3** (`schema.SCHEMA_VERSION`) renamed `env_snapshots.knobs` to `parameters`: a
+writable connect (any ingest or merge) applies a guarded `ALTER TABLE … RENAME COLUMN` to an
+existing v2 lake, and merging an older lake reads its `knobs` into `parameters` instead of
+dropping the column. Reads never migrate a lake: an unmigrated v2 lake renders the binder error
+naming `parameters` until the next writable ingest (or delete the gitignored lake file and re-run
+`make visibility-ingest` to rebuild it). To reproduce the adoption page without a real lake, point
 `VISIBILITY_HOME` at the committed synthetic sample,
 `VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
 (see [ADOPTION.md](harness/ADOPTION.md)).
@@ -519,7 +524,7 @@ $OBS report desk-debt --runs-window 20                                          
 
 - Windows count only **complete** runs (≥1 decided, ≥80% decided, ≥25% of largest run) so truncated/tiny probes can't manufacture drift; <3 runs (or no prior p95) ⇒ `insufficient history`, never breaches.
 - `--strict-metric` scopes BREACH to listed metrics (only valid names above); combined with `--strict`, the metric list wins. On other reports / unknown metrics the report still renders, then exit 2 with the reason (and valid list) on stderr. `--strict` on non-budget reports is a no-op exit 0.
-- Budgets are SQL constants — no budget knob exists; changing one is a reviewed `reports_sql` change.
+- Budgets are SQL constants — no budget parameter exists; changing one is a reviewed `reports_sql` change.
 - **Status: warn-only, not gating** (current wiring and threshold values live in `nightly.yml`/`verify.yml` and the report's own `budget_pct` output — this page deliberately doesn't copy them). `duration_drift` (pooled, noisy) is do-not-gate until matched-nodeid p95 exists; flake/failure may gate after enough evaluated windows with no unexplained breaches, separate change. A BREACH is a loud log line today.
 - `desk-debt`: failing results, flaky nodeids, p95 ms, skips by desk (heuristic: `test_curated_<topic>_*.py`→`curated/<topic>`, other `test_<desk>_*.py`→`<desk>`, else basename).
 
@@ -550,7 +555,7 @@ $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 F
   coverage rows at all says `no-coverage` and `blind-spots` renders empty
   ("not collected" is not "untested"); a mapped module with no covering test is
   `uncovered`. Both reports' thresholds are SQL constants in
-  `reports_sql/routes.py` — reviewed code edits, not knobs; `failures` counts
+  `reports_sql/routes.py` — reviewed code edits, not parameters; `failures` counts
   the module's failing tests over the newest `--runs-window` runs, while
   coverage itself is read over every retained run.
 - A window is *requests per route* (`--runs-window`, default 20) — the product
@@ -667,9 +672,9 @@ Environment/process-level faults only, each asserting the *stated* fallback (not
 
 | Drill | Fault → stated fallback |
 |---|---|
-| D1 | corpus knobs absent → clean SKIPs with corpus reasons, exit 0 |
+| D1 | corpus parameters absent → clean SKIPs with corpus reasons, exit 0 |
 | D2 | `MATTE_MODEL_DIR` empty → `model_absent`, not `over_budget` |
-| D3 | `EDITION_PAGES_MAX=2` → resolver probe live; in-pytest trio passes by fixture pin (finding: env knob inert under conftest strip) |
+| D3 | `EDITION_PAGES_MAX=2` → resolver probe live; in-pytest trio passes by fixture pin (finding: env parameter inert under conftest strip) |
 | D4 | scratch DB at head's parent → `TestDatabaseDriftError` fast, remedy names `upgrade head` |
 | D5 | hung child → watchdog `SIGUSR1` stack self-dump, no macOS crash report |
 
@@ -689,12 +694,12 @@ Symptom: DB tests stop at fixture setup with `TestDatabaseDriftError` (`backend/
 
 Drill D4 (§6) proves this end-to-end. Never "fix" drift by repointing tests, skipping the guard, or editing `alembic_version`.
 
-## 8. Knob rules
+## 8. Parameter rules
 
-- **Pin the knob; never size to today's default.** The `page_ceiling` fixture (`backend/tests/conftest.py`) patches the `edition_pages_max` resolver in each consumer namespace (`sheet`, `page_check`, `layouts`, `editions_api`) — deliberately not env (`load_settings()` needs `DATABASE_URL`/`SECRETS_KEY`, which unit tests lack). Tests state `page_ceiling(2)` + small inputs instead of building against the default (it moved 24→100 and silently broke sized oracles). A **new consumer** of `page_bounds.edition_pages_max` must join the fixture's list or the pin silently misses it.
-- **Guard:** `harness/tests/test_knob_guards.py` fails any new test file naming `EDITION_PAGES_MAX` unless it pins via the fixture (without naming the symbol) or has an allowlist reason a reviewer can argue with; the allowlist must stay exact/live.
-- **Deliberate exception:** corpus knobs (`TDT_CORPUS_DIR` etc.) survive conftest's autouse scrub (strips ambient `TDT_*`/`DATABASE_*`, chdirs to tmp so no `.env` leaks) — absence is explicit test config (§5/D1). Conversely `EDITION_PAGES_MAX` env is inert under that strip (D3 finding): pin the fixture, not the env.
-- Lake-side view: `$OBS report knob-flips` — tests failing only under non-modal recorded knobs, differing keys named.
+- **Pin the parameter; never size to today's default.** The `page_ceiling` fixture (`backend/tests/conftest.py`) patches the `edition_pages_max` resolver in each consumer namespace (`sheet`, `page_check`, `layouts`, `editions_api`) — deliberately not env (`load_settings()` needs `DATABASE_URL`/`SECRETS_KEY`, which unit tests lack). Tests state `page_ceiling(2)` + small inputs instead of building against the default (it moved 24→100 and silently broke sized oracles). A **new consumer** of `page_bounds.edition_pages_max` must join the fixture's list or the pin silently misses it.
+- **Guard:** `harness/tests/test_parameter_guards.py` fails any new test file naming `EDITION_PAGES_MAX` unless it pins via the fixture (without naming the symbol) or has an allowlist reason a reviewer can argue with; the allowlist must stay exact/live.
+- **Deliberate exception:** corpus parameters (`TDT_CORPUS_DIR` etc.) survive conftest's autouse scrub (strips ambient `TDT_*`/`DATABASE_*`, chdirs to tmp so no `.env` leaks) — absence is explicit test config (§5/D1). Conversely `EDITION_PAGES_MAX` env is inert under that strip (D3 finding): pin the fixture, not the env.
+- Lake-side view: `$OBS report parameter-flips` — tests failing only under non-modal recorded parameters, differing keys named.
 
 ## 9. Federation
 
@@ -714,12 +719,12 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
   $OBS sql "SELECT run_id, ok, runner, collected_at FROM coverage_runs ORDER BY collected_at DESC LIMIT 5"
   ```
 
-  **The knob is renamed on the way to the child** (`TDTOBS_COVERAGE_NIGHTLY`, 15 Dec). The
+  **The parameter is renamed on the way to the child** (`TDTOBS_COVERAGE_NIGHTLY`, 15 Dec). The
   child is the app too: `backend/app/config.py` refuses any unknown `TDT_`-prefixed name, so
   every module that builds `Settings` at import died with `unknown environment variable(s):
   TDT_COVERAGE_NIGHTLY` — 18 collection errors, 0 tests executed, `not_run: 6569`, and a lake
   that never filled. Type `TDT_COVERAGE_NIGHTLY=1` as before (`coverage_collect.coverage_requested`
-  reads either spelling); the backend contract is unchanged, and a `TDT_`-prefixed knob cannot
+  reads either spelling); the backend contract is unchanged, and a `TDT_`-prefixed parameter cannot
   reach an app-building child again without failing loudly (below).
 
 - **A collection error is `NOT MEASURED`, not a red and not a zero.** A file pytest could not
@@ -800,7 +805,7 @@ the top. The selector still consumes only pytest coverage runs (§10).
 Line coverage says a function ran; it cannot say a **refusal** was exercised, because a refusal is
 the branch a happy-path test never takes. The repo already makes them enumerable (`AGENTS.md`: a
 reason is `{kind, code, params}`, never prose), so this census counts them per code — the same
-shape as `harness/tests/test_knob_guards.py` (`EDITION_PAGES_MAX`) and
+shape as `harness/tests/test_parameter_guards.py` (`EDITION_PAGES_MAX`) and
 `backend/tests/test_test_architecture.py`.
 
 ```sh
@@ -883,7 +888,7 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 - No `--help` per subcommand; USAGE now names every group, flag detail lives here. Unknown report / non-integer `--limit` ⇒ same USAGE, exit 2, offender unnamed — check spellings with `report --list`.
 - Empty lake ≠ zero: pre-first-ingest `sql` says `no lake data yet`; after `$OBS ingest` on an empty home, same queries return real 0-row tables.
 - Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards.
-- Constants, not knobs: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
+- Constants, not parameters: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
 - Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is
   empty in CI lakes by construction: the product reports are a local/operator
@@ -893,4 +898,4 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 
 ## Owners
 
-Gates/strategy: [testing-and-deployment.md](testing-and-deployment.md) §1. Code: `harness/bin/tdt_test_visibility/` (start at `lake.py` SCHEMA for `sql` column discovery); tests: `harness/tests/test_observer.py`, `test_cli_split.py` (laziness + CLI-shape contracts), `test_visibility_*.py`. Guards: [test_knob_guards.py](../harness/tests/test_knob_guards.py), [conftest.py](../backend/tests/conftest.py) (`page_ceiling`), [db_server.py](../backend/tests/db_server.py) (drift), [run_drills.py](../scripts/run_drills.py). Wiring: `.github/workflows/nightly.yml`, `.github/workflows/verify.yml`.
+Gates/strategy: [testing-and-deployment.md](testing-and-deployment.md) §1. Code: `harness/bin/tdt_test_visibility/` (start at `lake.py` SCHEMA for `sql` column discovery); tests: `harness/tests/test_observer.py`, `test_cli_split.py` (laziness + CLI-shape contracts), `test_visibility_*.py`. Guards: [test_parameter_guards.py](../harness/tests/test_parameter_guards.py), [conftest.py](../backend/tests/conftest.py) (`page_ceiling`), [db_server.py](../backend/tests/db_server.py) (drift), [run_drills.py](../scripts/run_drills.py). Wiring: `.github/workflows/nightly.yml`, `.github/workflows/verify.yml`.

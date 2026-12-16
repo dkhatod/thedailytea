@@ -200,7 +200,7 @@ def _seed_vitest_run(run_dir: Path, work: Path) -> Path:
                     "platform": "test-platform",
                     "corpus_present": True,
                     "model_files_present": True,
-                    "knobs": {},
+                    "parameters": {},
                     "extra": {"hostname": "testhost", "cwd": "/repo"},
                 },
                 "git": {

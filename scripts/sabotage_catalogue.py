@@ -26,12 +26,12 @@ from sabotage import Entry  # pyrefly: ignore[missing-import]
 #: `def test_` in one of these arrives as `UNCOVERED` on the next run.
 GUARD_GLOBS = (
     "backend/tests/test_architecture*.py",
-    "harness/tests/test_knob_guards.py",
+    "harness/tests/test_parameter_guards.py",
 )
 
 PYPROJECT = "pyproject.toml"
 ARCH = "uv run pytest backend/tests/test_architecture.py"
-KNOBS = "uv run pytest harness/tests/test_knob_guards.py"
+PARAMETERS = "uv run pytest harness/tests/test_parameter_guards.py"
 
 #: One anchor, three linters: `verify-static-changed` runs ruff check, ruff
 #: format and pyrefly over the files a lane changed, then the scoped size gate.
@@ -122,25 +122,25 @@ ENTRIES: tuple[Entry, ...] = (
         expect="entry points missing from the 'Entry points' contract",
         note="app/main.py exists; a contract that forgets it leaves the seam unguarded.",
     ),
-    # --- the knob guard (harness/tests/test_knob_guards.py) -------------------
+    # --- the parameter guard (harness/tests/test_parameter_guards.py) -------------------
     Entry(
-        name="knob-allowlist-erased",
-        guard="harness/tests/test_knob_guards.py::test_no_new_ceiling_bound_oracles_without_allowlist",
-        target="harness/tests/test_knob_guards.py",
+        name="parameter-allowlist-erased",
+        guard="harness/tests/test_parameter_guards.py::test_no_new_ceiling_bound_oracles_without_allowlist",
+        target="harness/tests/test_parameter_guards.py",
         find="ALLOWLIST: dict[str, str] = {\n",
         replace="ALLOWLIST: dict[str, str] = {}\n_UNUSED_ALLOWLIST: dict[str, str] = {\n",
-        gate=f"{KNOBS}::test_no_new_ceiling_bound_oracles_without_allowlist -q",
+        gate=f"{PARAMETERS}::test_no_new_ceiling_bound_oracles_without_allowlist -q",
         expect="without an allowlist reason",
         note="the allowlist's reasons are the guard's teeth: erase them and the six "
         "files that legitimately name the ceiling become offenders.",
     ),
     Entry(
-        name="knob-scanner-blind",
-        guard="harness/tests/test_knob_guards.py::test_allowlist_is_exact_and_live",
-        target="harness/tests/test_knob_guards.py",
+        name="parameter-scanner-blind",
+        guard="harness/tests/test_parameter_guards.py::test_allowlist_is_exact_and_live",
+        target="harness/tests/test_parameter_guards.py",
         find='SYMBOL = re.compile(r"\\bEDITION_PAGES_MAX\\b")',
         replace='SYMBOL = re.compile(r"\\bEDITION_PAGES_MAX_NEVER\\b")',
-        gate=f"{KNOBS}::test_allowlist_is_exact_and_live -q",
+        gate=f"{PARAMETERS}::test_allowlist_is_exact_and_live -q",
         expect="scanner broken",
         note="a scanner that matches nothing reports no offenders: the guard's own "
         "liveness check is the only thing between it and silence.",

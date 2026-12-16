@@ -71,7 +71,7 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   layout asks, one negotiation chooses by measured fit. If nothing fits,
   change layout, never force material.
 - Choices are data; procedures are code. Designer-tuned values belong in style
-  rows. Every choice names its knob in a structured reason for the colophon.
+  rows. Every choice names its parameter in a structured reason for the colophon.
 - A form, negotiation or style mechanism needs two proofs: change data alone
   and the paper changes; another desk or source uses it with data alone.
 - A defect seen twice signals a missing foundation. Record an ADR before a third fix.

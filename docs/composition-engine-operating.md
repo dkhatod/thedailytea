@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Current (2 December 2026). The commands and conventions as the tree ships them. |
 | **Audience** | A contributor who has read [`composition-engine.md`](composition-engine.md) and now wants to see, shoot or extend a paper. |
-| **Source of truth for** | How to produce and read a paper end to end; what each command proves and does not prove; how a corpus day resolves; the `*knob*` and `*second_consumer*` test convention and the gate that greps it. |
+| **Source of truth for** | How to produce and read a paper end to end; what each command proves and does not prove; how a corpus day resolves; the `*parameter*` and `*second_consumer*` test convention and the gate that greps it. |
 
 The engine is described in [`composition-engine.md`](composition-engine.md). The style author's
 worked examples are in [`style-authoring.md`](style-authoring.md). This file is the operator's page:
@@ -17,7 +17,7 @@ what to run, what it tells you, and what it cannot tell you.
 | `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page of one night, composed by **this worktree's** engine, shot at the frame's own pixels through the real SvelteKit reader. | The page a reader would see from this code, and which pictures are missing by name. | The whole edition, the reader's chrome, or a night not in the corpus. |
 | `uv run python scripts/edition_reel/reel.py warm` | The **network** tier: fills the picture cache from the nights' real picture addresses. | The cache can serve every printed picture offline. | Nothing about the paper: `warm` does not compose. |
 | `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
-| `uv run python scripts/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style knob), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
+| `uv run python scripts/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style parameter), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
 | `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
 | `GET /v1/editions/{id}/plan?frame=a4` (via `/api/editions/{id}/plan/a4`) | The plan API: the stored artifact, unchanged. | What was stored, and that another reader gets 404. | That it draws: the route serves the bytes, the reader draws them. |
 | `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
@@ -54,7 +54,7 @@ It composes the day as the tree ships it (**A**), composes it again with one thi
 shoots every page of both through `page_png`'s own path, and writes `index.html` (pairs, highlighted
 rows, the change named with its numbers), `costs.json`, `changes.json` and `README.md` beside the
 sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder itself chose) and any
-**style knob** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
+**style parameter** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
 the shared style). Both day classes are in play because one corpus day composes into two different
 papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-free 42 pages at +1 — so
 no pair ever compares across them and every label states both axes.
@@ -178,15 +178,15 @@ Print the resolved name — both tools print it — before comparing two runs.
 
 Two test names are a **land gate**, not a style preference. When a lane changes the engine's forms,
 style or contracts, `harness-local/agent-workflow/land.sh` reads the added test names and refuses
-unless one contains `knob` and one matches `second_(consumer|desk|source)` or `another_(desk|source)`
+unless one contains `parameter` and one matches `second_(consumer|desk|source)` or `another_(desk|source)`
 (`harness-local/agent-workflow/land.sh:46-55`). A byte-identical refactor or a pure bug fix may pass
 with `EXT_WAIVER="<reason>"`, and the reason is logged.
 
-- **The knob test.** Change only data (one style row), and assert the composed paper changes. It is the
+- **The parameter test.** Change only data (one style row), and assert the composed paper changes. It is the
   falsifier for "choices are data": if the paper does not move, the value is still a constant in code.
   Examples: `backend/tests/test_curated_page_compositions.py:74`
-  (`test_knob_a_desk_row_chooses_its_page_composition`), `backend/tests/test_shot_consumers.py:68`
-  (`test_knob_shot_preference_changes_the_crop`).
+  (`test_parameter_a_desk_row_chooses_its_page_composition`), `backend/tests/test_shot_consumers.py:68`
+  (`test_parameter_shot_preference_changes_the_crop`).
 - **The second-consumer test.** Another desk or source uses the same mechanism with data only, and the
   paper still composes. It is the falsifier for "the mechanism is general": if the second consumer needs
   code, the mechanism is a one-desk branch with a name.
@@ -201,10 +201,10 @@ The rule: a new desk, form, block, number or word is a **row**, not a branch.
 
 | You want | Where the row goes | Then prove it |
 |---|---|---|
-| A new desk, or a desk's page compositions | `backend/app/curated/styles/magazine/desks.json` (`DeskRecord`, `DeskComposition`) | A knob test on that row, a second-consumer test on another desk, and a `page_png` shot. |
+| A new desk, or a desk's page compositions | `backend/app/curated/styles/magazine/desks.json` (`DeskRecord`, `DeskComposition`) | A parameter test on that row, a second-consumer test on another desk, and a `page_png` shot. |
 | A new form for a route | `forms.json` (route, rungs, predicates), `blocks.json` (the blocks it draws), `effects.json` if it needs a new look | The same three, plus a fit refusal when the form does not fit. |
 | A new house value | `tokens.json` (colour, grid, type role, floor, spacing) | The reference resolves; a missing reference raises with its path. |
-| A new picture treatment | `rules.json` / the picture contract's rows | The knob test moves the printed crop or tone. |
+| A new picture treatment | `rules.json` / the picture contract's rows | The parameter test moves the printed crop or tone. |
 
 [`style-authoring.md`](style-authoring.md) has four worked examples and the error each mistake prints.
 The contracts that gate a style are in `backend/app/curated/contracts/` (the `Style` model, `rules.py`,

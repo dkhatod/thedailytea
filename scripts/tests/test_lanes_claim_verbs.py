@@ -227,10 +227,11 @@ def test_a_declared_unlanded_verb_the_base_carries_prints_and_the_row_is_stale(
     assert [target_of(line) for line in printed] == ["fact", "find"], printed
 
 
-def test_the_base_is_the_ref_make_was_told_not_a_second_knob(
+def test_the_base_is_the_ref_make_was_told_not_a_second_parameter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`make lanes BASE=<ref>` is the knob: make exports a command-line variable into the recipe.
+    """`make lanes BASE=<ref>` is the parameter: make exports a command-line variable into the
+    recipe.
 
     And an unreadable ref is **no targets**, which keeps every declared-unlanded verb dropped —
     a conservative silence, never a hint nothing backs (§47: a missing tool is not a crash).

@@ -106,7 +106,7 @@ def _delta(latest: Any, previous: Any) -> str:
         return "?"
 
 
-def _knobs(value: Any) -> dict[str, Any]:
+def _parameters(value: Any) -> dict[str, Any]:
     if isinstance(value, dict):
         return value
     if isinstance(value, str):
@@ -122,7 +122,7 @@ def _env_row(conn, run_id: Any) -> tuple | None:
     rows = _fetch(
         conn,
         "SELECT python_version, pillow_version, platform, corpus_present,"
-        " model_files_present, knobs, extra FROM env_snapshots WHERE run_id = ?",
+        " model_files_present, parameters, extra FROM env_snapshots WHERE run_id = ?",
         (run_id,),
     )
     return rows[0] if rows else None
@@ -204,16 +204,16 @@ def _section_env_delta(ctx: _DiffContext) -> str:
         lines.append("- none recorded")
         return "\n".join(lines)
     changed: list[str] = []
-    names = ["python", "pillow", "platform", "corpus", "model_files", "knobs", "extra"]
+    names = ["python", "pillow", "platform", "corpus", "model_files", "parameters", "extra"]
     for i, name in enumerate(names):
         a = cur_env[i] if cur_env else None
         b = prev_env[i] if prev_env else None
-        if name == "knobs":
-            ka, kb = _knobs(a), _knobs(b)
+        if name == "parameters":
+            ka, kb = _parameters(a), _parameters(b)
             diff = sorted(k for k in set(ka) | set(kb) if ka.get(k) != kb.get(k))
             if diff:
                 detail = ", ".join(f"{k}: {kb.get(k)!r} → {ka.get(k)!r}" for k in diff)
-                changed.append(f"- knobs changed ({detail})")
+                changed.append(f"- parameters changed ({detail})")
         elif a != b:
             changed.append(f"- {name}: {b!r} → {a!r}")
     lines += changed or ["- none recorded (no environment change)"]

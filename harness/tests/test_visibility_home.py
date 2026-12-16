@@ -76,7 +76,7 @@ def test_a_worktree_with_no_lake_and_no_record_falls_back_to_the_clone(
 def test_the_runs_home_is_a_name_the_app_accepts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`Settings` dies on any unknown `TDT_*` name, so the knob lives outside that namespace.
+    """`Settings` dies on any unknown `TDT_*` name, so the parameter lives outside that namespace.
 
     The falsifier is the old name: with `TDT_VISIBILITY_HOME` exported, every process that then
     imported the app raised `unknown environment variable(s)` (`backend/app/config.py`), and
@@ -88,8 +88,8 @@ def test_the_runs_home_is_a_name_the_app_accepts(
         sys.path.append(str(backend))  # a checkout without the editable install
     from app.config import Settings
 
-    # The subject is the knob's namespace, not the calling shell: every other unknown `TDT_`
-    # name is hidden first, so a caller's own tool knobs cannot answer for this one.
+    # The subject is the parameter's namespace, not the calling shell: every other unknown `TDT_`
+    # name is hidden first, so a caller's own tool parameters cannot answer for this one.
     known = {f"TDT_{name.upper()}" for name in Settings.model_fields}
     for name in sorted(os.environ):
         if name.startswith("TDT_") and name not in known and name != "TDT_VISIBILITY_HOME":

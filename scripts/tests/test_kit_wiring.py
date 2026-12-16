@@ -152,7 +152,7 @@ def test_the_scoreboard_reads_every_guarded_verb_from_the_makefile() -> None:
         "law-check",
         "log-lint",
         "harness-docs",
-        "knob-proofs",
+        "parameter-proofs",
         "search-selftest",
         "verify-fast",
     }

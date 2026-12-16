@@ -1,4 +1,4 @@
-"""The showcase's own falsifiers: the two tones, the readable masthead, and the z knob.
+"""The showcase's own falsifiers: the two tones, the readable masthead, and the z parameter.
 
 Three claims the drawing vocabulary makes at 100 %, measured on the cover-A specimen (the owner's
 fifth proof) rather than on a promise:
@@ -8,7 +8,7 @@ fifth proof) rather than on a promise:
 * **type in depth stays readable**: the masthead's chalk pixels clear 4.5:1 against the art under
   them — the reading that `textTone` used to fold away (round 3's defect);
 * **the stated stack is data**: swapping the masthead's and the cut-out's `z` rows — nothing else
-  — changes the printed page, which is the knob for the vocabulary's order.
+  — changes the printed page, which is the parameter for the vocabulary's order.
 
 Slow: each shot is a cold compose plus the real reader (~30 s). `make verify-full` runs them.
 """
@@ -138,7 +138,7 @@ def test_the_masthead_clears_the_art_it_stands_on(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
-def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
+def test_parameter_the_z_order_changes_the_cover(tmp_path: Path) -> None:
     """Swap two `z` rows and nothing else: the page changes, with zero code."""
     definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
     image = _shot(definition, tmp_path)
@@ -161,14 +161,14 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
         walk(entry["primitives"])
     after = _shot(swapped, tmp_path / "zswap").tobytes()
 
-    # The whole page is compared: the knob is "one row of data, a different drawing", and a page
+    # The whole page is compared: the parameter is "one row of data, a different drawing", and a page
     # that moves by thousands of pixels proves the stated order draws it.
     moved = sum(1 for one, other in zip(before, after, strict=True) if one != other)
     assert moved > 5_000, f"only {moved} bytes of the page moved with the z row"
 
 
 @pytest.mark.slow
-def test_knob_the_grain_strength_is_a_row(tmp_path: Path) -> None:
+def test_parameter_the_grain_strength_is_a_row(tmp_path: Path) -> None:
     """The noise row's `alpha` is the grain's strength: raise only that row, the art's texture rises.
 
     The alpha used to be a constant in the reader (`Filters.svelte`), so a designer could state a

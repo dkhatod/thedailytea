@@ -59,7 +59,7 @@ owner    = "events.jsonl (lane.claimed → landing.merged)"
 formula  = "p50(landing.ts - claim.ts) per lane with both events"
 unit     = "minutes"
 fails    = "no stamp on either end → NOT MEASURED (0 of N lanes stamp their end)"
-rung     = "none — it is an outcome, not a knob"
+rung     = "none — it is an outcome, not a parameter"
 readers  = ["make scorecard", "kaizen lane"]
 kill_if  = "correlates with nothing for 3 months, or is computed from fewer than 10 lanes"
 ```

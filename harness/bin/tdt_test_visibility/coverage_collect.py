@@ -26,7 +26,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-# The knob names live in `.env_names` (a name is not an adapter); re-exported so a caller that
+# The parameter names live in `.env_names` (a name is not an adapter); re-exported so a caller that
 # already talks to the collector keeps one import path.
 from .env_names import CHILD_COVERAGE_ENV, COVERAGE_ENV
 

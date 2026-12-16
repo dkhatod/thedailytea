@@ -377,7 +377,7 @@ def run_command(args: list[str]) -> int:
         for name in OBSERVER_OWNED_TDT_ENV:
             env.pop(name, None)
         # The child *is* the app: `Settings` refuses an unknown `TDT_` name at construction, and
-        # 18 modules build it at import. The knob crosses under the harness spelling instead.
+        # 18 modules build it at import. The parameter crosses under the harness spelling instead.
         coverage = env.pop(COVERAGE_ENV, None)
         if coverage is not None:
             env[CHILD_COVERAGE_ENV] = coverage

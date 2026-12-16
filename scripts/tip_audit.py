@@ -2,11 +2,11 @@
 
 Night of 15 Dec: a blind review ran the four validation walls at the tip and returned **reject** on
 two of them. Every finding had one shape. `make sabotage` was 25/26 at its own commit and 20/26 at
-the tip; `make knob-proofs` was 12/12 and read 10 proved / 2 red / 1 no proof, because a
+the tip; `make parameter-proofs` was 12/12 and read 10 proved / 2 red / 1 no proof, because a
 `scenarios` registry row landed after it; two mutation **anchors silently stopped matching** when
 other lanes refactored the lines they point at, and a mutation that stops matching says
-`INEFFECTIVE` only on a full forty-second run, which nothing was watching. `sabotage` printed
-`0/15 instrument(s) with a knob proof` because `KNOB_PROOFS = {}` was never wired, while the
+`INEFFECTIVE` only on a full forty-second run, which nothing was watching. `sabotage` printed `0/15
+instrument(s) with a parameter proof` because `PARAMETER_PROOFS = {}` was never wired, while the
 sibling wall proved twelve in the same tree. And the owner was told all four numbers as current.
 
 None of that needed a human. It needed a tool that reads what the walls already emit and asks
@@ -20,22 +20,22 @@ Five checks, one verdict each -- red means a certificate in somebody's report is
   its guard. `INEFFECTIVE` is the mutation engine's own word for it and it costs a full run to
   learn; a substring test costs nothing. This is the check that would have caught both dead
   anchors the night they died.
-- **census** -- every number a *witness* outside the registry declares (`knob_proofs.WITNESSES`:
-  a `make` target that prints it, an `[[instrument]]` row in `harness/selftest.toml` whose answer
-  is a `row`, or the test that pins it) must have a row in `harness/knob_proofs.toml`, and every
-  row must have a witness. The table and the check are `knob_proofs`' -- this audit reads them,
-  and so does `make knob-proofs` -- so neither keeps a second opinion. Neither side is derived
-  from the other, and a witness is read before it is believed: the set was once derived from one
-  file that declared six of the thirteen numbers, so on 15 Dec deleting any of the other seven
-  left both sides of the comparison green. What it cannot see: a number whose instrument is in
-  neither `WITNESSES`, the registry, nor `PROOFS` -- nothing in the tree declares it, so no wall
-  can miss it until somebody names it in the table.
+- **census** -- every number a *witness* outside the registry declares
+  (`parameter_proofs.WITNESSES`: a `make` target that prints it, an `[[instrument]]` row in
+  `harness/selftest.toml` whose answer is a `row`, or the test that pins it) must have a row in
+  `harness/parameter_proofs.toml`, and every row must have a witness. The table and the check are
+  `parameter_proofs`' -- this audit reads them, and so does `make parameter-proofs` -- so neither
+  keeps a second opinion. Neither side is derived from the other, and a witness is read before it
+  is believed: the set was once derived from one file that declared six of the thirteen numbers, so
+  on 15 Dec deleting any of the other seven left both sides of the comparison green. What it
+  cannot see: a number whose instrument is in neither `WITNESSES`, the registry, nor `PROOFS` --
+  nothing in the tree declares it, so no wall can miss it until somebody names it in the table.
 - **agree** -- a wall may only name an instrument the catalogue has, and every wall's
-  "instruments with a knob proof" must be the *same* count, because they all read one file. This
-  is the check that would have caught `0/15` beside the sibling wall's twelve.
+  "instruments with a parameter proof" must be the *same* count, because they all read one file.
+  This is the check that would have caught `0/15` beside the sibling wall's twelve.
 - **shared** -- one number read by more than one wall must come from one owner. The spawn counter
-  is the exemplar (the wall, the knob proof and the scenario corpus all read it), so the table is
-  data: a second shared instrument is a line here, not a new procedure.
+  is the exemplar (the wall, the parameter proof and the scenario corpus all read it), so the table
+  is data: a second shared instrument is a line here, not a new procedure.
 - **pin** -- `scripts/reachable.py --check`'s verdict at *this* tree, read through the owner's own
   `judged`, `pins_of` and `check_lines` (no graph re-derived here). 16 Dec: kit-guard added
   `harness/core/guard_env.py` live, imported by `scripts/tests/test_kit_receipts.py` and
@@ -91,7 +91,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import knob_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
+import parameter_proofs  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -104,8 +104,8 @@ class Wall(NamedTuple):
     `declared` is the table a reader argues with -- "which files can make this number wrong" is a
     judgement, not a fact a program can have -- and `command` is its other half: `tip_inputs`
     derives the rest of the set from the command a wall *is*. Both, never one: the derivation was
-    written against `knob-proofs` and is blind on `parity` and `scenarios`, so substituting it for
-    this table loses five of the fifteen declared inputs and a red wall keeps a green stamp. The
+    written against `parameter-proofs` and is blind on `parity` and `scenarios`, so substituting it
+    for this table loses five of the fifteen declared inputs and a red wall keeps a green stamp. The
     measured four-wall table is in `scripts/tip_inputs.py`.
 
     `remedy` is the line a lane types to re-read this wall at this tree, and it is the same string
@@ -148,24 +148,24 @@ WALLS: tuple[Wall, ...] = (
         r"\bsabotage: \d+/\d+ guards bit",
     ),
     Wall(
-        # Both proof modules and the registry: a stamp that watched only
-        # `knob_proofs.py` read older than the tree, because the proofs it runs live one
-        # file over and a commit can move a proof without touching the page.
-        "knob-proofs",
+        # Both proof modules and the registry: a stamp that watched only `parameter_proofs.py` read
+        # older than the tree, because the proofs it runs live one file over and a commit can move a
+        # proof without touching the page.
+        "parameter-proofs",
         "numbers a lane acts on",
         (
-            "scripts/knob_proofs.py",
-            "scripts/knob_inputs.py",
-            "scripts/knob_inputs_pages.py",
-            "harness/knob_proofs.toml",
+            "scripts/parameter_proofs.py",
+            "scripts/parameter_inputs.py",
+            "scripts/parameter_inputs_pages.py",
+            "harness/parameter_proofs.toml",
         ),
-        "make knob-proofs",
-        "make knob-proofs",
-        r"\bknob proofs: \d+ number",
+        "make parameter-proofs",
+        "make parameter-proofs",
+        r"\bparameter proofs: \d+ number",
     ),
     Wall(
-        # The corpus *and* the instruments it judges: a change to a counter is a change to
-        # the number this wall certifies, so it has to move the stamp.
+        # The corpus *and* the instruments it judges: a change to a counter is a change to the
+        # number this wall certifies, so it has to move the stamp.
         "scenarios",
         "cases per instrument",
         ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
@@ -188,8 +188,8 @@ WALLS: tuple[Wall, ...] = (
         "uv run pytest harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q",
         # The wall certifies that the Makefile, `selftest.toml` and the explain tables agree --
-        # which is what these three files assert, in 8 s. `make verify-fast` was the old reading
-        # and no lane may run it, so a Makefile edit left the certificate unclearable by rule: **a
+        # which is what these three files assert, in 8 s. `make verify-fast` was the old reading and
+        # no lane may run it, so a Makefile edit left the certificate unclearable by rule: **a
         # reading must be a command the lane that moved the input may run** (measured 15 Dec).
         "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q",
@@ -205,7 +205,7 @@ SHARED: tuple[tuple[str, str, str, str, tuple[str, ...]], ...] = (
         "harness/tests/test_primitive_duplication.py",
         "outside_counts",
         "harness",
-        ("sabotage", "knob-proofs", "scenarios"),
+        ("sabotage", "parameter-proofs", "scenarios"),
     ),
 )
 
@@ -291,14 +291,14 @@ def anchors(audit: Audit, root: Path = ROOT) -> None:
 
 
 # --- census: the denominator is a witness per number, and one owner holds the table ----------
-#: The table is `knob_proofs.WITNESSES` and the check is `knob_proofs.witness_gaps`; this audit
-#: reads both, and so does the wall a lane types when it adds a number (`make knob-proofs`, whose
-#: `--only NAME` form reds on the row being added). The table used to live *here*, and the page
-#: beside it derived its denominator from `harness/selftest.toml`'s six `row` instruments -- so
-#: seven of the numbers were loud in this audit and silent in the wall a lane actually ran, which
-#: is the wall that has to catch a deletion. One owner, two readers, and the direction is down:
-#: this module already imports `knob_proofs` for `load_registry`, and a page lanes run must not
-#: depend on the audit that grades it.
+#: The table is `parameter_proofs.WITNESSES` and the check is `parameter_proofs.witness_gaps`; this
+#: audit reads both, and so does the wall a lane types when it adds a number (`make
+#: parameter-proofs`, whose `--only NAME` form reds on the row being added). The table used to live
+#: *here*, and the page beside it derived its denominator from `harness/selftest.toml`'s six `row`
+#: instruments -- so seven of the numbers were loud in this audit and silent in the wall a lane
+#: actually ran, which is the wall that has to catch a deletion. One owner, two readers, and the
+#: direction is down: this module already imports `parameter_proofs` for `load_registry`, and a page
+#: lanes run must not depend on the audit that grades it.
 def census(audit: Audit, root: Path = ROOT) -> None:
     """Every witnessed number must have a registry row, and every row a witness.
 
@@ -308,9 +308,9 @@ def census(audit: Audit, root: Path = ROOT) -> None:
     sentences are `witness_gaps`' own: a second wording here would be a second owner of the same
     fact, and the two would disagree the first time one of them changed.
     """
-    registry = knob_proofs.load_registry(root / "harness" / "knob_proofs.toml")
-    gaps = dict(knob_proofs.witness_gaps(root))
-    names = [one[0] for one in knob_proofs.WITNESSES]
+    registry = parameter_proofs.load_registry(root / "harness" / "parameter_proofs.toml")
+    gaps = dict(parameter_proofs.witness_gaps(root))
+    names = [one[0] for one in parameter_proofs.WITNESSES]
     names += [row.name for row in registry if row.name not in set(names)]
     for name in names:
         if name in gaps:
@@ -318,10 +318,10 @@ def census(audit: Audit, root: Path = ROOT) -> None:
         else:
             audit.ok("census", name)
     # The second, independent denominator: the proofs are *code*, so a deleted row orphans the
-    # function it used to run. This is what catches a row whose witness is not in the table yet --
-    # a number landed by another lane in the same minute -- without asking the table to be right
+    # function it used to run. This is what catches a row whose witness is not in the table yet -- a
+    # number landed by another lane in the same minute -- without asking the table to be right
     # first. No uniqueness: one proof may legitimately move two numbers.
-    orphans = sorted(set(knob_proofs.PROOFS) - {row.proof for row in registry})
+    orphans = sorted(set(parameter_proofs.PROOFS) - {row.proof for row in registry})
     if orphans:
         audit.red(
             "census",
@@ -335,13 +335,13 @@ def census(audit: Audit, root: Path = ROOT) -> None:
 
 # --- agree: one file decides how many instruments have a proof --------------------------
 def instrument_counts() -> tuple[int, int]:
-    """`(with a knob proof, in the catalogue)`, both read from the owners, neither from a wall."""
+    """`(with a parameter proof, in the catalogue)`, both from owners, never a wall."""
     catalogue = {
         entry.get("name")
         for entry in _selftest_rows()
         if isinstance(entry, dict) and entry.get("name")
     }
-    proved = {row.name for row in knob_proofs.load_registry() if row.proof} & catalogue
+    proved = {row.name for row in parameter_proofs.load_registry() if row.proof} & catalogue
     return len(proved), len(catalogue)
 
 
@@ -355,19 +355,19 @@ def agree(audit: Audit, root: Path = ROOT) -> None:
     """The walls must not disagree about one instrument, and `0/15` beside twelve is a lie.
 
     The sabotage coverage line is read out of its own `Coverage` construction, not from a run: its
-    numerator has to be the catalogue's instruments that carry a knob proof, and its denominator the
-    catalogue's own count. `KNOB_PROOFS = {}` made that numerator a constant zero while the sibling
-    wall proved twelve in the same tree, and the owner was told the zero.
+    numerator has to be the catalogue's instruments that carry a parameter proof, and its
+    denominator the catalogue's own count. `PARAMETER_PROOFS = {}` made that numerator a constant
+    zero while the sibling wall proved twelve in the same tree, and the owner was told the zero.
     """
     entries, unprovable, globs = _catalogue()
     in_catalogue = {name for name in (e.get("name") for e in _selftest_rows()) if name}
     with_proof, total = instrument_counts()
-    claimed = sabotage.coverage_knob_proofs(root)
+    claimed = sabotage.coverage_parameter_proofs(root)
     if claimed != with_proof:
         audit.red(
             "agree",
             "sabotage coverage",
-            f"sabotage prints {claimed} instrument(s) with a knob proof; the registry"
+            f"sabotage prints {claimed} instrument(s) with a parameter proof; the registry"
             f" and the catalogue say {with_proof} of {total}",
         )
     else:
@@ -376,7 +376,7 @@ def agree(audit: Audit, root: Path = ROOT) -> None:
     # legitimately proves numbers for pytest instruments that are not selftest rows (`check-sizes`,
     # `spawn-pins`, `impact-fan-in`), and reding those would be the audit inventing a second
     # catalogue -- the exact failure the coverage number committed.
-    unregistered = sorted({row.name for row in knob_proofs.load_registry()} - in_catalogue)
+    unregistered = sorted({row.name for row in parameter_proofs.load_registry()} - in_catalogue)
     beyond = f"{len(unregistered)} registry row(s) beyond the catalogue"
     audit.ok("agree", f"{beyond}: {', '.join(unregistered) or 'none'}")
     del entries, unprovable, globs
@@ -386,8 +386,8 @@ def agree(audit: Audit, root: Path = ROOT) -> None:
 def shared(audit: Audit, root: Path = ROOT) -> None:
     """A number two walls read must come from one owner, and the owner must agree with its pin.
 
-    Tonight the spawn counter was red in the wall, red in the knob proof, and read by the scenario
-    corpus, and nothing compared them. The rows are data (`SHARED`).
+    Tonight the spawn counter was red in the wall, red in the parameter proof, and read by the
+    scenario corpus, and nothing compared them. The rows are data (`SHARED`).
     """
     import importlib.util
 

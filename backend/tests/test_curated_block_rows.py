@@ -119,6 +119,6 @@ def test_a_refused_style_raises_under_strict_and_is_stated_in_the_nightly() -> N
 
 
 def test_the_check_reads_the_data_so_a_row_change_changes_the_answer() -> None:
-    """The knob: change only the style's data and the outcome changes, with no code."""
+    """The parameter: change only the style's data and the outcome changes, with no code."""
     assert check(_style_with("cell-title", _rule("paper"))) != ()
     assert check(_style_with("cell-title", _rule("head"))) == ()

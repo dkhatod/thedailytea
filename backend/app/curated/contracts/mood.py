@@ -1,4 +1,4 @@
-"""The day's mood: three bounded knobs a shape may read, and the reason it states.
+"""The day's mood: three bounded parameters a shape may read, and the reason it states.
 
 `docs/art-direction.md` §8: "The engine measures the day ... It sets a mood row for
 saturation, density and how playful the moves may be. A grave news day goes quiet; a
@@ -13,7 +13,7 @@ not need a rewrite:
 - `density` — how much a page may pack (0 air, 1 tight).
 - `playfulness` — how far a move may stray from the plain grid (0 grave, 1 loud).
 
-A knob is a number between 0 and 1, never a word: a shape reads `mood.saturation` and
+A parameter is a number between 0 and 1, never a word: a shape reads `mood.saturation` and
 decides, and the number can be measured, tuned and compared. The neutral row is stated in
 `styles/magazine/mood.json` and is also the default, so a style that states no mood row
 still composes exactly as it does today.
@@ -25,9 +25,9 @@ from pydantic import Field
 
 from .common import CODE, CuratedModel, Reason
 
-#: The neutral value of every knob. Measured middle, so a shape that treats the mood as a
+#: The neutral value of every parameter. Measured middle, so a shape that treats the mood as a
 #: weight centres on the paper the engine prints today.
-NEUTRAL_KNOB = 0.5
+NEUTRAL_PARAMETER = 0.5
 
 #: The reason a neutral day states. A style or a future measurement may state another code;
 #: the sentence beside it is style data (`reason_text`), never this module's prose.
@@ -38,19 +38,19 @@ class Mood(CuratedModel):
     """The day's tone, as three bounded numbers, and the reason the paper states for them."""
 
     saturation: float = Field(
-        default=NEUTRAL_KNOB,
+        default=NEUTRAL_PARAMETER,
         ge=0,
         le=1,
         description="How much colour the ground may carry: 0 grey, 1 full.",
     )
     density: float = Field(
-        default=NEUTRAL_KNOB,
+        default=NEUTRAL_PARAMETER,
         ge=0,
         le=1,
         description="How much a page may pack: 0 air, 1 tight.",
     )
     playfulness: float = Field(
-        default=NEUTRAL_KNOB,
+        default=NEUTRAL_PARAMETER,
         ge=0,
         le=1,
         description="How far a move may stray from the plain grid: 0 grave, 1 loud.",
@@ -63,17 +63,17 @@ class Mood(CuratedModel):
 
     @property
     def is_neutral(self) -> bool:
-        """Whether every knob sits at its middle, so a shape may skip the row."""
+        """Whether every parameter sits at its middle, so a shape may skip the row."""
         return (
-            self.saturation == NEUTRAL_KNOB
-            and self.density == NEUTRAL_KNOB
-            and self.playfulness == NEUTRAL_KNOB
+            self.saturation == NEUTRAL_PARAMETER
+            and self.density == NEUTRAL_PARAMETER
+            and self.playfulness == NEUTRAL_PARAMETER
         )
 
     def reason(self) -> Reason:
         """The row as the reason the paper states: `{kind: mood, code, params}`.
 
-        The three knobs ride in `params`, so a reader sees the numbers the day was set to
+        The three parameters ride in `params`, so a reader sees the numbers the day was set to
         and the sentence beside them stays in the style's own words.
         """
         return Reason(
@@ -87,4 +87,4 @@ class Mood(CuratedModel):
         )
 
 
-__all__ = ["NEUTRAL_CODE", "NEUTRAL_KNOB", "Mood"]
+__all__ = ["NEUTRAL_CODE", "NEUTRAL_PARAMETER", "Mood"]

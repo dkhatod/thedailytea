@@ -26,7 +26,7 @@ ALLOWED: dict[str, str] = {
     ),
     "test_curated_crown.py::test_a_small_desk_keeps_the_equal_form_byte_identical": (
         "composes the equal-form counterfactual under a monkeypatched `arrange._search_crowned`, "
-        "so a key of (day, style, frame, knobs) would return the same object twice and the "
+        "so a key of (day, style, frame, parameters) would return the same object twice and the "
         "byte-identical assertion would compare a value with itself"
     ),
     "test_curated_crown.py::test_a_crown_stands_only_on_a_page_the_walk_cleared": (

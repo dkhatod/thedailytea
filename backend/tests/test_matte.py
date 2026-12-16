@@ -9,9 +9,9 @@ trusts the stated hold prints a halo. These tests pin the measure that replaces 
 - `holds_px` is arithmetic on that measure, never the file's width, and never above 1:1;
 - the plate's edge carries no fringe of the ground it was cut from
   (`test_decontamination_recovers_the_figure_colour`);
-- which model cuts which material, and what a run may spend, are rows: another tools file states
-  another model with no code (the knob), and a machine whose ceiling cannot spare the heavy model
-  states the fallback row (the same knob, one number);
+- which model cuts which material, and what a run may spend, are rows: another file states
+  another model with no code (a parameter); a machine that cannot spare the heavy model states the
+  fallback row (the same parameter, one number);
 - a picture that cannot win a cut-out states a closed reason, and a repeat pass costs nothing.
 
 The two model-backed tests read the machine's model cache and skip where it is absent: the models
@@ -48,8 +48,8 @@ def test_the_ramp_is_measured_on_known_answers() -> None:
     """A 1 px edge reads 1; an 8 px edge reads 8; a coarse mask reads its width, not its size."""
     assert matte.ramp_px(ramp_alpha(1)) == 1.0
     assert matte.ramp_px(ramp_alpha(8)) == 8.0
-    # Today's mask: 32 columns resampled to a 400 px cover. Its crossings are ~2 cells wide,
-    # which is 25 px at this size, and the stated hold would be 32 * 8 = 256 px.
+    # Today's mask: 32 columns resampled to a 400 px cover. Its crossings are ~2 cells wide, which
+    # is 25 px at this size, and the stated hold would be 32 * 8 = 256 px.
     small = Image.fromarray((ramp_alpha(1, width=32, height=32) * 255).astype("uint8"), "L")
     coarse = np.asarray(small.resize((400, 400), Image.Resampling.BILINEAR), np.float32) / 255.0
     assert matte.ramp_px(coarse) >= 8.0
@@ -92,8 +92,8 @@ def test_the_kind_comes_from_the_rows_not_from_the_pixels() -> None:
     assert matte.kind_of(None, None) == matte.tools().default_kind
 
 
-def test_knob_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
-    """The knob: another tools file states another model, another tolerance, with zero code."""
+def test_parameter_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
+    """The parameter: another tools file states another model, another tolerance, with zero code."""
     rows = json.loads(matte.TOOLS.read_text())
     assert rows["matte"]["rows"], "the shipped rows must not be empty"
     rows["matte"]["rows"][0]["model"] = "an-example-model"
@@ -116,7 +116,7 @@ def test_knob_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -
 
 
 def test_a_machine_that_cannot_spare_the_heavy_model_states_the_fallback_row() -> None:
-    """The same knob as a ceiling: a run's megabyte budget picks the lighter row for the kind."""
+    """The same parameter as a ceiling: a run's budget picks the lighter row for the kind."""
     photo_rows = [row for row in matte.tools().rows if row.kind == "photo"]
     assert len(photo_rows) >= 2, "the tools file must state a fallback row for the heavy model"
     heavy = max(row.peak_mb for row in photo_rows)

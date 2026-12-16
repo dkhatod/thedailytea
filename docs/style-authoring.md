@@ -244,7 +244,7 @@ today. `style.mood.reason()` states the row as `{kind: "mood", code, params}`, w
 numbers in `params`. The sentence beside the code is a `words.json` template.
 
 The engine does not measure the day yet (ORDER.md C4 is the contract; the measurement is a
-later layer). Change a number to change the tone a shape will read. Do not add a knob here: a
+later layer). Change a number to change the tone a shape will read. Do not add a parameter here: a
 shape that needs a new one needs a study first.
 
 ## What you may not do

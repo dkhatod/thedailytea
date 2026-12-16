@@ -2,7 +2,7 @@
 
 Owner ruling, 14 December 2026: the number is data (`QUOTE_DISPLAY_SHOWN`, carried by the style's
 `quotes_displayed`), the editor decides which of a story's own quote blocks print as display quotes,
-the plan states the decision with the reason that names the knob, and the pour prints the rest
+the plan states the decision with the reason that names the parameter, and the pour prints the rest
 inline. A quote that prints inline is still the author's words: nothing is paraphrased, summarised
 or dropped.
 
@@ -72,19 +72,19 @@ def test_a_story_shows_the_first_two_of_its_five_quotes_large() -> None:
     decision = feature_of(plan, item).quotes
     assert decision is not None, "a printed full story with quotations states how it shows them"
     assert decision.quotes == 5
-    assert decision.shown == 2, "the knob's number, and the owner ruled two"
+    assert decision.shown == 2, "the parameter's number, and the owner ruled two"
     assert decision.inline == indices[2:], "the third, fourth and fifth print in the measure"
     assert decision.shown + len(decision.inline) == decision.quotes, "every block stands once"
 
 
-def test_the_decision_states_the_knob_it_obeyed() -> None:
+def test_the_decision_states_the_parameter_it_obeyed() -> None:
     item, _ = quoted_item(quotes=5)
     decision = feature_of(plan_of(item), item).quotes
     assert decision is not None
     assert decision.reason.kind == "art"
     assert decision.reason.code == "art.quotes_displayed"
     assert decision.reason.params == {"quotes_displayed": 2, "quotes": 5}, (
-        "the reason names the knob and the count: `quotes_displayed: 2 of 5`"
+        "the reason names the parameter and the count: `quotes_displayed: 2 of 5`"
     )
     assert "pull_slot" not in decision.reason.params, (
         "no pull quote stands in place here, so nothing was substituted"
@@ -99,7 +99,7 @@ def test_the_count_is_one_function_and_the_long_read_reads_it() -> None:
     assert read.quotes == len(indices), "the paced read states the number the cap reads"
 
 
-# --- R2: the knob is data, and a body with no quotation states no decision -----------------
+# --- R2: the parameter is data, and a body with no quotation states no decision -----------------
 
 
 def test_the_number_is_the_contract_s_and_the_style_carries_it() -> None:
@@ -107,7 +107,7 @@ def test_the_number_is_the_contract_s_and_the_style_carries_it() -> None:
     assert STYLE.quotes_displayed == QUOTE_DISPLAY_SHOWN, "the house style prints the number"
 
 
-def test_a_knob_of_one_shows_one_quote_and_puts_four_in_the_measure() -> None:
+def test_a_parameter_of_one_shows_one_quote_and_puts_four_in_the_measure() -> None:
     item, indices = quoted_item(quotes=5)
     decision = feature_of(
         plan_of(item, style=STYLE.model_copy(update={"quotes_displayed": 1})), item
@@ -117,7 +117,7 @@ def test_a_knob_of_one_shows_one_quote_and_puts_four_in_the_measure() -> None:
     assert decision.quotes.inline == indices[1:]
 
 
-def test_a_knob_of_zero_puts_every_quote_in_the_measure() -> None:
+def test_a_parameter_of_zero_puts_every_quote_in_the_measure() -> None:
     item, indices = quoted_item(quotes=5)
     decision = feature_of(
         plan_of(item, style=STYLE.model_copy(update={"quotes_displayed": 0})), item
@@ -127,7 +127,7 @@ def test_a_knob_of_zero_puts_every_quote_in_the_measure() -> None:
     assert decision.quotes.inline == indices
 
 
-def test_a_knob_wider_than_the_story_shows_every_quote_it_has() -> None:
+def test_a_parameter_wider_than_the_story_shows_every_quote_it_has() -> None:
     item, _ = quoted_item(quotes=3)
     decision = feature_of(
         plan_of(item, style=STYLE.model_copy(update={"quotes_displayed": 9})), item

@@ -20,7 +20,7 @@ def _with(**row: float):
     return with_beat(load_style(), **row)
 
 
-#: The fixture's record is short but its charts fill the page; the knob is lowered to its room.
+#: The fixture's record is short but its charts fill the page; the parameter is lowered to its room.
 STYLE = _with(closing_plate_min_share=0.05, closing_plate_share=1.0)
 
 
@@ -55,7 +55,7 @@ def test_the_last_page_prints_one_tile_per_page_inside_its_room() -> None:
     assert any(f.code == "fit.colophon_sheet" for f in page.fit)
 
 
-def test_the_knob_changes_the_page_with_data_only() -> None:
+def test_the_parameter_changes_the_page_with_data_only() -> None:
     off = with_beat(STYLE, closing_plate_min_share=1.0)
     assert not _sheet(_pages(off, 14)[-1])
     tighter = _with(closing_plate_min_share=0.05, closing_plate_share=0.5)

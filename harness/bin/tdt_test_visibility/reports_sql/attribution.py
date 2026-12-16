@@ -52,7 +52,7 @@ __all__ = [
 
 REPORT_NAME = "mttc"
 
-#: Floors that decide "insufficient history" (reviewed constants, not knobs): an episode spans
+#: Floors that decide "insufficient history" (reviewed constants, not parameters): an episode spans
 #: at least two runs, so ten runs keeps one long episode from eating the window; below five
 #: closed episodes a "median" is one file's bad day.
 MIN_RUNS = 10

@@ -28,7 +28,7 @@ differ, so a truncated or tiny probe run cannot manufacture a rate. Both are
 read-only, and an empty table means "not measured" (no git snapshot to
 attribute, or no failure in the window), never a healthy suite. The loudness
 weights and the completeness floor are SQL constants, changed by a reviewed
-`reports_sql` edit, not knobs.
+`reports_sql` edit, not parameters.
 """
 
 from __future__ import annotations

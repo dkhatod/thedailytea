@@ -51,7 +51,7 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (Â
 
 - [Composition engine](composition-engine.md): stages, writer and reader contracts, style data and `PagePlan`.
 - [Decisions](composition-engine-decisions.md): production inputs, relationships, endings and pictures.
-- [Operating guide](composition-engine-operating.md): commands, corpus dates, knob and second-consumer checks.
+- [Operating guide](composition-engine-operating.md): commands, corpus dates, parameter and second-consumer checks.
 - [Gaps](composition-engine-gaps.md): recorded limitations and probes. Recheck against the current revision.
 
 ## Reference

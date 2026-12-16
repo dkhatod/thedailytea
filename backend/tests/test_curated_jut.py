@@ -5,7 +5,7 @@ Each test states one link of the chain a jut travels, so a break names itself:
 - the page edge a column stands against (`outer_edges`), and the writer's box for it;
 - the stream operation that stamps the claim on the image the author placed;
 - the form's proportions (`min_aspect`, `max_aspect`) and room cost (`ink`) are row data, so a
-  designer who changes only `beat.json` changes which pictures jut (the knob test), and a
+  designer who changes only `beat.json` changes which pictures jut (the parameter test), and a
   tall still and a wide still each find their own form (the second consumer);
 - a flow slot asks only about stills the stream holds (`landable`).
 """
@@ -85,7 +85,7 @@ def test_a_squarish_still_juts_and_a_wide_one_takes_the_leaf() -> None:
     assert _chosen(beat, px_w=1600, px_h=900, aspect_label="16:9") == "leaf_room"
 
 
-def test_the_row_is_the_knob_proportions_and_cost_are_data() -> None:
+def test_the_row_is_the_parameter_proportions_and_cost_are_data() -> None:
     """Change only the jut's row: the squarish still takes the leaf, or a wide one juts."""
     beat = beat_style()
 

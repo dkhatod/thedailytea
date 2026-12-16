@@ -106,7 +106,7 @@ class WallSpec(CuratedModel):
     max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
     #: The room the crop envelope keeps around a trusted subject, as a share of the frame.
     #: The envelope is the smallest box a still must survive in; a wider margin makes the
-    #: pictures demand squarer cells, so the same wall assigns them differently (the knob).
+    #: pictures demand squarer cells, so the same wall assigns them differently (the parameter).
     envelope_margin: float = Field(default=0.12, ge=0.0, le=0.5)
     #: How far a cell's shape may differ from its picture's envelope before the picture prints
     #: whole on a mat instead (1.0 = the envelope's own shape only).
@@ -218,7 +218,7 @@ class RoomTier(CuratedModel):
     A quiet night and a busy night are different forms, not one form with fewer rows: a lead two
     newsrooms filed sets its headline huge and prints a summary under every row, a lead fourteen
     filed sets it smaller and lists thirteen more. The tier is chosen by the lead's weight, and
-    the plan states it (`room.tier`) with the knob that chose it.
+    the plan states it (`room.tier`) with the parameter that chose it.
     """
 
     name: str = Field(pattern=CODE)

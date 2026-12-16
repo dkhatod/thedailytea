@@ -35,8 +35,8 @@ CHECK_MJS = (
     Path(__file__).parent.parent.parent / "docs" / "mockups" / "curated-edition" / "check.mjs"
 )
 
-#: Every row `check.mjs` prints, and what holds it in the engine: a rule name in
-#: `critic.RULES`, or why the engine judges it another way.
+#: Every row `check.mjs` prints, and what holds it in the engine: a rule name in `critic.RULES`, or
+#: why the engine judges it another way.
 CHECK_ROWS: dict[str, str] = {
     "features": "once",
     "hole": "hole",
@@ -66,8 +66,8 @@ CHECK_ROWS: dict[str, str] = {
     "special": "browser",
 }
 
-#: Why a row is not a rule on the plan. A reason is a sentence, so a reader knows
-#: whether the gap is deliberate or forgotten.
+#: Why a row is not a rule on the plan. A reason is a sentence, so a reader knows whether the gap is
+#: deliberate or forgotten.
 NOT_PORTED: dict[str, str] = {
     "browser": (
         "the row reads a browser: a document's scroll extent, a row's text against its "
@@ -81,10 +81,10 @@ NOT_PORTED: dict[str, str] = {
     ),
 }
 
-#: The rules that are the product's own, beyond the reference judge: `check.mjs` never had
-#: a row for them, and the sentence says what the page kit requires instead. They are rules
-#: all the same — `test_every_mapped_rule_exists_and_every_rule_is_mapped` holds them to the
-#: same set — so a new rule is either a ported row or a sentence here.
+#: The rules that are the product's own, beyond the reference judge: `check.mjs` never had a row for
+#: them, and the sentence says what the page kit requires instead. They are rules all the same —
+#: `test_every_mapped_rule_exists_and_every_rule_is_mapped` holds them to the same set — so a new
+#: rule is either a ported row or a sentence here.
 PRODUCT_RULES: dict[str, str] = {
     "cut": (
         "ADR-0088 amendment 13: a printed body is the editor's cut at a scored break, "
@@ -125,7 +125,7 @@ PRODUCT_RULES: dict[str, str] = {
     ),
     "quotes": (
         "Owner ruling, 14 December 2026: a story shows two of its own quotations large and the "
-        "rest in the reading measure. The knob is the style's `quotes_displayed`, so a page that "
+        "rest in reading measure. The parameter is the style's `quotes_displayed`, so a page that "
         "shows more is a page that disobeyed its own paper."
     ),
     "room": (

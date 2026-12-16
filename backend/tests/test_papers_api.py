@@ -118,7 +118,7 @@ async def test_create_paper_rejects_a_nul_byte_in_the_layout(
 async def test_create_paper_limit_is_enforced_by_the_service(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """The max_profiles_per_user knob: at the limit, creation refuses with
+    """The max_profiles_per_user parameter: at the limit, creation refuses with
     a coded 422 instead of minting paper n+1."""
     from app.services.papers import PaperCreateError, create_paper, get_or_create_default
 

@@ -132,7 +132,7 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
             # `extra` is the lake's own open column: the command and the guard's numbers travel
             # with the row, so a reader can say *what* ran without a second file to read.
             conn.execute(
-                "INSERT INTO env_snapshots (run_id, knobs, extra) VALUES (?,?,?)",
+                "INSERT INTO env_snapshots (run_id, parameters, extra) VALUES (?,?,?)",
                 [run_id, "{}", canonical(_measured(row))],
             )
         conn.execute("COMMIT")

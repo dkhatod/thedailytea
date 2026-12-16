@@ -89,7 +89,7 @@ def test_a_page_with_three_large_quotes_fails_a_paper_that_allows_two() -> None:
     assert [row.code for row in rows] == ["quotes.over_cap"]
     assert rows[0].page == 1
     assert rows[0].params == {"item": ITEM, "shown": 3, "cap": 2}, (
-        "the finding names the count and the knob, so a reader can check both"
+        "the finding names the count and the parameter, so a reader can check both"
     )
 
 

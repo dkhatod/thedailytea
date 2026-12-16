@@ -24,7 +24,7 @@ reproduce the join by hand.
 Both are read-only, and both are empty when the API never ran with
 `TDT_PERFORMANCE_DIR` set: an empty table means "not measured", never "fast"
 and never "tested". Thresholds are SQL constants (`thresholds` below), changed
-by a reviewed edit to this file, not a knob — the same rule as `n-plus-one`.
+by a reviewed edit to this file, not a parameter — the same rule as `n-plus-one`.
 """
 
 from __future__ import annotations

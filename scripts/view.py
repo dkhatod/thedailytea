@@ -224,11 +224,11 @@ VIEWS: tuple[View, ...] = (
         verdict=_census_verdict,
         brief=_census_brief,
         full=_census_full,
-        full_budget_bytes=18261,
+        full_budget_bytes=18291,
     ),
     View(
         name="walls",
-        reads=("scripts/tip_stamps.json", "harness/knob_proofs.toml", "harness/selftest.toml"),
+        reads=("scripts/tip_stamps.json", "harness/parameter_proofs.toml", "harness/selftest.toml"),
         query=_walls_rows,
         verdict=_walls_verdict,
         brief=_walls_page,

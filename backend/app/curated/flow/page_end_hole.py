@@ -153,7 +153,7 @@ def page_holes(paper: PagePlan, frame: Frame, min_share: float) -> dict[int, int
     """Every page the band ladder may be offered, with the depth its ink reaches.
 
     `min_share` is the shape's own `band_min_share`: the number the ladder's window reads, so a
-    page too tight for any band is not even named, and the knob moves both together.
+    page too tight for any band is not even named, and the parameter moves both together.
     """
     ended = run_ended(paper)
     found: dict[int, int] = {}

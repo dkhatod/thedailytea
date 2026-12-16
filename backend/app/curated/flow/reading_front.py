@@ -84,14 +84,14 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
     """The desk's features that print as READS: the strongest that fit its room and the shape.
 
     A desk's front is reads and its list is briefs (owner, D149). How many is the edition shape's
-    `reads` band (owner, D150), narrowed by the desk's own reading room from the ledger: a quiet
-    day opens one read, a full day several, and the rest of the day's articles print as briefs —
-    each stating `news.read_demoted` with the knob that left it out. Each read is cut to the desk's
+    `reads` band (owner, D150), narrowed by the desk's own reading room from the ledger: a quiet day
+    opens one read, a full day several, and the rest of the day's articles print as briefs — each
+    stating `news.read_demoted` with the parameter that left it out. Each read is cut to the desk's
     `page_cap` by the settle, so a read cannot outgrow the paper.
     """
-    # A full feature with no cut (the editor found no legal break) still prints its whole
-    # body: the editor priced it at those words, so a cut gate here would leave the page
-    # with only its headline and the settlement at zero (ADR-0088 amendment 13 §5).
+    # A full feature with no cut (the editor found no legal break) still prints its whole body: the
+    # editor priced it at those words, so a cut gate here would leave the page with only its
+    # headline and the settlement at zero (ADR-0088 amendment 13 §5).
     pours = [
         feature
         for feature in features
@@ -108,8 +108,8 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
     for feature in sorted(pours, key=lambda one: -one.weight):
         minutes = spends.get(f"item.{feature.item_id}.printed")
         if minutes is None:
-            # An unpriced cut (a plan without a ledger) prints as a brief: the paper never
-            # promises a read it cannot length.
+            # An unpriced cut (a plan without a ledger) prints as a brief: the paper never promises
+            # a read it cannot length.
             continue
         if len(taken) >= allowance:
             break

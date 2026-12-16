@@ -1,11 +1,12 @@
-"""The environment names the observer's knob crosses under, and nothing else.
+"""The environment names the observer's parameter crosses under, and nothing else.
 
 `TDT_COVERAGE_NIGHTLY` is the harness's own spelling. The **observed child** cannot read it:
 `backend/app/config.py` refuses any unknown `TDT_`-prefixed name (`_reject_typoed_env_vars`),
 and the FastAPI app is built inside those children, so handing it the harness spelling kills
 every module that constructs `Settings` at import. On 15 Dec that was 18 collection errors in
 the nightly feed, `not_run: 6569`, 0 tests executed, for 4 minutes -- the loop that should fill
-the lake could not collect, and said nothing. `run_core.run_command` renames the knob on the way
+the lake could not collect, and said nothing. `run_core.run_command` renames the parameter on the
+way
 out, so the harness keeps its spelling and the app keeps its contract.
 
 **Why these are not in the collector.** They are names, not measurement. `coverage_collect` is
@@ -19,7 +20,7 @@ ceiling, and a name module should never acquire a second reason to exist.
 
 from __future__ import annotations
 
-#: The coverage knob the harness sets on itself.
+#: The coverage parameter the harness sets on itself.
 COVERAGE_ENV = "TDT_COVERAGE_NIGHTLY"
 
 #: The spelling the observed child reads. `run_core.run_command` renames one to the other; see

@@ -21,7 +21,7 @@ dead.
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits,
 > the layout changes, never the material by force. Every choice states `{kind, code, params}` and
-> names its knob.
+> names its parameter.
 > — [ADR-0121](adr/0121-the-page-negotiates-with-its-material.md)
 
 Three consequences hold everywhere below:
@@ -381,7 +381,7 @@ reproducible:
 
 | Claim | Probe |
 |---|---|
-| The two land-gate test names | `grep -n 'knob\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
+| The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
 | The plan route serves the row unchanged | `backend/app/api/v1/editions.py:460-489` |

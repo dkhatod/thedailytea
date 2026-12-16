@@ -1,6 +1,7 @@
-"""The knob proofs for the numbers a *census page* prints: one more row, one more number.
+"""The parameter proofs for the numbers a *census page* prints: one more row, one more number.
 
-`scripts/knob_inputs.py` proves the numbers a lane reads off a gate's own output (a size budget,
+`scripts/parameter_inputs.py` proves the numbers a lane reads off a gate's own output (a size
+budget,
 a spawn pin, a card row, an impact fan-in). The numbers left unproved tonight were a different
 shape: each is printed by a **page** that sweeps a tree — the doc citations, the capacity price,
 the claim score, the denominator, the tier census and the scenario corpus's case count — and each
@@ -21,8 +22,10 @@ the corpus (`cases_spawn.py`, because a case is code). Both use `restored`, whic
 What these cannot see, in one line: whether the number is **right**. A page can count a phantom
 citation it invented and still be wrong about a real one; only a labelled corpus (I4) prices that.
 
-The registry (`harness/knob_proofs.toml`) names these functions; `scripts/knob_proofs.py` runs
-them and merges this `PROOFS` with the ones in `knob_inputs.py`. The split is the 700-line ceiling
+The registry (`harness/parameter_proofs.toml`) names these functions; `scripts/parameter_proofs.py`
+runs
+them and merges this `PROOFS` with the ones in `parameter_inputs.py`. The split is the 700-line
+ceiling
 and one responsibility: this module owns the *fixtures a page needs*, that one owns the gate
 outputs.
 """
@@ -45,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402 - after ROOT
-from knob_inputs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from parameter_inputs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     ProofFailed,
     restored,  # re-exported
 )
@@ -65,7 +68,7 @@ CLAIMS = ROOT / "harness" / "bin" / "claims.py"
 DENOMINATOR = ROOT / "scripts" / "denominator.py"
 TIER = ROOT / "evidence" / "tier" / "counts.py"
 TIER_TABLE = ROOT / "evidence" / "tier" / "table.tsv"
-KNOB_MANIFEST = ROOT / "harness" / "knob_proofs.toml"
+PARAMETER_MANIFEST = ROOT / "harness" / "parameter_proofs.toml"
 SPAWN_CASES = ROOT / "harness" / "scenarios" / "cases_spawn.py"
 ESCAPES = ROOT / "scripts" / "escapes.py"
 REDS_LEDGER = ROOT / "evidence" / "reds.jsonl"
@@ -77,8 +80,8 @@ CORPUS_BUDGET_S = 120
 #: register's schema is `harness/bin/claims.py`'s, not this file's, and a fixture that drifts from
 #: it must fail on the register's own refusal rather than on a copy of its rules.
 PREDICTION = {
-    "id": "knob-proof-1",
-    "lane": "knob-proof",
+    "id": "parameter-proof-1",
+    "lane": "parameter-proof",
     "claim": "a fixture claim whose outcome is written beside it",
     "predicted": {"effect": "the score counts one resolved row", "confidence": 0.9},
     "falsifier": "the score counts 0 resolved rows with this register",
@@ -86,9 +89,9 @@ PREDICTION = {
     "expires": "2026-12-31",
 }
 JUDGEMENT = {
-    "outcome_of": "knob-proof-1",
+    "outcome_of": "parameter-proof-1",
     "verdict": "held",
-    "evidence": "a knob proof wrote this row into a temp register",
+    "evidence": "a parameter proof wrote this row into a temp register",
     "judged": "2026-01-02T00:00Z",
 }
 
@@ -100,7 +103,7 @@ def _module(path: Path) -> ModuleType:
     resolves its own annotations through `sys.modules[cls.__module__]` — a module that is only
     local dies with `AttributeError: 'NoneType' object has no attribute '__dict__'`.
     """
-    name = f"knob_page_{path.stem}"
+    name = f"parameter_page_{path.stem}"
     if name in sys.modules:
         return sys.modules[name]
     spec = importlib.util.spec_from_file_location(name, path)
@@ -113,7 +116,7 @@ def _module(path: Path) -> ModuleType:
 
 
 def _register(path: Path, *, judged: bool) -> Path:
-    """A register with one prediction, and an outcome row when the knob says so."""
+    """A register with one prediction, and an outcome row when the parameter says so."""
     rows = [PREDICTION] + ([JUDGEMENT] if judged else [])
     path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), encoding="utf-8")
     return path
@@ -133,10 +136,11 @@ def a_phantom_citation_moves_the_doc_census() -> str:
 
     The row stood `unproved` for a night because the honest step was said to be "a `--root` on the
     checker". It does not need one: `scan(root)` and `seen(root)` already take the tree, and the
-    CLI is only the default. So the knob is a line on a page in a temp tree, and the direction is
+    CLI is only the default. So the parameter is a line on a page in a temp tree, and the direction
+    is
     two numbers at once — the sweep read one more citation and found one.
     """
-    root = Path(tempfile.mkdtemp(prefix="knob-citations-"))
+    root = Path(tempfile.mkdtemp(prefix="parameter-citations-"))
     try:
         (root / "docs").mkdir()
         page = root / "docs" / "page.md"
@@ -188,13 +192,14 @@ def _capacity_numbers(receipts: Path) -> tuple[int, int]:
 def a_receipt_moves_the_capacity_price() -> str:
     """`make capacity-report`: one more receipt is one more row, in its class and in the header.
 
-    The page prices command classes from a receipts file, and `--path` is the knob. Two directions,
+    The page prices command classes from a receipts file, and `--path` is the parameter. Two
+    directions,
     because the number a lane acts on is per class *and* the total: a second `pytest` run moves the
     `raw pytest` row's `n` by one, and a `make verify-static` run instead moves the total without
     touching `pytest` — a page that counted every row into every class would pass the first and
     fail the second.
     """
-    with tempfile.TemporaryDirectory(prefix="knob-capacity-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="parameter-capacity-") as tmp:
         receipts = Path(tmp) / "receipts.jsonl"
         receipts.write_text(f"{json.dumps(_receipt('pytest -q harness/tests', seconds=2.0))}\n")
         start = _capacity_numbers(receipts)
@@ -246,10 +251,11 @@ def a_judged_row_moves_the_claim_score() -> str:
 
     The page a lane quotes ("hit 60 %") is computed from resolved claims only, and an open
     prediction must not move it — that is the whole distinction the quarantine exists for. So the
-    knob is an outcome row in the same register: `0` resolved with the prediction alone, `1` with
+    parameter is an outcome row in the same register: `0` resolved with the prediction alone, `1`
+    with
     its judgement, `0` again when the outcome row is removed.
     """
-    with tempfile.TemporaryDirectory(prefix="knob-claims-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="parameter-claims-") as tmp:
         register = _register(Path(tmp) / "claims.jsonl", judged=False)
         open_only = _claim_score(register)
         if open_only[0] != 0:
@@ -290,7 +296,7 @@ def a_register_row_moves_the_denominator() -> str:
     `1/1 (100.0 %) — PARTIAL` as soon as a resolved prediction exists — the header's `PARTIAL`
     count moving with it, which is the number the ratchet reads.
     """
-    with tempfile.TemporaryDirectory(prefix="knob-denominator-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="parameter-denominator-") as tmp:
         root = Path(tmp)
         before_header, before_row = _denominator_claims_row(root)
         _register(root / "claims.jsonl", judged=True)
@@ -342,10 +348,10 @@ def a_table_row_moves_the_tier_census() -> str:
     This is the one page here with no path argument — `counts.py` reads `table.tsv` beside itself —
     so the proof changes the tracked table and puts the bytes back (`restored` asserts
     `git status --porcelain`). The pinned line lives in `PROPOSAL.md`, so a row the page does not
-    carry is also the red the row exists for: exit 0 before the knob, 1 after it.
+    carry is also the red the row exists for: exit 0 before the parameter, 1 after it.
     """
     kept = TIER_TABLE.read_bytes()
-    with tempfile.TemporaryDirectory(prefix="knob-tier-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="parameter-tier-") as tmp:
         proposal = Path(tmp) / "PROPOSAL.md"
         before_line, before_code = _tier_line(proposal)
         if before_code != 2:
@@ -367,7 +373,7 @@ def a_table_row_moves_the_tier_census() -> str:
             if grown and not grown.endswith("\n"):
                 grown += "\n"
             TIER_TABLE.write_text(
-                grown + "script\tknob_proof_phantom.py\trepo\ta row no audit lists\n",
+                grown + "script\tparameter_proof_phantom.py\trepo\ta row no audit lists\n",
                 encoding="utf-8",
             )
             after_line, after_code = _tier_line(proposal)
@@ -382,7 +388,7 @@ def a_table_row_moves_the_tier_census() -> str:
             f"a page that does not carry the new line exited {after_code}, not the 1 a mismatch is"
         )
     if TIER_TABLE.read_bytes() != kept:
-        raise ProofFailed("the table was not put back byte for byte after the knob")
+        raise ProofFailed("the table was not put back byte for byte after the parameter")
     again_line, _again_code = _tier_line(proposal)
     if again_line != before_line:
         raise ProofFailed(f"after the restore the line is {again_line!r}, not {before_line!r}")
@@ -397,50 +403,50 @@ def a_table_row_moves_the_tier_census() -> str:
 
 def _registry_counts(manifest: Path) -> tuple[int, str]:
     """`(rows registered, the summary line)` — the registry, before any proof runs."""
-    module = _module(ROOT / "scripts" / "knob_proofs.py")
+    module = _module(ROOT / "scripts" / "parameter_proofs.py")
     rows = module.load_registry(manifest)
     verdicts = tuple(module.Verdict(row, module.NO_PROOF, row.unproved) for row in rows)
     summary = next(
-        one for one in module.render(verdicts).splitlines() if one.startswith("knob proofs: ")
+        one for one in module.render(verdicts).splitlines() if one.startswith("parameter proofs: ")
     )
     return len(rows), summary
 
 
 def a_phantom_row_moves_the_proof_count() -> str:
-    """`make knob-proofs`: the first number on the page is read from the manifest, not typed.
+    """`make parameter-proofs`: the first number on the page is read from the manifest, not typed.
 
     A registry that counts its own rows by hand would be the exact failure this module exists to
     catch, so the count is data: one more `[[instrument]]` row in a copy of the manifest is one
     more number on the page, and a row carrying both a `proof` and an `unproved` reason is a
     CONFIG refusal with the row named.
     """
-    with tempfile.TemporaryDirectory(prefix="knob-registry-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="parameter-registry-") as tmp:
         extra = """
 [[instrument]]
-name = "knob-phantom"
-entry = "scripts/knob_inputs_pages.py"
-command = "make knob-phantom"
+name = "parameter-phantom"
+entry = "scripts/parameter_inputs_pages.py"
+command = "make parameter-phantom"
 number = "a number no instrument prints"
 proves = "nothing: this row exists only in a copy, inside a temp directory"
 unproved = "a phantom row: it is the input of this proof, never a registry entry"
 """
-        copy = Path(tmp) / "knob_proofs.toml"
-        copy.write_text(KNOB_MANIFEST.read_text(encoding="utf-8") + extra, encoding="utf-8")
+        copy = Path(tmp) / "parameter_proofs.toml"
+        copy.write_text(PARAMETER_MANIFEST.read_text(encoding="utf-8") + extra, encoding="utf-8")
         grown, grown_summary = _registry_counts(copy)
         both = extra.replace(
             "unproved =", 'proof = "a_phantom_row_moves_the_proof_count"\nunproved ='
         )
-        copy.write_text(KNOB_MANIFEST.read_text(encoding="utf-8") + both, encoding="utf-8")
+        copy.write_text(PARAMETER_MANIFEST.read_text(encoding="utf-8") + both, encoding="utf-8")
         try:
             _registry_counts(copy)
         except Exception as err:  # `load_registry` raises its own ConfigError
             refused = str(err)
         else:
             raise ProofFailed("a row with a proof and an unproved reason loaded: no refusal")
-    real, _summary = _registry_counts(KNOB_MANIFEST)
+    real, _summary = _registry_counts(PARAMETER_MANIFEST)
     if grown != real + 1:
         raise ProofFailed(f"{real} rows became {grown}, not one more")
-    if not grown_summary.startswith(f"knob proofs: {grown} number(s)"):
+    if not grown_summary.startswith(f"parameter proofs: {grown} number(s)"):
         raise ProofFailed(f"the page did not count the row: {grown_summary!r}")
     if "registered twice" not in refused and "exactly one of" not in refused:
         raise ProofFailed(f"the refusal did not name the row's fault: {refused!r}")
@@ -457,9 +463,9 @@ unproved = "a phantom row: it is the input of this proof, never a registry entry
 #: commit.
 EXTRA_CASE = """
 
-from dataclasses import replace as _replace  # the knob proof's case; it leaves with it
+from dataclasses import replace as _replace  # the parameter proof's case; it leaves with it
 
-CASES = (*CASES, _replace(CASES[0], name="knob-extra-case"))
+CASES = (*CASES, _replace(CASES[0], name="parameter-extra-case"))
 """
 
 
@@ -489,7 +495,8 @@ def a_labelled_case_moves_the_scenario_count() -> str:
     """`make scenarios`: the case count is the corpus on disk, so one more case is one more judged.
 
     The summary line prints `48 cases`, and a corpus's whole claim is that the number is what was
-    judged: a typed 48 is a page agreeing with a corpus nobody grew. So the knob is the corpus -
+    judged: a typed 48 is a page agreeing with a corpus nobody grew. So the parameter is the corpus
+    -
     one more `Case` in `cases_spawn.py`, appended inside `restored` and put back byte for byte -
     and the direction is the summary's total and nothing else, because the added case is copied
     from one that holds: 48 cases → 49 with no instrument below its floor, then 48 again.
@@ -540,7 +547,7 @@ def a_phantom_red_moves_the_escape_count() -> str:
     """`scripts/escapes.py`: duplicating one escaped reds row is one more escape, not a typed 3.
 
     The numerator is derived from `evidence/reds.jsonl` and asked of git whether the named guard
-    existed at the row's entry sha, so the knob is one more row naming the same guard: the page
+    existed at the row's entry sha, so the parameter is one more row naming the same guard: the page
     must print one more escape, one more decidable defect and one more observed defect, and
     deleting the line must put the reading back.
     """
@@ -555,7 +562,7 @@ def a_phantom_red_moves_the_escape_count() -> str:
     source = next((row for row in rows if row.get("id") == source_id), None)
     if source is None:
         raise ProofFailed(f"the escaped row {source_id} is not in {REDS_LEDGER.name}")
-    extra = json.dumps({**source, "id": "knob-escape-proof"}, sort_keys=True) + "\n"
+    extra = json.dumps({**source, "id": "parameter-escape-proof"}, sort_keys=True) + "\n"
     original = REDS_LEDGER.read_bytes()
     with restored(REDS_LEDGER):
         REDS_LEDGER.write_bytes(original + extra.encode("utf-8"))
@@ -575,8 +582,9 @@ def a_phantom_red_moves_the_escape_count() -> str:
     )
 
 
-#: The proofs this module owns, by the name a row's `proof` field uses. `scripts/knob_proofs.py`
-#: merges this with `knob_inputs.PROOFS`; a row naming a name in neither is red.
+#: The proofs this module owns, by the name a row's `proof` field uses.
+#: `scripts/parameter_proofs.py`
+#: merges this with `parameter_inputs.PROOFS`; a row naming a name in neither is red.
 PROOFS: dict[str, Callable[[], str]] = {
     "a_phantom_citation_moves_the_doc_census": a_phantom_citation_moves_the_doc_census,
     "a_receipt_moves_the_capacity_price": a_receipt_moves_the_capacity_price,

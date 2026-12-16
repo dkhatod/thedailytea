@@ -6,7 +6,7 @@ questions, and every answer is pages rather than a number:
     # the pin: the ladder's own step (learned) vs a step it did not choose
     uv run python scripts/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1
 
-    # any style knob as data, paired against the shipped ladder
+    # any style parameter as data, paired against the shipped ladder
     uv run python scripts/engine_ab.py --day live-2026-11-16 --restyle 'fit.scale_steps=[-0.5]'
 
     # an identity claim, as a test: red if any compared page moves
@@ -148,7 +148,7 @@ def _argument_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="PATH=JSON",
         help=(
-            "one more composition with a style knob changed, e.g. "
+            "one more composition with a style parameter changed, e.g. "
             "--restyle 'fit.scale_steps=[-0.5]' (repeatable; paired against the desked ladder)"
         ),
     )
@@ -261,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         engines.append(engine)
         _announce(engine)
 
-    # Any style knob as data: the same A/B with the change in the style rows instead of the
+    # Any style parameter as data: the same A/B with the change in the style rows instead of the
     # ladder. This is what makes the command an instrument rather than a pin demonstration.
     for path, value in styles:
         variant = f"{path}={json.dumps(value, separators=(',', ':'))}"
@@ -422,7 +422,7 @@ def _announce(engine: Engine) -> None:
 
 
 def _restyles(asked: Sequence[str]) -> list[tuple[str, Any]]:
-    """`PATH=JSON` pairs, parsed once, so a malformed knob fails before a 45-second compose."""
+    """`PATH=JSON` pairs, parsed once, so a malformed parameter fails before a 45-second compose."""
     parsed: list[tuple[str, Any]] = []
     for one in asked:
         path, sep, raw = one.partition("=")

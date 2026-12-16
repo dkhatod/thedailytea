@@ -580,7 +580,7 @@ def test_this_checkout_declares_where_its_python_lives() -> None:
 
 
 def test_the_layout_is_data_so_the_graph_follows_the_declaration(tmp_path: Path) -> None:
-    """Change the data alone and the answer changes: the knob the seam forced has a wire.
+    """Change the data alone and the answer changes: the parameter the seam forced has a wire.
 
     The same tree twice -- `lib/uses.py` imports `lonely` -- with only `scan_roots` differing.
     Declared, the file has its importer and `make impact` names it; undeclared, the graph is

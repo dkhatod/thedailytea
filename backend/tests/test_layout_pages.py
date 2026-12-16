@@ -238,7 +238,7 @@ def test_quiet_section_does_not_spend_an_opening_page() -> None:
 def _full_paper(count: int = 40) -> list[Section]:
     """A paper whose one block holds more stories than the ceiling allows.
 
-    Short stories in explicit, knob-independent numbers: callers pin the
+    Short stories in explicit, parameter-independent numbers: callers pin the
     ceiling to 2 via the `page_ceiling` fixture and pass a count that
     overflows it, without page-long stories that would be cut at the
     front page before ever reaching it. (The old `EDITION_PAGES_MAX * 4

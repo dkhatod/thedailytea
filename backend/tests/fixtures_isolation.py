@@ -37,7 +37,7 @@ def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     at the working directory, so each test states its own configuration
     explicitly instead of inheriting one.
     """
-    # Corpus-location knobs are explicit test configuration (like
+    # Corpus-location parameters are explicit test configuration (like
     # TEST_DATABASE_URL): a lane pointing them at an empty directory must see
     # the absence it asked for, including in subprocess probes the tests spawn.
     keep = {"TDT_CORPUS_DIR", "TDT_REFETCHED_CORPUS", "TDT_MEASURED_CORPUS"}
@@ -64,7 +64,7 @@ def page_ceiling(monkeypatch: pytest.MonkeyPatch):
 
     Ceiling-overflow tests should state a tiny ceiling (2) and small inputs
     instead of constructing hundreds of items sized to today's default —
-    the knob's default has moved before (24 -> 100) and broken every test
+    the parameter's default has moved before (24 -> 100) and broken every test
     that hardcoded material counts against it.
 
     Patching the resolver in each consumer namespace (not the env) is

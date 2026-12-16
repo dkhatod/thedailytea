@@ -77,7 +77,7 @@ def derived_sources() -> tuple[Path, ...]:
 
     No hand list: a new reader anywhere under those trees is scanned without editing this file
     (the app's own sources are scanned too: `backend/app/main.py` reads `TDT_API_HOST`). Tests are
-    excluded because they set deliberate junk names; they are not readers of a knob.
+    excluded because they set deliberate junk names; they are not readers of a parameter.
     """
     found = [REPO / "conftest.py", MAKEFILE]
     for base in (REPO / "scripts", REPO / "harness", REPO / "backend" / "app"):
@@ -95,7 +95,8 @@ def derived_sources() -> tuple[Path, ...]:
 def derived_tdt_names() -> tuple[str, ...]:
     """Every `TDT_` name the repository's own sources mention, minus the app's settings.
 
-    Scanned rather than mirrored: a hand-maintained list of the guard's knobs is what let families
+    Scanned rather than mirrored: a hand-maintained list of the guard's parameters is what let
+    families
     such as `TDT_LIFE_EVENTS` and `TDT_COVERAGE_NIGHTLY` cross into
     `Settings` unnoticed (16 Dec). The `+` needs a suffix because bare `TDT_` is the prefix's
     prose, not a variable name, and the left boundary keeps `OBSERVER_OWNED_TDT_ENV` from
@@ -109,7 +110,7 @@ def derived_tdt_names() -> tuple[str, ...]:
     return tuple(sorted(found - app_known_tdt_names()))
 
 
-def knob_value(name: str) -> str:
+def parameter_value(name: str) -> str:
     """A valid rung keeps conftest's profile refusal from masking `Settings` on a profile name."""
     return "laptop-shared" if name.endswith("_PROFILE") else "1"
 
@@ -190,12 +191,13 @@ def test_the_target_name_is_the_row_not_a_second_string_that_can_disagree() -> N
 def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two rules, one seam: the guard's knob is outside `TDT_`, and a typo in a setting still reds.
+    """Two rules, one seam: the guard's parameter is outside `TDT_`, and a typo in a setting still
+    reds.
 
     Measured before this (16 Dec): `KIT_GUARD` exported `TDT_KIT` into every guarded command, so
     `make verify-fast`'s suite stage died at collection -- `unknown environment variable(s):
     TDT_KIT` in `harness/tests/test_schemathesis_app.py` -- because the child builds `Settings`,
-    which refuses every unknown `TDT_` name (`backend/app/config.py`). The knob now carries
+    which refuses every unknown `TDT_` name (`backend/app/config.py`). The parameter now carries
     memguard's own prefix instead, like `VISIBILITY_HOME` lives outside `TDT_`. The app's rule is
     untouched: a mis-typed setting (`TDT_TYPOED_SETTING_NAME`) still raises.
     """
@@ -228,16 +230,17 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
     """Derived, not enumerated: the three later families red here, not after a lane hits them.
 
     `Settings` refuses every unknown `TDT_` name; the guard's own sources may mention `TDT_` names
-    (its knobs, the capacity helper's, the test runner's), and every one not declared by the app
+    (its parameters, the capacity helper's, the test runner's), and every one not declared by the
+    app
     must be kept from the child. Setting every derived name at once runs the Settings-building
     suite; a hand-maintained mirror would pass while missing a family, as it did on 16 Dec.
     """
-    knobs = derived_tdt_names()
-    assert knobs, "the scan found no TDT_ names; it is not reading its sources"
+    parameters = derived_tdt_names()
+    assert parameters, "the scan found no TDT_ names; it is not reading its sources"
     assert app_known_tdt_names() == guard_env.declared_tdt_names(REPO)
     popped = guard_env.popped_tdt_names(REPO)
-    assert set(knobs) == set(popped), (knobs, popped)
-    assert not (app_known_tdt_names() & set(knobs)), "a declared setting belongs in the child"
+    assert set(parameters) == set(popped), (parameters, popped)
+    assert not (app_known_tdt_names() & set(parameters)), "a declared setting belongs in the child"
     assert "TDT_TYPOED_SETTING_NAME" not in popped
     rows = tmp_path / "receipts.jsonl"
     env = {
@@ -246,7 +249,7 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
         "MEMGUARD_QUIET": "1",
         "MEMGUARD_KIT": "verify-fast",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-        **{name: knob_value(name) for name in knobs},
+        **{name: parameter_value(name) for name in parameters},
     }
     suite = REPO / "harness" / "tests" / "test_schemathesis_app.py"
     done = proc.run(
@@ -255,13 +258,15 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
         cwd=tmp_path,
         timeout=120,
     )
-    assert done.code == 0, (knobs, done.code, done.stderr[-1200:])
-    assert "7 passed" in done.stdout, (knobs, done.stdout[-400:])
+    assert done.code == 0, (parameters, done.code, done.stderr[-1200:])
+    assert "7 passed" in done.stdout, (parameters, done.stdout[-400:])
     row = json.loads(rows.read_text().splitlines()[-1])
     assert row["kit"] == "verify-fast" and row["exit"] == 0, row
 
 
-def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path: Path) -> None:
+def test_the_capacity_helper_strips_every_derived_parameter_before_the_child(
+    tmp_path: Path,
+) -> None:
     """The helper forks the child, so it is the second launch path that must strip them too.
 
     The helper is taken directly (`python -m harness.core.capacity guard`) with the pytest
@@ -269,8 +274,8 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
     `.venv`, so CI had no proof of `capacity_guard._spawn`'s scrub at all. `plan` and `stats`
     prove the helper reached `_spawn`; the child prints the `TDT_` names it inherited.
     """
-    knobs = derived_tdt_names()
-    assert knobs, "the scan found no TDT_ names; it is not reading its sources"
+    parameters = derived_tdt_names()
+    assert parameters, "the scan found no TDT_ names; it is not reading its sources"
     rows = tmp_path / "receipts.jsonl"
     plan = tmp_path / "plan"
     stats = tmp_path / "stats"
@@ -280,7 +285,7 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
         "MEMGUARD_QUIET": "1",
         "MEMGUARD_KIT": "verify-fast",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-        **{name: knob_value(name) for name in knobs},
+        **{name: parameter_value(name) for name in parameters},
     }
     probe = (
         "import json, os; print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
@@ -360,12 +365,12 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
     ), (done.stdout, done.stderr)
 
 
-def test_a_nested_guard_keeps_the_callers_own_knobs_in_the_inner_row(tmp_path: Path) -> None:
-    """The guard's caller knobs cross in `MEMGUARD_*`, so an inner guard still sees them.
+def test_a_nested_guard_keeps_the_callers_own_parameters_in_the_inner_row(tmp_path: Path) -> None:
+    """The guard's caller parameters cross in `MEMGUARD_*`, so an inner guard still sees them.
 
     Before: `TDT_CAPACITY=0 TDT_WEIGHT=7 TDT_LANE=probe TDT_CLASS=gate sh scripts/memguard.sh
     512 60 sh scripts/memguard.sh 512 60 true` lost lane/class/weight and recorded
-    capacity=held in the inner row, because the outer guard popped its own TDT_-prefixed knobs
+    capacity=held in the inner row, because the outer guard popped its own TDT_-prefixed parameters
     before launching the inner guard. The base (0947fc175) kept all four.
 
     The guard picks its helper as `.venv/bin/python`, else `uv run python`, else `python3` on

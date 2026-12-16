@@ -165,7 +165,7 @@ def test_walls_rows_are_the_four_walls() -> None:
     assert len(rows) == 4
     assert {str(row["wall"]) for row in rows} == {
         "sabotage",
-        "knob-proofs",
+        "parameter-proofs",
         "scenarios",
         "parity",
     }

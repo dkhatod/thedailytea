@@ -1,28 +1,23 @@
 """The lake's tables, as data: one list, three behaviours, one version.
 
-The lake's shape used to live in three hand-mirrored places — the DDL tuple in `lake.SCHEMA`,
-`federation._MERGE_TABLES`, and `lake_ingest._RUN_DELETE_SQL`/`_RUN_DELETE_IN_SQL` — each one
-annotated "mirrors the SCHEMA above", plus a `SCHEMA = 1` in the package `__init__` that nothing
-read and that collided by name with the DDL tuple. Nothing could see the three disagree: a table
-added to one copy silently kept the other two behaviours.
-
-So the table is the row of data now, and the three behaviours are functions over it:
-:func:`statements` (what a writable connect executes), :func:`merge_tables` (what federation
-copies between lakes) and :func:`delete_sql` (what `prune_lake` and a re-ingest delete with a
-run). Adding a table is one entry here; no other file lists tables.
+The lake's shape used to live in three hand-mirrored copies — the DDL tuple in `lake.SCHEMA`,
+`federation._MERGE_TABLES` and the delete SQL in `lake_ingest` — each annotated "mirrors the
+SCHEMA above", plus an unread `SCHEMA = 1` in `__init__`. The table is one row of data now and the
+three behaviours are functions over it: :func:`statements` (writable connect), :func:`merge_tables`
+(federation) and :func:`delete_sql` (prune and re-ingest). Adding a table is one entry here; no
+other file lists tables.
 
 Two fields are policies, not shape, and they carry why:
 
 - ``travels`` — copied by :func:`federation.merge_lake_file`. Six tables stay home because each
-  describes *this* checkout rather than the runs in it: ``product_spans`` and ``route_owners`` name
-  the app and its routes as they stand here, ``file_churn`` this git window, ``report_usage`` and
-  ``selection_runs`` this operator, ``friction_filed`` the manager's inbox. ``lake_meta`` is this
-  file's own version and never travels: importing a source's stamp would relabel the target.
+  describes *this* checkout, not its runs: ``product_spans`` and ``route_owners`` name the app and
+  its routes here, ``file_churn`` this git window, ``report_usage`` and ``selection_runs`` this
+  operator, ``friction_filed`` the inbox. ``lake_meta`` never travels: importing a source's stamp
+  would relabel the target.
 - ``per_run`` — rows keyed by ``run_id``, so pruning a run deletes them and a second ingest of the
   same run replaces them instead of doubling them.
 
-``SCHEMA_VERSION`` is the layout contract behind all of it. A lake written by a
-*newer* tool is
+``SCHEMA_VERSION`` is the layout contract behind all of it. A lake written by a *newer* tool is
 refused by the merge (:class:`LakeVersionError`), because named-column intersection would silently
 drop the columns only that tool knows. An older lake has no ``lake_meta`` row at all and still
 merges: merging an older lake is what federation is for.
@@ -30,17 +25,20 @@ merges: merging an older lake is what federation is for.
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from .receipt_sources import DDL as RECEIPT_SOURCES
 
 #: Bumped when the layout changes in a way an older reader would silently mishandle.
-#: 2 adds `lake_meta` (the version row itself) to the 1 schema every earlier lake carries.
-#: `run_blobs` (ADR-0192) stays additive without a bump: an older *reader* merges by named-column
-#: intersection, so it drops the table and reads those runs as "content not recorded" -- the
-#: same honest `unknown` this file's own readers show for rows that predate it. Nothing is
-#: silently wrong.
-SCHEMA_VERSION = 2
+#: 2 adds `lake_meta`; 3 renames `env_snapshots.knobs` to `parameters` (a v2 reader merging a v3
+#: lake would intersect the columns to nothing and drop every env row, so it refuses instead).
+#: A writable connect renames an existing v2 lake in place via :func:`apply_column_renames`; reads
+#: never migrate (a read-only open still fails loudly on the old name), and deleting the gitignored
+#: lake then `make visibility-ingest` rebuilds it. `run_blobs` (ADR-0192) stays additive without a
+#: bump: an older *reader* merges by named-column intersection, so it drops the table and reads
+#: those runs as "content not recorded" -- the same honest `unknown` this file's own readers show
+#: for rows that predate it. Nothing is silently wrong.
+SCHEMA_VERSION = 3
 
 
 class LakeVersionError(RuntimeError):
@@ -57,8 +55,7 @@ class Table(NamedTuple):
     per_run: bool = False
 
 
-#: Every table, in creation order. A table is created here before anything references it, so the
-#: order is load-bearing only for readers: migrations and indexes run after this list.
+#: Every table in creation order (created before referenced); migrations and indexes run last.
 TABLES: tuple[Table, ...] = (
     Table(
         "runs",
@@ -91,7 +88,7 @@ TABLES: tuple[Table, ...] = (
         "env_snapshots",
         "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"
         " python_version VARCHAR, pillow_version VARCHAR, platform VARCHAR,"
-        " corpus_present BOOLEAN, model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
+        " corpus_present BOOLEAN, model_files_present BOOLEAN, parameters VARCHAR, extra VARCHAR)",
         pk=("run_id",),
         travels=True,
         per_run=True,
@@ -104,11 +101,10 @@ TABLES: tuple[Table, ...] = (
         travels=True,
         per_run=True,
     ),
-    # What a run measured, when its sha cannot say: one row per path whose content in the
-    # worktree differed from HEAD at run start, holding git's own blob id for it (NULL when the
-    # path was deleted). A run with no rows and `git_snapshots.dirty = false` measured the commit;
-    # a dirty run with no rows predates this table, so it proves nothing (ADR-0192: evidence joins
-    # by content, and an absence is `unknown`, never a guess).
+    # What a run measured when its sha cannot say: one row per path whose worktree content differed
+    # from HEAD at run start, holding git's blob id (NULL when deleted). No rows with
+    # `git_snapshots.dirty = false` measured the commit; a dirty run with none predates this table
+    # and proves nothing (ADR-0192: evidence joins by content; absence is `unknown`, never a guess).
     Table(
         "run_blobs",
         "CREATE TABLE IF NOT EXISTS run_blobs (run_id VARCHAR, path VARCHAR, blob VARCHAR,"
@@ -125,10 +121,9 @@ TABLES: tuple[Table, ...] = (
         pk=("job_id", "stage", "ended_unix_ms"),
         travels=True,
     ),
-    # Product runtime spans: one row per HTTP request, written by the API when
-    # TDT_PERFORMANCE_DIR is set (the worker's job spans share this lake but
-    # have no route or status). `route` is the template, never a raw path, so a
-    # group-by answers "which route" instead of "which request".
+    # Product runtime spans: one HTTP request per row, written by the API when TDT_PERFORMANCE_DIR
+    # is set (the worker's job spans share this lake but have no route or status). `route` is the
+    # template, never a raw path, so a group-by answers "which route", not "which request".
     Table(
         "product_spans",
         "CREATE TABLE IF NOT EXISTS product_spans (span_id VARCHAR, method VARCHAR,"
@@ -137,10 +132,9 @@ TABLES: tuple[Table, ...] = (
         " PRIMARY KEY (span_id, ended_unix_ms))",
         pk=("span_id", "ended_unix_ms"),
     ),
-    # Route ownership: the path template -> handler module key that joins the
-    # product's spans to the coverage tables. Derived from the FastAPI app at
-    # ingest (route_map.py) and replaced wholesale, so reports stay pure SQL and
-    # `observe sql` can reproduce the join by hand.
+    # Route ownership: the path template -> handler module key joining product spans to coverage.
+    # Derived from the FastAPI app at ingest (route_map.py), replaced wholesale so reports stay
+    # pure SQL and `observe sql` can reproduce the join by hand.
     Table(
         "route_owners",
         "CREATE TABLE IF NOT EXISTS route_owners (route VARCHAR, method VARCHAR,"
@@ -153,16 +147,12 @@ TABLES: tuple[Table, ...] = (
         " filed_at TIMESTAMP, note VARCHAR)",
         pk=("signature",),
     ),
-    # Nightly per-test coverage (TDT_COVERAGE_NIGHTLY): one row per
-    # (run, nodeid, source file); line_ranges is the flattened
-    # [start, end, ...] compression of the executed line numbers and sha
-    # is the source file's content digest at ingest (NULL when the file
-    # no longer exists). coverage_runs is the completeness marker: a row
-    # exists only when worker data files were discovered for the run.
-    # runner distinguishes the two producers sharing these tables: 'pytest'
-    # rows carry per-test nodeids, 'vitest' rows carry test-file nodeids
-    # (file-level aggregate coverage). Rows written before this column
-    # existed keep runner NULL, which readers treat as legacy 'pytest'.
+    # Nightly per-test coverage (TDT_COVERAGE_NIGHTLY): one row per (run, nodeid, source file);
+    # line_ranges is the flattened [start, end, ...] of executed lines, sha the source file's digest
+    # at ingest (NULL when gone). coverage_runs is the completeness marker: a row exists only when
+    # worker data files were discovered. runner distinguishes the producers: 'pytest' rows carry
+    # per-test nodeids, 'vitest' rows test-file nodeids (file-level aggregate); rows written before
+    # the column keep runner NULL, which readers treat as legacy 'pytest'.
     Table(
         "test_coverage",
         "CREATE TABLE IF NOT EXISTS test_coverage (run_id VARCHAR, nodeid VARCHAR,"
@@ -180,22 +170,19 @@ TABLES: tuple[Table, ...] = (
         travels=True,
         per_run=True,
     ),
-    # Churn: one row per path in the window, refreshed by `ingest_churn`
-    # (delete-then-insert; a materialised view, so history is not this
-    # table's job). last_sha/last_at name the newest commit touching the
-    # path, which is the second question a reader asks after a high count.
-    # The report multiplies it with coverage; `ingest_churn` is the only
-    # writer.
+    # Churn: one row per path in the window, refreshed by `ingest_churn` (delete-then-insert; a
+    # materialised view, so history is not this table's job). last_sha/last_at name the newest
+    # commit touching the path, the second question after a high count; the report multiplies it
+    # with coverage and `ingest_churn` is the only writer.
     Table(
         "file_churn",
         "CREATE TABLE IF NOT EXISTS file_churn (source_file VARCHAR PRIMARY KEY,"
         " commits BIGINT, last_sha VARCHAR, last_at TIMESTAMP)",
         pk=("source_file",),
     ),
-    # Triage, as a fact rather than a memory: "this red is pre-existing" is written down once
-    # per (run, file), INSERT-only, so `test_results` stays append-only. The operator's answer,
-    # not the machine's -- which is why it is excluded from lake federation (`_MERGE_TABLES`):
-    # whether a red is ours says nothing about another clone's. Read by `mttc`.
+    # Triage as a fact: "this red is pre-existing" is written once per (run, file), INSERT-only,
+    # so `test_results` stays append-only. The operator's answer, not the machine's -- excluded
+    # from federation: another clone's answer says nothing about ours. Read by `mttc`.
     Table(
         "red_attributions",
         "CREATE TABLE IF NOT EXISTS red_attributions (run_id VARCHAR, file VARCHAR,"
@@ -203,10 +190,9 @@ TABLES: tuple[Table, ...] = (
         pk=("run_id", "file"),
         travels=False,  # operator-local triage; another clone's answer says nothing about ours
     ),
-    # Shadow-mode selection log (phase 4 step 2): one row per recorded
-    # `observe affected --record`. reasons[i] is the ';'-joined reason list
-    # for selected_nodeids[i] (parallel arrays keep the row flat).
-    # escaped_* stay NULL until compute_escapes scores later runs.
+    # Shadow-mode selection log (phase 4 step 2): one row per recorded `observe affected --record`;
+    # reasons[i] is the ';'-joined reason list for selected_nodeids[i] (parallel arrays keep the row
+    # flat). escaped_* stay NULL until compute_escapes scores later runs.
     Table(
         "selection_runs",
         "CREATE TABLE IF NOT EXISTS selection_runs (run_id VARCHAR, pr VARCHAR,"
@@ -216,20 +202,18 @@ TABLES: tuple[Table, ...] = (
         " created_at TIMESTAMP, PRIMARY KEY (run_id, pr))",
         pk=("run_id", "pr"),
     ),
-    # Report/route usage telemetry: one append row per executed report,
-    # sql, affected or agent-loop route (recorded best-effort by cli;
-    # names only, never the sql text or params). Interrogate with
-    # `observe sql "SELECT surface, name, COUNT(*) AS n FROM report_usage
-    # GROUP BY surface, name ORDER BY n DESC"` before pruning a surface.
+    # Report/route usage telemetry: one append row per executed report, sql, affected or agent-loop
+    # route (best-effort by cli; names only, never sql text or params). Interrogate with
+    # `observe sql "SELECT surface, name, COUNT(*) AS n FROM report_usage GROUP BY surface, name
+    # ORDER BY n DESC"` before pruning a surface.
     Table(
         "report_usage",
         "CREATE TABLE IF NOT EXISTS report_usage (invoked_at TIMESTAMP, surface VARCHAR,"
         " name VARCHAR, via VARCHAR)",
     ),
-    # The version row itself: `schema_version` is read by a merge to refuse a lake
-    # this tool cannot read. `key`/`value` because a later fact about this file
-    # (a source checkout, a rebuild date) belongs beside the version, not in a
-    # second one-column table.
+    # The version row itself: `schema_version` is read by a merge to refuse a lake this tool cannot
+    # read. `key`/`value` because a later fact about this file (a source checkout, a rebuild date)
+    # belongs beside the version, not in a second one-column table.
     Table(
         "lake_meta",
         "CREATE TABLE IF NOT EXISTS lake_meta (key VARCHAR PRIMARY KEY, value VARCHAR)",
@@ -237,19 +221,23 @@ TABLES: tuple[Table, ...] = (
     ),
 )
 
-#: Additive migrations: an older lake gains the column in place, and rows keep NULL (the readers
+#: Additive migrations: an older lake gains the column in place, old rows keep NULL (readers
 #: coalesce back to the older column). They run after :data:`TABLES`, so their targets exist.
 MIGRATIONS: tuple[str, ...] = (
     "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS skip_reason VARCHAR",
-    # The durable per-test identity for runners whose nodeid embeds volatile location
-    # (vitest unit_key); NULL on old rows.
+    # Durable per-test identity for nodeids with volatile location (vitest); NULL on old rows.
     "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS name_fingerprint VARCHAR",
-    # Microsecond total (sub-ms tests truncate to 0 in total_ms); NULL on old/vitest
-    # rows, reports coalesce back to total_ms.
+    # Microsecond total (sub-ms truncates to 0 in total_ms); NULL reports coalesce to total_ms.
     "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS total_us BIGINT",
     "ALTER TABLE test_coverage ADD COLUMN IF NOT EXISTS runner VARCHAR",
     "ALTER TABLE coverage_runs ADD COLUMN IF NOT EXISTS runner VARCHAR",
 )
+
+#: In-place column renames `(table, old, new)`. Not SQL in :data:`MIGRATIONS` because DuckDB has
+#: no ``RENAME COLUMN IF EXISTS``: applied guarded against ``information_schema`` instead, and
+#: read by federation so an older source's old column lands in the target's new one.
+COLUMN_RENAMES: tuple[tuple[str, str, str], ...] = (("env_snapshots", "knobs", "parameters"),)
+
 
 #: Indexes last: every table they name has been created by then.
 INDEXES: tuple[str, ...] = (
@@ -262,11 +250,23 @@ INDEXES: tuple[str, ...] = (
 )
 
 
+def apply_column_renames(conn: Any) -> None:
+    """Rename each :data:`COLUMN_RENAMES` column present under its old name and absent new."""
+    for table, old, new in COLUMN_RENAMES:
+        found = {
+            row[0]
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = ?", [table]
+            ).fetchall()
+        }
+        if old in found and new not in found:
+            conn.execute(f'ALTER TABLE "{table}" RENAME COLUMN "{old}" TO "{new}"')
+
+
 def statements() -> tuple[str, ...]:
     """Every DDL statement in execution order: tables, then migrations, then indexes.
 
-    A function, not a constant, so a writable connect reads the manifest as it is *now*: that is
-    what makes "add one entry to :data:`TABLES`" a complete change instead of three.
+    A function, so a writable connect reads the manifest now: one :data:`TABLES` entry is all.
     """
     # The receipt index never federates and is not per-run, so it is not in TABLES: its DDL and its
     # writer are `receipt_sources.py`'s. It still has to exist on every lake.
@@ -281,8 +281,7 @@ def merge_tables() -> tuple[tuple[str, tuple[str, ...]], ...]:
 def delete_sql(placeholder: str = "IN ?") -> dict[str, str]:
     """``table -> DELETE`` for tables whose rows belong to a run.
 
-    ``placeholder`` is the caller's parameter shape: ``"= ?"`` for one run (a re-ingest) and
-    ``"IN ?"`` for a pruned list. The table set is the same fact either way, so it is stated once.
+    ``placeholder`` is ``"= ?"`` for one run or ``"IN ?"`` for prune; the table set is one fact.
     """
     # The table name comes from TABLES above, never from data (S608 is about interpolation).
     return {

@@ -61,41 +61,40 @@ def picture_part(
         or not (picture.url or "").strip()
     ):
         # Ingest stated that the file could not be fetched or was refused (DK0402's
-        # `Picture.missing`), or the picture is a label and a colour with no file at all (a
-        # fixture cover's placeholder). A frame that never fills is worse than the space: a
-        # box drawn empty is a defect (plan §8.0, the owner's rule).
+        # `Picture.missing`), or the picture is a label and a colour with no file at all (a fixture
+        # cover's placeholder). A frame that never fills is worse than the space: a box drawn empty
+        # is a defect (plan §8.0, the owner's rule).
         return None
     # The row's own focal wins over the scope's: a plate that states where its window sits is
-    # drawing THAT window, and every decision below (the whole-fit law, the crop, the clip's
-    # mask) must read the same one. Before this, a stated focal reached the reader's
-    # `object-position` only, so the composer still judged a centred crop and printed a
-    # whole-fit picture the designer had already placed (FD1b, the atelier's break-out).
+    # drawing THAT window, and every decision below (the whole-fit law, the crop, the clip's mask)
+    # must read the same one. Before this, a stated focal reached the reader's `object-position`
+    # only, so the composer still judged a centred crop and printed a whole-fit picture the designer
+    # had already placed (FD1b, the atelier's break-out).
     focal = primitive.picture_focal if primitive.picture_focal is not None else ctx.focal
     shrink = shrink_for(style, primitive, picture)
     # The box is solved against the largest size the picture offers, then the smallest rendition
-    # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps
-    # the box a page gave the plate, and no page prints a larger file than its box needs.
+    # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps the
+    # box a page gave the plate, and no page prints a larger file than its box needs.
     most = offered(picture)
     width = picture_width(
         style, primitive, ctx, w_px, shrink_for(style, primitive, most), picture=most
     )
     if ctx.hold_w_px:
-        # The art-led fallback: the crop's own source width is the ceiling, so the
-        # picture prints at 1:1 instead of stretched past its pixels (docs §13).
+        # The art-led fallback: the crop's own source width is the ceiling, so the picture prints at
+        # 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink_for(style, primitive, most))
     # **A picture never takes the page from the words.** The box states its height, and the style
-    # says the most of it a picture may use (`FigureRules.page_share`): a taller picture steps
-    # down to that share, keeping its own proportion, so the head it stands under always has body
-    # under it.
-    # A part that says `fill` is the box's own hole, so the share does not apply to it.
-    # The share is a number a designer tunes, not a fact this module guesses.
-    # A ground that says `fill` (its anchor) is the box's hole too: `picture_anchor: fill`
-    # lets its crop cover the box (`contracts/block_language`), and the layer then stretches
-    # its height to the box — capping the height here first would shrink the width to the
-    # share of a box both plates share, so two slots of different widths drew one width.
-    # The share governs body pictures (`contracts/picture.FigureRules.page_share`); a
-    # `top`-anchored ground keeps its own measured height under the share, as before.
+    # says the most of it a picture may use (`FigureRules.page_share`): a taller picture steps down
+    # to that share, keeping its own proportion, so the head it stands under always has body under
+    # it. A part that says `fill` is the box's own hole, so the share does not apply to it. The
+    # share is a number a designer tunes, not a fact this module guesses. A ground that says `fill`
+    # (its anchor) is the box's hole too: `picture_anchor: fill` lets its crop cover the box
+    # (`contracts/block_language`), and the layer then stretches its height to the box — capping the
+    # height here first would shrink the width to the share of a box both plates share, so two slots
+    # of different widths drew one width. The share governs body pictures
+    # (`contracts/picture.FigureRules.page_share`); a `top`-anchored ground keeps its own measured
+    # height under the share, as before.
     covers_box = primitive.picture_role == "ground" and primitive.picture_anchor == "fill"
     if ctx.box_h_px > 0 and not primitive.fill and not covers_box:
         share = style.figure.page_share
@@ -104,8 +103,8 @@ def picture_part(
             height = cap
             width = round(height / max(0.01, shrink_for(style, primitive, most)))
     # A block's shot row (ADR-0116, ADR-0121): the part asks for a shot, the box takes the shot's
-    # own proportion, and the choice is stated. A shot that would cut the subject is refused by
-    # name and the part keeps the proportion its own facts ask for.
+    # own proportion, and the choice is stated. A shot that would cut the subject is refused by name
+    # and the part keeps the proportion its own facts ask for.
     shots: list[Choice] = []
     if primitive.picture_shot is not None and not (primitive.fill and ctx.box_h_px > 0):
         shot = ask(
@@ -139,8 +138,8 @@ def picture_part(
         shots.append(shot)
         height = min(ctx.box_h_px, round(width / max(1e-6, shot.aspect)))
         height = max(height, 1)
-    # A picture that states mattering words no crop of this slot can keep prints its own
-    # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
+    # A picture that states mattering words no crop of this slot can keep prints its own rectangle
+    # (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
     # (`art.picture.whole_fit`), never a letterbox bar. One helper, three builders.
     slot, held = whole_fit_scale(
         most,
@@ -148,9 +147,9 @@ def picture_part(
         picture_scale(style, primitive, most, width, height),
         focal,
     )
-    # The rendition must hold the SHOT the page prints, not the whole frame it happens to be
-    # (D160): a 400 px box cut from a tenth of the still needs 4 000 px of file, and a whole fit
-    # shows the frame's content. The window is in the picture's frame shares either way.
+    # The rendition must hold the SHOT the page prints, not the whole frame it happens to be (D160):
+    # a 400 px box cut from a tenth of the still needs 4 000 px of file, and a whole fit shows the
+    # frame's content. The window is in the picture's frame shares either way.
     window = frame_share(most) if held.fit == "whole" else visible_share(most, slot, focal)
     density = style.picture_density
     picture = smallest_that_holds(picture, (slot.w, slot.h), window, density)
@@ -172,7 +171,8 @@ def picture_part(
             )
         )
     if reasons:
-        # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
+        # Every choice states its reason, naming the parameter (PIONEER-STANDARD §2 law 4, ADR-0121
+        # §4).
         scale = scale.model_copy(update={"reasons": tuple(reasons)})
     scale = _move_scale(style, ctx.item, picture, scale)
     return Part(
@@ -235,8 +235,8 @@ def _move_scale(style, item, picture, scale):
         return scale
     # **One figure per story.** A story's figure is its own picture, standing bare on the paper
     # (the owner's decision, 3 December 2026). A second measured matte in the same item — a body
-    # photo, a second still — prints in its column: two cut-outs above one headline read as
-    # twins competing, and the paper prints one face of one thing.
+    # photo, a second still — prints in its column: two cut-outs above one headline read as twins
+    # competing, and the paper prints one face of one thing.
     own = item.picture.url if item.picture is not None else None
     if own is None or _stem(picture.url) != _stem(own):
         return scale

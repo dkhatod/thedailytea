@@ -9,7 +9,8 @@ the ways the trial's own "what would make this trial worthless" list forbids.
 
 **Per session, never per invocation.** A lane that runs a gate forty times is one adoption, so rows
 are folded into *sessions*: one lane's receipts, in timestamp order, split wherever the lane went
-quiet for longer than `--gap` (default 30 min). The gap is a declared knob, not a hidden one, and
+quiet for longer than `--gap` (default 30 min). The gap is a declared parameter, not a hidden one,
+and
 it is the only place this module invents a boundary.
 
 **Nothing is guessed into a denominator.** Every lane is classified blind or routed from the tree,
@@ -105,7 +106,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("instruments", ("make instruments",)),
     ("scenarios", ("make scenarios",)),
     ("selftest", ("make selftest",)),
-    ("knob-proofs", ("make knob-proofs",)),
+    ("parameter-proofs", ("make parameter-proofs",)),
     ("defect-replay", ("make defect-replay",)),
     ("capacity-report", ("make capacity-report",)),
     ("session-report", ("make session-report",)),

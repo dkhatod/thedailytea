@@ -121,7 +121,7 @@ def conn():
             last_run=last_run,
             seen_count=seen_count,
         )
-    for run_id, corpus_present, knobs in (
+    for run_id, corpus_present, parameters in (
         ("r2", True, '{"x": 1}'),
         ("r3", False, '{"x": 2}'),
     ):
@@ -134,7 +134,7 @@ def conn():
             platform="linux",
             corpus_present=corpus_present,
             model_files_present=True,
-            knobs=knobs,
+            parameters=parameters,
             extra=None,
         )
     yield c

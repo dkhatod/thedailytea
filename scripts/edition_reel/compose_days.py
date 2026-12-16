@@ -297,7 +297,7 @@ def compose_one(
 ) -> dict[str, Any]:
     """One day's bundle, its input hashes and its stage timings (seconds).
 
-    `restyle` changes the loaded style before it composes (a knob test: change only data, and
+    `restyle` changes the loaded style before it composes (a parameter test: change only data, and
     the paper changes). It is never part of the cache key, so a restyled day is never cached.
     """
     corpus = corpus_dir / f"{day}.json"

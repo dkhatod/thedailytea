@@ -1,10 +1,9 @@
 """Seeded-lake falsifiers for the canned visibility reports.
 
-Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing
-a slow test, a regression, a flake, a 3x signature, corpus-reason skips, an
-env-flag-correlated failure, knob-only failures, order dependence, cache
-spans and an untrustworthy run — then asserts every report's markdown names
-the expected nodeid/signature/count. Also covers the ``run_sql`` guard and
+Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing a slow test, a
+regression, a flake, a 3x signature, corpus-reason skips, an env-flag-correlated failure,
+parameter-only failures, order dependence, cache spans and an untrustworthy run — then asserts every
+report's markdown names the expected nodeid/signature/count. Also covers the ``run_sql`` guard and
 the missing-lake graceful path.
 """
 
@@ -28,9 +27,9 @@ sys.path.insert(0, str(TOOL_DIR))
 import tdt_test_visibility as _pkg  # noqa: E402
 from tdt_test_visibility import reports  # noqa: E402
 
-# Shared lake seeding, loaded by path: pytest's importlib mode never puts
-# this directory on sys.path (see test_schemathesis_app.py). The schema
-# comes from lake.ensure_schema — never a hand-copied DDL here.
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts this directory on sys.path
+# (see test_schemathesis_app.py). The schema comes from lake.ensure_schema — never a hand-copied DDL
+# here.
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
 assert _seed_spec is not None and _seed_spec.loader is not None
 _seedutil = importlib.util.module_from_spec(_seed_spec)
@@ -43,30 +42,30 @@ seed_conn = _seedutil.seed_conn
 
 LAKE_KEY = f"{_pkg.__name__}.lake"
 
-MODAL_KNOBS = '{"corpus": true, "workers": 4}'
+MODAL_PARAMETERS = '{"corpus": true, "workers": 4}'
 FLAKE_SIG = "sig-flake-001"
 CORPUS_SIG = "sig-corpus-001"
 CORPUS_SIG_2 = "sig-corpus-002"
-KNOB_SIG = "sig-knob-001"
+PARAMETER_SIG = "sig-parameter-001"
 ORDER_SIG = "sig-order-001"
 COFAIL_SIG = "sig-order-002"
 ACTIVE_SIG = "sig-active-001"
 
-# run_id -> (day, stage, host, corpus_present, knobs)
+# run_id -> (day, stage, host, corpus_present, parameters)
 RUNS = {
-    "r01": (1, "suite", "mac", True, MODAL_KNOBS),
-    "r02": (2, "suite", "mac", False, MODAL_KNOBS),
-    "r03": (3, "suite", "mac", True, MODAL_KNOBS),
-    "r04": (4, "suite", "mac", True, MODAL_KNOBS),
-    "r05": (5, "suite", "mac", False, MODAL_KNOBS),
-    "r06": (6, "suite", "mac", True, MODAL_KNOBS),
-    "r07": (7, "suite", "mac", True, MODAL_KNOBS),
-    "r08": (8, "suite", "mac", True, MODAL_KNOBS),
-    "r09": (9, "suite", "mac", True, MODAL_KNOBS),
-    "r10": (10, "suite", "mac", True, MODAL_KNOBS),
+    "r01": (1, "suite", "mac", True, MODAL_PARAMETERS),
+    "r02": (2, "suite", "mac", False, MODAL_PARAMETERS),
+    "r03": (3, "suite", "mac", True, MODAL_PARAMETERS),
+    "r04": (4, "suite", "mac", True, MODAL_PARAMETERS),
+    "r05": (5, "suite", "mac", False, MODAL_PARAMETERS),
+    "r06": (6, "suite", "mac", True, MODAL_PARAMETERS),
+    "r07": (7, "suite", "mac", True, MODAL_PARAMETERS),
+    "r08": (8, "suite", "mac", True, MODAL_PARAMETERS),
+    "r09": (9, "suite", "mac", True, MODAL_PARAMETERS),
+    "r10": (10, "suite", "mac", True, MODAL_PARAMETERS),
     "r11": (11, "suite", "ci", True, '{"corpus": true, "workers": 8}'),
-    "r12": (12, "alone", "mac", True, MODAL_KNOBS),
-    "r13": (13, "suite", "mac", True, MODAL_KNOBS),
+    "r12": (12, "alone", "mac", True, MODAL_PARAMETERS),
+    "r13": (13, "suite", "mac", True, MODAL_PARAMETERS),
 }
 RUN_IDS = [f"r{i:02d}" for i in range(1, 14)]
 
@@ -138,7 +137,9 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         r05=("failed", 300.0, "assertion", CORPUS_SIG_2),
     )
     every(
-        "test_knob.py::test_workers_sensitive", 150.0, r11=("failed", 150.0, "assertion", KNOB_SIG)
+        "test_parameter.py::test_workers_sensitive",
+        150.0,
+        r11=("failed", 150.0, "assertion", PARAMETER_SIG),
     )
     every("test_order.py::test_polluted", 250.0, r03=("failed", 250.0, "assertion", ORDER_SIG))
     every("test_order.py::test_cofail", 250.0, r03=("failed", 250.0, "assertion", COFAIL_SIG))
@@ -173,7 +174,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         run_counts[row["outcome"]] = run_counts.get(row["outcome"], 0) + 1
 
     for rid in RUN_IDS:
-        day, stage, host, corpus, knobs = RUNS[rid]
+        day, stage, host, corpus, parameters = RUNS[rid]
         c = counts[rid]
         started = f"2026-01-{day:02d}T09:00:00"
         untrustworthy = rid == "r13"  # no finish, exit 0 despite failures
@@ -200,7 +201,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
             platform="macos",
             corpus_present=corpus,
             model_files_present=True,
-            knobs=knobs,
+            parameters=parameters,
             extra="{}",
         )
         sha = "abc1234deadbeef" if rid == "r02" else f"commit{day:05d}"
@@ -220,7 +221,7 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         (FLAKE_SIG, "flake assertion", "assert False", "r02", "r11", 3),
         (CORPUS_SIG, "corpus missing", "corpus absent", "r02", "r05", 2),
         (CORPUS_SIG_2, "corpus missing", "corpus absent too", "r02", "r05", 2),
-        (KNOB_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
+        (PARAMETER_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
         (ORDER_SIG, "polluted state", "polluted", "r03", "r03", 1),
         (COFAIL_SIG, "co failure", "cofail", "r03", "r03", 1),
         (ACTIVE_SIG, "still broken", "broken", "r13", "r13", 1),
@@ -294,8 +295,8 @@ def test_slow_report(conn: duckdb.DuckDBPyConnection) -> None:
 
 
 def test_slow_report_orders_sub_ms_tests_by_total_us() -> None:
-    # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates
-    # them, so the slow report must rank the 900 µs test first at 0.9 ms.
+    # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates them, so the slow
+    # report must rank the 900 µs test first at 0.9 ms.
     conn = seed_conn()
     try:
         insert_run(
@@ -405,9 +406,9 @@ def test_env_attributed_report(conn: duckdb.DuckDBPyConnection) -> None:
     assert float(by_bucket["false"][4]) > float(by_bucket["true"][4])
 
 
-def test_knob_flips_report(conn: duckdb.DuckDBPyConnection) -> None:
-    md = reports.run_report("knob-flips", conn=conn)
-    assert "test_knob.py::test_workers_sensitive" in md
+def test_parameter_flips_report(conn: duckdb.DuckDBPyConnection) -> None:
+    md = reports.run_report("parameter-flips", conn=conn)
+    assert "test_parameter.py::test_workers_sensitive" in md
     assert "workers" in md
 
 
@@ -487,7 +488,7 @@ def test_list_reports() -> None:
         "first-seen",
         "flakes",
         "hermeticity",
-        "knob-flips",
+        "parameter-flips",
         "mttr",
         "near-timeout",
         "never-failing",
@@ -659,10 +660,9 @@ def _budget_row(md: str, metric: str) -> list[str]:
 def test_error_budget_breach_on_flake_metric(tmp_path: Path) -> None:
     conn = duckdb.connect(str(_budget_desk_lake(tmp_path)), read_only=True)
     try:
-        # Window = latest 3 runs (d04-d06); prior window = d01-d03.
-        # Flake: 1 of 8 tested nodeids flaky (alpha flaky_two) = 12.5% > 2%.
-        # Failure: 4 of 23 decided results failed = 17.39% > 5% (1 skipped excluded).
-        # Drift: p95 300 ms vs prior 100 ms = +200% > 20% budget.
+        # Window = latest 3 runs (d04-d06); prior window = d01-d03. Flake: 1 of 8 tested nodeids
+        # flaky (alpha flaky_two) = 12.5% > 2%. Failure: 4 of 23 decided results failed = 17.39% >
+        # 5% (1 skipped excluded). Drift: p95 300 ms vs prior 100 ms = +200% > 20% budget.
         md = reports.run_report("error-budget", conn=conn, params={"runs_window": 3})
         flake = _budget_row(md, "flake_rate")
         assert flake[1] == "12.5" and flake[2] == "2" and flake[3] == "BREACH"
@@ -951,9 +951,8 @@ def test_pre_column_lake_degrades_until_writable_connect(
 def test_every_description_is_a_catalogue_row() -> None:
     """`report --list` is an index, not an essay: one scannable line per row.
 
-    The reading guide (thresholds, heuristics, what a column means) belongs in
-    the spec module's docstring; the description is what a reader skims in the
-    catalogue and sees above the table.
+    The reading guide (thresholds, heuristics, what a column means) belongs in the spec module's
+    docstring; the description is what a reader skims in the catalogue and sees above the table.
     """
     over = {
         name: len(spec.description)

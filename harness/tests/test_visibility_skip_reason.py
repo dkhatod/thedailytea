@@ -294,7 +294,7 @@ def seed_run(base: Path, run_id: str) -> Path:
                     "platform": "test-platform",
                     "corpus_present": False,
                     "model_files_present": True,
-                    "knobs": "{}",
+                    "parameters": "{}",
                     "extra": {"hostname": "testhost", "cwd": "/repo"},
                 },
                 "git": {

@@ -83,7 +83,7 @@ def test_clean_env_always_arms_faulthandler(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EDITION_PAGES_MAX", "7")
     env = clean_env()
     assert env["PYTHONFAULTHANDLER"] == "1"
-    assert "EDITION_PAGES_MAX" not in env  # drill-knob stripping unchanged
+    assert "EDITION_PAGES_MAX" not in env  # drill-parameter stripping unchanged
 
 
 def test_clean_env_prepends_the_watchdog_shim(monkeypatch: pytest.MonkeyPatch) -> None:

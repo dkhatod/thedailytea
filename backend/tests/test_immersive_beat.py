@@ -3,7 +3,7 @@
 The falsifier is the mock's own defect: one file under two names must offer one
 placement (GAP-11). The laws: the preview law refuses the mid-story full-page
 form, the cap refuses the second full-page leaf, the uniqueness law spends a
-still once. The knob test changes only `beat.json`'s data and the decision
+still once. The parameter test changes only `beat.json`'s data and the decision
 changes. The second consumer runs a second story through the same core on data
 alone, and the pool it reads is the first story's spent pool.
 """
@@ -287,7 +287,7 @@ def test_the_dark_room_is_the_leafs_home_page() -> None:
     assert boundary_gate(leaf_row, ends_page=False) is not None
     assert boundary_gate(leaf_row, ends_page=True) is None
 
-    # the knob: the contrast floor is the reader's number, stated by the frame; raise it
+    # the parameter: the contrast floor is the reader's number, stated by the frame; raise it
     # past the still's own measurement and the room does not earn, on data alone.
     raised = frame(paper="#f2eee4", contrast_floor=20.0)
     strict = negotiate_beat(
@@ -326,7 +326,7 @@ def test_the_wash_follows_the_room_at_the_styles_own_share() -> None:
     assert washed[1].palette.paper == mix(paper, room_ground, style.beat.wash_mix)
     # the linger fades: one page, then the paper's own ground again.
     assert washed[2].palette is None or washed[2].palette.paper == paper
-    # the knob: 0.0 flips the wash off and the page keeps the paper.
+    # the parameter: 0.0 flips the wash off and the page keeps the paper.
     off = with_beat(style, wash_mix=0.0)
     washed_off = wash_pages(off, [room, after])
     assert washed_off[1].palette is None or washed_off[1].palette.paper == paper
@@ -353,7 +353,7 @@ def test_an_enabled_row_without_geometry_refuses_to_compose() -> None:
 
 
 def test_changing_only_the_style_row_changes_the_decision() -> None:
-    """The knob test: `lead_picture_share` is data; the geometry follows the data."""
+    """The parameter test: `lead_picture_share` is data; the geometry follows the data."""
     pool = BeatPool([still("https://a.test/lead.jpg")])
     half = negotiate_beat(
         item_id="s1",
@@ -394,8 +394,8 @@ def test_a_second_story_negotiates_on_data_alone() -> None:
     # the second past the first
 
 
-def test_the_decision_states_its_reason_and_its_knob() -> None:
-    """Every choice states its reason; the colophon reads the knob from params."""
+def test_the_decision_states_its_reason_and_its_parameter() -> None:
+    """Every choice states its reason; the colophon reads the parameter from params."""
     pool = BeatPool([still("https://a.test/lead.jpg")])
     decision = negotiate_beat(
         item_id="s1", pool=pool, beat=beat_style(), frame=frame(), salience=1.0, ends_page=True
@@ -403,7 +403,7 @@ def test_the_decision_states_its_reason_and_its_knob() -> None:
     assert decision is not None
     assert decision.reason.kind == "layout"
     assert decision.reason.code == f"beat.{decision.form_id}"
-    assert decision.reason.params["cap"] == 1  # the knob the choice ran under
+    assert decision.reason.params["cap"] == 1  # the parameter the choice ran under
 
 
 # ---------------------------------------------------------------- the flow --
@@ -481,7 +481,7 @@ def test_the_over_lead_rides_a_reason_into_the_colophon() -> None:
 def test_a_picture_past_the_share_is_refused_not_silenced() -> None:
     """With `lead_picture_share` at 0.1 the same picture is refused, with a reason.
 
-    Together with the previous test this is the flow's knob test: the paper is
+    Together with the previous test this is the flow's parameter test: the paper is
     unchanged and only the style's data moves, and the outcome flips.
     """
     plan, item, _ = _flow_edition("https://a.test/tall.jpg", share=0.1)
@@ -561,8 +561,8 @@ def test_the_fit_chooses_the_leafs_slot() -> None:
     assert inline.geometry.params["slot_kind"] == "inline"
 
 
-def test_the_leafs_fit_is_a_knob_in_the_style_data() -> None:
-    """The knob test: change only the style's data and the slot's kind flips.
+def test_the_leafs_fit_is_a_parameter_in_the_style_data() -> None:
+    """The parameter test: change only the style's data and the slot's kind flips.
 
     A 3:4 still fills 0.94 of the page at the test frame: above the style's
     0.85 it takes a page, above a 0.99 it shares it — code untouched, data only.

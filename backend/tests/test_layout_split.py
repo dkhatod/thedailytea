@@ -591,7 +591,7 @@ def test_a_media_panel_continues_across_pages_without_hanging() -> None:
 
 
 def test_a_media_panel_at_the_edition_ceiling_fails_without_hanging(page_ceiling) -> None:
-    # Knob-driven: pin the ceiling to 2 and let 500 tiles overflow it, at any default.
+    # Parameter-driven: pin the ceiling to 2 and let 500 tiles overflow it, at any default.
     page_ceiling(2)
     with pytest.raises(EditionPageLimitError):
         _video_plan(500)

@@ -1,6 +1,6 @@
 """The guard's child environment: drop the harness's `TDT_` names, keep the app's settings.
 
-The guard has no hand-maintained list of knobs to strip. The rule is derived from the tree:
+The guard has no hand-maintained list of parameters to strip. The rule is derived from the tree:
 
 * every `TDT_` name matched by a non-test Python/shell source under `scripts/`, `harness/` or
   `backend/app/`, plus the root `conftest.py` and `Makefile`, is a name the repository's own code

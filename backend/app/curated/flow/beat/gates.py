@@ -12,7 +12,7 @@ appending a row to `CHAIN`, never by editing a neighbour:
 5. **cap** — a full-page form would pass the edition's `leaf_cap`;
 6. **floor** — the story holds fewer unplaced stills than the form's `min_stills`.
 
-Each refusal is a structured reason naming its knob, so the colophon can print
+Each refusal is a structured reason naming its parameter, so the colophon can print
 what was refused and which row did it. The scene's *quality* — how placeable it
 is, in [0, 1] — is the price's multiplier, not a gate: a bad scene prices low,
 it does not refuse (the cap and the reader are the gates; taste is the price).
