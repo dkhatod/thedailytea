@@ -355,7 +355,9 @@ def blind(lane: str, briefs: Path = BRIEFS) -> tuple[bool, str]:
     # reads "no brief" (measured 16 Dec: blind-13, the arm's first scorable session). The shared
     # checkout is the owner of `harness-local/`, so it is asked second, never instead.
     if not page.is_file():
-        shared = run_root().parents[2] / "harness-local" / "agent-workflow" / "briefs" / f"{stem}.md"
+        shared = (
+            run_root().parents[2] / "harness-local" / "agent-workflow" / "briefs" / f"{stem}.md"
+        )
         page = shared if shared.is_file() else page
     if not page.is_file():
         return False, "no brief"
