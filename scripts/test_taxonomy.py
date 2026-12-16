@@ -154,6 +154,10 @@ PINNED: dict[str, tuple[int, str]] = {}
 #: through is in `Row.unseen` (test_value's own sentence), never recomputed here.
 PROMISE = test_health.test_value.PROMISE
 
+#: The kill-map documents, as objects, for the one question `test_value` cannot answer: *which*
+#: files the map measured rather than merely ran. See `detectors`.
+Documents = Sequence[dict[str, Any]]
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -315,9 +319,36 @@ def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
 # --- the queue ---------------------------------------------------------------------------------
 
 
-def build(health: test_health.Health) -> tuple[list[Entry], list[dict[str, Any]], list[str]]:
+def detectors(documents: Documents) -> set[str]:
+    """The test files that actually NOTICED a break in a mapped module.
+
+    `test_value`'s `measured` set is every file that *ran* a mutant. Those are not the same set,
+    and the difference is the whole honesty of this queue: mapping `backend/app/core/matte.py`
+    runs the ten cutout files that import it, so all ten look measured -- while not one of them
+    kills a matte mutant, because matte is not what they assert. Calling those tests `unproven`
+    makes the queue a function of which module someone happened to map.
+
+    A file that killed at least one mutant has demonstrated it can detect a break in the mapped
+    module, so "no unique kill" about its tests is a measurement of them. A file that killed
+    nothing is unmapped in the only sense that matters, and its tests stay out of the queue --
+    blindness, again, is not evidence.
+    """
+    found: set[str] = set()
+    for document in documents:
+        for one in document.get("mutants", []):
+            if one.get("verdict") != "killed":
+                continue
+            for killer in one.get("killers") or ():
+                found.add(str(killer).split("::", 1)[0])
+    return found
+
+
+def build(
+    health: test_health.Health, documents: Documents = ()
+) -> tuple[list[Entry], list[dict[str, Any]], list[str]]:
     """(queue, the five controls, problems). The controls prove the rule can exclude."""
     flags = cited(health)
+    can_detect = detectors(documents)
     problems = [bad for row in health.rows.values() if (bad := rule_holds(row))]
     queue: list[Entry] = []
     for nodeid in sorted(health.rows):
@@ -325,6 +356,8 @@ def build(health: test_health.Health) -> tuple[list[Entry], list[dict[str, Any]]
         kind, why = kind_of(nodeid, row, flags)
         if not is_mirror(row, kind):
             continue
+        if can_detect and test_value.file_of(nodeid) not in can_detect:
+            continue  # ran a mutant, never noticed one: unmapped in the only sense that matters
         queue.append(
             Entry(
                 nodeid=nodeid,
@@ -656,6 +689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     health = measure(kill_maps=maps, lake=lake, lifetime=args.lifetime_days)
     report = report_of(health, maps, lake)
     states = signal_states(maps, lake)
+    documents = value_signals.load_maps(maps)[0] if maps else []
 
     if report is None:
         for note in health.notes:
@@ -667,7 +701,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    queue, control_rows, problems = build(health)
+    queue, control_rows, problems = build(health, documents)
     if args.queue:
         QUEUE_FILE.parent.mkdir(parents=True, exist_ok=True)
         QUEUE_FILE.write_text(
