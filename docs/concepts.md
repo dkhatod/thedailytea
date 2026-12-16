@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1160 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1159 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
 - **1442 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2602 either way.
+  until a second consumer appears; `make find TERM=<term>` searches all 2601 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1209,7 +1209,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `SourceSetupCard` | `frontend/src/lib/settings/SourceSetupCard.svelte::SourceSetupCard` | The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row. | 3 | 238 |
 | `ConfigFieldRow` | `frontend/src/lib/settings/ConfigFieldRow.svelte::ConfigFieldRow` | — | 2 | 114 |
 | `SettingsPopup` | `frontend/src/lib/settings/SettingsPopup.svelte::SettingsPopup` | A real element, not ::backdrop. | 2 | 28 |
-| `SourceLookMenu` | `frontend/src/lib/settings/SourceLookMenu.svelte::SourceLookMenu` | Where one source prints, and how (design §12). | 2 | 155 |
 
 ## frontend/studies
 
