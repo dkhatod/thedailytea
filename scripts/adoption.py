@@ -42,11 +42,9 @@ a hardcoded `~`). Any other argument is a refusal: a mode nobody audited must no
 from __future__ import annotations
 
 import json
-import re
-import shlex
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # `ROOT` only: `harness/bin/harness.py` is a *module* named `harness`, so putting `harness/bin` on
@@ -60,12 +58,6 @@ from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyr
     receipts_path,
 )
 from harness.session.receipts_rows import kit_corroborated  # noqa: E402  # pyrefly: ignore
-
-#: The session name for the rows that carry no lane and no branch: one bucket, named as a bucket.
-DETACHED = "(detached)"
-
-#: A leading `NAME=value`, which a shell strips before it runs the command.
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
 
 @dataclass(frozen=True)
@@ -109,109 +101,19 @@ PAIRS: tuple[Pair, ...] = (
 PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 
 
-# --- reading one command line ----------------------------------------------------------------
+# The classifier is `harness/session/commands.py`, imported rather than copied: the DuckDB lake
+# stores that same verdict at ingest (`commands.index_fields`), so the raw fraction and the lake's
+# fraction cannot drift into two different answers. Re-exported under the names this file's tests
+# have always used.
+from harness.session.commands import (  # noqa: E402  # pyrefly: ignore
+    DETACHED,
+    session_of,
+    verdict,
+    words,
+)
 
-
-def words(cmd: object) -> list[str]:
-    """The argv a receipt recorded, minus the fleet's `perl -e 'alarm N; exec @ARGV'` wrapper.
-
-    That wrapper is how a lane kills a command that overruns, so it is a launcher *around* the
-    command and the command is what follows it. Two rows in tonight's lake spell a real `make
-    selftest` that way; a reader that stopped at `perl` would file them as neither form and lose
-    them from a page whose whole subject is which form was typed.
-    """
-    text = str(cmd or "")
-    try:
-        got = shlex.split(text)
-    except ValueError:  # an unbalanced quote: the raw words are still better than nothing
-        return text.split()
-    if got and PurePosixPath(got[0]).name == "perl":
-        index = 1
-        while index < len(got) and got[index].startswith("-"):
-            if got[index] == "-e":  # `-e <program>`, and the program is the wrapper
-                index += 2
-                break
-            index += 1
-        got = got[index:]
-    while got and _ASSIGNMENT.match(got[0]):
-        got = got[1:]
-    return got
-
-
-def _body(got: list[str]) -> list[str]:
-    """The command under `uv run` and its flags: `uv run --with pytest python -m pytest` -> python.
-
-    `uv run` is a launcher, and `--with <package>` takes a value, so stripping the flag but not its
-    value leaves a package name as the head and every spelling after it unreachable.
-    """
-    out = list(got)
-    while out[:2] == ["uv", "run"]:
-        out = out[2:]
-        while out and out[0].startswith("-"):
-            flag, out = out[0], out[1:]
-            if flag == "--with" and out:
-                out = out[1:]
-    return out
-
-
-def _target(body: list[str]) -> str | None:
-    """The target a `make` head names, after its flags and `NAME=value`s are out of the way."""
-    if not body or PurePosixPath(body[0]).name != "make":
-        return None
-    rest = [word for word in body[1:] if not word.startswith("-") and not _ASSIGNMENT.match(word)]
-    return rest[0] if rest else None
-
-
-def _named(body: list[str], *names: str) -> bool:
-    """Whether the line *executes* one of `names`, as its own word or a path's last segment.
-
-    `scripts/tests/test_tests_cmd.py` is a test file whose name contains `tests_cmd`, and a
-    substring test counted it as `make tests` -- the script is `scripts/tests_cmd.py`, so the
-    comparison is on the whole last segment and a test *of* the tool is not the tool.
-    """
-    return any(PurePosixPath(word).name in names for word in body)
-
-
-def is_pytest(cmd: object) -> bool:
-    """Whether the line runs pytest at all: the old form's shape, before its selection is read."""
-    body = _body(words(cmd))
-    head = PurePosixPath(body[0]).name if body else ""
-    if head.startswith("python") or head == "pypy3":
-        return "-m" in body[1:2] and _named(body[2:3], "pytest")
-    return _named(body[:1], "pytest", "py.test")
-
-
-def verdict(cmd: object) -> tuple[bool, frozenset[str]]:
-    """`(used a newer form, the old forms this line is)` -- written so a line is one or neither.
-
-    A line that invoked both spellings (`make verify-static && make verify-static-changed`) is not
-    a bypass: the lane reached for the better form. Counting it both ways would make the columns
-    stop adding up to the command count, and a table whose columns do not add up is the kind of
-    arithmetic a reader stops trusting the whole page over.
-    """
-    body = _body(words(cmd))
-    target = _target(body)
-    old: set[str] = set()
-    new = False
-    scoped_tests = target == "tests" or _named(body, "tests_cmd.py")
-    if not scoped_tests and is_pytest(cmd):
-        old.add("pytest")
-    new = new or scoped_tests
-    scoped_static = target in {"verify-static-changed", "verify-changed"} or _named(
-        body, "static_changed.py", "verify_changed.py"
-    )
-    if target == "verify-static" and not any(word.startswith("FILES=") for word in body):
-        # `make verify-static FILES="a.py b.py"` is the scoped form of the same recipe, so the
-        # whole-tree form is the one with no selection on it -- and 1 row in tonight's lake spells
-        # the scoped form that way.
-        old.add("static")
-    new = new or scoped_static
-    if target == "verify-fast" or _named(body, "verify_stages.py") or "verify-fast" in body:
-        # The whole gate. Its own receipt is the *suite stage's* guard (`... observe run verify-fast
-        # -- uv run pytest ...`), so `verify-fast` as a word in the line is what a lane that typed
-        # `make verify-fast` leaves behind: 1 row in tonight's lake, on the integration branch.
-        old.add("gate")
-    return (new and not old, frozenset(old))
+#: The name this file and its tests have always used for the receipt's session identity.
+session_name = session_of
 
 
 def first_command(cmd: object) -> str:
@@ -224,7 +126,7 @@ def first_command(cmd: object) -> str:
     """
     keep: list[str] = []
     for word in words(cmd):
-        if "/" in word or _ASSIGNMENT.match(word) or (word.startswith("-") and word != "-m"):
+        if "/" in word or "=" in word or (word.startswith("-") and word != "-m"):
             break
         keep.append(word)
         if len(keep) == 3:
@@ -263,17 +165,6 @@ class Session:
         return (-self.bypassed, -self.commands)
 
 
-def session_name(receipt: dict[str, object]) -> str:
-    """`lane` when the guard wrote one, else the branch, else the one `(detached)` bucket."""
-    lane = receipt.get("lane")
-    if isinstance(lane, str) and lane.strip():
-        return lane.strip()
-    branch = receipt.get("branch")
-    if isinstance(branch, str) and branch.strip() and branch != "HEAD":
-        return branch.strip()
-    return DETACHED
-
-
 @dataclass
 class Answer:
     """The page: every session, and the three denominators a rate over sessions needs."""
@@ -286,6 +177,7 @@ class Answer:
     last_ts: str = ""
     classes: dict[str, int] = field(default_factory=dict)
     bytes_measured: int = 0
+
     @property
     def named(self) -> int:
         """Sessions in the lake: one per identity the receipts carry."""
@@ -460,16 +352,16 @@ def denominators(answer: Answer) -> list[str]:
     `--since`/`--until` cut that period, which is what makes two checkouts comparable: the same
     window over the same lake is the same fraction, and a window is a thing a reviewer can state.
 
-    `unparsed` is printed even when it is 0. A skipped line is a study leaving the denominator, and a
-    page that mentioned it only when it was non-zero would make its absence indistinguishable from
-    its never having been counted.
+    `unparsed` is printed even when it is 0. A skipped line is a study leaving the denominator,
+    and a page that mentioned it only when it was non-zero would make its absence
+    indistinguishable from its never having been counted.
     """
     lines = [
         f"rows: {answer.rows} ({answer.first_ts or '?'} -> {answer.last_ts or '?'})",
         f"sessions: {answer.named} in the lake · {answer.commanded} with any command · "
         f"{answer.with_receipt} with a receipt (a `kit` the guard corroborated)",
         f"unparsed: {answer.unreadable} line(s) were not a JSON object and are in neither count",
-        f"class: "
+        "class: "
         + (" · ".join(f"{one} {count}" for one, count in sorted(answer.classes.items())) or "—")
         + f" · bytes_out measured on {answer.bytes_measured} of {answer.rows} row(s)",
     ]

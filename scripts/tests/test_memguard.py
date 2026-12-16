@@ -165,7 +165,11 @@ def test_a_row_says_what_the_child_printed_and_what_kind_of_run_it_was(tmp_path:
     """
     rows = tmp_path / "runs" / "receipts.jsonl"
     out = tmp_path / "child.log"
-    env = {"MEMGUARD_RECEIPTS": str(rows), "MEMGUARD_QUIET": "1", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    env = {
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    }
     done = proc.run(
         ["sh", "-c", f'exec sh {GUARD} 512 30 sh -c "printf hello" > {out}'], env=env, timeout=60
     )
@@ -200,7 +204,9 @@ def test_a_caller_that_names_the_class_gets_it_and_the_gate_rung_answers_without
     """`class` is written, not derived twice: `TDT_CLASS` wins, else the fact the queue measured."""
     receipt = tmp_path / "receipt.txt"
     rows = tmp_path / "runs" / "receipts.jsonl"
-    rc, written = run(["512", "30", "true"], receipt, rows=rows, timeout_env={"TDT_CLASS": "review"})
+    rc, written = run(
+        ["512", "30", "true"], receipt, rows=rows, timeout_env={"TDT_CLASS": "review"}
+    )
     assert rc == 0, written
     row = json.loads(rows.read_text().splitlines()[-1])
     assert row["class"] == "review", row

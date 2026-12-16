@@ -27,10 +27,8 @@ adoption counts `kit_corroborated is True`. Nothing else is allowed to be called
 from __future__ import annotations
 
 import json
-import re
-import shlex
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
@@ -39,32 +37,13 @@ from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[m
 
 from . import schema  # pyrefly: ignore[missing-import]
 
+# The classifier lives in `commands.py` -- the DuckDB lake's ingest imports it too, and
+# `lake_receipts` may not import this module (it would be a cycle). Re-exported here so the one
+# documented import site for a reader of receipts stays this module.
+from .commands import GUARDED, KILL_EXITS, KIT_WITNESS, kit_corroborated  # noqa: F401
+
 #: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
 TOOL = "guarded-run"
-
-#: The verbs `KIT_GUARD` wraps in the Makefile, and the payload each recipe hands the guard. A
-#: `kit` outside this table names no recipe at all, so it can never be corroborated -- `find`,
-#: `explain`, `cost` and `verdict` are here to be *absent*: they have no guard, hence no row.
-KIT_WITNESS: dict[str, tuple[str, ...]] = {
-    "quick": ("scripts/quick.py",),
-    "selftest": ("harness.core.selftest",),
-    "lanes": ("scripts/lanes.py",),
-    "lane-start": ("scripts/evidence.py",),
-    "law-check": ("scripts/law_check.py",),
-    "log-lint": ("harness/devx/worklog_lint.py",),
-    "harness-docs": ("scripts/harness_docs.py",),
-    # The gate, and not a kit verb: `make verify-fast` is the one row that witnesses the gate ran.
-    # Its payload is the stage runner, so the witness is the observer the suite stage calls -- the
-    # suite inside it belongs to the observer's own record, not to this one.
-    "verify-fast": ("harness/bin/observe",),
-}
-
-#: The verbs a receipt can witness at all: the eight above, and nothing else.
-GUARDED = frozenset(KIT_WITNESS)
-
-#: A run the guard killed at its cap. `exit` rides on the row because `tool_ok: false` cannot tell a
-#: kill from a failing test, and a report that counts kills must not call a timeout an error.
-KILL_EXITS = (124, 137)
 
 
 @dataclass(slots=True)
@@ -75,73 +54,6 @@ class Receipts:
     pin: dict[str, Any]
     rows: list[dict[str, Any]] = field(default_factory=list)
     bad: int = 0
-
-
-def kit_corroborated(receipt: dict[str, Any], expect: str | None = None) -> bool | None:
-    """Whether the receipt's command *invokes* the verb; None if the row claims no verb.
-
-    The recipe passes the verb to the guard and the *payload* to the command, so the payload is the
-    witness: `kit:"quick"` beside `cmd:"true"` is a label with nothing behind it. The witness is a
-    word the command would execute, never text that merely contains the path -- `sh -c 'echo
-    scripts/quick.py'` and `true scripts/quick.py` both name quick.py and run nothing, so both are
-    labels.
-
-    `expect` is the verb the reader is asking about. `kit` is an environment variable the lane sets,
-    so `make quick` under a `lanes` label is two claims about one command and may not borrow the
-    other's corroboration.
-
-    What this still cannot prove, said plainly: that the payload *did anything*. `make lanes --help`
-    runs the real `scripts/lanes.py`, so it is an invocation and it counts -- a receipt proves the
-    verb's script was started under the guard, never that it read a lake, answered, or was needed.
-    """
-    kit = receipt.get("kit")
-    if not isinstance(kit, str) or not kit:
-        return None
-    if expect is not None and kit != expect:
-        return False
-    cmd = receipt.get("cmd")
-    if not isinstance(cmd, str):
-        return False
-    return _invokes(cmd, kit)
-
-
-#: A leading `NAME=value`, which a shell strips before it runs the command.
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-
-
-def _invokes(cmd: str, kit: str) -> bool:
-    """`cmd` as words: the recipe's payload is run, not mentioned somewhere in the line.
-
-    Three spellings count, and each is a command a shell would really start:
-
-    - `make <kit>` at the head -- the recipe's own guard is what a nested `make` re-enters;
-    - a `python`/`python3` head with the payload as its own word (`-m module` included);
-    - the payload executed directly. `uv run` is stripped first because it is a launcher.
-
-    Anything else is refused, including a `sh -c` string (the payload is text inside one word) and
-    a nested `sh scripts/memguard.sh` (this adapter cannot see through two guards). The price is a
-    false negative on a spelling no recipe uses; the alternative was a false positive on `echo`.
-    """
-    try:
-        words = shlex.split(cmd)
-    except ValueError:  # an unbalanced quote: not a command line this adapter can read
-        return False
-    while words and _ASSIGNMENT.match(words[0]):
-        words = words[1:]
-    if words and PurePosixPath(words[0]).name == "make":
-        return words[1:2] == [kit]
-    while words[:2] == ["uv", "run"]:
-        words = words[2:]
-    if not words:
-        return False
-    payloads = KIT_WITNESS.get(kit, ())
-    head = PurePosixPath(words[0]).name
-    if head.startswith("python") or head == "pypy3":
-        args = words[1:]
-        if "-c" in args:  # a code string: a payload word after it is argv, not a script
-            return False
-        return any(one in args for one in payloads)
-    return any(words[0] == one or words[0].endswith("/" + one) for one in payloads)
 
 
 def _lane_from_branch(branch: object) -> str | None:
