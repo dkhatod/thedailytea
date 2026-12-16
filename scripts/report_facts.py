@@ -280,13 +280,22 @@ def _example_text(document: dict[str, Any]) -> str | None:
 
 
 # --- fact 6: the gate census ---------------------------------------------------------------
-CENSUS = "uv run python scripts/explain.py"
+# `--map`: the default page carries the target drift but not the *named* line ("N of N name the
+# decision they change"), and this fact is both numbers. It read the default until the default
+# became the brief, and then reported `the tool refused: exit 0` — a page that answers is not a
+# page that answers this question.
+CENSUS = "uv run python scripts/explain.py --map"
 _TARGETS = re.compile(r"# (?P<gates>\d+) gates catalogued; (?P<targets>\d+) make targets")
 _NAMED = re.compile(r"# (?P<named>\d+) of (?P<total>\d+) name the decision they change")
 
 
 def gates_with_a_decision(run: Runner) -> Cell:
-    """`make explain`'s own census: the page asks the owner, it does not count the catalogue."""
+    """`make explain ARGS=--map`'s own census: the page asks the owner, it does not count the
+    catalogue.
+
+    Two numbers, two pages: `0 unclassified` is the target **drift** and the brief prints it;
+    "N of N name the decision they change" is the catalogue audit and only `--map` prints it.
+    """
     result = run(_argv(CENSUS))
     targets, named = _TARGETS.search(result.stdout), _NAMED.search(result.stdout)
     if not targets or not named:

@@ -876,7 +876,7 @@ card:
 .PHONY: help
 help:
 	@$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py
-	@echo "Every target, and the decision it changes: make explain"
+	@echo "Every target, and the decision it changes: make explain ARGS=--map"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is

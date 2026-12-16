@@ -123,7 +123,9 @@ def test_the_union_covers_every_target() -> None:
 
 #: The one line the door adds to the card: where the rest of the inventory is. Not the card's own
 #: `make explain ARGS=verify-fast` row — that row answers one gate, this line says there is a page.
-INVENTORY = "make explain"
+#: `--map` is part of the pointer: `make explain` alone prints the brief (counts, four exit codes,
+#: the doors), and a door naming the brief as "every target" is the door pointing at the wrong page.
+INVENTORY = "make explain ARGS=--map"
 #: A door that repeats one verb has bought nothing, and a door with a dead row is worse than none.
 MIN_COMMANDS = 3
 
