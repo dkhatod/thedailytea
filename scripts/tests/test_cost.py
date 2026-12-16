@@ -22,9 +22,11 @@ runs instead of being mocked; the file paths are the real ones `scripts/mem_prof
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import sys
 import time
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -234,6 +236,9 @@ def test_two_clocks_are_printed_and_never_averaged(tmp_path, capsys):
     assert code == 0
     line = row_line(text, CHEAP)
     assert "2.0" in line and "3.0" in line, line
+    # Two columns, each the measurement it names: peak MB, mem s, lake s, tests, age d, file.
+    cells = line.split()
+    assert cells[1] == "2.0" and cells[2] == "3.0", f"two clocks, two columns: {line}"
     for blended in ("2.5", "5.0", "1.5"):
         assert blended not in text, f"a blended clock {blended} appeared: {line}"
     assert "average" in text or "never" in text
@@ -259,6 +264,24 @@ def steady_load(monkeypatch):
     load is a parameter of the test, not of the machine.
     """
     monkeypatch.setattr(cost, "machine_load", lambda: cost.Load(2.0, 1.0, 0.5, 8))
+
+
+@pytest.fixture(autouse=True)
+def steady_clock(monkeypatch):
+    """A pinned wall clock for every test here, for the same reason as `steady_load`.
+
+    The fixture rows are dated 2026-12-14 and the tool prints each row's age in days, so the
+    age column is the calendar: two days later it reads `2.5`, which `test_two_clocks_...`
+    forbids as a blended clock even though it is the age of the row. Pinned one day after the
+    fixture, the age column is a parameter of the test and never the day it ran.
+    """
+
+    class Fixed(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 15, 3, 0, 0, tzinfo=tz or UTC)
+
+    monkeypatch.setattr(cost, "datetime", Fixed)
 
 
 def test_the_clock_line_carries_the_machine_load(tmp_path, capsys):

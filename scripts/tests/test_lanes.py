@@ -268,6 +268,40 @@ def test_the_ledger_follows_the_common_dir_so_every_worktree_shares_it(
     assert "claimed by lane-a" in out
 
 
+def test_owner_never_records_its_own_transient_pid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fallback must name an ancestor, not the command that is about to exit.
+
+    A detached shell puts every ancestor of the claim in WRAPPERS and ends the chain at init:
+    the old loop fell through to `os.getpid()` and recorded the one pid that is dead before
+    `--check` runs. A process table that cannot be read did the same.
+    """
+    me = os.getpid()
+    wrapper_pid, outermost = 900001, 900003
+    chain = {me: (wrapper_pid, "python"), wrapper_pid: (outermost, "sh"), outermost: (1, "zsh")}
+    monkeypatch.setattr(ledger, "process_table", lambda: chain)
+    assert ledger.owner() == outermost, "all wrappers to init: the outermost ancestor outlives us"
+
+    shared = os.getsid(0) if hasattr(os, "getsid") else os.getppid()
+    monkeypatch.setattr(ledger, "process_table", lambda: {})
+    assert ledger.owner() == shared, "no process table: the session, never the command"
+    assert ledger.owner() != me
+    monkeypatch.setattr(ledger, "process_table", lambda: {1: (0, "launchd")})
+    assert ledger.owner() == os.getppid(), "a table missing us says nothing about the command"
+
+    monkeypatch.setattr(
+        ledger,
+        "process_table",
+        lambda: {
+            me: (wrapper_pid, "python"),
+            wrapper_pid: (outermost, "sh"),
+            outermost: (0, "harness"),
+        },
+    )
+    assert ledger.owner() == outermost, "the nearest non-wrapper ancestor still wins"
+
+
 def test_a_claim_outlives_the_process_that_made_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
