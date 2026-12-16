@@ -98,6 +98,20 @@ valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "owns"
+entry = "scripts/owns.py"
+command = "make owns"
+timeout = 20
+invoker = "manual: the second question a lane asks, after `make find` — four blind lanes each lost 6, 8, 20 and 25 minutes to \"which file owns this word, and what is it called there?\". This row is also what `make selftest` grades"
+# The valid input is the word the brief for this instrument was written from: `enlarge`, which the
+# tree spells `upscaled` in the module that owns the rule. A row that answered only words the tree
+# spells the reader's way would pass on `caption` and miss the one the lanes actually needed.
+valid = { args = ["TERM=enlarge"], expect = "row" }
+# No TERM at all: the recipe refuses before the script, and the script refuses again on an empty
+# word. Both name what is missing rather than printing an empty table with exit 0.
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
 name = "tip-audit"
 entry = "scripts/tip_audit.py"
 command = "make tip-audit"

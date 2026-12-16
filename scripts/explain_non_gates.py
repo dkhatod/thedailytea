@@ -28,12 +28,17 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 
 from __future__ import annotations
 
+from explain_discovery_pages import DISCOVERY_PAGES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
 # Why each of these is not a gate. The rule is in the module docstring: the answer must be in
 # this line, not in the exit code. Alphabetical, because nobody hunts for a recipe here; they
 # arrive from the census or from a red somebody blamed on the wrong thing.
+#: The pages a reader reads *before* a gate can answer -- `find`, `measure`, `owns` -- live in
+#: `explain_discovery_pages.py`: this file was at 699 of its 700 lines, and the ceiling's remedy is
+#: a new module with one responsibility, not a shorter row.
 NON_GATES: tuple[NonGate, ...] = (
+    *DISCOVERY_PAGES,
     NonGate(
         target="adoption",
         does=(
@@ -381,11 +386,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="find",
-        does="searches the concept index for one term (`make find TERM=card`)",
-        because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
-    ),
-    NonGate(
         target="flake-quarantine",
         does=(
             "writes a flaky test into harness/quarantine.toml with an expiry date (`--list` reads)"
@@ -498,15 +498,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "report-only, so exit 1 says a lane's log is thin - a lane commits the fix. No CI "
             "workflow and no `verify-*` chain calls it, so a green here would be claiming a review "
             "nobody did (LAW-QUEUE 71)"
-        ),
-    ),
-    NonGate(
-        target="measure",
-        does="what states a number about a noun, with `file:line` and one runnable command",
-        because=(
-            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
-            "derived sources, the shape `find` has; a gate would promise a red on a noun nothing "
-            "measures"
         ),
     ),
     NonGate(
