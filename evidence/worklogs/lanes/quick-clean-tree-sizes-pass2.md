@@ -15,8 +15,13 @@
 {"t": "~16:12", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "green after doc rows fixed: 10 passed"}
 {"t": "~16:14", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_check_sizes_clean_tree.py -q", "exit": 1, "why": "red before alias fix: 1 failed, 3 passed (--changed @ exited 0 vacuous)"}
 {"t": "~16:25", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_check_sizes*.py scripts/tests/test_quick*.py -q", "exit": 0, "why": "green after pin + alias fix + budget record: 97 passed"}
-{"t": "~16:27", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census updated at this tree; EXPECTED 169 unchanged; reachable counts unchanged; report/stamps skipped on dirty tree"}
-{"t": "~16:28", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "10 passed after census re-derive and check_sizes.py row 439 -> 435"}
+{"t": "~16:30", "stamp": "observed", "cmd": "make verify-changed BASE=9b6d5adb5", "exit": 2, "why": "red: raw subprocess under scripts (test_primitive_duplication), walls STALE, nested-make BASE artifact; moved the git call to harness.core.proc.run"}
+{"t": "~16:35", "stamp": "observed", "cmd": "make walls-refresh", "exit": 0, "why": "re-read parameter-proofs 17/17, scenarios 49 cases, parity 76 passed at 3914d7953 (51.5 s measured)"}
+{"t": "~16:40", "stamp": "observed", "cmd": "make land-suite", "exit": 0, "why": "1846 passed, 4 skipped, 0 failed in 715.2 s; receipt digest 7a1bf7eeffe4, sha 27d89c1e1b06"}
+{"t": "~16:52", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "66/66 check(s) pass, 0 red, 0 of 4 walls STALE, staleness checked, tree clean at 6c296d595"}
+{"t": "~16:55", "stamp": "observed", "cmd": "uv run python scripts/verify_changed.py --base 9b6d5adb5", "exit": 0, "why": "green: static 10.3 s + tests 274.3 s, 584 passed, 38 test files selected"}
+{"t": "~16:57", "stamp": "observed", "cmd": "uv run python scripts/check_sizes.py --changed 9b6d5adb5", "exit": 0, "why": "8 changed file(s) checked, 0 over budget, 1 over ceiling (scripts/explain_gates.py, recorded debt, not growth)"}
+{"t": "~16:58", "stamp": "observed", "cmd": "uv run python scripts/static_delta.py --base 9b6d5adb5", "exit": 0, "why": "PASS — format, pyrefly, sizes: 0 introduced, 0 pre-existing, 0 fixed"}
 ```
 
 ## 1. Where I started, and why there
@@ -41,22 +46,27 @@ lane/quick-clean-tree-sizes-pass2`, reproduced both reds at `7f4e16a67`, then re
 ## 3. Decisions, and what decided them
 
 - **Alias boundary (owner choice: reject).** `--changed` is the working-tree form whenever the ref
-  is a git spelling of HEAD; refusing closes the bypass (middle choice "reject aliases"). A named
-  ref that happens to point at HEAD stays a vacuous green, because the original defect was a clean
-  checkout at `origin/land/final5` naming a base.
+  is a git spelling of HEAD; refusing closes the bypass. A named ref that happens to point at HEAD
+  stays a vacuous green, because the original defect was a clean checkout at `origin/land/final5`
+  naming a base.
 - **Helper location.** `check_sizes.py` sits exactly at its recorded 439-line budget and
-  `check_sizes_paths.py` at 64; the ref classifier went into `check_sizes_base.py` (49 → 82, no
-  recorded row, under the 700 ceiling), which already owns the other `--changed` ref question.
+  `check_sizes_paths.py` at 64; the ref classifier went into `check_sizes_base.py`, which already
+  owns the other `--changed` ref question.
+- **Brief correction.** The brief's sum `262 → 263` came from the pre-rebase floor; at the rebased
+  tip the census totals are explain 84, selftest 82, tip-audit 60, scorecard 43 → sum **269**.
 
 ## 4. Dead ends, with their price
 
 - Putting `is_head_spelling` in `check_sizes_paths.py` grew a 64/64 budget file and failed the
   write-tree pin test (`recorded budget 64, now 95`). ~4 min; reverted and moved to
   `check_sizes_base.py`.
+- A raw `subprocess.run` for `git rev-parse` reddened
+  `harness/tests/test_primitive_duplication.py::test_no_file_under_scripts_gained_a_raw_runner`;
+  fixed by using `harness.core.proc.run` and reading `text_out`. ~3 min.
 - Keeping the lazy `import check_sizes_base` inside `if floor_ref:` and adding a second import in
   the refusal branch would have cost two lines against the 439 budget; hoisting one top-level
-  import and collapsing the floor block to a ternary left `check_sizes.py` at 435, which then had
-  to be recorded with `--write scripts/check_sizes.py` (a shrink is allowed).
+  import and collapsing the floor block to a ternary left `check_sizes.py` at 435, recorded with
+  `--write scripts/check_sizes.py` (a shrink is allowed).
 
 ## 5. What I could not find
 
@@ -68,7 +78,9 @@ does not touch the projection doc.
 
 - `git rebase origin/land/final5`: three conflicts (`STATE.md`, `scripts/tip_stamps.json`,
   `evidence/projection/census.json`), resolved in ~3 min by re-deriving census rather than picking.
-- `uv run pytest scripts/tests/test_check_sizes*.py scripts/tests/test_quick*.py`: ~6 s per run.
+- `make walls-refresh`: 51.5 s measured (parameter-proofs 52.6 s, scenarios 5.1 s, parity 9.7 s).
+- `make land-suite`: 715.2 s (1846 passed, 4 skipped).
+- `verify_changed --base 9b6d5adb5`: 288.3 s (static 10.3 s + tests 274.3 s, 584 passed).
 
 ## 7. What I would delete, and what I would keep
 
@@ -93,7 +105,12 @@ does not touch the projection doc.
   alias split crossed 50 lines **evidenced** (formula script).
 - Alias followup: `--changed @` exit 0 vacuous → exit 2 refusal on `@`, `HEAD~0`, `HEAD^0`, `@~0`,
   `@{0}` **evidenced** (new test red then green).
-- Wall and suite re-read cost: reported in the handoff once measured **unevidenced until run**.
+- `verify-changed BASE=9b6d5adb5` through `make` reds only on
+  `test_verdict_base.py::test_make_verdict_passes_a_base_only_when_the_caller_named_one` because
+  make exports BASE to the nested `make -n verdict`; run directly, `verify_changed.py --base
+  9b6d5adb5` is green (584 passed) **evidenced**. `make verify-docs` stops at `harness.py scrub`
+  on four pre-existing home-path findings in untouched files; the later doc checks were run
+  individually and are green **evidenced**.
 
 ## 10. Tools I did not use, and why
 
