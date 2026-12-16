@@ -133,6 +133,17 @@ composition cheaper silently shrinks an unrelated search. [ADR 0121](adr/0121-th
 says choices are data and procedures are code; a budget derived from work done is the same mistake in
 the other direction. Budgets are configured, measured and reported — never inferred from what happened.
 
+**Provisional — the curated walk does not compose the template family (16 December 2026).** Study
+`curated-prune-2026-12-16` (re-run at base `8c4d8e04f`): 16 template candidates / 80 composes per issue
+over five warm issues, **0 wins in 5/5** (400/400 composes print the incumbent arrangement paper
+byte-for-byte), 17.8 s/issue = 45.1 % of compose. `arrange.walked` skips `search.templates` and keeps
+the template offer's composes in the allowance denominator, so `layout.candidate_budget`'s bound and
+the editorial axis trials are unchanged (10/issue); compose p50 40.14 → 25.03 s, `edition_items`
+identical, pages identical apart from `edition_id`-derived hashes
+([ADR-0088 amendment 38](adr/0088-amendment-38-the-walk-does-not-compose-templates.md)). *Provisional:*
+cross-day and cross-profile template wins are unmeasured; a template that changes a printed page on a
+second day or profile re-opens the family behind a measured gate.
+
 **Confirmed — the merge bar is evidence about this change, not a green suite (owner's ruling,
 14 December 2026).** `make verdict` is the merge gate: for every module a change touches, an owner
 test executed at this sha must appear in the lake, and no failing nodeid may be absent from the

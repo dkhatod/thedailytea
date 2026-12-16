@@ -497,10 +497,10 @@ TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
 def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller, int]:
     """The page compositor for one department, and the band it opens on's measured height.
 
-    The order is the one the judge would try (`TEMPLATE_ORDER`), and the material decides: a
-    department with no landscape still cannot open on a hero, a day of text with no deck to set
-    has no display piece, and the first name that answers is the page's shape — unless the
-    search chose one (`state.templates`), which is tried first and kept when it still fits.
+    The order is `TEMPLATE_ORDER`, and the material decides: a department with no landscape
+    still cannot open on a hero, a day of text with no deck to set has no display piece, and
+    the first name that answers is the page's shape — unless the walk named one
+    (`state.templates`), which is tried first and kept when it still fits.
     The choice leaves `page.template` on the section, so a reader of the record sees which
     template printed and what the search scored it (ADR-0088 amendment 01's layout reason).
     """

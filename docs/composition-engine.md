@@ -126,9 +126,17 @@ carries (for example the poster-cover margin) are still code constants in `edito
   (`flow/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
-- Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
-  `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
+- Per desk the walk asks `arrange.walked` (`flow/arrange.py::walked`) for its arrangement and
+  `flow.search.rank` (`flow/search.py::rank`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
+- **The template family is not composed.** Study `curated-prune-2026-12-16` (re-run at base
+  `8c4d8e04f`) measured 16 template candidates / 80 composes per issue over five warm issues with
+  **0 wins in 5/5**, every template compose printing the incumbent arrangement paper byte-for-byte
+  (400/400), at 17.8 s/issue = 45.1 % of compose (the study's own base: 22.9 s = 48.2 %). The walk
+  therefore runs arrangements, crowns and the style-declared axes only; the template offer still
+  counts in the candidate-budget denominator so `layout.candidate_budget` keeps its bound and the
+  editorial axis trials stay at 10/issue (**ADR-0088 amendment 38**). A department still prints the
+  first-fit template its material opens on (`flow/deskflow.py::_composer`) and states `page.template`.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
