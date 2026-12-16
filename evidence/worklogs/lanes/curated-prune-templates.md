@@ -21,7 +21,8 @@
 {"t": "2026-12-16T14:47:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/static_delta.py --base 8c4d8e04f", "exit": 0, "why": "static-delta"}
 {"t": "2026-12-16T14:50:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/rederive.py", "exit": 0, "why": "rederive"}
 {"t": "2026-12-16T14:52:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/tip_audit.py --require-tip", "exit": 0, "why": "tip-audit"}
-{"t": "2026-12-16T15:00:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=8c4d8e04f", "exit": null, "why": "verify-changed"}
+{"t": "2026-12-16T15:01:00-05:00", "stamp": "observed", "cmd": ".venv/bin/python -m pytest backend/tests/test_curated_crown.py::test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread -q", "exit": 0, "why": "heavy-test-retry"}
+{"t": "2026-12-16T15:02:47-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=8c4d8e04f (static green; make tests queued on capacity, stopped)", "exit": null, "why": "verify-changed"}
 ```
 
 ## 1. Where I started, and why there
@@ -81,11 +82,14 @@ per-compose CPU time (or run both trees interleaved) would have removed the need
 - Probe after: ~2 min.
 - Paired issue 7: ~90 s.
 - `make lane-start` queued in `memguard.sh` and was killed at my 80 s cap.
-- `make verify-changed BASE=8c4d8e04f`: static stage green in ~50 s; its `make tests` stage
-  (253 attributable test files for the curated flow import closure) queued on the capacity guard
-  behind another lane's `verify-fast` (`cpu 4/4 held`, queue 0-44 s / 900 s observed).
+- `make verify-changed BASE=8c4d8e04f`: static stage green in ~50 s (19 tests, ruff, format,
+  pyrefly, lint-imports, sizes); its `make tests` stage (253 attributable test files for the
+  curated flow import closure, `verify_changed.py --base 8c4d8e04f --plan`) queued on the
+  capacity guard behind other lanes' `verify-fast`/`make tests` (`cpu 4/4 held`, position 6,
+  151 s / 900 s observed) and was stopped before the suite could run.
 - One heavy crown test (`test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread`)
-  timed out at conftest's 300 s under load 12 in the four-file curated run; retried alone.
+  timed out at conftest's 300 s under load 12 in the four-file curated run, then passed alone
+  in 60.7 s; the other 20 tests + 2 xfails in those four files passed in the same run.
 
 ## 7. What I would delete, and what I would keep
 

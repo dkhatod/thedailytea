@@ -27,11 +27,12 @@ gated tier) and merges. Scratch DBs `dailytea_cpt_1216{,b,c,d}` dropped.
 
 ## Checks
 
-- owning tests: new test green; 20 passed + 2 xfail on the four curated files; one heavy crown
-  test timed out at 300 s under load 12 (environmental; retried).
+- owning tests: new test green; 20 passed + 2 xfail on the four curated files, the one heavy
+  crown test that timed out at 300 s under load 12 passed alone in 60.7 s.
 - `check_sizes --changed 8c4d8e04f`: 0 over budget; `static_delta --base 8c4d8e04f`: PASS.
 - `rederive.py` at `38f8f3d77`: every pin matches (census 55/24/2/10/19; scenarios re-read green
   49 cases at `045b42292`).
 - `tip-audit --require-tip` at `38f8f3d77`: 65/65, 0 red, 0 of 4 stale.
-- `make verify-changed BASE=8c4d8e04f`: queued on the capacity guard behind other lanes' runs; see
-  the worklog/final report for what finished.
+- `make verify-changed BASE=8c4d8e04f`: static stage green (19 tests, ruff, format, pyrefly,
+  lint-imports, sizes); `make tests` (253 attributable files) queued on the capacity guard behind
+  other lanes' `verify-fast` (cpu 4/4 held, 151 s / 900 s) and was stopped before the suite ran.
