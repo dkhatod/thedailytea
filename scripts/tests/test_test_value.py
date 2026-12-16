@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import mutation_probe as probe  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_value as tv  # noqa: E402  # pyrefly: ignore[missing-import]
+import value_report  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MODULE = "backend/app/demo/thing.py"
@@ -548,10 +549,34 @@ def test_the_report_states_the_tree_and_the_window_it_measured(
     assert measured["lake_runs"] == ["2026-12-14T08:00:00", "2026-12-14T08:10:00"]
     assert measured["kill_maps_at"] == ["2026-12-14T00:00:00Z", "2026-12-14T00:00:00Z"]
     assert measured["window"] == ["2026-12-14T00:00:00", "2026-12-14T08:10:00"]
+    assert measured["lake"] == {"runs": 1, "at_tree": 0}
     assert tv.main(_args(tmp_path, "--report")) == 0
-    first = capsys.readouterr().out.splitlines()[2]
+    page = capsys.readouterr().out.splitlines()
+    first = page[2]
     assert first.startswith(f"measured: tree {measured['tree']}")
     assert "window 2026-12-14T00:00:00..2026-12-14T08:10:00" in first
+    assert "1 run(s) in the lake, 0 recorded at this tree" in first
+    assert page[3].strip().startswith("window edges compare kill maps (UTC +00:00)")
+
+
+def test_the_kill_map_line_names_reach_and_per_module_counts_so_a_zero_is_bounded(
+    tmp_path: Path,
+) -> None:
+    """ "0 killed in editions" read alone invites "the editions tests are worthless". The header
+    must say the map came from importers (no per-line coverage rows), give each module's
+    killed/survived/invalid, and THE FINDING must say a survivor is bounded by the map's reach."""
+    one = kill_map("backend/app/one.py", mutants=[mutant("cmp@10#0", killers=["t/a.py::test_one"])])
+    one.update({"judged": 1, "killed": 1, "survived": 0, "invalid": 0, "source": "importers"})
+    two = kill_map("backend/app/api/v1/two.py", mutants=[mutant("cmp@20#0", verdict="survived")])
+    two.update({"judged": 1, "killed": 0, "survived": 1, "invalid": 0, "source": "importers"})
+    three = kill_map("backend/app/three.py", mutants=[mutant("cmp@30#0")])
+    three.update({"judged": 2, "killed": 1, "survived": 0, "invalid": 1, "source": "importers"})
+    report = measured(tmp_path, [one, two, three], collected=["t/a.py::test_one"])
+    page = value_report.render(report)
+    line = next(row for row in page.splitlines() if row.startswith("kill maps: "))
+    assert "3/3 source=importers (no per-line coverage rows read)" in line
+    assert "one 1/0" in line and "api/v1/two 0/1" in line and "three 1/0/1" in line
+    assert "a survivor is bounded by the map's reach" in page
 
 
 def test_out_writes_the_record_and_a_missing_signal_still_writes_why(

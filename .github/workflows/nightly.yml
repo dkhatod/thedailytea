@@ -338,6 +338,24 @@ jobs:
           path: .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 90
+      # Prime the kill maps the worth report reads. The maps are machine-local by design
+      # (.cache/tdt-visibility/test-value/kill-map/, docs/test-value.md), so a fresh runner
+      # has none and the report would exit 2 naming `kill-map` every night. The lake this
+      # job just accumulated carries per-line coverage, so the probe maps from source=lake
+      # (each mutant runs only the test files that executed the mutated line) instead of
+      # the whole importer set. The three modules are the ones chosen by test files naming
+      # them x commits touching them in 180 days, with a <=40 importer-file filter
+      # (services/compose 343, main 319, api/v1/editions 215; docs/test-value.md).
+      # Advisory and bounded: --max 12 --deadline 120 --timeout 30, continue-on-error, no
+      # *_RC var; a module that fails to build simply leaves its map missing and the report
+      # says so.
+      - name: Prime kill maps (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        run: |
+          for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
+            uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 120 --timeout 30 || true
+          done
       # Worth report, advisory (docs/test-value.md). The four measured signals (kill map,
       # defect corpus, refusal codes, cost) joined into the class table, written to a file
       # that outlives the run -- `--out` writes the page, and the artifact below keeps it
@@ -345,12 +363,12 @@ jobs:
       # is that night's finding. Runs after the accumulated lake exists: the cost signal is
       # read from it. Non-blocking: continue-on-error, writes no *_RC var, and the coverage
       # verdict below never reads it. Advisory because `unmeasured` is still 90 % of the
-      # suite (7 995 of 8 885, taxonomy lane, 16 Dec) -- a blocking gate over 10 % coverage
-      # would be a lie with a check attached. Blocking would need unmeasured below half the
-      # collected tests AND two consecutive green nights, and then only on a count
-      # regression, never as a deletion tool. The kill maps are machine-local by design
-      # (.cache/), so a fresh runner without a --keep-kills directory exits 2 naming
-      # `kill-map`: an absent signal is not a zero.
+      # suite (7 995 of 8 885 with the taxonomy lane's 5 maps; 8 093 with these 3, both
+      # 16 Dec) -- a blocking gate over 10 % coverage would be a lie with a check attached.
+      # Blocking would need unmeasured below half the collected tests (far more modules
+      # mapped than the three primed above) AND two consecutive green nights -- reachable
+      # now that the priming step gives a fresh runner maps -- and only on a count
+      # regression, never as a deletion tool.
       - name: Worth report (advisory, never blocks)
         if: always()
         continue-on-error: true

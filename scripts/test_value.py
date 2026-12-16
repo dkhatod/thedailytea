@@ -373,6 +373,36 @@ def _tree() -> tuple[str, bool]:
     return tree, status.code == 0 and bool(status.stdout.strip())
 
 
+def _lake_provenance(lake: Path, tree: str) -> dict[str, int]:
+    """How many runs the lake holds, and how many of them were recorded on this tree.
+
+    The lake is machine-local and shared across worktrees, so its timings are evidence from *some*
+    tree, not necessarily this one: a report that says `cost: 5049 known` under its own tree's name
+    when 0 of the lake's runs were made there is the kind of confidence this tool must not print.
+    Zero is printed, never hidden; an unreadable lake is zero rows, never an error.
+    """
+    if not lake.is_file():
+        return {"runs": 0, "at_tree": 0}
+    import duckdb
+
+    try:
+        conn = duckdb.connect(str(lake), read_only=True)
+        try:
+            runs = conn.execute("SELECT count(*) FROM runs").fetchone()[0]
+            at_tree = 0
+            if tree:
+                at_tree = conn.execute(
+                    "SELECT count(*) FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
+                    " WHERE g.sha LIKE ?",
+                    [f"{tree}%"],
+                ).fetchone()[0]
+        finally:
+            conn.close()
+    except Exception:  # a lake without runs/git_snapshots has no provenance to read
+        return {"runs": 0, "at_tree": 0}
+    return {"runs": int(runs or 0), "at_tree": int(at_tree or 0)}
+
+
 def _lake_window(lake: Path) -> tuple[str, str]:
     """The first and last run recorded in the lake: the window the cost evidence covers.
 
@@ -459,6 +489,7 @@ def measure(
     stale = sum(1 for nodeid in catches if nodeid not in set(nodeids))
     tree, dirty = _tree()
     lake_from, lake_to = _lake_window(lake)
+    provenance = _lake_provenance(lake, tree)
     stamps = sorted(str(one.get("at")) for one in documents if one.get("at"))
     built_at = sorted({str(one.get("sha") or "")[:9] for one in documents if one.get("sha")})
     edges = sorted(one[:19] for one in (lake_from, lake_to, *(stamps[:1] + stamps[-1:])) if one)
@@ -470,8 +501,22 @@ def measure(
             "window": [edges[0], edges[-1]] if edges else [],
             "kill_maps_at": [stamps[0], stamps[-1]] if stamps else [],
             "lake_runs": [lake_from, lake_to] if lake_from else [],
+            "lake": provenance,
         },
         "kill-map": {
+            "maps": [
+                {
+                    "module": str(one.get("module") or ""),
+                    "judged": int(one.get("judged") or 0),
+                    "killed": int(one.get("killed") or 0),
+                    "survived": int(one.get("survived") or 0),
+                    "invalid": int(one.get("invalid") or 0),
+                    "skipped": int(one.get("skipped") or 0),
+                    "seconds": one.get("seconds"),
+                    "source": str(one.get("source") or "unknown"),
+                }
+                for one in documents
+            ],
             "modules": len(documents),
             "mutants": sum(len(one.get("mutants", [])) for one in documents),
             "seconds": round(sum(float(one.get("seconds") or 0) for one in documents), 1),

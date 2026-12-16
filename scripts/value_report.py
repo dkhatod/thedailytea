@@ -39,11 +39,12 @@ def header(report: Report) -> list[str]:
     refusal = report.signals["refusal"]
     cost = report.signals["cost"]
     counts = " · ".join(f"{case} {len(report.by_case(case))}" for case in CASES)
+    reach = _kill_map_reach(report)
     return [
-        f"measured: {_measured(report)}",
+        *_measured_lines(report),
         f"kill maps: {kill['modules']} module(s), {kill['mutants']} mutants, "
         f"{kill['seconds']}s of mutation, {kill['measured_files']} test files inside them;"
-        " every killer recorded (no -x)",
+        f" every killer recorded (no -x){reach}",
         f"defect corpus: {defect['caught']} caught / {defect['replayed']} replayed; "
         f"{defect['known']} nodeid(s) in this tree"
         + (f", {defect['stale']} no longer collected" if defect["stale"] else ""),
@@ -55,12 +56,55 @@ def header(report: Report) -> list[str]:
     ]
 
 
-def _measured(report: Report) -> str:
-    """The tree and the window the rows were measured on — a durable record states both.
+def _map_name(module: str) -> str:
+    """`backend/app/api/v1/editions.py` -> `api/v1/editions`: short, and still one module each."""
+    return module.removeprefix("backend/app/").removesuffix(".py") or module
+
+
+def _kill_map_reach(report: Report) -> str:
+    """Where the counts came from — mandatory beside them, because a survivor means two things.
+
+    A module mapped `source=lake` runs only the tests that executed the mutated line; one mapped
+    `source=importers` (the lake had no rows for it) runs the whole importer set for every mutant.
+    "0 killed" in the second case says the importers notice none of these breaks, never that the
+    module's tests are worthless. The per-module killed/survived/invalid belongs next to the
+    total, or a reader cannot tell which module the zero is in.
+    """
+    maps = report.signals["kill-map"].get("maps") or []
+    if not maps:
+        return ""
+    from_lake = sum(1 for one in maps if one.get("source") == "lake")
+    from_importers = sum(1 for one in maps if one.get("source") == "importers")
+    other = len(maps) - from_lake - from_importers
+    parts: list[str] = []
+    if from_importers:
+        parts.append(
+            f"{from_importers}/{len(maps)} source=importers (no per-line coverage rows read)"
+        )
+    if from_lake:
+        parts.append(f"{from_lake}/{len(maps)} source=lake")
+    if other:
+        parts.append(f"{other}/{len(maps)} source=unknown")
+    counts = " · ".join(
+        f"{_map_name(str(one.get('module') or '?'))} "
+        f"{one.get('killed', 0)}/{one.get('survived', 0)}"
+        + (f"/{one['invalid']}" if one.get("invalid") else "")
+        for one in maps
+    )
+    return f"; {'; '.join(parts)}; killed/survived[/invalid]: {counts}"
+
+
+def _measured_lines(report: Report) -> list[str]:
+    """The tree, the window and the lake's provenance — a durable record states all three.
 
     The kill maps are machine-local (`.cache/`), so the report is the thing that outlives the run:
     without a commit and a date span it is a number with no tree and no time. `unknown` is printed,
     never an empty field left to be guessed as zero.
+
+    The lake is machine-local too, and shared across worktrees: its runs are evidence from *some*
+    tree. How many were recorded at this one is printed; so is the frame they use, because the
+    lake writes the recorder's local clock with no offset while a kill map stamps UTC, and the
+    window compares their wall-clock text.
     """
     block = report.signals.get("measured") or {}
     tree = str(block.get("tree") or "unknown")
@@ -76,9 +120,19 @@ def _measured(report: Report) -> str:
     if built and not all(tree.startswith(str(one)) for one in built):
         parts.append(f"kill maps built at {', '.join(str(one) for one in built)}")
     runs = block.get("lake_runs") or []
+    lake = block.get("lake") or {}
     if len(runs) == 2:
-        parts.append(f"lake runs {runs[0]}..{runs[1]}")
-    return " · ".join(parts)
+        parts.append(
+            f"lake runs {runs[0]}..{runs[1]} ({lake.get('runs', 0)} run(s) in the lake, "
+            f"{lake.get('at_tree', 0)} recorded at this tree)"
+        )
+    lines = ["measured: " + " · ".join(parts)]
+    if len(window) == 2 and len(runs) == 2:
+        lines.append(
+            "           window edges compare kill maps (UTC +00:00) with lake runs (the recorder's"
+            " local clock, no offset): treat an edge as +-the local offset"
+        )
+    return lines
 
 
 def _flake_summary(report: Report) -> str:
@@ -107,6 +161,20 @@ def finding(report: Report) -> list[str]:
         " and no signal earned them",
         f"  their cost: {known_seconds:.1f}s known for {len(known)} of them; "
         f"{len(unproven) - len(known)} have no measured duration (never counted as cheap)",
+        *_reach_note(report),
+    ]
+
+
+def _reach_note(report: Report) -> list[str]:
+    """One line under THE FINDING: a survivor is bounded by the map's reach, not a verdict."""
+    maps = report.signals["kill-map"].get("maps") or []
+    importer = [one for one in maps if one.get("source") == "importers"]
+    if not importer:
+        return []
+    return [
+        f"  a survivor is bounded by the map's reach: in the {len(importer)} module(s) mapped"
+        " source=importers the whole importer set ran for every mutant, so 0 killed there says"
+        " those importers notice none of these breaks — never that the module's tests are worthless"
     ]
 
 

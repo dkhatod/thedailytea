@@ -52,16 +52,26 @@ same line.** Any sentence that says "only 9 tests are redundant" without "of 7 1
 unmeasured" is the failure this page exists to prevent. The classes line and `THE FINDING`
 carry the total for that reason, and a test pins the order.
 
-The last recorded full run (14 Dec, **7 167** tests) read `load-bearing 388 · redundant 9 ·
-declared 0 · unproven 168 · unmeasured 6 602`. That number is superseded: **the taxonomy lane
-measured 7 995 of 8 885 tests (90 %) unmeasured** on 16 Dec, on a tip whose collection is larger
-(8 885 nodeids, not 7 167) — read the newer denominator wherever this page quotes the old one.
+The 14 Dec full run (7 167 tests) read `load-bearing 388 · redundant 9 · declared 0 ·
+unproven 168 · unmeasured 6 602`. **The unmeasured count is a function of the map set, not of
+the tree**: on 16 Dec the taxonomy lane's 5 maps (`picture_quality`, `layouts`, `picture_scope`,
+`source_tag_report`, `matte` — 46 mutants, 36 detector files) read **7 995 of 8 885 (90 %)
+unmeasured**, while the 3 maps in the sample above (`services/compose`, `main`,
+`api/v1/editions` — 36 mutants, 47 detector files) read **8 093 of 8 885**. Neither is newer
+than the other: each is right for its map set on the same 8 885-nodeid collection. Putting the
+taxonomy lane's `layouts.json` and `matte.json` beside these three gives 7 766 of 8 885
+(`--kill-maps` over the five) — quote the map set whenever you quote the count.
 
-**The `measured:` line names the tree and the window.** The kill maps and the lake are
-machine-local (`.cache/`), so a saved report is the thing that outlives a run; without a commit
-and a date span it is a number with no tree and no time. `window` is the span of the evidence it
-read (kill maps' `at`, the lake's first/last run), `unknown` when absent — never blank, never a
-zero.
+**The `measured:` line names the tree, the window and the lake's provenance.** The kill maps and
+the lake are machine-local (`.cache/`), so a saved report is the thing that outlives a run;
+without a commit and a date span it is a number with no tree and no time. `window` is the span of
+the evidence it read (kill maps' `at`, the lake's first/last run), `unknown` when absent — never
+blank, never a zero. It also says how many of the lake's runs were recorded **at this tree**: the
+lake is shared across worktrees, so `cost: 5049 known` can be timings from other lanes' trees, and
+the line prints `128 run(s) in the lake, 0 recorded at this tree` rather than implying they were
+made here. The two frame clocks differ — a kill map stamps UTC (`+00:00`), a lake run carries the
+recorder's local clock with no offset — and the window compares their wall-clock text, so a
+second line says to treat an edge as ± the local offset.
 
 ## Cost, and where it goes
 
@@ -79,8 +89,20 @@ zero.
   a path-keyed map of the same module wins, because two maps of one module are two numbers for one
   fact.
 - The hint `source: importers` in a map means the lake had no per-line rows for that module and the
-  probe fell back to the import graph. Prime it once with
-  `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest <files>`.
+  probe fell back to the import graph: **every mutant then runs the whole importer set**, so a
+  survivor is bounded by that set's reach, not a verdict on the module's tests (`0 killed` in a
+  module whose importers never execute those endpoints says nothing about the endpoints). The
+  `kill maps:` header line prints the reach beside the count — `3/3 source=importers (no per-line
+  coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 · main 8/3/1 ·
+  services/compose 1/11` — and `THE FINDING` adds one line saying so. Prime per-line coverage
+  with `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest
+  <files>`.
+- **A map's `source` can change under it without a word.** `has_lake_rows` is true as soon as the
+  lake holds **one** row for the module, so a partial coverage run (or a copied lake with a
+  fixture's rows — measured 16 Dec: `main.py`'s four rows in a sibling's lake) flips the next map
+  from `importers` to `lake`, which then selects only the tests those rows recorded and reads as
+  `0 killed`. The reach in the `kill maps:` line makes the flip visible; check `source` in the map
+  (and its `file_sha256`) before comparing two counts.
 
 ## What this cannot see, and will not pretend to
 
@@ -98,28 +120,37 @@ zero.
 ## The nightly record, advisory until `unmeasured` is a minority
 
 `.github/workflows/nightly.yml`'s `coverage` job (the one that builds the accumulated lake, so
-the cost signal exists) runs, after the lake is uploaded:
+the cost signal exists) primes the maps and then runs, after the lake is uploaded:
 
 ```sh
+# Prime kill maps (advisory, never blocks) -- the maps are machine-local by design, so a
+# fresh runner has none; the lake this job just built carries per-line coverage, so each
+# mutant runs only the test files that executed the mutated line (source=lake).
+for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
+  uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 120 --timeout 30 || true
+done
+# Worth report (advisory, never blocks)
 uv run python scripts/test_value.py --report --out harness/report/test-value.md
 ```
 
 `--out PATH` writes the same page it prints to a path that outlives the run (the missing-signal
 page too — which signal was absent is that night's finding). The workflow uploads that file as
-the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). The step is
-`continue-on-error: true` and writes no `*_RC` variable: **a failure here is a report, not a merge
+the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). Both steps are
+`continue-on-error: true` and write no `*_RC` variable: **a failure here is a report, not a merge
 gate.**
 
-**Why advisory.** `unmeasured` is still 90 % of the suite (7 995 of 8 885, taxonomy lane,
-16 Dec): a blocking gate over 10 % coverage would be a lie with a check attached. What would
-justify blocking: `unmeasured` below half the collected tests *and* the report green on two
-consecutive nightly runs; even then the gate may only fail on a **regression in the count**, never
-be a deletion tool.
+**Why advisory.** `unmeasured` is still ~90 % of the suite (8 093 of 8 885 with these 3 maps;
+7 995 with the taxonomy lane's 5, both 16 Dec): a blocking gate over 10 % coverage would be a lie
+with a check attached. What would justify blocking: `unmeasured` below half the collected tests —
+which needs kill maps over far more than the three modules the nightly primes — *and* the report
+green on two consecutive nightly runs, which the priming step makes reachable (before it, a fresh
+runner exited 2 naming `kill-map` every night); even then the gate may only fail on a
+**regression in the count**, never be a deletion tool.
 
 The kill maps are machine-local by design (`.cache/tdt-visibility/test-value/kill-map/`), so a
-fresh CI runner has none and the report exits 2 naming `kill-map` — an absent signal is not a
-zero. Point the job at a `--keep-kills` directory, or prime the lake with a coverage run, to get
-the class table there.
+fresh CI runner has none until the priming step builds them; if that step fails for a module, its
+map is simply missing and the report says so — an absent signal is not a zero. Locally, a
+`--keep-kills` directory or a per-line coverage run does the same job.
 
 ## The ratchet
 
