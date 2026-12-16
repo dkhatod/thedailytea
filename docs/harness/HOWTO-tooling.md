@@ -27,7 +27,7 @@ than felt.
 | stage | promise | what it runs |
 |---|---|---|
 | `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
-| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
+| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only, plus the vulture @60 ratchet (`scripts/vulture_ratchet.py`) when FILES touches `backend/app` |
 | `sizes` | 8 s | `check_sizes --changed <your claim's sha>` |
 | `affected` | 15 s | the tests the lake says your change can reach |
 

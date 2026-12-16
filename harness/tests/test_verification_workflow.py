@@ -507,15 +507,18 @@ VULTURE_STEP = "Vulture @60 vs baseline (ratchet)"
 
 
 def test_nightly_vulture_triage_job_is_a_baseline_ratchet() -> None:
-    # Dead-code ratchet, nightly-only: vulture @60 measured ~30% precision
-    # on backend/app (spike verdict, 530 findings on the clean tree), far too
-    # noisy to gate PRs -- @100 already does that in verify-static. @60's
-    # value here is triage without FP-gate noise: the job fails ONLY on
-    # findings new vs the committed baseline, so the known-dead set is
-    # tolerated (and shrinkable) while new dead code turns the night red.
-    # Its own job, parallel like drills/schemathesis: folding it into
-    # coverage would tangle a second verdict into that job's observed-rc
-    # gate and extend its critical path for a seconds-long scan.
+    # Dead-code ratchet: vulture @60 measured ~30% precision on backend/app
+    # (spike verdict, 530 findings on the clean tree), far too noisy to gate
+    # PRs -- @100 already does that in verify-static. @60's value here is
+    # triage without FP-gate noise: the job fails ONLY on findings new vs the
+    # committed baseline, so the known-dead set is tolerated (and shrinkable)
+    # while new dead code turns the night red. The compare has ONE owner,
+    # scripts/vulture_ratchet.py (exit 0 green / 1 new / 2 NOT MEASURED); the
+    # land path calls the same script, and its own tests cover the states and
+    # the annotations (scripts/tests/test_vulture_ratchet.py). Its own job,
+    # parallel like drills/schemathesis: folding it into coverage would tangle
+    # a second verdict into that job's observed-rc gate and extend its
+    # critical path for a seconds-long scan.
     section = _nightly_job("vulture-triage")
     assert "timeout-minutes: 10" in section
     # Same pinned setup as the coverage job (file-wide SHA pinning is
@@ -524,7 +527,6 @@ def test_nightly_vulture_triage_job_is_a_baseline_ratchet() -> None:
     assert "astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a" in section
     assert "uv sync --locked" in section
     assert "--min-confidence 60" in section
-    assert "backend/vulture_whitelist.py" in section
     assert "backend/vulture_baseline.txt" in section
     # The ratchet is red on new findings: nothing swallows the verdict
     # (executable lines only -- the job comment names the key it refuses).
@@ -533,10 +535,12 @@ def test_nightly_vulture_triage_job_is_a_baseline_ratchet() -> None:
     )
     assert "continue-on-error" not in executable
     step = _step_block(section, VULTURE_STEP)
-    assert "::error" in step
-    assert "::notice" in step
-    # Removals shrink the baseline for free: reported, never failed.
-    assert "removed" in step
+    # One owner: the step calls the script, and the compare, the argv and the
+    # ::error/::notice annotations live there (not in an inline heredoc that a
+    # second caller -- the land path -- could not share).
+    assert "scripts/vulture_ratchet.py" in step
+    assert "PYEOF" not in step, "the compare belongs in scripts/vulture_ratchet.py"
+    assert "--min-confidence" not in step, "the argv has one owner: scripts/vulture_ratchet.py"
     # Rationale travels with the job (pinned like schemathesis's): the
     # spike numbers a reader needs to judge a red night.
     assert "30% precision" in section

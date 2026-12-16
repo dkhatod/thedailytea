@@ -239,10 +239,17 @@ ifeq ($(strip $(FILES)),)
 # Vulture at 100% only: 100% means statically provable dead code (unused
 # parameters/variables — the class the spike census actually found).
 # Unused functions rate 60% (they could be called dynamically) and @60
-# measured ~30% precision on backend/app (530 findings, spike verdict) —
-# nightly-triage material, never a gate. False positives are suppressed
-# by name in backend/vulture_whitelist.py, one entry per mechanism.
+# measured ~30% precision on backend/app (530 findings, spike verdict), too
+# noisy to fail on the known-dead set. False positives are suppressed by name
+# in backend/vulture_whitelist.py, one entry per mechanism.
+#
+# Then the @60 ratchet (scripts/vulture_ratchet.py — one owner shared with the
+# nightly vulture-triage job and verify-static-changed): fails ONLY on findings
+# NEW vs backend/vulture_baseline.txt (497 lines, 482 findings; data, shrinkable
+# by deleting code). 1.4 s warm, measured 16 Dec: a new unused def reds at
+# commit time, not the next night.
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+	uv run python scripts/vulture_ratchet.py
 # On failure, name the checker. On 15 Dec a laptop printed 60 errors from this line and CI printed
 # 57 from the same tree, and neither log said which pyrefly produced the count, so "the tree got
 # worse" and "the checker changed" looked the same. The specifier is exact in pyproject.toml now;
@@ -253,6 +260,16 @@ else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
+# The @60 ratchet is a whole-tree check (1.4 s warm, measured 16 Dec), so the scoped form runs it
+# only when a changed file is under backend/app; a docs/scripts-only lane is told it was skipped,
+# never handed a bare green. Kept out of SCOPED_STATIC so sabotage discovery reads the linters
+# there unchanged.
+	@if [ -n "$(filter backend/app/%,$(FILES))" ]; then \
+		echo "verify-static (scoped): vulture @60 ratchet (FILES touches backend/app)"; \
+		uv run python scripts/vulture_ratchet.py; \
+	else \
+		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app"; \
+	fi
 endif
 
 # The lane's own gate: the scoped form above over the python files this branch
@@ -304,6 +321,12 @@ verify-static-delta:
 # guard, not `$(BASE)`. Shared by `verify-static-changed` and `verify-changed`: one answer to "did a
 # human name a base?", because the composed gate and its static stage must not resolve it twice.
 CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+# The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
+# ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
+# runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
+# file list selected, and `git diff` catches a deletion, which the file list (existing files
+# only) cannot. Outside SCOPED_STATIC so sabotage discovery reads the linters there unchanged.
+VULTURE_RATCHET_SCOPED = touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
@@ -315,6 +338,7 @@ verify-static-changed:
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
+		$(VULTURE_RATCHET_SCOPED); \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -322,6 +346,7 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
+	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 

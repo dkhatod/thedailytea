@@ -118,8 +118,12 @@ GATES: tuple[Gate, ...] = (
         id="verify-static",
         kind="make",
         decision="commit, or fix the file the tool names before anyone else meets it",
-        proves="every python file lints, is formatted, type-checks and fits its size budget",
-        cost="about a second warm; a cold pyrefly adds roughly twenty",
+        proves=(
+            "every python file lints, is formatted, type-checks and fits its size budget, and "
+            "adds no dead code new against the vulture @60 baseline "
+            "(scripts/vulture_ratchet.py)"
+        ),
+        cost="about three seconds warm, 1.4 s of it the vulture @60 ratchet (measured 16 Dec); a cold pyrefly adds roughly twenty",
         when="before every commit; it is the first half of `make verify-fast`",
         sha="f20f41c8",
         prevents=(
@@ -141,7 +145,8 @@ GATES: tuple[Gate, ...] = (
         proves=(
             "the python files this branch changed are ruff/format/pyrefly clean, no tracked doc "
             "lost a heading against the base, and no page governs code that moved after its "
-            "`verified:` date"
+            "`verified:` date; when the diff touches backend/app, no dead code new against the "
+            "vulture @60 baseline"
         ),
         cost="seconds",
         when="a lane's own loop, before it pays for `make verify-fast`",
@@ -153,7 +158,8 @@ GATES: tuple[Gate, ...] = (
         causes=(
             "FILES= empty falls back to the repo-wide form and blames other lanes",
             "only files inside the repository are listed: an experiment elsewhere is missed",
-            "vulture and the size budgets are skipped here (whole-tree facts)",
+            "vulture @100 and the size budgets are skipped here (whole-tree facts); the @60 "
+            "ratchet runs only when the diff touches backend/app",
             "a doc lost a heading: restore the section, or record the decision with "
             "`--allow <file>:<heading>` (13 Dec: a stale whole-file copy took 46 lines out of "
             "harness/README.md)",
@@ -500,7 +506,11 @@ GATES: tuple[Gate, ...] = (
         decision="delete the dead code, or extend the baseline that says it stays",
         proves="no dead code new against backend/vulture_baseline.txt at 60% confidence",
         cost="a seconds-long scan",
-        when="nightly, in its own job so a fast scan cannot extend coverage's critical path",
+        when=(
+            "nightly, in its own job so a fast scan cannot extend coverage's critical path; "
+            "also at land time via scripts/vulture_ratchet.py in verify-static and "
+            "verify-static-changed when the diff touches backend/app"
+        ),
         sha="7137ab15",
         prevents=(
             "new dead code could sit unnoticed: @60 is too noisy to gate PRs (about "
@@ -512,7 +522,7 @@ GATES: tuple[Gate, ...] = (
             "half of a spike you deleted is a new finding, and it is yours",
         ),
         fix="delete the dead code and regenerate the baseline; the @100 whitelist is for @100",
-        reproduce="uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 60",
+        reproduce="uv run python scripts/vulture_ratchet.py",
     ),
     Gate(
         id="ci-deptry",

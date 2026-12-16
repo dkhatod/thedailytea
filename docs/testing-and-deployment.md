@@ -43,6 +43,12 @@ verified: 2026-12-16
   gate); `uv run lint-imports`; and `uv run python scripts/check_sizes.py`. On the way to a
   fast-forward, `cd backend && uv run python -c "import app.services, app.main"` proves a
   module's import that ruff and the diff cannot.
+- **The dead-code ratchet (`scripts/vulture_ratchet.py`).** One script owns the vulture @60 compare
+  against `backend/vulture_baseline.txt` (exit 0 green / 1 new findings / 2 NOT MEASURED); the
+  nightly `vulture-triage` job and the land path (`make verify-static`, and
+  `make verify-static-changed` when the diff touches `backend/app`) call the same script. The
+  baseline is data; triage deletes dead code or whitelists a proven false positive
+  (`make explain ARGS=ci-vulture-triage`).
 - **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec), because `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), and so does `make verify-fast`; a landing script that calls `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) before it.
 - **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
   --diff --changed lane/integration` runs only the test files that reach the modules a branch
