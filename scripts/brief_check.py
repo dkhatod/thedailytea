@@ -93,9 +93,10 @@ from __future__ import annotations
 import ast
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from typing import NamedTuple
 
 #: Two columns, the header the manager writes. A table with another header is not a premise table.
@@ -261,20 +262,18 @@ def check(root: Path, premise: str, command: str) -> tuple[str, str, str, str | 
     if not stated:
         return "", "", "a command with no backticked number to check", None
     expected = stated.group(1)
-    try:
-        done = subprocess.run(  # noqa: S602 - the row's own command, the lane's second command
-            span, shell=True, cwd=root, capture_output=True, text=True, timeout=TIMEOUT, check=False
-        )
-    except subprocess.TimeoutExpired:
+    # One runner under `scripts/` (harness/tests/test_primitive_duplication.py): a premise is a shell line,
+    # so it goes through `sh -c` with the wrapper that owns argv, cwd, timeout and capture. That wrapper
+    # reports a timeout and a child that never started as *codes*, never as exceptions.
+    done = proc.run(["sh", "-c", span], cwd=root, timeout=TIMEOUT)
+    if done.code == proc.TIMEOUT:
         return ABSENT, "count", f"{span} (no output in {TIMEOUT:.0f}s)", None
-    except OSError as why:  # a command the shell cannot start at all
-        return ABSENT, "count", f"{span} ({why})", None
     output = _flat(done.stdout + done.stderr)
-    if done.returncode != 0:
-        return ABSENT, "count", f"{span} (exit {done.returncode})", done.returncode
+    if done.code != 0:
+        return ABSENT, "count", f"{span} (exit {done.code})", done.code
     if _flat(expected) in output:
-        return OK, "count", f"{span} printed {expected}", done.returncode
-    return DRIFTED, "count", f"{span} (exit 0, output lacks {expected})", done.returncode
+        return OK, "count", f"{span} printed {expected}", done.code
+    return DRIFTED, "count", f"{span} (exit 0, output lacks {expected})", done.code
 
 
 def _root(start: Path) -> Path:
