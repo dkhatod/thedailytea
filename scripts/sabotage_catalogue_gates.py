@@ -45,6 +45,13 @@ STRICT_DEPTH = (
     "\n        and hit[1] < selector_closure.MAX_TEST_DEPTH\n"
     "    }"
 )
+#: The helper rung's directory set: test-file directories minus the scan roots themselves.
+#: impact-recall `scripts/seam_impact.py:64`: without the subtraction a top-level test under
+#: `scripts/` turned the scan root into a test directory, so an unimported CLI there covered all
+#: 148 tests under it instead of taking the fallback.
+SCAN_ROOT_EXCLUSION = (
+    "    return {Path(path).parent.as_posix() for path in tests} - set(scan_roots)"
+)
 #: The docstring line that lied for weeks: `scripts/impact.py` promised a target no recipe
 #: defined, and the page-shaped scan missed it because a docstring writes a command bare.
 IMPACT_PROMISE = "# or: make impact FILE=<path>"
@@ -147,6 +154,37 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the selection is bounded at MAX_TEST_DEPTH edges and the boundary had no test: a "
         "filter reading `<` instead of the shared bound drops a test at exactly the documented "
         "depth, and the receipt still says the cap was printed. `cap_hit` covers the other side.",
+    ),
+    Entry(
+        name="impact-scan-root-not-test-directory",
+        guard=f"{IMPACT_TESTS}::test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests",
+        target=IMPACT,
+        find=SCAN_ROOT_EXCLUSION,
+        replace="    return {Path(path).parent.as_posix() for path in tests}"
+        "  # sabotaged: scan root is a test directory",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests -q",
+        expect="no importer:",
+        note="a top-level test under a scan root does not make the root a test directory: drop "
+        "the subtraction and an unimported CLI under `scripts/` is a helper covering every test "
+        "there, so the fallback never fires.",
+    ),
+    Entry(
+        name="impact-helper-inside-test-dir",
+        guard=f"{IMPACT_TESTS}::test_a_helper_under_a_test_directory_still_covers_the_tests_there",
+        target=IMPACT,
+        find=SCAN_ROOT_EXCLUSION,
+        replace="    return {  # sabotaged: a scan root's subtree is no test directory\n"
+        "        parent\n"
+        "        for parent in {Path(path).parent.as_posix() for path in tests}\n"
+        '        if not any(parent == r or parent.startswith(r + "/") for r in scan_roots)\n'
+        "    }",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_helper_under_a_test_directory_still_covers_the_tests_there -q",
+        expect="no importer:",
+        note="over-tightening the same line: excluding every directory under a scan root "
+        "drops the helper rung for `scripts/tests/` too, and a helper inside a test directory "
+        "falls back instead of covering the tests beside it.",
     ),
     Entry(
         name="verify-changed-fallback",
