@@ -1613,6 +1613,7 @@
   "scripts/tests/test_check_examples.py": 360,
   "scripts/tests/test_check_sizes.py": 482,
   "scripts/tests/test_check_sizes_write.py": 165,
+  "scripts/tests/test_complement_walk.py": 116,
   "scripts/tests/test_compose_overlay.py": 70,
   "scripts/tests/test_concepts.py": 640,
   "scripts/tests/test_explain.py": 560,

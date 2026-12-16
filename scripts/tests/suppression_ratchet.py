@@ -122,17 +122,25 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
     `tokenize`, not a text search: this file's own docstring names the patterns, and a docstring is
     not a suppression. Only a `COMMENT` token disables a diagnostic. `# pyrefly: ignore` is read
     everywhere; `# type: ignore` only under `_TYPE_IGNORE_DIRS`, so the 382 legacy backend
-    comments do not demand rows. `root` is a parameter so the classification can be shown red and
-    green on a two-line fixture instead of the whole tree.
+    comments do not demand rows. Same index rule as `out_of_scope_type_ignores`: the paths come
+    from `_complement_paths`, so an untracked ignored file is out of scope, a forced-added
+    ignored file (`git add -f scripts/build/y.py`) is read wherever it sits, and a tracked path
+    with no file on disk is skipped instead of raising `FileNotFoundError`. `root` is a
+    parameter so the classification can be shown red and green on a two-line fixture instead of
+    the whole tree.
     """
+    paths, tracked = _complement_paths(root)
     rows: list[Suppression] = []
-    for path in root.rglob("*"):
-        if path.suffix not in {".py", ".pyi"}:
+    for relative in paths:
+        parts = relative.split("/")
+        if any(part in _UNREAD_DIRS for part in parts[1:]) and (
+            tracked is None or relative not in tracked
+        ):
             continue
-        relative = path.relative_to(root).as_posix()
-        if any(part in _UNREAD_DIRS for part in relative.split("/")):
+        path = root / relative
+        if not path.exists():
             continue
-        reads_type = relative.split("/", 1)[0] in _TYPE_IGNORE_DIRS
+        reads_type = parts[0] in _TYPE_IGNORE_DIRS
         text = path.read_text(encoding="utf-8", errors="replace")
         if "pyrefly:" not in text and not (reads_type and "type:" in text):
             continue
@@ -148,15 +156,18 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
     return rows
 
 
-def _complement_paths(root: Path) -> list[str]:
-    """Relative `.py`/`.pyi` paths to read: git's file list at a repo top, else the filesystem.
+def _complement_paths(root: Path) -> tuple[list[str], set[str] | None]:
+    """Relative `.py`/`.pyi` paths to read, and the tracked subset when git answered.
 
     `git ls-files --cached --others --exclude-standard` is tracked files plus untracked ones the
     repository does not ignore. That is the rule for top-level trees named in `_UNREAD_DIRS`:
     `build/`, `dist/`, `.venv/`, `node_modules/`, `__pycache__/`, `.cache/` and `harness-local/`
     (1 374 scratch files on this tree) are gitignored, so they cannot enter a commit and are out
-    of scope by the repository's own ignore file rather than a hard-coded list. Outside git (the
-    test fixtures) the filesystem is walked.
+    of scope by the repository's own ignore file rather than a hard-coded list. A path git
+    *tracks* escapes that rule wherever it sits: `git add -f backend/build/x.py` puts a file in
+    a commit although `build/` is ignored, so `-t` tags each entry (`?` for an untracked
+    other, an upper-case letter for a path in the index) and the tracked set is returned beside
+    the list. Outside git (the test fixtures) the filesystem is walked and the set is `None`.
     """
     top = proc.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], timeout=30)
     if top.code == 0 and Path(top.stdout.strip()).resolve() == root.resolve():
@@ -167,6 +178,7 @@ def _complement_paths(root: Path) -> list[str]:
                 str(root),
                 "ls-files",
                 "-z",
+                "-t",
                 "--cached",
                 "--others",
                 "--exclude-standard",
@@ -176,16 +188,16 @@ def _complement_paths(root: Path) -> list[str]:
         )
         if listed.code != 0:
             raise RuntimeError(f"git ls-files failed: {listed.stderr.decode(errors='replace')}")
-        return [
-            name
-            for name in (os.fsdecode(raw) for raw in listed.stdout.split(b"\0"))
-            if name.endswith((".py", ".pyi"))
+        parsed = [
+            (raw[:1] != b"?", os.fsdecode(raw)[2:]) for raw in listed.stdout.split(b"\0") if raw
         ]
+        tracked = {name for tracked_entry, name in parsed if tracked_entry}
+        return [name for _tracked, name in parsed if name.endswith((".py", ".pyi"))], tracked
     return [
         path.relative_to(root).as_posix()
         for path in root.rglob("*")
         if path.suffix in {".py", ".pyi"}
-    ]
+    ], None
 
 
 def out_of_scope_type_ignores(root: Path = ROOT) -> dict[str, int]:
@@ -195,19 +207,28 @@ def out_of_scope_type_ignores(root: Path = ROOT) -> dict[str, int]:
     `_TYPE_IGNORE_DIRS` rather than a hand-written list: every non-hidden top-level directory
     holding a `.py`/`.pyi` gets a key (0 when it carries none), and a loose root file gets the
     key `.`, so a new tree like `tools/` or a root `probe.py` reds the parity test instead of
-    staying invisible. `_UNREAD_DIRS` applies to nested parts only; a top-level tree named there
-    is read unless the VCS ignores it (`_complement_paths`). Hidden top-level trees are skipped.
+    staying invisible. A nested `_UNREAD_DIRS` part skips only a path git does not track: a
+    forced-added ignored file (`git add -f backend/build/x.py`) is in a commit and is read. A
+    top-level tree named there is read unless the VCS ignores it (`_complement_paths`). Hidden
+    top-level trees are skipped, and a tracked path with no file on disk (deleted, not yet
+    `git rm`'d) is skipped instead of raising `FileNotFoundError` from `read_text`.
     """
+    paths, tracked = _complement_paths(root)
     counts: dict[str, int] = {}
-    for relative in _complement_paths(root):
+    for relative in paths:
         parts = relative.split("/")
         tree = "." if len(parts) == 1 else parts[0]
         if tree != "." and (tree.startswith(".") or tree in _TYPE_IGNORE_DIRS):
             continue
-        if any(part in _UNREAD_DIRS for part in parts[1:]):
+        if any(part in _UNREAD_DIRS for part in parts[1:]) and (
+            tracked is None or relative not in tracked
+        ):
+            continue
+        target = root / relative
+        if not target.exists():
             continue
         counts.setdefault(tree, 0)
-        text = (root / relative).read_text(encoding="utf-8", errors="replace")
+        text = target.read_text(encoding="utf-8", errors="replace")
         if "type:" not in text:
             continue
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
