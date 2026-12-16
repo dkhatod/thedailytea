@@ -64,7 +64,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility.home import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    run_root,
+)
 from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
     receipts_path,
 )

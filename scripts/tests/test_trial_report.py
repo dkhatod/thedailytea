@@ -340,7 +340,7 @@ def test_the_script_imports_when_selftest_hands_it_pythonpath_on_the_root() -> N
     test inside pytest has this test module's own path entries.
     """
     root = SCRIPTS.parent.resolve()
-    run = subprocess.run(
+    run = subprocess.run(  # noqa: S603 - fixed argv of our own script, no shell
         [sys.executable, str(SCRIPTS / "trial_report.py"), "--help"],
         cwd=str(root),
         env={**os.environ, "PYTHONPATH": str(root)},
