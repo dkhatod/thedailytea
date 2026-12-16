@@ -96,8 +96,9 @@ EXEC_PATH = re.compile(r"^(?:\.{1,2}/|/)?[A-Za-z0-9_][\w./-]*\.(?:py|sh|bash|zsh
 FLAG = re.compile(r"(?:^|\s)-{1,2}[A-Za-z0-9]")
 SHELL_OP = re.compile(r"\||&&|;|\$\(")
 
-#: Command words that may open a first-move record. Broad on purpose; an unlisted word still
-#: counts when the span carries a flag, redirect, shell operator or executable path.
+#: Command words that may open a first-move record. Broad on purpose: `read <path>` counts
+#: because opening the brief is an honest first action (`ls`/`find` probes too), and an unlisted
+#: head counts only when it is an executable path -- punctuation never turns prose into a command.
 COMMANDS = frozenset(
     {
         "awk",
@@ -133,6 +134,7 @@ COMMANDS = frozenset(
         "mkdir",
         "mv",
         "node",
+        "read",
         "npm",
         "npx",
         "perl",
@@ -239,46 +241,59 @@ def section_at(text: str, match: re.Match[str]) -> str:
     return text[match.start() : end]
 
 
-def command_in_section(section: str) -> bool:
-    """Whether a section carries a command token: field, fenced line, code span, LOG cmd, prompt."""
+def strip_decoration(value: str) -> str:
+    """A field or code value without its markdown, backtick or quote wrapping."""
+    return value.strip().strip("`*\"'").strip()
+
+
+def credited_in_section(section: str) -> str:
+    """The first command a section credits, or empty: field, fenced line, code, LOG, prompt."""
     if not section:
-        return False
+        return ""
     for match in FIRST_MOVE_FIELD.finditer(section):
         if looks_like_command(match.group(1)):
-            return True
+            return strip_decoration(match.group(1))
     for block in FENCED.finditer(section):
         for line in block.group(1).splitlines():
             if looks_like_command(line):
-                return True
+                return strip_decoration(line)
     for span in CODE_SPAN.finditer(FENCED.sub("", section)):
         if looks_like_command(span.group(1), path_ok=False):
-            return True
+            return strip_decoration(span.group(1))
     for cmd in LOG_CMD.finditer(section):
         if looks_like_command(cmd.group(1)):
-            return True
+            return strip_decoration(cmd.group(1))
     for line in section.splitlines():
         stripped = line.strip()
         if PROMPT.match(stripped) and looks_like_command(stripped):
-            return True
-    return False
+            return strip_decoration(stripped)
+    return ""
+
+
+def first_move_detail(text: str) -> tuple[str, bool, str]:
+    """Source, whether a record exists but names no command, and the credited command text."""
+    fields = list(FIRST_MOVE_FIELD.finditer(text))
+    for field in fields:
+        if looks_like_command(field.group(1)):
+            return "field", False, strip_decoration(field.group(1))
+    headings = list(FIRST_MOVE.finditer(text))
+    for heading in headings:
+        credited = credited_in_section(section_at(text, heading))
+        if credited:
+            return "legacy heading", False, credited
+    logs = list(LOG_HEADING.finditer(text))
+    for log in logs:
+        credited = credited_in_section(section_at(text, log))
+        if credited:
+            return "legacy LOG row", False, credited
+    recognised = bool(fields or headings or logs)
+    return "", recognised, ""
 
 
 def first_move_record(text: str) -> tuple[str, bool]:
     """The usable first-move source, and whether a record exists but names no command."""
-    fields = list(FIRST_MOVE_FIELD.finditer(text))
-    for field in fields:
-        if looks_like_command(field.group(1)):
-            return "field", False
-    headings = list(FIRST_MOVE.finditer(text))
-    for heading in headings:
-        if command_in_section(section_at(text, heading)):
-            return "legacy heading", False
-    logs = list(LOG_HEADING.finditer(text))
-    for log in logs:
-        if command_in_section(section_at(text, log)):
-            return "legacy LOG row", False
-    recognised = bool(fields or headings or logs)
-    return "", recognised
+    source, no_command, _credited = first_move_detail(text)
+    return source, no_command
 
 
 def first_move_source(text: str) -> str:
@@ -299,6 +314,7 @@ class LaneTrace:
     record_hits: tuple[str, ...]
     first_move_source: str = ""
     no_command: bool = False
+    first_move_command: str = ""
 
     @property
     def evidence_present(self) -> bool:
@@ -373,7 +389,7 @@ def trace(lane: str, base: str, anchor: str | None = None) -> LaneTrace:
             evidence_paths.append(path)
             texts.append(text)
     joined = "\n".join(texts)
-    source, no_command = first_move_record(joined)
+    source, no_command, credited = first_move_detail(joined)
     record_hits = tuple(mentions(joined, scoped_prefixes()))
     return LaneTrace(
         lane=lane,
@@ -386,6 +402,7 @@ def trace(lane: str, base: str, anchor: str | None = None) -> LaneTrace:
         record_hits=record_hits,
         first_move_source=source,
         no_command=no_command,
+        first_move_command=credited,
     )
 
 
@@ -408,7 +425,15 @@ def render(
     ]
     for item in traces:
         evidence = "yes: " + ", ".join(item.evidence_paths) if item.evidence_present else "no"
-        record_cell = f"yes ({item.first_move_source})" if item.first_move else "no"
+        if item.first_move:
+            detail = (
+                f"{item.first_move_source}: {item.first_move_command}"
+                if item.first_move_command
+                else item.first_move_source
+            )
+            record_cell = f"yes ({detail})"
+        else:
+            record_cell = "no"
         rows.append(
             (
                 item.lane,

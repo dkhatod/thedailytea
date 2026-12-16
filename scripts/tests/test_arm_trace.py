@@ -68,6 +68,56 @@ def test_old_heading_and_log_row_are_the_fallback() -> None:
     assert arm_trace.first_move_source(log) == "legacy LOG row"
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        "read /tmp/x.md",
+        "read `/Users/dkat/.../blind-22.md`",
+        "cat /tmp/x.md",
+        "ls -la",
+        "find . -maxdepth 2",
+    ],
+)
+def test_read_the_brief_and_probes_are_records_but_not_discoveries(value: str) -> None:
+    text = f"First move: {value}\n"
+    source, no_command, _credited = arm_trace.first_move_detail(text)
+    assert (source, no_command) == ("field", False)
+    assert arm_trace.mentions(text, arm_trace.scoped_prefixes()) == []
+    trace = arm_trace.LaneTrace(
+        "blind-21",
+        "lane/blind-21",
+        True,
+        1,
+        ("evidence/blind-21.md",),
+        True,
+        (),
+        (),
+        "field",
+        False,
+        value,
+    )
+    assert trace.scorable
+    assert trace.status == "scored: not discovered"
+
+
+def test_render_prints_the_credited_command_beside_its_source() -> None:
+    trace = arm_trace.LaneTrace(
+        "blind-19",
+        "lane/blind-19",
+        True,
+        1,
+        ("evidence/blind-19.md",),
+        True,
+        (),
+        (),
+        "field",
+        False,
+        "git grep -n card",
+    )
+    out = arm_trace.render([trace], "land/final5")
+    assert "yes (field: git grep -n card)" in out
+
+
 def test_a_heading_with_prose_and_no_command_is_unscorable() -> None:
     text = "## First move\n\nI looked around and read a few files.\n"
     source, no_command = arm_trace.first_move_record(text)
