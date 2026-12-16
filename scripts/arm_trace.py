@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -47,8 +46,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+if str(ROOT) not in sys.path:  # `harness.core.proc` is the repo's one proc primitive
+    sys.path.insert(0, str(ROOT))
 
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from trial_report import TOOLS  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: A trace reads only `git` in this tree; 30 s means a hung filesystem, not a slow command.
+GIT_BUDGET_S = 30
 
 #: A lane's own evidence can live at either path used by the blind lanes: `evidence/<lane>.md`,
 #: the one tracked path the template now names, or the work-log convention
@@ -173,15 +178,15 @@ COMMANDS = frozenset(
 
 
 def git(*args: str) -> tuple[int, str]:
-    """Run git in this tree; return (exit code, stdout). Stderr is not part of a measurement."""
-    done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", *args),  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        errors="replace",
-    )
-    return done.returncode, done.stdout
+    """Run git in this tree; return (exit code, stdout). Stderr is not part of a measurement.
+
+    Through the tree's one runner: no shell, our own budget, and a missing `git` comes back as a
+    nonzero code with the reason in `stderr` rather than an exception. Decoded with `replace`
+    because a diff is content, not something this script may crash on.
+    """
+    done = proc.run(("git", *args), cwd=ROOT, timeout=GIT_BUDGET_S, text=False)
+    raw = done.stdout if isinstance(done.stdout, bytes) else done.stdout.encode()
+    return done.code, raw.decode("utf-8", errors="replace")
 
 
 def scoped_prefixes() -> tuple[str, ...]:

@@ -426,11 +426,20 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     assert "CHECKPOINT" in prune
     assert "pruned=" in prune
     # The accumulated upload is its own artifact: same pin discipline,
-    # 90-day retention, lake file only.
+    # 90-day retention, the lake and the memory row it was written beside
+    # (03e6e9ff2 primed the row so a cold runner reads it next to its coverage).
     upload = _step_block(section, "Upload accumulated nightly lake")
     assert "actions/upload-artifact@" in upload
     assert "name: nightly-lake-${{ github.run_id }}-${{ github.run_attempt }}" in upload
-    assert "path: .cache/tdt-visibility/visibility.duckdb" in upload
+    carried = [
+        line.strip()
+        for line in upload.split("path: |", 1)[1].split("if-no-files-found", 1)[0].splitlines()
+        if line.strip()
+    ]
+    assert carried == [
+        ".cache/tdt-visibility/visibility.duckdb",
+        ".cache/tdt-visibility/memory.jsonl",
+    ], carried
     assert "retention-days: 90" in upload
     for ref in re.findall(r"uses:\s*\S+@(\S+)", section):
         assert re.fullmatch(r"[0-9a-f]{40}", ref), ref
