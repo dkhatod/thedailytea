@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -375,7 +376,12 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
 
 
 def make_dry(root: Path, *args: str) -> str:
-    done = proc_run(("make", "-n", *args), cwd=root)  # fixed argv, no shell; make is on PATH
+    # `make verify-changed BASE=<sha>` exports BASE in the environment and via MAKEFLAGS into this
+    # test's child, where it reads as a command-line variable; a dry run of the recipe must see
+    # only the args this test passed (proc.run's env replaces the child's environment).
+    leaked = {"BASE", "MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"}
+    env = {k: v for k, v in os.environ.items() if k not in leaked}
+    done = proc_run(("make", "-n", *args), cwd=root, env=env)  # fixed argv, no shell
     assert done.code == 0, done.output
     return done.stdout
 
