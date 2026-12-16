@@ -1,7 +1,7 @@
 # test-window-receipts — work log
 
-**Wall clock:** 2026-12-16T13:32:21-05:00 → 2026-12-16T13:55:00-05:00 (~23 min)   **Commands:** ~40   **Guarded seconds:** ~190
-**Tip at start:** b88af8a04 (land/final5)   **Tip at end:** 458779fc6   **Files touched:** 18
+**Wall clock:** 2026-12-16T13:32:21-05:00 → 2026-12-16T14:00:00-05:00 (~28 min)   **Commands:** ~45   **Guarded seconds:** ~320
+**Tip at start:** b88af8a04 (land/final5)   **Tip at end:** b1a70405a   **Files touched:** 23
 
 ## LOG
 
@@ -108,7 +108,10 @@ is the only thing that makes "one owner" mechanical.
 ## 9. Honest numbers
 
 - 1,393 receipt rows starved 12 window reports over 143,612 `test_results` rows — *evidenced*
-  (lake query before/after; `slow` 0 → 4,183 rows, worst p95 141,958.97 ms).
+  (lake query before/after; `slow` 0 → 4,183 rows, worst p95 141,958.97 ms at the 18:23
+  snapshot; the lake is live and other lanes added three verify-fast runs by 18:46, pushing the
+  16:12 run out of the 20-run window so the same report then read worst p95 79,930.33 ms over
+  31 runs).
 - `mttc`: 1,434 runs → 28; `mttr`: 3 false "resolved" rows corrected (one now `unresolved`) —
   *evidenced* (`observe report mttr` before/after).
 - `selection_runs`: 0 → 1 row joined to `receipt-c7a594045d3805c4` (22 test files, 14 changed
