@@ -30,7 +30,7 @@ dev-only experiments.
     python scripts/check_sizes.py                  # the gate: the whole tree
     python scripts/check_sizes.py --changed        # only files changed vs HEAD, untracked included
     python scripts/check_sizes.py --changed origin/main   # ... and branch commits since a base
-    python scripts/check_sizes.py --write          # record current sizes as budgets (after a split)
+    python scripts/check_sizes.py --write          # record a split or a shrink; refuses a raise
     python scripts/check_sizes.py --write scripts/edition_reel/ scripts/setup.py
                                                    # ... only these paths, leaving other files'
                                                    # in-flight growth to their own lanes
@@ -248,8 +248,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--write",
         nargs="*",
         metavar="PATH",
-        help="record current sizes as budgets; with PATH(s), only those files or the files "
-        "under those directories, leaving every other recorded budget alone",
+        help="record current sizes as budgets; refuses to raise an already-recorded budget; "
+        "with PATH(s), only those files or the files under those directories, leaving every "
+        "other recorded budget alone",
     )
     mode.add_argument(
         "--changed",
@@ -268,53 +269,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def write_targets(raw_paths: list[str], files: list[tuple[str, int, int]]) -> list[str]:
-    """The in-scope files named by `--write` arguments: an exact path or a directory prefix.
-
-    A filter is what keeps one lane's re-record from writing down another lane's in-flight
-    growth as tomorrow's baseline: the untouched budgets stay exactly as they were.
-    """
-    rels = [rel for rel, _size, _ceiling in files]
-    chosen: list[str] = []
-    for raw in raw_paths:
-        wanted = Path(raw)
-        if wanted.is_absolute():
-            try:
-                wanted = wanted.relative_to(ROOT)
-            except ValueError:
-                raise SystemExit(f"size: --write {raw}: no file in scope matches") from None
-        prefix = wanted.as_posix().removeprefix("./").rstrip("/")
-        matched = [rel for rel in rels if rel == prefix or rel.startswith(f"{prefix}/")]
-        if not matched:
-            raise SystemExit(f"size: --write {raw}: no file in scope matches")
-        chosen.extend(matched)
-    return sorted(set(chosen))
-
-
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     files = tracked_files()
     budgets = json.loads(BUDGETS.read_text()) if BUDGETS.exists() else {}
     if args.write is not None:
-        if args.write:
-            chosen = set(write_targets(args.write, files))
-            budgets.update(
-                {
-                    rel: size
-                    for rel, size, _ceiling in files
-                    if rel in chosen and size >= SMALL_FILE_LINES
-                }
-            )
-            print(
-                f"size: budgets recorded for {len(chosen)} file(s) "
-                f"(filtered to {len(args.write)} path(s); other budgets untouched)"
-            )
-        else:
-            # Under 50 lines a budget is noise, so a re-record of the tree does not write one.
-            budgets = {rel: size for rel, size, _ceiling in files if size >= SMALL_FILE_LINES}
-            print(f"size: budgets recorded for {len(budgets)} file(s)")
-        BUDGETS.write_text(json.dumps(budgets, indent=2, sort_keys=True) + "\n")
-        return 0
+        import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
+
+        return check_sizes_write.record(args.write, files, budgets)
     unmeasured: list[str] = []
     branch: set[str] = set()
     own: set[str] | None = None

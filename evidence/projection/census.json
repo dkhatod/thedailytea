@@ -415,7 +415,7 @@
    "module": "scripts/check_sizes.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 21,
+   "prints": 19,
    "targets": [
     "check-sizes",
     "check-sizes-changed",
@@ -427,6 +427,7 @@
    ],
    "importers": [
     "scripts/check_sizes_delta.py",
+    "scripts/check_sizes_write.py",
     "scripts/upkeep.py",
     "scripts/verdict.py"
    ],
@@ -434,7 +435,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 514,
+   "lines": 476,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -2873,7 +2874,7 @@
    "renderer": 32,
    "printer": 52
   },
-  "orphan_lines": 37863,
+  "orphan_lines": 37825,
   "views_without_ir": 0
  }
 }
