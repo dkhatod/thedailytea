@@ -236,3 +236,60 @@ def test_many_deletions_are_summarised_instead_of_one_line_each(
     deleted = [line for line in out.splitlines() if line.startswith("deleted ")]
     assert len(deleted) == 6, out
     assert "3 more doc(s) whole" in deleted[-1] and "6 heading(s)" in deleted[-1]
+
+
+# ------------------------------------------------- the tracked allow file (the 16 Dec lesson)
+# `--allow` died with the invocation that typed it: a lane corrected ADR-0095's heading, recorded
+# the decision on the command line, went green, and left every other caller red. So the decisions
+# are a tracked file the sweep reads on every bare run — and every caller is a bare run.
+ALLOWS = "scripts/doc_heading_allows.toml"
+REWORDED = "# A guide\n\n## What a run spends\n\nbody\n\n## Replay\n\nkept\n"
+ROW = '[[allow]]\ndoc = "docs/guide.md"\nheading = "Cost"\nwhy = "the section was retitled"\n'
+
+
+def test_a_tracked_allow_row_makes_a_reword_green_without_a_flag(
+    sweep: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The row is read by the bare run, which is what the Makefile and CI actually execute."""
+    repo_with(tmp_path, {GUIDE: GUIDE_TEXT})
+    write(tmp_path, ALLOWS, ROW)
+    write(tmp_path, GUIDE, REWORDED)
+    code, out = run(sweep, monkeypatch, tmp_path, "--base", "base")
+    assert code == 0, out
+    assert "1 decision(s) recorded" in out
+    assert "the section was retitled" in out, "the reason is the report, not decoration"
+
+
+def test_a_row_that_records_no_reason_is_exit_2_not_a_pass(
+    sweep: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A row is a decision; one that cannot say why is a suppression wearing a filename."""
+    repo_with(tmp_path, {GUIDE: GUIDE_TEXT})
+    write(tmp_path, ALLOWS, '[[allow]]\ndoc = "docs/guide.md"\nheading = "Cost"\n')
+    code, out = run(sweep, monkeypatch, tmp_path, "--base", "base")
+    assert code == 2
+    assert "no why" in out
+
+
+def test_a_row_that_applies_to_nothing_is_named_and_not_fatal(
+    sweep: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The merge-order case: a correction can land before the doc edit that needs it."""
+    repo_with(tmp_path, {GUIDE: GUIDE_TEXT})
+    write(tmp_path, ALLOWS, ROW)
+    code, out = run(sweep, monkeypatch, tmp_path, "--base", "base")
+    assert code == 0, out
+    assert "did not apply to this tree" in out
+    assert "docs/guide.md: Cost" in out, "an unmatched row is named, or it rots in silence"
+
+
+def test_this_trees_rows_parse_and_name_a_doc_that_exists(sweep: Any) -> None:
+    """The file a gate trusts: every row says why, and points at a page this tree still has."""
+    rows = sweep.allow_rows(ROOT)
+    assert rows, (
+        "no recorded correction: the 16 Dec ADR-0095 retitle is unrecorded, so the tip reds on "
+        "`check_doc_headings` for every lane and the fix is a flag nobody keeps"
+    )
+    for row in rows:
+        assert row.why, f"{row.doc} records a heading with no reason"
+        assert (ROOT / row.doc).is_file(), f"{row.doc} is not in this tree: a dead allow row"

@@ -162,6 +162,10 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
 # stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
 # a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
+# The heading sweep reads its recorded corrections from `scripts/doc_heading_allows.toml`, which is
+# tracked: a doc that legitimately lost a heading (ADR-0095's resolver moved) is a row with its
+# `why`, honoured by every bare run - this line, CI, `make quick` - instead of a `--allow` flag that
+# dies with the invocation that typed it (16 Dec: one lane green, the tip red for everyone).
 # And `vocab.py` for the same reason: whether a target exists is a fact about the Makefile and the
 # pages, not about the files you listed. 0.2 s, so the scoped form can afford it.
 # And `harness/tests/test_primitive_duplication.py`, the one place the other two differ: the spawn
@@ -171,9 +175,39 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # the 0-changed arm returns early and a fixture is a file no change selects.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
+# The card's currency check, in one place for the four arms that run it: both forms of
+# `verify-static` and both branches of `verify-static-changed` (see the comment at the first call
+# site for why it is a stage and not a line in a lane's memory). 0.03 s warm, measured 16 Dec.
+#
+# The second half of the same sentence is `scripts/tests/test_explain_targets.py`, which is *not*
+# in this variable because it can ride a pytest process the stage is already paying for; a second
+# `uv run pytest` for 0.04 s of test would cost 0.78 s of startup.
+CARD_CHECK = echo "card: the <=15-line toolbelt in docs/harness/HEAD.md must render from scripts/explain_targets.py - a stale copy is how a lane loses the belt" && uv run python scripts/toolbelt_card.py --check || { echo "verify-static: RED at card - docs/harness/HEAD.md no longer renders from scripts/explain_targets.py; the fix is CARD_WRITE=1 make card"; exit 1; }
+
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
+# First, and deliberately ahead of the linters: the card is the twelve question->command rows a
+# lane holds, generated into `docs/harness/HEAD.md` by `make card` from `scripts/explain_targets.py`.
+# It is a fact about a page and a table, so no file list selects it and no linter reads it: on
+# 16 Dec a `cp` from an older checkout put an old block back over this page, `test_toolbelt_card`
+# went 3 failed, and no gate a landing runs had ever invoked it - a lane spent 35 minutes unable
+# to earn a certificate. The union test below cannot see it either: a row with the wrong text
+# still covers its target. 0.03 s, so it goes first - and ahead of pyrefly, whose red would
+# otherwise hide a page fact behind a type count.
+	@$(CARD_CHECK)
+# The inventory and census tests read this Makefile and the explain tables, so a Makefile-only
+# change cannot turn `verify-changed` red (`impact.select()` takes *.py) and without this line a
+# new target with no verdict - or the same target classified twice - is invisible to every gate.
+# 0.02 s of test, measured 15 Dec; `test_explain_targets.py` joined it on 16 Dec (+0.14 s median in
+# the process this line already pays for, n=7; its own `uv run pytest` would have cost 0.8 s of
+# startup for 0.12 s of test).
+# **Ahead of the linters, and that ordering is part of the guard**: on 16 Dec this tree's pyrefly
+# was red at base (49 `missing-import` errors), so a duplicate `find`/`measure` row on the tip
+# reached a merge with `test_explain_targets` never named - the census sat behind a type count
+# that had nothing to do with it. Same reason the card check is first. A test pins this order:
+# `scripts/tests/test_static_argv_parity.py`.
+	uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q
 # The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
 # that: measured adoption was 0 of 92 runs (`harness/scorecard/scorecard.md`). A gate nobody runs is
 # decoration. This one reads the whole tree in 0.2 s, so it belongs in the stage verify-fast runs.
@@ -193,12 +227,9 @@ ifeq ($(strip $(FILES)),)
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
-# The inventory test reads this Makefile and the explain tables; a Makefile-only change cannot
-# turn `verify-changed` red (impact.select() takes *.py), so without this line a new target with
-# no verdict is invisible to every gate. 0.02 s of test, measured 15 Dec.
-	uv run pytest scripts/tests/test_tool_inventory.py -q
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
+	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
 endif
 
@@ -240,6 +271,11 @@ verify-static-delta:
 # SCOPED_STATIC carries the same commands for the python-changed path (and for the sabotage
 # discovery, which reads that line), so the two lines are deliberately identical: edit both or
 # neither.
+# The census test runs *before* `$(call SCOPED_STATIC)`, unlike the spawn pin it shares a process
+# with: pyrefly can be red here for a reason that has nothing to do with the explain tables (49
+# `missing-import` errors at base on 16 Dec), and a tree fact behind it is a tree fact no lane
+# reads. The pair is one process either way, so the move costs no seconds — only the order of a
+# red. `scripts/tests/test_static_argv_parity.py` pins it.
 # The caller's own base, and nothing when they did not name one: `$(BASE)` is a global default of
 # `origin/main` (line 109), which on a stacked branch is every sibling lane's work, so a recipe that
 # spells `--base "$(BASE)"` hands the gates a guess they must then refuse. `$(origin BASE)` is the
@@ -252,7 +288,8 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
-		uv run pytest scripts/tests/test_tool_inventory.py -q || exit $$?; \
+		$(CARD_CHECK); \
+		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
@@ -260,8 +297,9 @@ verify-static-changed:
 		exit 0; \
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
+	$(CARD_CHECK) && \
+	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run pytest harness/tests/test_primitive_duplication.py -q && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
