@@ -102,12 +102,18 @@ REASON = "the measured corpus is absent; harness-local/corpus/measured is not ca
 #: What the honest height finds on each night, page, share of the page standing empty with no air
 #: declared, and the slack the pour recorded there and did not spend (`Page.slack_px`): the
 #: record, not a pass. Both numbers are read, so a page that keeps its share and spends its
-#: slack — or the reverse — moves this table in the same commit. These are the pages `evidence/reds.jsonl`
-#: `air-undeclared-body-page` names, measured by `unstated_air` above. A page that stops being airy
+#: slack — or the reverse — moves this table in the same commit. These are the pages
+#: `evidence/reds.jsonl` `air-undeclared-body-page` names, measured by `unstated_air` above. A
+#: page that stops being airy
 #: (the pour fills its foot or the page declares its air) leaves this table in the same commit
 #: that closes the reds row, so the assertion below reds until both move together.
 MEASURED = {
-    "day-2026-12-01-refetched": ((14, 0.278, 208), (21, 0.519, 479), (22, 0.332, 269), (29, 0.66, 637)),
+    "day-2026-12-01-refetched": (
+        (14, 0.278, 208),
+        (21, 0.519, 479),
+        (22, 0.332, 269),
+        (29, 0.66, 637),
+    ),
     "day-2026-11-30-refetched": (
         (6, 0.503, 461),
         (15, 0.346, 285),

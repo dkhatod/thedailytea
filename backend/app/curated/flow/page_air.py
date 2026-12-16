@@ -11,10 +11,11 @@ job. The name says the box:
   whatever the ladder could offer it.
 - **the pour's trigger — `pour.max_trailing_slack_px`, over the working area.** 220 px on the
   a4 frame: above it the next section is pulled into the foot rather than a new page opened. A
-  trigger, never a verdict — it decides where the next thing goes. It also fires *later* than
-  the law: 0.25 of a 1123 px sheet is 281 px from the page's bottom, which is 177 px below the
-  foot, so a page can stand 178–220 px of trailing slack and be over the law with the pour
-  silent. That 43 px band is why the two guards disagreed in one direction.
+  trigger, never a verdict — it decides where the next thing goes. It is also the critic's floor
+  for a page's account: `critic.rules.space.room` names a page `room.unexplained` when its foot
+  passes it, **by page and by slack px**, so a page with no account is a finding whatever the
+  ladder could offer it. That rule is the owner of a hole in the spread; this module is the
+  owner of the word "empty" and of the exemptions both arms read.
 - **the band's window — `band_min_share`, over the working area.** The share of room a band
   needs to be worth offering at page end (`flow/page_end_hole.py`). An offer floor: a page under
   it is never named to the ladder, because no band could bid on it.
@@ -24,8 +25,14 @@ one rule's own — a page with pictures and air. It reads its own row and is not
 names content-box air, not the sheet.
 
 The three are the same number in three boxes: `220 px / 912 px = 0.241` of the working area and
-`0.25` of the 1123 px sheet with its 104 px foot. When they disagree it is because a box differs,
-never because a rule differs — and this module is the one that says so.
+`0.25` of the 1123 px sheet with its 104 px foot. The law's floor at the a4 frame is
+`0.25 x 1123 = 281 px` from the page's bottom, which is `281 - 104 = 177 px` below the foot, so
+the pour's trigger fires **43 px later** than the law: a page between them is over the law with
+the pour silent, and that band is one measured page (`day-2026-12-01-refetched` p14, 208 px and
+0.278 of the sheet). The rest of the disagreement between the two guards is a box they can see
+and the law cannot: a **column** hole (`room.unexplained`'s `hole_px`), which has no width in a
+height share. When two numbers disagree here it is a box, not a rule; this module is the one
+that says which box each is.
 """
 
 from __future__ import annotations

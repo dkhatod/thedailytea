@@ -231,6 +231,11 @@ its run), and it keeps at least the shape's `band_min_share` of its foot; its in
 the closing rule it leaves. `run_ended` is that answer's complement of `continues`, one backward pass
 returning the nearest later page that carries each run on, so the predicate and the page number a
 reader is given cannot come from two walks of the paper (`make page-end` prints it per page).
+`page_end_hole.unserved` names the holes the ladder may **not** serve — a page two desks share owns
+no material it could be offered — so a rundown page that closes with 637 px of foot and no body
+word is stated as the ladder's refusal and, as a page nobody owns, is the critic's finding
+(`room.unexplained`, by page and by slack px) and the air law's page
+(`flow/page_air.py`, `page.slack_max_share` of the sheet, `unstated_air`) — never silence.
 The order: balance the read's last spread; close it (the mark, then the
 coda); the article's own picture when the page still keeps too much air; the "From More" band within
 the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
