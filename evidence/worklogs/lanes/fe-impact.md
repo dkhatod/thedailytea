@@ -53,3 +53,15 @@ plan) and all 565 owning tests pass.
   (a superset).
 - `frontend/src/routes/register/+page.svelte` has no e2e/vitest test today; it falls back.
 - `scripts/explain_non_gates.py` carries the `tests-fe` non-gate classification (parity wall 76).
+
+## Census / walls after the new module
+
+- `scripts/impact_frontend.py` is a live module (imported by `verify_changed`): reachable pin
+  `live` 288 -> 289 (`scripts/reachable_pins.json`); census re-derived
+  (`uv run python evidence/projection/census.py`): explain targets 107 -> 108, non-gate 69 -> 70,
+  explain consumer total 80 -> 81 / docs 11 -> 12, scenarios paths 123 -> 124, `impact.py` 538 -> 543 L,
+  `verify_changed.py` 296 -> 335 L, explain map 18 243 -> 18 253 B; doc and `scripts/view.py`
+  baseline updated to match.
+- Added `tests-fe` non-gate + provenance rows (`explain_non_gates.py`, `explain_provenance.py`) and
+  three sabotage catalogue mutations for the new verify-changed guards (sabotage 41/41 BITE).
+- Walls re-read at `1eb2de283`: sabotage 41/41, knob-proofs 17/17, scenarios 49 cases, parity 76.

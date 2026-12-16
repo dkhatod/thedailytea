@@ -23,7 +23,10 @@ test --grep @smoke` 16.3 s (11 passed); `make tests-fe` archive selection (1 e2e
     make verify-static-changed BASE=HEAD   # green, 6 files, ruff/format/pyrefly/vocabulary 0 red
     uv run python scripts/check_sizes.py --changed HEAD  # 6 files, 0 over budget, 0 over ceiling
     make verify-changed BASE=cb5ccbd8b     # see report
-    make walls-refresh / make tip-audit ARGS=--require-tip  # see report
+    make walls-refresh  # signed at 1eb2de283: sabotage 41/41, knob-proofs 17/17, scenarios 49 cases, parity 76
+    make tip-audit ARGS=--require-tip  # 63/63 checks, 0 red, 0 stale, tree clean
+    uv run pytest scripts/tests/test_projection_census.py scripts/tests/test_view.py -q  # 39 passed, 1 skipped (dirty)
+    uv run python scripts/reachable.py --check  # live 289 = pinned
 
 **Known gap:** `vitest list --changed` is asked once for the change set (not per file); a route change
 selects its route directory's e2e files (top segment under `routes/`), a superset by design.
