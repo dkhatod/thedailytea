@@ -590,8 +590,9 @@ believing this paragraph: `git cat-file -e HEAD:scripts/quick.py` and
 
 The owner, having watched it work, retired the art director's morning loop: ~~`scripts/nightly_export.py`~~ and ~~`scripts/morning_review/`~~ — 13
 files, 3 238 lines, judged good code and **unreachable**: no `make` target, no CI step and no page named it at `land/final5`. `make engine-ab`, the
-engine-iteration A/B that ran beside it, was **not** retired, and the same tree proves it: `scripts/probes/engine_ab.py` keeps its `[[registered]]` row in
-`harness/selftest.toml`, and its index re-printed with every page shot. The two absences above are struck, so `make law-check` resolves them like the
+engine-iteration A/B that ran beside it, was **not** retired, and the same tree proves it: the rig keeps its `[[registered]]` row in
+`harness/selftest.toml` and its `scripts/tests/test_engine_ab.py` suite there, and its index re-printed with every page shot. The rig moved from the flat
+scripts root into the probes role group in `ad3bfc320`, after this pin; the registered row moved with it. The two absences above are struck, so `make law-check` resolves them like the
 paths they name: a checkout that grows back either one reds here, and the print is the point — a reader who remembers the 05:30 review finds out
 that it was retired and why, instead of finding nothing (the `who` lesson, §46). **Half a removal is the default failure of this kind of edit:** the
 files gone and their `size_budgets.json` rows, `stack_rules.json` rows, `GRANDFATHERED` entries and `evidence/tier/table.tsv` rows left behind is a
