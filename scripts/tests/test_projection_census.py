@@ -592,8 +592,8 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
     trap = text[text.index("**The trap") :]
     toml_lines = (ROOT / "harness" / "selftest.toml").read_text(encoding="utf-8").splitlines()
     assert toml_lines[114].strip() == 'entry = "scripts/tip_audit.py"'
-    assert toml_lines[628].strip() == 'entry = "scripts/tip_stamps.py"'
-    assert "(lines 115, 629; all four walls)" in trap
+    assert toml_lines[644].strip() == 'entry = "scripts/tip_stamps.py"'
+    assert "(lines 115, 645; all four walls)" in trap
     assert all("harness/selftest.toml" in path_sets[n] for n in names)
     trap_tokens = set(re.findall(r"`([^`]+)`", trap))
     assert {

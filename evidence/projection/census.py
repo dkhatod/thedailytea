@@ -145,6 +145,10 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
     "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
+    "scripts/escapes.py": (
+        "view",
+        "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
+    ),
     "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
     "scripts/knob_proofs.py": ("view", "knob_proofs.toml + selftest.toml -> per-number proof"),
     "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
@@ -302,7 +306,10 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
             "harness/core/selftest.py",
         ],
     },
-    "failures": {"reads": ["evidence/reds.jsonl"], "modules": ["scripts/reds.py"]},
+    "failures": {
+        "reads": ["evidence/reds.jsonl", "evidence/reviews.jsonl"],
+        "modules": ["scripts/reds.py", "scripts/escapes.py"],
+    },
     "reviews": {"reads": ["evidence/reviews.jsonl"], "modules": ["scripts/reviews.py"]},
     "claims": {
         "reads": ["claims.jsonl", "tea-lanes"],
