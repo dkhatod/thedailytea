@@ -168,3 +168,14 @@ Checks (all exit 0 unless noted):
 - `scripts/check_sizes.py --changed land/final5`: 17 changed files, 0 over budget, 0 over ceiling.
 - `make tip-audit ARGS=--require-tip`: **60/60, 0 red, 0 of 4 walls stale**.
 - `python scripts/report.py --check`: matches the tree.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

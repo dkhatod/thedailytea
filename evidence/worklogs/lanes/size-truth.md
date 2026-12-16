@@ -124,3 +124,25 @@ It does not see the tree, so it is a complement to the CI line, not a substitute
 `git show 778b131cc:scripts/tests/test_tool_inventory.py` in this tree: the same 2 failures, same
 3 passes. Different lane's subject (`scripts/explain_targets.py`), not touched here. It matters for
 this brief: a red suite is why a `--write` on a 205-line file looked harmless.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T11:53:56-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make check-sizes", "exit": 0, "why": "1902 files, 1644 budgets, 0 over budget after the shrink"}
+```

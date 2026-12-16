@@ -80,3 +80,25 @@ plan) and all 565 owning tests pass.
   view baseline re-derived on the merged tree (universe 94, EXPECTED 170, live 292, map 18 261 B,
   catalogue 109/71, consumers explain/tip-audit corrected, impact.py 543, verify_changed 335, 63 checks).
   Both walls re-signed at the rebased tip: 63/63 tip-audit, 0 stale, tree clean.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T11:09:15-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_impact_frontend.py", "exit": 0, "why": "6 passed after the red-first file failed collection"}
+```

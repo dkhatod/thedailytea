@@ -156,3 +156,14 @@ unlanded `9a34bfdc`, untouched here.
 {"t": "2026-12-16T09:52:00-05:00", "stamp": "observed", "why": "commit d89e6319a; land/final5 unchanged at 45e0668f2 (no rebase); 41 passed over the four test files; ruff/format/pyrefly 0; check_sizes --changed land/final5 0 over budget"}
 {"t": "2026-12-16T09:55:00-05:00", "stamp": "observed", "why": "make walls-refresh -> knob-proofs re-read green 42.9 s at d89e6319a; commit bc34c65f6; make tip-audit ARGS=--require-tip 60/60, 0 STALE"}
 ```
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

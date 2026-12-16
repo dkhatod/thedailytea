@@ -89,4 +89,5 @@ stamped derived from the first commit, which is a real anchor and not a remember
 
 ```jsonl
 {"t": "2026-12-14T22:48:48-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git rev-list --count land/final2 ^origin/land/ready", "exit": 0, "why": "recon: the branch is 0 ahead of its base, so merging it cannot conflict"}
 ```

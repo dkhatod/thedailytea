@@ -52,3 +52,25 @@ either: the plan draws it"*).
 **Costs.** The settling command could not answer alone; the docstring four lines above the gate did,
 which is the check the brief's own single command would have missed. 25 min budgeted, ~45 used, of
 which 4 were a base-worktree run that only restated "pre-existing".
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T19:14:58-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_reds.py -q", "exit": 0, "why": "28 passed; reds.shape/faults clean"}
+```

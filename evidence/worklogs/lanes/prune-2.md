@@ -78,3 +78,25 @@ redundant, 268 unproven), weak_evidence **200**, cuts **414/214/83/19**, cost `p
   and the three `test_composition_pipeline.py` window refusals: real duplicates, but in files no
   kill map reaches — they are not queue rows and deleting them would not move the pin. A
   separate lane (or a map) should own them.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T12:29:44-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/test_taxonomy.py --check", "exit": 0, "why": "pin 416 -> 414 holds"}
+```

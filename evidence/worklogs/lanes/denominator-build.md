@@ -50,3 +50,25 @@ next to seven callables would be a second place to update, which is the defect A
 
 **Estimates.** `evidenced`: the helper (3 min red→green), the claims line (8 min). `unevidenced`:
 the registry would have taken 20 min if I had checked the law path first (it took 45).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T02:20:17-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "uv run python -m harness.core.selftest --only denominator", "exit": null, "why": "the correct selftest invocation: make ARGS leaked --only into the inner recipe"}
+```

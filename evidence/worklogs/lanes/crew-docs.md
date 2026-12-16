@@ -6,6 +6,8 @@ statement of what is tracked law and what is manager-owned protocol, and
 
 lane: `lane/crew-docs` from `land/final5` (`803bbdcfb`). Budget 40 min.
 
+## LOG
+
 ```jsonl
 {"t": "2026-12-15T14:28:58-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-15T14:35:07-05:00", "stamp": "observed", "cmd": "git commit -F", "exit": 0, "why": "3 tracked files: .worktreeinclude, AGENTS.md, docs/harness/README.md"}
@@ -119,3 +121,9 @@ directly when you need the doc guards and prove the reds at base.
 
 `make verify-full` / `verify-fast` — the brief forbids a wide gate in a lane and others are in flight.
 `harness task` — not a lane's tool. `memguard.sh` — no command here exceeded 2 s; nothing to guard.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

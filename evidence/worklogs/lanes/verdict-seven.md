@@ -56,3 +56,25 @@ had no other user. Its real-page sibling at the same file still covers the inten
 - `evidenced`: 14 real step lines read at `code=2` on the old code — commands in the report.
 - `unevidenced`: that no other tree's `EXCLUDED` rows lengthen the selftest tail past 300 chars in a
   way the fixture does not cover; the shape is guarded, the length is not.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T03:29:30-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "grep 'args.cap'", "exit": 0, "why": "the flag is printed at scripts/quick.py:677 and read nowhere else"}
+```

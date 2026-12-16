@@ -48,3 +48,25 @@ row"), so nothing was lost by deleting the lie.
 green (3ca832fce at 13:44:12), four commits, from `git log --date=format:%H:%M:%S` (`evidenced`).
 The brief budgeted 30 min; the overrun is the 28-row reclassification it sized at 7 (`evidenced` by
 the table above, not estimated).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T13:45:59-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_reds.py::test_the_committed_ledger_is_itself_well_formed", "exit": 1, "why": "red first: 28 review rows carried shims in the test slot"}
+```
