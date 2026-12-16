@@ -1,6 +1,7 @@
 """`make explain`: what a red gate is for, and the smallest honest fix.
 
-    make explain                          # one line per gate: proves, cost, when it runs
+    make explain                          # the counts, the exit codes, and a named query
+    make explain ARGS=--map               # the whole map: one line per gate, proves, cost, when
     make explain ARGS=<gate-or-rule-id>   # what it prevents, the causes, the fix, the command
     make explain ARGS=<any-make-target>   # a gate, an alias, or the line that says "not a gate"
     make explain ARGS="--from-log <path>"  # every rule and code a saved pytest/gate log contains
@@ -42,6 +43,7 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
+import explain_brief  # pyrefly: ignore[missing-import]
 import explain_gates  # pyrefly: ignore[missing-import]
 import explain_shapes  # pyrefly: ignore[missing-import]
 import explain_targets  # pyrefly: ignore[missing-import]
@@ -460,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
         help="extra words: `ruff F401` reaches the id lists instead of dying in argparse",
     )
     parser.add_argument("--list", action="store_true", help="id<TAB>kind|rule, sorted")
+    parser.add_argument("--map", action="store_true", help="the whole map, byte for byte")
     parser.add_argument("--from-log", metavar="PATH", help="read a saved log ('-' for stdin)")
     parser.add_argument("--all", action="store_true", help="--from-log: every code, not 8 per rule")
     args = parser.parse_args(argv)
@@ -472,10 +475,7 @@ def main(argv: list[str] | None = None) -> int:
         _write(render_from_log(args.from_log, hits, show_all=args.all))
         return 0 if hits else 1
     if args.name is None:
-        _write(render_map())
-        code, census = render_census()
-        _write(census)
-        return code
+        return explain_brief.print_default(args.map, render_map, render_census, _write)
 
     query = " ".join([args.name, *args.more])
     found = resolve(query)

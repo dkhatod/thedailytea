@@ -139,7 +139,7 @@ def test_the_map_gives_one_line_per_gate_with_its_proof_cost_and_trigger() -> No
     ids = {row[0] for row in rows_listed if row[1] != "rule"}
     rules = {row[0] for row in rows_listed if row[1] == "rule"}
 
-    mapped = proc.run([sys.executable, str(EXPLAIN)])
+    mapped = proc.run([sys.executable, str(EXPLAIN), "--map"])
     assert mapped.code == 0, mapped.stderr
     rows = {
         line.split("\t")[0]: line.split("\t")[1:]
@@ -526,7 +526,7 @@ def test_the_map_prints_the_census_and_the_target_drift_count() -> None:
     that decides nothing (declared, correct) with a target nobody classified (the drift). It now
     prints both, and the number that must be 0 is the one `scripts/explain_targets.py` owns.
     """
-    told = proc.run([sys.executable, str(EXPLAIN)])
+    told = proc.run([sys.executable, str(EXPLAIN), "--map"])
     assert told.code == 0, told.stdout + told.stderr
     assert re.search(
         r"^# \d+ gates catalogued; \d+ make targets · \d+ with an entry · \d+ alias · "

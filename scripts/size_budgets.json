@@ -1594,7 +1594,7 @@
   "scripts/pytest_counts.py": 98,
   "scripts/refetch_predating.py": 254,
   "scripts/report.py": 507,
-  "scripts/report_facts.py": 583,
+  "scripts/report_facts.py": 590,
   "scripts/run_drills.py": 876,
   "scripts/sabotage.py": 704,
   "scripts/sabotage_catalogue.py": 266,

@@ -570,17 +570,22 @@ make verify-static FILES="a.py b.py"          # scoped by hand
 When the red is already saved as a log, read it instead of rerunning it:
 
 ```sh
-make explain ARGS="--from-log <saved.log>"   # every rule and code it contains, with counts
-make explain                                              # every gate: the decision, proof, cost, when
-make explain ARGS=--list                                  # id<TAB>kind or id<TAB>rule
+make explain                                  # the counts, the four exit codes, and these doors
+make explain ARGS=--map                       # every gate: the decision, proof, cost, when
+make explain ARGS="--from-log <saved.log>"     # every rule and code it contains, with counts
+make explain ARGS=--list                      # id<TAB>kind or id<TAB>rule
 ```
 
-`make explain` ends with the catalogue's census: how many gates name the decision they change, the
-two that declare `no call of their own` (with what keeping them costs — a delete list for the owner,
-not a deletion), and how many `make` targets have no entry at all
-(`57 make targets · 23 with an entry · … · 0 unclassified` — a target nobody can ask the question
-of). It exits **3** when a gate's decision is missing or only restates the tool, so
-the field cannot rot; `ARGS=<id>` prints that gate's decision above what a green run proves.
+`make explain ARGS=--map` ends with the catalogue's census: how many gates name the decision they
+change, the two that declare `no call of their own` (with what keeping them costs — a delete list
+for the owner, not a deletion), and how many `make` targets have no entry at all
+(`100 make targets · 34 with an entry · … · 0 unclassified` — a target nobody can ask the question
+of). Two numbers there look alike and are not: the census's **named** line ("N of N name the
+decision they change") is the catalogue audit, and only `--map` prints it; `0 unclassified` is the
+**target drift**, the number the default brief keeps (`44 gates · 100 make targets · … · 0
+unclassified`). It exits **3** in either mode when a gate's decision is missing or only restates the
+tool, so the field cannot rot; `ARGS=<id>` prints that gate's decision above what a green run
+proves.
 
 The reader strips ANSI and OSC-8 colour first — the escapes that once made a red ruff tree read as clean (`9e4ea688`) — and a log with no signature it knows says so and exits 1 instead of staying silent. Each rule it does know prints every distinct code or file it matched with its count (`--all` prints past the first 8), worst rule first, then that gate's failure, false causes, smallest honest fix and the command that reproduces it locally.
 

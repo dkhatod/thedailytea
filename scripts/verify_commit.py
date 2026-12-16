@@ -308,7 +308,7 @@ def _check_sizes(ctx: Ctx, run: Callable[..., proc.Ran], timeout: float) -> Answ
 
 
 def _census(ctx: Ctx, run: Callable[..., proc.Ran], timeout: float) -> Answer:
-    """`make explain`'s census line, **parsed**: it is line 63 of 70, so a `tail` drops it.
+    """`make explain`'s census line, **parsed**: it is line 2 of 4, so a `tail` drops it.
 
     Twice on 14 Dec 2026 a `tail` of this output silently lost the answer. The last number is the
     drift — a target nobody classified — so a nonzero one is red even when make exits 0.

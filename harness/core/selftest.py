@@ -537,6 +537,15 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
             "PYTHONPATH": str(root),
         }
         env.pop("TDT_LANE", None)
+        # A row must not inherit this tool's own arguments. Make exports a command-line variable
+        # (`ARGS=--only x`) to every sub-make, so a row whose recipe passes `$(ARGS)` got the flag
+        # meant for the page and answered `unrecognized arguments` — measured at f2a39abf6 as
+        # `make selftest ARGS="--only tip-audit"` red before `--full` existed, so this is a repair,
+        # not a workaround for one flag. Real MAKEFLAGS (`-j2`, `n`) are kept.
+        env.pop("ARGS", None)
+        env["MAKEFLAGS"] = " ".join(
+            word for word in env.get("MAKEFLAGS", "").split() if not word.startswith("ARGS=")
+        )
         if spec.setup:
             _run(f"sh -c {shlex.quote(spec.setup)}", root, env, cap)
         args = " ".join(shlex.quote(a) for a in spec.args)
@@ -649,6 +658,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", default=str(ROOT), help="the tree the commands run in")
     parser.add_argument("--only", default=None, help="one row by name, for a builder's own check")
     parser.add_argument(
+        "--full",
+        action="store_true",
+        help="every row and every manual reason; the page as it printed before",
+    )
+    parser.add_argument(
         "--allow-dirty",
         action="store_true",
         help="skip the exit 2 on a modified tree (this tool's tests only; the gate never uses it)",
@@ -660,7 +674,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"selftest: CONFIG — {err}", file=sys.stderr)
         return 1
     report = audit(manifest, root=Path(args.root), allow_dirty=args.allow_dirty, only=args.only)
-    print(render(report))
+    print(render(report, brief=not args.full))
     return report.exit_code()
 
 
