@@ -17,7 +17,7 @@ make test-taxonomy ARGS=--propose      # which modules to map next, with measure
 
 **Nothing is deleted by any of this.** The queue is a list an owner rules on. `make test-value
 ARGS=--deletion-queue` shows every redundant/unproven row from the live measurement *before* the
-taxonomy's detector gate (503 today → 416 committed: 148 redundant + 355 unproven live, the 87
+taxonomy's detector gate (501 today → 414 committed: 146 redundant + 355 unproven live, the 87
 extra unproven rows are dropped by the gate) with their rule, evidence and replacement candidate;
 this page owns the committed queue, its pin and the ratchet over it.
 
@@ -106,17 +106,17 @@ noticed. Counted correctly:
 
 ```
 rows by how many distinct mutants their file noticed:
-    >=1: 416   >=2: 215   >=3: 83   >=5: 19
+    >=1: 414   >=2: 214   >=3: 83   >=5: 19
 ```
 
-**201 of the 416 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
+**200 of the 414 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
 break, not the test — and only 19 rest on five or more. Read a low-share row as *not contradicted*,
 not as a proved mirror. An earlier revision of this page said 54, because `kill_share` counted
 killer nodeids rather than distinct mutants: a mutant killed by three tests in one file added three
 to that file's share, which inflated every number and hid precisely the weak rows an owner needs to
 see first. The bug was found by printing the distribution and seeing a share of 97 against a map that
 judged 44. A second implementation recounting from the raw maps agrees with the committed file on
-all 416 rows.
+all 414 rows.
 
 Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
 — `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and
@@ -280,8 +280,8 @@ gate a commit.
 **And `cost`, the fourth signal, is measured now too.** It was `ABSENT` early in this lane —
 26 680 lake rows, none carrying a duration — so the queue could not be ranked by cost and every row
 printed "cost unknown (never cheap)". The shared lake
-(`.cache/tdt-visibility/visibility.duckdb` at the main checkout) now holds **135 272 rows, 3 112
-tests with a duration**; **214 of the 416 committed queue rows carry `seconds`**, and the queue is
+(`.cache/tdt-visibility/visibility.duckdb` at the main checkout) now holds **143 612 rows, 4 411
+tests with a duration**; **233 of the 414 committed queue rows carry `seconds`**, and the queue is
 ranked dearest-first (4.10 s, 1.82 s, …) instead of alphabetically. The rest still print "cost
 unknown", which is never treated as cheap. Regenerate with `--lake` **and** `--memory` pointing at
 the shared cache: a worktree without the lake wrote `signals.cost.present: false` and 416
@@ -295,12 +295,23 @@ on a stale file — it compares committed numbers with committed pins, and both 
 lands. That is not hypothetical: `picture_scope.py` landed a second map, a fresh measurement read 34
 mirrors against a pin of 22, and `--check` still said green until the audit was added.
 
-**The pin has fallen once.** `417 -> 416` on 16 Dec: the legacy-height duplicate in
+**The pin has fallen twice, both on 16 Dec.** `417 -> 416`: the legacy-height duplicate in
 `backend/tests/test_layout_height.py` was deleted as an exact duplicate of
 `test_the_default_preset_is_valid` in `backend/tests/test_layout_service.py`
-(both call `validate_layout(DEFAULT_LAYOUT)`; a third copy remains in `test_layout_look_width.py`),
-and its `KNOWN_UNASSERTED` census entry went with it. The pin in `scripts/test_taxonomy.py`, the
-committed queue and `make test-taxonomy ARGS=--check` all moved together; the suite stayed green.
+(both call `validate_layout(DEFAULT_LAYOUT)`), and its `KNOWN_UNASSERTED` census entry went with it.
+Then `416 -> 414`: two more exact duplicates that the first pass left, both found only by reading
+bodies rather than the kill-sets — the third `validate_layout(DEFAULT_LAYOUT)` copy in
+`backend/tests/test_layout_look_width.py` (`test_a_legacy_block_with_neither_key_still_saves`, its
+census entry went too; `test_the_default_preset_is_valid` stays), and
+`backend/tests/test_picture_facts_10.py::test_a_photograph_like_ground_states_no_box`, whose
+fixture (`photograph_like`) and assertion are byte-identical to
+`test_a_plain_picture_states_no_baked_text` in `test_picture_facts_9.py` (that copy stays: set 10 skips
+without the OCR model, set 9 does not). The pin in `scripts/test_taxonomy.py`, the committed queue and
+`make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other 134
+non-chain `redundant` rows are NOT pruned**: every one of them rests on a single generic mutant
+(`matte.py::cmp@204#0` for 6, `picture_quality.py::negate@213#0` for 49, `layouts.py::cmp@174#0`
+and `cmp@198#0` for 79) that 86-90 tests kill incidentally; their named replacements assert other
+behaviour and would not catch their breaks.
 
 ## The ratchet, and what it refuses to pin
 

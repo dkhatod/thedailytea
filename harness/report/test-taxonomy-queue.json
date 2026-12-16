@@ -1,11 +1,11 @@
 {
   "about": "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven and redundant tests on files a kill map reached. Nothing here is deleted automatically, and unmeasured tests are never in it.",
-  "generated": "2026-12-16T14:14:50+00:00",
-  "count": 416,
-  "weak_evidence": 201,
+  "generated": "2026-12-16T16:38:33+00:00",
+  "count": 414,
+  "weak_evidence": 200,
   "evidence_cuts": {
-    "noticed_1_or_more": 416,
-    "noticed_2_or_more": 215,
+    "noticed_1_or_more": 414,
+    "noticed_2_or_more": 214,
     "noticed_3_or_more": 83,
     "noticed_5_or_more": 19
   },
@@ -13,8 +13,8 @@
     "modules": 5,
     "mutants": 46,
     "measured_files": 36,
-    "judged_tests": 9111,
-    "unmeasured_tests": 8225,
+    "judged_tests": 9205,
+    "unmeasured_tests": 8321,
     "note": "'no unique kill' means no unique kill among these judged mutants. It is a measured zero over this denominator, not over the suite. `judged_tests` may breathe with the untracked artefacts a parametrised test discovers (measured: 8859, 8878, 8885 across this lane), while `count` -- the pinned number -- did not move at all. Collection is deterministic given the filesystem: two back-to-back runs both read 8885 with identical nodeid sets"
   },
   "signals": {
@@ -35,13 +35,13 @@
     },
     "collection": {
       "present": true,
-      "rows": 9111,
-      "note": "9111 nodeid(s) over all three roots, no residue marker standing"
+      "rows": 9205,
+      "note": "9205 nodeid(s) over all three roots, no residue marker standing"
     },
     "cost": {
       "present": true,
-      "rows": 135272,
-      "note": "3112 test(s) with a duration of 135272 lake row(s) -- measured"
+      "rows": 143612,
+      "note": "4411 test(s) with a duration of 143612 lake row(s) -- measured"
     }
   },
   "maps": {
@@ -68,8 +68,8 @@
   },
   "pinned": {
     "backend/tests": {
-      "count": 416,
-      "reason": "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone. Every map adds every test file that killed one of its mutants, because `detectors` is file-granular. Five maps judged 46 mutants; the last rise, 208 -> 417, came entirely from mapping `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled `redundant` 65 -> 149 without a single test changing. A rise after a new map is expected and is NOT a regression -- but a rise with no new map is, and that is what this pin is for. THE PIN HAS FALLEN ONCE: 417 -> 416 when the legacy-height duplicate in backend/tests/test_layout_height.py (deleted on 16 Dec) went as an exact duplicate of test_the_default_preset_is_valid in backend/tests/test_layout_service.py (both call validate_layout(DEFAULT_LAYOUT)); its KNOWN_UNASSERTED census entry went too. EVIDENCE, measured: 201 of the 416 rows rest on their own file noticing exactly ONE distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted, not as a proved mirror. The first figure quoted here was 54, which was wrong -- kill_share counted killer nodeids instead of distinct mutants, inflating every share and hiding exactly the weak rows an owner needs to see first"
+      "count": 414,
+      "reason": "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone. Every map adds every test file that killed one of its mutants, because `detectors` is file-granular. Five maps judged 46 mutants; the last rise, 208 -> 417, came entirely from mapping `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled `redundant` 65 -> 149 without a single test changing. A rise after a new map is expected and is NOT a regression -- but a rise with no new map is, and that is what this pin is for. THE PIN HAS FALLEN TWICE: 417 -> 416 when the legacy-height duplicate in backend/tests/test_layout_height.py (deleted on 16 Dec) went as an exact duplicate of test_the_default_preset_is_valid in backend/tests/test_layout_service.py (both call validate_layout(DEFAULT_LAYOUT)); its KNOWN_UNASSERTED census entry went too. Then 416 -> 414 on 16 Dec, two more exact duplicates that survived the first pass: the third copy in backend/tests/test_layout_look_width.py (same body, same census entry, went too), and backend/tests/test_picture_facts_10.py::test_a_photograph_like_ground_states_no_box, whose fixture and assertion are identical to set 9's test_a_plain_picture_states_no_baked_text (that one kept: it runs without the model). EVIDENCE, measured: 200 of the 414 rows rest on their own file noticing exactly ONE distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted, not as a proved mirror. The first figure quoted here was 54, which was wrong -- kill_share counted killer nodeids instead of distinct mutants, inflating every share and hiding exactly the weak rows an owner needs to see first"
     }
   },
   "not_pinned": {
@@ -124,7 +124,7 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 4.099,
+      "seconds": 2.7115,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -144,27 +144,7 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 1.818,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_downscaled_then_upscaled_picture_is_less_sharp",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.565,
+      "seconds": 1.1875,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -184,7 +164,67 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.492,
+      "seconds": 0.3915,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_downscaled_then_upscaled_picture_is_less_sharp",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.365,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_bytes_that_are_not_a_picture_are_stated_missing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.328,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_the_whole_numbers_do_not_depend_on_the_files_size",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.3015,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -204,27 +244,7 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.411,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_the_whole_numbers_do_not_depend_on_the_files_size",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.363,
+      "seconds": 0.2705,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -244,47 +264,7 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.279,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_photograph_is_never_a_void",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.204,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_lettered_poster_reads_flat_ground_and_edges",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.19,
+      "seconds": 0.1755,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -304,7 +284,7 @@
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.182,
+      "seconds": 0.149,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -320,11 +300,11 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_quality.py::test_the_focus_lands_near_the_detail",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_photograph_is_never_a_void",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.14,
+      "seconds": 0.1365,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -360,71 +340,51 @@
       }
     },
     {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_lettered_poster_reads_flat_ground_and_edges",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.119,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_the_focus_lands_near_the_detail",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.1015,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
       "nodeid": "backend/tests/test_picture_quality.py::test_the_size_is_the_files_own_and_the_colour_is_the_common_one",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.125,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_still_frame_with_no_edges_is_not_graphic_art",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.086,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_is_measured_from_its_own_pixels",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.081,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_photograph_reads_no_flat_ground",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.076,
+      "seconds": 0.095,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -444,7 +404,7 @@
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.067,
+      "seconds": 0.068,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -460,17 +420,17 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_size_the_address_claims_is_corrected_too",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_still_frame_with_no_edges_is_not_graphic_art",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.062,
+      "seconds": 0.0645,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
-        "backend/app/core/picture_quality.py": 1
+        "backend/app/core/picture_quality.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -480,37 +440,17 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_an_address_whose_size_the_file_confirms_records_nothing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.055,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_block_look_and_width_are_accepted_on_save",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_photograph_reads_no_flat_ground",
       "root": "backend/tests",
       "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.054,
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.056,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
-        "backend/app/services/layouts.py": 2
+        "backend/app/core/picture_quality.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -520,71 +460,11 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_bytes_that_are_not_a_picture_are_stated_missing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.053,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_measured_before_the_whole_numbers_is_read_again",
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_is_measured_from_its_own_pixels",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.046,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_stated_size_the_file_confirms_records_nothing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.046,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_the_measured_whole_numbers_become_the_pictures_facts",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": 0.046,
+      "seconds": 0.0525,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -620,13 +500,113 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[narrow-4]",
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_size_the_address_claims_is_corrected_too",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.0415,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_an_address_whose_size_the_file_confirms_records_nothing",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.022,
+      "seconds": 0.0385,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_the_measured_whole_numbers_become_the_pictures_facts",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.0345,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_stated_size_the_file_confirms_records_nothing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.034,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_measured_before_the_whole_numbers_is_read_again",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
+      "seconds": 0.033,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_block_look_and_width_are_accepted_on_save",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0275,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -651,126 +631,6 @@
       ],
       "judged_by": {
         "backend/app/services/layouts.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_lead_is_never_narrow",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.018,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_leaves_automatic_alone",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.014,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[contents]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.013,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[full]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.013,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_an_automatic_block_freezes_its_own_facts",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.012,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[story]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.012,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -820,91 +680,11 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_half_width_block_prints_in_six_columns",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[narrow-4]",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.011,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_is_accepted_for_both_keys",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.011,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[half]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.011,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[narrow]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.011,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_place_still_takes_an_explicit_pattern",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.011,
+      "seconds": 0.0115,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
@@ -960,26 +740,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_lead_picture_gains_the_size_its_file_states",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.011,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_layout_resolved.py::test_a_selector_that_could_admit_another_kind_pins_nothing[selection8]",
       "root": "backend/tests",
       "klass": "unproven",
@@ -1020,53 +780,13 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_ignores_a_value_it_does_not_know[None]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_lead_is_never_narrow",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.009,
+      "seconds": 0.0095,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[line]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.009,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[tile]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.009,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -1120,17 +840,17 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_an_unknown_rank_is_refused[oldest_first]",
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_lead_picture_gains_the_size_its_file_states",
       "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
       "seconds": 0.009,
       "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
-        "backend/app/services/layouts.py": 3
+        "backend/app/core/picture_quality.py": 1
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -1151,146 +871,6 @@
       ],
       "judged_by": {
         "backend/app/services/layouts.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_role_beat_is_frozen_on_the_placement",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_saved_layout_reaches_the_printed_span",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_reads_the_reader_keys",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[half-6]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[wide-8]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[row]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_two_half_width_blocks_share_a_band",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.008,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -1380,13 +960,13 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_value_is_refused_on_save_naming_its_field[block1-sections[0].blocks[0].width]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_leaves_automatic_alone",
       "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.007,
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0075,
       "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -1400,7 +980,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_width_prints_automatic",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_half_width_block_prints_in_six_columns",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -1420,7 +1000,27 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[wide]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[contents]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.007,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[full]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -1460,17 +1060,37 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-0.8]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_an_automatic_block_freezes_its_own_facts",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.007,
+      "seconds": 0.0065,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
-        "backend/app/core/picture_quality.py": 2
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[story]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0065,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -1520,7 +1140,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_lead_ignores_a_narrow_width_and_prints_a_story",
+      "nodeid": "backend/tests/test_layout_height.py::test_a_whole_page_height_prints_more_than_a_quarter",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -1540,7 +1160,67 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_width_still_uses_the_recipe",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_is_accepted_for_both_keys",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.006,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[half]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.006,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[narrow]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.006,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_place_still_takes_an_explicit_pattern",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -1660,66 +1340,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.15-0.85-1.5]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.006,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_an_address_that_gives_no_picture_is_stated_missing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.006,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_wide_block_leaves_four_columns_beside_it",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.0055,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_its_items_decide_states_no_geometry_and_names_the_reason[block0]",
       "root": "backend/tests",
       "klass": "unproven",
@@ -1760,7 +1380,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_brief_is_never_full",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_ignores_a_value_it_does_not_know[None]",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -1780,7 +1400,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_legacy_block_with_neither_key_still_saves",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[line]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -1800,13 +1420,13 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_width_the_look_cannot_hold_narrows_to_the_look",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[tile]",
       "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
       "seconds": 0.005,
       "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -1821,26 +1441,6 @@
     },
     {
       "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_inherits_the_selection_of_the_section_it_names_none_for",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.005,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_its_items_decide_states_no_geometry_and_names_the_reason[block9]",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -1980,93 +1580,33 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_file_too_large_to_decode_is_not_a_missing_picture",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.005,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_skip_is_not_a_missing_picture",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.005,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_an_ingest_run_records_the_size_and_decodes_nothing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.005,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_body_pictures_are_sized_too",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.005,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_look_that_is_not_a_name_is_refused",
+      "nodeid": "backend/tests/test_layout_service.py::test_an_unknown_rank_is_refused[oldest_first]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.0045,
+      "seconds": 0.005,
       "unseen": [
         "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_role_beat_is_frozen_on_the_placement",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -2080,13 +1620,93 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_ignores_a_value_it_does_not_know[7]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_saved_layout_reaches_the_printed_span",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
       "seconds": 0.0045,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_reads_the_reader_keys",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[half-6]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[wide-8]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[row]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -2240,7 +1860,147 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_width_that_is_not_a_name_is_refused",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-0.8]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_an_address_that_gives_no_picture_is_stated_missing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0045,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_block_never_empties",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_list_stops_at_its_share_and_says_why",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_automatic_still_prints_every_entry",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_lead_ignores_a_narrow_width_and_prints_a_story",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_width_the_look_cannot_hold_narrows_to_the_look",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_value_is_refused_on_save_naming_its_field[block1-sections[0].blocks[0].width]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -2260,13 +2020,53 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[full-12]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_width_prints_automatic",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
       "seconds": 0.004,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_width_still_uses_the_recipe",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_width_is_accepted[wide]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.004,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -2380,27 +2180,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec3-type.margin_mm]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.004,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_that_states_no_focus_is_centred",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.15-0.85-1.5]",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2420,7 +2200,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_stated_size_is_never_overwritten",
+      "nodeid": "backend/tests/test_picture_sizes.py::test_body_pictures_are_sized_too",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2431,26 +2211,6 @@
       ],
       "judged_by": {
         "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[agenda]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.0035,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -2540,6 +2300,86 @@
       }
     },
     {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_file_too_large_to_decode_is_not_a_missing_picture",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0035,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_skip_is_not_a_missing_picture",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0035,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_transient_read_failure_states_nothing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0035,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_an_ingest_run_records_the_size_and_decodes_nothing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0035,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
       "nodeid": "backend/tests/test_block_defaults.py::test_writing_the_derived_look_prints_the_same_look_at_every_span",
       "root": "backend/tests",
       "klass": "unproven",
@@ -2560,7 +2400,27 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_reader_look_reaches_the_printed_block",
+      "nodeid": "backend/tests/test_layout_height.py::test_an_unknown_height_is_refused_naming_its_field[block0-sections[0].blocks[0].height]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.003,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_blocks_of_reads_the_height",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2580,7 +2440,27 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_width_asks_for_nothing",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_brief_is_never_full",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.003,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_wide_block_leaves_four_columns_beside_it",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2640,26 +2520,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_a_section_page_budget_must_be_in_range[0]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.003,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_layout_service.py::test_a_string_containing_a_nul_byte_is_refused_wherever_it_sits[<lambda>-name]",
       "root": "backend/tests",
       "klass": "redundant",
@@ -2680,47 +2540,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-1.5]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.003,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[1.0-1.0-1.0]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.003,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[1.0-1.0-2.4]",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_that_states_no_focus_is_centred",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2760,7 +2580,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_one_item_costs_a_bounded_number_of_header_reads",
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_stated_size_is_never_overwritten",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2771,6 +2591,66 @@
       ],
       "judged_by": {
         "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_width_that_is_not_a_name_is_refused",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_each_width_names_its_span[full-12]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_with_a_role_states_the_look_the_role_prints[lead-story]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 1
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -2840,7 +2720,107 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_with_a_role_states_the_look_the_role_prints[lead-story]",
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[1.0-1.0-1.0]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[1.0-1.0-2.4]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_that_cannot_be_read_keeps_its_payload",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_one_item_costs_a_bounded_number_of_header_reads",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0025,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_height_that_is_not_a_name_is_refused",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_quarter_of_a_short_page_still_prints_one_row",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -2850,7 +2830,307 @@
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
-        "backend/app/services/layouts.py": 1
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_tile_grid_stops_at_its_share",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_a_story_ignores_a_height",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_automatic_asks_for_no_rows",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_blocks_of_ignores_a_height_it_does_not_know",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[half-20]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[page-40]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[quarter-10]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[auto]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[half]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[page]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[quarter]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_height.py::test_place_keeps_the_budget_too",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_reader_look_reaches_the_printed_block",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_automatic_width_asks_for_nothing",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_two_half_width_blocks_share_a_band",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -2900,7 +3180,27 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-1.0]",
+      "nodeid": "backend/tests/test_layout_service.py::test_a_section_page_budget_must_be_in_range[0]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.002,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-1.5]",
       "root": "backend/tests",
       "klass": "unproven",
       "reason": "no-signal-in-a-measured-module",
@@ -3060,46 +3360,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_that_cannot_be_read_keeps_its_payload",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.002,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_transient_read_failure_states_nothing",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.002,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_picture_sizes.py::test_a_url_repeated_across_items_is_read_once",
       "root": "backend/tests",
       "klass": "unproven",
@@ -3160,7 +3420,27 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[brief]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_chosen_look_and_width_are_frozen_together",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_value_is_refused_on_save_naming_its_field[block0-sections[0].blocks[0].look]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -3180,27 +3460,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_resolved.py::test_a_stored_layout_that_carries_resolved_is_refused_on_save",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_block_defaults.py::test_a_block_written_with_its_style_alone_saves_and_is_stored_as_written kills all 1 of its mutants and more",
-      "seconds": 0.0015,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_service.py::test_a_string_containing_a_nul_byte_is_refused_wherever_it_sits[<lambda>-sections[0].title]",
+      "nodeid": "backend/tests/test_layout_service.py::test_a_margin_the_page_can_hold_is_accepted[10]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -3220,7 +3480,7 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec1-type.family]",
+      "nodeid": "backend/tests/test_layout_service.py::test_an_unknown_key_is_refused_wherever_it_sits[feed-sections[0].feed.colour]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -3231,6 +3491,206 @@
       ],
       "judged_by": {
         "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_service.py::test_overflow_is_a_closed_choice_of_two",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec6-type.margin_mm]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.0-0.0-1.0]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.15-0.85-2.4]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-0.8]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-1.0]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-1.5]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_a_measured_payload_becomes_the_pictures_facts",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_quality.py::test_dominance_now_reads_the_real_size_and_the_sharpness",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_that_states_every_number_is_not_read_again",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.0015,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/core/picture_quality.py": 1
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -3300,13 +3760,13 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_a_chosen_look_and_width_are_frozen_together",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_a_look_that_is_not_a_name_is_refused",
       "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
       "seconds": 0.001,
       "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -3320,13 +3780,13 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_look_width.py::test_an_unknown_value_is_refused_on_save_naming_its_field[block0-sections[0].blocks[0].look]",
+      "nodeid": "backend/tests/test_layout_look_width.py::test_blocks_of_ignores_a_value_it_does_not_know[7]",
       "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
       "seconds": 0.001,
       "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -3351,6 +3811,66 @@
       ],
       "judged_by": {
         "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[agenda]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted[brief]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 2
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_resolved.py::test_a_block_its_items_decide_states_no_geometry_and_names_the_reason[block9]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 1
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -3460,6 +3980,26 @@
       }
     },
     {
+      "nodeid": "backend/tests/test_layout_resolved.py::test_a_stored_layout_that_carries_resolved_is_refused_on_save",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_block_defaults.py::test_a_block_written_with_its_style_alone_saves_and_is_stored_as_written kills all 1 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 1
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
       "nodeid": "backend/tests/test_layout_service.py::test_a_block_max_must_be_in_range[0]",
       "root": "backend/tests",
       "klass": "redundant",
@@ -3547,26 +4087,6 @@
       "seconds": 0.001,
       "unseen": [
         "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_service.py::test_a_margin_the_page_can_hold_is_accepted[10]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
         "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
       ],
       "judged_by": {
@@ -3800,6 +4320,26 @@
       }
     },
     {
+      "nodeid": "backend/tests/test_layout_service.py::test_a_string_containing_a_nul_byte_is_refused_wherever_it_sits[<lambda>-sections[0].title]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
       "nodeid": "backend/tests/test_layout_service.py::test_a_valid_type_spec_is_accepted",
       "root": "backend/tests",
       "klass": "redundant",
@@ -4000,26 +4540,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_an_unknown_key_is_refused_wherever_it_sits[feed-sections[0].feed.colour]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_layout_service.py::test_an_unknown_key_is_refused_wherever_it_sits[layout-colour]",
       "root": "backend/tests",
       "klass": "redundant",
@@ -4120,26 +4640,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_service.py::test_overflow_is_a_closed_choice_of_two",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_layout_service.py::test_the_default_preset_is_valid",
       "root": "backend/tests",
       "klass": "redundant",
@@ -4180,7 +4680,47 @@
       }
     },
     {
+      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec1-type.family]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
       "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec2-type]",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
+      "seconds": 0.001,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "judged_by": {
+        "backend/app/services/layouts.py": 3
+      },
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec3-type.margin_mm]",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
@@ -4231,166 +4771,6 @@
       ],
       "judged_by": {
         "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_service.py::test_the_frozen_type_must_print[type_spec6-type.margin_mm]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 3
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.15-0.85-2.4]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-0.8]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-1.0]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_crop_never_cuts_the_subject[0.5-0.5-1.5]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_a_measured_payload_becomes_the_pictures_facts",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_quality.py::test_dominance_now_reads_the_real_size_and_the_sharpness",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_sizes.py::test_a_picture_that_states_every_number_is_not_read_again",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": 0.001,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
       },
       "signals_absent": {
         "unique-kill": 0,
@@ -5320,406 +5700,6 @@
       }
     },
     {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_height_that_is_not_a_name_is_refused",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_quarter_of_a_short_page_still_prints_one_row",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_block_never_empties",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_list_stops_at_its_share_and_says_why",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_sized_tile_grid_stops_at_its_share",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_story_ignores_a_height",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_a_whole_page_height_prints_more_than_a_quarter",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_an_unknown_height_is_refused_naming_its_field[block0-sections[0].blocks[0].height]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_automatic_asks_for_no_rows",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_automatic_still_prints_every_entry",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_blocks_of_ignores_a_height_it_does_not_know",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_blocks_of_reads_the_height",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[half-20]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[page-40]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_each_height_names_its_rows[quarter-10]",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[auto]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[half]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[page]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_every_height_is_accepted_on_save[quarter]",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_layout_service.py::test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is kills all 2 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_layout_height.py::test_place_keeps_the_budget_too",
-      "root": "backend/tests",
-      "klass": "unproven",
-      "reason": "no-signal-in-a-measured-module",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/services/layouts.py": 2
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
       "nodeid": "backend/tests/test_matte.py::test_a_cut_out_is_stored_under_its_digest_and_stated_once",
       "root": "backend/tests",
       "klass": "unproven",
@@ -6421,26 +6401,6 @@
     },
     {
       "nodeid": "backend/tests/test_picture_facts_10.py::test_a_line_of_words_states_one_box_over_it",
-      "root": "backend/tests",
-      "klass": "redundant",
-      "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",
-      "seconds": null,
-      "unseen": [
-        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
-        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
-      ],
-      "judged_by": {
-        "backend/app/core/picture_quality.py": 1
-      },
-      "signals_absent": {
-        "unique-kill": 0,
-        "defect-catch": 0,
-        "refusal-code": 0,
-        "declared": 0
-      }
-    },
-    {
-      "nodeid": "backend/tests/test_picture_facts_10.py::test_a_photograph_like_ground_states_no_box",
       "root": "backend/tests",
       "klass": "redundant",
       "reason": "subset: backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames kills all 1 of its mutants and more",

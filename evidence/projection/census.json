@@ -1433,7 +1433,7 @@
     "collected",
     "taxonomy"
    ],
-   "lines": 631,
+   "lines": 637,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -2977,7 +2977,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38492,
+  "orphan_lines": 38437,
   "views_without_ir": 0
  }
 }

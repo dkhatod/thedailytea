@@ -101,11 +101,6 @@ def test_a_width_that_is_not_a_name_is_refused() -> None:
     ]
 
 
-def test_a_legacy_block_with_neither_key_still_saves() -> None:
-    """Old layouts omit both, and an absent key keeps today's behaviour."""
-    validate_layout(DEFAULT_LAYOUT)
-
-
 # --- What the composer reads ----------------------------------------------
 
 
