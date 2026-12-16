@@ -1,7 +1,7 @@
 # telemetry-chain-pass2 — work log
 
-**Wall clock:** 2026-12-16T17:23:01-05:00 → 2026-12-16T18:05:00-05:00 (~42 min)   **Commands:** 26   **Guarded seconds:** 0 (no `memguard`-wrapped run; `land-suite` is the lander's and is recorded in its receipt)
-**Tip at start:** `d46ef52a1` (rebased onto `origin/land/final5` `9b6d5adb5`)   **Tip at end:** the receipt commit (see `git log -1`)   **Files touched:** 9
+**Wall clock:** 2026-12-16T17:23:01-05:00 → 2026-12-16T18:45:00-05:00 (~82 min)   **Commands:** 32   **Guarded seconds:** 0 (no `memguard`-wrapped run; `land-suite` is the lander's and is recorded in its receipt)
+**Tip at start:** `d46ef52a1` (rebased onto `origin/land/final5` `9b6d5adb5`)   **Tip at end:** the receipt commit (see `git log -1`)   **Files touched:** 11
 
 ## LOG
 
@@ -22,6 +22,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_telemetry_defaults.py backend/tests/test_telemetry_worker_bootstrap.py backend/tests/test_config_roundtrip.py backend/tests/test_http_telemetry.py backend/tests/test_config.py scripts/tests/test_config_explain.py harness/tests/test_dev_worker.py harness/tests/test_visibility_lake.py harness/tests/test_visibility_span_key.py scripts/tests/test_projection_census.py -q", "exit": 0, "why": "owning tests"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_view.py -q", "exit": 0, "why": "owning tests"}
 {"t": null, "stamp": "none", "cmd": "make land-suite", "exit": 0, "why": "suite receipt"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_sizes_write_tree.py scripts/tests/test_concepts.py -q (after the rebased land-suite red)", "exit": 0, "why": "owning tests"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 0daeef342)", "exit": 0, "why": "pins + walls refresh"}
+{"t": null, "stamp": "none", "cmd": "make land-suite (at 4eac8ed9d)", "exit": 0, "why": "suite receipt"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "tip"}
 ```
 
@@ -83,6 +86,15 @@ Worktree `lane/telemetry-chain-pass2` off `lane/telemetry-drop-legacy-env` `d46e
 - **`git rebase --continue` after resolving census.json** answered "you have staged changes in your
   working tree" and left the pick uncommitted; `git commit -q -C <original>` then continue moved on.
   Price: two extra minutes on two commits.
+- **first `make land-suite` at the rebased tip** (696.7 s): red — 2 failed / 1841 passed / 4 skipped.
+  Neither red existed at `9b6d5adb5`'s green receipt (1843 passed) and `verify-changed` had been
+  green: `test_check_sizes_write_tree` (the chain shrank config.py 398→341, telemetry.py 435→365,
+  worker.py 665→559, lake.py 606→592 and added seven ≥50-line modules without recording them) and
+  `test_concepts` (`docs/concepts.md`'s committed ledger stale against the rebased tree). Fixed by
+  `check_sizes.py --write` scoped to the 36 changed code files (drops no <50 row, 20+/8- lines,
+  PINNED_ROWS_50 / PINNED_WRITTEN_50 moved) and `concepts.py --write` (21+/13-). Price: a second
+  11.4 min `make land-suite` — and the two edits moved `parameter-proofs` and `scenarios` inputs,
+  so `rederive.py` re-read both (56.3 s + 5.2 s).
 
 ## 5. What I could not find
 
@@ -109,6 +121,8 @@ owner's `git grep` consumer rule — it counted this lane's own worklog, so the 
   receipt digest covers `git ls-files -s` minus the receipt, so any content edit after it reds it.
 - The census consumer counts include `evidence/worklogs/lanes/*.md` and `STATE.md`; re-run
   `evidence/projection/census.py` with your worklog tracked before quoting a row in the §6 doc.
+- A rebase can red `make land-suite` on `size_budgets.json` and `docs/concepts.md` while
+  `verify-changed` is green: run the two `--write` commands and re-read the walls they move.
 
 ## 9. Checks
 
@@ -121,8 +135,12 @@ passed standalone in 0.10 s; `check_sizes --changed 9b6d5adb5` exit 0, 36 change
 budget, 1 over ceiling (recorded debt `harness/tests/test_visibility_lake.py` 1087 lines, unchanged
 here); `static_delta --base 9b6d5adb5` PASS, 0 introduced, 0 pre-existing; `verify-changed
 BASE=9b6d5adb5` green, 223 of 821 files selected, 2092 passed / 804 skipped / 0 failed in 306 s
-(static 10.2 s); `rederive.py` every pin matches, 4 walls re-read green at `833f51433`; `make
-land-suite` receipt and `make tip-audit ARGS=--require-tip` are the last two rows of the LOG.
+(static 10.2 s); `rederive.py` every pin matches, walls re-read green (sabotage 43/43, parity 76
+passed at `833f51433`; parameter-proofs 17/17, scenarios 49 at `0daeef342`); `make land-suite` at the
+rebased tip first red 2 failed (`test_check_sizes_write_tree`, `test_concepts`) — fixed in
+`0daeef342` — then **green: 1843 passed, 4 skipped in 683.0 s** at `4eac8ed9d`; re-taken at the final
+tip after this state commit (the receipt is the tip; its digest, sha and seconds are in
+`evidence/suite_green.json`); `make tip-audit ARGS=--require-tip` is the last LOG row.
 
 ## 10. Tools I did not use, and why
 
