@@ -77,6 +77,17 @@ person pays for. Say which it was: introduced, pre-existing, or fixed.
 watchdog after a repo-wide command ran 45 minutes: a search that takes minutes is a harness defect,
 not diligence. `git grep` first — tracked files only, and the fastest of them.
 
+## `make brief-check BRIEF=<path>` - a premise row's command is a claim, so run it
+
+A brief's `| premise | command |` table is prose until something runs it. `make brief-check`
+reads that table and answers each row one of three ways: `OK`, `ABSENT` or `DRIFTED`, with the row
+number, the shape it proved, the command and its exit code -- exit 1 on any refusal, exit 2 when
+nothing was verifiable (no table, or a table of prose: a green over an empty set is the defect, not
+the pass). A row is verifiable when its command cell is one backticked span that is `make <target>`,
+a `path`, a `path::symbol`, or a command whose output must print a backticked number from the
+premise. The mark is the backtick pair plus the number; the owner of the detail and of its limits
+(what it cannot express) is `scripts/brief_check.py`. Measured at `870136f90`: 3 of 185 briefs green.
+
 ## `make scenarios` - is the instrument right, not only able to refuse
 
 `make instruments` proves an instrument can refuse a malformed input; it says nothing about whether
