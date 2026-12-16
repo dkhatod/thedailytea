@@ -1,20 +1,25 @@
 # STATE — lane/view-failures
 
-**Next command:** none — rebased onto current `land/final5` (`bc41ce133`), re-derived and
-verified; for a follow-up, `git log --oneline land/final5..lane/view-failures` and read
-`evidence/worklogs/lanes/view-failures.md` §10.
+**Base:** `941748db6` (`origin/land/final5`, after `lane/followups-1` and `lane/followups-2`).
+**HEAD:** see `git log -1`. **Unpushed.**
 
-**Open question:** none. `lane/view-verb` landed on `land/final5` (`bca8fb2f4`), so the old
-carry-merge `69b1bf131` is gone; `git rebase origin/land/final5` replayed all 12 lane commits
-onto `bc41ce133` with no conflict (verified at `611c42091`; the two follow-ups after the rebase kept `census.py` at its 929-line budget and the doc's measurement-sha mention set to the header sha).
+**Next command:** merge this lane into `land/final5`, then re-run `make tip-audit ARGS=--require-tip`
+at the merge commit (the stamps name a commit).
 
-**Last thing that worked:** clean tree at `611c42091` (base `bc41ce133`): `pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py
-scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q` 50 passed;
-`cmp` `view failures --full`/`--map` vs `scripts/escapes.py` byte-identical 7051 B (exit 0);
-brief 161 B, `--json` 74 rows; temp-root corrupt-`reds.jsonl` probe: `escapes.py --root tmp`
-exit 2 and `view failures` exit 2 in brief/full/json/map; ruff 0, format 0, pyrefly 0 (with the
-Makefile's `--project-excludes`); `report.py --check` matches; `walls-refresh` 0 of 4 to
-re-read; `tip-audit --require-tip` 60/60, 0 red, 0 stale, page re-derived to **409 B** (measured
-with `tip_audit.py | wc -c` on the clean rebased tree; all four walls green, sabotage re-read at
-`f2d91820b`; 407 B was the stale red-sabotage reading on `45e0668f2`, 405 B on `ec681a919`); census: `view.py` 316 L, tip-audit
-consumers 40, sum 237, `unclassified: 0`.
+**What changed in this rebase (16 Dec).** All 15 lane commits replayed onto `941748db6`; the
+`STATE.md`, `docs/projection-layer-design.md` and `evidence/projection/census.json` conflicts were
+reconciled on the merged tree rather than keeping either side's stale numbers:
+
+- `docs/projection-layer-design.md`: `tip-audit` consumer row is `41 | 24 | 3 | 10 | 4` and the
+  sum line `80 + 74 + 41 + 43 = 238`; the matching-line parenthetical re-measured on the merged
+  tree: 10 test files, 196 matching lines (`test_tip_audit.py` 88, `test_tip_stamps.py` 50,
+  `test_tip_inputs.py` 27, `test_view.py` 19, six smaller files 12).
+- `evidence/projection/census.json` re-derived with `uv run python scripts/rederive.py` on the
+  merged tree: `tip-audit` consumers 41 (code 24, docs 3, tests 10, records 4), `unclassified: 0`.
+- `scripts/tests/test_projection_census.py` 10 passed before the walls refresh.
+
+**Last thing that worked (pre-merge, rebased tree):** `pytest scripts/tests/test_view.py
+scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py
+scripts/tests/test_script_cli_imports.py -q` 49 passed, 1 skipped (the clean-read baseline skips
+on a dirty tree); a clean-tree run is required for the 50-passed figure. `view.py` 316 L,
+`escapes.py` targets `escapes,view`, `tip-audit` baseline 409 B pending the clean-tree refresh.
