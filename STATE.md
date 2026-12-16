@@ -25,3 +25,5 @@
   `check_sizes --changed` vacuous green; `rederive.py` every pin matches; `tip-audit --require-tip`
   65/65 · 0 red · 0 of 4 STALE.
 - `verify-docs` exits 2 on 4 pre-existing scrub findings, all byte-identical at the base.
+- Census re-derived at the final tree: this lane's worklog is a tip-audit record, so
+  `evidence/projection/census.json` tip-audit consumers moved 56/24/3/10/19 → 57/24/3/10/20.
