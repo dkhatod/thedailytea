@@ -28,11 +28,12 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.picture_facts import facts_for
 from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import covers_for, floor_family, lead_family
-from tests.curated_fixture import load_editions, load_facts
+from tests.curated_fixture import EDITIONS, load_editions, load_facts
 from tests.test_curated_video import STYLE, video_lead
 
 Row = tuple[str, EditorialPlan, dict[str, ItemFacts]]
@@ -192,6 +193,28 @@ def test_the_captured_neighbour_census_holds_under_the_new_formula() -> None:
     # The two picture:false-with-still days are the quiet fold: they stay quiet, never a type
     # front, whether or not their still is served.
     assert census.picture_off_with_still == ["quiet-2026-11-10", "quiet-2026-11-10-desks"]
+
+
+def test_a_refused_still_under_a_picture_family_is_a_type_front_that_prints_no_frame() -> None:
+    """A lead whose still the facts refuse is plateless while still carrying its picture.
+
+    The fixture census's picture-family leads all state an honest still, and its refused pass
+    withdraws the picture itself (`withdraw` nulls it). A refusal the facts record leaves the
+    picture in place: the cover must null the still it will not serve, or the fitter draws it.
+    """
+    plan = next(one for one in load_editions() if one.edition_id == EDITIONS["watching"])
+    facts = load_facts()
+    lead_id = str(plan.lead)
+    lead = facts[lead_id]
+    assert lead.picture is not None and lead.picture.url
+    refused = lead.picture.model_copy(
+        update={"facts": facts_for(url=lead.picture.url, refusal="source_chrome")}
+    )
+    told = {**facts, lead_id: lead.model_copy(update={"picture": refused})}
+    assert told[lead_id].picture is not None and not has_still(told[lead_id])
+    page, stated = _front(plan, told)
+    assert [one.params["family"] for one in stated] == ["video-lead"]
+    assert _page_sound(page, told[lead_id], stated[0]), "the refuser's front printed its still"
 
 
 def test_a_plateless_notice_lead_is_a_type_front_with_a_standfirst() -> None:
