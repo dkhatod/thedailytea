@@ -1,0 +1,207 @@
+{
+ "tool": "mutation_probe",
+ "module": "backend/app/services/picture_scope.py",
+ "sha": "e12b5c9461497ac66b355ffb88b64058a3912d86",
+ "file_sha256": "03e6629a0584b89a7bdcde1d3b23c3ce49b6a10b9070d62722fd82fc65b27854",
+ "at": "2026-12-16T04:04:28+00:00",
+ "source": "importers",
+ "all_killers": true,
+ "mutants": [
+  {
+   "ident": "cmp@59#0",
+   "line": 59,
+   "kind": "cmp",
+   "note": "!= -> ==",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+   "seconds": 2.21,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "bool@59#0",
+   "line": 59,
+   "kind": "bool",
+   "note": "or -> and",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+   "seconds": 2.06,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "negate@39#0",
+   "line": 39,
+   "kind": "negate",
+   "note": "not matches -> not (not matches)",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_a_size_the_page_prints_is_served",
+   "seconds": 2.09,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_a_size_the_page_prints_is_served",
+    "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_width_ask_of_the_stated_address_is_served",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_speaks_the_routes_interface",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_addresses_a_page_may_print_are_the_stated_ones_and_their_forms",
+    "backend/tests/test_picture_scope_published_forms.py::test_width_in_reads_the_last_directive",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "early-return@40#0",
+   "line": 40,
+   "kind": "early-return",
+   "note": "return None -> pass",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+   "seconds": 2.16,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+    "backend/tests/test_picture_scope_published_forms.py::test_width_in_reads_the_last_directive"
+   ]
+  },
+  {
+   "ident": "literal@41#0",
+   "line": 41,
+   "kind": "literal",
+   "note": "1 -> 2",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_a_size_the_page_prints_is_served",
+   "seconds": 2.82,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_a_size_the_page_prints_is_served",
+    "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_width_ask_of_the_stated_address_is_served",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_speaks_the_routes_interface",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_addresses_a_page_may_print_are_the_stated_ones_and_their_forms",
+    "backend/tests/test_picture_scope_published_forms.py::test_width_in_reads_the_last_directive",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "await@124#0",
+   "line": 124,
+   "kind": "await",
+   "note": "await self._repo.holds(item_id=item_id, url=url) -> self._repo.holds(item_id=item_id, url=url)",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+   "seconds": 2.13,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_refuses_a_stranger_whose_payload_states_nothing"
+   ]
+  },
+  {
+   "ident": "cmp@92#0",
+   "line": 92,
+   "kind": "cmp",
+   "note": "== -> !=",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+   "seconds": 2.1,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_another_picture_is_refused",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "bool@62#0",
+   "line": 62,
+   "kind": "bool",
+   "note": "and -> or",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 2.31,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "negate@56#0",
+   "line": 56,
+   "kind": "negate",
+   "note": "not isinstance(body, list) -> not (not isinstance(body, list))",
+   "verdict": "killed",
+   "detail": "backend/tests/test_picture_scope_published_forms.py::test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts",
+   "seconds": 2.29,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": [
+    "backend/tests/test_picture_scope_published_forms.py::test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts",
+    "backend/tests/test_picture_scope_published_forms.py::test_the_scope_proves_a_rewritten_size_the_substring_cannot",
+    "backend/tests/test_picture_scope_published_forms.py::test_body_figures_state_only_typed_picture_addresses",
+    "backend/tests/test_picture_scope_published_forms.py::test_a_resized_body_image_is_scoped_to_its_item"
+   ]
+  },
+  {
+   "ident": "early-return@89#0",
+   "line": 89,
+   "kind": "early-return",
+   "note": "return False -> pass",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 2.16,
+   "files": [
+    "backend/tests/test_picture_scope_published_forms.py",
+    "backend/tests/test_pictures.py",
+    "backend/tests/test_pictures_api.py"
+   ],
+   "killers": []
+  }
+ ],
+ "judged": 10,
+ "killed": 8,
+ "survived": 2,
+ "invalid": 0,
+ "skipped": 0,
+ "seconds": 22.32
+}
