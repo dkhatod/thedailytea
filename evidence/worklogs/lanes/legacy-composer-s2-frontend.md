@@ -70,7 +70,9 @@ to `frontend/src`, `frontend/tests`, `docs/`, `scripts/`, `harness/`.
   224→208 with `--write`, filtered to that one path.
 - **`docs/concepts.md`:** regenerated (`scripts/concepts.py --write`); the first write still carried the
   `SourceLookMenu` row because the concept index cache had not settled — a second `--write` dropped it
-  (1160→1159 shared, 2602→2601). Census `tip-audit` then moved 56→55 (docs 3→2).
+  (1160→1159 shared, 2602→2601). Census `tip-audit` then moved 56→55 (docs 3→2), and at the final
+  commit re-derive moved it again 55→57 (docs 3, records 20: the worklog and the regenerated concepts row
+  name the audit) — pinned in `7134d7223`, where re-derive then reports every pin matching.
 
 ## 4. Dead ends, with their price
 
