@@ -42,6 +42,7 @@ a hardcoded `~`). Any other argument is a refusal: a mode nobody audited must no
 from __future__ import annotations
 
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +59,20 @@ from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyr
     receipts_path,
 )
 from harness.session.receipts_rows import kit_corroborated  # noqa: E402  # pyrefly: ignore
+
+#: The lake's own timestamp shape, and the only thing a window bound may be. A bound that is not a
+#: timestamp does not fail loudly by itself: `--since not-a-date` sorts above every stamp (so it
+#: discards everything and the page says MEASURED NOTHING), while `--until not-a-date` sorts above
+#: every stamp too and therefore discards *nothing* -- printing the all-time rate as if it were the
+#: window asked for. One validates, both are refused, and neither can be silently a no-op.
+STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def iso_bound(value: str, flag: str) -> str | None:
+    """The bound, or None when it is not an ISO-8601 UTC stamp this lake can compare."""
+    if STAMP.match(value):
+        return value
+    return None
 
 
 @dataclass(frozen=True)
@@ -177,6 +192,10 @@ class Answer:
     last_ts: str = ""
     classes: dict[str, int] = field(default_factory=dict)
     bytes_measured: int = 0
+    bytes_null: int = 0
+    bytes_absent: int = 0
+    since: str = ""
+    until: str = ""
 
     @property
     def named(self) -> int:
@@ -195,7 +214,18 @@ class Answer:
 
     @property
     def using_scoped(self) -> int:
+        """Sessions that reached for a newer form at least once."""
         return sum(1 for one in self.sessions if one.scoped)
+
+    @property
+    def invocations(self) -> int:
+        """Every guarded invocation the window holds: the widest population on the page."""
+        return sum(one.commands for one in self.sessions)
+
+    @property
+    def scoped_invocations(self) -> int:
+        """Invocations of a newer form -- the numerator of the smallest fraction here."""
+        return sum(one.scoped for one in self.sessions)
 
     @property
     def bypassing(self) -> list[Session]:
@@ -226,7 +256,7 @@ def read(path: Path, since: str = "", until: str = "") -> Answer | None:
     rows = 0
     stamps: list[str] = []
     classes: dict[str, int] = {}
-    bytes_measured = 0
+    bytes_measured = bytes_null = bytes_absent = 0
     for line in text.splitlines():
         if not line.strip():
             continue
@@ -248,10 +278,16 @@ def read(path: Path, since: str = "", until: str = "") -> Answer | None:
         kind = receipt.get("class")
         if isinstance(kind, str) and kind:
             classes[kind] = classes.get(kind, 0) + 1
-        if isinstance(receipt.get("bytes_out"), int) and not isinstance(
+        # Three states, never two: `0 measured` alone cannot say whether nobody's guard wrote the
+        # field, or every guard that wrote it could not see the stream.
+        if "bytes_out" not in receipt:
+            bytes_absent += 1
+        elif isinstance(receipt.get("bytes_out"), int) and not isinstance(
             receipt.get("bytes_out"), bool
         ):
             bytes_measured += 1
+        else:
+            bytes_null += 1
         if isinstance(stamp, str):
             stamps.append(stamp)
         name = session_name(receipt)
@@ -275,6 +311,10 @@ def read(path: Path, since: str = "", until: str = "") -> Answer | None:
         last_ts=max(stamps) if stamps else "",
         classes=classes,
         bytes_measured=bytes_measured,
+        bytes_null=bytes_null,
+        bytes_absent=bytes_absent,
+        since=since,
+        until=until,
     )
 
 
@@ -282,21 +322,28 @@ def read(path: Path, since: str = "", until: str = "") -> Answer | None:
 
 
 def rate_line(answer: Answer) -> str:
-    """The one line a lane acts on: the rate, the cost of what it cost, and the next command.
+    """The one line a lane acts on: the rate, **whose** rate it is, and the next command.
 
-    Two sentences, because the page has two audiences: the manager reads `S of N` as "did my brief
-    route anyone", and the lane reads the old form's cost and the command to type instead.
+    The population is in the sentence because a fraction without one is a number a reader supplies
+    a meaning for -- five defensible adoption fractions can be computed from this one lake (of
+    invocations, of sessions, of sessions with a receipt, of lanes that used the guard at all, and
+    of any of those inside a window), and a page that printed one of them bare would be asking to be
+    quoted as a fleet rate. It is not one: a session exists only where somebody already ran under
+    the guard, so this is a rate **among lanes that already used the guard**, in the window printed
+    below. The ladder is in `fractions`, and the manager reads this line for the routing question.
     """
     if not answer.measured():
         return (
-            "adoption: 0 of 0 measured — no session in "
-            f"{answer.path} ran a guarded command, so there is no rate. Not a green 0: run "
-            "something under `scripts/memguard.sh` (or `make tests`) and ask again"
+            f"adoption: 0 of 0 measured — no session in {answer.path} ran a guarded command, so "
+            "there is no rate. Not a green 0: run something under `scripts/memguard.sh` (or "
+            "`make tests`) and ask again"
         )
-    named = answer.named
-    scoped = answer.using_scoped
+    named, scoped, guarded = answer.named, answer.using_scoped, answer.with_receipt
+    among = f"{scoped} of {guarded} ({scoped / guarded:.0%})" if guarded else "0 of 0"
     verdict_text = (
-        f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%})"
+        f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%}); "
+        f"among the {guarded} session(s) that used the guard at all, {among} — a self-selected "
+        "population, not a fleet"
     )
     bypassing = answer.bypassing
     if not bypassing:
@@ -311,6 +358,32 @@ def rate_line(answer: Answer) -> str:
         f"{verdict_text}; {len(bypassing)} ran an old form ({counted}). "
         f"Next: `{PAIR_BY_KEY[worst].next_cmd}` — {PAIR_BY_KEY[worst].why}"
     )
+
+
+def _fraction(part: int, whole: int) -> str:
+    """`7 of 33 (21%)`, or `0 of 0 (—)` -- a percentage of nothing is not 0%."""
+    return f"{part} of {whole} ({part / whole:.0%})" if whole else f"{part} of 0 (—)"
+
+
+def fractions(answer: Answer) -> list[str]:
+    """Every defensible fraction this lake supports, each with the population it divides by.
+
+    Printed together because they differ by an order of magnitude and any one of them can be
+    quoted as "adoption". The smallest is invocations (one lane typing a scoped command inside a
+    night of bare pytest); the largest is among sessions that used the guard at all. A reader who
+    wants one number has to say which question they are asking, out loud.
+    """
+    return [
+        "fractions, each with the population it is a fraction of:",
+        f"  scoped invocations / invocations                        "
+        f"{_fraction(answer.scoped_invocations, answer.invocations)}",
+        f"  scoped sessions / all sessions in the window            "
+        f"{_fraction(answer.using_scoped, answer.named)}",
+        f"  scoped sessions / sessions with a corroborated kit      "
+        f"{_fraction(answer.using_scoped, answer.with_receipt)}",
+        f"  sessions with a corroborated kit / all sessions         "
+        f"{_fraction(answer.with_receipt, answer.named)}",
+    ]
 
 
 def table(answer: Answer) -> list[str]:
@@ -356,14 +429,23 @@ def denominators(answer: Answer) -> list[str]:
     and a page that mentioned it only when it was non-zero would make its absence
     indistinguishable from its never having been counted.
     """
+    asked = (
+        f"{answer.since or 'start'} -> {answer.until or 'now'}"
+        if (answer.since or answer.until)
+        else "the whole lake (no window asked for; state one with --since/--until)"
+    )
     lines = [
+        f"window asked: {asked}",
         f"rows: {answer.rows} ({answer.first_ts or '?'} -> {answer.last_ts or '?'})",
         f"sessions: {answer.named} in the lake · {answer.commanded} with any command · "
         f"{answer.with_receipt} with a receipt (a `kit` the guard corroborated)",
         f"unparsed: {answer.unreadable} line(s) were not a JSON object and are in neither count",
         "class: "
-        + (" · ".join(f"{one} {count}" for one, count in sorted(answer.classes.items())) or "—")
-        + f" · bytes_out measured on {answer.bytes_measured} of {answer.rows} row(s)",
+        + (" · ".join(f"{one} {count}" for one, count in sorted(answer.classes.items())) or "—"),
+        # The bytes column in three parts: measured, measured-as-impossible, never written. The
+        # single `0 measured` this page used to print was the same sentence for all three states.
+        f"bytes_out: {answer.bytes_measured} measured · {answer.bytes_null} unmeasurable (null: a "
+        f"terminal or a pipe) · {answer.bytes_absent} row(s) written before the field existed",
     ]
     return lines
 
@@ -411,7 +493,7 @@ def caveats(answer: Answer) -> list[str]:
 
 def render(answer: Answer) -> str:
     """The page: the line, then the table, then the denominator, then the rule and the caveats."""
-    lines = [rate_line(answer), ""]
+    lines = [rate_line(answer), "", *fractions(answer), ""]
     lines += table(answer)
     lines += ["", *denominators(answer), ""]
     lines += mapping()
@@ -454,10 +536,29 @@ def main(argv: list[str]) -> int:
             continue
         rest.append(word)
         index += 1
+    for flag, value in (("--since", since), ("--until", until)):
+        if value and iso_bound(value, flag) is None:
+            print(
+                f"adoption: {flag} {value!r} is not an ISO-8601 UTC stamp, so no window can be "
+                "stated — nothing measured. Type it as the lake writes it: "
+                "`--"
+                f"{flag.lstrip('-')} 2026-12-15T00:00:00Z` (a bare date would silently mean "
+                "'before the day' for --until)",
+                file=sys.stderr,
+            )
+            return 2
+    if since and until and since > until:
+        print(
+            f"adoption: --since {since} is after --until {until}: an empty window asked for by "
+            "hand, not a finding — nothing measured",
+            file=sys.stderr,
+        )
+        return 2
     if rest:
         print(
             f"adoption: no such argument {rest} — nothing measured\n"
-            f"usage: adoption.py [--path {RECEIPTS_NAME}] [--since TS] [--until TS]",
+            f"usage: adoption.py [--path {RECEIPTS_NAME}] [--since TS] [--until TS]"
+            "   (TS is ISO-8601 UTC, e.g. 2026-12-15T00:00:00Z)",
             file=sys.stderr,
         )
         return 2

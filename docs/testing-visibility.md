@@ -442,9 +442,18 @@ field that owns it.
 The audit itself: **`make lake ADOPTION_ARGS="--since <iso> --until <iso>"`** prints the fraction and
 its denominator for a *stated* window — rows and their period, sessions, sessions with a
 corroborated guarded run, sessions that used a scoped command, the denominator and the **`unparsed`
-count, printed even at 0**. The same fraction is a canned report over the lake
-(`make visibility-report REPORT=receipt-adoption`), computed from the verdict the ingest stored in
-`env_snapshots.extra` (`scoped`, `bypass`, `kit_corroborated`, `session`, `class`, `bytes_out`) by
+count, printed even at 0**. Both bounds must be ISO-8601 UTC (`2026-12-15T00:00:00Z`); anything
+else is exit 2 by name, because `--until not-a-date` sorts above every stamp and so discarded
+*nothing* — it printed the all-time rate as if it were the window asked for. The page echoes the
+window it was given, and the fraction is printed beside the three other populations it could have
+been a fraction of (invocations, sessions with a corroborated `kit`, sessions that used the guard),
+because any one of them alone is a rate among lanes that already ran under the guard. The same fraction is a canned report over the lake
+(`make visibility-report REPORT=receipt-adoption`), which **refuses itself** — every count `—`,
+`trusted: REFUSED: <why>`, exit 2 — when the index holds receipt rows that predate the verdict, or
+no rows at all. A refused page is not a smaller number: it is the statement that this lake cannot
+answer. Computed from the verdict the ingest stored in
+`env_snapshots.extra` (`scoped`, `bypass`, `kit_corroborated`, `session`, `class`, `gate`, `bytes_out` +
+`bytes_out_state`, `schema_version`) by
 the one classifier in `tdt_test_visibility/commands.py`. Two stores, one rule: agreement is a fact
 about the lake, and a disagreement names a defect in it — which is why the pair is tested
 (`harness/tests/test_visibility_receipt_adoption.py`) and not just printed. A new

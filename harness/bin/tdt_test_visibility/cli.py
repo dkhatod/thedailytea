@@ -190,7 +190,7 @@ _ERROR_BUDGET_METRICS = ("flake_rate", "failure_rate", "duration_drift")
 
 
 def _report_command(args: list[str]) -> int:
-    from .reports import REPORTS, has_breach, list_reports, run_report
+    from .reports import REPORTS, has_breach, has_refusal, list_reports, run_report
 
     if args == ["--list"]:
         sys.stdout.write(list_reports())
@@ -243,6 +243,16 @@ def _report_command(args: list[str]) -> int:
     markdown = run_report(names[0], params=params or None)
     _record_usage("report", names[0])
     sys.stdout.write(markdown)
+    if has_refusal(markdown):
+        # The report said its own numbers cannot be trusted (a stale index, no rows at all). That
+        # is exit 2 with or without --strict: absence and a wrong number are not a pass, and a
+        # caller must not be able to read a refused page as a measured one.
+        print(
+            f"observer error: report {names[0]} refused its own numbers (see the `trusted`"
+            " column); nothing measured",
+            file=sys.stderr,
+        )
+        return 2
     valid = ", ".join(_ERROR_BUDGET_METRICS)
     if strict_metrics is None:
         # Only error-budget emits BREACH verdicts today; --strict on other

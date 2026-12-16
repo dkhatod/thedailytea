@@ -32,6 +32,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from .receipt_sources import DDL as RECEIPT_SOURCES
+
 #: Bumped when the layout changes in a way an older reader would silently mishandle.
 #: 2 adds `lake_meta` (the version row itself) to the 1 schema every earlier lake carries.
 #: `run_blobs` (ADR-0192) stays additive without a bump: an older *reader* merges by named-column
@@ -77,16 +79,6 @@ TABLES: tuple[Table, ...] = (
         pk=("run_id", "nodeid"),
         travels=True,
         per_run=True,
-    ),
-    # One row per `receipts.jsonl` read: its identity, rows held, lines lost. The lake only ever
-    # saw the parsed rows, so without this it cannot state its own denominator
-    # (`receipt_sources.py`).
-    Table(
-        "receipt_sources",
-        "CREATE TABLE IF NOT EXISTS receipt_sources (path VARCHAR PRIMARY KEY, bytes BIGINT,"
-        " sha256 VARCHAR, rows BIGINT, unparsed BIGINT, first_ts VARCHAR, last_ts VARCHAR,"
-        " ingested_at TIMESTAMP)",
-        pk=("path",),
     ),
     Table(
         "signatures",
@@ -276,7 +268,9 @@ def statements() -> tuple[str, ...]:
     A function, not a constant, so a writable connect reads the manifest as it is *now*: that is
     what makes "add one entry to :data:`TABLES`" a complete change instead of three.
     """
-    return tuple(table.ddl for table in TABLES) + MIGRATIONS + INDEXES
+    # The receipt index never federates and is not per-run, so it is not in TABLES: its DDL and its
+    # writer are `receipt_sources.py`'s. It still has to exist on every lake.
+    return tuple(table.ddl for table in TABLES) + MIGRATIONS + INDEXES + (RECEIPT_SOURCES,)
 
 
 def merge_tables() -> tuple[tuple[str, tuple[str, ...]], ...]:

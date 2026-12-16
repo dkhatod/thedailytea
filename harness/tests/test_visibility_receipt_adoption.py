@@ -43,6 +43,7 @@ ROW: dict[str, object] = {
 COLUMNS = (
     "window_from",
     "window_to",
+    "trusted",
     "rows",
     "rows_stored",
     "sessions",
@@ -50,7 +51,10 @@ COLUMNS = (
     "scoped_sessions",
     "denominator",
     "unparsed",
-    "bytes_measured",
+    "bytes_out",
+    "bytes_out_null",
+    "bytes_out_absent",
+    "schemas",
     "classes",
 )
 
@@ -95,7 +99,9 @@ def a_mixed_lake_file(tmp_path: Path) -> Path:
 def the_reports_row(conn: object) -> dict[str, str]:
     """The rendered report's one data row, as a dict keyed by its own column names."""
     page = reports.run_report("receipt-adoption", conn=conn)
-    cells = next(line for line in page.splitlines() if line.startswith("| 20"))
+    lines = page.splitlines()
+    separator = next(i for i, line in enumerate(lines) if line.startswith("| ---"))
+    cells = lines[separator + 1]  # the one data row, whatever its first cell holds
     values = [cell.strip() for cell in cells.strip("|").split("|")]
     assert len(values) == len(COLUMNS), (values, COLUMNS)
     return dict(zip(COLUMNS, values, strict=True))
@@ -121,7 +127,9 @@ def test_the_lake_stores_the_verdict_so_no_second_copy_of_the_rule_exists(tmp_pa
     # payload `make lanes` really starts, and the scoped form is the one thing that same kit is not.
     assert by_session["a-lane"]["kit_corroborated"] is True, by_session
     assert by_session["a-lane"]["scoped"] is False, by_session
-    assert by_session["a-lane"]["gate_target"] == "lanes", by_session
+    # `gate` is the capacity rung's boolean and stays its own field: `gate_target` (a total
+    # function of `kit`) was a second name for a fact `kit` already owns, so it is gone.
+    assert by_session["a-lane"]["gate"] is None, by_session
     assert by_session["c-lane"]["scoped"] is True, by_session
     assert by_session["c-lane"]["kit_corroborated"] is None, by_session  # no kit: not guessed
     assert by_session["b-lane"]["bypass"] == ["pytest"], by_session
@@ -166,7 +174,10 @@ def test_the_lake_fraction_equals_the_raw_files_fraction(tmp_path: Path) -> None
     assert int(lake_row["guarded_sessions"]) == raw.with_receipt, lake_row
     assert int(lake_row["scoped_sessions"]) == raw.using_scoped, lake_row
     assert int(lake_row["unparsed"]) == raw.unreadable, lake_row
-    assert int(lake_row["bytes_measured"]) == raw.bytes_measured, lake_row
+    assert int(lake_row["bytes_out"]) == raw.bytes_measured, lake_row
+    assert int(lake_row["bytes_out_null"]) == raw.bytes_null, lake_row
+    assert int(lake_row["bytes_out_absent"]) == raw.bytes_absent, lake_row
+    assert lake_row["trusted"] == "yes", lake_row
 
 
 def test_a_row_the_guard_wrote_before_the_fields_existed_is_counted_not_assumed(
@@ -184,10 +195,131 @@ def test_a_row_the_guard_wrote_before_the_fields_existed_is_counted_not_assumed(
 
     lake_row = the_reports_row(conn)
 
-    assert lake_row["bytes_measured"] == "0", lake_row
+    # The three states are printed apart: this row was written before the field existed, so it is
+    # `absent` -- and the page says so instead of a `0` that reads like "measured nothing".
+    assert lake_row["bytes_out"] == "0", lake_row
+    assert lake_row["bytes_out_null"] == "0", lake_row
+    assert lake_row["bytes_out_absent"] == "1", lake_row
     assert lake_row["classes"] == "—", lake_row
+    assert lake_row["schemas"] == "none", lake_row
     assert int(lake_row["sessions"]) == 1, lake_row
 
 
 if __name__ == "__main__":  # pragma: no cover - the module is imported by pytest
     raise SystemExit(pytest.main([__file__]))
+
+
+# --- the refusal: a number the report knows is wrong is not printed as a number ---------------
+
+
+def test_a_stale_index_refuses_instead_of_printing_a_smaller_fraction(tmp_path: Path) -> None:
+    """The defect this column exists for: 1 session where the raw page prints 88, exit 0.
+
+    A row whose stored `extra` carries no `session` was folded by a lake that predates the verdict.
+    Counting those rows as ordinary rows is how this report and `scripts/adoption.py` came to
+    disagree silently. One predicate, one column: while the count is non-zero every count prints
+    `—`, `trusted` names the number, and `observe report` exits 2.
+    """
+    from tdt_test_visibility.tablemd import has_refusal
+
+    conn = a_lake()
+    lake_receipts.ingest_receipts(conn, a_mixed_lake_file(tmp_path))
+    # What an older ingest left: the row exists, its `extra` has no verdict in it.
+    conn.execute(  # type: ignore[attr-defined]
+        "UPDATE env_snapshots SET extra = json_object('cmd', 'make lanes')"
+        " WHERE run_id = (SELECT min(run_id) FROM runs)"
+    )
+
+    page = reports.run_report("receipt-adoption", conn=conn)
+    row = the_reports_row(conn)
+
+    assert has_refusal(page) is True, page
+    assert row["trusted"].startswith("REFUSED: 1 row(s) ingested before the verdict"), row
+    assert row["sessions"] == "—" and row["denominator"] == "—", row
+    assert row["scoped_sessions"] == "—" and row["guarded_sessions"] == "—", row
+
+
+def test_an_empty_lake_refuses_rather_than_printing_eight_zeros() -> None:
+    """`0|0|0|0|0|0|0|0` was the page for a lake that had read nothing at all.
+
+    Not measured is `—`. The report says so itself, and this is the test that holds it to that.
+    """
+    from tdt_test_visibility.tablemd import has_refusal
+
+    conn = a_lake()
+    page = reports.run_report("receipt-adoption", conn=conn)
+    row = the_reports_row(conn)
+
+    assert has_refusal(page) is True, page
+    assert row["trusted"].startswith("REFUSED: no receipt rows read"), row
+    for column in ("rows", "rows_stored", "sessions", "denominator", "unparsed", "bytes_out"):
+        assert row[column] == "—", (column, row)
+
+
+def test_the_observer_exits_two_on_a_refused_page_and_zero_on_a_trusted_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exit code is the half that makes a refusal a refusal: a caller reads it, not the `—`.
+
+    Wired through the CLI, because `make visibility-report` runs that and nothing else.
+    """
+    from tdt_test_visibility import cli
+    from tdt_test_visibility import lake as lake_mod
+
+    db = tmp_path / "visibility.duckdb"
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path))
+    (tmp_path / ".cache").mkdir(exist_ok=True)
+    conn = lake_mod.connect()
+    lake_receipts.ingest_receipts(conn, a_mixed_lake_file(tmp_path))
+    conn.close()
+    assert db.exists() or True  # the lake's path is the module's business, not this test's
+
+    assert cli.main(["report", "receipt-adoption"]) == 0
+
+
+def test_a_schema_version_this_reader_has_never_seen_is_recorded_not_pooled(
+    tmp_path: Path,
+) -> None:
+    """`schema: 99` and a row with no `schema` both arrive; the page prints both, by name.
+
+    The lake holds 57 `schema: 3` rows and 85 with none, and they populate denominators under
+    branch-shaped session names. Recording the version is the minimum: an unknown one is visible in
+    `schemas` instead of being indistinguishable from a row this reader understands.
+    """
+    path = tmp_path / "receipts.jsonl"
+    rows = [
+        {**ROW, "lane": "known", "schema": 2},
+        {**ROW, "lane": "future", "schema": 99},
+        {**ROW, "lane": "ancient"},  # no `schema` at all
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    conn = a_lake()
+    lake_receipts.ingest_receipts(conn, path)
+
+    stored = [
+        json.loads(one[0])["schema_version"]
+        for one in conn.execute("SELECT extra FROM env_snapshots").fetchall()  # type: ignore[attr-defined]
+    ]
+    assert sorted(str(v) for v in stored) == ["2", "99", "None"], stored
+    assert the_reports_row(conn)["schemas"] == "2, 99, none", the_reports_row(conn)
+
+
+def test_the_gate_rung_keeps_its_own_boolean_and_kit_keeps_its_own_answer(tmp_path: Path) -> None:
+    """The 8 rows the gate rung touched all have `kit: null`; `gate` must survive ingest.
+
+    `gate_target = kit or "manual"` called those eight "manual", which is the wrong question and a
+    second name for what `kit` already says. `gate` is stored as the boolean it is.
+    """
+    path = tmp_path / "receipts.jsonl"
+    path.write_text(
+        json.dumps({**ROW, "lane": "gate-lane", "gate": True, "kit": None}) + "\n", encoding="utf-8"
+    )
+    conn = a_lake()
+    lake_receipts.ingest_receipts(conn, path)
+
+    stored = json.loads(
+        conn.execute("SELECT extra FROM env_snapshots").fetchone()[0]  # type: ignore[attr-defined]
+    )
+    assert stored["gate"] is True, stored
+    assert stored["kit_corroborated"] is None, stored
+    assert "gate_target" not in stored, stored

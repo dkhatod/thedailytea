@@ -18,6 +18,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+#: The one DDL statement that creates the index. Here, not in `schema.py`'s manifest: this table is
+#: not per-run and never federates, so `TABLES` (which drives both) is the wrong owner for it.
+DDL = (
+    "CREATE TABLE IF NOT EXISTS receipt_sources (path VARCHAR PRIMARY KEY, bytes BIGINT,"
+    " sha256 VARCHAR, rows BIGINT, unparsed BIGINT, first_ts VARCHAR, last_ts VARCHAR,"
+    " ingested_at TIMESTAMP)"
+)
+
 
 def record_source(conn: Any, source: Path, parsed: list[dict[str, Any]], unparsed: int) -> None:
     """Write the index row for the file just read: identity, size, rows, and the lines it lost.

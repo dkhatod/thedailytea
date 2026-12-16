@@ -223,8 +223,17 @@ def index_fields(receipt: dict[str, Any]) -> dict[str, Any]:
 
     Written at **ingest** from the same functions the raw reader uses, which is what makes the two
     fractions (one over `receipts.jsonl`, one over `visibility.duckdb`) comparable by construction
-    instead of by hope. `bytes_out` and `class` are copied, never re-derived: the guard is the only
-    party that can know them, and a reader that reconstructed them would be a second owner.
+    instead of by hope. Everything the guard measured is copied, never re-derived: `class`, `gate`,
+    `bytes_out` and `schema` are facts only the writer could know, and a reader that reconstructed
+    them would be a second owner.
+
+    Two fields exist to stop two silent lies:
+
+    - **`bytes_out_state`** -- `measured` (the guard saw the stream), `unmeasurable` (it wrote null:
+      a terminal or a pipe) or `absent` (a row from before the field). Without it a `null` and a
+      missing key are the same JSON and a page cannot say which zeros it is printing.
+    - **`schema_version`** -- the row's own `schema`, so a version this reader has never seen is
+      *recorded* and countable instead of pooled into a denominator as if it were understood.
     """
     scoped, old = verdict(receipt.get("cmd"))
     return {
@@ -233,20 +242,20 @@ def index_fields(receipt: dict[str, Any]) -> dict[str, Any]:
         "bypass": sorted(old),
         "kit_corroborated": kit_corroborated(receipt),
         "class": receipt.get("class"),
+        "gate": receipt.get("gate") if isinstance(receipt.get("gate"), bool) else None,
         "bytes_out": receipt.get("bytes_out"),
-        "gate_target": receipt.get("kit") or "manual",
+        "bytes_out_state": _bytes_state(receipt),
+        "schema_version": receipt.get("schema")
+        if isinstance(receipt.get("schema"), int) and not isinstance(receipt.get("schema"), bool)
+        else None,
     }
 
 
-__all__ = [
-    "DETACHED",
-    "GUARDED",
-    "KILL_EXITS",
-    "KIT_WITNESS",
-    "index_fields",
-    "is_pytest",
-    "kit_corroborated",
-    "session_of",
-    "verdict",
-    "words",
-]
+def _bytes_state(receipt: dict[str, Any]) -> str:
+    """Whether `bytes_out` was measured, measured-as-impossible, or never written at all."""
+    if "bytes_out" not in receipt:
+        return "absent"
+    value = receipt.get("bytes_out")
+    if isinstance(value, int) and not isinstance(value, bool):
+        return "measured"
+    return "unmeasurable"
