@@ -406,17 +406,13 @@ absence is visible, and `validate_registry` now refuses to let a phantom come ba
 It stays here rather than being deleted: a reader who remembers `make who` should find out why it
 cannot run, not find nothing."""
 
-[[instrument]]
-name = "brief-check"
+[[registered]]
 entry = "scripts/brief_check.py"
-command = "make brief-check BRIEF=harness-local/agent-workflow/briefs/errors-view.md"
-timeout = 60
-invoker = "manual: a lane's second command -- it refuses a brief whose premise no longer holds. No gate runs it because the brief corpus is the manager's private tree; a gate would measure 174 briefs with no table and call that coverage"
-# The valid input is a real brief whose premise drifted (`errors-view.md` row 13 is a `target` row for a
-# behaviour it no longer has): the honest answer is RESOLVES, a name resolving and not a printed number.
-# The invalid one is a path that never existed, which must be ABSENT rather than a silent pass.
-valid = { args = ["BRIEF=harness-local/agent-workflow/briefs/errors-view.md"], expect = "text" }
-invalid = { args = ["BRIEF=/tmp/does-not-exist.md"], expect = "refuses" }
+why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in the gitignored
+`harness-local/agent-workflow/briefs/` — a private, mutable corpus that is absent from every clone (0 of 126 in a
+worktree made from the main checkout). A row here would prove the tool answers on one machine and refuse on none,
+which is the same defect class the tool exists to find. It is registered so its absence from `UNREGISTERED` is a
+decision, not an oversight; a lane runs it as its second command, and `make briefs-lint` covers the tracked half."""
 
 [[instrument]]
 name = "measure"
