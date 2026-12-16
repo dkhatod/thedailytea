@@ -1,0 +1,283 @@
+"""`scripts/escapes.py` bites: escapes derived from a ledger pair in a real git tree, or refused.
+
+Every test builds its own tree: a defect is only an escape if git says the guard was there at the
+sha the defect entered, so a fixture without git could not tell the two rules apart. The refusal is
+the other half of the instrument -- a ledger with nothing decidable, an empty ledger and a window
+that holds no defect are exit 2, never `0 escapes`.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT), str(SCRIPTS)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import escapes  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def git(repo: Path, *args: str) -> str:
+    """`git` in the fixture tree through the repo's own process primitive, never a raw runner."""
+    done = proc_run(("git", "-C", str(repo), *args), timeout=60)
+    assert done.code == 0, f"git {args} -> {done.code} {done.stderr}"
+    return str(done.stdout).strip()
+
+
+def write(repo: Path, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        target = repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+
+def tree(tmp_path: Path, files: dict[str, str]) -> tuple[Path, str]:
+    """A committed tree holding `files`: its root and the short sha of that commit."""
+    repo = tmp_path / "tree"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    git(repo, "config", "user.email", "t@t")
+    git(repo, "config", "user.name", "t")
+    write(repo, files)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "one")
+    return repo, git(repo, "rev-parse", "--short", "HEAD")
+
+
+def commit(repo: Path, files: dict[str, str]) -> str:
+    write(repo, files)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "two")
+    return git(repo, "rev-parse", "--short", "HEAD")
+
+
+def day_of(repo: Path, sha: str) -> str:
+    return git(repo, "show", "-s", "--format=%cs", sha)
+
+
+def ledgers(repo: Path, red_rows: list[dict[str, Any]], review_rows: list[dict[str, Any]]) -> None:
+    evidence = repo / "evidence"
+    evidence.mkdir(exist_ok=True)
+    (evidence / "reds.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in red_rows), encoding="utf-8"
+    )
+    (evidence / "reviews.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in review_rows), encoding="utf-8"
+    )
+
+
+def red(row_id: str, **extra: Any) -> dict[str, Any]:
+    """The fields of a well-formed reds row the derivation reads, and nothing else."""
+    return {
+        "id": row_id,
+        "opened": "2026-12-15",
+        "source": "red",
+        "suite": "scripts/tests",
+        "test": "test_early.py",
+        **extra,
+    }
+
+
+# --- the derivation: a guard that was there, and one that came later --------------------------
+
+
+def test_a_guard_there_at_the_entry_sha_escaped_and_a_later_guard_did_not(tmp_path: Path) -> None:
+    """The criterion on two rows that differ in one fact: whether `test_later.py` existed then."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    commit(repo, {"scripts/tests/test_later.py": "# written after the defect\n"})
+    ledgers(
+        repo,
+        [
+            red("escaped", introduced_at=first),
+            red("late-gate", test="test_later.py", introduced_at=first),
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["escaped"]
+    assert [one.id for one in answer.decided if not one.escape] == ["late-gate"]
+    assert (answer.observed, len(answer.decided)) == (2, 2)
+    argv = ["--root", str(repo), "--since", "2026-12-15", "--until", "2026-12-15"]
+    assert escapes.main(argv) == 0
+
+
+def test_two_escapes_of_one_guard_are_one_class_row_with_two(tmp_path: Path) -> None:
+    """The table is one row per class; a page counting defects would print the same guard twice."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    ledgers(
+        repo,
+        [red("one", introduced_at=first), red("two", introduced_at=first)],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert len(answer.escaped) == 2
+    assert answer.classes() == [("scripts/tests/test_early.py", 2, 2, 2)]
+
+
+def test_a_review_row_is_decided_by_its_make_target_and_not_by_the_review(tmp_path: Path) -> None:
+    """`found_by` names a gate (`make <target>`) or only the review; only a gate can be blamed."""
+    repo, first = tree(tmp_path, {"Makefile": "check:\n\ttrue\n"})
+    commit(repo, {"Makefile": "check:\n\ttrue\n\nlater:\n\ttrue\n"})
+    ledgers(
+        repo,
+        [
+            {
+                "id": "make-there",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 gates review (`make check`): the gate reports it",
+            },
+            {
+                "id": "make-later",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 gates review (`make later`): the gate reports it",
+            },
+        ],
+        [],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert [one.id for one in answer.escaped] == ["make-there"]
+    assert [one.id for one in answer.decided if not one.escape] == ["make-later"]
+
+
+# --- where the data cannot decide, printed and refused -----------------------------------------
+
+
+def test_a_review_row_naming_only_the_review_that_found_it_blames_no_gate(tmp_path: Path) -> None:
+    """Two ways a row cannot be decided, each named: no guard in the row, and no entry sha."""
+    repo, first = tree(tmp_path, {"Makefile": "check:\n\ttrue\n"})
+    ledgers(
+        repo,
+        [
+            {
+                "id": "no-guard",
+                "opened": "2026-12-15",
+                "source": "review",
+                "introduced_at": first,
+                "found_by": "2026-12-15 a blind review (evidence/reviews.jsonl#2026-12-15-x); "
+                "no test reports it",
+            },
+            red("no-sha", introduced_at="unknown"),
+        ],
+        [
+            {
+                "id": "2026-12-15-x",
+                "subject": "scripts/thing.py",
+                "subject_sha": first,
+                "reviewer": "blind",
+                "grid": "g",
+                "verdict": "trustworthy",
+                "expires": "2027-01-13",
+                "at": "2026-12-15T02:00Z",
+                "findings": [{"ref": "no-guard", "text": "t"}],
+            }
+        ],
+    )
+    answer = escapes.read(repo, "2026-12-15", "2026-12-15", gates=())
+    assert answer is not None
+    assert answer.decided == []
+    assert answer.gaps == {
+        "no reporting guard named in the row": 1,
+        "no entry sha (introduced_at absent or unknown)": 1,
+    }
+    assert answer.findings_linked == 1, "the finding is already a reds row, not a second defect"
+    assert not answer.measured()
+    argv = ["--root", str(repo), "--since", "2026-12-15", "--until", "2026-12-15"]
+    assert escapes.main(argv) == 2
+
+
+# --- the refusal path: absence is never a zero -------------------------------------------------
+
+
+def test_an_empty_ledger_exits_two_and_never_prints_zero_escapes(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """`0 of 0 measured` is not `0 escapes`: an empty ledger refuses, and says why on stderr."""
+    repo, _ = tree(tmp_path, {"Makefile": "check:\n\ttrue\n"})
+    ledgers(repo, [], [])
+    assert escapes.main(["--root", str(repo)]) == 2
+    captured = capsys.readouterr()
+    assert "MEASURED NOTHING" in captured.err, captured.err
+    assert "0 of 0" in captured.err and "0 escapes" in captured.err, captured.err
+    assert "NOT MEASURED" in captured.out, captured.out
+    assert escapes.read(repo, gates=()) is not None
+    missing = escapes.read(tmp_path / "gone", gates=())
+    assert missing is None
+    assert escapes.main(["--root", str(tmp_path / "gone")]) == 2
+
+
+def test_a_window_with_no_defect_refuses_rather_than_reading_zero(tmp_path: Path) -> None:
+    """A window that excludes every row is a refusal: the denominator itself is the answer."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    ledgers(repo, [red("old", opened="2026-12-10", introduced_at=first)], [])
+    argv = ["--root", str(repo), "--since", "2026-12-14", "--until", "2026-12-15"]
+    assert escapes.main(argv) == 2
+    answer = escapes.read(repo, "2026-12-14", "2026-12-15", gates=())
+    assert answer is not None and answer.observed == 0 and not answer.measured()
+
+
+def test_a_bad_date_or_unknown_argument_refuses_with_two(tmp_path: Path) -> None:
+    repo, _ = tree(tmp_path, {"Makefile": "check:\n\ttrue\n"})
+    ledgers(repo, [], [])
+    for argv in (
+        ["--root", str(repo), "--since", "not-a-date"],
+        ["--root", str(repo), "--since", "2026-12-15", "--until", "2026-12-14"],
+        ["--root", str(repo), "--bogus"],
+    ):
+        assert escapes.main(argv) == 2, argv
+
+
+# --- the printed reading ------------------------------------------------------------------------
+
+
+def test_the_reading_names_the_window_the_sha_the_criterion_and_denominators(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """One line a reader can argue with: the number, its lower-bound flag, its gate-week rate."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    today = day_of(repo, first)
+    ledgers(
+        repo,
+        [
+            red("escaped", opened=today, introduced_at=first),
+            red("undecided", opened=today, introduced_at="unknown"),
+        ],
+        [],
+    )
+    assert escapes.main(["--root", str(repo), "--since", today, "--until", today]) == 0
+    printed = capsys.readouterr().out
+    assert "1 of 1 decidable defects (of 2 observed in the window)" in printed, printed
+    assert "LOWER BOUND" in printed, printed
+    assert f"window: {today}..{today} (1 day)" in printed, printed
+    assert f"read at {git(repo, 'rev-parse', '--short', 'HEAD')}" in printed, printed
+    assert printed.count("criterion:") == 1, printed
+    assert "reporting guard" in printed, printed
+    assert "defects observed: 2 = 2 reds opened in the window" in printed, printed
+    assert "no gate landed in the window" in printed, printed
+
+
+def test_a_gate_landed_in_the_window_prices_the_rate_per_gate_per_week(tmp_path: Path) -> None:
+    """One escape over one gate and a one-day window: 1 / (1 gate * 1/7 week) = 7.00."""
+    repo, first = tree(tmp_path, {"scripts/tests/test_early.py": "# guard\n"})
+    today = day_of(repo, first)
+    ledgers(repo, [red("escaped", opened=today, introduced_at=first)], [])
+    gates = [escapes.Gate("g", first)]
+    answer = escapes.read(repo, today, today, gates=gates)
+    assert answer is not None
+    assert answer.gates_in_window == ["g"]
+    assert answer.rate is not None
+    line = escapes.rate_line(answer)
+    assert "7.00 escapes per landed gate per week" in line, line
+    assert "1 / 1 gates landed over 0.143 weeks" in line, line
