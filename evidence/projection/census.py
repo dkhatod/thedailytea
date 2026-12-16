@@ -2,19 +2,32 @@
 """Re-derive the P4 page census from the tree: the population, the criterion, the classes, the IR.
 
 **The population (exhaustive over Makefile-named printers, not hand-narrowed).** A non-test, tracked
-module under `scripts/`, `harness/` or `evidence/` (excluding the visibility library's own
-formatters, `harness/bin/tdt_test_visibility/`) is in the universe when it is any of:
+module under `scripts/`, `harness/` or `evidence/` is in the universe when it is either of:
 
 * `renderer`  -- it defines a page renderer by name: a top-level `render`, `render_*` or `page`
   function, or a `Page.render_md` / `render_html` method;
-* `printer`   -- a Makefile recipe names it (by path or `-m`) and it has >= 5 `print(` calls and no
-  renderer (it prints a human report some other way: `report_lines`, `evaluate`, `block`, ...);
-* `residual`  -- a declared page-printing module neither of the two reaches (`scripts/lanes.py`,
-  `scripts/reachable.py`: their rows are printed through helpers or imported printers).
+* `printer`   -- a Makefile recipe names it (by path or `-m`) and it has no renderer. It is a make
+  entry point that prints its report some other way (`print`, `report_lines`, `evaluate`, `block`).
+  **No call-site threshold**: the `print(` count is recorded in `prints` as measured data, never a
+  gate, so `scripts/judge.py` and `scripts/page_end.py` (4 call sites each) are in, not skipped.
+
+Both legs are needed and nothing else is: the previous `residual` declaration (`scripts/lanes.py`,
+`scripts/reachable.py`, which print through `lanes_leases` / `report_lines`) is gone because the
+printer leg now reaches both -- they are named by `make lanes` and `make reachable`.
+
+**The one carved-out path is `harness/bin/tdt_test_visibility/` (70 modules).** It is a tooling
+package, not a set of pages: no Makefile recipe names it (the recipes reach it through
+`harness/bin/observe`: `test-visible`, `visibility-report`, `visibility-ingest`, `mttc`), and its 6
+renderer-named modules (`render_markdown.py`, `summary.py`, `vtsummary.py`, `mttc.py`,
+`progress.py`, `resume.py`) are that tool's own terminal/markdown formatters over its SQLite lake,
+not pages a reader opens over this repo's stores.
 
 The four *page tools* are declared data (`PAGE_TOOLS`: explain, selftest, tip-audit, scorecard and
-the modules each owns). Every other universe module is a *page-orphan* and carries a hand
-adjudication (`CLASSES`) with its reason -- data, not an algorithm, so the split is auditable.
+the `.py` modules each declares it owns -- 12 of them). A declared-owned module is a tool module
+only when a leg above finds it; `owned_not_in_universe` in the JSON names the ones that no leg
+finds, so "the tool modules" in any report is what the legs found, never the declaration. Every
+other universe module is a *page-orphan* and carries a hand adjudication (`CLASSES`) with its
+reason -- data, not an algorithm, so the split is auditable.
 
 **The criterion (view vs one-off vs different).** Applied by hand under the rules below; a label is
 a judgement and the report states how many flips move the bar.
@@ -39,6 +52,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -55,8 +69,16 @@ CRITERION = {
     "verdict), mutation/asset build, doc generator, driver whose page is another module, CLI echo",
 }
 
-#: The four page tools the brief names, and the modules each owns. Data, one row per tool.
-PAGE_TOOLS: dict[str, dict[str, object]] = {
+
+#: The four page tools the brief names, and the .py modules each declares it owns. Data, one row
+#: per tool; a declared-owned module enters the universe only if a leg finds it.
+class PageTool(TypedDict):
+    entry: str
+    owns: list[str]
+    shape: str
+
+
+PAGE_TOOLS: dict[str, PageTool] = {
     "explain": {
         "entry": "scripts/explain.py",
         "owns": ["scripts/explain.py", "scripts/explain_brief.py"],
@@ -82,6 +104,7 @@ PAGE_TOOLS: dict[str, dict[str, object]] = {
         "entry": "harness/scorecard/__init__.py",
         "owns": [
             "harness/scorecard/__init__.py",
+            "harness/scorecard/__main__.py",
             "harness/scorecard/facts.py",
             "harness/scorecard/capture.py",
             "harness/scorecard/worktree.py",
@@ -115,13 +138,6 @@ IR: dict[str, str] = {
     "card_doc": r"HEAD_DOC\s*=",
 }
 
-#: Page-printing modules neither the renderer-name nor the printer rule reaches. Declared, with
-#: the mechanism that hides them.
-RESIDUAL: dict[str, str] = {
-    "scripts/lanes.py": "prints the lane ledger via lanes_leases/lanes_ledger (0 print calls)",
-    "scripts/reachable.py": "prints the reachability table through report_lines (4 print calls)",
-}
-
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
 CLASSES: dict[str, tuple[str, str]] = {
     # --- view: whole-store projection, bare `make <x>` --------------------------------------
@@ -140,12 +156,22 @@ CLASSES: dict[str, tuple[str, str]] = {
     "harness/core/capacity_report.py": ("view", "receipts lake -> per-command-class p50/p95"),
     "harness/session/report.py": ("view", "session lake -> aggregate"),
     "harness/bin/claims.py": ("view", "claims.jsonl -> the claims page"),
-    "scripts/lanes.py": ("view", "the shared lane ledger (tea-lanes) -> lanes page"),
-    "scripts/reachable.py": ("view", "module graph + reachable_pins.json -> reachability table"),
+    "scripts/lanes.py": (
+        "view",
+        "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)",
+    ),
+    "scripts/reachable.py": (
+        "view",
+        "module graph + reachable_pins.json -> reachability table (rows via report_lines)",
+    ),
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
     "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
     # --- one-off: argument query or one run's report ----------------------------------------
+    "scripts/arm_trace.py": (
+        "one-off",
+        "argument (--lanes): scores the blind arm from git traces (branches, commits, records)",
+    ),
     "scripts/brief_check.py": ("one-off", "argument (BRIEF=): one brief's premise rows"),
     "scripts/check_examples.py": ("one-off", "gate: every documented command runs once; row list"),
     "scripts/check_sizes_delta.py": ("one-off", "argument (BASE=, changed files) over check_sizes"),
@@ -154,6 +180,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/defect_replay.py": ("one-off", "one replay run over git history's fix: commits"),
     "scripts/flake_hunt.py": ("one-off", "one repeat-run measurement of a test-file selection"),
     "scripts/impact.py": ("one-off", "argument (FILE/branch): reverse import closure query"),
+    "scripts/judge.py": ("one-off", "argument (PLAN=): the critic's numbers for one stored plan"),
     "scripts/land_gate.py": ("one-off", "one static-gate run at a merge sha, recorded to the lake"),
     "scripts/mem_profile.py": ("one-off", "argument query: prices one selection's memory"),
     "scripts/measure.py": ("one-off", "argument (TERM=) over the measure index (INDEX_DOC)"),
@@ -164,6 +191,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "harness/scenarios/run.py": ("one-off", "one scenarios wall run's case table"),
     "scripts/static_changed.py": ("one-off", "argument (base) -> the changed-file query"),
     "scripts/ops_page.py": ("one-off", "the five sections of one `make ops` run (page half)"),
+    "scripts/page_end.py": ("one-off", "argument (PLAN=): the page-end funnel for one stored plan"),
     "scripts/quick_page.py": ("one-off", "one row per stage of one `make quick` run (page half)"),
     "scripts/static_delta_page.py": (
         "one-off",
@@ -178,16 +206,41 @@ CLASSES: dict[str, tuple[str, str]] = {
         "different",
         "gate: triage table over an AST scan, exit 1 is verdict",
     ),
+    "scripts/check_doc_citations.py": (
+        "different",
+        "gate: citations name code that is still there; exit is the verdict",
+    ),
     "scripts/check_doc_freshness.py": ("different", "gate: stale-doc list; exit is the verdict"),
+    "scripts/check_doc_headings.py": (
+        "different",
+        "gate: a doc that lost a heading; exit is the verdict",
+    ),
+    "scripts/check_search_truth.py": (
+        "different",
+        "gate: three halves of a repo-wide-search check; exit is the verdict",
+    ),
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
+    "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
     "scripts/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
+    "scripts/export_faces.py": (
+        "different",
+        "writes the reader's @font-face blocks and face variables from the style rows",
+    ),
     "evidence/tier/counts.py": (
         "different",
         "gate: re-derives the tier counts and refuses a mismatch",
     ),
     "scripts/gen_schema_doc.py": ("different", "regenerates the DDL block of docs/schema.md"),
+    "scripts/harness_docs.py": (
+        "different",
+        "gate: docs/harness/ has no second home; exit is the verdict",
+    ),
+    "scripts/instruments.py": (
+        "different",
+        "gate: every declared instrument must refuse a malformed input",
+    ),
     "scripts/instance_curated_fonts.py": ("different", "builds font assets and the width table"),
     "scripts/law_check.py": ("different", "gate: law-rule statuses; exit is the verdict"),
     "scripts/ops.py": ("different", "driver of the morning page; the page is ops_page.py"),
@@ -212,7 +265,15 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/tests_cmd.py": ("different", "runs one pytest selection under memguard; summary echo"),
     "scripts/verify_changed.py": ("different", "gate runner: scoped gate composed of three pieces"),
     "scripts/verify_stages.py": ("different", "gate runner: runs a gate's stages"),
+    "scripts/verdict.py": (
+        "different",
+        "driver of the verdict page; the page is verdict_answer.py",
+    ),
     "scripts/vocab.py": ("different", "gate: make targets named by pages exist"),
+    "harness/bin/harness.py": (
+        "different",
+        "CLI router for the harness recipes (check, friction, replay); prints only errors",
+    ),
     "harness/core/capacity.py": ("different", "capacity mechanism; the page is capacity_report.py"),
     "harness/devx/worklog_lint.py": ("different", "gate: worklog §10 block rules"),
 }
@@ -343,8 +404,12 @@ def consumers(needle: str) -> dict[str, object]:
     }
 
 
+def tracked_files() -> set[str]:
+    return set(proc.run(["git", "ls-files"], cwd=ROOT).stdout.split())
+
+
 def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
-    tracked = set(proc.run(["git", "ls-files"], cwd=ROOT).stdout.split())
+    tracked = tracked_files()
     targets = makefile_targets()
     invoked = invoked_by_makefile(targets, tracked)
     owned = {m: tool for tool, t in PAGE_TOOLS.items() for m in t["owns"]}
@@ -379,10 +444,8 @@ def scan() -> tuple[list[Candidate], dict[str, set[str]]]:
         found_by = ""
         if fns:
             found_by = "renderer"
-        elif rel in invoked and prints >= 5:
+        elif rel in invoked:
             found_by = "printer"
-        elif rel in RESIDUAL:
-            found_by = "residual"
         if not found_by:
             continue
         text = path.read_text(encoding="utf-8")
@@ -437,12 +500,20 @@ def main() -> int:
         },
     }
     consumer_counts = {tool: consumers(pat["code"]) for tool, pat in tool_caps.items()}
+    tracked = tracked_files()
+    in_universe = {c.module for c in found}
+    owned_py = sorted(
+        m for t in PAGE_TOOLS.values() for m in t["owns"] if m.endswith(".py") and m in tracked
+    )
+    absent_py = [m for m in owned_py if m not in in_universe]
     doc = {
         "criterion": CRITERION,
-        "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ (excluding "
-        "tdt_test_visibility) module that is a renderer by name, a Makefile-named printer with "
-        ">= 5 print( calls, or one of the declared RESIDUAL page modules",
+        "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ module that is a "
+        "renderer by name or a module a Makefile recipe names (path or -m) with no renderer; the "
+        "only carved-out path is harness/bin/tdt_test_visibility/ (a tooling package, not pages)",
         "page_tools": PAGE_TOOLS,
+        "page_tools_owned": owned_py,
+        "owned_not_in_universe": absent_py,
         "tool_modules": [asdict(c) for c in tools],
         "orphans": [asdict(c) for c in orphans],
         "consumers": consumer_counts,
@@ -457,8 +528,7 @@ def main() -> int:
             "unclassified": sum(1 for c in orphans if c.cls == "UNCLASSIFIED"),
             "view_share": round(views / total, 3) if total else 0.0,
             "found_by": {
-                leg: sum(1 for c in orphans if c.found_by == leg)
-                for leg in ("renderer", "printer", "residual")
+                leg: sum(1 for c in orphans if c.found_by == leg) for leg in ("renderer", "printer")
             },
             "orphan_lines": sum(c.lines for c in orphans),
             "views_without_ir": sum(1 for c in orphans if c.cls == "view" and not c.ir),

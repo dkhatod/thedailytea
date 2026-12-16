@@ -4,7 +4,7 @@
   "one-off": "an argument-parameterised query over the same lake/index (TERM=, BASE=, FILE=, DAY=, a sha, a brief path), or a report of one run/selection's measurement",
   "different": "not a reader's report of a data population: gate diagnostic (exit code is the verdict), mutation/asset build, doc generator, driver whose page is another module, CLI echo"
  },
- "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ (excluding tdt_test_visibility) module that is a renderer by name, a Makefile-named printer with >= 5 print( calls, or one of the declared RESIDUAL page modules",
+ "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ module that is a renderer by name or a module a Makefile recipe names (path or -m) with no renderer; the only carved-out path is harness/bin/tdt_test_visibility/ (a tooling package, not pages)",
  "page_tools": {
   "explain": {
    "entry": "scripts/explain.py",
@@ -36,6 +36,7 @@
    "entry": "harness/scorecard/__init__.py",
    "owns": [
     "harness/scorecard/__init__.py",
+    "harness/scorecard/__main__.py",
     "harness/scorecard/facts.py",
     "harness/scorecard/capture.py",
     "harness/scorecard/worktree.py"
@@ -43,6 +44,26 @@
    "shape": "--json (8 706 B measured), --check, --md; reuses report_facts.py Cell/Row"
   }
  },
+ "page_tools_owned": [
+  "harness/core/selftest.py",
+  "harness/core/selftest_page.py",
+  "harness/scorecard/__init__.py",
+  "harness/scorecard/__main__.py",
+  "harness/scorecard/capture.py",
+  "harness/scorecard/facts.py",
+  "harness/scorecard/worktree.py",
+  "scripts/explain.py",
+  "scripts/explain_brief.py",
+  "scripts/tip_audit.py",
+  "scripts/tip_inputs.py",
+  "scripts/tip_stamps.py"
+ ],
+ "owned_not_in_universe": [
+  "harness/scorecard/capture.py",
+  "harness/scorecard/facts.py",
+  "harness/scorecard/worktree.py",
+  "scripts/tip_inputs.py"
+ ],
  "tool_modules": [
   {
    "module": "scripts/explain.py",
@@ -140,6 +161,27 @@
    "why": ""
   },
   {
+   "module": "harness/core/selftest.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 2,
+   "targets": [
+    "selftest"
+   ],
+   "importers": [
+    "harness/core/registry.py",
+    "harness/core/selftest_page.py",
+    "scripts/knob_inputs.py"
+   ],
+   "ir": [
+    "registry"
+   ],
+   "lines": 682,
+   "tool": "selftest",
+   "cls": "",
+   "why": ""
+  },
+  {
    "module": "harness/core/selftest_page.py",
    "found_by": "renderer",
    "functions": [
@@ -173,6 +215,19 @@
     "report_sources"
    ],
    "lines": 325,
+   "tool": "scorecard",
+   "cls": "",
+   "why": ""
+  },
+  {
+   "module": "harness/scorecard/__main__.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 0,
+   "targets": [],
+   "importers": [],
+   "ir": [],
+   "lines": 7,
    "tool": "scorecard",
    "cls": "",
    "why": ""
@@ -217,6 +272,23 @@
    "why": "gate: ADR index proof; exit is the verdict"
   },
   {
+   "module": "scripts/arm_trace.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 3,
+   "targets": [],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 535,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (--lanes): scores the blind arm from git traces (branches, commits, records)"
+  },
+  {
    "module": "scripts/brief_check.py",
    "found_by": "printer",
    "functions": [],
@@ -228,7 +300,7 @@
    "ir": [
     "facts"
    ],
-   "lines": 387,
+   "lines": 390,
    "tool": "",
    "cls": "one-off",
    "why": "argument (BRIEF=): one brief's premise rows"
@@ -249,6 +321,25 @@
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
   },
   {
+   "module": "scripts/check_doc_citations.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 4,
+   "targets": [
+    "verify-docs"
+   ],
+   "importers": [
+    "harness/scenarios/observe.py"
+   ],
+   "ir": [
+    "explain_tables"
+   ],
+   "lines": 410,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: citations name code that is still there; exit is the verdict"
+  },
+  {
    "module": "scripts/check_doc_freshness.py",
    "found_by": "printer",
    "functions": [],
@@ -264,6 +355,21 @@
    "tool": "",
    "cls": "different",
    "why": "gate: stale-doc list; exit is the verdict"
+  },
+  {
+   "module": "scripts/check_doc_headings.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "verify-static-changed"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 415,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: a doc that lost a heading; exit is the verdict"
   },
   {
    "module": "scripts/check_examples.py",
@@ -282,6 +388,24 @@
    "tool": "",
    "cls": "one-off",
    "why": "gate: every documented command runs once; row list"
+  },
+  {
+   "module": "scripts/check_search_truth.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "search",
+    "search-selftest"
+   ],
+   "importers": [
+    "scripts/repo_search.py"
+   ],
+   "ir": [],
+   "lines": 300,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: three halves of a repo-wide-search check; exit is the verdict"
   },
   {
    "module": "scripts/check_sizes.py",
@@ -444,6 +568,26 @@
    "why": "renders the edition reel (browser pages)"
   },
   {
+   "module": "scripts/edition_reel/reel.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 2,
+   "targets": [
+    "reel",
+    "reel-loop",
+    "reel-serve",
+    "reel-warm"
+   ],
+   "importers": [
+    "scripts/edition_reel/loop.py"
+   ],
+   "ir": [],
+   "lines": 503,
+   "tool": "",
+   "cls": "different",
+   "why": "builds, serves and warms the edition reel"
+  },
+  {
    "module": "scripts/engine_ab.py",
    "found_by": "renderer",
    "functions": [
@@ -481,6 +625,24 @@
    "tool": "",
    "cls": "different",
    "why": "resolves and prints an evidence path (CLI echo)"
+  },
+  {
+   "module": "scripts/export_faces.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "faces",
+    "faces-check"
+   ],
+   "importers": [],
+   "ir": [
+    "styles"
+   ],
+   "lines": 145,
+   "tool": "",
+   "cls": "different",
+   "why": "writes the reader's @font-face blocks and face variables from the style rows"
   },
   {
    "module": "scripts/facts.py",
@@ -536,6 +698,27 @@
    "why": "regenerates the DDL block of docs/schema.md"
   },
   {
+   "module": "scripts/harness_docs.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "harness-docs",
+    "law-check",
+    "verify-docs"
+   ],
+   "importers": [
+    "harness/scenarios/cases_docs.py",
+    "harness/scenarios/observe.py",
+    "scripts/law_check.py"
+   ],
+   "ir": [],
+   "lines": 316,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: docs/harness/ has no second home; exit is the verdict"
+  },
+  {
    "module": "scripts/impact.py",
    "found_by": "printer",
    "functions": [],
@@ -572,6 +755,38 @@
    "tool": "",
    "cls": "different",
    "why": "builds font assets and the width table"
+  },
+  {
+   "module": "scripts/instruments.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 4,
+   "targets": [
+    "instruments"
+   ],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 199,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: every declared instrument must refuse a malformed input"
+  },
+  {
+   "module": "scripts/judge.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 4,
+   "targets": [
+    "judge"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 145,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (PLAN=): the critic's numbers for one stored plan"
   },
   {
    "module": "scripts/knob_proofs.py",
@@ -615,7 +830,7 @@
   },
   {
    "module": "scripts/lanes.py",
-   "found_by": "residual",
+   "found_by": "printer",
    "functions": [],
    "prints": 0,
    "targets": [
@@ -628,7 +843,7 @@
    "lines": 140,
    "tool": "",
    "cls": "view",
-   "why": "the shared lane ledger (tea-lanes) -> lanes page"
+   "why": "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)"
   },
   {
    "module": "scripts/law_check.py",
@@ -784,6 +999,21 @@
    "why": "argument (TERM=) over the ownership index"
   },
   {
+   "module": "scripts/page_end.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 4,
+   "targets": [
+    "page-end"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 373,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (PLAN=): the page-end funnel for one stored plan"
+  },
+  {
    "module": "scripts/pr_stack.py",
    "found_by": "printer",
    "functions": [],
@@ -861,7 +1091,7 @@
   },
   {
    "module": "scripts/reachable.py",
-   "found_by": "residual",
+   "found_by": "printer",
    "functions": [],
    "prints": 4,
    "targets": [
@@ -875,7 +1105,7 @@
    "lines": 329,
    "tool": "",
    "cls": "view",
-   "why": "module graph + reachable_pins.json -> reachability table"
+   "why": "module graph + reachable_pins.json -> reachability table (rows via report_lines)"
   },
   {
    "module": "scripts/reap.py",
@@ -1145,7 +1375,7 @@
    "module": "scripts/test_value.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 11,
+   "prints": 3,
    "targets": [
     "test-health",
     "test-taxonomy",
@@ -1161,7 +1391,7 @@
    "ir": [
     "collected"
    ],
-   "lines": 552,
+   "lines": 684,
    "tool": "",
    "cls": "different",
    "why": "measures test worth; the page is value_report.py"
@@ -1215,13 +1445,15 @@
     "trial-report"
    ],
    "importers": [
+    "scripts/arm_trace.py",
     "scripts/knob_inputs.py"
    ],
    "ir": [
     "receipts",
-    "registry"
+    "registry",
+    "taxonomy"
    ],
-   "lines": 603,
+   "lines": 687,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1260,10 +1492,30 @@
     "scripts/test_value.py"
    ],
    "ir": [],
-   "lines": 147,
+   "lines": 261,
    "tool": "",
    "cls": "one-off",
    "why": "one test-value run's rows (page half)"
+  },
+  {
+   "module": "scripts/verdict.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "verdict"
+   ],
+   "importers": [
+    "scripts/quick_affected.py"
+   ],
+   "ir": [
+    "escalation",
+    "explain_tables"
+   ],
+   "lines": 518,
+   "tool": "",
+   "cls": "different",
+   "why": "driver of the verdict page; the page is verdict_answer.py"
   },
   {
    "module": "scripts/verdict_answer.py",
@@ -1403,6 +1655,22 @@
    "tool": "",
    "cls": "view",
    "why": "claims.jsonl -> the claims page"
+  },
+  {
+   "module": "harness/bin/harness.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 1,
+   "targets": [
+    "friction",
+    "verify-docs"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 51,
+   "tool": "",
+   "cls": "different",
+   "why": "CLI router for the harness recipes (check, friction, replay); prints only errors"
   },
   {
    "module": "harness/core/capacity.py",
@@ -1563,8 +1831,8 @@
    ]
   },
   "selftest": {
-   "total": 70,
-   "code": 26,
+   "total": 71,
+   "code": 27,
    "docs": 7,
    "tests": 15,
    "records": 22,
@@ -1594,14 +1862,15 @@
     "scripts/sabotage_discovery.py",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
+    "scripts/trial_report.py",
     "scripts/vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 27,
-   "code": 19,
+   "total": 31,
+   "code": 20,
    "docs": 1,
-   "tests": 5,
+   "tests": 8,
    "records": 2,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -1622,12 +1891,13 @@
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
-    "scripts/tip_stamps.py"
+    "scripts/tip_stamps.py",
+    "scripts/trial_report.py"
    ]
   },
   "scorecard": {
-   "total": 42,
-   "code": 17,
+   "total": 43,
+   "code": 18,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -1648,26 +1918,26 @@
     "scripts/fact_seeds.py",
     "scripts/ops.py",
     "scripts/reachable_pins.json",
-    "scripts/report.py"
+    "scripts/report.py",
+    "scripts/trial_report.py"
    ]
   }
  },
  "counts": {
-  "universe": 76,
-  "tool_modules": 6,
+  "universe": 90,
+  "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 70,
+  "orphans": 82,
   "views": 20,
-  "one_off": 23,
-  "different": 27,
+  "one_off": 26,
+  "different": 36,
   "unclassified": 0,
-  "view_share": 0.286,
+  "view_share": 0.244,
   "found_by": {
-   "renderer": 29,
-   "printer": 39,
-   "residual": 2
+   "renderer": 30,
+   "printer": 52
   },
-  "orphan_lines": 32185,
+  "orphan_lines": 36428,
   "views_without_ir": 0
  }
 }
