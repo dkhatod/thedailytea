@@ -23,11 +23,13 @@ An operator can ask a running worker why a first edition took as long as it did:
 - Telemetry is separate from the application Postgres database. In Docker it uses the named `performance-data` volume at `/var/lib/dailytea/telemetry`, writable by UID 10001, created `0700` in the image.
 - Performance events are not a replacement for edition provenance or a grant to collect product analytics.
 
-## Evidence and collection
+## Evidence
 
 Record monotonic duration and outcome for the job and its stages; capture source and stage counts, cancellations and failures, without content, secrets, raw URLs or exception messages. Show concurrent sources separately (slowest source, overlapping spans), never their sum as elapsed time. Sample process CPU and resident memory with scope and interval stated; attribute neither CPU nor memory exactly to one concurrent job. Missing or dropped events are reported, not invented.
 
-Collection must not block or fail a compose job: bounded queue, non-blocking submission, observable drop counter, allowlisted typed fields only, owner does batched writes off the compose path. The live interface accepts fixed bounded report requests and restricts access to the local operator. The on-disk budget is soft (active databases and journals included, DuckDB may overshoot while checkpointing) and reports loss rather than affecting the paper; cover crashes, restarts, stale endpoints, unwritable volumes, full disk, corrupt files and interrupted shutdown without deleting an active or queried database.
+## Collection and storage
+
+Collection must not block or fail a compose job: bounded queue, non-blocking submission, observable drop counter, allowlisted typed fields only, owner does batched writes off the compose path. The live interface accepts fixed bounded requests from the local operator only. The on-disk budget is soft (active databases and journals included; DuckDB may overshoot while checkpointing) and reports loss rather than affecting the paper; cover crashes, restarts, stale endpoints, unwritable volumes, full disk, corrupt files and interrupted shutdown without deleting an active or queried database.
 
 ## What it cannot see yet
 
