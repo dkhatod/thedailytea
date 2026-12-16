@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from harness.core import proc  # noqa: E402
 
 CRITERION = {
     "view": "whole population of one stored IR/index, printed with no required argument (bare "
