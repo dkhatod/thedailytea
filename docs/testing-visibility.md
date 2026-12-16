@@ -69,6 +69,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
+| What did my selection cost? | `$OBS report selection-cost` — per `selection_runs` row joined to its run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
 | One pytest selection: one line, its exit, a lake row | `make tests FILES="a.py b.py" [WHY="…"] [MEM=4000]` — refuses an unexplained `--deselect`, prices the cap, folds a `receipt` row (§2c) |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |
@@ -620,6 +621,8 @@ $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escape
 ```
 
 Thresholds reported, not gated (values in the `nightly.yml` comment); gating after enough evaluated windows, separate change.
+
+**What a selection cost:** `$OBS report selection-cost` joins each `selection_runs` row to its own run's `test_results` on `run_id` and `file` — selected files, timed tests, results, selected ms against the run's summed test ms, share of the run and the worst 3 files. **What it cannot see:** a selection row joined to a receipt run (a `make tests` child lands a receipt run with no per-test rows) is excluded as receipt-only, never a zero; shadow-selector rows store nodeids and a `sel-…` id that is not a run; frontend selections write no `selection_runs` row.
 
 ## 4b. Is this red mine?
 
