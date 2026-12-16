@@ -6,6 +6,7 @@ is now refused mechanically: non-zero, nothing written, the file and both number
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 NO_CLAIM = "no claim was made in this checkout"
+# sha256 of the sorted recorded >= 50 row names; update only when a split adds/removes a row
+PINNED_ROWS_50 = "88c265950675d8528056277624302f481c4ea46ae47af0ab495bfbcbf7d3542b"
 
 
 def git(repo: Path, *args: str) -> None:
@@ -144,11 +147,7 @@ def test_write_records_a_split_that_lowers_the_original_and_adds_the_new_file(
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The dry run writes only a scratch copy; the recorded -> written delta is pinned empty.
-
-    No recorded >= SMALL_FILE_LINES row may raise, drop, or lower; the floor stops a deletion
-    (scripts/check_sizes.py 476 -> 700 ceiling) while a new recorded row only raises it.
-    """
+    """The dry run writes only a scratch copy; the recorded -> written delta is pinned empty."""
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
@@ -162,4 +161,5 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
         r: (o, written.get(r)) for r, o in recorded.items() if o >= small and written.get(r) != o
     }
     assert changed == {}  # no recorded >= 50 row raised, dropped, or lowered
-    assert sum(1 for r, o in recorded.items() if r in written and o >= small) >= 1405
+    names = sorted(r for r, o in recorded.items() if o >= small)
+    assert hashlib.sha256("\n".join(names).encode()).hexdigest() == PINNED_ROWS_50
