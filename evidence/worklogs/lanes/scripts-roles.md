@@ -77,3 +77,15 @@ cover 205); report page rederived; 4 walls refreshed at 6f507c923.
 3. scripts/ops/ (17 writers) and scripts/probes/ remaining 14.
 4. Extract the 73 libraries: keep harness/core for shared primitives; scripts/ keeps programs only.
 5. Make path_roots follow subdirs from harness.toml without a second list; update MAP.md naming with landed paths.
+
+## Pass 2 (rebased on origin/land/final5 680047901)
+- Rebased 5 commits onto 680047901 (pin conflicts census/report/tip_stamps/EXPECTED/reachable re-derived at the merged tree;
+  EXPECTED 171 -> 166 after the probes move, then 167 with check_sizes_paths.py).
+- Dead budget key refusal: `scripts/check_sizes_paths.py` holds `write_targets`, `names_of` and
+  `refuse_dead_budget_keys` (split out because check_sizes 446/446, guard 88/88, write 65/65 had no room);
+  a recorded budget key naming no file now exits non-zero naming the key instead of handing the moved path the 700
+  ceiling. Test in `scripts/tests/test_check_sizes_write.py` (dry-run test split to
+  `test_check_sizes_write_tree.py` at 165/165; PINNED_ROWS_50/WRITTEN_50 re-pinned).
+- Census: re-derived at the final tree (records needles unchanged — counting worklogs is honest; census.py 929/929 left
+  untouched and the re-derive is the last commit); §6 consumer rows updated (explain 83, tip-audit 48, sum 256);
+  `docs/projection-layer-design.md` §3 engine_ab `why` synced to "shoots both editions".

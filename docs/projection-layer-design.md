@@ -182,10 +182,10 @@ named patterns.
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search,search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
-| `scripts/check_sizes.py` | 446 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
+| `scripts/check_sizes.py` | 439 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel,reel-loop,reel-serve,reel-warm | — | builds, serves and warms the edition reel |
-| `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: composes and shoots two editions |
+| `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
 | `scripts/evidence.py` | 298 | printer | evidence,lane-start | lanes_ledger,receipts | resolves and prints an evidence path (CLI echo) |
 | `scripts/export_faces.py` | 145 | printer | faces,faces-check | styles | writes the reader's @font-face blocks and face variables from the style rows |
 | `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |

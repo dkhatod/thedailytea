@@ -14,39 +14,17 @@ forms are covered: the whole tree, and the filtered form for only the chosen fil
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import check_sizes  # pyrefly: ignore[missing-import] - a sibling script
 import check_sizes_guard  # pyrefly: ignore[missing-import] - a sibling script
-
-
-def write_targets(raw_paths: list[str], files: list[tuple[str, int, int]]) -> list[str]:
-    """The in-scope files named by `--write` arguments: an exact path or a directory prefix.
-
-    A filter is what keeps one lane's re-record from writing down another lane's in-flight
-    growth as tomorrow's baseline: the untouched budgets stay exactly as they were.
-    """
-    rels = [rel for rel, _size, _ceiling in files]
-    chosen: list[str] = []
-    for raw in raw_paths:
-        wanted = Path(raw)
-        if wanted.is_absolute():
-            try:
-                wanted = wanted.relative_to(check_sizes.ROOT)
-            except ValueError:
-                raise SystemExit(f"size: --write {raw}: no file in scope matches") from None
-        prefix = wanted.as_posix().removeprefix("./").rstrip("/")
-        matched = [rel for rel in rels if rel == prefix or rel.startswith(f"{prefix}/")]
-        if not matched:
-            raise SystemExit(f"size: --write {raw}: no file in scope matches")
-        chosen.extend(matched)
-    return sorted(set(chosen))
+import check_sizes_paths  # pyrefly: ignore[missing-import] - a sibling script
 
 
 def record(raw_paths: list[str], files: list[tuple[str, int, int]], budgets: dict[str, int]) -> int:
     """Write the budget table for `--write`, after both refusals have passed."""
     sizes = {rel: size for rel, size, _ceiling in files}
-    chosen = set(write_targets(raw_paths, files)) if raw_paths else set(sizes)
+    check_sizes_paths.refuse_dead_budget_keys(sizes, budgets)
+    chosen = set(check_sizes_paths.write_targets(raw_paths, files)) if raw_paths else set(sizes)
     check_sizes_guard.refuse_raised_budgets(chosen, sizes, budgets)
     check_sizes_guard.refuse_unreasoned_new_debt(
         chosen, files, budgets, check_sizes_guard.debt_reasons()

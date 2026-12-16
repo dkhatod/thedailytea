@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -18,9 +17,6 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 NO_CLAIM = "no claim was made in this checkout"
-# sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "716a8a0543446b7b225c52163908d429c2d4b90eb17fa888a9a479cd7177154b"
-PINNED_WRITTEN_50 = "5461b3bff8fcb0eca0764b49db9fba5d5e9ec9eae17b958a88b390f7615d3999"
 
 
 def git(repo: Path, *args: str) -> None:
@@ -142,24 +138,17 @@ def test_write_records_a_split_that_lowers_the_original_and_adds_the_new_file(
     assert budgets() == {**split, stale: 52}
 
 
-def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_recorded_budget_key_with_no_file_is_refused_never_rebudgeted_to_the_ceiling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Scratch only: the recorded delta is empty and both >= 50 name sets are pinned."""
-    real = SCRIPTS / "size_budgets.json"
-    recorded = json.loads(real.read_text())
-    scratch = tmp_path / "size_budgets.json"
-    scratch.write_text(real.read_text(), encoding="utf-8")
-    monkeypatch.setattr(check_sizes, "BUDGETS", scratch)
-
-    assert check_sizes.main(["--write"]) == 0
-    written = json.loads(scratch.read_text())
-    small = check_sizes.SMALL_FILE_LINES
-    changed = {
-        r: (o, written.get(r)) for r, o in recorded.items() if o >= small and written.get(r) != o
-    }
-    assert changed == {}  # no recorded >= 50 row raised, dropped, or lowered
-    names = sorted(r for r, n in recorded.items() if n >= small)
-    assert hashlib.sha256("\n".join(names).encode()).hexdigest() == PINNED_ROWS_50
-    names = sorted(r for r, n in written.items() if n >= small)
-    assert hashlib.sha256("\n".join(names).encode()).hexdigest() == PINNED_WRITTEN_50
+    """A moved file leaves a dead key; `budgets.get(rel, ceiling)` would hand it 700."""
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/moved.py", 120)
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/original.py": 60}))
+    with pytest.raises(SystemExit) as exit_info:
+        check_sizes.main(["--write", "backend/tests/moved.py"])
+    assert exit_info.value.code != 0
+    assert "backend/tests/original.py: recorded budget 60 has no file" in capsys.readouterr().err
+    assert budgets() == {"backend/tests/original.py": 60}
+    with pytest.raises(SystemExit):
+        check_sizes.main(["--changed", "HEAD"])
