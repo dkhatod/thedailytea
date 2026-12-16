@@ -3,8 +3,8 @@ import { expect, type Page, type APIRequestContext } from '@playwright/test';
 import { FAKE_API } from '../ports';
 export { FAKE_API };
 
-// The sample paper the reader suite opens (`frontend/src/lib/server/fixtures.ts`,
-// `PLACED`); it answers from the stand-in API in `tests/fake-api.mjs`.
+// The placed edition the reader suite opens (`frontend/src/lib/server/fixtures.ts`,
+// `PLACED`); the stand-in API in `tests/fake-api.mjs` serves it at its slug.
 // Notes and their kept marks live in the stand-in API, so the server load that
 // renders `/notes` and the browser proxies that write to it share one store. The
 // journey therefore exercises the real proxies instead of mocking them.

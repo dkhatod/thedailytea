@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FIXTURES } from '../src/lib/server/fixtures.ts';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
 
@@ -817,6 +818,161 @@ const PAGES = {
 	},
 	page2: { items: [summary(DETAILS['10000000-0000-4000-8000-000000000001'])], next_cursor: null }
 };
+
+/**
+ * The reader's hand-built edition fixtures (`src/lib/server/fixtures.ts`), served by slug.
+ *
+ * The app's own loader no longer has a fixture path; the stand-in API answers for these
+ * editions like any other paper, one edition each under its own slug. The conversion restates
+ * `src/lib/layout/adapt.ts` in reverse so the production loader maps them back unchanged.
+ */
+function fixtureContract(contract) {
+	const snake = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+	const brief = contract.brief ?? {};
+	return {
+		masthead_rows: contract.mastheadRows,
+		section_band_rows: contract.sectionBandRows,
+		shared_label_rows: contract.sharedLabelRows,
+		panel_header_rows: contract.panelHeaderRows,
+		panel_footer_rows: contract.panelFooterRows,
+		entry_max: contract.entryMax,
+		type_px: contract.typePx,
+		type_ladder: contract.typeLadder,
+		text_columns_min_span: contract.textColumnsMinSpan,
+		plate_aspect: contract.plateAspect,
+		brief: {
+			headline_lines: brief.headlineLines,
+			body_lines: brief.bodyLines,
+			source_rows: brief.sourceRows
+		},
+		...(contract.figure ? { figure: Object.fromEntries(Object.entries(contract.figure).map(([k, v]) => [snake(k), v])) } : {})
+	};
+}
+
+function fixtureFacets(facets) {
+	if (!facets) return null;
+	return {
+		title: facets.title,
+		subtitle: facets.subtitle,
+		art: facets.art ?? null,
+		when: facets.when,
+		when_kind: facets.whenKind ?? facets.when_kind,
+		duration_s: facets.durationS ?? facets.duration_s,
+		place: facets.place,
+		badge: facets.badge,
+		summary: facets.summary
+	};
+}
+
+function fixtureItem(item) {
+	const placed = item.placement;
+	return {
+		section_key: item.sectionKey,
+		position: item.position,
+		type: item.type,
+		title: item.title,
+		url: item.url,
+		open_at: item.openAt,
+		published_at: item.publishedAt ?? null,
+		source: item.source ?? null,
+		summary: item.summary ?? null,
+		author: item.byline ?? null,
+		body: item.body ?? null,
+		image: item.image ?? null,
+		facets: fixtureFacets(item.facets),
+		display: item.display ?? null,
+		item_version_id: item.itemVersionId ?? null,
+		item_id: item.itemId ?? null,
+		sketch: item.sketch === true ? true : undefined,
+		reasons: item.reasons ?? [],
+		...(placed
+			? {
+					page: placed.page,
+					row: placed.row,
+					col: placed.col,
+					col_span: placed.colSpan,
+					row_span: placed.rowSpan,
+					lines: placed.lines,
+					block_key: placed.blockKey,
+					role: placed.role,
+					part: placed.part,
+					parts: placed.parts,
+					block_start: placed.blockStart,
+					block_end: placed.blockEnd,
+					continues_on_page: placed.continuesOnPage ?? null,
+					continued_from_page: placed.continuedFromPage ?? null
+				}
+			: {})
+	};
+}
+
+function fixtureDetail(slug, edition) {
+	const geometry = edition.geometry;
+	return {
+		id: `fixture-${slug}`,
+		profile_id: slug,
+		number: edition.number,
+		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
+		status: edition.status,
+		frozen_layout: edition.layout,
+		frozen_sources: {},
+		cut_window_count: 0,
+		cut_seen_count: 0,
+		items: edition.items.map(fixtureItem),
+		...(edition.quietSections?.length
+			? {
+					quiet_sections: edition.quietSections.map((one) => ({
+						section_key: one.key,
+						title: one.title,
+						empty: one.empty
+					}))
+				}
+			: {}),
+		...(edition.notes?.length
+			? {
+					notes: edition.notes.map((one) => ({
+						section_key: one.key,
+						title: one.title,
+						text: one.text,
+						page: one.page,
+						row: one.row
+					}))
+				}
+			: {}),
+		page_count: edition.pageCount ?? null,
+		...(geometry
+			? {
+					geometry: {
+						page: geometry.page,
+						columns: geometry.columns,
+						gutter_px: geometry.gutterPx,
+						width_px: geometry.widthPx,
+						height_px: geometry.heightPx,
+						content_width_px: geometry.contentWidthPx,
+						content_height_px: geometry.contentHeightPx,
+						...(geometry.contract ? { contract: fixtureContract(geometry.contract) } : {})
+					}
+				}
+			: {}),
+		...(edition.typeSpec
+			? {
+					type_spec: {
+						family: edition.typeSpec.family,
+						weight: edition.typeSpec.weight,
+						size_px: edition.typeSpec.sizePx,
+						leading_px: edition.typeSpec.leadingPx,
+						column_px: edition.typeSpec.columnPx
+					}
+				}
+			: {}),
+		composer_version: edition.composerVersion ?? null
+	};
+}
+
+const FIXTURE_DETAILS = Object.fromEntries(
+	Object.entries(FIXTURES).map(([slug, edition]) => [slug, fixtureDetail(slug, edition)])
+);
+for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail;
 
 /**
  * The composed-edition slice (`tests/reader-slice.e2e.ts`).
@@ -1692,6 +1848,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		// The v5 loader asks for one edition's number, not a cursor page.
 		if (v5Papers[list[1]]) return send(res, 200, [{ number: v5Papers[list[1]].memory.editions }]);
+		if (FIXTURE_DETAILS[list[1]]) return send(res, 200, { items: [summary(FIXTURE_DETAILS[list[1]])], next_cursor: null });
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });

@@ -1,18 +1,18 @@
 /**
- * Sample editions for building the reader before the engine exists.
+ * Edition fixtures for the reader's render tests and the stand-in API.
  *
  * Hand-written to the shape in `docs/schema.md` §3.4, with the optional media
- * and attribution fields the Reader draws. They stand in for what the read
- * endpoint will return once generation (#24) and full-text articles (ADR-0010)
- * land. Delete this file then. Times are America/New_York (EDT, UTC-4).
+ * and attribution fields the Reader draws. The browser suite reads them from
+ * `tests/fake-api.mjs`, never from the server: no server route serves these
+ * fixtures, and the slugs are test ids, not product papers.
  *
  * The content is written for the page: stories in the same row are about the
- * same length so their columns end together, and every section holds a number
- * of stories that fills its rows (see `storySpans`).
+ * same length, and every section holds a number of stories that fills its rows
+ * (see `storySpans`). Times are America/New_York (EDT, UTC-4).
  */
-import contractEdition from "./fixtures/page-contract-edition-no1.json";
-import compactBriefEdition from "./fixtures/compact-brief-edition.json";
-import looksEdition from "./fixtures/looks-edition-no1.json";
+import contractEdition from "./fixtures/page-contract-edition-no1.json" with { type: "json" };
+import compactBriefEdition from "./fixtures/compact-brief-edition.json" with { type: "json" };
+import looksEdition from "./fixtures/looks-edition-no1.json" with { type: "json" };
 import type {
   BodyBlock,
   Edition,
@@ -330,62 +330,27 @@ const demoItems: EditionItem[] = [
   ),
 ];
 
-export const DEMO: Edition = {
-  paperName: "flipersome's Daily Tea",
-  number: 42,
+/** The base metadata shared by the hand-built page fixtures. */
+const PAPER = {
+  paperName: "My paper",
   localDate: "2026-10-12",
   composedAt: "2026-10-12T10:02:00Z",
   timezone: "America/New_York",
-  status: "ready",
+  status: "ready" as const,
   layout: LAYOUT,
-  items: demoItems,
-  notices: [
-    {
-      sectionKey: "games",
-      source: "X/Twitter",
-      lastSuccessfulAt: "2026-10-11T10:00:00Z",
-    },
-  ],
-};
-
-/** Nothing new: the same paper with every section empty. */
-export const QUIET: Edition = {
-  ...DEMO,
-  number: 43,
-  localDate: "2026-10-13",
-  composedAt: "2026-10-13T10:02:00Z",
-  items: [],
-  notices: [],
-};
-
-/** A partial edition where only a lead and two essays had anything. */
-export const LIMITED: Edition = {
-  ...DEMO,
-  number: 44,
-  localDate: "2026-10-14",
-  composedAt: "2026-10-14T10:02:00Z",
-  status: "partial",
-  items: [demoItems[0], demoItems[3], demoItems[4]],
-  notices: [
-    {
-      sectionKey: "games",
-      source: "X/Twitter",
-      lastSuccessfulAt: "2026-10-11T10:00:00Z",
-    },
-  ],
 };
 
 /**
- * The same paper, placed on a page grid by hand.
+ * The stories placed on a page grid by hand.
  *
- * This is a sample for design review, not composer output: the real placements
- * come from `GET /v1/editions/{id}` once an edition is composed. It exists so the
- * reader's camera can be looked at without a running backend.
+ * Not composer output: the real placements come from `GET /v1/editions/{id}`
+ * once an edition is composed. It exists so the reader's camera can be looked
+ * at in the browser without a running backend.
  */
 const PLACED_PAGES = ["A1", "A2", "B1", "C1", "D1"];
 
 export const PLACED: Edition = {
-  ...DEMO,
+  ...PAPER,
   number: 45,
   pageCount: PLACED_PAGES.length,
   geometry: {
@@ -460,9 +425,6 @@ export const PLACED: Edition = {
 export const CONTRACT_EDITION = contractEdition as unknown as Edition;
 
 export const FIXTURES: Record<string, Edition> = {
-  demo: DEMO,
-  quiet: QUIET,
-  limited: LIMITED,
   placed: PLACED,
   contract: CONTRACT_EDITION,
 };
@@ -679,7 +641,7 @@ function railBrief(
 }
 
 export const COLUMNS: Edition = {
-  ...DEMO,
+  ...PAPER,
   layout: COLUMNS_LAYOUT,
   composerVersion: "4",
   number: 1,

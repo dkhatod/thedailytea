@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { DEMO } from '../server/fixtures';
+import { PLACED } from '../server/fixtures';
 import { pageBox, placedPages } from '../layout/page';
 import type { Edition } from '../layout/types';
 import PlacedSheet from './PlacedSheet.svelte';
@@ -12,7 +12,7 @@ function draw(compact: boolean): string {
 		...(compact ? { compact: true } : {})
 	};
 	const edition: Edition = {
-		...DEMO,
+		...PLACED,
 		composerVersion: '6',
 		geometry: {
 			page: 'a4', columns: 12, gutterPx: 12, widthPx: 794, heightPx: 1123,

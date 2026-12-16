@@ -649,7 +649,7 @@ bombadil-sources:
 		trap cleanup EXIT; \
 		npm run build > "$(BOMBADIL_OUT)/build.log" 2>&1; \
 		FAKE_API_PORT=$(BOMBADIL_FAKE_API_PORT) node tests/fake-api.mjs > "$(BOMBADIL_OUT)/fake-api.log" 2>&1 & fake=$$!; \
-		SAMPLE_EDITIONS=1 INTERNAL_API_URL=http://localhost:$(BOMBADIL_FAKE_API_PORT) npm run preview -- --port $(BOMBADIL_PREVIEW_PORT) --strictPort > "$(BOMBADIL_OUT)/preview.log" 2>&1 & preview=$$!; \
+		INTERNAL_API_URL=http://localhost:$(BOMBADIL_FAKE_API_PORT) npm run preview -- --port $(BOMBADIL_PREVIEW_PORT) --strictPort > "$(BOMBADIL_OUT)/preview.log" 2>&1 & preview=$$!; \
 		for i in $$(seq 1 120); do curl -fsS http://localhost:$(BOMBADIL_PREVIEW_PORT)/login >/dev/null 2>&1 && break; sleep 0.5; done; \
 		curl -fsS http://localhost:$(BOMBADIL_FAKE_API_PORT)/healthz >/dev/null; \
 		for run in $$(seq 1 $(BOMBADIL_RUNS)); do \

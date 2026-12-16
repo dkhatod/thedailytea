@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
  * prove it end to end: set a tag, find a source by it, and route a section by
  * it. The API is `tests/fake-api.mjs`, which stores what is saved.
  */
-// The edition page is the sample paper; the tag flow gets a paper of its own,
+// The edition page uses the shared fixture paper; the tag flow gets a paper of its own,
 // so a parallel spec's reset cannot land between a save and its reload.
 const EDITION_PROFILE = '00000000-0000-4000-8000-000000000001';
 const PROFILE = '00000000-0000-4000-8000-000000000005';

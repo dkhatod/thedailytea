@@ -1,8 +1,50 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { DEMO, LIMITED, QUIET } from '../server/fixtures';
+import { PLACED } from '../server/fixtures';
 import EditionPage from './EditionPage.svelte';
 import type { Edition } from './types';
+
+/**
+ * The synthetic paper these render tests draw. Built from the reader's placed
+ * fixture, unplaced and with its own name, so a render bug cannot hide behind
+ * the wordmark's fixed copy.
+ */
+const ITEMS = PLACED.items.map((item) => {
+	const copy = { ...item };
+	delete copy.placement;
+	return copy;
+});
+const NOTICE = { sectionKey: 'games', source: 'X/Twitter', lastSuccessfulAt: '2026-10-11T10:00:00Z' };
+const PAPER: Edition = {
+	paperName: 'Riverbend Daily',
+	number: 42,
+	localDate: '2026-10-12',
+	composedAt: '2026-10-12T10:02:00Z',
+	timezone: PLACED.timezone,
+	status: 'ready',
+	layout: PLACED.layout,
+	items: ITEMS,
+	notices: [NOTICE]
+};
+/** Nothing new: the same paper with every section empty. */
+const EMPTY: Edition = {
+	...PAPER,
+	number: 43,
+	localDate: '2026-10-13',
+	composedAt: '2026-10-13T10:02:00Z',
+	items: [],
+	notices: []
+};
+/** A partial edition where only a lead and two essays had anything. */
+const PARTIAL: Edition = {
+	...PAPER,
+	number: 44,
+	localDate: '2026-10-14',
+	composedAt: '2026-10-14T10:02:00Z',
+	status: 'partial',
+	items: [ITEMS[0], ITEMS[3], ITEMS[4]],
+	notices: [NOTICE]
+};
 
 /** The server-rendered HTML of the whole page: what a reader without JS gets. */
 function html(
@@ -14,7 +56,7 @@ function html(
 	hasMore = false
 ) {
 	return render(EditionPage, {
-		props: { slug: 'demo', edition, previous, next: null, editions, hasMore }
+		props: { slug: 'paper', edition, previous, next: null, editions, hasMore }
 	}).body;
 }
 
@@ -23,11 +65,11 @@ function ids(markup: string): Set<string> {
 }
 
 describe('the normal edition', () => {
-	const page = html(DEMO, { number: 41, localDate: '2026-10-11' });
+	const page = html(PAPER, { number: 41, localDate: '2026-10-11' });
 
 	it('has one h1 with the paper name', () => {
 		expect([...page.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
-		expect(page).toContain("flipersome's Daily Tea");
+		expect(page).toContain('Riverbend Daily');
 	});
 
 	it('links the toolbar wordmark to home', () => {
@@ -35,32 +77,32 @@ describe('the normal edition', () => {
 	});
 
 	it('lists past editions in a sidebar that links to the reader', () => {
-		const body = html(DEMO, null, [
+		const body = html(PAPER, null, [
 			{ number: 42, localDate: '2026-10-12' },
 			{ number: 41, localDate: '2026-10-11' }
 		]);
 		expect(body).toMatch(/<summary[^>]*>[\s\S]*?Past editions/);
-		expect(body).toContain('href="/papers/demo/editions/42"');
-		expect(body).toContain('href="/papers/demo/editions/41"');
+		expect(body).toContain('href="/papers/paper/editions/42"');
+		expect(body).toContain('href="/papers/paper/editions/41"');
 	});
 
 	it('says so when the sidebar leaves older editions out', () => {
-		expect(html(DEMO, null, [{ number: 42, localDate: '2026-10-12' }], true)).toContain(
+		expect(html(PAPER, null, [{ number: 42, localDate: '2026-10-12' }], true)).toContain(
 			'Showing the newest'
 		);
 	});
 
 	it('puts every story in its own zoomable article', () => {
 		const articles = [...page.matchAll(/<article[^>]*\bid="(story-[^"]+)"/g)].map((m) => m[1]);
-		expect(articles).toHaveLength(DEMO.items.length);
+		expect(articles).toHaveLength(PAPER.items.length);
 		expect(new Set(articles).size).toBe(articles.length);
-		for (const item of DEMO.items) {
+		for (const item of PAPER.items) {
 			expect(articles).toContain(`story-${item.sectionKey}-${item.position}`);
 		}
 	});
 
 	it('gives each story an open link to its own fragment', () => {
-		for (const item of DEMO.items) {
+		for (const item of PAPER.items) {
 			const id = `story-${item.sectionKey}-${item.position}`;
 			expect(page).toContain(`class="story-open" href="#${id}"`);
 		}
@@ -83,7 +125,7 @@ describe('the normal edition', () => {
 	});
 
 	it('prints each story in full, not an excerpt', () => {
-		const lead = DEMO.items.find((i) => i.sectionKey === 'front' && i.position === 0);
+		const lead = PAPER.items.find((i) => i.sectionKey === 'front' && i.position === 0);
 		const last = lead?.body?.findLast((block) => block.kind === 'paragraph');
 		const text = last && last.kind === 'paragraph' ? last.text : '';
 		expect(text.length).toBeGreaterThan(100);
@@ -106,9 +148,9 @@ describe('the normal edition', () => {
 	});
 
 	it('links the previous edition and no newer one', () => {
-		expect(page).toContain('/papers/demo/editions/41');
+		expect(page).toContain('/papers/paper/editions/41');
 		// No. 42 is the newest: nothing links forward.
-		expect(page).not.toContain('/papers/demo/editions/43');
+		expect(page).not.toContain('/papers/paper/editions/43');
 	});
 
 	it('sets one sheet per section, lettered, with the masthead only on the first', () => {
@@ -156,11 +198,11 @@ describe('the normal edition', () => {
 
 	it('names the unavailable source and offers a plain Regenerate form', () => {
 		expect(page).toContain('X/Twitter');
-		expect(page).toMatch(/<form[^>]*method="post"[^>]*action="\/papers\/demo\/editions\/42\/regenerate"/);
+		expect(page).toMatch(/<form[^>]*method="post"[^>]*action="\/papers\/paper\/editions\/42\/regenerate"/);
 	});
 
 	it('posts Finish issue to this edition', () => {
-		expect(page).toMatch(/<form[^>]*method="post"[^>]*action="\/papers\/demo\/editions\/42\/finish"/);
+		expect(page).toMatch(/<form[^>]*method="post"[^>]*action="\/papers\/paper\/editions\/42\/finish"/);
 	});
 });
 
@@ -168,24 +210,24 @@ describe('reader navigation and quiet sections', () => {
 	const quietSections = [{ key: 'front', title: 'Front Page', empty: 'Nothing new since your last edition.' }];
 
 	it('offers the notebook in the fallback reader', () => {
-		expect(html(QUIET)).toMatch(/<a[^>]*href="\/notes"[^>]*>\s*Notebook/);
+		expect(html(EMPTY)).toMatch(/<a[^>]*href="\/notes"[^>]*>\s*Notebook/);
 	});
 
 	it('does not repeat section details when the whole edition is empty', () => {
-		const page = html({ ...QUIET, quietSections });
+		const page = html({ ...EMPTY, quietSections });
 		expect(page).toContain('Nothing new today.');
 		expect(page).not.toContain('Quiet today');
 	});
 
 	it('keeps quiet section details when other stories exist', () => {
-		const page = html({ ...DEMO, quietSections });
+		const page = html({ ...PAPER, quietSections });
 		expect(page).toContain('Quiet today');
 		expect(page).toContain('Nothing new since your last edition.');
 	});
 });
 
 describe('the quiet edition', () => {
-	const page = html(QUIET);
+	const page = html(EMPTY);
 
 	it('says so plainly and renders no stories', () => {
 		expect(page).toContain('Nothing new today.');
@@ -195,7 +237,7 @@ describe('the quiet edition', () => {
 });
 
 describe('the limited edition', () => {
-	const page = html(LIMITED);
+	const page = html(PARTIAL);
 
 	it('shows the partial notice and drops empty sections', () => {
 		expect(page).toContain('Some sources were unavailable for this edition.');
@@ -205,17 +247,17 @@ describe('the limited edition', () => {
 
 	it('still has a zoomable article per story it kept', () => {
 		const articles = [...page.matchAll(/<article[^>]*\bid="story-/g)];
-		expect(articles).toHaveLength(LIMITED.items.length);
+		expect(articles).toHaveLength(PARTIAL.items.length);
 	});
 });
 
 describe('hostile content', () => {
 	it('escapes markup in titles and bodies', () => {
 		const hostile: Edition = {
-			...DEMO,
+			...PAPER,
 			items: [
 				{
-					...DEMO.items[0],
+					...PAPER.items[0],
 					title: '<script>alert(1)</script>',
 					body: [{ kind: 'paragraph', text: '<img src=x onerror=alert(1)>' }],
 					summary: '<b>bold</b>'
@@ -233,8 +275,8 @@ describe('hostile content', () => {
 
 	it('does not turn a javascript: URL into a link', () => {
 		const hostile: Edition = {
-			...DEMO,
-			items: [{ ...DEMO.items[0], url: 'javascript:alert(1)' }],
+			...PAPER,
+			items: [{ ...PAPER.items[0], url: 'javascript:alert(1)' }],
 			notices: []
 		};
 		expect(html(hostile)).not.toContain('javascript:');
@@ -243,7 +285,7 @@ describe('hostile content', () => {
 
 describe('body blocks', () => {
 	const withBody = (body: NonNullable<Edition['items'][number]['body']>, extra = {}): string =>
-		html({ ...DEMO, items: [{ ...DEMO.items[0], body, image: undefined, ...extra }], notices: [] });
+		html({ ...PAPER, items: [{ ...PAPER.items[0], body, image: undefined, ...extra }], notices: [] });
 
 	it('renders every block kind', () => {
 		const page = withBody([
@@ -284,8 +326,8 @@ describe('body blocks', () => {
 
 	it('falls back to the summary when an item has no body', () => {
 		const page = html({
-			...DEMO,
-			items: [{ ...DEMO.items[1], body: undefined, summary: 'Only a summary exists.' }],
+			...PAPER,
+			items: [{ ...PAPER.items[1], body: undefined, summary: 'Only a summary exists.' }],
 			notices: []
 		});
 		expect(page).toContain('Only a summary exists.');
@@ -296,8 +338,8 @@ describe('the next scheduled edition', () => {
 	function withNext(nextEdition: { at: string; timezone: string } | null) {
 		return render(EditionPage, {
 			props: {
-				slug: 'demo',
-				edition: DEMO,
+				slug: 'paper',
+				edition: PAPER,
 				previous: null,
 				next: null,
 				editions: [],
@@ -310,7 +352,7 @@ describe('the next scheduled edition', () => {
 	it("says when it comes, in the paper's timezone, and links to the schedule", () => {
 		const page = withNext({ at: '2026-10-13T11:00:00Z', timezone: 'America/New_York' });
 		expect(page).toContain('Your next edition: Tuesday, October 13 at 7:00 AM.');
-		expect(page).toMatch(/<a[^>]*href="\/papers\/demo\/settings"[^>]*>\s*Change schedule\s*<\/a>/);
+		expect(page).toMatch(/<a[^>]*href="\/papers\/paper\/settings"[^>]*>\s*Change schedule\s*<\/a>/);
 	});
 
 	it('says nothing when no edition is scheduled', () => {

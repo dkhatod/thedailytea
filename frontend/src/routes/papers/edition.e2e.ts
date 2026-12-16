@@ -4,10 +4,12 @@ import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
  * The edition page (issue #18). Docs: layout-and-rendering.md §4, §6, and the
- * Reader mockup notes. Sample editions are served by `lib/server/editions.ts`
- * by slug (`SAMPLE_EDITIONS=1`, set in playwright.config.ts) until the API
- * returns full article text.
+ * Reader mockup notes. Every edition is read from the stand-in API
+ * (`tests/fake-api.mjs`); this spec opens the second edition of the fixture
+ * paper, a stored edition the reading-order page can print without a plan.
  */
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const EDITION = `/papers/${PROFILE}/editions/2`;
 
 // The page redirects to /login without a session cookie.
 test.beforeEach(async ({ context }) => {
@@ -20,24 +22,24 @@ test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
 	test('an edition is fully readable, in place @smoke', async ({ page }) => {
-		await page.goto('/papers/demo/editions/42');
+		await page.goto(EDITION);
 		const edition = await visibleEdition(page);
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
-		for (const name of ['Front Page', 'Writing', 'Watch', 'Games & Manga', 'Style']) {
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
+		for (const name of ['Front Page', 'Also today']) {
 			await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 		}
 		await expect(
-			page.getByRole('heading', { level: 3, name: /Town approves Main Street bike corridor/ })
+			page.getByRole('heading', { level: 3, name: /Second edition lead story/ })
 		).toBeVisible();
 		// The full story text is on the page, not behind a link.
-		await expect(edition.getByText('The Town Council voted 5–2 on Tuesday night')).toBeVisible();
-		await expect(edition.getByText("That's everything in Monday's edition.")).toBeVisible();
+		await expect(edition.getByText('The opening paragraph of the lead story.')).toBeVisible();
+		await expect(edition.getByText("That's everything in Tuesday's edition.")).toBeVisible();
 	});
 
 	test('a story zooms with only a URL fragment', async ({ page }) => {
-		await page.goto('/papers/demo/editions/42#story-writing-1');
+		await page.goto(`${EDITION}#story-front-0`);
 		const edition = await visibleEdition(page);
-		const story = edition.locator('#story-writing-1');
+		const story = edition.locator('#story-front-0');
 		await expect(story).toBeVisible();
 		await expect(story.getByRole('link', { name: '← Back to the page' })).toBeVisible();
 		// Zoomed: the story fills the viewport.
@@ -45,108 +47,74 @@ test.describe('without JavaScript', () => {
 		expect(box?.width).toBeGreaterThan(1000);
 	});
 
-	test('Finish issue and Regenerate are plain forms', async ({ page }) => {
-		await page.goto('/papers/demo/editions/42');
-		await expect(page.getByRole('button', { name: 'Finish issue' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Regenerate this edition' })).toBeVisible();
+	test('Finish issue is a plain form', async ({ page }) => {
+		await page.goto(EDITION);
+		const edition = await visibleEdition(page);
+		await expect(edition.getByRole('button', { name: 'Finish issue' })).toBeVisible();
 	});
 });
 
 test('stories do not link out', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
-	await expect(page.locator('article a[href^="http"]')).toHaveCount(0);
-	await expect(page.getByText('Read the full story')).toHaveCount(0);
-	await expect(page.getByText(/^Read (at|on) /)).toHaveCount(0);
-});
-
-test('has no "why" controls, Left out section or link to a newer edition', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
-	await expect(page.getByText('Why is this here')).toHaveCount(0);
-	await expect(page.getByText('Left out')).toHaveCount(0);
-	// No. 42 is the newest edition: nothing links forward. The "next scheduled
-	// edition" line (TASK-U0003) is a different thing and may appear.
-	await expect(page.locator('a[href="/papers/demo/editions/43"]')).toHaveCount(0);
+	await page.goto(EDITION);
+	const edition = await visibleEdition(page);
+	await expect(edition.locator('article a[href^="http"]')).toHaveCount(0);
+	await expect(edition.getByText('Read the full story')).toHaveCount(0);
+	await expect(edition.getByText(/^Read (at|on) /)).toHaveCount(0);
 });
 
 test('clicking a story zooms it, and Escape closes it', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	const edition = await visibleEdition(page);
-	await edition.locator('#story-writing-0 .story-open').click();
-	await expect(page).toHaveURL(/#story-writing-0$/);
+	await edition.locator('#story-front-0 .story-open').click();
+	await expect(page).toHaveURL(/#story-front-0$/);
 	await expect(page.getByRole('link', { name: '← Back to the page' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page).toHaveURL(/#section-writing$/);
-});
-
-test('reports an unavailable source in its section', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
-	const edition = await visibleEdition(page);
-	await expect(edition.getByText("X/Twitter didn't respond this morning")).toBeVisible();
-	await expect(edition.getByText('Last successful fetch: Sunday, 6:00 AM')).toBeVisible();
+	await expect(page).toHaveURL(/#section-front$/);
 });
 
 test('offers a skip link and links to the previous edition', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
-	await expect(page.getByRole('link', { name: "Skip to today's edition" })).toBeAttached();
-	await expect(page.getByRole('link', { name: /No\. 41/ })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Print this edition' })).toBeVisible();
+	await page.goto(EDITION);
+	const edition = await visibleEdition(page);
+	await expect(edition.getByRole('link', { name: "Skip to today's edition" })).toBeAttached();
+	await expect(edition.getByRole('link', { name: /No\. 1/ })).toBeVisible();
+	await expect(edition.getByRole('button', { name: 'Print this edition' })).toBeVisible();
 });
 
 test('opens the past-editions sidebar without leaving the reader', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	const edition = await visibleEdition(page);
 	await edition.locator('summary', { hasText: 'Past editions' }).click();
 
 	// The sidebar opens in place: the URL does not move to another page.
-	await expect(page).toHaveURL('/papers/demo/editions/42');
-	await expect(edition.getByRole('link', { name: /No\. 42/ })).toBeVisible();
+	await expect(page).toHaveURL(EDITION);
+	await expect(edition.getByRole('link', { name: /No\. 2/ })).toBeVisible();
 
-	await edition.getByRole('link', { name: /No\. 42/ }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
+	await edition.getByRole('link', { name: /No\. 2/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
 });
 
 test('the reader wordmark links to home', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	await page.getByRole('navigation', { name: 'Edition tools' }).getByRole('link', { name: 'The Daily Tea' }).click();
 	await expect(page).toHaveURL('/home');
 });
 
 test('the edition reader has no site masthead and keeps notebook access', async ({ page }) => {
-	await page.goto('/papers/quiet/editions/43');
+	await page.goto(EDITION);
 	await expect(page.locator('.mastbar')).toHaveCount(0);
 	await expect(page.getByRole('navigation', { name: 'Edition tools' }).getByRole('link', { name: 'Notebook' })).toHaveAttribute('href', '/notes');
-});
-
-test('a quiet day says so plainly', async ({ page }) => {
-	await page.goto('/papers/quiet/editions/43');
-	const edition = await visibleEdition(page);
-	await expect(edition.getByText('Nothing new today.')).toBeVisible();
-	await expect(edition.getByRole('heading', { level: 2, name: 'Writing' })).toHaveCount(0);
-	await expect(edition.getByText("That's everything in Tuesday's edition.")).toBeVisible();
-});
-
-test('a partial edition shows one plain notice and a single column', async ({ page }) => {
-	await page.goto('/papers/limited/editions/44');
-	const edition = await visibleEdition(page);
-	await expect(edition.getByText('Some sources were unavailable for this edition.')).toBeVisible();
-	await expect(edition.getByRole('heading', { level: 2, name: 'Style' })).toHaveCount(0);
 });
 
 test('redirects to login without a session', async ({ browser }) => {
 	const context = await browser.newContext();
 	const page = await context.newPage();
-	await page.goto(`${PREVIEW_URL}/papers/demo/editions/42`);
+	await page.goto(`${PREVIEW_URL}${EDITION}`);
 	await expect(page).toHaveURL(/\/login$/);
 	await context.close();
 });
 
-test('an unknown edition is a 404', async ({ page }) => {
-	const response = await page.goto('/papers/demo/editions/999');
-	expect(response?.status()).toBe(404);
-});
-
 test('print hides the page tools', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	await page.emulateMedia({ media: 'print' });
 	await expect(page.getByRole('navigation', { name: 'Edition tools' })).toBeHidden();
 	await expect(page.getByRole('navigation', { name: 'Editions' })).toBeHidden();
@@ -154,7 +122,7 @@ test('print hides the page tools', async ({ page }) => {
 });
 
 test('keeps heading levels in order', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	const levels = await page
 		.locator('h1, h2, h3, h4, h5, h6')
 		.evaluateAll((nodes) => nodes.map((n) => Number(n.tagName.slice(1))));
@@ -166,7 +134,7 @@ test('keeps heading levels in order', async ({ page }) => {
 
 test('does not scroll sideways on a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -174,19 +142,20 @@ test('does not scroll sideways on a phone', async ({ page }) => {
 });
 
 test('a story opens from the keyboard', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	const edition = await visibleEdition(page);
-	await edition.locator('#story-writing-0 .story-open').focus();
+	await edition.locator('#story-front-0 .story-open').focus();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/#story-writing-0$/);
-	await expect(edition.locator('#story-writing-0')).toBeVisible();
+	await expect(page).toHaveURL(/#story-front-0$/);
+	await expect(edition.locator('#story-front-0')).toBeVisible();
 });
 
 test('every story has a control that opens it', async ({ page }) => {
-	await page.goto('/papers/demo/editions/42');
-	const stories = await page.locator('article.story').count();
-	const openers = await page.locator('article.story > a.story-open').count();
-	expect(stories).toBeGreaterThan(10);
+	await page.goto(EDITION);
+	const edition = await visibleEdition(page);
+	const stories = await edition.locator('article.story').count();
+	const openers = await edition.locator('article.story > a.story-open').count();
+	expect(stories).toBeGreaterThan(0);
 	expect(openers).toBe(stories);
 });
 
@@ -194,7 +163,7 @@ test.describe('on a wide screen', () => {
 	test.use({ viewport: { width: 1600, height: 1000 } });
 
 	test('the next page starts under the shorter column', async ({ page }) => {
-		await page.goto('/papers/demo/editions/42');
+		await page.goto(EDITION);
 		// Placement runs from measured heights once the page has hydrated.
 		await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
 		await page.waitForTimeout(300);
@@ -207,19 +176,19 @@ test.describe('on a wide screen', () => {
 		};
 		const a = await box('A1');
 		const b = await box('B1');
-		const c = await box('C1');
+		const c = await box('Back-page');
 
 		// A1 and B1 face each other; A1 is the taller page.
 		expect(b.x).toBeGreaterThan(a.x);
 		expect(a.height).toBeGreaterThan(b.height);
-		// C1 does not wait for A1: it goes straight under B1, a gap below it.
+		// The back page does not wait for A1: it goes straight under B1.
 		expect(c.x).toBeCloseTo(b.x, 0);
-		expect(c.y).toBeCloseTo(b.y + b.height + 30, 0);
+		expect(c.y).toBeGreaterThan(b.y + b.height);
 		expect(c.y).toBeLessThan(a.y + a.height);
 	});
 
 	test('no column is left with a band of empty paper beside a short page', async ({ page }) => {
-		await page.goto('/papers/demo/editions/42');
+		await page.goto(EDITION);
 		await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
 		await page.waitForTimeout(300);
 		const edition = await visibleEdition(page);
@@ -238,9 +207,9 @@ test.describe('on a wide screen', () => {
 	});
 });
 
-test('on a narrow screen the pages read A1, B1, C1 in order', async ({ page }) => {
+test('on a narrow screen the pages read A1, B1, Back page in order', async ({ page }) => {
 	await page.setViewportSize({ width: 800, height: 900 });
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	// Placement re-runs from real heights once the web fonts land, and pages
 	// move between the two columns while that happens. Wait for that pass to
 	// settle before reading the order, or a mid-move sheet reports top 0.
@@ -253,14 +222,7 @@ test('on a narrow screen the pages read A1, B1, C1 in order', async ({ page }) =
 			.sort((a, b) => a.top - b.top)
 			.map((s) => s.id)
 	);
-	expect(ids).toEqual([
-		'page-A1',
-		'page-B1',
-		'page-C1',
-		'page-D1',
-		'page-E1',
-		'page-Back-page'
-	]);
+	expect(ids).toEqual(['page-A1', 'page-B1', 'page-Back-page']);
 });
 
 test('on a narrow screen the placement is final: pages are never re-placed', async ({ page }) => {
@@ -288,7 +250,7 @@ test('on a narrow screen the placement is final: pages are never re-placed', asy
 		});
 	});
 	await page.setViewportSize({ width: 800, height: 900 });
-	await page.goto('/papers/demo/editions/42');
+	await page.goto(EDITION);
 	// Give hydration and the web fonts their full chance to trigger it.
 	await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);

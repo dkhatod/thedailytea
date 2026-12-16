@@ -84,7 +84,6 @@ function reader(fetchFn: unknown, token: string | null = 'session-token') {
 }
 
 beforeEach(() => {
-	vi.stubEnv('SAMPLE_EDITIONS', '');
 	vi.stubEnv('INTERNAL_API_URL', 'http://api.test');
 });
 
@@ -288,34 +287,6 @@ describe('loadEdition failure mapping', () => {
 	it('maps a vanished detail to 404', async () => {
 		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, {});
 		await expect(loadEdition(reader(fetchFn), PROFILE, 1)).rejects.toMatchObject({ status: 404 });
-	});
-});
-
-describe('loadEdition in sample mode', () => {
-	beforeEach(() => vi.stubEnv('SAMPLE_EDITIONS', '1'));
-	it('serves a sample edition without calling the API', async () => {
-		const fetchFn = vi.fn();
-		const data = await loadEdition(reader(fetchFn), 'demo', 42);
-
-		expect(data.edition.number).toBe(42);
-		expect(data.previous?.number).toBe(41);
-		expect(fetchFn).not.toHaveBeenCalled();
-	});
-
-	it('answers 404, not a network error, for a sample paper with an unknown number', async () => {
-		const fetchFn = vi.fn();
-		await expect(loadEdition(reader(fetchFn), 'demo', 999)).rejects.toMatchObject({ status: 404 });
-		expect(fetchFn).not.toHaveBeenCalled();
-	});
-
-	it('reads the API for a slug that is not a sample', async () => {
-		const fetchFn = vi.fn(async () => {
-			throw new TypeError('fetch failed');
-		});
-		await expect(loadEdition(reader(fetchFn), 'not-a-sample', 1)).rejects.toMatchObject({
-			status: 503
-		});
-		expect(fetchFn).toHaveBeenCalled();
 	});
 });
 

@@ -4,10 +4,6 @@
  * Reads the paper's edition list to find the edition by number, then its
  * detail, forwarding the session cookie on the internal network, as `api.ts`
  * does for auth. FastAPI is never reached from the browser.
- *
- * `SAMPLE_EDITIONS=1` serves the hand-written editions in `fixtures.ts` for
- * the slugs `demo`, `quiet` and `limited`. It exists for design work and the
- * Playwright suite, because the real API does not return media or bylines yet.
  */
 import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
@@ -16,7 +12,6 @@ import type { EditionPageData, NextEdition } from '../layout/types';
 import type { PagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
 import { readerPath } from '../paper/routes';
-import { FIXTURES } from './fixtures';
 
 const SESSION_COOKIE = 'tdt_session';
 const PAGE_SIZE = 100;
@@ -106,22 +101,6 @@ export async function loadEdition(
 	slug: string,
 	number: number
 ): Promise<EditionPageData> {
-	// A sample paper answers for itself: a number it does not have is a 404,
-	// not a fall-through to an API that may not be running.
-	if (process.env.SAMPLE_EDITIONS === '1' && slug in FIXTURES) {
-		const sample = FIXTURES[slug];
-		if (sample.number !== number) error(404, 'Edition not found');
-		const earlier = number > 1 ? number - 1 : null;
-		return {
-			slug,
-			edition: sample,
-			previous: earlier ? { number: earlier, localDate: shiftDay(sample.localDate, -1) } : null,
-			next: null,
-			editions: [{ number: sample.number, localDate: sample.localDate }],
-			hasMore: false
-		};
-	}
-
 	const token = reader.cookies.get(SESSION_COOKIE);
 	if (!token) redirect(303, '/login');
 
@@ -140,8 +119,7 @@ export async function loadEdition(
 	edition.planUrl = planUrlFor(found.match.id, edition.composerVersion);
 	return {
 		slug,
-		// The id the reader records an open against (ADR-0096 §3c). The sample editions
-		// above have none: no API answers for them, so there is nothing to record.
+		// The id the reader records an open against (ADR-0096 §3c).
 		editionId: found.match.id,
 		edition,
 		editions: found.newest.map((s) => editionLink(s)),
@@ -188,12 +166,6 @@ async function readNextEdition(
 	} catch {
 		return null;
 	}
-}
-
-function shiftDay(localDate: string, days: number): string {
-	const day = new Date(`${localDate}T00:00:00Z`);
-	day.setUTCDate(day.getUTCDate() + days);
-	return day.toISOString().slice(0, 10);
 }
 
 /**

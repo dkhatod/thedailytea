@@ -90,7 +90,6 @@ EXEMPT = (
     "frontend/scripts/",  # hand-run build tooling, outside the type gate for the same reason
     "conftest.py",  # root pytest wiring, not a module
     "backend/vulture_whitelist.py",  # names only, no code
-    "backend/_beat_demo.py",  # one-off demo
 )
 
 #: A file under 50 lines has no size design signal; its recorded budget is noise.
