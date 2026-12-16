@@ -37,3 +37,8 @@ scripts/memguard.sh` clean.
    closed.
 4. `TDT_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
    silently means "wait". Named, not changed (the brief calls it invalid to `Settings`).
+
+## lane/empty-owner — the three measures of "empty"
+Next command: `PYTHONPATH=backend uv run python /tmp/eo-recon/r3.py` to print a4 margins and the sheet-share/slack pair.
+Open question: whether the orphan's finding is wired into compose (not in this pass: sanctioned files carry classification).
+Last thing that worked: `page_holes` refuses p29 (12-01, 0.660 air, slack 637) because `page.desk == ''` — the page is nobody's (cross-desk rundown), so the ladder has no entitled material to offer. The brief's "no body words" gate is not the one that fires.
