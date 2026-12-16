@@ -84,18 +84,32 @@ mutants between them). What the queue therefore cannot see, stated precisely:
 **`detectors` is file-granular, and that is the loudest caveat here.** A file whose *one* test
 noticed a break makes every test in it judgeable. One map made that concrete: adding
 `backend/app/core/picture_quality.py` (8 judged, 4 killed) took the queue from **34 to 208**, because
-**15 test files** killed one of its mutants. 174 of the 208 rows rest on that single map, and **54
-rest on their own file killing exactly one mutant** — a sibling noticed the break, not the test.
+**15 test files** killed one of its mutants.
 
-**The queue size is a function of how many modules are mapped.** Each map adds every test file that
-killed one of its mutants, so mapping `layouts.py` (6 mutants, 3 killed) took the queue from **208 to
-417** and doubled `redundant` 65 → 149 **without a single test changing**. A rise after a new map is
-expected and is not a regression; a rise with no new map is, and that is what the pin detects. The
-pin's own reason field says this, so the next lane does not read 417 as a verdict on the suite.
+**The queue size is a function of how many modules are mapped** — measured, not inferred. Removing
+the `layouts.json` map returns the queue to exactly **208**; restoring it returns **417**. Mapping
+`layouts.py` (6 mutants, 3 killed) doubled `redundant` 65 → 149 **without a single test changing**. A
+rise after a new map is expected and is not a regression; a rise with no new map is, and that is what
+the pin detects. The pin's own reason field says this, so the next lane does not read 417 as a
+verdict on the suite.
 
-So every row carries `judged by: <module>×N`, where N is how many of that map's mutants *its own
-file* killed, and the report prints the weak-evidence count beside the total. Read a row with `×1`
-as "not contradicted", not as "proved to be a mirror".
+**The evidence behind each row is thin, and the first number quoted here was too kind.** Every row
+carries `judged by: <module>×N`, where N is how many *distinct* mutants of that map **its own file**
+noticed. Counted correctly:
+
+```
+rows by how many distinct mutants their file noticed:
+    >=1: 417   >=2: 216   >=3: 83   >=5: 19
+```
+
+**201 of the 417 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
+break, not the test — and only 19 rest on five or more. Read a low-share row as *not contradicted*,
+not as a proved mirror. An earlier revision of this page said 54, because `kill_share` counted
+killer nodeids rather than distinct mutants: a mutant killed by three tests in one file added three
+to that file's share, which inflated every number and hid precisely the weak rows an owner needs to
+see first. The bug was found by printing the distribution and seeing a share of 97 against a map that
+judged 44. A second implementation recounting from the raw maps agrees with the committed file on
+all 417 rows.
 
 Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
 — `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and

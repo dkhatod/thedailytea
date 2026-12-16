@@ -522,3 +522,36 @@ def test_every_map_records_how_it_chose_its_tests() -> None:
                 f"{path.relative_to(ROOT)} killed nothing and judged nothing: it is neither a map"
                 " nor a detection finding"
             )
+
+
+def test_a_files_share_counts_distinct_mutants_not_killer_nodeids() -> None:
+    """One mutant killed by three tests in one file is ONE mutant that file noticed.
+
+    Counting killer nodeids made a file's share read 97 against a map that judged 44, and it
+    flattered every row: shares were inflated, so the rows resting on a single mutant — the ones an
+    owner must see first — were hidden. 201 of 417 rows turned out to be those rows, not 54.
+    """
+    documents = [
+        {
+            "module": "backend/app/core/matte.py",
+            "all_killers": True,
+            "judged": 1,
+            "killed": 1,
+            "mutants": [
+                {
+                    "ident": "cmp@10#0",
+                    "verdict": "killed",
+                    "files": ["backend/tests/test_a.py"],
+                    "killers": [
+                        "backend/tests/test_a.py::test_one",
+                        "backend/tests/test_a.py::test_two",
+                        "backend/tests/test_a.py::test_three",
+                    ],
+                }
+            ],
+        }
+    ]
+    share = test_taxonomy.kill_share(documents)
+    assert share["backend/tests/test_a.py"] == {"backend/app/core/matte.py": 1}, (
+        f"three killer nodeids in one file for one mutant counted as {share}"
+    )
