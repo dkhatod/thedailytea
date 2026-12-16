@@ -204,6 +204,21 @@ so **19 remain**. They are the table below;
 `[a4]`-style extras appear only when the corpus is present. What the tasks fixed, and why each was a
 stale oracle rather than a defect:
 
+**Re-measured 16 December 2026 (nightly `49819398551` on `5cb7626ec`, reproduced at `7d95332c6`,
+corpus absent).** `uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p
+no:randomly` ran `19 failed, 5080 passed, 228 skipped, 4 xfailed` — five causes, fixed together
+(`evidence/worklogs/lanes/nightly-coverage-red.md`): 14 setup errors in
+`test_composition_dead_names.py` because `scripts/check_dead_names.py` imported its sibling
+`found_nothing` at module scope and could not be loaded by path (`main()` now puts `ROOT` on
+`sys.path` and imports `scripts.found_nothing`); two ghost allowlist rows in
+`test_reason_coverage.py` (`cover.opening_index`, `cover.opening_index_absent`, deleted by
+`a7b8369b4`); a stale `PENDING_WIRING` row in `test_curated_tokens.py` (`longread-standfirst`,
+wired by `2ac984288`, now a `WIRED` pin on `cover-opening-text`); the drifted
+`frontend/src/lib/curated/fixtures/lead.json` (`41f3e1158` added `kind` and `block_index` to the
+plan's text lines; regenerated from `app.curated.dev.skeleton`); and a stale
+`test_curated_more_title_handles.py` oracle (`89228556e` made a six-item single-desk paper
+More-less, so it now uses `_busy_plan()`'s overflowing day, which prints a More page).
+
 | what moved | why |
 |---|---|
 | every test that forced `source_desks={"src1": "watching"}` to draw the anime form | the Anime desk holds that form since ADR-0148 (`anime.grid` → `desk_id: anime`), so the fixture must name the desk the route states |

@@ -1314,6 +1314,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
 | `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 3 | 57 |
 | `append` | `scripts/life_sources.py::append` | Append only what is new, one JSON object per line, and never rewrite an old row. | 3 | 10 |
+| `found_nothing` | `scripts/found_nothing.py::found_nothing` | What was searched and the tree it was searched at: the reader's evidence that it ran. | 3 | 3 |
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
 | `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
@@ -1322,7 +1323,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Row` | `scripts/report_facts.py::Row` | A fact, its cells, and the one place its rules live. | 2 | 6 |
 | `as_utc` | `scripts/life_sources.py::as_utc` | A timestamp as UTC, from an ISO string, an epoch number or a datetime. | 2 | 22 |
 | `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
-| `found_nothing` | `scripts/found_nothing.py::found_nothing` | What was searched and the tree it was searched at: the reader's evidence that it ran. | 2 | 3 |
 | `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
 | `read_claims` | `scripts/life_sources.py::read_claims` | Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path). | 2 | 19 |
 | `read_events` | `scripts/life_sources.py::read_events` | Every row the file holds. | 2 | 15 |
