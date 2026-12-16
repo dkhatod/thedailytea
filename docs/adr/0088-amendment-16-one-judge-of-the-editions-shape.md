@@ -38,7 +38,7 @@ form every time.
    incumbent and kept only on a strict rank improvement; no product of dimensions is composed.
 
 2. **Admissible sets with reasons.** `editor/route.py::select_routes`,
-   `editor/order.py::eligible_leads`, `editor/plan.py::make_plan_set` and
+   `editor/plan.py::eligible_leads`, `editor/plan.py::make_plan_set` and
    `flow/furniture/covers.py::covers_for` emit every choice their existing rules allow, each with
    `{kind, code, params}` reasons. The first-match functions remain wrappers for callers that
    need one answer. A new reason code gains a sentence in the style's `words.json` and a

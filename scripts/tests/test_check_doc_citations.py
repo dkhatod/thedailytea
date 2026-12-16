@@ -201,3 +201,73 @@ def test_a_guard_string_is_a_mention_not_a_citation(check: Any, tmp_path: Path) 
         'GUARD = "Makefile::SCOPED_STATIC::uv run ruff"\n',
     )
     assert check.scan(tmp_path) == []
+
+
+# --- a record that writes a whole path is read even with no line and no symbol -------------------
+#
+# ADR-0095 specified the one resolver at `backend/app/core/sources/names.py`. Nobody ever wrote that
+# file -- the resolver is `curated/contracts/facts.py::source_display_name` -- and the sweep read
+# past it for a month, because `_walk` yielded a citation only when a `:NN` or a `::symbol` followed
+# it. A lane following the ADR to that path found nothing and had to decide whether the ADR or the
+# tree was wrong. The four tests below pin the two halves of the repaired rule: the whole path is
+# read where a decision is recorded, and the shorthand beside it stays as lenient as it was.
+
+
+def test_a_whole_path_in_a_decision_record_is_read_and_a_phantom_is_a_finding(
+    check: Any, tmp_path: Path
+) -> None:
+    """The regression: ADR-0095's line, in the form that made it invisible."""
+    write(tmp_path, "backend/app/curated/contracts/facts.py", "def source_display_name(): ...\n")
+    doc(tmp_path, "# backend/app/core/sources/names.py  — the one resolver")
+    (finding,) = check.scan(tmp_path)
+    assert finding.problem == "missing file", finding
+    assert finding.cited == "backend/app/core/sources/names.py", finding
+    assert finding.line == 3, finding
+
+
+def test_a_whole_path_in_an_operator_page_is_read_too(check: Any, tmp_path: Path) -> None:
+    """`docs/harness/` is where an operator follows a path today, not a date: same rule."""
+    write(tmp_path, "docs/harness/HOWTO-tooling.md", "# Tools\n\nrun `backend/app/tools/gone.py`\n")
+    (finding,) = check.scan(tmp_path)
+    assert finding.problem == "missing file", finding
+    assert finding.doc == "docs/harness/HOWTO-tooling.md", finding
+
+
+def test_the_whole_path_rule_reads_a_record_and_not_a_shorthand(check: Any, tmp_path: Path) -> None:
+    """Positive control for scope, both halves on one tree.
+
+    `flow/pour.py` is a doc's shorthand, resolved by basename, and it must stay no finding. A page
+    outside the records keeps the old leniency, so the rule did not quietly turn every prose
+    `something.py` in `docs/` into a citation: only a written location is held to being one.
+    """
+    write(tmp_path, "backend/app/curated/flow/pour.py", "x = 1\n")
+    doc(tmp_path, "the pour (`flow/pour.py`) and `backend/app/core/sources/names.py`")
+    write(
+        tmp_path, "docs/notes.md", "# Notes\n\nthe resolver (`backend/app/core/sources/names.py`)\n"
+    )
+    findings = check.scan(tmp_path)
+    assert [one.cited for one in findings] == ["backend/app/core/sources/names.py"], findings
+
+
+def test_the_whole_path_reader_prints_its_count(check: Any) -> None:
+    """A rule that reads nothing is green, so the count a skip would zero is asserted."""
+    counted = check.read(ROOT)
+    assert counted["docs/adr/"] > 200, counted
+    assert set(counted) == set(check.RECORD_TREES), counted
+
+
+def test_the_ledger_never_outlives_the_document_or_the_absence_it_licenses(check: Any) -> None:
+    """The debt may only shrink, and it may not be spent twice.
+
+    Two ways an entry goes bad, both silent without this test: the doc stops saying the path (the
+    licence is now a spare key), or the path is written again (the entry licenses a phantom that is
+    no longer here). Either way the entry is false and has to leave the ledger.
+    """
+    stale = []
+    for relative, cited in check.BARE_PATH_LEDGER:
+        text = (ROOT / relative).read_text(encoding="utf-8", errors="replace")
+        if cited not in text:
+            stale.append(f"{relative} no longer says {cited}")
+        if (ROOT / cited).is_file():
+            stale.append(f"{cited} exists again, so {relative} needs no licence for it")
+    assert not stale, "\n".join(stale)

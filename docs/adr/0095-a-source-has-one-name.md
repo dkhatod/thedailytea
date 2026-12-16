@@ -55,8 +55,9 @@ function, and print that resolver's answer everywhere.
 ### 1. One resolver
 
 ```python
-# backend/app/core/sources/names.py  — pure: no database, no network, no imports from app.*
-NameKind = Literal["alias", "stated", "domain", "omitted"]
+# backend/app/curated/contracts/facts.py::source_display_name — the tiers are the fact's own
+# source_name_kind, which is why the resolver reads a name and a kind, never a database
+NameKind = Literal["stated", "label", "domain", "omitted"]
 
 
 @dataclass(frozen=True)
