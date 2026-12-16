@@ -32,10 +32,11 @@ silently ran fewer tests than the risk would be worse than the slow one it repla
 (`make find`, `measure`, `owns`) was unused because nothing broke when a lane skipped it, so the
 one place every lane already stands now says what it ran: the test files attributable to the diff,
 each with the one command that runs it, and a line naming `make owns TERM=` when the change has no
-single subject. It is read off the same `Selection` whose `FILES=` the run was handed, never off a
-second listing — a plan is worth printing only where it *equals* what ran. `--plan` prints that
-block alone, for piping, and exits 1 when it names no test: an empty plan that exits 0 would read
-as a pass.
+single subject. It is read off the same `Selection`, and the same `route()`, the run was given —
+never off a second listing — so a plan is worth printing only where it *equals* what ran. `--plan`
+prints that block alone, for piping, and exits 1 when it names no test: when the graph cannot
+attribute the change it says so and names the suite the gate will run instead, and an empty plan
+that exits 0 would read as a pass.
 
 Exit: the child's own code — the static stage's, the selected run's, or the whole suite's. Never a
 summary's, and never a pipeline's (the defect `scripts/tests_cmd.py` was written to end).
@@ -105,15 +106,46 @@ def unattributed(found: Selection) -> str:
     return "empty selection: no test reaches these files through an import"
 
 
+#: What the gate does with a selection: the whole suite, the selected files, or nothing at all
+#: because the branch changed no python. Named so the run and the plan read one decision.
+DOC_ONLY = "doc-only"
+WHOLE_SUITE = "suite"
+SELECTED = "selected"
+
+
+def route(found: Selection) -> str:
+    """The branch `main` takes, in one place so the plan cannot read a different one.
+
+    `impact.select` sets `fallback` **with `tests` left intact** on three of its rungs -- `blind`
+    (`no importer: …`), `loaded` and `removed-and-not-naming` -- and the gate hands the whole suite
+    back on `fallback` whatever `tests` says. A plan that read `tests` alone named files from a run
+    that executed none of them: "edit one imported module and one file nothing imports" arrived
+    here as `fallback` *plus* a test file, and `--plan` printed it as the plan. That is the lie
+    this lane exists to refuse, one branch over from where it was refused.
+    """
+    if not found.fallback and not found.changed and not found.removed:
+        return DOC_ONLY
+    if found.fallback or not found.tests:
+        return WHOLE_SUITE
+    return SELECTED
+
+
 def plan_lines(found: Selection) -> list[str]:
     """The plan: the test files attributable to this diff, each with the command that runs it.
 
-    Read off the same `Selection` the run hands to `make tests`, never off a second listing: a
-    plan is worth printing only where it *equals* what ran, and one that names a test the run
+    Read off the same `Selection` and the same `route()` the run reads, never off a second listing:
+    a plan is worth printing only where it *equals* what ran, and one that names a test the run
     skips is a lie with a friendly face. Ten lines at most.
     """
-    if not found.tests:
-        return [f"plan: no test is attributable to these files — {unattributed(found)}"]
+    kind = route(found)
+    if kind != SELECTED:
+        lines = [f"plan: no test is attributable to these files — {unattributed(found)}"]
+        if kind == WHOLE_SUITE:
+            # `impact-base` already answers this in these words: the selection is not the answer
+            # and the floor is the suite. The plan names the command the gate will actually run,
+            # because a reader piping `--plan` has nothing else to go on.
+            lines.append("  the gate runs the whole suite instead: make verify-fast")
+        return lines
     scope = f"{len(found.tests)} test file(s) against {found.base}"
     if len(found.tests) > PLAN_FILES:
         # One command names every file, and it is the one this gate ran: nothing is dropped to
@@ -134,15 +166,15 @@ def plan_lines(found: Selection) -> list[str]:
 
 
 def print_plan(found: Selection) -> int:
-    """`--plan`: the plan alone, and a non-zero exit when it names no test.
+    """`--plan`: the plan alone, and a non-zero exit unless it names tests that will run.
 
     An empty plan that exits 0 is the empty success this lane exists to end: a pipe, or a lane,
-    would read "nothing to run" as "nothing failed". 1 is this mode's own "empty" -- 2 stays the
-    refused base's, and a plan never spends a child to answer.
+    would read "nothing to run" as "nothing failed". 1 is this mode's own "nothing attributable"
+    -- 2 stays the refused base's, and a plan never spends a child to answer.
     """
     for line in plan_lines(found):
         print(line)
-    return 0 if found.tests else 1
+    return 0 if route(found) == SELECTED else 1
 
 
 def _run(argv: list[str], run: Runner) -> tuple[int, float]:
@@ -209,7 +241,7 @@ def main(
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
     # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
     # printed a green -- the one shape of this gate that reports a pass it did not earn.
-    if not found.fallback and not found.changed and not found.removed:
+    if route(found) == DOC_ONLY:
         # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
         # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target
         # exists to name. Said out loud, so the emptiness is a measurement and not an accident.
@@ -218,7 +250,7 @@ def main(
             f" static stage above is the whole answer ({static_seconds:.1f} s)"
         )
         return 0
-    if found.fallback or not found.tests:
+    if route(found) == WHOLE_SUITE:
         why = found.fallback or "empty selection: no test reaches these files through an import"
         print(f"verify-changed: fell back to the whole suite — {why}")
         if found.cap_hit:
