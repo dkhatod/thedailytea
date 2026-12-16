@@ -57,9 +57,10 @@ review of `1f7634f41`, and the assertion that closes each:
    to `scripts/`, `harness/` and `evidence/` (`suppression_ratchet._TYPE_IGNORE_DIRS`): the walk
    also reads 63 of them across 30 files there, and the 382 legacy backend ones are frozen by
    count (`FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, measured over the complement of `_TYPE_IGNORE_DIRS`:
-   `backend/` 382, `frontend/` 0, `plugins/` 0 today) rather than demanded as rows — a new ignore
-   in an existing tree reds the count, a new top-level tree is a new key and reds too, and a
-   removed one lowers the constant in the same commit. The walker lives in
+   `backend/` 382, `frontend/` 0, `plugins/` 0, loose root files `.` 0 today; gitignored
+   top-level scratch trees are out of scope by git's own list) rather than demanded as rows — a
+   new ignore in an existing tree reds the count, a new top-level tree is a new key and reds too,
+   and a removed one lowers the constant in the same commit. The walker lives in
    `scripts/tests/suppression_ratchet.py` since the rule outgrew this file's 700-line budget.
    Its limit, measured: **config entries are not in the printed suppressed count** — emptying
    `ignore-missing-imports` raised it 1 024 → 1 110 on the base this file was written against (the
@@ -495,6 +496,23 @@ def test_a_new_type_ignore_in_a_new_top_level_tree_is_red(tmp_path: Path) -> Non
     seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
     assert seen == {"tools": 1} and seen != frozen, (
         f"a `# type: ignore[...]` in a new top-level tree stayed invisible: {seen} vs {frozen}"
+    )
+
+
+def test_the_complement_walk_reads_a_loose_root_file_and_a_top_level_build(tmp_path: Path) -> None:
+    """The pass-3 gap: root files were skipped and a top-level `build/` fell to `_UNREAD_DIRS`."""
+    probe = tmp_path / "probe.py"
+    probe.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
+    assert seen == {".": 1} and seen != suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES, (
+        f"a loose root .py with a live ignore stayed invisible: {seen}"
+    )
+    built = tmp_path / "build" / "x.py"
+    built.parent.mkdir()
+    built.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
+    seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
+    assert seen == {".": 1, "build": 1}, (
+        f"a top-level build/ x.py was skipped as unread, though it is a top-level tree: {seen}"
     )
 
 

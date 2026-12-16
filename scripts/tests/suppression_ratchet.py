@@ -7,7 +7,9 @@ added: the rules are one owner here, and the test that calls them stays a list o
 from __future__ import annotations
 
 import io
+import os
 import re
+import subprocess
 import tokenize
 import tomllib
 from collections import Counter
@@ -69,12 +71,13 @@ _TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
 #: The trees `_TYPE_IGNORE_DIRS` leaves out, whose `# type: ignore` comments are frozen instead of
 #: tabled (382 legacy backend comments in 151 files would be 151 invented reasons). The walk takes
 #: the complement rather than this hand-written list: every non-hidden top-level tree holding a
-#: `.py`/`.pyi` is a key, so a new top-level tree (`tools/x.py`) is a new key and reds instead of
-#: staying invisible. `frontend/scripts/**` is excluded from pyrefly (`PYREFLY_EXCLUDES`), so the
-#: frontend 0 there is belt-and-braces. The exact tokenized count is asserted against this
-#: constant, so an addition reds without demanding rows, and a removal lowers the number in the
-#: same diff that pays it down — a walk that went blind reads 0 and reds too.
-FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {"backend": 382, "frontend": 0, "plugins": 0}
+#: `.py`/`.pyi` is a key, a loose root file is the key `.`, so a new top-level tree (`tools/x.py`)
+#: or a root `probe.py` is a new key (or a raised `.`) and reds instead of staying invisible.
+#: `frontend/scripts/**` is excluded from pyrefly (`PYREFLY_EXCLUDES`), so the frontend 0 there is
+#: belt-and-braces. The exact tokenized count is asserted against this constant, so an addition
+#: reds without demanding rows, and a removal lowers the number in the same diff that pays it
+#: down — a walk that went blind reads 0 and reds too.
+FROZEN_OUT_OF_SCOPE_TYPE_IGNORES = {".": 0, "backend": 382, "frontend": 0, "plugins": 0}
 #: The directive may follow a ruff `noqa` pragma in the same comment: 300 sites spell it that
 #: way, so an anchored match would lose them. A comment that *documents* the pattern, in
 #: backticks as this file does, is not a suppression — which is why a `#` sitting after a backtick
@@ -141,28 +144,68 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
     return rows
 
 
+def _complement_paths(root: Path) -> list[str]:
+    """Relative `.py`/`.pyi` paths to read: git's file list at a repo top, else the filesystem.
+
+    `git ls-files --cached --others --exclude-standard` is tracked files plus untracked ones the
+    repository does not ignore. That is the rule for top-level trees named in `_UNREAD_DIRS`:
+    `build/`, `dist/`, `.venv/`, `node_modules/`, `__pycache__/`, `.cache/` and `harness-local/`
+    (1 374 scratch files on this tree) are gitignored, so they cannot enter a commit and are out
+    of scope by the repository's own ignore file rather than a hard-coded list. Outside git (the
+    test fixtures) the filesystem is walked.
+    """
+    top = subprocess.run(  # noqa: S603 - fixed git argv, no shell
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"],  # noqa: S607 - git is on PATH
+        capture_output=True,
+        text=True,
+    )
+    if top.returncode == 0 and Path(top.stdout.strip()).resolve() == root.resolve():
+        listed = subprocess.run(  # noqa: S603 - fixed git argv, no shell
+            [  # noqa: S607 - git is on PATH
+                "git",
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            capture_output=True,
+            check=True,
+        )
+        return [
+            name
+            for name in (os.fsdecode(raw) for raw in listed.stdout.split(b"\0"))
+            if name.endswith((".py", ".pyi"))
+        ]
+    return [
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.suffix in {".py", ".pyi"}
+    ]
+
+
 def out_of_scope_type_ignores(root: Path = ROOT) -> dict[str, int]:
     """How many `# type: ignore` comments each top-level tree outside `_TYPE_IGNORE_DIRS` holds.
 
     Same tokenize walk and same regex as `suppressions`, over the complement of
     `_TYPE_IGNORE_DIRS` rather than a hand-written list: every non-hidden top-level directory
-    holding a `.py`/`.pyi` gets a key (0 when it carries none), so a new tree like `tools/` is a
-    new key and reds the parity test instead of staying invisible to the watched walk and the
-    frozen count alike. Loose root files and hidden trees are not top-level project trees.
+    holding a `.py`/`.pyi` gets a key (0 when it carries none), and a loose root file gets the
+    key `.`, so a new tree like `tools/` or a root `probe.py` reds the parity test instead of
+    staying invisible. `_UNREAD_DIRS` applies to nested parts only; a top-level tree named there
+    is read unless the VCS ignores it (`_complement_paths`). Hidden top-level trees are skipped.
     """
     counts: dict[str, int] = {}
-    for path in root.rglob("*"):
-        if path.suffix not in {".py", ".pyi"}:
-            continue
-        relative = path.relative_to(root).as_posix()
+    for relative in _complement_paths(root):
         parts = relative.split("/")
-        if len(parts) < 2 or any(part in _UNREAD_DIRS for part in parts):
+        tree = "." if len(parts) == 1 else parts[0]
+        if tree != "." and (tree.startswith(".") or tree in _TYPE_IGNORE_DIRS):
             continue
-        tree = parts[0]
-        if tree.startswith(".") or tree in _TYPE_IGNORE_DIRS:
+        if any(part in _UNREAD_DIRS for part in parts[1:]):
             continue
         counts.setdefault(tree, 0)
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = (root / relative).read_text(encoding="utf-8", errors="replace")
         if "type:" not in text:
             continue
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
