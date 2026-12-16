@@ -52,13 +52,14 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="brief-check",
         does=(
-            "runs every premise a brief made checkable, refusing `ABSENT`/`DRIFTED`; a `target` row yields "
-            "`RESOLVES` (a name resolving, never what it prints) and only a count row yields `OK`"
+            "runs every premise a brief made checkable, refusing ABSENT and DRIFTED; a "
+            "target row yields RESOLVES (a name resolving, never what it prints) and only a "
+            "count row yields OK"
         ),
         because=(
-            "the answer is a refusal over a corpus the manager owns, not an exit code a gate can read: the "
-            "briefs live in the gitignored brief directory, so a gate here would measure one machine and "
-            "call that coverage"
+            "the answer is a refusal over a corpus the manager owns, not an exit code a gate "
+            "can read: the briefs live in the gitignored brief directory, so a gate here "
+            "would measure one machine and call that coverage"
         ),
     ),
     NonGate(
