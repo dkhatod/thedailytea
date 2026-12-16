@@ -54,7 +54,6 @@ function html(
 				latest,
 				error: null,
 				openSettings: null,
-				appearances: {},
 				settingsError: null,
 				openSetup: null,
 				setupLink: null

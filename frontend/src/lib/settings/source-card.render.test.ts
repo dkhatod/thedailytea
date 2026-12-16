@@ -47,14 +47,13 @@ const row: Source = {
 	last_run_items: 4
 };
 
-const overview: PaperOverview = { paper: null, sources: [], tags: [], catalog: [], plugins: [], job: null, latest: null, appearances: {}, error: null };
+const overview: PaperOverview = { paper: null, sources: [], tags: [], catalog: [], plugins: [], job: null, latest: null, error: null };
 /** The card is a sources-route feature: `?settings=<id>` renders it server-side. */
 const html = (sources: Source[] = []) =>
 	render(HomePage, {
 		props: {
 			params: {},
 			data: { ...overview, sources, openSettings: settings,
-					appearances: {},
 					openSetup: null,
 					setupLink: null, settingsError: null },
 			form: null
