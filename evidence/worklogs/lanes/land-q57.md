@@ -38,8 +38,20 @@ Ten lane commits replayed onto `0aab0be8e`; four conflicted, every conflict a de
 | `scripts/reachable_pins.json` | live 296 | live 298 | `rederive.py` re-derived from the tree: live 299 / manual 9 / one-shot 1 / orphan 2 |
 | `scripts/tip_stamps.json` | walls at `bcfefd731`/`155cdb3d3` | walls at `d42974eed` | took the lane's stamps during replay, then `rederive.py` re-read all four walls at the rebased tip |
 
-## Merge-only red fixed forward
+## Merge-only reds fixed forward
 
+**One: the sizes pin (`scripts/tests/test_check_sizes_write_tree.py`).** The first `make land-suite`
+(735.7 s) came back 1 failed / 1845 passed / 4 skipped: the lane split `reports_sql/core.py` into
+`windows.py` but left its recorded budget at 572 (now 236) and `_shared.py` at 123 (now 87), and
+the >=50 written name set gained `reports_sql/_catalogue.py`, `reports_sql/windows.py`,
+`verify_selection.py`, `harness/tests/test_visibility_report_windows.py` and
+`scripts/tests/test_verify_changed_selection.py`. Fixed with `check_sizes.py --write` on the two
+shrunk files (recorded rows 572 -> 236 and 123 -> 87; recorded >=50 set unchanged) and the
+`PINNED_WRITTEN_50` hash re-pinned to `db871e1268c4`; the test passed and `check_sizes
+--changed 0aab0be8e` still reads 0 over budget / 0 over ceiling. No receipt had been written by
+the red run, so `make land-suite` ran again on the fixed tree.
+
+**Two: the parity suppression.**
 `scripts/tests/test_static_argv_parity.py::test_a_suppression_is_the_house_pattern_or_carries_a_reason`
 failed on the rebased tree: the lane's new `scripts/tests/test_verify_changed_selection.py` carried a
 bare `# type: ignore[arg-type]` on `Selection(**base)` with no row in

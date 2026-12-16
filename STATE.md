@@ -11,9 +11,12 @@ Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (thi
 `scripts/tip_stamps.json` (all four walls re-read green at the rebased tip: sabotage 43/43 BITE exit 0,
 parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
 
-Merge-only red fixed forward: `scripts/tests/test_verify_changed_selection.py` carried a bare
-`# type: ignore[arg-type]`; the base's parity rule classifies it. Replaced with a typed keyword
-fixture (`003e8d7d2`), parity 76 passed. `docs/projection-layer-design.md` §3 line count
+Merge-only reds fixed forward: (1) the first `make land-suite` red on
+`test_check_sizes_write_tree.py` — recorded budgets for `reports_sql/_shared.py` (123 -> 87) and
+`core.py` (572 -> 236) re-recorded, `PINNED_WRITTEN_50` re-pinned for the five new >=50 files;
+(2) `scripts/tests/test_verify_changed_selection.py` carried a bare `# type: ignore[arg-type]`;
+the base's parity rule classifies it. Replaced with a typed keyword fixture (`003e8d7d2`), parity
+76 passed. `docs/projection-layer-design.md` §3 line count
 (`scripts/verify_changed.py` 335 → 382) and §6 wall-input sizes/matrix (scenarios 125 → 127;
 `scripts/lanes.py` now in parameter-proofs + scenarios) followed the census; `test_projection_census.py`
 10 passed.
