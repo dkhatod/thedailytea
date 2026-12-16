@@ -3,11 +3,12 @@
 **Why this file exists.** On 15 Dec the same tree printed `60 errors` on a laptop and `57` in CI,
 both from a line reading `uv run pyrefly check .`, and no log carried the checker's version — so
 "the tree got worse" and "the checker changed" read identically, and a lane spent its start on the
-question. Neither copy of the invocation could answer it: the Makefile holds `PYREFLY_EXCLUDES`
-and `.github/workflows/verify.yml` holds a second, hand-kept copy (pyrefly 1.3 ignores
-`project-excludes` in `pyproject.toml`, facebook/pyrefly#1389, so the list cannot live in one
-config), and the specifier was a range (`>=1.3,<2`), which lets a lock refresh move the checker
-with no code diff to read.
+question. Neither copy could answer it: the Makefile holds `PYREFLY_EXCLUDES`, and the workflow
+used to hold a second, hand-kept copy of the command (pyrefly 1.3 ignores `project-excludes` in
+`pyproject.toml`, facebook/pyrefly#1389). `.github/workflows/verify.yml` now calls the floor verb
+(`make land-check`) instead of spelling the command, so the Makefile is the one owner; the
+specifier used to be a range (`>=1.3,<2`), which lets a lock refresh move the checker with no code
+diff to read.
 
 Three facts make the question mechanical instead of remembered, and each one is a way this gate
 could look right and lie:
@@ -26,12 +27,12 @@ gate (the briefs' rule), so the guard is asserted where it is written.
 **Four ways a lane could buy this gate green without fixing anything**, all measured by the blind
 review of `1f7634f41`, and the assertion that closes each:
 
-1. *Swallow CI's failure* — `|| true` (8 characters) appended to the workflow's pyrefly line, or
-   `continue-on-error: true` (22) on its step, leaves the argv identical and the job green. The
-   step below is refused both: the workflow's pyrefly line must be a bare command (no `|`, no `;`),
-   and the step that holds it may not carry `continue-on-error`. The Makefile recipe line must
-   still `exit 1` after printing the version. Both readers take the *single* match, so a second
-   pyrefly line anywhere — the decoy that would make `re.search` read the harmless one — is red.
+1. *Swallow CI's failure* — `|| true` (8 characters) appended to the workflow's floor line, or
+   `continue-on-error: true` (22) on its step, leaves the verb identical and the job green. The
+   step below is refused both: the floor line must be a bare command (no `|`, no `;`), and the
+   step that holds it may not carry `continue-on-error`. The Makefile recipe line must still
+   `exit 1` after printing the version. Both readers take the *single* match, so a second pyrefly
+   line anywhere — the decoy that would make `re.search` read the harmless one — is red.
 2. *Extend `ignore-missing-imports`* — one line in `pyproject.toml` makes a module `Any` for every
    consumer, so a typo'd symbol imported from it reports `0 errors`. The list is frozen to the 16
    names, each sitting under the numbered mechanism heading that carries its reason, the way
@@ -197,14 +198,11 @@ def _makefile_argv() -> list[str]:
     return argv
 
 
-def _workflow_step_lines() -> list[str]:
-    """Every line of the workflow step that runs pyrefly, its `- name:` line included."""
+def _floor_step_lines() -> list[str]:
+    """Every line of the workflow step that calls the floor verb, its `- name:` line included."""
     lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
-    hits = [index for index, line in enumerate(lines) if PYREFLY in line]
-    assert len(hits) == 1, (
-        f"the workflow runs pyrefly on {len(hits)} lines, not one: a second step could be the "
-        "harmless copy this file reads while the first one runs"
-    )
+    hits = [i for i, line in enumerate(lines) if re.match(r"^\s*run: make land-check\b", line)]
+    assert len(hits) == 1, f"the workflow calls the floor verb on {len(hits)} lines, not one"
     index = hits[0]
     start = next((i for i in range(index, -1, -1) if _STEP.match(lines[i])), 0)
     end = next(
@@ -216,14 +214,6 @@ def _workflow_step_lines() -> list[str]:
         len(lines),
     )
     return lines[start:end]
-
-
-def _workflow_argv() -> list[str]:
-    """The workflow's pyrefly argv, split as written (it is a single bare command)."""
-    check = next(line.strip() for line in _workflow_step_lines() if PYREFLY in line)
-    argv = shlex.split(check)
-    assert argv[:4] == ["uv", "run", "pyrefly", "check"], f"unreadable workflow line: {check!r}"
-    return argv
 
 
 def _missing_import_whitelist() -> dict[str, str]:
@@ -262,19 +252,16 @@ def test_exactly_one_recipe_line_runs_pyrefly() -> None:
     )
 
 
-def test_the_makefile_and_ci_pass_the_same_pyrefly_argv() -> None:
-    """Same target, same excludes, same order — compared expanded, so an inline flag shows."""
+def test_ci_calls_the_floor_verb_instead_of_respelling_the_pyrefly_argv() -> None:
+    """One pyrefly argv in the tree: CI calls `make land-check`, the floor runs verify-changed."""
+    assert PYREFLY not in WORKFLOW.read_text(encoding="utf-8"), (
+        "verify.yml spells the pyrefly command a second time: the floor (`make land-check` -> "
+        "verify-changed -> verify-static-changed -> SCOPED_STATIC) is the one owner"
+    )
+    step = _floor_step_lines()
+    assert any("make land-check BASE=" in line for line in step), step
     make_argv = _makefile_argv()
-    ci_argv = _workflow_argv()
-    assert make_argv == ci_argv, (
-        "verify-static and .github/workflows/verify.yml disagree about the pyrefly command, "
-        "expanded:\n"
-        f"  recipe:   {shlex.join(make_argv)}\n  workflow: {shlex.join(ci_argv)}\n"
-        "a flag on one and not the other is a directory only one gate reads"
-    )
-    assert make_argv[4] == ".", (
-        f"the repo-wide gate must check the whole tree, not {make_argv[4]!r}"
-    )
+    assert make_argv[4] == ".", f"the repo-wide gate checks the whole tree, not {make_argv[4]!r}"
 
 
 def test_the_checker_is_pinned_to_an_exact_version() -> None:
@@ -301,19 +288,18 @@ def test_a_red_gate_names_the_version_it_measured_with() -> None:
     )
 
 
-def test_the_workflow_step_cannot_swallow_a_pyrefly_failure() -> None:
-    """`|| true` on the line, or `continue-on-error` on the step, is green with the same argv."""
-    step = _workflow_step_lines()
-    check = next(line for line in step if PYREFLY in line)
+def test_the_workflow_floor_step_cannot_swallow_a_failure() -> None:
+    """`|| true` on the line, or `continue-on-error` on the step, is green with the same verb."""
+    step = _floor_step_lines()
+    check = next(line for line in step if re.match(r"^\s*run: make land-check\b", line))
     assert "|" not in check and ";" not in check, (
-        "the workflow's pyrefly line must be the bare command: `|| true`, `| tee`, and `; true` "
-        f"all report success whatever the checker said — {check.strip()!r}"
+        f"the floor line must be the bare command — {check.strip()!r}"
     )
     # A comment on the step may mention the key (one does, saying the drill step has none); only a
-    # YAML key turns this step's red checker into a green job.
+    # YAML key turns a red floor into a green job.
     swallowed = [line for line in step if _CONTINUE_ON_ERROR.match(line)]
     assert not swallowed, (
-        "the step that runs pyrefly carries `continue-on-error`, so a red checker is a green job:\n"
+        "the step that runs the floor carries `continue-on-error`, so a red floor is a green job:\n"
         + "\n".join(swallowed)
     )
 

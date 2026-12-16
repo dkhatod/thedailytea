@@ -320,8 +320,8 @@ PROVENANCE: tuple[Provenance, ...] = (
         "(docs/harness/LIFECYCLE.md); `harness/selftest.toml` registers it rather than running it, "
         "so the lander types it after a merge",
     ),
-    Provenance("land-check", "none", 0, "manual"),
-    Provenance("land-suite", "the suite-green receipt it writes", 1, "manual"),
+    Provenance("land-check", "none", 0, "ci:verify.yml"),
+    Provenance("land-suite", "the suite-green receipt it writes", 1, "ci:verify.yml"),
     Provenance(
         "lake",
         "none",
