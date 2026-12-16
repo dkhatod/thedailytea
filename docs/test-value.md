@@ -33,7 +33,7 @@ subset, or a named twin whose keeper is chosen by known-and-lower cost) · `decl
 ## What one report prints
 
 ```
-measured: tree 2755e4631 · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21
+measured: tree 918ce0fbc · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21
 kill maps: 3 module(s), 36 mutants, 297.8s of mutation, 47 test files inside them; every killer recorded (no -x)
 defect corpus: 14 caught / 19 replayed; 45 nodeid(s) in this tree, 41 no longer collected
 refusal codes: 246 asserted (243 owned by one test); census: backend/tests/test_reason_coverage.py
