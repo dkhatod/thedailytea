@@ -61,6 +61,14 @@ could not run. `trustworthy with the stated gap` is refused unless the gap is re
 
 **Rule.** A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
 `blockers: []`; every `followups` entry is appended to `FOLLOWUPS.md`; `blockers` non-empty reopens the lane.
+
+**A follow-up that is a class gets a defect row.** The manager classifies each `followups` entry: a
+one-off stays in `FOLLOWUPS.md`; a *class* — the same failure could recur in another lane, or a
+reviewer caught what no gate did — also gets a row in `scripts/defect_classes.json`:
+`{class, finding, guard, since, owner}`, where `guard` is a real pytest nodeid
+(`<path>.py::test_name`). `scripts/tests/test_defect_classes.py` reds if a row has no guard, a class
+is duplicated, or a guard nodeid names no unskipped test; it runs every guard green. It cannot tell
+whether the guard is the *right* test for the class — that is the manager's review of the row.
 The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>` before merging; exit ≠ 0 refuses the
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
 prints the rows ready to append.
@@ -71,6 +79,7 @@ prints the rows ready to append.
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
 **before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing |
+**on a review follow-up** | a one-off goes to `FOLLOWUPS.md`; a class also gets a row in `scripts/defect_classes.json` with a real, unskipped guard (`scripts/tests/test_defect_classes.py`) |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |
 

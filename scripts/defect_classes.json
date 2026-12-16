@@ -1,0 +1,36 @@
+{
+  "measured": {
+    "at": "2026-12-16",
+    "base": "522b01138"
+  },
+  "classes": [
+    {
+      "class": "cost-signal-lost",
+      "finding": "a queue regenerated without the shared lake wrote signals.cost.present=false and 416 seconds:null rows while the pin stayed satisfied; --check must red when the cost signal is absent or unpriced",
+      "guard": "scripts/tests/test_taxonomy.py::test_a_queue_built_without_the_cost_signal_reds",
+      "since": "2026-12-16",
+      "owner": "taxonomy owner"
+    },
+    {
+      "class": "env-claim-false",
+      "finding": "the settings page claimed TDT_<KEY> for keys Settings never reads (false for 26/30); the printed env names must be the ones pydantic reads, and TDT_ must not set a bare field",
+      "guard": "scripts/tests/test_config_explain.py::test_the_printed_env_names_are_the_ones_settings_reads",
+      "since": "2026-12-16",
+      "owner": "config-explain owner"
+    },
+    {
+      "class": "missing-provenance",
+      "finding": "a make target shipped with no PROVENANCE row, so nobody had decided how the tree runs it; every target needs a row (even unaudited one) and no row may name a ghost",
+      "guard": "scripts/tests/test_explain_provenance.py::test_every_target_has_one_row_and_no_row_is_a_ghost",
+      "since": "2026-12-16",
+      "owner": "explain owner"
+    },
+    {
+      "class": "census-stale-after-merge",
+      "finding": "the projection census in evidence/projection/census.json outlived a merge; the committed census must equal what census.py prints at the current tree",
+      "guard": "scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now",
+      "since": "2026-12-16",
+      "owner": "census owner"
+    }
+  ]
+}
