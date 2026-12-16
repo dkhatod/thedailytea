@@ -8,8 +8,9 @@ one tuple). It exists for the reason those did: the owner table sat **1 line** u
 compressing a row, and a wall that recurs is a missing seam, not bad luck.
 
 The line between the tables is **what a lane reaches for beside its editor**: the verbs that
-answer "does this already exist / where is it measured / where does this string appear" - `find`,
-`measure`, `search`, and `concepts`, the ledger the first and last of those read - the premise
+answer "does this already exist / where is it measured / where does this string appear / what
+does this setting change" - `find`, `measure`, `search`, `config`, and `concepts`, the ledger the
+first and last of those read - the premise
 check it arrives holding (`brief-check`), and the reports over what the harness has measured
 about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`). Every
 one's answer is a table, and a non-zero
@@ -39,6 +40,19 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "the writing form is explicit because a no-argument write regenerated a tracked "
             "file and destroyed another lane's uncommitted ledger - twice; the bare form checks, "
             "exits 1 when the ledger is stale, and never writes"
+        ),
+    ),
+    NonGate(
+        target="config",
+        does=(
+            "prints every Settings key from backend/app/config.py's pydantic model as "
+            "key · default · type · what it changes · source, plus a MISSING list; "
+            "`KEY=<name>` explains one key with its env vars"
+        ),
+        because=(
+            "a lookup over the model, not a verdict on the tree: exit 2 means the model could "
+            "not be imported or read (NOT MEASURED), and MISSING exits 0 as a report for the "
+            "owner; no CI workflow or verify gate runs it"
         ),
     ),
     NonGate(

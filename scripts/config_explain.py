@@ -1,0 +1,208 @@
+"""Explain every `Settings` key: default, type, what it changes, and where it is declared.
+
+    make config                 # key · default · type · what it changes · source
+    make config KEY=<name>      # one key, plus the environment variables that set it
+
+The table is read from `backend/app/config.py`'s pydantic model (`Settings.model_fields`), never
+from a second hand-written list: a field added without a `description` shows up in the `MISSING`
+line with no invented sentence, and the count can only change when the model changes. Importing
+the class does not construct `Settings` or start the app, so no credentials, database or `.env`
+are needed.
+
+Exit codes: 0 the model was read and the table printed (`MISSING` is a report, not a red);
+1 `--key` named a key the model does not declare; 2 `NOT MEASURED` the model could not be
+imported or read, with the import error on stderr and nothing on stdout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import inspect
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic_core import PydanticUndefined
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "backend"
+TABLE_HEADING = ("KEY", "DEFAULT", "TYPE", "WHAT IT CHANGES", "SOURCE")
+
+
+@dataclass(frozen=True)
+class Row:
+    """One Settings field as the table shows it."""
+
+    key: str
+    default: str
+    type: str
+    description: str | None
+    source: str
+
+    def description_cell(self) -> str:
+        if self.description:
+            return self.description
+        return "MISSING — no description on this field; the owner must add one"
+
+
+def _rel(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _type_label(annotation: Any) -> str:
+    if isinstance(annotation, type):
+        return annotation.__name__
+    text = str(annotation)
+    for prefix in ("typing.", "pydantic.networks.", "pydantic.types.", "pydantic_core."):
+        text = text.replace(prefix, "")
+    return text
+
+
+def _default_label(field: Any) -> str:
+    default = field.default
+    if default is PydanticUndefined:
+        return "(required)"
+    if default is None:
+        return "None"
+    if default == "":
+        return '""'
+    return str(default)
+
+
+def _source(model: type, name: str) -> str:
+    """`file:field` for the class in the MRO that declares the field."""
+    for cls in model.__mro__:
+        if name in inspect.get_annotations(cls, eval_str=False):
+            module = sys.modules.get(cls.__module__)
+            path = getattr(module, "__file__", None)
+            if path:
+                return f"{_rel(Path(path))}:{name}"
+            return f"{cls.__module__}:{name}"
+    return name
+
+
+def _description(field: Any) -> str | None:
+    text = getattr(field, "description", None)
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    return None
+
+
+def rows_for(model: type) -> list[Row]:
+    """One Row per `model_fields` entry, in declaration order."""
+    rows: list[Row] = []
+    for name, field in model.model_fields.items():
+        rows.append(
+            Row(
+                key=name,
+                default=_default_label(field),
+                type=_type_label(field.annotation),
+                description=_description(field),
+                source=_source(model, name),
+            )
+        )
+    return rows
+
+
+def missing(rows: Sequence[Row]) -> list[str]:
+    """Keys with no field description; listed, never given an invented sentence."""
+    return [row.key for row in rows if row.description is None]
+
+
+def _widths(rows: Sequence[Row]) -> list[int]:
+    cells = [(row.key, row.default, row.type, row.description_cell(), row.source) for row in rows]
+    return [
+        max(
+            len(TABLE_HEADING[i]),
+            *(len(cell[i]) for cell in cells),
+        )
+        if cells
+        else len(TABLE_HEADING[i])
+        for i in range(len(TABLE_HEADING))
+    ]
+
+
+def render_table(rows: Sequence[Row]) -> str:
+    widths = _widths(rows)
+    lines: list[str] = [
+        "  ".join(TABLE_HEADING[i].ljust(widths[i]) for i in range(len(TABLE_HEADING))),
+        "  ".join("-" * width for width in widths),
+    ]
+    for row in rows:
+        cells = (row.key, row.default, row.type, row.description_cell(), row.source)
+        lines.append("  ".join(cells[i].ljust(widths[i]) for i in range(len(TABLE_HEADING))))
+    names = missing(rows)
+    if names:
+        listed = ", ".join(f"{row.key} ({row.source})" for row in rows if row.key in names)
+        lines.append(f"MISSING: {len(names)} key(s) with no explanation: {listed}")
+    else:
+        lines.append("MISSING: none — every key has a description on its field")
+    return "\n".join(lines)
+
+
+def _env_names(key: str, alias: Any) -> list[str]:
+    names = {key.upper(), f"TDT_{key.upper()}"}
+    choices = getattr(alias, "choices", None)
+    if choices:
+        names.update(str(choice) for choice in choices)
+    elif isinstance(alias, str):
+        names.add(alias)
+    return sorted(names)
+
+
+def render_key(row: Row, field: Any) -> str:
+    lines = [
+        f"key: {row.key}",
+        f"env: {', '.join(_env_names(row.key, field.validation_alias))}",
+        f"default: {row.default}",
+        f"type: {row.type}",
+        f"source: {row.source}",
+        f"what it changes: {row.description_cell()}",
+    ]
+    return "\n".join(lines)
+
+
+def load_model(backend: Path = BACKEND) -> type:
+    """Import the Settings class without constructing it or starting the app."""
+    if str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
+    from app.config import Settings
+
+    return Settings
+
+
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="config_explain.py",
+        description="Explain every Settings key from the pydantic model.",
+    )
+    parser.add_argument("--key", help="explain one key instead of the whole table")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parse(argv)
+    try:
+        model = load_model()
+        rows = rows_for(model)
+    except Exception as exc:
+        print(f"NOT MEASURED: cannot read Settings from {_rel(BACKEND)}: {exc!r}", file=sys.stderr)
+        return 2
+    if args.key:
+        row = next((candidate for candidate in rows if candidate.key == args.key), None)
+        if row is None:
+            print(f"no such key: {args.key}", file=sys.stderr)
+            return 1
+        print(render_key(row, model.model_fields[args.key]))
+        return 0
+    print(render_table(rows))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
