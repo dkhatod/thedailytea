@@ -685,8 +685,8 @@ sabotage:
 # reject at the tip: a guard whose mutation anchor a refactor had moved, a knob proof that could
 # not see a registry row landed after it, `0/15` printed beside a sibling wall's twelve, and a
 # coverage denominator that was the catalogue's own row count. None of it needed a human; it
-# needed a comparison. This runs no proof (0.2 s against `make sabotage`'s minute, whose
-# measured owner is `scripts/tip_stamps.json`: 53-117 s across its signed readings) because every
+# needed a comparison. This runs no proof (0.2 s against `make sabotage`'s tens of seconds to
+# two minutes -- its measured owner is `scripts/tip_stamps.json`, never this comment) because every
 # one of those defects is visible in the files the walls read.
 #   make tip-audit                               # the four checks and one line per wall
 #   make tip-audit ARGS=--require-tip            # the same page: the merge step's argv, kept
