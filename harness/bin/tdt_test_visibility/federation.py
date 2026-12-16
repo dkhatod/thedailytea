@@ -1,7 +1,6 @@
 """Lake federation: merge another visibility lake file into this one.
 
-Split from lake.py (which re-exports ``merge_lake_file``) to keep the lake module under its size
-ceiling; the lake module is reached at call time, since a top-level import would be a cycle.
+Split from lake.py to keep it under its size ceiling; the lake module is reached at call time.
 """
 
 from __future__ import annotations
@@ -12,7 +11,7 @@ from typing import Any
 
 from . import lake as _lake
 from .lake_ingest import _refresh_signatures
-from .schema import COLUMN_RENAMES, SCHEMA_VERSION, LakeVersionError, merge_tables
+from .schema import COLUMN_RENAMES, KEY_DEFAULTS, SCHEMA_VERSION, LakeVersionError, merge_tables
 
 #: Tables whose PK collisions are probed before insert; which travel and their keys are
 #: `schema.merge_tables()` -- one owner, so a new table is one edit there.
@@ -159,7 +158,8 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
                     continue
                 column_sql = ", ".join(_quoted(target) for target, _source in pairs)
                 select_sql = ", ".join(
-                    f"{_quoted(source)} AS {_quoted(target)}" for target, source in pairs
+                    f"{KEY_DEFAULTS.get(table, {}).get(target, _quoted(source))} AS {_quoted(target)}"
+                    for target, source in pairs
                 )
                 conn.execute(
                     f"INSERT INTO main.{_quoted(table)} ({column_sql})"  # noqa: S608 - quoted identifiers from schema.merge_tables(), no values

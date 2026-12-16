@@ -126,9 +126,9 @@ def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
 
 def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
     """An `AliasChoices` field reads its declared names and its own; a bare field reads its own."""
-    code, out, err = _run("--key", "performance_dir")
+    code, out, err = _run("--key", "telemetry_dir")
     assert code == 0, err
-    assert "env: PERFORMANCE_DIR, TDT_PERFORMANCE_DIR\n" in out
+    assert "env: PERFORMANCE_DIR, TDT_PERFORMANCE_DIR, TDT_TELEMETRY_DIR, TELEMETRY_DIR\n" in out
     code, out, err = _run("--key", "secrets_key")
     assert code == 0, err
     assert "env: SECRETS_KEY\n" in out
@@ -145,7 +145,9 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
         "signup_mode": "invite",
         "allowed_origins": "https://tea.example.com",
         "timezone": "Europe/Paris",
-        "performance_dir": str(tmp_path / "performance"),
+        "telemetry": "false",
+        "telemetry_dir": str(tmp_path / "performance"),
+        "telemetry_kinds": "jobs,http",
         "public_base_url": "https://tea.example.com",
         "spotify_client_id": "moved-spotify-client",
         "spotify_client_secret": "moved-spotify-secret",
@@ -156,6 +158,8 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
     annotation = field.annotation
     if annotation is int:
         return str(field.default + 1)
+    if annotation is bool:
+        return "false"
     if annotation is Path or Path in get_args(annotation):
         return str(tmp_path)
     if annotation is str:
@@ -209,7 +213,13 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
             continue
         checked += 1
         moved = _moved_env_value(key, field, tmp_path)
-        expected = field.default + 1 if field.annotation is int else moved
+        expected = (
+            not field.default
+            if field.annotation is bool
+            else field.default + 1
+            if field.annotation is int
+            else moved
+        )
         for env_name in printed:
             monkeypatch.setenv(env_name, moved)
             try:

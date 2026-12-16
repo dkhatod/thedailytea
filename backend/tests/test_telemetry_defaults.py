@@ -9,10 +9,13 @@ holds job spans (`jobs`), HTTP request spans (`http`) and resource samples
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import socket
 import stat
+import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,8 +27,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
-from app.telemetry import KIND_TABLES, PerformanceRecorder, parse_kinds
+from app.telemetry import PerformanceRecorder
 from app.telemetry_cli import query_report
+from app.telemetry_kinds import KIND_TABLES, parse_kinds
 from app.worker import _Job, _run_ingest
 
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
@@ -75,17 +79,21 @@ def _table_counts(directory: Path) -> dict[str, int]:
 
 
 def test_default_settings_are_telemetry_on_with_a_real_private_directory() -> None:
-    """The default is ON with a non-empty, usable, owner-only directory."""
+    """The default is ON with the lake's own directory: non-empty, private, writable."""
     settings = make_settings()
     assert settings.telemetry is True
     assert settings.telemetry_on is True
-    assert settings.telemetry_dir == ".cache/telemetry"
     assert settings.telemetry_kinds == ""
+    directory = Path(settings.telemetry_dir)
+    repo_root = Path(__file__).resolve().parents[2]
+    assert directory.is_absolute()
+    assert directory == repo_root / "harness-local" / "performance"
 
-    recorder = PerformanceRecorder(Path(settings.telemetry_dir), worker_id="default")
+    worker = f"default-test-{uuid.uuid4().hex}"
+    recorder = PerformanceRecorder(directory, worker_id=worker)
+    stem = hashlib.sha256(worker.encode()).hexdigest()[:16]
     recorder.start()
     try:
-        directory = Path(settings.telemetry_dir)
         info = directory.lstat()
         assert stat.S_ISDIR(info.st_mode)
         assert info.st_uid == os.getuid()
@@ -95,6 +103,8 @@ def test_default_settings_are_telemetry_on_with_a_real_private_directory() -> No
         assert result["spans"][0]["stage"] == "compose"
     finally:
         recorder.close()
+        for path in directory.glob(f"{stem}*"):
+            path.unlink(missing_ok=True)
 
 
 def test_empty_directory_or_master_off_disables_everything() -> None:
@@ -113,7 +123,9 @@ def test_env_overrides_and_legacy_aliases(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert settings.telemetry_dir == str(tmp_path / "new")
 
     for alias in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
-        monkeypatch.delenv("TDT_TELEMETRY_DIR")
+        monkeypatch.delenv("TDT_TELEMETRY_DIR", raising=False)
+        monkeypatch.delenv("TDT_PERFORMANCE_DIR", raising=False)
+        monkeypatch.delenv("PERFORMANCE_DIR", raising=False)
         monkeypatch.setenv(alias, str(tmp_path / alias))
         assert make_settings().telemetry_dir == str(tmp_path / alias)
 
@@ -121,6 +133,45 @@ def test_env_overrides_and_legacy_aliases(monkeypatch: pytest.MonkeyPatch, tmp_p
 def test_unknown_telemetry_kind_is_rejected() -> None:
     with pytest.raises(ValidationError):
         make_settings(telemetry_kinds="jobs,bogus")
+
+
+def test_telemetry_fields_round_trip_their_own_dump() -> None:
+    settings = make_settings(telemetry=False, telemetry_dir="/tmp/x", telemetry_kinds="jobs,http")
+    assert Settings.model_validate(settings.model_dump()) == settings
+
+
+def test_unknown_tdt_env_var_is_still_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TDT_TYPOED_SETTING_NAME", "x")
+    with pytest.raises(ValidationError):
+        make_settings()
+
+
+def test_default_app_writes_a_product_span_to_the_default_directory() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    settings = make_settings()
+    directory = Path(settings.telemetry_dir)
+    before = {p.name for p in directory.glob("*.duckdb")} if directory.exists() else set()
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/healthz").status_code == 200
+    created = [p for p in directory.glob("*.duckdb") if p.name not in before]
+    try:
+        assert created, "default-on API wrote no product span"
+        rows = []
+        for path in created:
+            conn = duckdb.connect(str(path), read_only=True)
+            try:
+                rows += conn.execute("SELECT route, status FROM product_spans").fetchall()
+            finally:
+                conn.close()
+        assert ("/healthz", 200) in rows
+    finally:
+        for path in created:
+            path.unlink(missing_ok=True)
+            Path(str(path) + ".wal").unlink(missing_ok=True)
+            path.with_suffix(".lease").unlink(missing_ok=True)
 
 
 # --- Kinds selector ---------------------------------------------------------
@@ -151,8 +202,8 @@ def test_recorder_writes_only_the_selected_kinds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kinds: str, written: dict, skipped: str
 ) -> None:
     monkeypatch.setattr("app.telemetry._SAMPLE_INTERVAL_SECONDS", 0.01)
-    directory = tmp_path / f"kinds-{kinds}"
-    directory.mkdir(mode=0o700)
+    directory = Path(tempfile.mkdtemp(prefix=f"tel-{kinds}-", dir=os.sep + "tmp"))
+    os.chmod(directory, 0o700)
     recorder = PerformanceRecorder(directory, worker_id="kinds", kinds=kinds)
     recorder.start()
     try:
@@ -172,6 +223,9 @@ def test_recorder_writes_only_the_selected_kinds(
     finally:
         recorder.close()
     counts = _table_counts(directory)
+    import shutil
+
+    shutil.rmtree(directory, ignore_errors=True)
     for table, count in written.items():
         assert counts.get(table, 0) == count, (kinds, table, counts)
     if "resources" in kinds:
@@ -186,8 +240,8 @@ def test_recorder_writes_only_the_selected_kinds(
 
 async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Path) -> None:
     """The scheduled path must pass on_source/on_stage so fetch/store spans exist."""
-    directory = tmp_path / "perf"
-    directory.mkdir(mode=0o700)
+    directory = Path(tempfile.mkdtemp(prefix="tel-ingest-", dir=os.sep + "tmp"))
+    os.chmod(directory, 0o700)
     recorder = PerformanceRecorder(directory, worker_id="ingest")
     recorder.start()
     source_id = uuid.uuid4()
@@ -226,6 +280,9 @@ async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Pat
     finally:
         monkeypatch.undo()
         recorder.close()
+        import shutil
+
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 async def test_fetch_now_ingest_passes_stage_callback_to_fetch_one(monkeypatch) -> None:
@@ -311,15 +368,17 @@ def test_http_middleware_respects_master_toggle_and_kinds(
         assert client.get("/healthz").status_code == 200
     assert not off.exists()
 
-    empty = tmp_path / "empty"
-    with TestClient(create_app(make_settings(telemetry_dir=str(empty)))) as client:
+    with TestClient(create_app(make_settings(telemetry_dir=""))) as client:
         assert client.get("/healthz").status_code == 200
-    assert not empty.exists()
 
-    jobs_only = tmp_path / "jobs"
-    jobs_only.mkdir(mode=0o700)
+    jobs_only = Path(tempfile.mkdtemp(prefix="tel-http-", dir=os.sep + "tmp"))
+    os.chmod(jobs_only, 0o700)
     with TestClient(
         create_app(make_settings(telemetry_dir=str(jobs_only), telemetry_kinds="jobs"))
     ) as client:
         assert client.get("/healthz").status_code == 200
-    assert _table_counts(jobs_only).get("product_spans", 0) == 0
+    counts = _table_counts(jobs_only)
+    import shutil
+
+    shutil.rmtree(jobs_only, ignore_errors=True)
+    assert counts.get("product_spans", 0) == 0

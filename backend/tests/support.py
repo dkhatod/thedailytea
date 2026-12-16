@@ -51,7 +51,7 @@ def app_settings(
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
-        **connection_settings(connections),
+        **connection_settings(connections), telemetry=False,
     )
 
 

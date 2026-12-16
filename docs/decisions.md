@@ -207,6 +207,22 @@ and only when none does, the newest merge whose subject names the lane at a word
 `merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
 reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
 
+**Confirmed — local telemetry is ON by default, one master switch and a kinds selector (16 December
+2026).** Owner ruling: "telemetry should be default on. We want data, we want visibility into our
+product." `Settings.telemetry` (`TDT_TELEMETRY`, default true) is the master switch;
+`Settings.telemetry_dir` (`TDT_TELEMETRY_DIR`; legacy `TDT_PERFORMANCE_DIR`/`PERFORMANCE_DIR`
+still accepted) defaults to `<repo>/harness-local/performance`, the path `lake._performance_dir`
+already reads and both the API and worker write; `Settings.telemetry_kinds`
+(`TDT_TELEMETRY_KINDS`, default empty = all) selects `jobs`/`http`/`resources` through the single
+kind→table map in `backend/app/telemetry_kinds.py`. `TDT_TELEMETRY=false` or an empty directory
+leaves no directory, thread, middleware or SQL listener. Scheduled ingest now passes
+`on_source`/`on_stage`, and the lake `spans` primary key carries `source_id` (SCHEMA_VERSION 4,
+rebuilt in place with NULL → '') so concurrent sources in one millisecond stop colliding under
+`ON CONFLICT DO NOTHING`; `compose-stages` gains an `EMPTY_NOTES` sentence. Cost and limits are
+measured in [the design page](first-edition-performance-telemetry-design.md). **Provisional** on
+HTTP sampling: every request is recorded today; add sampling if real traffic fills the 64 MiB
+budget and `dropped` climbs.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

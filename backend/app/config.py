@@ -14,16 +14,16 @@ Import `settings` for the resolved configuration, or call `Settings()` in tests.
 
 from __future__ import annotations
 
-import os
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Literal
 
-from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config_connections import ConnectedAccountsConfig
+from app.config_env import EnvNamespaceConfig
+from app.config_telemetry import TelemetryConfig
 
 # Argon2id output is stored as a string; the key length below guards the
 # separate SECRETS_KEY, which encrypts source secrets at rest (§6).
@@ -47,7 +47,7 @@ class SignupMode(StrEnum):
     CLOSED = "closed"
 
 
-class Settings(ConnectedAccountsConfig, BaseSettings):
+class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, BaseSettings):
     """Resolved instance configuration.
 
     Field names map to upper-case environment variables (`DATABASE_URL`,
@@ -70,11 +70,6 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         # A model round-trips its own dump; an env alias (`TDT_...`) is not a field name.
         validate_by_name=True,
     )
-
-    # Environment variables starting with these prefixes belong to us. Anything
-    # else in the environment is not our business (PATH, HOME, ...), so only
-    # these are checked for typos.
-    ENV_PREFIXES: ClassVar[tuple[str, ...]] = ("TDT_",)
 
     # --- Required -----------------------------------------------------------
     database_url: PostgresDsn = Field(
@@ -153,12 +148,6 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
     models_dir: Path | None = Field(
         default=None,
         description="Directory of self-hosted decision models (§12). Post-MVP.",
-    )
-
-    performance_dir: str = Field(
-        default="",
-        validation_alias=AliasChoices("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"),
-        description="Private directory for API and worker telemetry; empty disables it.",
     )
 
     # Curated-corpus locations for the dev station (app.curated.dev reads these env vars at
@@ -293,52 +282,6 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
             raise SecretsKeyTooShort(
                 f"SECRETS_KEY must be at least {MIN_SECRETS_KEY_BYTES} bytes, got {length}. "
                 f"Generate one with: {hint}"
-            )
-        return self
-
-    def _env_file_paths(self) -> list[Path]:
-        """Existing `.env` files from `model_config`, normalized to paths.
-
-        `env_file` accepts a name or a sequence of names, so callers must not
-        assume a string.
-        """
-        raw = self.model_config.get("env_file")
-        if raw is None:
-            return []
-        names = [raw] if isinstance(raw, (str, Path)) else list(raw)
-        return [Path(name) for name in names if Path(name).is_file()]
-
-    @model_validator(mode="after")
-    def _reject_typoed_env_vars(self) -> Settings:
-        """Reject unknown `TDT_`-prefixed variables from the environment or `.env`.
-
-        `extra="forbid"` only covers constructor arguments: pydantic-settings
-        filters the environment down to known field names *before* validation,
-        so a mistyped variable name is silently ignored and the real value falls
-        back to its default. §10 requires failing fast on invalid config, so the
-        check is done explicitly here.
-
-        Only the `TDT_` prefix is policed, because the bare names (DATABASE_URL,
-        SECRETS_KEY, ...) collide with unrelated tooling in a developer's shell.
-        The same rule applies to `.env`, which also carries variables for other
-        tools (`API_PORT` is read by compose.yaml). Both spellings are accepted
-        for a field; only the namespaced form is checked for typos.
-        """
-        known = {f"TDT_{name.upper()}" for name in type(self).model_fields}
-        candidates = set(os.environ)
-        # `.env` is filtered to known fields before validation, so its contents
-        # are read separately: a TDT_ typo there must be reported the same way.
-        for env_file in self._env_file_paths():
-            candidates.update(dotenv_values(env_file))
-        unknown = sorted(
-            key
-            for key in candidates
-            if key.upper().startswith(self.ENV_PREFIXES) and key.upper() not in known
-        )
-        if unknown:
-            raise ValueError(
-                f"unknown environment variable(s): {', '.join(unknown)}. "
-                f"Known TDT_-prefixed names: {', '.join(sorted(known))}."
             )
         return self
 

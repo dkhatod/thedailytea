@@ -1,12 +1,10 @@
-"""Per-request HTTP spans for the optional performance recorder.
+"""Per-request HTTP spans for the local telemetry recorder.
 
-Opt-in and free when off: nothing here is imported, no middleware is
-installed and no SQLAlchemy listener is attached unless
-`Settings.performance_dir` (``TDT_PERFORMANCE_DIR``) names a private
-directory. When it does, every request appends one ``product_spans`` row to
-the same local store the worker writes job spans to, and the lake picks it up
-on the next `observe ingest` — so "which route got slower, and how many
-queries did it need?" is a canned report instead of a guess.
+On by default and free when off: nothing here is imported, no middleware or
+SQLAlchemy listener is installed unless `TDT_TELEMETRY` is on and
+`Settings.telemetry_dir` (``TDT_TELEMETRY_DIR``, legacy ``TDT_PERFORMANCE_DIR``)
+names a private directory. Then each request appends one ``product_spans`` row
+to the worker's local store, which `observe ingest` folds into the lake.
 
 What a reader of the store can feel, per row:
 
@@ -22,9 +20,7 @@ What a reader of the store can feel, per row:
   an N+1: one round trip per row an earlier query should have returned.
 - ``status`` — the response status the route produced; ``0`` means no response
   (a crashed handler or a client that went away), which is not a success.
-
-The span is installed inside the request-id middleware, so its numbers are the
-handler's own time, not the few microseconds the outer stack adds.
+The span sits inside the request-id middleware, so it times the handler.
 """
 
 from __future__ import annotations
@@ -172,20 +168,24 @@ def _own_lifespan(app: Any, recorder: Any) -> None:
 
 
 def enable_if_configured(app: Any, engine: Any, settings: Any) -> Any | None:
-    """Attach the request instrumentation when the operator asked for it.
-
-    Returns the recorder it created (``None`` when disabled or unavailable);
-    the app owns its lifetime from here. A recorder that cannot start — an
-    unwritable or shared directory — degrades to no spans and a log line; it
-    never fails a request.
+    """Attach the request instrumentation when telemetry is on and has a directory.
+    Returns the recorder (``None`` when off or unavailable); the app owns its
+    lifetime. An unwritable or shared directory degrades to no spans and a log
+    line; it never fails a request.
     """
-    directory = getattr(settings, "performance_dir", "")
+    if not getattr(settings, "telemetry", True):
+        return None
+    directory = str(getattr(settings, "telemetry_dir", "") or "").strip()
     if not directory:
         return None
     from app.telemetry import PerformanceRecorder
 
     try:
-        recorder = PerformanceRecorder(Path(directory), worker_id=f"api:{os.getpid()}")
+        recorder = PerformanceRecorder(
+            Path(directory),
+            worker_id=f"api:{os.getpid()}",
+            kinds=getattr(settings, "telemetry_kinds", ""),
+        )
     except Exception:  # telemetry must never stop the API from booting
         return None
     app.add_middleware(HttpSpanMiddleware, recorder=recorder)

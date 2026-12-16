@@ -7,6 +7,7 @@ import pytest
 
 from app import worker_cli
 from app.config import load_settings
+from app.config_telemetry import DEFAULT_TELEMETRY_DIR
 
 
 @pytest.mark.parametrize("value", [None, "", "/var/lib/dailytea/performance"])
@@ -14,16 +15,15 @@ def test_real_settings_accepts_telemetry_directory(monkeypatch, value):
     monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
     monkeypatch.setenv("SECRETS_KEY", "x" * 32)
     monkeypatch.delenv("PERFORMANCE_DIR", raising=False)
-    if value is None:
-        monkeypatch.delenv("TDT_PERFORMANCE_DIR", raising=False)
-    else:
-        monkeypatch.setenv("TDT_PERFORMANCE_DIR", value)
-    assert load_settings().performance_dir == (value or "")
+    if value is not None:
+        monkeypatch.setenv("TDT_TELEMETRY_DIR", value)
+    expected = DEFAULT_TELEMETRY_DIR if value is None else value
+    assert load_settings().telemetry_dir == expected
 
 
 def test_worker_starts_and_closes_recorder(monkeypatch, tmp_path):
     monkeypatch.setenv("RUN_WORKER", "1")
-    monkeypatch.setenv("TDT_PERFORMANCE_DIR", str(tmp_path))
+    monkeypatch.setenv("TDT_TELEMETRY_DIR", str(tmp_path))
     monkeypatch.setattr("app.main.setup_logging", lambda: None)
     monkeypatch.setattr(worker_cli, "worker_id", lambda: "worker")
     monkeypatch.setattr(worker_cli, "register_plugins", lambda *args: ({}, []))
@@ -39,7 +39,7 @@ def test_worker_starts_and_closes_recorder(monkeypatch, tmp_path):
     )
     settings = SimpleNamespace(
         plugins_dir=None,
-        performance_dir=str(tmp_path),
+        telemetry_dir=str(tmp_path),
         ingest_lead_time_minutes=5,
         secrets_key=SimpleNamespace(get_secret_value=lambda: "test"),
     )

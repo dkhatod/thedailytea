@@ -25,20 +25,20 @@ merges: merging an older lake is what federation is for.
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from .receipt_sources import DDL as RECEIPT_SOURCES
 
 #: Bumped when the layout changes in a way an older reader would silently mishandle.
-#: 2 adds `lake_meta`; 3 renames `env_snapshots.knobs` to `parameters` (a v2 reader merging a v3
-#: lake would intersect the columns to nothing and drop every env row, so it refuses instead).
-#: A writable connect renames an existing v2 lake in place via :func:`apply_column_renames`; reads
-#: never migrate (a read-only open still fails loudly on the old name), and deleting the gitignored
-#: lake then `make visibility-ingest` rebuilds it. `run_blobs` (ADR-0192) stays additive without a
-#: bump: an older *reader* merges by named-column intersection, so it drops the table and reads
-#: those runs as "content not recorded" -- the same honest `unknown` this file's own readers show
-#: for rows that predate it. Nothing is silently wrong.
-SCHEMA_VERSION = 3
+#: 2 adds `lake_meta`; 3 renames `env_snapshots.knobs` to `parameters`; 4 puts `spans.source_id`
+#: in the `spans` primary key (two concurrent sources ending a stage in the same millisecond
+#: collided under ON CONFLICT DO NOTHING). A writable connect renames/rebuilds in place via
+#: `schema_migrate`; reads never migrate (a read-only open still fails loudly on the old key),
+#: and deleting the gitignored lake then `make visibility-ingest` rebuilds it. `run_blobs`
+#: (ADR-0192) stays additive without a bump: an older *reader* merges by named-column
+#: intersection, so it drops the table and reads those runs as "content not recorded" -- the
+#: same honest `unknown` this file's own readers show for rows that predate it.
+SCHEMA_VERSION = 4
 
 
 class LakeVersionError(RuntimeError):
@@ -116,13 +116,13 @@ TABLES: tuple[Table, ...] = (
     Table(
         "spans",
         "CREATE TABLE IF NOT EXISTS spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT,"
-        " outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT,"
-        " PRIMARY KEY (job_id, stage, ended_unix_ms))",
-        pk=("job_id", "stage", "ended_unix_ms"),
+        " outcome VARCHAR, source_id VARCHAR NOT NULL, ended_unix_ms BIGINT,"
+        " PRIMARY KEY (job_id, stage, source_id, ended_unix_ms))",
+        pk=("job_id", "stage", "source_id", "ended_unix_ms"),
         travels=True,
     ),
-    # Product runtime spans: one HTTP request per row, written by the API when TDT_PERFORMANCE_DIR
-    # is set (the worker's job spans share this lake but have no route or status). `route` is the
+    # Product runtime spans: one HTTP request per row, written by the API when telemetry is on
+    # (the worker's job spans share this lake but have no route or status). `route` is the
     # template, never a raw path, so a group-by answers "which route", not "which request".
     Table(
         "product_spans",
@@ -238,6 +238,10 @@ MIGRATIONS: tuple[str, ...] = (
 #: read by federation so an older source's old column lands in the target's new one.
 COLUMN_RENAMES: tuple[tuple[str, str, str], ...] = (("env_snapshots", "knobs", "parameters"),)
 
+#: NOT NULL primary-key values that older rows could hold as NULL: the expression each
+#: migration/federation copy projects instead (`source_id` carries no source on job stages).
+KEY_DEFAULTS: dict[str, dict[str, str]] = {"spans": {"source_id": "coalesce(source_id, '')"}}
+
 
 #: Indexes last: every table they name has been created by then.
 INDEXES: tuple[str, ...] = (
@@ -248,19 +252,6 @@ INDEXES: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS selection_runs_pr_idx ON selection_runs (pr)",
     "CREATE INDEX IF NOT EXISTS report_usage_name_idx ON report_usage (name)",
 )
-
-
-def apply_column_renames(conn: Any) -> None:
-    """Rename each :data:`COLUMN_RENAMES` column present under its old name and absent new."""
-    for table, old, new in COLUMN_RENAMES:
-        found = {
-            row[0]
-            for row in conn.execute(
-                "SELECT column_name FROM information_schema.columns WHERE table_name = ?", [table]
-            ).fetchall()
-        }
-        if old in found and new not in found:
-            conn.execute(f'ALTER TABLE "{table}" RENAME COLUMN "{old}" TO "{new}"')
 
 
 def statements() -> tuple[str, ...]:

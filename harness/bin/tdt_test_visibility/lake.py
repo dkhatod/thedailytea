@@ -38,7 +38,8 @@ from .lake_ingest import (
     normalize_failure,
 )
 from .runner_common import PROBES, build_snapshot, write_snapshot
-from .schema import SCHEMA_VERSION, TABLES, apply_column_renames, delete_sql, statements
+from .schema import KEY_DEFAULTS, SCHEMA_VERSION, TABLES, delete_sql, statements
+from .schema_migrate import ensure_schema
 
 __all__ = [
     "INGESTORS",
@@ -128,23 +129,6 @@ def connect(read_only: bool = False) -> Any:
     if not read_only:
         ensure_schema(conn)
     return conn
-
-
-def ensure_schema(conn: Any) -> None:
-    """Create or migrate the lake's tables, then stamp the layout version.
-
-    `schema.statements()` is read now (not frozen) so one `schema.TABLES` entry is the whole change;
-    `apply_column_renames` upgrades a renamed column. The stamp is an upsert: a lake reaches the
-    current version on its next writable connect, and a merge reads it to refuse a newer tool.
-    """
-    for statement in statements():
-        conn.execute(statement)
-    apply_column_renames(conn)
-    conn.execute(
-        "INSERT INTO lake_meta (key, value) VALUES ('schema_version', ?)"
-        " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        [str(SCHEMA_VERSION)],
-    )
 
 
 def record_report_usage(surface: str, name: str, via: str = "cli") -> None:
@@ -453,11 +437,11 @@ def ingest_all_pending() -> list[str]:
 
 def _performance_dir(performance_dir: Path | None) -> Path:
     if performance_dir is not None:
-        return Path(performance_dir)
-    for name in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
+        return Path(performance_dir).expanduser()
+    for name in ("TDT_TELEMETRY_DIR", "TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
         value = os.environ.get(name)
         if value:
-            return Path(value)
+            return Path(value).expanduser()
     return REPO_ROOT / "harness-local" / "performance"
 
 
@@ -478,9 +462,12 @@ def _copy_span_table(
         return 0, 0
     if not set(columns) <= found:
         return 0, 0
-    projected = ", ".join(columns)
+    names = ", ".join(columns)
+    projected = ", ".join(
+        f"{KEY_DEFAULTS.get(table, {}).get(column, column)} AS {column}" for column in columns
+    )
     before = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608
-    target = f"INSERT INTO {table} ({projected}) SELECT {projected} FROM sync_src.{table}"  # noqa: S608
+    target = f"INSERT INTO {table} ({names}) SELECT {projected} FROM sync_src.{table}"  # noqa: S608
     if watermark > 0:
         conn.execute(target + " WHERE ended_unix_ms >= ? ON CONFLICT DO NOTHING", [watermark])
     else:

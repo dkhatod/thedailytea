@@ -57,7 +57,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Did my compose change a page? | `uv run python scripts/page_hashes.py --check` — the canonical plan of three cheap nights, hashed per `(day, frame, style)` (baseline: `backend/tests/page_hashes.json`); red names the day and the first path that moved, exit 2 when there is no baseline |
 | Did a doc lose a `##` section since the base? | `uv run python scripts/check_doc_headings.py` — every heading a change removed with no replacement anywhere in that file, with the `--allow '<file>:<heading>'` line that records a decision; a relevel or a move keeps the words and passes, a reword or a deletion fails; `--all` compares the whole corpus, exit 2 when there is no base or no tracked doc |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
-| Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
+| Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — on by default; see §3b to override or disable |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
 | Product code no test covers | `$OBS report blind-spots` — handler modules with no covering test, most routes owned first (§3b) |
 | Where to add tests next (churn × thin coverage × failures) | `$OBS report risk-heatmap` — `$OBS ingest` refreshes the churn it multiplies (§10) |
@@ -530,15 +530,20 @@ $OBS report desk-debt --runs-window 20                                          
 
 ## 3b. The product's own runtime (not only the suite)
 
-Set `TDT_PERFORMANCE_DIR` on the API (a private `0700` directory, or one it
-may create) and every request appends one `product_spans` row: route
-*template*, status, `duration_ms`, `query_count`, `rows_returned`,
+Telemetry is on by default. `Settings.telemetry_dir` defaults to
+`<repo>/harness-local/performance` — the private `0700` directory the recorder
+creates, the path the worker and API both write and `lake._performance_dir`
+already falls back to. `TDT_TELEMETRY=false` (or an empty `telemetry_dir`)
+disables it: no directory, thread, middleware or SQL listener. Override the
+path with `TDT_TELEMETRY_DIR` (legacy `TDT_PERFORMANCE_DIR` / `PERFORMANCE_DIR`
+are still accepted) and narrow the kinds with `TDT_TELEMETRY_KINDS`
+(`jobs,http,resources`, empty = all). Every request appends one `product_spans`
+row: route *template*, status, `duration_ms`, `query_count`, `rows_returned`,
 `response_bytes`. `$OBS ingest` copies it into the lake beside the worker's job
-spans. Unset is the default and costs nothing — no middleware, no SQL listener,
-no file.
+spans.
 
 ```sh
-TDT_PERFORMANCE_DIR=~/.dailytea/performance make dev-api   # same var the worker already reads
+TDT_TELEMETRY_DIR=~/.dailytea/performance make dev-api   # optional override; default needs none
 $OBS ingest                                       # spans=<n> now counts request spans too
 $OBS report product-latency                       # per route: p50/p95/p99, queries, p95 vs prior window
 $OBS report n-plus-one                            # routes over 10 queries/request, with queries_per_row
@@ -845,7 +850,7 @@ a static scan of `backend/app` and `backend/tests`, no database, no browser.
 | Run dirs | `$VISIBILITY_HOME/<run-id>/` — `events.jsonl`, `manifest.json`, `summary.json/.md`, `native/`, `logs/` |
 | Default home | `.cache/tdt-visibility/runs/` (repo root; `make test-visible` sets it explicitly) |
 | Lake (+ index) | sibling of runs root: `visibility.duckdb` (+ `visibility.duckdb.ingest-index.json`) |
-| Product request spans | the API's `TDT_PERFORMANCE_DIR` (`*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
+| Product request spans | the API's `telemetry_dir` (default `<repo>/harness-local/performance`; `*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
 | Pointers | `<runs>/CURRENT`, `<runs>/last/<stage>.json` |
 
 ### Which table answers which question
@@ -890,11 +895,11 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 - Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards.
 - Constants, not parameters: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
-- Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is
-  empty in CI lakes by construction: the product reports are a local/operator
-  tool until something schedules product traffic (a compose smoke run would do).
-  A long `TDT_PERFORMANCE_DIR` also fails silently — the recorder binds a Unix
-  socket there and macOS caps that path near 100 characters.
+- CI does not `observe ingest` API traffic, so `product_spans` is empty in CI
+  lakes by construction: the product reports are a local/operator tool until
+  something schedules product traffic (a compose smoke run would do). A long
+  `TDT_TELEMETRY_DIR` also fails silently — the recorder binds a Unix socket
+  there and macOS caps that path near 100 characters.
 
 ## Owners
 

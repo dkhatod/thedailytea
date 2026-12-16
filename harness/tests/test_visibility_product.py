@@ -131,7 +131,7 @@ def test_product_latency_empty_lake_says_why(tmp_path: Path) -> None:
     finally:
         conn.close()
     assert "0 rows matched" in md or "no lake" in md.lower()
-    assert "TDT_PERFORMANCE_DIR" in md  # names the switch, not just "no data"
+    assert "TDT_TELEMETRY_DIR" in md  # names the switch, not just "no data"
 
 
 @pytest.fixture()
@@ -182,7 +182,7 @@ def test_n_plus_one_empty_lake_says_why(tmp_path: Path) -> None:
         md = reports.run_report("n-plus-one", conn=conn)
     finally:
         conn.close()
-    assert "TDT_PERFORMANCE_DIR" in md
+    assert "TDT_TELEMETRY_DIR" in md
 
 
 def test_product_reports_are_registered() -> None:
