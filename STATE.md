@@ -25,5 +25,35 @@
    `_catalogue.py`. `file-budget` stays the per-file rollup. Docs: `docs/testing-visibility.md`
    (§2, §4, §11 table, known gaps), `docs/concepts.md` regenerated (base was already stale there).
 
+<<<<<<< HEAD
 **Next:** none for this lane — final checks (`rederive.py`, `tip-audit --require-tip`,
 `static_delta`, `check_sizes --changed`) run at `458779fc6`+; owner merges/pushes.
+=======
+- `reports_sql/selection.py` — `selection-cost` report: `selection_runs` joined to its own
+  `runs` (receipt excluded) and `test_results` on `run_id`/`file`; selected files, timed tests,
+  matched results, selected ms vs suite ms, share, worst 3 files; newest first.
+- `reports_sql/_catalogue.py` — `EMPTY_NOTES`/`DEFAULT_LIMITS` split out of `_shared.py`
+  (at its 123-line budget) to carry the `selection-cost` absence note.
+- `harness/tests/test_visibility_report_selection.py` — red-first tests (join, receipt-only
+  excluded, empty lake note + `--strict` exit 2).
+- `harness/tests/report_stability_lake.py` — fixture lake split out of the 432-line stability
+  test to seed two tied `selection_runs` rows.
+- `docs/testing-visibility.md` + `docs/concepts.md` — report row + what it cannot see; concepts
+  ledger regenerated.
+
+## Verified at this tip
+
+- `make verify-changed BASE=8c4d8e04f…` green: static 9.7 s + tests 227.2 s = 241.8 s;
+  1075 passed, 0 failed, 1 skipped; 80 of 819 test files selected.
+- `make verify-static-delta BASE=8c4d8e04f…` PASS (ruff/format/pyrefly/sizes 0 introduced).
+- `check_sizes --changed origin/land/final5`: 9 changed files, 0 over budget, 0 over ceiling.
+- Live lake: 2 `selection_runs` rows both on `receipt-…` runs with 0 `test_results` →
+  `observe report selection-cost` renders `0 rows matched` + the absence note ("not measured").
+- `make concepts` green; doc checks (citations, adr index, harness docs, vocab) green; scrub
+  findings are pre-existing in four untouched files.
+
+## Next command
+
+Re-derive at the clean final commit (`scripts/rederive.py`), commit pins if any, then
+`make tip-audit ARGS=--require-tip`.
+>>>>>>> 9b922c760 (docs(worklog): selection-cost — what joined, what the live lake can see, the budget split)
