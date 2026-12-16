@@ -478,7 +478,12 @@ about the lake, and a disagreement names a defect in it — which is why the pai
 second copy of it. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
 (`run_root()`; `VISIBILITY_HOME` moves both), it is gitignored and rebuildable from the JSONL with
 `make visibility-ingest` — so a fresh clone states no number until it has run something, which is
-the honest answer and not a green zero. To reproduce the adoption page without a real lake, point
+the honest answer and not a green zero. **Schema version 3** (`schema.SCHEMA_VERSION`) renamed `env_snapshots.knobs` to `parameters`: a
+writable connect (any ingest or merge) applies a guarded `ALTER TABLE … RENAME COLUMN` to an
+existing v2 lake, and merging an older lake reads its `knobs` into `parameters` instead of
+dropping the column. Reads never migrate a lake: an unmigrated v2 lake renders the binder error
+naming `parameters` until the next writable ingest (or delete the gitignored lake file and re-run
+`make visibility-ingest` to rebuild it). To reproduce the adoption page without a real lake, point
 `VISIBILITY_HOME` at the committed synthetic sample,
 `VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
 (see [ADOPTION.md](harness/ADOPTION.md)).

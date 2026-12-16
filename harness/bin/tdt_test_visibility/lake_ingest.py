@@ -1,9 +1,8 @@
 """Per-run folding for the visibility lake: events -> runs/test_results rows.
 
-Kept apart from lake.py (schema, connection, span sync, pruning) so each
-module carries one responsibility under the size ceiling. lake.py imports
-``_ingest_conn`` and re-exports ``normalize_failure``; nothing here imports
-lake.py.
+Kept apart from lake.py (schema, connection, span sync, pruning) so each module carries one
+responsibility under its size ceiling; lake.py imports ``_ingest_conn`` and re-exports
+``normalize_failure``; nothing here imports lake.py.
 """
 
 from __future__ import annotations
@@ -33,8 +32,7 @@ _GROUPED_NUM_RE = re.compile(r"\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b")
 _DECIMAL_RE = re.compile(r"\b\d+\.\d+\b")
 _LONG_NUM_RE = re.compile(r"\b\d{4,}\b")
 
-# Message bodies are bounded so only a short scrubbed prefix of any long prose (modeled item-body
-# text) can survive into lake columns.
+# Message bodies are capped so only a short scrubbed prefix of any long prose survives into lakes.
 _BODY_CAP = 120
 
 
@@ -45,11 +43,9 @@ _PARAMETER_PREFIXES = ("EDITION_", "CUT_", "MAX_", "TDT_")
 def normalize_failure(text: str) -> tuple[str, str]:
     """Return ``(signature16hex, normalized)`` for a failure excerpt.
 
-    Absolute paths collapse to their basename, UUIDs and hex ids become
-    ``<hex>``, timings ``<time>``, grouped/decimal/long numbers ``<num>``;
-    whitespace collapses and the result truncates to 120 chars, so only a
-    short scrubbed prefix of any long message body survives. Two excerpts
-    differing only in those volatile parts share a signature.
+    Absolute paths collapse to basename, UUIDs/hex ids to ``<hex>``, timings to ``<time>`` and
+    grouped/decimal/long numbers to ``<num>``; whitespace collapses and the result truncates to
+    120 chars. Two excerpts differing only in those volatile parts share a signature.
     """
     normalized = _redact_secrets(_scrub_paths(str(text or "")))
     normalized = _UUID_RE.sub("<hex>", normalized)
@@ -527,7 +523,12 @@ def _write_run_tx(
                 "?, ?, ?, ?, ?, ?, ?)",
                 [_result_row(run_id, row) for row in rows],
             )
-        conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))
+        conn.execute(
+            "INSERT INTO env_snapshots (run_id, python_version, pillow_version, platform,"
+            " corpus_present, model_files_present, parameters, extra)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            list(env_row),
+        )
         conn.execute("INSERT INTO git_snapshots VALUES (?, ?, ?, ?, ?, ?)", list(git_row))
         if worktree_blobs:
             conn.executemany(
@@ -599,9 +600,8 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
 
 
 # Ingestor registry: manifest runner/source kind -> ingestor callable (run_dir, manifest, conn) ->
-# run_id | None, writing that run's rows in one transaction. Adding a runner (playwright/custom) =
-# registering one entry here plus its normalizer; existing ingestors stay untouched and unknown
-# kinds fall back to the generic events.jsonl ingestor.
+# run_id | None, writing that run's rows in one transaction. Adding a runner = one entry here plus
+# its normalizer; unknown kinds fall back to the generic events.jsonl ingestor.
 INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
     "generic": ingest_events_run,
     "pytest": ingest_events_run,

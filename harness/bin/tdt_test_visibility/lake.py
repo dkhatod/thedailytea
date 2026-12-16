@@ -38,7 +38,7 @@ from .lake_ingest import (
     normalize_failure,
 )
 from .runner_common import PROBES, build_snapshot, write_snapshot
-from .schema import SCHEMA_VERSION, TABLES, delete_sql, statements
+from .schema import SCHEMA_VERSION, TABLES, apply_column_renames, delete_sql, statements
 
 __all__ = [
     "INGESTORS",
@@ -133,13 +133,13 @@ def connect(read_only: bool = False) -> Any:
 def ensure_schema(conn: Any) -> None:
     """Create or migrate the lake's tables, then stamp the layout version.
 
-    The statements come from `schema.statements()` (the manifest, read now) rather than the frozen
-    :data:`SCHEMA` tuple, so one entry in `schema.TABLES` is the whole change. The stamp is an
-    upsert: a lake written by this tool reaches the current version on its next writable connect,
-    and a merge reads that row to refuse a lake from a newer tool.
+    `schema.statements()` is read now (not frozen) so one `schema.TABLES` entry is the whole change;
+    `apply_column_renames` upgrades a renamed column. The stamp is an upsert: a lake reaches the
+    current version on its next writable connect, and a merge reads it to refuse a newer tool.
     """
     for statement in statements():
         conn.execute(statement)
+    apply_column_renames(conn)
     conn.execute(
         "INSERT INTO lake_meta (key, value) VALUES ('schema_version', ?)"
         " ON CONFLICT (key) DO UPDATE SET value = excluded.value",

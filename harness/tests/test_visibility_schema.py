@@ -17,6 +17,7 @@ older lake is what federation is for.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -28,7 +29,7 @@ ROOT = HERE.parents[1]
 TOOL_DIR = ROOT / "harness" / "bin"
 sys.path.insert(0, str(TOOL_DIR))
 
-from tdt_test_visibility import lake, schema  # noqa: E402
+from tdt_test_visibility import lake, reports, schema  # noqa: E402
 
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
 assert _seed_spec is not None and _seed_spec.loader is not None
@@ -173,3 +174,124 @@ def test_the_source_fixture_is_readable_by_duckdb_alone(tmp_path: Path, monkeypa
         assert stamp == (str(schema.SCHEMA_VERSION),)
     finally:
         raw.close()
+
+
+V2_KNOBS = '{"EDITION_PARAMETER":"on"}'
+
+
+def _v2_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, *, knobs: str) -> Path:
+    """A complete v2 lake: the current shape with env_snapshots.parameters renamed back to
+    ``knobs`` and the stamp at 2 -- the layout the pre-rename tool left behind."""
+    _home(tmp_path, monkeypatch, name)
+    path = _lake_file(tmp_path, name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = duckdb.connect(str(path))
+    try:
+        for statement in schema.statements():
+            conn.execute(statement)
+        conn.execute("ALTER TABLE env_snapshots RENAME COLUMN parameters TO knobs")
+        conn.execute("UPDATE lake_meta SET value = '2' WHERE key = 'schema_version'")
+        conn.execute(
+            "INSERT INTO env_snapshots (run_id, python_version, pillow_version, platform,"
+            " corpus_present, model_files_present, knobs, extra)"
+            " VALUES ('src', '3.13.0', '11.0.0', 'macOS', true, false, ?, '{}')",
+            [knobs],
+        )
+        insert_run(conn, run_id="src", started_at="2026-01-01T10:00:00", verdict="green")
+    finally:
+        conn.close()
+    return path
+
+
+def test_a_v2_lake_migrates_knobs_to_parameters_never_silently_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _v2_lake(tmp_path, monkeypatch, "lake", knobs=V2_KNOBS)
+    # Unmigrated, a reader asking for `parameters` is refused loudly, never handed a NULL.
+    raw = duckdb.connect(str(path), read_only=True)
+    try:
+        with pytest.raises(duckdb.BinderException):
+            raw.execute("SELECT parameters FROM env_snapshots").fetchall()
+    finally:
+        raw.close()
+
+    conn = lake.connect()  # a writable connect runs ensure_schema, renaming in place
+    try:
+        columns = {row[0] for row in conn.execute("DESCRIBE env_snapshots").fetchall()}
+        assert "parameters" in columns and "knobs" not in columns
+        kept = conn.execute("SELECT parameters FROM env_snapshots WHERE run_id = 'src'").fetchone()
+        assert kept == (V2_KNOBS,), "the old row's value must survive the rename"
+        stamp = conn.execute("SELECT value FROM lake_meta WHERE key = 'schema_version'").fetchone()
+        assert stamp == (str(schema.SCHEMA_VERSION),)
+    finally:
+        conn.close()
+
+    # The guarded rename is idempotent: a second writable connect neither fails nor renames.
+    again = lake.connect()
+    try:
+        assert "parameters" in {r[0] for r in again.execute("DESCRIBE env_snapshots").fetchall()}
+    finally:
+        again.close()
+
+    # The ingest path writes the snapshot's parameters into the renamed column.
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "run": "v2-run",
+                "runner": "generic",
+                "started_at": "2026-01-02T10:00:00Z",
+                "finished_at": "2026-01-02T10:01:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run_dir / "snapshot.json").write_text(
+        json.dumps(
+            {
+                "env": {
+                    "python_version": "3.13.0",
+                    "parameters": {"EDITION_PARAMETER": "on"},
+                    "extra": {},
+                },
+                "git": {"sha": "c" * 40, "branch": "feat/x", "dirty": False},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert lake.ingest_run(run_dir) == "v2-run"
+    reader = lake.connect(read_only=True)
+    try:
+        wrote = reader.execute(
+            "SELECT parameters FROM env_snapshots WHERE run_id = 'v2-run'"
+        ).fetchone()
+        assert wrote == (V2_KNOBS,)
+    finally:
+        reader.close()
+
+
+def test_a_v2_lake_report_reader_renders_after_the_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _v2_lake(tmp_path, monkeypatch, "lake", knobs=V2_KNOBS)
+    migrated = lake.connect()
+    migrated.close()
+    rendered = reports.run_report("parameter-flips")
+    assert "Binder" not in rendered and "no lake data yet" not in rendered
+
+
+def test_merge_from_a_v2_lake_maps_knobs_into_parameters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _v2_lake(tmp_path, monkeypatch, "source", knobs=V2_KNOBS)
+    _home(tmp_path, monkeypatch, "target")
+    conn = lake.connect()
+    try:
+        assert "knobs" not in {r[0] for r in conn.execute("DESCRIBE env_snapshots").fetchall()}
+        merged = lake.merge_lake_file(source, conn=conn)
+        assert merged["env_snapshots"] == 1
+        row = conn.execute("SELECT parameters FROM env_snapshots WHERE run_id = 'src'").fetchone()
+        assert row == (V2_KNOBS,), "old source knobs must land in parameters, never NULL"
+    finally:
+        conn.close()
