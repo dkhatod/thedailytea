@@ -407,6 +407,18 @@ It stays here rather than being deleted: a reader who remembers `make who` shoul
 cannot run, not find nothing."""
 
 [[instrument]]
+name = "brief-check"
+entry = "scripts/brief_check.py"
+command = "make brief-check BRIEF=harness-local/agent-workflow/briefs/errors-view.md"
+timeout = 60
+invoker = "manual: a lane's second command -- it refuses a brief whose premise no longer holds. No gate runs it because the brief corpus is the manager's private tree; a gate would measure 174 briefs with no table and call that coverage"
+# The valid input is a real brief whose premise drifted (`errors-view.md` row 13 is a `target` row for a
+# behaviour it no longer has): the honest answer is RESOLVES, a name resolving and not a printed number.
+# The invalid one is a path that never existed, which must be ABSENT rather than a silent pass.
+valid = { args = ["BRIEF=harness-local/agent-workflow/briefs/errors-view.md"], expect = "text" }
+invalid = { args = ["BRIEF=/tmp/does-not-exist.md"], expect = "refuses" }
+
+[[instrument]]
 name = "measure"
 entry = "scripts/measure.py"
 command = "make measure"
