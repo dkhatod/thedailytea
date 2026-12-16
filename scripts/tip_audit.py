@@ -44,15 +44,19 @@ somebody ran it at, so a reader can see that the last green claimed in a report 
 to the thing the wall measures. A wall whose input set has moved since that reading is `STALE`:
 whatever its last green said, it was true at its own sha.
 
-**The certificate is data, and the merge refuses it (`--require-tip`).** A wall's input set is a
-number -- `git ls-tree` of the wall's own paths -- and `--record` writes it, with the sha it was
-read at, to `scripts/tip_stamps.json`. The comparison is then two numbers, not two runs. Why a
+**The certificate is data, and *every* page refuses it, not just the merge.** A wall's input set
+is a number -- `git ls-tree` of the wall's own paths -- and `--record` writes it, with the sha it
+was read at, to `scripts/tip_stamps.json`. The comparison is then two numbers, not two runs. Why a
 file: the audit could always *print* `STALE`, and a printed warning is what a manager scrolls
 past; on the night of 15 Dec four walls were quoted as current for three hours while each was
 green at its own sha. Why `--record` and not a run stamp: nothing in this tree records when a
 wall last ran, so the only honest certificate is one a reader signs after reading -- and a signed
 one is a diff a reviewer sees, unlike a run nobody re-read. The refusal names the wall, the sha
 its reading was taken at, and `HEAD`.
+
+`certs` ran only under `--require-tip` until 16 Dec: the default *computed* every wall's `STALE`
+and printed `0 red` over it. It already paid for the digests, so it runs on every page, and line
+one carries the counts, the stale count and whether staleness was checked.
 
 **This module grades a certificate; `scripts/tip_stamps.py` mints one.** The file, `record`, and
 the `walls-refresh` verb that earns a certificate live there, one fact each, because the verb took
@@ -63,8 +67,8 @@ one only inside the two functions that need the wall table -- so the verb a lane
 pulling the audit's page into its own. A wall's `command` is what its input set derives from and its
 `remedy` is the line `refresh` runs; the rows that need them to differ say why.
 
-Exit 1 on any red, 0 when the four walls describe one tree (and, with `--require-tip`, when no
-certificate is older than `HEAD`).
+Exit 1 on any red -- including a `STALE` certificate, in every mode -- and 0 only when the four
+walls describe one tree *and* staleness was checked to vouch for it.
 """
 
 from __future__ import annotations
@@ -215,7 +219,11 @@ class Finding:
 @dataclass
 class Audit:
     findings: list[Finding] = field(default_factory=list)
-    walls: list[tuple[str, str, str, str]] = field(default_factory=list)  # wall, number, sha, state
+    #: `(name, number, sha, state, what that reading said)` -- `walls()` owns the shape.
+    walls: list[tuple[str, str, str, str, str]] = field(default_factory=list)
+    #: Whether `certs` ran: reported, never assumed -- a mode that skips the comparison cannot
+    #: vouch for the tree, and its first line says `NOT checked`.
+    staleness_checked: bool = False
 
     def red(self, check: str, subject: str, why: str) -> None:
         self.findings.append(Finding(check, subject, RED, why))
@@ -486,7 +494,11 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     The refusal names the wall, the sha its reading was taken at, `HEAD`, and **how much moved**:
     these stamps carry 6 to 119 inputs, so without the count and the first few paths a reader
     cannot tell a one-file re-read from a re-read of all four.
+
+    It computes `walls` when the caller did not: an empty wall list has nothing to disagree with.
     """
+    audit.walls = audit.walls or walls(root)
+    audit.staleness_checked = True
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     recorded = tip_stamps.stamps()
     by_name = {wall.name: wall for wall in WALLS}
@@ -511,30 +523,28 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
 
 
 def render(audit: Audit) -> str:
-    """The audit: what disagrees, then the metrology line, then the count -- red first."""
-    lines = []
+    """The audit: the verdict line first, then what disagrees, then one metrology line per wall."""
+    stale = sum(1 for one in audit.walls if one[3] != OK)
+    passed = len(audit.findings) - len(audit.failures)
+    lines = [
+        f"tip-audit: {passed}/{len(audit.findings)} check(s) pass · {len(audit.failures)} red · "
+        f"{stale} of {len(audit.walls)} wall(s) STALE · "
+        f"{'staleness checked' if audit.staleness_checked else 'staleness NOT checked'} · at "
+        f"{git('rev-parse', '--short', 'HEAD') or '?'} · tree {tree_condition()}"
+    ]
     for one in audit.failures:
         lines.append(f"{one.state}  {one.check:<7} {one.subject}: {one.why}")
-    counted: dict[str, int] = {}
-    for one in audit.findings:
-        counted[one.check] = counted.get(one.check, 0) + 1
     lines.append("")
     for name, number, sha, state, read in audit.walls:
         said = f", {read} read" if read else ""
         lines.append(f"{name:<12} · {number:<26} · {sha} ({state}{said})")
-    passed = len(audit.findings) - len(audit.failures)
-    lines.append(
-        f"tip-audit: {passed}/{len(audit.findings)} check(s) pass · "
-        f"{len(audit.failures)} red · {len(audit.walls)} wall(s) stamped · at "
-        f"{git('rev-parse', '--short', 'HEAD') or '?'} · tree {tree_condition()}"
-    )
     return "\n".join(lines)
 
 
 USAGE = (
-    "usage: tip_audit.py  (no arguments: the audit is the whole page)\n"
-    "       tip_audit.py --require-tip  (the page, and a refusal when a certificate is older "
-    "than HEAD)\n"
+    "usage: tip_audit.py  (no arguments: the whole page, and a refusal when a certificate is "
+    "older than HEAD -- staleness is not a flag)\n"
+    "       tip_audit.py --require-tip  (the merge's argv: the same page and the same exit)\n"
     "       tip_audit.py --record  (record this tree as where each wall was read; clean tree "
     "only)\n"
     "       tip_audit.py --refresh  (`make walls-refresh`: re-read every stale wall with its own "
@@ -553,7 +563,8 @@ WRITING = frozenset({"--record", "--refresh"})
 
 
 def main(argv: list[str]) -> int:
-    """Run the four checks. An argument is a refusal: a mode nobody audited must not read green."""
+    """Run the four checks and the staleness check. An argument is a refusal: a mode nobody
+    audited must not read green."""
     unknown = [one for one in argv if one not in MODES]
     if unknown or len(set(argv)) != len(argv) or len(argv) > 1:
         print(
@@ -568,11 +579,9 @@ def main(argv: list[str]) -> int:
     census(audit)
     agree(audit)
     shared(audit)
-    audit.walls = walls()
-    if "--require-tip" in argv:
-        certs(audit)
+    certs(audit)
     print(render(audit))
-    return 1 if audit.failures else 0
+    return 1 if audit.failures or not audit.staleness_checked else 0
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

@@ -223,6 +223,75 @@ def test_a_repeated_or_mixed_mode_is_a_refusal(argv: list[str]) -> None:
     assert tip_audit.main(argv) == 2
 
 
+# --- the default page: the staleness check is not a flag ------------------------------------
+def _stale_walls(root=tip_audit.ROOT):
+    """The wall table with one certificate older than this tree, and the rest current.
+
+    Only the *freshness* is fabricated, because it is the input under test: the row is the real
+    `sabotage` wall and the real sha its certificate was read at, so `certs` produces the refusal a
+    lane actually reads, remedy line and all.
+    """
+    return [
+        ("sabotage", "guards that bit", "e201aa01f", "STALE", "red"),
+        ("parity", "make targets · instruments", "870136f90", tip_audit.OK, "green"),
+    ]
+
+
+def test_a_stale_certificate_reds_the_default_page(monkeypatch, capsys) -> None:
+    """Red first: the test the default page did not have, on the tree that read all-clear.
+
+    Until 16 Dec `main` called `certs` only under `--require-tip`, so one `STALE` wall beside a
+    current one printed `0 red` and exited 0 -- the staleness was *computed* for the wall's own
+    line and then dropped from the total, which is this file's defect class one level up: a
+    reading that cannot see its subject reads as no reds. Against that code the exit is 0 and the
+    first assertion fails; everything it checks was true of the stale tree and invisible.
+    """
+    monkeypatch.setattr(tip_audit, "walls", _stale_walls)
+    code = tip_audit.main([])
+    page = capsys.readouterr().out
+    assert code == 1, f"a page carrying a stale certificate may not exit 0:\n{page}"
+    first = page.splitlines()[0]
+    assert "1 of 2 wall(s) STALE" in first, f"the stale count leads the page: {first}"
+    assert "1 red" in first, f"and so does the red count: {first}"
+    assert "staleness checked" in first, f"the page says what it did: {first}"
+    assert "(STALE" in page, f"the stale wall's own line says so too:\n{page}"
+    assert "walls-refresh" in page, "a refusal a lane cannot clear is a wall, not a gate"
+
+
+def test_the_flag_and_the_default_are_one_gate(capsys) -> None:
+    """`--require-tip` keeps its meaning by the default now having it: prove the merge.
+
+    Both argv print the same page and exit the same on this tree, whose four certificates are
+    current (`test_the_real_tree_carries_no_stale_certificate`). The flag survives because CI, the
+    Makefile and four docs name that argv -- a documented command that stops working is a wall
+    wearing a gate's name -- not because it selects a different reading, and this assertion is
+    what stops it drifting back into being the only gate.
+    """
+    assert tip_audit.main([]) == 0
+    default = capsys.readouterr().out
+    assert tip_audit.main(["--require-tip"]) == 0
+    strict = capsys.readouterr().out
+    assert default == strict, "two argv, one gate: a page that differs is a check that differs"
+    first = strict.splitlines()[0]
+    assert "0 red" in first and "0 of 4 wall(s) STALE" in first, first
+    assert "staleness checked" in first, first
+
+
+def test_a_page_that_skipped_the_comparison_cannot_read_green(monkeypatch, capsys) -> None:
+    """A mode that does not run `certs` must not vouch for the tree, whatever it printed.
+
+    The exit code is the page's claim, so it is not `len(failures)` alone: a page whose staleness
+    check never ran has compared nothing, and comparing nothing is not `0 red`. This closes the
+    trap for the *next* mode somebody adds -- the first line says `NOT checked`, and the shell
+    sees 1 without a single finding.
+    """
+    monkeypatch.setattr(tip_audit, "certs", lambda audit, root=tip_audit.ROOT: None)
+    assert tip_audit.main([]) == 1, "a page that could not vouch must not exit 0"
+    first = capsys.readouterr().out.splitlines()[0]
+    assert "staleness NOT checked" in first, first
+    assert "0 red" in first, f"and the counts alone must not read as the verdict: {first}"
+
+
 # --- the refusal: a certificate is not older than the tree it is carried onto --------------
 def _repo(tmp_path: Path, monkeypatch) -> Path:
     """A one-file git repo whose single wall depends on that file, and nothing else.

@@ -688,15 +688,23 @@ sabotage:
 # needed a comparison. This runs no proof (0.2 s against sabotage's 44 s) because every one of
 # those defects is visible in the files the walls read.
 #   make tip-audit                               # the four checks and one line per wall
-#   make tip-audit ARGS=--require-tip            # also refuse a certificate older than HEAD
+#   make tip-audit ARGS=--require-tip            # the same page: the merge step's argv, kept
+#                                                #   because CI and four docs name it
 #   make tip-audit ARGS=--record                 # stamp the walls whose inputs moved, as read
 #                                                #   here; a wall nobody re-read keeps its own sha
-# Exit 0 the four walls describe one tree · 1 a certificate in somebody's report is not true here
+# Exit 0 the four walls describe one tree and no certificate is older than it · 1 either way
 # (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
-# `--require-tip` is what the merge runs (`.github/workflows/verify.yml`, backend job, first step
-# after Install): it reads `scripts/tip_stamps.json` and fails naming the wall, the sha its
-# certificate was read at and `HEAD` when that wall's input set has moved since. Measured 2.2 s
-# warm over five runs (2.21-2.35 s) here -- the page claimed 0.2 s until this lane measured it,
+# **The staleness check is not a flag.** It ran only under `--require-tip` until 16 Dec, so the
+# default page computed every wall's `STALE` for its table and then printed `0 red` over it: one
+# tree, one second, the plain command said all-clear and the flag said red. The default now refuses
+# too -- it already paid for the digests, so this cost nothing -- and starts its page with the
+# counts, the stale count, and whether staleness was checked at all. `--require-tip` still names
+# what the merge runs (`.github/workflows/verify.yml`, backend job, first step after Install) and
+# selects nothing: it reads `scripts/tip_stamps.json` and fails naming the wall, the sha its
+# certificate was read at and `HEAD` when that wall's input set has moved since -- which is now what
+# no argument does too.
+# Measured 2.2 s warm over five runs (2.21-2.35 s) here -- the page claimed 0.2 s until this lane
+# measured it,
 # and even at 2.2 s it is 0.2 % of the backend job's 20 min budget, against the 44 s
 # `make sabotage` whose green nobody may now quote second-hand. A lane that moves a wall's inputs
 # re-reads that wall and runs `make tip-audit ARGS=--record`: a diff a reviewer sees, which a run
