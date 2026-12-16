@@ -302,10 +302,10 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         assert got, f"expected a normalized `N B + F x repo path` baseline in {cell!r}"
         return _int(got.group(1)), int(got.group(2))
 
-    def example_in(cell: str) -> tuple[int, int]:
-        got = re.search(r"(\d[\d ]*) B at a? (\d+)-char path", cell)
-        assert got, f"expected a worked `N B at a L-char path` example in {cell!r}"
-        return _int(got.group(1)), int(got.group(2))
+    def examples_in(cell: str) -> list[tuple[int, int]]:
+        got = re.findall(r"(\d[\d ]*) B at (?:a )?(\d+)(?:-char| char|\))", cell)
+        assert got, f"expected worked `N B at a L-char path` examples in {cell!r}"
+        return [(_int(n), int(chars)) for n, chars in got]
 
     # Expected bytes in any clean worktree are `fixed + path_factor x len(this checkout's path)`:
     # the doc states that formula, not a checkout-specific total, so it holds wherever the worktree
@@ -326,10 +326,10 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         assert (
             doc_fixed + doc_factor * path_len == entry["fixed"] + entry["path_factor"] * path_len
         ), f"{label}'s expected bytes for this {path_len}-char checkout disagree with census.json"
-        observed, chars = example_in(baseline_notes[label])
-        assert observed == entry["fixed"] + entry["path_factor"] * chars, (
-            f"{label}'s worked example is not its constant + factor x {chars}-char path"
-        )
+        examples = examples_in(baseline_notes[label])
+        expected = [(entry["fixed"] + entry["path_factor"] * n, n) for n in (19, 23)]
+        assert examples == expected, f"{label}'s worked examples drifted"
+        assert all(ex in examples_in(text.partition("## 7.")[2]) for ex in examples), f"§7 {label}"
 
 
 def test_the_doc_quotes_the_consumer_counts_the_census_holds() -> None:
@@ -668,6 +668,7 @@ def test_the_doc_restates_the_counts_it_pins() -> None:
         f"explain brief {base['explain brief']} B + `--map` {_space(base['explain map'])} B" in text
     )
     assert f"tip-audit {base['tip-audit']} B" in text
+    assert re.search(r"\*\*Four\*\* are stored.*\*\*Two\*\* path-printing", text, re.S)
 
 
 def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:

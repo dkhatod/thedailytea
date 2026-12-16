@@ -355,7 +355,8 @@ EXPLAIN_GATE = "sabotage"
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
 #: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (407 B / 47
 #: checks) is exact wherever the tree is clean; **four** entries below are **observed ranges
-#: across clean worktrees** and **two** are **path-independent constants**. `scorecard` reads
+#: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
+#: factor). `scorecard` reads
 #: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that
 #: carries `harness-local/`; a bare `git worktree add` without it gives 7 904 B, below the
 #: floor), `quick` ~15 s and `selftest` (~60 s) move with red rows and timings (quick
