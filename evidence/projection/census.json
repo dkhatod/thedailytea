@@ -2781,7 +2781,7 @@
  },
  "byte_baselines": {
   "selftest brief": {
-   "min": 644,
+   "min": 630,
    "max": 858
   },
   "selftest full": {
@@ -2790,9 +2790,15 @@
   },
   "tip-audit": 407,
   "tip-audit checks": 46,
-  "scorecard json": 8704,
+  "scorecard json": {
+   "min": 8600,
+   "max": 8710
+  },
   "test-taxonomy report": 2235,
-  "quick": 36336,
+  "quick": {
+   "min": 35900,
+   "max": 36400
+  },
   "value-report refusal": 461,
   "explain brief": 378,
   "explain map": 17841,

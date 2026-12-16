@@ -260,7 +260,13 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["selftest full"]["min"],
         base["selftest full"]["max"],
     ), "§2's selftest bytes drifted"
-    assert f"`--json` {_space(base['scorecard json'])} B" in rows["scorecard"][-1]
+    got = re.search(
+        r"`--json` (\d[\d ]*)[\u2013-](\d[\d ]*) B", rows["scorecard"][-1]
+    )
+    assert got and tuple(_int(g) for g in got.groups()) == (
+        base["scorecard json"]["min"],
+        base["scorecard json"]["max"],
+    ), "§2's scorecard bytes drifted"
     assert rows["tip-audit"][-1].startswith(f"{_space(base['tip-audit'])} B")
     assert f"{base['tip-audit checks']} checks" in rows["tip-audit"][2]
     baseline_cells = {row[0]: row[1] for row in _table(text, "| Page | Baseline | Note |")}
@@ -286,9 +292,12 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["selftest full"]["max"],
     ]
     assert bytes_in(baseline_cells["tip-audit"]) == [base["tip-audit"]]
-    assert bytes_in(baseline_cells["scorecard `--json`"]) == [base["scorecard json"]]
+    assert ranges_in(baseline_cells["scorecard `--json`"]) == [
+        base["scorecard json"]["min"],
+        base["scorecard json"]["max"],
+    ]
     assert bytes_in(baseline_cells["test-taxonomy `--report`"]) == [base["test-taxonomy report"]]
-    assert bytes_in(baseline_cells["quick"]) == [base["quick"]]
+    assert ranges_in(baseline_cells["quick"]) == [base["quick"]["min"], base["quick"]["max"]]
     assert bytes_in(baseline_cells["value_report"]) == [base["value-report refusal"]]
 
 
