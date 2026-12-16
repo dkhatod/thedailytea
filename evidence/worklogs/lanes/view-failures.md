@@ -1,7 +1,7 @@
 # view-failures — work log
 
 **Wall clock:** 2026-12-16T08:24:47-05:00 → (close; rebase pass to 09:00)   **Commands:** see LOG   **Guarded seconds:** see LOG
-**Tip at start:** 69b1bf131   **Tip at end:** `9748cbd90` on current `land/final5` (`ec681a919`; the carry-merge is gone — see §10)   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, evidence/projection/census.py, docs/projection-layer-design.md, STATE.md, this worklog
+**Tip at start:** 69b1bf131   **Tip at end:** on current `land/final5` (`45e0668f2`; the carry-merge is gone — see §10)   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, evidence/projection/census.py, docs/projection-layer-design.md, STATE.md, this worklog
 
 ## LOG
 
@@ -105,40 +105,44 @@ temp copy with `view.main([...], root=tmp)` against `<tool> --root tmp`. `view-v
 
 ## 10. The rebase: view-verb landed, the carry-merge is gone, and the tip-audit baseline moved
 
-`lane/view-verb` landed on `land/final5` at `bca8fb2f4`, and its `scripts/view.py` and
-`scripts/tests/test_view.py` are byte-identical to `a6476f206` (the commit the carry-merge
-`69b1bf131` had brought in), so the merge had nothing left to carry.
-`git rebase --onto 5b03b700f 69b1bf131 lane/view-failures` replayed the five lane commits (`test`,
-`feat`, `census`, `fix`, `worklog`) with **no conflict**; `scripts/view.py` is 316 L,
-`scripts/tests/test_view.py` 293 L, `scripts/tests/test_view_failures.py` 117 L. `land/final5`
-then showed `ec681a919` as current, so the same `--onto` was repeated onto `origin/land/final5`
-(`ec681a919`); the five commits replayed clean there too (tip `9748cbd90`). No merge commit, no
-conflict resolution needed.
+`lane/view-verb` landed on `land/final5` at `bca8fb2f4`, so the carry-merge `69b1bf131` had nothing
+left to carry. `git rebase --onto 5b03b700f 69b1bf131 lane/view-failures` replayed the five lane
+commits with **no conflict** (`scripts/view.py` 316 L, `test_view.py` 293 L,
+`test_view_failures.py` 117 L). `land/final5` moved twice while this pass ran — `ec681a919`, then
+`45e0668f2` (the `pin-collapse` merge: `scripts/rederive.py`, `check_sizes` evidence scope,
+base parity reds fixed) — and the branch was rebased onto each with `git rebase --onto`. The last
+rebase (onto `45e0668f2`) conflicted in `STATE.md` (took the lane's version), then in
+`docs/projection-layer-design.md` and `census.json` at the census re-derive commit: taking the
+lane's doc wholesale was wrong (it dropped the new base's rows), so the doc was rebuilt from
+`45e0668f2` plus the lane's own six edits and the census re-derived against the new tree.
 
-**What the rebase moved — the tip-audit byte baseline.** The recorded 409 B was the `cc73f6f5d`
-reading, when all four certificates were green. On `5b03b700f` the sabotage certificate is red
-(`5023f9402`), so its row reads `red read` instead of `green read` — 2 B shorter, 407 B, and
-`test_walls_clean_page_equals_the_recorded_baseline` went red (`409 == 407`). On current
-`land/final5` (`ec681a919`) **parity** is red too (`36bb805d5`), so two rows read `red read` and
-the page is **405 B**. Re-derived in `evidence/projection/census.py` (`RECORDED_BASELINES["tip-
-audit"]`), `census.json`, `scripts/view.py` (`full_budget_bytes`), the doc's four mentions and the
-test docstring; the doc states the certificate state that moves the number rather than quoting a
-bare 409 B.
+**What the rebase moved — the tip-audit byte baseline.** The recorded 409 B was the
+`cc73f6f5d` reading, all four certificates green. It moves with the certificate state, 2 B per
+red row (`red read` vs `green read`): 407 B on `5b03b700f` (sabotage red at `5023f9402`; this
+made `test_walls_clean_page_equals_the_recorded_baseline` fail `409 == 407`), **405 B** on
+`ec681a919` (sabotage and parity both red at `36bb805d5`), and **407 B** on `45e0668f2` (parity
+green again at `c2263d9b0`, sabotage still red). Re-derived each time in
+`evidence/projection/census.py` (`RECORDED_BASELINES["tip-audit"]`), `census.json`,
+`scripts/view.py` (`full_budget_bytes`), the doc's four mentions and the test docstring.
 
-**A collision worth recording.** Two processes ran in this worktree at once: the first full
-pytest at `5b03b700f` failed `test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code`
-(brief 1, full/json/map 0) because a second process was writing the corrupt `scripts/tip_stamps.json`
-in the same tree, and a second process rebased the branch onto `origin/land/final5` mid-run
-(reflog `HEAD@{7}`). `git worktree` is one shared tree: a test that corrupts a tracked file to
-prove a red cannot run beside any other read of that tree. The corrupt test passes on the clean
-re-run.
+**The census moved too.** At `45e0668f2` + this lane: `tip-audit` consumers 40 (code 24, docs 3,
+tests 10, records 3), sum 237, `view.py` 316 L with IR
+`explain_tables,knob_proofs,reds,registry,reviews,tip_stamps`, `escapes` targets `escapes,view`;
+`test_projection_census.py` pins every one of those (10 passed).
 
-**Re-derived after the rebase, all on a clean tree at `9748cbd90`:** census (`unclassified: 0`,
-`view.py` 316 L, `tip-audit` consumers 38, sum 235) and `test_projection_census.py` 10 passed;
-`walls-refresh` 0 of 4 to re-read; `report.py --check` matches (7 rows, 4 re-measured live);
-`tip-audit --require-tip` 60/60, 0 red, 0 stale, 405 B; `cmp` `view failures --full` and `--map`
-vs `scripts/escapes.py` byte-identical 7051 B; the temp-root corrupt-`reds.jsonl` probe: `escapes.py
---root tmp` exit 2 and `view failures` exit 2 in brief/full/json/map; the four test files 50
-passed; ruff/format/pyrefly 0; `check_sizes --changed land/final5`: 4 changed files, 0 over
-budget/ceiling, exit 1 only from the unmeasured `evidence/projection/census.py` (outside every
-scope).
+**A collision worth recording.** Two processes ran in this worktree at once: two full pytest
+runs failed spuriously — `test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code`
+(brief 1, full/json/map 0) because the other process was writing the corrupt
+`scripts/tip_stamps.json` in the same tree, and
+`test_failures_brief_is_the_rate_line_and_map_is_full` because the tree went dirty mid-run. A
+second process also rebased the branch under this one (reflog `HEAD@{7}`). `git worktree` is one
+shared tree: a test that corrupts a tracked file to prove a red cannot run beside any other read
+of it. The final 50-passed run was done in a detached `git coworktree` at the same sha.
+
+**Re-derived after the rebase, all on a clean tree:** census (`unclassified: 0`) and
+`test_projection_census.py` 10 passed; `walls-refresh` 0 of 4 to re-read; `report.py --check`
+matches (7 rows, 4 re-measured live); `tip-audit --require-tip` 60/60, 0 red, 0 stale, 407 B;
+`cmp` `view failures --full` and `--map` vs `scripts/escapes.py` byte-identical 7051 B; the
+temp-root corrupt-`reds.jsonl` probe: `escapes.py --root tmp` exit 2 and `view failures` exit 2
+in brief/full/json/map; the four test files 50 passed; ruff/format/pyrefly 0; `check_sizes
+--changed land/final5`: 0 over budget, 0 over ceiling.
