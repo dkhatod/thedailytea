@@ -149,7 +149,7 @@ named patterns.
 | `scripts/check_examples.py` | 679 | renderer | — | explain_tables,receipts | gate: every documented command runs once; row list |
 | `scripts/check_sizes_delta.py` | 186 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
 | `scripts/cost.py` | 659 | renderer | cost,tests | explain_tables | argument query: prices one pytest command from the lake |
-| `scripts/cover.py` | 207 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
+| `scripts/cover.py` | 205 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
 | `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
 | `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
 | `scripts/impact.py` | 543 | printer | impact,impact-base,verify-changed | — | argument (FILE/branch): reverse import closure query |

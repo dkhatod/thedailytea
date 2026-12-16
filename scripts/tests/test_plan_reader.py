@@ -23,10 +23,8 @@ from typing import Any
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(SCRIPTS / "probes"))
-sys.path.insert(0, str(SCRIPTS / "edition_reel"))
-sys.path.insert(0, str(SCRIPTS.parent / "backend"))
+for _p in (SCRIPTS / "probes", SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
+    sys.path.insert(0, str(_p))
 
 import cover  # noqa: E402  # pyrefly: ignore[missing-import]
 import judge  # noqa: E402  # pyrefly: ignore[missing-import]

@@ -7,7 +7,7 @@ questions, and every answer is pages rather than a number:
     uv run python scripts/probes/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1
 
     # any style parameter as data, paired against the shipped ladder
-    uv run python scripts/probes/engine_ab.py --day live-2026-11-16 --restyle 'fit.scale_steps=[-0.5]'
+    uv run python scripts/probes/engine_ab.py --day 2026-11-30 --restyle 'fit.scale_steps=[-0.5]'
 
     # an identity claim, as a test: red if any compared page moves
     uv run python scripts/probes/engine_ab.py --day live-2026-11-16 --expect identical
