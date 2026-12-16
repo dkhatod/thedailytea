@@ -22,6 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
 
+import pytest
 from pydantic_core import PydanticUndefined
 
 REPO = Path(__file__).resolve().parents[2]
@@ -114,12 +115,52 @@ def test_table_prints_every_column_for_every_key() -> None:
 def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
     code, out, err = _run("--key", "edition_pages_max")
     assert code == 0, err
-    assert "EDITION_PAGES_MAX" in out
-    assert "TDT_EDITION_PAGES_MAX" in out
+    assert "env: EDITION_PAGES_MAX\n" in out
+    assert "TDT_EDITION_PAGES_MAX" not in out, "only the name pydantic really reads is printed"
     assert "default: 100" in out
     assert "type: int" in out
     assert "source: backend/app/config.py:edition_pages_max" in out
     assert "page ceiling" in out
+
+
+def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
+    """An `AliasChoices` field reads its declared names and its own; a bare field reads its own."""
+    code, out, err = _run("--key", "performance_dir")
+    assert code == 0, err
+    assert "env: PERFORMANCE_DIR, TDT_PERFORMANCE_DIR\n" in out
+    code, out, err = _run("--key", "secrets_key")
+    assert code == 0, err
+    assert "env: SECRETS_KEY\n" in out
+    assert "TDT_SECRETS_KEY" not in out
+
+
+def test_the_printed_env_names_are_the_ones_settings_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Honour the claim against the real model: the printed names set the field, `TDT_` does not."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/db")
+    monkeypatch.setenv("SECRETS_KEY", "x" * 32)
+    for name in (
+        "EDITION_PAGES_MAX",
+        "TDT_EDITION_PAGES_MAX",
+        "TDT_PERFORMANCE_DIR",
+        "PERFORMANCE_DIR",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("EDITION_PAGES_MAX", "7")
+    assert Settings(_env_file=None).edition_pages_max == 7
+    monkeypatch.delenv("EDITION_PAGES_MAX")
+    monkeypatch.setenv("TDT_EDITION_PAGES_MAX", "7")
+    assert Settings(_env_file=None).edition_pages_max == 100, "TDT_EDITION_PAGES_MAX is not read"
+    monkeypatch.delenv("TDT_EDITION_PAGES_MAX")
+    for name in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
+        monkeypatch.setenv(name, f"/{name}")
+        assert Settings(_env_file=None).performance_dir == f"/{name}"
+        monkeypatch.delenv(name)
+    printed = config_explain._env_names(
+        "edition_pages_max", Settings.model_fields["edition_pages_max"]
+    )
+    assert printed == ["EDITION_PAGES_MAX"]
+    aliased = config_explain._env_names("performance_dir", Settings.model_fields["performance_dir"])
+    assert aliased == ["PERFORMANCE_DIR", "TDT_PERFORMANCE_DIR"]
 
 
 def test_an_unknown_key_exits_one_and_is_not_a_model_failure() -> None:

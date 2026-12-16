@@ -145,20 +145,28 @@ def render_table(rows: Sequence[Row]) -> str:
     return "\n".join(lines)
 
 
-def _env_names(key: str, alias: Any) -> list[str]:
-    names = {key.upper(), f"TDT_{key.upper()}"}
+def _env_names(key: str, field: Any) -> list[str]:
+    """Only the env var names pydantic-settings really reads for this field.
+
+    `Settings` sets `validate_by_name=True` and no `env_prefix`, and matching is
+    case-insensitive: a field with no alias reads its own name (`EDITION_PAGES_MAX`, never
+    `TDT_EDITION_PAGES_MAX`), and an `AliasChoices` field reads its declared names plus its own
+    name. Printing a fixed `TDT_` spelling was false for 26 of 30 keys.
+    """
+    names = {key.upper()}
+    alias = getattr(field, "validation_alias", None) or getattr(field, "alias", None)
     choices = getattr(alias, "choices", None)
     if choices:
-        names.update(str(choice) for choice in choices)
+        names.update(str(choice).upper() for choice in choices)
     elif isinstance(alias, str):
-        names.add(alias)
+        names.add(alias.upper())
     return sorted(names)
 
 
 def render_key(row: Row, field: Any) -> str:
     lines = [
         f"key: {row.key}",
-        f"env: {', '.join(_env_names(row.key, field.validation_alias))}",
+        f"env: {', '.join(_env_names(row.key, field))}",
         f"default: {row.default}",
         f"type: {row.type}",
         f"source: {row.source}",
