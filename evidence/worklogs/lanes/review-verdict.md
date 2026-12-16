@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_review_verdict.py -q", "exit": 1, "why": "red-before: gapful verdict with empty could_not_check and no/whitespace gap was accepted"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_review_verdict.py -q", "exit": 0, "why": "green after UNSTATED GAP refusal + optional gap key (20 passed)"}
 {"t": null, "stamp": "none", "cmd": "git rebase origin/land/final5", "exit": 0, "why": "base moved 21 commits to cb5ccbd8b; one conflict in test_script_cli_imports.py EXPECTED 168->169"}
@@ -35,3 +36,11 @@ No pass-1 worklog file existed at `evidence/worklogs/lanes/review-verdict.md`; t
 - A verdict vocabulary with "stated gap" needs a mechanical gap check or the phrase is free.
 - Pinned script counts conflict on every new script; re-derive `EXPECTED` from the merged count.
 - Re-run `scripts/rederive.py`, `make walls-refresh`, `make tip-audit ARGS=--require-tip` after any rebase.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_used: the brief named the three files to read.
+- `make explain` — not_used: no target's behaviour was in question.
+- `make cost` — not_used: every command fit the 20 min budget.
+- `make verdict` — not_used: the brief listed the exact checks to run.
+- `make lanes` — not_used: single-lane pass-2 fix.
