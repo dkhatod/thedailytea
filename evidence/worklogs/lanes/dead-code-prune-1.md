@@ -1,0 +1,36 @@
+# dead-code-prune-1 — zero-reference deletion lane
+
+Started: `origin/land/final5` = `8c4d8e04f`; worktree `/tmp/wt-dcp1`; branch `lane/dead-code-prune-1`.
+Probe: `git grep -nw <name>` across the whole tracked tree (minus `harness-local/`), AST/importers
+for each touched module, dynamic-site grep (FastAPI routes, worker registry, plugin entry points,
+SQLAlchemy, pydantic, getattr/argv/importlib/templates, SvelteKits), `git log -S <name>`, docs/ADR
+history, vulture @60/@100. Every deleted candidate returned zero outside its own definition
+(`run_once` had 4 hits only in `scripts/flake_hunt.py`'s unrelated local function and its test).
+
+What paid: re-probing with `git grep -nw` at base instead of trusting the study's line numbers;
+`uv run vulture @60` diffed against `backend/vulture_baseline.txt` caught one cascade vulture
+had not listed (`SessionRepository.revoke` became test-only after deleting `revoke_session_by_id`).
+Regenerating the baseline from the same command and diffing sets proved 23 gone / 0 new.
+What did not: trusting the brief's `MoreLineRequest` docstring claim — the module's `also_items`
+is only imported by `tests/test_curated_stories_phase2.py` (test-only, listed not deleted).
+Dead end: `scripts/flake_hunt.py:run_once` is a different function; `scripts/migrate.py` imports
+`assert_direct_connection`, not `Database.direct_connection`.
+
+Could not find: any runtime reader of `request.state.audit_user` (34 writes, 0 reads anywhere);
+`request: Request` parameters remain (scope was the writes) and are now unused in 6 route modules —
+a follow-up candidate, not deleted here.
+
+Waited: none on humans; `verify-changed` ran in the background while frontend/static checks ran.
+
+One deletion I believe in: `request.state.audit_user` (34 rows) — a name nothing reads, only the
+vulture baseline ever named it. Also `SessionRepository.revoke` + its two tests: after the service
+wrapper went, only its own tests referenced it.
+
+Next lane: (1) `also_items` in `story_also.py` is test-only (app never imports `story_also`),
+decide keep-as-tested-api or delete with its two tests; (2) dead `request: Request` params in
+`api/v1/{item_versions,notebook_prefs,notes,paper_library,reader,reads}.py`; (3) `FELL_BACK` and
+`disable_user` remain baseline-only rows.
+
+Estimates: `evidenced` — 23 baseline rows removed in 459-row baseline (vulture @60 run); backend
+app −211/+6 lines, frontend −116/+1 across 14 exports; `unevidenced` — runtime reader count for
+`audit_user` beyond git grep (lake `route_owners` is empty, so a zero is not measured there).
