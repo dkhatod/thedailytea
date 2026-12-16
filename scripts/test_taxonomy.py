@@ -132,28 +132,39 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        414,
+        611,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
-        " file-granular. Five maps judged 46 mutants; the last rise, 208 -> 417, came entirely"
-        " from mapping `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled"
-        " `redundant` 65 -> 149 without a single test changing. A rise after a new map is expected"
-        " and is NOT a regression -- but a rise with no new map is, and that is what this pin is"
-        " for. THE PIN HAS FALLEN TWICE: 417 -> 416 when the legacy-height duplicate in"
-        " backend/tests/test_layout_height.py (deleted on 16 Dec) went as an exact duplicate of"
-        " test_the_default_preset_is_valid in backend/tests/test_layout_service.py (both call"
-        " validate_layout(DEFAULT_LAYOUT)); its KNOWN_UNASSERTED census entry went too. Then"
-        " 416 -> 414 on 16 Dec, two more exact duplicates that survived the first pass: the third"
-        " copy in backend/tests/test_layout_look_width.py (same body, same census entry, went"
-        " too), and backend/tests/test_picture_facts_10.py::"
+        " file-granular. Six maps added 16 Dec (`main`, `services/compose`, `config`, `worker`,"
+        " `core/auth/service`, `api/v1/onboarding`) took maps 5 -> 11 and judged mutants 44 ->"
+        " 111 (46 killed), and the queue rose 414 -> 611 here (+26 in scripts/tests below) while"
+        " unmeasured fell 8 360 -> 7 584 of 9 243. `config.py` alone (12 mutants, 10 killed,"
+        " 15 detector files) added the most; `core/auth/service.py` and `api/v1/onboarding.py`"
+        " judged 20 mutants and killed none -- detection holes, no queue row. A rise after a new"
+        " map is expected and is NOT a regression -- but a rise with no new map is, and that is"
+        " what this pin is for. THE PIN HAS FALLEN TWICE: 417 -> 416 when the legacy-height"
+        " duplicate in backend/tests/test_layout_height.py (deleted on 16 Dec) went as an exact"
+        " duplicate of test_the_default_preset_is_valid in backend/tests/test_layout_service.py"
+        " (both call validate_layout(DEFAULT_LAYOUT)); its KNOWN_UNASSERTED census entry went"
+        " too. Then 416 -> 414 on 16 Dec, two more exact duplicates that survived the first"
+        " pass: the third copy in backend/tests/test_layout_look_width.py (same body, same"
+        " census entry, went too), and backend/tests/test_picture_facts_10.py::"
         "test_a_photograph_like_ground_states_no_box, whose fixture and assertion are identical"
         " to set 9's test_a_plain_picture_states_no_baked_text (that one kept: it runs without the"
         " model)."
-        " EVIDENCE, measured: 200 of the 414 rows rest on their own file noticing exactly ONE"
-        " distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted,"
-        " not as a proved mirror. The first figure quoted here was 54, which was wrong --"
-        " kill_share counted killer nodeids instead of distinct mutants, inflating every share"
-        " and hiding exactly the weak rows an owner needs to see first",
+        " EVIDENCE, measured: 226 of the 637 rows rest on their own file noticing exactly ONE"
+        " distinct mutant; 411 rest on two or more and 207 on five or more. Read a low-share row"
+        " as not-contradicted, not as a proved mirror. The first figure quoted for weak rows was"
+        " 54, which was wrong -- kill_share counted killer nodeids instead of distinct mutants,"
+        " inflating every share and hiding exactly the weak rows an owner needs to see first",
+    ),
+    "scripts/tests": (
+        26,
+        "THE FIRST PIN ON THIS ROOT -- it was unpinned-and-unmeasured until 16 Dec. The map of"
+        " `backend/app/config.py` (12 mutants, 10 killed) made scripts/tests/test_config_explain.py"
+        " and scripts/tests/test_kit_receipts.py detector files: a scripts test does import an app"
+        " module, so 26 tests here are now judgeable rows (22 unproven, 4 subset-redundant) rather"
+        " than unseen. It may only shrink; a rise with no new map is a regression.",
     ),
 }
 
@@ -162,7 +173,6 @@ PINNED: dict[str, tuple[int, str]] = {
 #: cheaply than measuring. `--report` prints these beside the pins so a green ratchet can never be
 #: read as "the suite is lean".
 PINNED_UNMEASURED: dict[str, str] = {
-    "scripts/tests": "no map covers a scripts/ module: every test here is unmeasured, not a mirror",
     "harness/tests": "no map covers a harness/ module: every test here is unmeasured, not a mirror",
 }
 

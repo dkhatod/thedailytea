@@ -63,6 +63,7 @@ proved with `--kill-maps <dir>`:
 |---|---|---|
 | the 3 in the sample above (`services/compose`, `main`, `api/v1/editions`) | 36 / 47 | **8 093** |
 | the taxonomy lane's 5 (`picture_quality`, `layouts`, `picture_scope`, `source_tag_report`, `matte`) | 46 / 36 | **7 995** (its recorded figure; **7 998** when its committed files are read on this tree) |
+| these 5 + the six maps of 16 Dec (`main`, `services/compose`, `config`, `worker`, `core/auth/service`, `api/v1/onboarding`) on the 9 243-nodeid collection | 114 mutants (111 judged, 46 killed) / 111 measured files (47 detector files) | **7 584** (82 % of 9 243) |
 | these 3 + `layouts.json` + `matte.json` | 54 / 65 | **7 766** |
 
 Each is right for its own map set; the taxonomy lane's `7 995` is its measurement on its own tip,
@@ -178,11 +179,11 @@ the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). All three st
 `continue-on-error: true` and write no `*_RC` variable: **a failure here is a report, not a merge
 gate.**
 
-**Why advisory.** `unmeasured` is still ~90 % of the suite (8 093 of 8 885 with these 3 maps;
-7 995 with the taxonomy lane's 5, both 16 Dec): a blocking gate over 10 % coverage would be a lie
-with a check attached. What would justify blocking: `unmeasured` below half the collected tests —
-which needs kill maps over far more than the three modules the nightly primes — *and* the report
-green on two consecutive nightly runs, which the two primes make reachable (before them a fresh
+**Why advisory.** `unmeasured` is still 82 % of the suite (7 584 of 9 243 with the eleven maps of
+16 Dec; 7 995 with the taxonomy lane's 5; 8 093 of 8 885 with the nightly's 3): a blocking gate over
+18 % coverage would be a lie with a check attached. What would justify blocking: `unmeasured` below
+half the collected tests — which needs kill maps over far more than the three modules the nightly
+primes — *and* the report green on two consecutive nightly runs, which the two primes make reachable (before them a fresh
 runner exited 2 on `kill-map`, and after a map prime alone it exited 2 on `cost`); even then the
 gate may only fail on a **regression in the count**, never be a deletion tool.
 

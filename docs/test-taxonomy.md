@@ -43,17 +43,19 @@ Read alone, "9 redundant" suggests a lean suite. Read with its denominator it is
 known mirrors, and **92 % of the suite that no signal can judge at all** — because two of the app's
 modules had a kill map. A value model's coverage is its bottleneck, not its arithmetic.
 
-At the tip of this lane, with five modules mapped:
+After six more maps were added on 16 Dec (11 modules, 114 mutants, 111 judged, 46 killed, 47
+detector files), the live measurement on the 9 243-nodeid collection of that tree reads:
 
 ```
-load-bearing 386 · redundant 149 · declared 0 · unproven 355 · unmeasured 7 995   of 8 885
+load-bearing 386 · redundant 261 · declared 0 · unproven 1 012 · unmeasured 7 584   of 9 243
 ```
 
-Still **90 % blind**. That is the whole finding: the mirror count moved 22 → 34 → 208 → 417 → 416
-as modules were mapped, each rise because more tests became *judgeable*, not because the suite got
-worse, and the fall because one exact duplicate was deleted — while the unmeasured share went only
-94 % → 90 %, which is what "the queue is an upper bound" means in practice. Quote these next to the
-map count, because the queue is a function of it.
+Still **82 % blind**. That is the whole finding: the mirror count moved 22 → 34 → 208 → 417 → 416
+→ 414 → 637 as modules were mapped (the last rise 414 → 637 is six maps landing together: 611
+under `backend/tests` and a new root, 26 under `scripts/tests`), each rise because more tests became
+*judgeable*, not because the suite got worse, and the falls because exact duplicates were deleted —
+while the unmeasured share went 94 % → 90 % → 82 %, which is what "the queue is an upper bound"
+means in practice. Quote these next to the map count, because the queue is a function of it.
 
 `make test-taxonomy` therefore prints the mirror count and the unmeasured count together or not at
 all, and a test pins that they cannot be separated. The queue is an *upper bound on known mirrors*,
@@ -76,12 +78,16 @@ under `.cache/tdt-visibility/`, which git does not carry. The maps that *do* tra
 are in `harness/report/sources/kill-map/`, and `make test-taxonomy` reads those by default so a
 fresh clone measures something instead of refusing.
 
-Today that is **five** modules (`matte.py`, `picture_quality.py`, `layouts.py`, `picture_scope.py`,
-`source_tag_report.py` — 44 judged mutants between them, 24 killed). What the queue therefore cannot
-see, stated precisely:
+Today that is **eleven** modules (`matte.py`, `picture_quality.py`, `layouts.py`, `picture_scope.py`,
+`source_tag_report.py`, and the six added 16 Dec: `main.py`, `services/compose.py`, `config.py`,
+`worker.py`, `core/auth/service.py`, `api/v1/onboarding.py` — 111 judged mutants between them, 46
+killed). `core/auth/service.py` and `api/v1/onboarding.py` judged 20 mutants and killed **none**:
+detection holes, no queue row. What the queue therefore cannot see, stated precisely:
 
-* every test in `scripts/tests` and `harness/tests` — no map covers a module those tests assert, so
-  all of them are `unmeasured`, and none is queued;
+* every test in `harness/tests` — no map covers a module those tests assert, so all of them are
+  `unmeasured`, and none is queued; in `scripts/tests` two files (`test_config_explain.py`,
+  `test_kit_receipts.py`) import `app.config`, so the 26 judgeable rows there are pinned
+  separately and the rest of the root is still unseen;
 * every `backend/tests` file that ran a mutant of `matte.py` but never **killed** one — those files
   are unmapped in the only sense that matters, and `detectors` keeps them out. Without that gate
   the queue would be a function of which module someone happened to map;
@@ -106,17 +112,21 @@ noticed. Counted correctly:
 
 ```
 rows by how many distinct mutants their file noticed:
-    >=1: 414   >=2: 214   >=3: 83   >=5: 19
+    >=1: 637   >=2: 411   >=3: 277   >=5: 207
 ```
 
-**200 of the 414 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
-break, not the test — and only 19 rest on five or more. Read a low-share row as *not contradicted*,
-not as a proved mirror. An earlier revision of this page said 54, because `kill_share` counted
+**226 of the 637 rows (35 %) rest on their file noticing exactly one mutant** — a sibling noticed the
+break, not the test — and 207 rest on five or more. Read a low-share row as *not contradicted*,
+not as a proved mirror. The 261 `redundant` rows split 13 named kill-set twins and 248 `subset`
+rows; in 82 of the subset rows the test's **own** distinct kills are exactly one mutant (49 of them
+the keeper `test_an_animation_is_measured_from_the_files_own_frames`, 19 `test_healthz_is_liveness`),
+which is the generic-mutant pattern a `subset` row must not be trusted on — a `subset` row is a
+candidate, not a proof. An earlier revision of this page said 54, because `kill_share` counted
 killer nodeids rather than distinct mutants: a mutant killed by three tests in one file added three
 to that file's share, which inflated every number and hid precisely the weak rows an owner needs to
 see first. The bug was found by printing the distribution and seeing a share of 97 against a map that
 judged 44. A second implementation recounting from the raw maps agrees with the committed file on
-all 414 rows.
+all 414 rows. The recount at 637 rows keeps the same method: 226 weak, 411 at two or more.
 
 Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
 — `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and
@@ -198,6 +208,19 @@ magnitude — an estimate would be wrong for whichever one an owner picked first
 | `backend/app/services/source_tag_report.py` | 14.2 s | 10 | 0 |
 | `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
 | `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
+| `backend/app/config.py` (59 importers) | 281 s / 344 s wall | 12 (10 killed) | 15 |
+| `backend/app/main.py` (12 importers) | 157 s / 200 s wall | 11 judged (8 killed, 1 invalid) | 8 |
+| `backend/app/services/compose.py` (37 importers) | 71 s / 113 s wall | 12 (1 killed) | 1 |
+| `backend/app/worker.py` (15 importers) | 50 s / 89 s wall | 12 (3 killed) | 5 |
+| `backend/app/core/auth/service.py` (10 importers) | 37 s / 76 s wall | 12 (0 killed) | 0 |
+| `backend/app/api/v1/onboarding.py` (11 importers) | 47 s / 76 s wall | 8 (0 killed) | 0 |
+
+**The baseline gate is the importers' runtime, not only their count.** On 16 Dec: 59 importers
+(`config.py`) baselined green in 27 s; 70, 85, 132 and 185 (`pictures.py`, `composition.py`,
+`editor/plan.py`, `blocks.py`) timed out past 65 s, and `contents.py` (6 importers) also timed out —
+so few importers are necessary and not sufficient. `main.py`'s map was built `source=importers`: the
+shared lake held only the six synthetic `t::one` / `[1, 2]` fixture rows for it, so the probe read a
+fixture-free copy of the lake (shared lake untouched) rather than mapping 0 files.
 
 **Churn is not the whole ranking, and the catalogue is what corrects it.** 34 app modules have
 *nothing the mutation catalogue can break*, so a probe on them returns `0 of 0 judged` and buys
@@ -295,7 +318,10 @@ on a stale file — it compares committed numbers with committed pins, and both 
 lands. That is not hypothetical: `picture_scope.py` landed a second map, a fresh measurement read 34
 mirrors against a pin of 22, and `--check` still said green until the audit was added.
 
-**The pin has fallen twice, both on 16 Dec.** `417 -> 416`: the legacy-height duplicate in
+**The pin has risen once by measurement and fallen twice, all on 16 Dec.** Six maps added 16 Dec
+raised it `414 -> 637` (611 `backend/tests` + a new `scripts/tests` pin of 26; 67 more judged
+mutants; `config.py` alone added 15 detector files and two of the six killed nothing). The two
+falls: `417 -> 416`: the legacy-height duplicate in
 `backend/tests/test_layout_height.py` was deleted as an exact duplicate of
 `test_the_default_preset_is_valid` in `backend/tests/test_layout_service.py`
 (both call `validate_layout(DEFAULT_LAYOUT)`), and its `KNOWN_UNASSERTED` census entry went with it.
@@ -307,11 +333,13 @@ census entry went too; `test_the_default_preset_is_valid` stays), and
 fixture (`photograph_like`) and assertion are byte-identical to
 `test_a_plain_picture_states_no_baked_text` in `test_picture_facts_9.py` (that copy stays: set 10 skips
 without the OCR model, set 9 does not). The pin in `scripts/test_taxonomy.py`, the committed queue and
-`make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other 134
-non-chain `redundant` rows are NOT pruned**: every one of them rests on a single generic mutant
-(a `cmp` mutant in `matte.py` at line 204 for 6, `negate` in `picture_quality.py` at line 213 for
-49, `cmp` in `layouts.py` at lines 174 and 198 for 79) that 86-90 tests kill incidentally; their
-named replacements assert other behaviour and would not catch their breaks.
+`make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other `redundant`
+rows are NOT pruned**: the 82 `subset` rows whose own test kills one mutant, and most of the 166
+whose test kills two or more, rest on a generic mutant (`negate` in `picture_quality.py` at line 213
+for 49, `cmp` in `layouts.py` at lines 174 and 198 for 79, `cmp` in `matte.py` at line 204 for 6, and
+the app-import mutants of `config.py`/`main.py` that any test importing the app kills) that many
+tests kill incidentally; their named replacements assert other behaviour and would not catch their
+breaks.
 
 ## The ratchet, and what it refuses to pin
 
