@@ -135,8 +135,8 @@ named patterns.
 | `scripts/trial_report.py` | 693 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 316 | renderer | view | explain_tables,parameter_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
-| `harness/bin/claims.py` | 626 | printer | claims,denominator | claims | claims.jsonl -> the claims page |
+| `scripts/view.py` | 405 | renderer | view | claims,explain_tables,parameter_proofs,reds,registry,reviews,tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
+| `harness/bin/claims.py` | 626 | printer | claims,denominator,view | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | report,session-report | receipts | session lake -> aggregate |
 
@@ -226,7 +226,7 @@ one index the tree already owns). The grouping is unchanged; module counts refle
 | `census` | `Makefile`, `selftest.toml`, `explain_*` tables | `denominator`, `toolbelt_card` + **explain**, `view`, **selftest** | 5 |
 | `failures` | `evidence/reds.jsonl`, `evidence/reviews.jsonl` | `reds`, `escapes` | 2 |
 | `reviews` | `evidence/reviews.jsonl` | `reviews` | 1 |
-| `claims` | `claims.jsonl`, lane ledger (`tea-lanes`) | `claims`, `lanes` | 2 |
+| `claims` | `claims.jsonl` (the lane ledger `tea-lanes` is not read: `make lanes` stays that page) | `claims`, `lanes` | 2 |
 | `adoption` | `<runs>/receipts.jsonl` | `adoption`, `trial_report`, `capacity_report`, `session/report`, `life` | 5 |
 | `taxonomy` | `harness/report/test-taxonomy-queue.json` | `test_taxonomy_report`, `test_health` | 2 |
 | `index` | `docs/concepts.md`, `reachable_pins.json` | `concepts`, `reachable` | 2 |

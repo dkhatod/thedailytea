@@ -1,8 +1,11 @@
 """`make view ARGS=claims`: the claim register's page and its rows, byte-identical.
 
-`claims` folds `harness/bin/claims.py` and the `scripts/lanes.py` ledger it shares a name with:
-`--full` is claims' listing page byte for byte and carries claims' exit code in every mode
-(brief, full, json, map); `--json` is one row per prediction in `claims.jsonl` with its verdict.
+`claims` folds `harness/bin/claims.py` alone -- its tracked `claims.jsonl` register. The lane
+ledger `scripts/lanes.py` serves is a second, clone-shared store outside the root
+(`<git-common-dir>/tea-lanes`, or `$TDTOBS_LANES_DIR`), so this view does not read it; `make lanes`
+stays that half's page. `--full` is claims' listing page byte for byte and carries claims' exit
+code in every mode (brief, full, json, map); `--json` is one row per prediction in `claims.jsonl`
+with its verdict.
 The red probe copies `claims.jsonl` into a temp root, corrupts it, and compares the view's exit in
 all four modes with `harness/bin/claims.py --file <tmp>/claims.jsonl`'s own exit -- no mock, no
 write to the tracked register.

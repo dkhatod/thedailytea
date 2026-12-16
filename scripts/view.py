@@ -229,7 +229,7 @@ def _failures_rows(root: Path = ROOT) -> tuple[Row, ...]:
     )
 
 
-# --- claims: the claim register's page and rows (harness/bin/claims.py + scripts/lanes.py) ---
+# --- claims: the claim register's page and rows (harness/bin/claims.py only) ---------------
 
 
 def _claims_owner() -> ModuleType:
