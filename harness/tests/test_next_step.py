@@ -7,8 +7,8 @@ pointer that appears everywhere is a banner nobody reads.
 
 The probe runs real pytest below the repository root (the pattern `test_hang_guard.py` set), so the
 root conftest is the one under test and its hooks run as a lane's run would.
-`TDT_NEXT_STEP_LEDGER` points the previous-run record at a scratch file: this test must never read
-or write the real one.
+`TDTOBS_NEXT_STEP_LEDGER` points the previous-run record at a scratch file: this test must never
+read or write the real one.
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ def _run(source: str, ledger: Path) -> subprocess.CompletedProcess[str]:
     (PROBE / "test_probe.py").write_text(source)
     env = {
         **os.environ,
-        "TDT_TEST_TIMEOUT_SECONDS": "0",  # the alarm is another test's subject
-        "TDT_NEXT_STEP_LEDGER": str(ledger),
+        "TDTOBS_TEST_TIMEOUT_SECONDS": "0",  # the alarm is another test's subject
+        "TDTOBS_NEXT_STEP_LEDGER": str(ledger),
     }
     return subprocess.run(  # argv is ours, never a reader's
         [sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", "test_probe.py"],

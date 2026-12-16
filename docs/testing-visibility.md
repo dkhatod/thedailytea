@@ -187,7 +187,7 @@ Two dumps, in this order, and neither is a duplicate:
 The 120 s one is C-level, so it dumps even while a C call holds the GIL — the one case a
 Python thread cannot see. Before 13 Dec 2026 it was the only one, single-shot and unnamed,
 which is why a lane spent 20 minutes auditing `page_end.py` from a dump reading
-`dataclasses._replace` and `<invalid frame>`. `TDT_FAULTHANDLER_SECONDS` overrides the 60 s
+`dataclasses._replace` and `<invalid frame>`. `TDTOBS_FAULTHANDLER_SECONDS` overrides the 60 s
 period (a probe knob: a test uses `1` to prove the repeat cheaply; `<= 0` disables it).
 
 Finally, at the end of a session the root conftest prints one line for the nodes that ran

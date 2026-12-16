@@ -59,7 +59,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     assert done.code == 0, done.stderr
     monkeypatch.setattr(ledger, "ROOT", root)
-    monkeypatch.delenv("TDT_LANES_DIR", raising=False)
+    monkeypatch.delenv("TDTOBS_LANES_DIR", raising=False)
     return root
 
 

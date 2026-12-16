@@ -29,7 +29,7 @@ def _run(source: str, *args: str, alarm: str = "0") -> subprocess.CompletedProce
     """Run one probe file with the shipped ini, plus `args` (a `-o` override)."""
     PROBE.mkdir(parents=True, exist_ok=True)
     (PROBE / "test_probe.py").write_text(source)
-    env = {**os.environ, "TDT_TEST_TIMEOUT_SECONDS": alarm}
+    env = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": alarm}
 
     # `args` come from the test bodies below, never from a reader or the network.
     return subprocess.run(  # noqa: S603

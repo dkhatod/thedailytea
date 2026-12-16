@@ -108,7 +108,7 @@ def git_present() -> bool:
 
 def read_claims(root: Path = ROOT) -> list[dict[str, Any]]:
     """Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path)."""
-    directory = os.environ.get("TDT_LANES_DIR", "").strip()
+    directory = os.environ.get("TDTOBS_LANES_DIR", "").strip()
     if directory:
         holder = Path(directory).expanduser()
     else:

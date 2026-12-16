@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 #: Per-test guard: an xdist worker pays one ~60 s corpus read plus a heavy compose;
 #: faulthandler dumps its stack at 60 s. `slow` is the explicit allowance.
-#: `TDT_TEST_TIMEOUT_SECONDS` is an internal probe override, not a reader setting.
+#: `TDTOBS_TEST_TIMEOUT_SECONDS` is an internal probe override, not a reader setting.
 DEFAULT_TIMEOUT_S = 300.0
 
 # --- a stuck test says which test it is ---------------------------------------
@@ -42,7 +42,7 @@ DEFAULT_TIMEOUT_S = 300.0
 #
 # Before 13 Dec 2026 only the second one existed: single-shot and unnamed. A lane lost 20
 # minutes auditing `page_end.py` because the dump read `dataclasses._replace` and
-# `<invalid frame>` and named no test at all. TDT_FAULTHANDLER_SECONDS (a probe knob, not a
+# `<invalid frame>` and named no test at all. TDTOBS_FAULTHANDLER_SECONDS (a probe knob, not a
 # reader setting) overrides the period; a value <= 0 disables this dump and leaves the
 # 120 s backstop alone.
 FAULTHANDLER_SECONDS = 60.0
@@ -205,7 +205,7 @@ def _clamp_xdist(config: pytest.Config) -> None:
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     _clamp_xdist(config)
-    period = float(os.environ.get("TDT_FAULTHANDLER_SECONDS", FAULTHANDLER_SECONDS))
+    period = float(os.environ.get("TDTOBS_FAULTHANDLER_SECONDS", FAULTHANDLER_SECONDS))
     if period <= 0:
         return
     _STUCK["fd"] = _stderr_fd(config)
@@ -229,7 +229,7 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 def _no_timeout_reason(item: pytest.Item, seconds: float) -> str | None:
     """Why this node gets no per-test SIGALRM alarm, or None when it is armed."""
     if seconds <= 0:
-        return f"TDT_TEST_TIMEOUT_SECONDS={seconds:g}"
+        return f"TDTOBS_TEST_TIMEOUT_SECONDS={seconds:g}"
     if item.get_closest_marker("slow"):
         return "slow"
     if threading.current_thread() is not threading.main_thread():
@@ -240,7 +240,7 @@ def _no_timeout_reason(item: pytest.Item, seconds: float) -> str | None:
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
     """Fail a test after its timeout with its node id; restore the signal handler."""
-    seconds = float(os.environ.get("TDT_TEST_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_S))
+    seconds = float(os.environ.get("TDTOBS_TEST_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_S))
     reason = _no_timeout_reason(item, seconds)
     if reason is not None:
         # Recorded, not silent: "no timeout fired" must never read as "no timeout existed".
@@ -385,8 +385,8 @@ def _quarantine() -> Any:
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Skip a quarantined test while its entry holds, and never one day after it.
 
-    `harness/quarantine.toml` (`TDT_QUARANTINE` names another) is the ledger: nodeid, a reason and
-    the date the exemption stops. A held entry becomes a *skip with that reason*, never a silent
+    `harness/quarantine.toml` (`TDTOBS_QUARANTINE` names another) is the ledger: nodeid, a reason
+    and the date the exemption stops. A held entry becomes a *skip with that reason*, never a silent
     deselection, so `-rs` says what happened and where the entry lives. An entry past its date is
     not an exemption: the test runs here, and the session line says it did.
 
@@ -420,9 +420,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 # pointer that is always there is a banner nobody reads). A node that also failed the run before is
 # a *different* answer: hunt the flake rather than read about the file.
 _FAILED: list[str] = []
-#: The previous run's failures. `TDT_NEXT_STEP_LEDGER` is a probe knob, so a test never reads or
+#: The previous run's failures. `TDTOBS_NEXT_STEP_LEDGER` is a probe knob, so a test never reads or
 #: writes the real one (`harness/tests/test_next_step.py`).
-LEDGER = Path(os.environ.get("TDT_NEXT_STEP_LEDGER", ROOT / ".cache" / "tdt-last-failures.txt"))
+LEDGER = Path(os.environ.get("TDTOBS_NEXT_STEP_LEDGER", ROOT / ".cache" / "tdt-last-failures.txt"))
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:

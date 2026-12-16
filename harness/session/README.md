@@ -9,7 +9,7 @@ example a plugin's output is checked against is the acceptance test in item 7 be
 nothing but the plugin's own output and the harness log it came from.
 
 Run: `make session-report` · `ARGS=--json` · `ARGS=--check` · `ARGS=--scope=repo` ·
-`TDT_TELEMETRY=/path/to/telemetry.jsonl`.
+`TDTOBS_TELEMETRY=/path/to/telemetry.jsonl`.
 
 ## The row contract (v1) — one line per turn, JSONL, content-free
 
@@ -49,7 +49,7 @@ unit of work — so an unresolved lane stays `null` and is counted, not filed un
 3. `tool` name and `tool_ok` per tool call; `role` distinguishing the manager from a subagent turn.
 4. `lane` resolved from branch/claim where the harness can see it, else `null` + `missing`.
 5. The pin: `source.bytes` + `source.sha256` of its own output file, so `--check` can reprocess it.
-6. Append-only, one file, path given to us (`TDT_TELEMETRY`); never rewrite history.
+6. Append-only, one file, path given to us (`TDTOBS_TELEMETRY`); never rewrite history.
 7. **Acceptance test:** run it over one real session, then compare its turn count against
    `grep -c '"type":"turn"'` (or the harness's own equivalent) on that session's log — equal, or
    the plugin is not ready. Both numbers come from the plugin and the log, so the test needs no

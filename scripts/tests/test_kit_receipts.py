@@ -36,6 +36,9 @@ GUARD = REPO / "scripts" / "memguard.sh"
 sys.path.insert(0, str(REPO))
 
 from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
+from harness.core.capacity_guard import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    GUARD_ENV_KNOBS,
+)
 
 #: The kit verbs this file insists on, as the Makefile spells them.
 #:
@@ -82,11 +85,26 @@ def derived_tdt_names() -> tuple[str, ...]:
         *sorted((REPO / "harness" / "core").glob("capacity*.py")),
         REPO / "scripts" / "tests_cmd.py",
         MAKEFILE,
+        REPO / "conftest.py",
+        REPO / "scripts" / "lanes.py",
+        REPO / "scripts" / "repo_search.py",
+        REPO / "harness" / "session" / "telemetry.py",
+        REPO / "scripts" / "evidence.py",
     ]
     found: set[str] = set()
     for path in sources:
         found.update(re.findall(r"TDT_[A-Z0-9_]+", path.read_text(encoding="utf-8")))
     return tuple(sorted(found - app_known_tdt_names()))
+
+
+def unset_tdt_names() -> tuple[set[str], ...]:
+    """The `TDT_` names on each `unset` line in `scripts/memguard.sh`."""
+    text = GUARD.read_text(encoding="utf-8")
+    return tuple(
+        set(re.findall(r"TDT_[A-Z0-9_]+", words))
+        for words in re.findall(r"^\s*unset\s+([^\n#]+)", text, re.MULTILINE)
+        if "TDT_" in words
+    )
 
 
 def knob_value(name: str) -> str:
@@ -214,6 +232,12 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
     """
     knobs = derived_tdt_names()
     assert knobs, "the scan found no TDT_ names; it is not reading its sources"
+    assert set(knobs) == set(GUARD_ENV_KNOBS), (knobs, GUARD_ENV_KNOBS)
+    unset_lines = unset_tdt_names()
+    assert unset_lines and all(names == set(GUARD_ENV_KNOBS) for names in unset_lines), (
+        unset_lines,
+        GUARD_ENV_KNOBS,
+    )
     rows = tmp_path / "receipts.jsonl"
     env = {
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),

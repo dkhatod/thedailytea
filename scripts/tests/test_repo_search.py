@@ -70,7 +70,7 @@ def run_search(
     """`main()` as a lane typed it: argv, the environment, and the two streams it read."""
     module = load()
     if candidates is not None:
-        monkeypatch.setenv("TDT_SEARCH_TOOLS", candidates)
+        monkeypatch.setenv("TDTOBS_SEARCH_TOOLS", candidates)
     code = module.main(argv)
     captured = capsys.readouterr()
     return SimpleNamespace(code=code, out=captured.out, err=captured.err, module=module)

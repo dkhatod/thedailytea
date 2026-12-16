@@ -140,14 +140,14 @@ def default_tools() -> list[Tool]:
 
 
 def tools() -> list[Tool]:
-    """The candidate list, `TDT_SEARCH_TOOLS` overriding it so a test can prove the fallback.
+    """The candidate list, `TDTOBS_SEARCH_TOOLS` overriding it so a test can prove the fallback.
 
     One sentence, one outcome: colon-separated specs replace the order, so `rg:grep` drops
     `git grep` and a temp directory of stubs proves both the fallthrough and the all-missing
     refusal without touching this host's binaries. The style follows the spec's last word, so a
     `rg` that exits 127 behaves like `rg` and not like a stub nobody can recognise.
     """
-    override = os.environ.get("TDT_SEARCH_TOOLS", "").strip()
+    override = os.environ.get("TDTOBS_SEARCH_TOOLS", "").strip()
     if not override:
         return default_tools()
     specs = [spec.strip() for spec in override.split(":") if spec.strip()]

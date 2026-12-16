@@ -1,7 +1,7 @@
 """Read the standard telemetry file -- or say that nobody installed a source.
 
 `make session-report` never invents a producer. It looks for the one path the contract names
-(`TDT_TELEMETRY`, else `$XDG_STATE_HOME/tdt/telemetry.jsonl`,
+(`TDTOBS_TELEMETRY`, else `$XDG_STATE_HOME/tdt/telemetry.jsonl`,
 else `~/.local/state/tdt/telemetry.jsonl`)
 and, finding nothing, prints `NOT MEASURED` with the reason and the plugin checklist reference.
 That is the whole extensibility claim: **a harness with no adapter contributes nothing and says
@@ -29,7 +29,7 @@ DEFAULT_REL = Path("tdt") / "telemetry.jsonl"
 
 #: The variable a developer or an installer sets when the file lives elsewhere. One name, so a
 #: plugin author has one thing to document.
-ENV_VAR = "TDT_TELEMETRY"
+ENV_VAR = "TDTOBS_TELEMETRY"
 
 
 @dataclass(slots=True)

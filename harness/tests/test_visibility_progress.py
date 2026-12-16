@@ -353,7 +353,7 @@ def test_a_stuck_test_dumps_its_own_nodeid_twice(tmp_path: Path) -> None:
     built-in one would.
     """
     suite = _repo_suite("stuck", {"test_stuck.py": SLEEPER.format(seconds=2.5)})
-    env = _env(tmp_path / "vis", TDT_FAULTHANDLER_SECONDS="1")
+    env = _env(tmp_path / "vis", TDTOBS_FAULTHANDLER_SECONDS="1")
     try:
         stuck = subprocess.run(
             [str(PY), "-m", "pytest", "-q", "-s", str(suite)],
