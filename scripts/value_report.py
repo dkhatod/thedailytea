@@ -20,8 +20,10 @@ if TYPE_CHECKING:  # the judging module imports *this* one, never the reverse
 #: file-owned code half of that, because the owner is a whole file rather than one test.
 TENTHS = {"unique": 10, "defect": 20, "code_nodeid": 6, "code_file": 3, "declared": 10}
 
-#: The classes, in the order a reader should meet them: what earns its place first.
-CASES = ("load-bearing", "redundant", "declared", "unproven", "unmeasured")
+#: The classes, in the order a reader must meet them: `unmeasured` first and `redundant` second,
+#: with the denominator on the same line. "Only 9 tests are redundant" without "of 8 885, 7 995
+#: unmeasured" is the sentence this tool exists to prevent (owner, 16 Dec).
+CASES = ("unmeasured", "redundant", "load-bearing", "declared", "unproven")
 
 #: What every unproven/unmeasured row carries. A value model that calls a promise test unproven
 #: without this sentence will be used to delete one (owner, 14 Dec).
@@ -38,6 +40,7 @@ def header(report: Report) -> list[str]:
     cost = report.signals["cost"]
     counts = " · ".join(f"{case} {len(report.by_case(case))}" for case in CASES)
     return [
+        f"measured: {_measured(report)}",
         f"kill maps: {kill['modules']} module(s), {kill['mutants']} mutants, "
         f"{kill['seconds']}s of mutation, {kill['measured_files']} test files inside them;"
         " every killer recorded (no -x)",
@@ -48,8 +51,34 @@ def header(report: Report) -> list[str]:
         " census: backend/tests/test_reason_coverage.py",
         f"cost: {cost['known']} known / {len(report.rows)} tests, {cost['memory_files']} file(s)"
         f" with peak MB; flake: {_flake_summary(report)}",
-        f"classes: {counts}",
+        f"classes: {counts}   of {len(report.rows)} tests",
     ]
+
+
+def _measured(report: Report) -> str:
+    """The tree and the window the rows were measured on — a durable record states both.
+
+    The kill maps are machine-local (`.cache/`), so the report is the thing that outlives the run:
+    without a commit and a date span it is a number with no tree and no time. `unknown` is printed,
+    never an empty field left to be guessed as zero.
+    """
+    block = report.signals.get("measured") or {}
+    tree = str(block.get("tree") or "unknown")
+    if block.get("dirty"):
+        tree += " (+ uncommitted changes)"
+    window = block.get("window") or []
+    span = f"{window[0]}..{window[1]}" if len(window) == 2 else "unknown"
+    parts = [f"tree {tree}", f"window {span}"]
+    maps = block.get("kill_maps_at") or []
+    if len(maps) == 2:
+        parts.append(f"kill maps {maps[0]}..{maps[1]}")
+    built = block.get("kill_maps_sha") or []
+    if built and not all(tree.startswith(str(one)) for one in built):
+        parts.append(f"kill maps built at {', '.join(str(one) for one in built)}")
+    runs = block.get("lake_runs") or []
+    if len(runs) == 2:
+        parts.append(f"lake runs {runs[0]}..{runs[1]}")
+    return " · ".join(parts)
 
 
 def _flake_summary(report: Report) -> str:
@@ -58,18 +87,26 @@ def _flake_summary(report: Report) -> str:
 
 
 def finding(report: Report) -> list[str]:
-    """The number the brief is about: what the unproven tests cost, and where the model is blind."""
+    """`unmeasured` first, `redundant` second, each with the denominator (owner, 16 Dec).
+
+    Read alone, "9 redundant" suggests a lean suite; read beside "of 8 885, 7 995 unmeasured" it is
+    the opposite. Both lines carry the total, or the report is the failure it exists to prevent.
+    """
+    total_tests = len(report.rows)
+    blind = report.by_case("unmeasured")
+    redundant = report.by_case("redundant")
     unproven = report.by_case("unproven")
     known = [row for row in unproven if row.seconds is not None]
-    blind = report.by_case("unmeasured")
-    total = sum(row.seconds or 0.0 for row in known)
+    known_seconds = sum(row.seconds or 0.0 for row in known)
     return [
-        f"unproven: {len(unproven)} of {len(report.rows)} tests — inside the modules a kill map"
-        " covers, and no signal earned them",
-        f"  their cost: {total:.1f}s known for {len(known)} of them; "
-        f"{len(unproven) - len(known)} have no measured duration (never counted as cheap)",
-        f"unmeasured: {len(blind)} tests — the model is BLIND, not exonerating: "
+        f"unmeasured: {len(blind)} of {total_tests} tests — the model is BLIND, not exonerating: "
         f"{report.signals['kill-map']['modules']} app module(s) have a kill map",
+        f"redundant: {len(redundant)} of {total_tests} tests — another test covers every break they"
+        " notice; read it against the unmeasured count above, never alone",
+        f"unproven: {len(unproven)} of {total_tests} tests — inside the modules a kill map covers,"
+        " and no signal earned them",
+        f"  their cost: {known_seconds:.1f}s known for {len(known)} of them; "
+        f"{len(unproven) - len(known)} have no measured duration (never counted as cheap)",
     ]
 
 

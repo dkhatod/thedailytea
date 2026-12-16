@@ -1,6 +1,6 @@
 ---
 governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
-verified: 2026-12-15
+verified: 2026-12-16
 ---
 
 # Testing, deployment, observability

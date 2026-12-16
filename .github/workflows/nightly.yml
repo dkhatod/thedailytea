@@ -338,6 +338,32 @@ jobs:
           path: .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 90
+      # Worth report, advisory (docs/test-value.md). The four measured signals (kill map,
+      # defect corpus, refusal codes, cost) joined into the class table, written to a file
+      # that outlives the run -- `--out` writes the page, and the artifact below keeps it
+      # 90 days; the missing-signal page lands there too, because which signal was absent
+      # is that night's finding. Runs after the accumulated lake exists: the cost signal is
+      # read from it. Non-blocking: continue-on-error, writes no *_RC var, and the coverage
+      # verdict below never reads it. Advisory because `unmeasured` is still 90 % of the
+      # suite (7 995 of 8 885, taxonomy lane, 16 Dec) -- a blocking gate over 10 % coverage
+      # would be a lie with a check attached. Blocking would need unmeasured below half the
+      # collected tests AND two consecutive green nights, and then only on a count
+      # regression, never as a deletion tool. The kill maps are machine-local by design
+      # (.cache/), so a fresh runner without a --keep-kills directory exits 2 naming
+      # `kill-map`: an absent signal is not a zero.
+      - name: Worth report (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        run: uv run python scripts/test_value.py --report --out harness/report/test-value.md
+      - name: Upload worth report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-test-value-${{ github.run_id }}-${{ github.run_attempt }}
+          path: harness/report/test-value.md
+          if-no-files-found: warn
+          retention-days: 90
       # Selector escape-rate, shadow-only: score the latest recorded
       # selection (selection_runs in the accumulated lake, recorded by
       # verify.yml PR runs) against later runs via compute_escapes,
