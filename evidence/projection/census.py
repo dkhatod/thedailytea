@@ -354,24 +354,27 @@ EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
 #: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (407 B / 47
-#: checks) is exact wherever the tree is clean; every other baseline below is an **observed range
-#: across clean worktrees**. `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes
-#: a coworktree-style clean worktree that carries `harness-local/`; a bare `git worktree add`
-#: without it gives 7 904 B, below the floor), `test-taxonomy --report` (2 235 B here, 2 243 B
-#: with a 4-char-longer path) and `test_value --report`'s refusal (461/465 B likewise) print the
-#: repo path, so they move with path length; `quick` ~15 s and `selftest` (~60 s) move with red
-#: rows and timings (quick 35 935/36 336 B, selftest brief 636/743-858 B, `--full` 4 842-5 067
-#: B). Caveat: worklogs, host timings, repo path length and red rows move them between clean
-#: worktrees of the same sha.
+#: checks) is exact wherever the tree is clean; **four** entries below are **observed ranges
+#: across clean worktrees** and **two** are **path-independent constants**. `scorecard` reads
+#: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that
+#: carries `harness-local/`; a bare `git worktree add` without it gives 7 904 B, below the
+#: floor), `quick` ~15 s and `selftest` (~60 s) move with red rows and timings (quick
+#: 35 935/36 336 B, selftest brief 636/743-858 B, `--full` 4 842-5 067 B). `test-taxonomy
+#: --report` and `test_value --report`'s refusal print the repo path and nothing else that moves:
+#: store `fixed` = bytes minus the printed path and `path_factor` = how many times the path is
+#: printed, so expected bytes in any clean worktree are `fixed + path_factor * len(str(ROOT))`
+#: (recorded observations: 2 197 + 2 * 19 = 2 235 B and 2 197 + 2 * 23 = 2 243 B; 442 + 1 * 19
+#: = 461 B and 442 + 1 * 23 = 465 B). Caveat: worklogs, host timings and red rows move the
+#: ranged entries between clean worktrees of the same sha.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 407,
     "tip-audit checks": 47,
     "scorecard json": {"min": 8600, "max": 8710},
-    "test-taxonomy report": {"min": 2235, "max": 2243},
+    "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
-    "value-report refusal": {"min": 461, "max": 465},
+    "value-report refusal": {"fixed": 442, "path_factor": 1},
 }
 
 

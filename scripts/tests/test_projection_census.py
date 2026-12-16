@@ -268,6 +268,7 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
     assert rows["tip-audit"][-1].startswith(f"{_space(base['tip-audit'])} B")
     assert f"{base['tip-audit checks']} checks" in rows["tip-audit"][2]
     baseline_cells = {row[0]: row[1] for row in _table(text, "| Page | Baseline | Note |")}
+    baseline_notes = {row[0]: row[2] for row in _table(text, "| Page | Baseline | Note |")}
 
     def bytes_in(cell: str) -> list[int]:
         return [_int(n) for n in re.findall(r"(\d[\d ]*) B", cell)]
@@ -294,15 +295,41 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["scorecard json"]["min"],
         base["scorecard json"]["max"],
     ]
-    assert ranges_in(baseline_cells["test-taxonomy `--report`"]) == [
-        base["test-taxonomy report"]["min"],
-        base["test-taxonomy report"]["max"],
-    ]
     assert ranges_in(baseline_cells["quick"]) == [base["quick"]["min"], base["quick"]["max"]]
-    assert ranges_in(baseline_cells["value_report"]) == [
-        base["value-report refusal"]["min"],
-        base["value-report refusal"]["max"],
-    ]
+
+    def formula_in(cell: str) -> tuple[int, int]:
+        got = re.search(r"(\d[\d ]*) B \+ (\d+) \u00d7 repo path", cell)
+        assert got, f"expected a normalized `N B + F x repo path` baseline in {cell!r}"
+        return _int(got.group(1)), int(got.group(2))
+
+    def example_in(cell: str) -> tuple[int, int]:
+        got = re.search(r"(\d[\d ]*) B at a? (\d+)-char path", cell)
+        assert got, f"expected a worked `N B at a L-char path` example in {cell!r}"
+        return _int(got.group(1)), int(got.group(2))
+
+    # Expected bytes in any clean worktree are `fixed + path_factor x len(this checkout's path)`:
+    # the doc states that formula, not a checkout-specific total, so it holds wherever the worktree
+    # sits; a wrong constant or path factor in census.py or the doc reds here.
+    path_len = len(str(ROOT))
+    for label, key, factor in (
+        ("test-taxonomy `--report`", "test-taxonomy report", 2),
+        ("value_report", "value-report refusal", 1),
+    ):
+        entry = base[key]
+        assert set(entry) == {"fixed", "path_factor"}, f"{key} must store fixed + path_factor"
+        assert entry["path_factor"] == factor, f"{key} prints the repo path {factor}x"
+        cell = baseline_cells[label]
+        doc_fixed, doc_factor = formula_in(cell)
+        assert (doc_fixed, doc_factor) == (entry["fixed"], entry["path_factor"]), (
+            f"{label}'s doc baseline drifted from census.json"
+        )
+        assert (
+            doc_fixed + doc_factor * path_len == entry["fixed"] + entry["path_factor"] * path_len
+        ), f"{label}'s expected bytes for this {path_len}-char checkout disagree with census.json"
+        observed, chars = example_in(baseline_notes[label])
+        assert observed == entry["fixed"] + entry["path_factor"] * chars, (
+            f"{label}'s worked example is not its constant + factor x {chars}-char path"
+        )
 
 
 def test_the_doc_quotes_the_consumer_counts_the_census_holds() -> None:

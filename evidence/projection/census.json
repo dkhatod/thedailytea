@@ -2801,16 +2801,16 @@
    "max": 8710
   },
   "test-taxonomy report": {
-   "min": 2235,
-   "max": 2243
+   "fixed": 2197,
+   "path_factor": 2
   },
   "quick": {
    "min": 35900,
    "max": 36400
   },
   "value-report refusal": {
-   "min": 461,
-   "max": 465
+   "fixed": 442,
+   "path_factor": 1
   },
   "explain brief": 378,
   "explain map": 18228,
