@@ -3,9 +3,11 @@
 One owner for the vocabulary later moves answer to: standard `HEAD.md`, commands
 `HOWTO-tooling.md`, change `HOWTO-change.md`, belt `TOOLBELT.md` — none restated here.
 
-**Today at `4faad4ca5`:** `scripts/` is flat and role-blind — 168 top-level `scripts/*.py` (169
-with `__init__.py`), 92 named nowhere in `Makefile`, subdirs only `tests/` and `edition_reel/`;
-`Makefile` defines 108 targets (187 target-and-`.PHONY` lines), 10 carrying `$(KIT_GUARD)`.
+**Today at `fbd312df5`:** `scripts/` is flat and role-blind — 168 top-level `scripts/*.py` (169
+with `__init__.py`), 91 named nowhere in `Makefile` (the rule: a script's basename, `cover.py`,
+does not occur as a substring anywhere in `Makefile` — `grep -F`, comments included), subdirs
+only `tests/` and `edition_reel/`; `Makefile` defines 108 targets (189 target-and-`.PHONY` lines),
+10 carrying `$(KIT_GUARD)`.
 
 ## Layers
 
@@ -23,7 +25,7 @@ with `__init__.py`), 92 named nowhere in `Makefile`, subdirs only `tests/` and `
 |---|---|---|
 | **gate** | refuses; exit ≠ 0 on a red; a refusal test; a row in `harness/selftest.toml` | `scripts/law_check.py`, `scripts/tests/test_law_check.py` |
 | **view** | prints stored data, decides nothing; views as data in `VIEWS`; an unreadable request is exit 2, never an empty green table | `scripts/view.py` (`make view ARGS=census`) |
-| **probe** | research, not a gate, no `selftest.toml` row; a human-driven experiment gets a non-gate verb | `scripts/engine_ab.py` (`make engine-ab`) |
+| **probe** | research, not a gate — it never refuses; if it carries a `selftest.toml` row that row is `[[registered]]` (named, with why it is not judged), never `[[instrument]]`; a human-driven experiment gets a non-gate verb | `scripts/engine_ab.py` (`make engine-ab`, `harness/selftest.toml:527` `[[registered]]`) |
 | **library** | imported, never typed; no argv | `harness/core/proc.py` |
 | **registry** | facts as data files | `harness/harness.toml`, `scripts/size_budgets.json` |
 | **generated** | written by a tool, committed as evidence | `harness/report/report.md` |
@@ -48,7 +50,7 @@ with `__init__.py`), 92 named nowhere in `Makefile`, subdirs only `tests/` and `
 | final gate | `make land-gate` today |
 
 The owner's names for the last two are `make check BASE=<sha>` and `make land-check BASE=<sha>`
-(`FULL=1` for the whole suite) — planned and not built at `4faad4ca5`; the `landing-floor` lane
+(`FULL=1` for the whole suite) — planned and not built at `fbd312df5`; the `landing-floor` lane
 holds the landing floor. Manager verbs are separate and off the lane card.
 
 ## Naming
@@ -65,4 +67,5 @@ target; `make view ARGS=<name>` is the one read verb.
 
 **"I want a composition experiment."** Research (rule 4) → a script beside `scripts/engine_ab.py`,
 a declared non-gate verb (its row in `scripts/explain_non_gates.py`, census entry checked by
-`make explain ARGS=--map`), no `harness/selftest.toml` row.
+`make explain ARGS=--map`); if it has a `harness/selftest.toml` row it is `[[registered]]` like
+`engine_ab.py`'s, never `[[instrument]]` — it never refuses.

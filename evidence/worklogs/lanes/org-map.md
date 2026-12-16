@@ -9,6 +9,9 @@
 {"t": "2026-12-16T10:20:00-05:00", "stamp": "derived", "cmd": "uv run python scripts/vocab.py", "exit": 0, "why": "five doc checks on the draft MAP.md"}
 {"t": "2026-12-16T10:24:00-05:00", "stamp": "derived", "cmd": "uv run python scripts/check_doc_citations.py", "exit": 0, "why": "every path in MAP.md verified with git cat-file -e"}
 {"t": "2026-12-16T10:26:00-05:00", "stamp": "derived", "cmd": "git ls-files scripts | grep -E '^scripts/[^/]+\\.py$' | wc -l", "exit": 0, "why": "168 non-__init__ top-level scripts, 92 unnamed in Makefile"}
+{"t": "2026-12-16T11:05:00-05:00", "stamp": "observed", "cmd": "git rebase origin/land/final5", "exit": 0, "why": "pass 2: rebased onto fbd312df5"}
+{"t": "2026-12-16T11:10:00-05:00", "stamp": "derived", "cmd": "for f in scripts/*.py; do grep -qF \"$(basename $f)\" Makefile || echo $f; done | wc -l", "exit": 0, "why": "pass 2: 91 of 168 named nowhere under grep -F basename rule (comments included)"}
+{"t": "2026-12-16T11:12:00-05:00", "stamp": "derived", "cmd": "mv docs/harness/MAP.md /tmp; uv run pytest scripts/tests/test_harness_docs.py -q", "exit": 1, "why": "pass 2: guard fails on rm MAP.md (1 failed, 11 passed)"}
 ```
 
 ## 1. Where I started, and why there
@@ -68,3 +71,19 @@ A `selftest.toml` row for `scripts/check_doc_headings.py` (it is `[[excluded]]`)
 - `docs/harness/MAP.md` is the vocabulary; moves of `scripts/` into `gates/views/probes` answer to it.
 - When `lane/landing-floor` lands, repoint the four-verbs paragraph: drop "planned and not built".
 - Role examples were chosen against the tree at `4faad4ca5`; re-verify paths if one moves.
+
+## 11. Pass 2 — the review's three findings
+
+- **Probe contract**: `[[registered]]` is not "no row" — it is a row that names the entry and
+  says why it is not judged (`harness/core/selftest.py`); `scripts/engine_ab.py` has one
+  (`harness/selftest.toml:528`). The row and worked example now say never `[[instrument]]`,
+  never refuses, `[[registered]]` allowed.
+- **Named nowhere**: 91 of 168 under the rule now stated in the parenthetical (`grep -F` of the
+  basename anywhere in `Makefile`, comments included); the old 92 came from a word-boundary rule
+  the doc never named. `108 targets` held; target-and-`.PHONY` lines re-measured 187 → 189 at
+  `fbd312df5`.
+- **Guard**: adding `docs/harness/MAP.md` to `check_examples.LIVE_HARNESS` would NOT guard it —
+  `extract()` does `if path.exists()` and sweeps a missing page silently. Guarded instead by
+  `scripts/tests/test_harness_docs.py::test_map_page_exists_and_is_routed` (page on disk + README
+  still routes to it); deleting MAP.md reds it. Follow-up: no check resolves the README router's
+  bare `*.md` names in general.

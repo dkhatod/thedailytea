@@ -238,3 +238,16 @@ def test_every_promoted_page_still_exists(guard: Any) -> None:
     assert not missing, (
         f"PROMOTED names page(s) this tree does not have: {missing} -- delete the row with the page"
     )
+
+
+def test_map_page_exists_and_is_routed() -> None:
+    """`rm docs/harness/MAP.md` left every doc check green; the README router still named it.
+
+    `check_examples.extract` sweeps a missing live page silently (`HEAD.md` is gitignored), so the
+    router's only target with no gate of its own is held here: the page is on disk and the router
+    still sends a reader to it.
+    """
+    assert (ROOT / "docs/harness/MAP.md").is_file(), "docs/harness/MAP.md is gone from the tree"
+    assert "`MAP.md`" in (ROOT / "docs/harness/README.md").read_text(encoding="utf-8"), (
+        "docs/harness/README.md no longer routes a reader to MAP.md"
+    )
