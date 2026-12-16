@@ -47,8 +47,8 @@ run twice, and a command that is not run twice is not a loop. The budget is 300 
 says so and names the step that cost the time, because the fix is a slower instrument's problem and
 not a mystery for the reader.
 
-**Never `TDT_LANE` on a command line.** Every child is spawned without it (stripped, not inherited)
-so a lane that exported it cannot quietly poison the loop's own measurements.
+**Never `MEMGUARD_LANE` on a command line.** Every child is spawned without it (stripped, not
+inherited) so a lane that exported it cannot quietly poison the loop's own measurements.
 
 What this file cannot see: whether a green number is *right* (only that it was measured), whether a
 branch's gates are the ones that would have caught its bugs (it runs the two cheap ones every lane
@@ -113,9 +113,9 @@ def run(argv: list[str], *, cwd: Path = ROOT, timeout: int = 120) -> Ran:
     `start_new_session` + `killpg` because `make` is a parent of `uv`, which is a parent of the
     tool: killing the direct child leaves the grandchild holding the CPU and the next step's
     measurement is wrong for a reason nobody will find. A hostile environment is a false
-    measurement, so `TDT_LANE` is stripped here rather than trusted to be absent upstream.
+    measurement, so `MEMGUARD_LANE` is stripped here rather than trusted to be absent upstream.
     """
-    env = {k: v for k, v in os.environ.items() if k != "TDT_LANE"}
+    env = {k: v for k, v in os.environ.items() if k != "MEMGUARD_LANE"}
     started = time.monotonic()
     try:
         proc = subprocess.Popen(  # noqa: S603 - argv is this file's own list, never a shell

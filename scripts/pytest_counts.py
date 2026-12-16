@@ -5,7 +5,7 @@ Usage:
     (any pytest argument works; this file adds one observer and changes nothing else)
 
 It runs `pytest.main(argv)` and, at session finish, writes the counts pytest itself keeps to the
-file `TDT_PYTEST_COUNTS` names. Exit code: pytest's own, unchanged.
+file `TDTOBS_PYTEST_COUNTS` names. Exit code: pytest's own, unchanged.
 
 Why a wrapper and not a grep
 ----------------------------
@@ -25,7 +25,7 @@ ignores it, the test runs, and a flag-counter prints `1 deselected` beside `2 pa
 `pytest_deselected(items)` is the *effect*, so this file reports what pytest really took out, and
 `deselect_flags` beside it lets a caller name the flag that did nothing.
 
-Without `TDT_PYTEST_COUNTS` this is `pytest` with one no-op plugin, which is what makes it safe
+Without `TDTOBS_PYTEST_COUNTS` this is `pytest` with one no-op plugin, which is what makes it safe
 to name as the canonical command.
 """
 
@@ -54,7 +54,7 @@ class _Counts:
         self.deselected += len(items)
 
     def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
-        target = os.environ.get("TDT_PYTEST_COUNTS")
+        target = os.environ.get("TDTOBS_PYTEST_COUNTS")
         if not target:
             return
         # An observer must never turn a green run into a crash: no counts is reported as

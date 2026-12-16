@@ -10,7 +10,7 @@
 **What changed.** A receipt row now names its lane without the lane doing anything, says which
 source named it, and carries the seconds the capacity queue held the run:
 
-- `lane` ← `TDT_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
+- `lane` ← `MEMGUARD_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
   branch → its own name, `lane_source: branch`), else `detached:<short-sha>` (`lane_source:
   detached`), because `HEAD` is not a lane.
 - `wait_s` ← timed by `scripts/memguard.sh` between the helper's `capacity=pending` plan and the
@@ -35,7 +35,7 @@ scripts/memguard.sh` clean.
 3. Nothing in the lake names the *class* of the time a session spends outside a guarded command
    (B2/B3/B4/B5/B7), so C3's "largest class" is still only half checkable; the queue half is now
    closed.
-4. `TDT_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
+4. `MEMGUARD_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
    silently means "wait". Named, not changed (the brief calls it invalid to `Settings`).
 
 ## lane/empty-owner — the three measures of "empty"

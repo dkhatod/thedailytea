@@ -276,7 +276,10 @@ def test_adoption_names_the_denominator_every_kit_count_needs() -> None:
 
 
 def test_a_forged_kit_label_is_printed_as_a_label_and_never_counted() -> None:
-    """`TDT_KIT=quick … sh scripts/memguard.sh … true` is a verb nothing ran; cmd is the witness."""
+    """`MEMGUARD_KIT=quick … sh scripts/memguard.sh … true` is a verb nothing ran.
+
+    `cmd` is the witness.
+    """
     rows = [
         _receipt(kit="quick", lane="one", sha="aaa", cmd="true"),
         _receipt(kit="find", lane="one", sha="aaa", cmd="true"),

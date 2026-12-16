@@ -318,7 +318,7 @@ def test_a_claim_file_that_is_not_an_object_is_skipped_not_passed_on(
     (ledger / "a.json").write_text("null")
     (ledger / "b.json").write_text("[]")
     (ledger / "c.json").write_text('{"lane": "ok", "paths": ["a.py"]}')
-    monkeypatch.setenv("TDT_LANES_DIR", str(ledger))
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
 
     claims = read_claims(tmp_path)
 
@@ -332,7 +332,7 @@ def test_a_null_claim_does_not_reach_the_deriver(
     ledger = tmp_path / "tea-lanes"
     ledger.mkdir()
     (ledger / "a.json").write_text("null")
-    monkeypatch.setenv("TDT_LANES_DIR", str(ledger))
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
 
     assert claim_rows(read_claims(tmp_path)) == []
 

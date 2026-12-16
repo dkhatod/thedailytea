@@ -2,8 +2,8 @@
 
 The blind trial's denominator died on this: the first blind lane used the capacity guard and ran
 real commands, and `make trial-report LANES=blind-01` printed `0 of 0 measured` over 671 rows. The
-row's `lane` was filled only when the guard was handed `TDT_LANE`, and no brief mentions it -- so
-the arm could never fill, and an honest `0 of 0` was indistinguishable from a broken instrument.
+row's `lane` was filled only when the guard was handed `MEMGUARD_LANE`, and no brief mentions it --
+so the arm could never fill, and an honest `0 of 0` was indistinguishable from a broken instrument.
 The branch is the one thing a lane always has, so it is the second source, and `lane_source` says
 which one named the row (`env`, `branch`, `detached`): an explicit id and an inferred one are
 different facts.
@@ -35,10 +35,10 @@ def test_a_lane_branch_is_the_lane_and_the_row_says_where_it_came_from(tmp_path:
 
 
 def test_the_env_wins_and_the_row_says_so(tmp_path: Path) -> None:
-    """`TDT_LANE` is the explicit spelling; a reader must be able to tell it from a guess."""
+    """`MEMGUARD_LANE` is the explicit spelling; a reader must be able to tell it from a guess."""
     receipt = tmp_path / "receipt.txt"
     repo = git_repo(tmp_path, "lane/probe-id")
-    rc, written = run(["256", "30", "true"], receipt, {"TDT_LANE": "named-by-hand"}, cwd=repo)
+    rc, written = run(["256", "30", "true"], receipt, {"MEMGUARD_LANE": "named-by-hand"}, cwd=repo)
     assert rc == 0, written
     row = row_of(receipt)
     assert (row["lane"], row["lane_source"]) == ("named-by-hand", "env"), row
@@ -67,9 +67,9 @@ def test_a_detached_head_names_the_commit_rather_than_inventing_a_lane(tmp_path:
 
 
 def test_a_run_that_never_queued_records_a_measured_zero(tmp_path: Path) -> None:
-    """`TDT_CAPACITY=0` never queues, so the honest number is `0.0`, not an absent field."""
+    """`MEMGUARD_CAPACITY=0` never queues, so the honest number is `0.0`, not an absent field."""
     receipt = tmp_path / "receipt.txt"
-    rc, written = run(["256", "30", "sh", "-c", "sleep 0.2"], receipt, {"TDT_CAPACITY": "0"})
+    rc, written = run(["256", "30", "sh", "-c", "sleep 0.2"], receipt, {"MEMGUARD_CAPACITY": "0"})
     assert rc == 0, written
     row = row_of(receipt)
     assert row["capacity"] == "off", row
@@ -115,9 +115,9 @@ def test_a_queued_run_records_the_seconds_the_queue_held_it(tmp_path: Path) -> N
             pass
         receipt = tmp_path / "receipt.txt"
         env = {
-            "TDT_CAPACITY_POLICY": str(tmp_path / "policy.toml"),
-            "TDT_WEIGHT": "1",
-            "TDT_LABEL": "queued-probe",
+            "MEMGUARD_CAPACITY_POLICY": str(tmp_path / "policy.toml"),
+            "MEMGUARD_WEIGHT": "1",
+            "MEMGUARD_LABEL": "queued-probe",
         }
         (tmp_path / "policy.toml").write_text(
             "[capacity]\ncpu_budget = 1\nwait_s = 60\nmax_njobs = 1\n", encoding="utf-8"
@@ -171,7 +171,7 @@ def test_a_refused_run_records_the_wait_it_spent_before_refusing(tmp_path: Path)
         rc, written = run(
             ["512", "60", "true"],
             receipt,
-            {"TDT_CAPACITY_POLICY": str(tmp_path / "policy.toml"), "TDT_WEIGHT": "1"},
+            {"MEMGUARD_CAPACITY_POLICY": str(tmp_path / "policy.toml"), "MEMGUARD_WEIGHT": "1"},
         )
         assert rc == 75, written
         row = row_of(receipt)

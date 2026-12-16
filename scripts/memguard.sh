@@ -7,10 +7,12 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
-#        TDT_KIT=<target>         the kit verb this run is (`make quick` -> `quick`), recorded as the
+#        MEMGUARD_KIT=<target>    the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
-#                                 `TDT_KIT=$@` (KIT_GUARD), so the row names the target make ran.
-#        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`, with
+#                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
+#                                 Not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
+#                                 the child builds it (16 Dec: the old TDT_-prefixed spelling killed collection).
+#        MEMGUARD_LANE=<name>     the lane this run belongs to, recorded as the row's `lane`, with
 #                                 `lane_source` saying where it came from: `env` here, else the
 #                                 branch (`lane/<name>` -> `<name>`, any other branch -> its own
 #                                 name), else `detached:<short-sha>` on a headless checkout. Nothing
@@ -18,11 +20,11 @@
 #                                 a receipt nobody can attribute is a trial with no denominator.
 #                                 The row's `wait_s` is how long the capacity queue held the run
 #                                 (0 when it never queued, null when the helper never ran).
-#        TDT_WEIGHT=<cores>       how many cores this run holds in the capacity queue (default 2).
-#        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
-#        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
-#        TDT_CAPACITY_NOWAIT=1    do not wait for a core: record bypass=true in the receipt.
-#        TDT_CLASS=<lane|review|gate|build>  what kind of run this is, recorded as the row's
+#        MEMGUARD_WEIGHT=<cores>  how many cores this run holds in the capacity queue (default 2).
+#        MEMGUARD_LABEL=<name>    what the queue calls this run in other lanes' waiting lines.
+#        MEMGUARD_CAPACITY=0      do not queue: run at once and record capacity=off (legal, counted).
+#        MEMGUARD_CAPACITY_NOWAIT=1  do not wait for a core: record bypass=true in the receipt.
+#        MEMGUARD_CLASS=<lane|review|gate|build>  what kind of run this is, recorded as the row's
 #                                 `class`. Unset means the guard writes the fact it measured: `gate`
 #                                 when the capacity policy put this run behind the gate rung, else
 #                                 `lane`. A class nobody set and nothing measured is not guessed.
@@ -46,8 +48,8 @@
 # caps `pytest -n` at the policy's `max_njobs`, so the argv the receipt records is the argv that
 # ran. The child's exit code is untouched (0, 3, 24 stay 0, 3, 24; a kill at the cap is still
 # 137), and when the queue cannot be used the run happens anyway and says so: `capacity=inert`
-# (a read-only checkout cannot write a lock file), `capacity=off` (`TDT_CAPACITY=0`) or
-# `capacity=bypass` (`TDT_CAPACITY_NOWAIT=1`). A guard that failed because it could not get a
+# (a read-only checkout cannot write a lock file), `capacity=off` (`MEMGUARD_CAPACITY=0`) or
+# `capacity=bypass` (`MEMGUARD_CAPACITY_NOWAIT=1`). A guard that failed because it could not get a
 # core would be a guard that fails instead of measuring, which is the one thing it may never do.
 # Decisions reach this file through a flat `KEY=VALUE` side-channel in $TMPDIR, because the reader
 # here is a shell and a command line full of quotes is not JSON's business.
@@ -97,6 +99,9 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+# The checkout that owns this script: `guard_env.py` lives there even when the caller's cwd is not
+# a worktree (the guard's own unqueued tests run from a throwaway directory).
+GUARD_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd) || GUARD_ROOT=${top:-.}
 # The interpreter the helper and the lake resolver use: the venv's when this checkout has one, else
 # `uv run python` (which provisions the lock's interpreter), else `python3` from PATH. Defined here
 # because two decisions below need it and neither may start a second interpreter of its own.
@@ -143,20 +148,23 @@ fi
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
-# The verb this run answers to, and the lane it ran in. `TDT_KIT` is set by the make recipe that
-# started the run (`TDT_KIT=$@`), so the row names the target make actually ran and not a second
-# hand-written string that survives a rename.
+# The verb this run answers to, and the lane it ran in. `MEMGUARD_KIT` is set by the make recipe that
+# started the run (`MEMGUARD_KIT=$@`), so the row names the target make actually ran and not a second
+# hand-written string that survives a rename. It lives outside `TDT_` because the guard's child
+# builds `Settings`, which refuses every unknown `TDT_` name.
 #
 # The lane is derived, because asking a lane to announce itself is how the trial's denominator came
 # out empty: 671 rows, `make trial-report LANES=blind-01` -> `0 of 0 measured`, and the lane had done
-# real work. `TDT_LANE` wins (source `env`); else the branch it is standing on (`lane/<name>` -> the
+# real work. `MEMGUARD_LANE` wins (source `env`); else the branch it is standing on (`lane/<name>` -> the
 # name, any other branch -> its own name, source `branch`); else a detached head, which is named by
 # the commit it is at (`detached:<short-sha>`, source `detached`) because `HEAD` is not a lane. The
 # row carries `lane_source` so a reader can tell an explicit id from an inferred one, and both are
 # JSON null only when there is no git at all. A receipt that guessed `pytest` was `make quick` would
 # count a verb the lane never typed, which is the lie the `kit` field exists to end.
-KIT=${TDT_KIT:-}
-LANE=${TDT_LANE:-}
+KIT=${MEMGUARD_KIT:-}
+LANE=${MEMGUARD_LANE:-}
+# `class` is captured before the child launches so the row records the class the caller set.
+CLS=${MEMGUARD_CLASS:-}
 LANE_SRC=
 if [ -n "$LANE" ]; then
   LANE_SRC=env
@@ -188,7 +196,7 @@ LANE_SRC_JSON=$(json_label "$LANE_SRC")
 # Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
 # ran without the queue, which is already printed and already in the row as its own state.
 CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
-CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
+CAP_WEIGHT=${MEMGUARD_WEIGHT:-2}; CAP_LABEL=${MEMGUARD_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
 # The queue's clock, kept by the shell because it is the only party in scope that sees both sides of
 # admission: null when no helper ran, else whole seconds spent watching `capacity=pending`.
 CAP_WAIT=null
@@ -221,7 +229,6 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   # `class`: what the caller said, else the one fact the guard measured about the run it just
   # watched. `lane` is the fallback and not a claim -- the page prints the class counts, so a value
   # nobody uses shows up as absent instead of being spread over `lane`.
-  CLS=${TDT_CLASS:-}
   if [ -z "$CLS" ]; then if [ "$CAP_GATE" = true ]; then CLS=gate; else CLS=lane; fi; fi
   BYTES=null
   if [ -n "$OUT_BYTES_0" ]; then
@@ -272,6 +279,19 @@ case "$OUT_BYTES_0" in ''|*[!0-9]*) OUT_BYTES_0="" ;; esac
 
 HELPER=no
 HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
+SCRUB_SRC='import sys; sys.path.insert(0, sys.argv[1]); from harness.core.guard_env import main; raise SystemExit(main(sys.argv[2:]))'
+# Both unqueued launch paths start the child here. The scrub still needs an interpreter that *runs*:
+# a PATH `python3` can be a 3.9 (fine -- `guard_env` is stdlib only) or a stub that exits 1 (the
+# fresh-tree test's fake 3.9), and a guard that fails instead of measuring is the one thing it may
+# never be. Probe once; if no interpreter answers, run the command itself.
+launch_child() { # start "$@" as $PID, scrubbed via guard_env when an interpreter runs
+  if { [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; } \
+    && "$CPY" $PYRUN -c 'import sys' >/dev/null 2>&1; then
+    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" 8>&- & PID=$!
+  else
+    "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
+  fi
+}
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
 # Why the helper cannot run, in the one line a lane reads: each cause has a different next command.
 CAP_WHY=
@@ -285,13 +305,15 @@ fi
 if [ -z "$CAP_WHY" ]; then
   HELPER=yes
   [ "$CAP_PICK" = .venv/bin/python ] || say "MEMGUARD: capacity helper: $CAP_PICK"
-  NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
+  NOWAIT=""; [ -n "${MEMGUARD_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
   "$CPY" $PYRUN -c "$HELPER_SRC" "${top:-.}" guard \
     --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" 8>&- & PID=$!
 else
   say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
-  "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
+  # No hand list: `guard_env.py` pops every `TDT_` name the tree's non-test sources mention that
+  # `Settings` does not declare; the helper path applies the same rule in `capacity_guard`.
+  launch_child "$@"
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
   [ "$HELPER" = yes ] || return 0
@@ -356,7 +378,7 @@ if [ "$HELPER" = yes ] && [ ! -f "$PLAN" ] && ! kill -0 "$PID" 2>/dev/null; then
   wait "$PID" 2>/dev/null
   say "MEMGUARD: capacity helper died before it could plan (interpreter: $CAP_PICK): running the command without the queue"
   HELPER=no; CAP_STATE=inert
-  "$@" & PID=$!
+  launch_child "$@"
 fi
 start=$(date +%s); peak=0
 while kill -0 $PID 2>/dev/null; do

@@ -79,7 +79,7 @@ memguard.sh  ──▶  capacity.reserve(weight, label)  ──▶  slot files u
 
 1. **`-n auto` × lanes.** The clamp lived in `scripts/memguard.sh`, so a lane that typed `uv run pytest -n auto` **directly**
    got one worker per core, per lane. Nine lanes × 18 workers is a fork bomb no single `ps` view shows. Measured tonight:
-   the same file, the same command, `-n auto` → **18 workers** under `TDT_PROFILE=ci` and **2** under the default rung.
+   the same file, the same command, `-n auto` → **18 workers** under `TDTOBS_PROFILE=ci` and **2** under the default rung.
 2. **Orphans outlive their lane.** A background job kept running after the agent that started it ended (`j362`, `j383`),
    and a killed agent reparents its `pytest` tree to `launchd`. Repeated freezes × relaunches **accumulate** them.
 
@@ -98,7 +98,7 @@ max_njobs = 4               # the owner is away; reached by NAMING it
 [profile.ci]                # names no width = does not clamp (a runner has no owner to protect)
 ```
 
-Selection, first match wins: `TDT_PROFILE` → `CI=1` → the hold file `~/.tdt/owner-active` → `[capacity] profile`. The last
+Selection, first match wins: `TDTOBS_PROFILE` → `CI=1` → the hold file `~/.tdt/owner-active` → `[capacity] profile`. The last
 one defaults to `laptop-shared`, **not** `laptop-solo`: a rebooted machine or a ninth relaunched lane must not be able to
 *widen* the fleet by saying nothing, and widening is a typed decision that shows up in the receipt. An unknown name is a
 refusal (`unknown profile 'laptop-shard': … must name one of …`), never a quiet default.
@@ -204,7 +204,7 @@ matters — and replace the ratio with the physically correct target, printed on
 
     wall <= ceil(sum(weight) / budget) x 1.15
 
-Add **`laptop-shared-plus`** at **5 cores** for "reading but not editing", selected by `TDT_PROFILE`. **Provisional in
+Add **`laptop-shared-plus`** at **5 cores** for "reading but not editing", selected by `TDTOBS_PROFILE`. **Provisional in
 `docs/decisions.md`; the reversal trigger is the owner feeling the latency, not a ratio** — a target a correct design
 cannot miss, and cannot hit by being wrong, is not a target.
 

@@ -2,7 +2,7 @@
 
 A claim is a fact about this clone, so the two questions this module answers are *which
 directory is the ledger* and *which processes are the lanes*. Both are checkouts and
-processes, not opinions: `$TDT_LANES_DIR`, else `<git-common-dir>/tea-lanes`, so every
+processes, not opinions: `$TDTOBS_LANES_DIR`, else `<git-common-dir>/tea-lanes`, so every
 worktree of a clone shares one ledger and no claim is ever a file in a commit.
 
 The **exit contract** lives here too, because it is the ledger's answer that exits 1: `0`
@@ -86,7 +86,7 @@ def git_line(*args: str) -> str | None:
 
 def lanes_dir() -> Path | None:
     """The one ledger this clone shares, or None when there is no clone to share it in."""
-    override = os.environ.get("TDT_LANES_DIR", "").strip()
+    override = os.environ.get("TDTOBS_LANES_DIR", "").strip()
     if override:
         return Path(override).expanduser()
     common = git_line("rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -104,7 +104,7 @@ def branch_name() -> str:
 
 def ledger_and_branch() -> tuple[Path | None, str]:
     """The ledger and the branch from one `git` call: a claim needs both, and pays once."""
-    override = os.environ.get("TDT_LANES_DIR", "").strip()
+    override = os.environ.get("TDTOBS_LANES_DIR", "").strip()
     if override:
         return Path(override).expanduser(), branch_name()
     answer = git_lines(

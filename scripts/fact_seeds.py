@@ -380,7 +380,7 @@ def env_facts() -> tuple[Seed, ...]:
     lanes_dir_verify = (
         'python3 -c "import re,sys;'
         "src=open('scripts/lanes_ledger.py').read();"
-        "sys.exit(0 if 'TDT_LANES_DIR' in src and 'tea-lanes' in src else 1)\""
+        "sys.exit(0 if 'TDTOBS_LANES_DIR' in src and 'tea-lanes' in src else 1)\""
     )
     return (
         Seed(
@@ -400,10 +400,11 @@ def env_facts() -> tuple[Seed, ...]:
             id="env-lanes-dir",
             kind="env",
             source="scripts/lanes_ledger.py:89",
-            expect="TDT_LANES_DIR",
+            expect="TDTOBS_LANES_DIR",
             probe=lanes_dir_verify,
             claim=(
-                "the claim ledger lives at `$TDT_LANES_DIR`, else `<git-common-dir>/tea-lanes` -- "
+                "the claim ledger lives at `$TDTOBS_LANES_DIR`, else "
+                "`<git-common-dir>/tea-lanes` -- "
                 "so two worktrees of one clone share it and two clones do not"
             ),
             verify=lanes_dir_verify,
@@ -413,12 +414,12 @@ def env_facts() -> tuple[Seed, ...]:
             kind="env",
             source="harness/core/selftest.py:382",
             expect="popped",
-            probe=("grep -q 'env.pop(\"TDT_LANE\"' harness/core/selftest.py"),
+            probe=("grep -q 'env.pop(\"MEMGUARD_LANE\"' harness/core/selftest.py"),
             claim=(
-                "`TDT_LANE` is popped before a selftest assertion, so exporting it cannot change a "
-                "suite result -- and never export it on a suite command line"
+                "`MEMGUARD_LANE` is popped before a selftest assertion, so exporting it cannot "
+                "change a suite result -- and never export it on a suite command line"
             ),
-            verify="grep -q 'env.pop(\"TDT_LANE\"' harness/core/selftest.py",
+            verify="grep -q 'env.pop(\"MEMGUARD_LANE\"' harness/core/selftest.py",
         ),
     )
 

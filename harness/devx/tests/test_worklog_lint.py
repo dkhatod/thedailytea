@@ -345,7 +345,7 @@ def test_lane_start_writes_the_header_and_the_sidecar_in_one_command(
     # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
     from scripts import evidence
 
-    monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
+    monkeypatch.setenv("TDTOBS_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
     log = tmp_path / "evidence" / "worklogs" / "lanes" / "probe.md"
     sidecar = tmp_path / "shared-evidence" / "lanes" / "probe" / "progress.jsonl"
@@ -374,7 +374,7 @@ def test_lane_start_run_twice_appends_nothing(
     # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
     from scripts import evidence
 
-    monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
+    monkeypatch.setenv("TDTOBS_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start("probe", root=tmp_path) == 0
     log = tmp_path / "evidence" / "worklogs" / "lanes" / "probe.md"
     sidecar = tmp_path / "shared-evidence" / "lanes" / "probe" / "progress.jsonl"
@@ -391,7 +391,7 @@ def test_lane_start_repairs_a_hand_written_log_without_rewriting_it(
     # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
     from scripts import evidence
 
-    monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
+    monkeypatch.setenv("TDTOBS_EVIDENCE", str(tmp_path / "shared-evidence"))
     lanes = tmp_path / "evidence" / "worklogs" / "lanes"
     lanes.mkdir(parents=True)
     mine = "# probe — work log\n\n## 5. What I could not find\nThe one section I did write.\n"
@@ -411,7 +411,7 @@ def test_a_lane_name_that_is_a_path_is_refused(
     # (a namespace package) to a static checker - five `missing-attribute` reds, no defect.
     from scripts import evidence
 
-    monkeypatch.setenv("TDT_EVIDENCE", str(tmp_path / "shared-evidence"))
+    monkeypatch.setenv("TDTOBS_EVIDENCE", str(tmp_path / "shared-evidence"))
     assert evidence.lane_start(name, root=tmp_path) == 2
 
 

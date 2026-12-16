@@ -51,7 +51,7 @@ sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc prim
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 #: The override a caller may set instead of relying on the resolution (a scratch sweep, a test).
-ENV = "TDT_EVIDENCE"
+ENV = "TDTOBS_EVIDENCE"
 
 #: A lane name is a filename and a directory name: no `/`, no dot-lead, nothing that climbs.
 LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
@@ -99,7 +99,7 @@ def shared_checkout(root: Path | None = None) -> Path:
 
 
 def evidence_root() -> Path:
-    """`$TDT_EVIDENCE`, else the clone's `harness-local/agent-workflow/evidence`."""
+    """`$TDTOBS_EVIDENCE`, else the clone's `harness-local/agent-workflow/evidence`."""
     override = os.environ.get(ENV)
     if override:
         return Path(override).expanduser().resolve()

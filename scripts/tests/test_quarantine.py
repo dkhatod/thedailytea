@@ -167,15 +167,15 @@ def a_probe(name: str) -> tuple[Path, str]:
 
 def run_pytest(probe: Path, ledger: Path | None, timeout: float = 180) -> proc.Ran:
     """One real pytest run over the probe, with the ledger under test: the repo's one runner."""
-    env = {**os.environ, "TDT_FAULTHANDLER_SECONDS": "0"}
+    env = {**os.environ, "TDTOBS_FAULTHANDLER_SECONDS": "0"}
     # The next-step hint reads a previous-run record; isolate it per run, or the second identical
     # run would end with "failed the previous run too" and stop being comparable
     # (`harness/tests/test_next_step.py` owns that line).
-    env["TDT_NEXT_STEP_LEDGER"] = str(probe.parent / f"next-step-{uuid.uuid4().hex}.txt")
+    env["TDTOBS_NEXT_STEP_LEDGER"] = str(probe.parent / f"next-step-{uuid.uuid4().hex}.txt")
     if ledger is None:
-        env.pop("TDT_QUARANTINE", None)
+        env.pop("TDTOBS_QUARANTINE", None)
     else:
-        env["TDT_QUARANTINE"] = str(ledger)
+        env["TDTOBS_QUARANTINE"] = str(ledger)
     return proc.run(
         [sys.executable, "-m", "pytest", str(probe), "-q", "--no-header", "-rs"],
         cwd=REPO,
@@ -239,7 +239,7 @@ def test_the_verdict_prints_the_quarantine_count(
 
     ledger = tmp_path / "quarantine.toml"
     ledger.write_text(a_ledger(a_block(), a_block(nodeid=f"{NODE}_b", expires="2026-12-01")))
-    monkeypatch.setenv("TDT_QUARANTINE", str(ledger))
+    monkeypatch.setenv("TDTOBS_QUARANTINE", str(ledger))
     row = verdict.quarantine_row(TODAY)
     assert row is not None
     assert row.one == "2 quarantined (1 expired)"
@@ -250,5 +250,5 @@ def test_the_verdict_prints_the_quarantine_count(
 def test_no_quarantine_adds_no_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import verdict  # pyrefly: ignore[missing-import]  # a sibling script
 
-    monkeypatch.setenv("TDT_QUARANTINE", str(tmp_path / "missing.toml"))
+    monkeypatch.setenv("TDTOBS_QUARANTINE", str(tmp_path / "missing.toml"))
     assert verdict.quarantine_row(TODAY) is None

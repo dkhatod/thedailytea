@@ -350,9 +350,9 @@ def test_a_step_that_hangs_is_killed_with_its_process_group(
 
 
 def test_a_child_never_sees_tdt_lane(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A lane that exported TDT_LANE must not poison the loop's own measurement."""
-    monkeypatch.setenv("TDT_LANE", "someone-else")
-    ran = ops.run(["sh", "-c", 'printf %s "${TDT_LANE:-unset}"'], timeout=10)
+    """A lane that exported MEMGUARD_LANE must not poison the loop's own measurement."""
+    monkeypatch.setenv("MEMGUARD_LANE", "someone-else")
+    ran = ops.run(["sh", "-c", 'printf %s "${MEMGUARD_LANE:-unset}"'], timeout=10)
     assert ran.out.strip() == "unset"
 
 

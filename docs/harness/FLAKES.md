@@ -62,12 +62,12 @@ beside `kills` and `adoption`, because a harness that tolerates flakes cannot cl
 
 `template-leak` measured it: the repo caps every test with its **own `SIGALRM` at 300 s** (`conftest.py:142`, `DEFAULT_TIMEOUT_S`;
 exempted only by a `slow` marker or a non-main thread, `conftest.py:128`). **`pytest --timeout=900` cannot lift it** — the knob is
-`TDT_TEST_TIMEOUT_SECONDS`, described in `conftest.py:29` as *"an internal probe override, not a reader setting"*.
+`TDTOBS_TEST_TIMEOUT_SECONDS`, described in `conftest.py:29` as *"an internal probe override, not a reader setting"*.
 
 **What that produces:** a test that composes the fixture corpus passes alone and dies at the cap under load (measured: load 10.3 on
 18 cores with two other lanes' suites running). That is the *"time threshold"* flake class, and the fix is on our list: **derive the
 cap from a measured p95 of the same test under the same corpus**, or mark it `slow` and keep it out of the fast path. A fixed
 number chosen on an idle machine is a latent flake; the `verify-shard` fix (cap from a measured run) is the pattern to copy.
 
-**And the knob rule:** a test's timeout is an *input*. It belongs in `env_hash` (with `TDT_TEST_TIMEOUT_SECONDS` and the marker set),
+**And the knob rule:** a test's timeout is an *input*. It belongs in `env_hash` (with `TDTOBS_TEST_TIMEOUT_SECONDS` and the marker set),
 or the cache will happily reuse a pass that a different cap would have killed.

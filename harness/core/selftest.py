@@ -536,7 +536,7 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
             "SELFTEST": "1",
             "PYTHONPATH": str(root),
         }
-        env.pop("TDT_LANE", None)
+        env.pop("MEMGUARD_LANE", None)
         # A row must not inherit this tool's own arguments. Make exports a command-line variable
         # (`ARGS=--only x`) to every sub-make, so a row whose recipe passes `$(ARGS)` got the flag
         # meant for the page and answered `unrecognized arguments` — measured at f2a39abf6 as

@@ -33,7 +33,7 @@ denominator: `make verify-fast` wrote run dirs into the lake and **no row**, so 
 `verify-fast`, 0 rows naming it). The table
 above is a different set — `find · explain · cost · verdict · lanes` — so the overlap is **one verb**.
 The four this page argues about most answer in milliseconds and run under no guard, which means **no
-receipt can ever witness them**: `TDT_KIT=find … sh scripts/memguard.sh … true` writes a row whose
+receipt can ever witness them**: `MEMGUARD_KIT=find … sh scripts/memguard.sh … true` writes a row whose
 `kit` says `find` and whose `cmd` is `true` — a label over nothing — and the counter reads only a row
 whose `cmd` **invokes** the verb it claims, as a word an interpreter would run rather than text an
 `echo` mentions. A receipt ranges over one thing only: the command the guard started.

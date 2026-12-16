@@ -72,7 +72,7 @@ class Tree:
         # The two knobs the tools take for "this checkout" and "this ledger", pointed at a
         # scratch tree so a test can never touch the clone's own ledger (test_lanes.py owns it).
         monkeypatch.setattr(ledger, "ROOT", self.root)
-        monkeypatch.setenv("TDT_LANES_DIR", str(tmp_path / "ledger"))
+        monkeypatch.setenv("TDTOBS_LANES_DIR", str(tmp_path / "ledger"))
         self.ledger = tmp_path / "ledger"
 
     def commit(self, text: str) -> str:

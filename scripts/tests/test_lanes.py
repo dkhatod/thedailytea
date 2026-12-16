@@ -278,7 +278,7 @@ def test_a_claim_outlives_the_process_that_made_it(
     claim here is made by a *separate process*, which is how every real claim is made.
     """
     root = repo(tmp_path, monkeypatch)
-    neighbour = dict(os.environ, TDT_LANES_DIR=str(ledger_dir(root)))
+    neighbour = dict(os.environ, TDTOBS_LANES_DIR=str(ledger_dir(root)))
     made = proc.run(
         (sys.executable, str(SCRIPTS / "lanes.py"), "--claim", X, "--lane", "lane-a"),
         cwd=root,
@@ -297,7 +297,7 @@ def test_the_escape_hatch_puts_the_ledger_somewhere_else(
 ) -> None:
     root = repo(tmp_path, monkeypatch)
     elsewhere = tmp_path / "elsewhere"
-    monkeypatch.setenv("TDT_LANES_DIR", str(elsewhere))
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(elsewhere))
 
     code, _, _ = run(capsys, "--claim", X, "--lane", "lane-a")
 

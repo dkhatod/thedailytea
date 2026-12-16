@@ -37,7 +37,7 @@ fleet you run is the load you see. The suggested number is printed beside the po
 **Everything here is a rung the owner turns**, and it is data in `harness/harness.toml`
 `[capacity]`: `cpu_budget`, `wait_s`, `max_njobs`, `nice`, `load_ceiling`, `gate_slots`,
 `gate_priority`, `tier_overrides`. `load_policy` names the file it read, defaults every key the file
-does not mention (one rung, not a schema), and `TDT_CAPACITY_POLICY` names another file for a
+does not mention (one rung, not a schema), and `MEMGUARD_CAPACITY_POLICY` names another file for a
 one-off measurement.
 
 **What this cannot do, said here so nobody assumes it:** it cannot stop a lane that bypasses
@@ -114,8 +114,8 @@ LOAD_FRACTION = 0.35
 #: Where a policy comes from when nobody names a file.
 POLICY_PATH = Path(__file__).resolve().parents[1] / "harness.toml"
 
-#: The guard's own default when `TDT_WEIGHT` is unset: two cores of four, a suite that is neither
-#: free nor the whole machine. Data, and printed by `reserve` when it decides.
+#: The guard's own default when `MEMGUARD_WEIGHT` is unset: two cores of four, a suite that is
+#: neither free nor the whole machine. Data, and printed by `reserve` when it decides.
 DEFAULT_WEIGHT = 2
 
 #: The keys `[capacity]` may set. Anything else in the table is ignored rather than fatal: a rung
@@ -283,7 +283,7 @@ def weight_for(argv: Sequence[str]) -> int:
 
     A `-n 4` suite holds four cores for its whole duration -- four processes for four hours are
     four processes -- so it is booked as four. Everything else, including a background `sleep`, is
-    one; a command that costs more than its workers says so with `TDT_WEIGHT`.
+    one; a command that costs more than its workers says so with `MEMGUARD_WEIGHT`.
     """
     return max(1, njobs_of(argv) or 1)
 
@@ -543,9 +543,9 @@ def reserve(
     """Hold `weight` cores (or the gate rung) for the body, queueing honestly when they are taken.
 
     Nothing here is a daemon and nothing is fatal: a runs dir that cannot be written makes the
-    reservation **inert** (run anyway, say so), `TDT_CAPACITY=0` makes it **off**, `--nowait` makes
-    it a recorded **bypass**, and only a `wait_s` that expires refuses -- with the holders named,
-    the reason printed, and `EXIT_UNKNOWN`.
+    reservation **inert** (run anyway, say so), `MEMGUARD_CAPACITY=0` makes it **off**, and
+    `--nowait` makes it a recorded **bypass**; only a `wait_s` that expires refuses -- with the
+    holders named, the reason printed, and `EXIT_UNKNOWN`.
     """
     chosen = policy or load_policy()
     name = str(label or "")
@@ -555,10 +555,10 @@ def reserve(
     is_gate_run = bool(gate) or is_gate(name, chosen)
     state = Reservation(weight=wanted, gate=is_gate_run, policy=chosen)
 
-    if os.environ.get("TDT_CAPACITY", "").strip() == "0":
+    if os.environ.get("MEMGUARD_CAPACITY", "").strip() == "0":
         state.capacity = "off"
         print(
-            f"capacity: off (TDT_CAPACITY=0) — running {name or 'this run'} without the queue; "
+            f"capacity: off (MEMGUARD_CAPACITY=0) — {name or 'this run'} not queued; "
             "the receipt records capacity=off so the bypass rate can be counted",
             file=out,
         )
@@ -628,7 +628,7 @@ def reserve(
                     )
                     + f") — nothing ran: a queue that cannot start says unknown "
                     f"(exit {EXIT_UNKNOWN}), never pass. Raise wait_s, take a smaller weight, "
-                    "or record the bypass with TDT_CAPACITY_NOWAIT=1"
+                    "or record the bypass with MEMGUARD_CAPACITY_NOWAIT=1"
                 )
                 print(line, file=out)
                 raise CapacityRefused(line)

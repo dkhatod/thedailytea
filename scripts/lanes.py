@@ -46,7 +46,7 @@ the block is one a lane reads; a tool it must remember is one it never runs. So 
 with the commands that fit what was claimed — at most three, one line each, and none of them a
 target this checkout's Makefile does not declare.
 
-**Where the ledger lives.** `$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes`
+**Where the ledger lives.** `$TDTOBS_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes`
 of the clone this checkout belongs to: the same shared store `harness/bin/friction.py` uses
 for its inbox. Every linked worktree of a clone therefore reads and writes one ledger, and
 no claim is ever a file in a worktree or in a commit (`harness-local/` is gitignored, so the

@@ -580,7 +580,7 @@ def test_the_receipt_row_can_be_priced_in_cpu_after_the_run(tmp_path: Path) -> N
         "sh",
         "-c",
         "exit 0",
-        extra={"TDT_WEIGHT": "2", "TDT_LABEL": "pytest"},
+        extra={"MEMGUARD_WEIGHT": "2", "MEMGUARD_LABEL": "pytest"},
     )
     assert done.code == 0, done.output
     row = json.loads((runs / "receipts.jsonl").read_text().splitlines()[-1])
@@ -610,7 +610,7 @@ def test_a_dash_n_worker_count_is_capped_by_policy_and_the_row_records_what_ran(
         "-n",
         "4",
         "x.py",
-        extra={"TDT_CAPACITY_POLICY": policy},
+        extra={"MEMGUARD_CAPACITY_POLICY": policy},
     )
     assert done.code == 0, done.output
     assert "-n 2" in done.stdout and "capped" in done.stderr, (done.stdout, done.stderr)
@@ -625,7 +625,13 @@ def test_the_childs_exit_code_survives_the_capacity_wrapper(tmp_path: Path) -> N
     policy = _policy(tmp_path, "[capacity]\nload_ceiling = 1e9\n")
     for code in (0, 3, 24):
         done = _guard(
-            runs, "512", "30", "sh", "-c", f"exit {code}", extra={"TDT_CAPACITY_POLICY": policy}
+            runs,
+            "512",
+            "30",
+            "sh",
+            "-c",
+            f"exit {code}",
+            extra={"MEMGUARD_CAPACITY_POLICY": policy},
         )
         assert done.code == code, (code, done.output)
 
@@ -644,9 +650,9 @@ def test_the_guard_is_inert_when_the_runs_dir_cannot_be_written(tmp_path: Path) 
 
 
 def test_a_lane_that_turns_the_queue_off_says_so_in_its_row(tmp_path: Path) -> None:
-    """`TDT_CAPACITY=0` is legal and silent otherwise: the kill criteria count these rows."""
+    """`MEMGUARD_CAPACITY=0` is legal and silent otherwise: the kill criteria count these rows."""
     runs = tmp_path / "runs"
-    done = _guard(runs, "512", "30", "sh", "-c", "exit 0", extra={"TDT_CAPACITY": "0"})
+    done = _guard(runs, "512", "30", "sh", "-c", "exit 0", extra={"MEMGUARD_CAPACITY": "0"})
     assert done.code == 0, done.output
     row = json.loads((runs / "receipts.jsonl").read_text().splitlines()[-1])
     assert row["capacity"] == "off" and row["bypass"] is False, row
@@ -656,13 +662,13 @@ def test_two_heavy_guarded_runs_make_the_third_wait_and_a_gate_does_not(tmp_path
     """The proof, through the real guard: the queue is where every suite already passes."""
     runs = tmp_path / "runs"
     policy = _policy(tmp_path, "[capacity]\ncpu_budget = 4\nwait_s = 120\nload_ceiling = 1e9\n")
-    extra = {"TDT_CAPACITY_POLICY": policy}
-    first = _guard(runs, "512", "60", "sleep", "6", extra={**extra, "TDT_WEIGHT": "4"})
+    extra = {"MEMGUARD_CAPACITY_POLICY": policy}
+    first = _guard(runs, "512", "60", "sleep", "6", extra={**extra, "MEMGUARD_WEIGHT": "4"})
     assert first.code == 0, first.output
     row = json.loads((runs / "receipts.jsonl").read_text().splitlines()[-1])
     assert row["capacity"] == "held" and row["weight"] == 4, row
     gate = _guard(
-        runs, "512", "60", "sh", "-c", "exit 0", extra={**extra, "TDT_LABEL": "make verdict"}
+        runs, "512", "60", "sh", "-c", "exit 0", extra={**extra, "MEMGUARD_LABEL": "make verdict"}
     )
     assert gate.code == 0, gate.output
     row = json.loads((runs / "receipts.jsonl").read_text().splitlines()[-1])

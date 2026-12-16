@@ -23,8 +23,9 @@ The semantics live here, once, for the suite and for `verdict`:
   reason, so the ledger cannot fill with entries that say nothing or never lapse. Renewing an
   entry keeps the `first_seen` run, so the diff shows the deadline moving and the evidence not.
 
-Exit contract: **0** wrote or listed · **2** refused, with what and how to fix it. `TDT_QUARANTINE`
-names another ledger: a test probe knob (as `TDT_TEST_TIMEOUT_SECONDS` is), not a reader setting.
+Exit contract: **0** wrote or listed · **2** refused, with what and how to fix it.
+`TDTOBS_QUARANTINE` names another ledger: a test probe knob (as `TDTOBS_TEST_TIMEOUT_SECONDS`
+is), not a reader setting.
 """
 
 from __future__ import annotations
@@ -145,7 +146,7 @@ def parse(text: str, name: str = "harness/quarantine.toml") -> Ledger:
 
 def ledger_path() -> Path:
     """The ledger under test when a probe names one, the repository's otherwise."""
-    return Path(os.environ.get("TDT_QUARANTINE") or LEDGER)
+    return Path(os.environ.get("TDTOBS_QUARANTINE") or LEDGER)
 
 
 def read(path: Path | None = None) -> Ledger:

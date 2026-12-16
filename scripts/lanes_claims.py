@@ -520,8 +520,9 @@ def witnessed(claim_: ledger.Claim, verb: str) -> bool:
     row: stamped by the clock, carrying the sha and branch the run happened on, and **asked**, not
     believed. `kit` is an environment variable the lane sets, so this calls
     `harness.session.receipts_rows.kit_corroborated` -- the one module that owns the boolean -- and
-    a label-only row (`TDT_KIT=quick ... true`) is refused here exactly as it is by the adoption
-    cell. The earliest such row at or after `claim["started"]` that belongs to this claim answers.
+    a label-only row (`MEMGUARD_KIT=quick ... true`) is refused here exactly as it is by the
+    adoption cell. The earliest such row at or after `claim["started"]` that belongs to this claim
+    answers.
     """
     started = _moment(claim_.get("started"))
     if started is None:
@@ -561,7 +562,7 @@ def scoreboard(claim_: ledger.Claim) -> str:
     guard's row whose `cmd` invokes the same verb; `log only` means the log claims it and no
     corroborated receipt arrived (the flip the review demonstrated); `log only — not corroborated`
     means the verb has no guard at all, so this instrument can never promote it. A forged log row
-    buys `log only`, never `log+receipt`, and a **label-only** receipt (`TDT_KIT=quick … true`)
+    buys `log only`, never `log+receipt`, and a **label-only** receipt (`MEMGUARD_KIT=quick … true`)
     buys the same: the receipt is asked through `kit_corroborated`, not taken on `kit`. Both rows
     were typed by the same lane, so `log+receipt` is agreement, not independence.
 

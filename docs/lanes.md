@@ -210,7 +210,7 @@ restarts the clock. Outside that window the answer stays one line.
 
 ## Where the ledger lives
 
-`$TDT_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes` — the same shared store
+`$TDTOBS_LANES_DIR` if set, otherwise `<git-common-dir>/tea-lanes` — the same shared store
 `harness/bin/friction.py` uses for its inbox (`scripts/lanes_ledger.py::lanes_dir`). **One ledger per clone,
 shared by every linked worktree**, because the copy that cost a lane its work moved a file *between*
 trees; a claim written in a worktree has to be visible from the checkout. Nothing about the ledger is
