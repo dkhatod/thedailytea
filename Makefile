@@ -604,6 +604,42 @@ test-env-stripped:
 		backend/tests/test_facts_chrome_blocks.py \
 		backend/tests/test_facts_discussion.py
 
+# --- Bombadil trial: the source-settings card (docs/bombadil-trial-design.md) ---
+# Nightly only, never on a pull request: one surface, one invariant (a source's
+# secret is write-only), 60 s per run, at most BOMBADIL_RUNS runs, stop on the
+# first violation. This is the whole cost ceiling the trial was approved with:
+# 60 s × ≤ 3 runs, hard cap 30 CI-minutes/night and 300 minutes over the trial.
+# A clean exit writes no red; a violation (exit 2) stops the loop and leaves the
+# trace and the printed --reproduce command in BOMBADIL_OUT (ignored by git,
+# uploaded by the nightly job) for the evidence/reds.jsonl row.
+BOMBADIL_OUT ?= $(CURDIR)/harness-local/scratch/bombadil-sources
+BOMBADIL_RUNS ?= 3
+BOMBADIL_SECONDS ?= 60
+BOMBADIL_PREVIEW_PORT ?= 4273
+BOMBADIL_FAKE_API_PORT ?= 4280
+BOMBADIL_ORIGIN ?= http://localhost:$(BOMBADIL_PREVIEW_PORT)/papers/00000000-0000-4000-8000-000000000001/sources?settings=30000000-0000-4000-8000-000000000001
+.PHONY: bombadil-sources
+bombadil-sources:
+	@mkdir -p "$(BOMBADIL_OUT)"
+	@cd frontend && bash -euo pipefail -c ' \
+		fake=; preview=; \
+		cleanup() { [ -n "$$preview" ] && pkill -P "$$preview" 2>/dev/null || true; [ -n "$$preview" ] && kill "$$preview" 2>/dev/null || true; [ -n "$$fake" ] && kill "$$fake" 2>/dev/null || true; }; \
+		trap cleanup EXIT; \
+		npm run build > "$(BOMBADIL_OUT)/build.log" 2>&1; \
+		FAKE_API_PORT=$(BOMBADIL_FAKE_API_PORT) node tests/fake-api.mjs > "$(BOMBADIL_OUT)/fake-api.log" 2>&1 & fake=$$!; \
+		SAMPLE_EDITIONS=1 INTERNAL_API_URL=http://localhost:$(BOMBADIL_FAKE_API_PORT) npm run preview -- --port $(BOMBADIL_PREVIEW_PORT) --strictPort > "$(BOMBADIL_OUT)/preview.log" 2>&1 & preview=$$!; \
+		for i in $$(seq 1 120); do curl -fsS http://localhost:$(BOMBADIL_PREVIEW_PORT)/login >/dev/null 2>&1 && break; sleep 0.5; done; \
+		curl -fsS http://localhost:$(BOMBADIL_FAKE_API_PORT)/healthz >/dev/null; \
+		for run in $$(seq 1 $(BOMBADIL_RUNS)); do \
+			rc=0; \
+			node_modules/.bin/bombadil browser test --headless --time-limit=$(BOMBADIL_SECONDS)s --exit-on-violation \
+				--cookie tdt_session=e2e --output-path-overwrite --output-path "$(BOMBADIL_OUT)/run-$$run.trace" \
+				"$(BOMBADIL_ORIGIN)" bombadil/source-settings.ts > "$(BOMBADIL_OUT)/run-$$run.log" 2>&1 || rc=$$?; \
+			cat "$(BOMBADIL_OUT)/run-$$run.log"; \
+			[ $$rc -eq 0 ] || exit $$rc; \
+		done; \
+		echo "bombadil-sources: $(BOMBADIL_RUNS) run(s) of $(BOMBADIL_SECONDS)s green; traces in $(BOMBADIL_OUT)"'
+
 # --- The inverse impact question (scripts/impact.py) ---
 # For ONE named file: fan-in (modules importing it), fan-out (modules it imports) and
 # the tests that reach it through the same reverse import closure the selector uses.

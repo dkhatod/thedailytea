@@ -132,6 +132,11 @@ STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"scripts/run_drills\.py", "drills", "the drill script, run from CI"),
     StepRule(r"\bmake docs-drift\b", "docs-drift", "the drift target, run from CI"),
     StepRule(r"\bmake test-env-stripped\b", "test-env-stripped", "the env-stripped target"),
+    StepRule(
+        r"\bmake bombadil-sources\b",
+        "bombadil-sources",
+        "the Bombadil trial on the source-settings card, nightly only",
+    ),
     # Before the generic `uv sync` rule: the sabotage step syncs inside the
     # detached worktree it mutates, and its gate is the mutation, not the install.
     StepRule(r"\bmake sabotage\b", "sabotage", "the sabotage target, run from CI in a worktree"),

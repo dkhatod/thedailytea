@@ -606,6 +606,36 @@ GATES: tuple[Gate, ...] = (
         reproduce="cd frontend && npm run test:e2e:smoke",
     ),
     Gate(
+        id="bombadil-sources",
+        kind="make",
+        decision=(
+            "keep the nightly Bombadil trial for another week, or delete the spec, the "
+            "dependency and the job after ten nights with no violation a human calls real"
+        ),
+        proves=(
+            "the source-settings card never shows a typed or stored secret outside the password "
+            "input (ADR-0014), and exploration stays on that one modal"
+        ),
+        cost="about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)",
+        when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
+        sha="6f0b7ced7",
+        prevents=(
+            "source settings were hand-written checkboxes with no schema contract and no "
+            "write-only secret path; 6f0b7ced7 made the schema drive the form and the JSON view "
+            "and the secrets write-only — the browser arm the trial watches"
+        ),
+        causes=(
+            "the preview or fake API did not answer: `make bombadil-sources` boots both and kills them on exit",
+            "a violation is a real leak only when the trace's `--reproduce` command shows it again: replay it before opening a reds row",
+            "`no actions available` means the card selector or the `?settings=` id drifted: check `.source-settings-card` and the origin",
+        ),
+        fix=(
+            "replay the trace with `--reproduce <trace> <origin> bombadil/source-settings.ts`; "
+            "fix the card or re-seed the defect; noise with no replay opens no row"
+        ),
+        reproduce="make bombadil-sources BOMBADIL_RUNS=1 BOMBADIL_SECONDS=60",
+    ),
+    Gate(
         id="ci-zizmor",
         kind="ci",
         decision="pin the action at a sha, or keep a step that can change under you",
