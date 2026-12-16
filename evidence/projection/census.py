@@ -193,6 +193,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/flake_hunt.py": ("one-off", "one repeat-run measurement of a test-file selection"),
     "scripts/impact.py": ("one-off", "argument (FILE/branch): reverse import closure query"),
     "scripts/judge.py": ("one-off", "argument (PLAN=): the critic's numbers for one stored plan"),
+    "scripts/land_check.py": ("different", "gate runner: land-check sequences the existing verbs"),
     "scripts/land_gate.py": ("one-off", "one static-gate run at a merge sha, recorded to the lake"),
     "scripts/mem_profile.py": ("one-off", "argument query: prices one selection's memory"),
     "scripts/measure.py": ("one-off", "argument (TERM=) over the measure index (INDEX_DOC)"),
@@ -369,10 +370,9 @@ EXPLAIN_GATE = "sabotage"
 #: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
 #: 65 checks) is exact where the tree is clean; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
-#: factor). `scorecard` reads
-#: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that
-#: carries `harness-local/`; a bare `git worktree add` without it gives 7 904 B, below the
-#: floor), `quick` ~15 s and `selftest` (~60 s) move with red rows and timings (quick
+#: factor). `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree
+#: clean worktree that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below
+#: the floor), `quick` ~15 s and `selftest` (~60 s) move with red rows and timings (quick
 #: 35 935/36 336 B, selftest brief 636/743-858 B, `--full` 4 842-5 067 B). `test-taxonomy
 #: --report` and `test_value --report`'s refusal print the repo path and nothing else that moves:
 #: store `fixed` = bytes minus the printed path and `path_factor` = how many times the path is

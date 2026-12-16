@@ -1,0 +1,326 @@
+"""The landing floor: one command that runs the existing verbs in order, and a suite receipt.
+
+`make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
+sequences the verbs the tree already owns -- `verify_changed.py` (the owner tests by the diff),
+the parity trio, `check_sizes.py --changed`, the static delta, the pins re-derived from this tree,
+and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code. Exit 0
+only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
+because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
+
+`make land-suite` (`--suite`) is the full `scripts/tests` run on a **clean tree**, recorded as
+`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, seconds, junit, when}` where
+`digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
+receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:
+the receipt names the tree's content, not the commit date or the receipt's own existence. A
+failing suite writes no receipt at all, and a dirty tree is refused with exit 2 before pytest is
+started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
+and lives here because this module owns the receipt's shape and digest rule.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import time
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _path in (str(ROOT),):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+
+RECEIPT = "evidence/suite_green.json"
+JUNIT = ".cache/land_suite_junit.xml"
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+Runner = Callable[..., Ran]
+NOT_MEASURED = 2
+
+
+def git(root: Path, *args: str, run: Runner = proc.run) -> Ran:
+    """One git question through the repo's one subprocess seam."""
+    return run(("git", *args), cwd=root, timeout=60)
+
+
+def dirty(root: Path = ROOT, run: Runner = proc.run) -> bool:
+    """Whether the tree has any staged, unstaged or untracked change."""
+    ran = git(root, "status", "--porcelain", run=run)
+    return ran.code != 0 or bool(ran.stdout.strip())
+
+
+def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
+    """sha256 over the sorted `git ls-files -s` lines, minus the receipt file's own line.
+
+    Content-addressed, not date- or sha-addressed: committing the receipt changes HEAD and adds
+    one tracked line, and both are dropped from the digest on purpose, so the tree the receipt
+    certified is the tree this recomputes at.
+    """
+    ran = git(root, "ls-files", "-s", run=run)
+    if ran.code != 0:
+        return ""
+    lines = []
+    for line in ran.stdout.splitlines():
+        _meta, _, path = line.partition("\t")
+        if line.strip() and path != RECEIPT:
+            lines.append(line)
+    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
+
+
+def head_sha(root: Path = ROOT, run: Runner = proc.run) -> str:
+    """The full commit sha of this tree, or empty when git cannot answer."""
+    ran = git(root, "rev-parse", "HEAD", run=run)
+    return ran.stdout.strip() if ran.code == 0 else ""
+
+
+def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
+    """One tip-audit finding: the suite receipt's digest must equal this tree's digest.
+
+    A digest compare over the tracked tree is local -- no wall, no declared input set -- so it
+    adds nothing to any wall's input closure and `make walls-refresh` never has to re-read it.
+    """
+    subject = "suite green at this tree"
+    path = root / RECEIPT
+    if not path.is_file():
+        audit.red(
+            "suite",
+            subject,
+            f"no {RECEIPT} receipt: run `make land-suite` on a clean tree at this tree",
+        )
+        return
+    try:
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        audit.red("suite", subject, f"{RECEIPT} unreadable ({exc}): run `make land-suite`")
+        return
+    got = tree_digest(root, run)
+    if not isinstance(receipt, dict) or not receipt.get("digest"):
+        audit.red("suite", subject, f"{RECEIPT} names no digest: run `make land-suite`")
+    elif receipt.get("digest") != got:
+        sha = str(receipt.get("sha") or "?")[:12]
+        audit.red(
+            "suite",
+            subject,
+            f"{RECEIPT} is stale (read at sha {sha}): the tree moved since --"
+            " run `make land-suite` on a clean tree at this tree",
+        )
+    else:
+        audit.ok("suite", subject)
+
+
+def _summary(kind: str, ran: Ran) -> str:
+    """The one line that says what a step reported, never the whole child log."""
+    lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
+    lines = [line for line in lines if line]
+    patterns = {
+        "owner-tests": r"\d+ of \d+|no python changed|whole suite|verify-changed: base",
+        "parity": r"\d+ (?:passed|failed)",
+        "sizes": r"changed file\(s\) checked|over budget|green",
+        "static-delta": r"static-delta|failing|introduced",
+        "tip-audit": r"^tip-audit: ",
+    }
+    found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
+    picked = found[-1] if found else (lines[-1] if lines else "no output")
+    return picked[:160]
+
+
+def _step(kind: str, argv: Sequence[str], root: Path, run: Runner, timeout: float = 900):
+    started = time.monotonic()
+    ran = run(tuple(argv), cwd=root, timeout=timeout)
+    return ran, f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
+
+
+def pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+    """Re-derive the pins and prove the tree did not move: a stale pin is rewritten and red.
+
+    The tree must be clean before `rederive.py` runs: a re-derivation committed mid-dirty would
+    fold a lane's uncommitted edit into a pin. On a clean tree an idempotent re-derive leaves the
+    bytes identical (exit 0); a stale pin is rewritten and `git diff` names the files, which the
+    lane commits.
+    """
+    if dirty(root, run):
+        return 1, "tree is dirty — commit first, then re-derive the pins"
+    ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
+    if ran.code != 0:
+        tail = (ran.stdout + "\n" + ran.stderr).strip().splitlines()
+        return ran.code, tail[-1][:160] if tail else f"rederive exited {ran.code}"
+    diff = git(root, "diff", "--name-only", run=run)
+    moved = [one for one in diff.stdout.splitlines() if one.strip()]
+    if moved:
+        return 1, f"stale pin(s) rewritten ({', '.join(moved)}) — commit the re-derivation"
+    return 0, "pins match this tree (rederive byte-identical)"
+
+
+def run_checks(base: str | None, root: Path = ROOT, run: Runner = proc.run) -> int:
+    """Sequence the existing verbs, print one line per step, and return the verdict."""
+    if not base:
+        print("land-check: exit 2 — NOT MEASURED: no BASE given; pass BASE=<sha>")
+        return NOT_MEASURED
+    if (
+        not SHA.fullmatch(base)
+        or git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", run=run).code != 0
+    ):
+        print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
+        return NOT_MEASURED
+    python = sys.executable
+    steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
+        (
+            "owner-tests",
+            lambda: _code_summary(
+                _step(
+                    "owner-tests", (python, "scripts/verify_changed.py", "--base", base), root, run
+                )
+            ),
+        ),
+        (
+            "parity trio",
+            lambda: _code_summary(
+                _step(
+                    "parity",
+                    (
+                        python,
+                        "-m",
+                        "pytest",
+                        "scripts/tests/test_static_argv_parity.py",
+                        "harness/tests/test_selftest.py",
+                        "harness/tests/test_primitive_duplication.py",
+                        "-q",
+                    ),
+                    root,
+                    run,
+                    timeout=600,
+                )
+            ),
+        ),
+        (
+            "sizes",
+            lambda: _code_summary(
+                _step("sizes", (python, "scripts/check_sizes.py", "--changed", base), root, run)
+            ),
+        ),
+        (
+            "static delta",
+            lambda: _code_summary(
+                _step(
+                    "static-delta",
+                    (python, "scripts/static_delta.py", "--base", base),
+                    root,
+                    run,
+                    timeout=1800,
+                )
+            ),
+        ),
+        ("pins", lambda: pins(root, run)),
+        (
+            "tip-audit",
+            lambda: _code_summary(
+                _step(
+                    "tip-audit",
+                    ("make", "tip-audit", "ARGS=--require-tip"),
+                    root,
+                    run,
+                    timeout=600,
+                )
+            ),
+        ),
+    ]
+    red = 0
+    for name, action in steps:
+        code, detail = action()
+        if code != 0:
+            red += 1
+        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
+    if red:
+        print(f"land-check: red — {red} of {len(steps)} step(s) red against {base}")
+        return 1
+    print(f"land-check: green — {len(steps)} of {len(steps)} step(s) green against {base}")
+    return 0
+
+
+def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
+    ran, detail = step
+    return ran.code, detail
+
+
+def _junit_counts(path: Path) -> tuple[int, int, int] | None:
+    """`(passed, failed, skipped)` from the junit xml, or None when it did not report."""
+    try:
+        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
+    except (OSError, ET.ParseError):
+        return None
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    tests = sum(int(s.get("tests", 0)) for s in suites)
+    failures = sum(int(s.get("failures", 0)) for s in suites)
+    errors = sum(int(s.get("errors", 0)) for s in suites)
+    skipped = sum(int(s.get("skipped", 0)) for s in suites)
+    if not suites or tests == 0:
+        return None
+    return tests - failures - errors - skipped, failures + errors, skipped
+
+
+def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = None) -> int:
+    """Run `scripts/tests` once on a clean tree and write the green receipt; exit is pytest's."""
+    if dirty(root, run):
+        print("land-suite: exit 2 — NOT MEASURED: tree is dirty; commit, then run make land-suite")
+        return NOT_MEASURED
+    exe = python or sys.executable
+    junit = root / JUNIT
+    junit.parent.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    ran = run(
+        (exe, "-m", "pytest", "scripts/tests", "-q", f"--junitxml={junit}"),
+        cwd=root,
+        timeout=3600,
+    )
+    seconds = round(time.monotonic() - started, 1)
+    counts = _junit_counts(junit)
+    if ran.code != 0:
+        said = _summary("parity", ran)
+        print(f"land-suite: red — no green receipt written (pytest exit {ran.code}: {said})")
+        return ran.code
+    if counts is None:
+        print("land-suite: exit 2 — NOT MEASURED: pytest exited 0 but wrote no junit report")
+        return NOT_MEASURED
+    passed, failed, skipped = counts
+    receipt = {
+        "digest": tree_digest(root, run),
+        "sha": head_sha(root, run),
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "seconds": seconds,
+        "junit": JUNIT,
+        "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    path = root / RECEIPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"land-suite: green — {passed} passed, {skipped} skipped in {seconds} s; receipt written "
+        f"{RECEIPT} (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]})"
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", metavar="SHA", help="the commit this lane started from (a sha)")
+    parser.add_argument(
+        "--suite", action="store_true", help="run scripts/tests and write the receipt"
+    )
+    args = parser.parse_args(argv)
+    if args.suite:
+        return run_suite()
+    return run_checks(args.base)
+
+
+if __name__ == "__main__":  # pragma: no cover - the shell's entry point
+    raise SystemExit(main(sys.argv[1:]))

@@ -61,6 +61,18 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
     ),
     NonGate(
+        target="land-suite",
+        does=(
+            "runs `uv run pytest scripts/tests -q --junitxml=...` on a clean tree and writes "
+            "`evidence/suite_green.json` (digest over `git ls-files -s` minus the receipt)"
+        ),
+        because=(
+            "its exit code is pytest's own and the answer is the receipt it writes, which "
+            "tip-audit's suite check grades; a dirty tree is refused (exit 2) and a failing "
+            "suite writes no receipt, so it is not a fourth verify-* gate"
+        ),
+    ),
+    NonGate(
         target="measure",
         does="what states a number about a noun, with `file:line` and one runnable command",
         because=(

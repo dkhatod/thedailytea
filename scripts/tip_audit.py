@@ -14,7 +14,7 @@ whether the four of them still describe the same tree. This is that tool, and it
 cheap: **no proof is re-run** (the mutation wall costs minutes and this costs 0.2 s), because every
 defect above is visible in files the walls read.
 
-Five checks, one verdict each -- red means a certificate in somebody's report is not true here:
+Six checks, one verdict each -- red means a certificate in somebody's report is not true here:
 
 - **anchor** -- a catalogue entry whose `find` no longer occurs in its target proves nothing about
   its guard. `INEFFECTIVE` is the mutation engine's own word for it and it costs a full run to
@@ -42,6 +42,8 @@ Five checks, one verdict each -- red means a certificate in somebody's report is
   `harness/core/capacity_guard.py`, without bumping `pinned.live`; both it and `lane/piped` graded
   45/45 green because no check here read the ratchet, and the composed tip landed at 281 against a
   pin of 280. A lane that adds a live module without its pin bump is red here, at its own tip.
+- **suite** -- `evidence/suite_green.json`'s digest must equal this tree's `git ls-files -s`
+  (receipt excluded), else red naming `make land-suite`; local digest compare, no wall inputs.
 
 **One line per wall: `wall · number · sha`** -- the metrology point of the review, and the shape
 the repo already has (`expires` in `evidence/reds.jsonl`, the claim base in
@@ -96,6 +98,7 @@ import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_check import suite_green  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 class Wall(NamedTuple):
@@ -599,12 +602,8 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] in WRITING:
         return tip_stamps.main(argv)
     audit = Audit()
-    anchors(audit)
-    census(audit)
-    agree(audit)
-    shared(audit)
-    reachability(audit)
-    certs(audit)
+    for check in (anchors, census, agree, shared, reachability, suite_green, certs):
+        check(audit)
     print(render(audit))
     return 1 if audit.failures or not audit.staleness_checked else 0
 

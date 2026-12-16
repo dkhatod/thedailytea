@@ -125,6 +125,8 @@ lives in `docs/harness/HEAD.md`: a silent miss, which is worse than a slow hit. 
 `briefs/`, `recon/` and the workflow's own `*.md` while excluding `evidence/`, `scratch/`, `runs/`, `*.jsonl`,
 `node_modules`, `.venv`, `.svelte-kit` and binaries; measured after: **0.42 s, law found, evidence untouched.**
 
+**Below the line: `make land-check BASE=<sha>` and `make land-suite`.** `land-check` sequences the existing verbs (owner tests by the diff, parity trio, `check_sizes --changed`, static delta, pins re-derived, `tip-audit --require-tip`) with one line per step and exit 2 NOT MEASURED when BASE is missing or not a sha; `land-suite` runs `scripts/tests` on a clean tree and writes `evidence/suite_green.json` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps the digest) that tip-audit's suite check reads. The owner of both is `scripts/land_check.py`.
+
 **What to do in practice, in order of preference:** (1) a named path — anything you name is searched, ignore rules or not;
 (2) fuzzy/semantic search if your harness has one, because for "where is this idea handled" it beats exact matching and
 costs one call; (3) `rg` with the repo's `.ignore`, adding `--max-filesize 2M -j 8` for exploratory queries; (4) `git grep`
