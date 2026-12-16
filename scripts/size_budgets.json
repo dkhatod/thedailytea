@@ -1507,7 +1507,7 @@
   "harness/tests/test_visibility_lake.py": 1087,
   "harness/tests/test_visibility_product.py": 235,
   "harness/tests/test_visibility_quality.py": 543,
-  "harness/tests/test_visibility_receipts.py": 147,
+  "harness/tests/test_visibility_receipts.py": 148,
   "harness/tests/test_visibility_report_stability.py": 433,
   "harness/tests/test_visibility_reports.py": 1051,
   "harness/tests/test_visibility_risk.py": 375,

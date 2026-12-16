@@ -54,11 +54,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore
+from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
     RECEIPTS_NAME,
     receipts_path,
 )
-from harness.session.receipts_rows import kit_corroborated  # noqa: E402  # pyrefly: ignore
+from harness.session.receipts_rows import kit_corroborated  # noqa: E402
 
 #: The lake's own timestamp shape, and the only thing a window bound may be. A bound that is not a
 #: timestamp does not fail loudly by itself: `--since not-a-date` sorts above every stamp (so it
@@ -120,7 +120,7 @@ PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 # stores that same verdict at ingest (`commands.index_fields`), so the raw fraction and the lake's
 # fraction cannot drift into two different answers. Re-exported under the names this file's tests
 # have always used.
-from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore
+from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
     DETACHED,
     session_of,
     verdict,
