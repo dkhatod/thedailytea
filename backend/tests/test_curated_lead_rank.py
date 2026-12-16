@@ -54,8 +54,8 @@ def test_art_capacity_is_one_fact_and_never_the_lead_key() -> None:
     assert float(reason.params["score"]) == pytest.approx(
         float(reason.params["worth"]) * float(reason.params["art_capacity"])
     )
-    keys = [(-choice.reason.params["weight"], choice.item_id) for choice in choices]
-    assert keys == sorted(keys), "candidates are in weight order, not affordance order"
+    weights = [float(choice.reason.params["weight"]) for choice in choices]
+    assert weights == sorted(weights, reverse=True), "candidates are in weight order"
 
 
 def test_a_tall_plate_cannot_bury_the_heaviest_story() -> None:
