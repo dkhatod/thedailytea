@@ -410,8 +410,10 @@ instead of measuring, so the run happens and the row says which kind of unguarde
 and 0 named a kit target**, so "are lanes using the toolbelt, and when" was an attestation read
 by hand. The eight guarded targets (`quick`, `selftest`, `lane-start`, `law-check`, `log-lint`,
 `harness-docs`, `lanes`, and `verify-fast`) now run under this same guard: one `KIT_GUARD` in the
-Makefile sets `TDT_KIT=$@`, so the row carries **`kit`** — the target make actually ran, `null` for
-a plain guarded command — and **`lane`**, derived so that a lane never has to remember to name
+Makefile sets `MEMGUARD_KIT=$@` (not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
+the guarded child builds the app — 16 Dec, `TDT_KIT` made the gate's suite stage uncollectable for
+every lane), so the row carries **`kit`** — the target make actually ran, `null` for a plain
+guarded command — and **`lane`**, derived so that a lane never has to remember to name
 itself: `TDT_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
 branch → its own name, `lane_source: branch`), else a detached head as `detached:<short-sha>`
 (`lane_source: detached`), because `HEAD` is not a lane. The source is recorded because an
@@ -424,7 +426,7 @@ row proves the gate ran, and the guard may not become the gate's new way to fail
 additive, like `cpu_s`. The default lake is `home.run_root()`, the resolver every reader uses: the old
 `${top}/.cache` was the **worktree's** file, so a lane that ran where lanes run recorded rows that
 died with the worktree (measured 15 Dec). What the row still cannot see: a lane that types
-`uv run python scripts/quick.py` directly (no recipe, so no `TDT_KIT`), a run whose
+`uv run python scripts/quick.py` directly (no recipe, so no `MEMGUARD_KIT`), a run whose
 `MEMGUARD_RECEIPTS` points elsewhere, and a checkout whose lake belongs to another clone — the row
 is written, but not in the file the reader counts.
 

@@ -1,7 +1,7 @@
 """The guard↔recipe join, **executed**: one real `make <target>`, one real row.
 
 Before this file the wiring half of the kit was a **text regex on the Makefile**
-(`test_kit_receipts.py` asserts `"$(KIT_GUARD)" in recipe`), and the row half set `TDT_KIT`
+(`test_kit_receipts.py` asserts `"$(KIT_GUARD)" in recipe`), and the row half set `MEMGUARD_KIT`
 itself. Neither could fail when `make` stopped expanding `$@`, when the guard was reached through a
 different shell, or when the recipe's payload became something the row does not describe: the two
 halves were joined by a reader's belief. The nightly question — *did this verb leave a receipt?* —
@@ -72,10 +72,10 @@ def throwaway(tmp_path: Path) -> Path:
 def test_one_guarded_target_writes_one_row_naming_what_make_ran(tmp_path: Path) -> None:
     """`make lanes ARGS=--help` → `kit:"lanes"`, `lane:"probe"`, `exit:0`, in the temp lake.
 
-    A forged label is what this cannot buy: `TDT_KIT` is set *by the recipe* from `$@`, so the row
-    names the target make expanded. A recipe that stopped passing it, a renamed target, or a guard
-    reached outside the recipe all break this assertion — the three failures a text regex on the
-    Makefile reads as green.
+    A forged label is what this cannot buy: `MEMGUARD_KIT` is set *by the recipe* from `$@`, so
+    the row names the target make expanded. A recipe that stopped passing it, a renamed target, or
+    a guard reached outside the recipe all break this assertion — the three failures a text regex
+    on the Makefile reads as green.
     """
     root = throwaway(tmp_path)
     rows = tmp_path / "receipts.jsonl"
@@ -109,7 +109,7 @@ def test_one_guarded_target_writes_one_row_naming_what_make_ran(tmp_path: Path) 
 def test_no_make_target_is_recorded_under_a_name_it_did_not_run(tmp_path: Path) -> None:
     """The same run twice in one tree is two rows, each naming its own target: no shared name.
 
-    `TDT_KIT=$@` is the whole trick, so the cheap way to get a second row must not be a second
+    `MEMGUARD_KIT=$@` is the whole trick, so the cheap way to get a second row must not be a second
     spelling of the first. Two different targets, two rows, the kit field following `$@`.
     """
     root = throwaway(tmp_path)

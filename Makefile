@@ -2,9 +2,11 @@
 # MEASURED BEFORE THIS: `receipts.jsonl` held 92 rows and **0** named `make quick`, `make selftest`,
 # `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or `make lanes CLAIM=`.
 # The recorder ran and never saw a kit verb, so "are lanes using the toolbelt, and when" was an
-# attestation read by hand. One variable in front of each kit recipe fixes that, and `TDT_KIT=$@`
-# means the row carries the target make actually ran -- not a second string that survives a rename
-# or a copy-paste that makes two verbs report one name.
+# attestation read by hand. One variable in front of each kit recipe fixes that, and
+# `MEMGUARD_KIT=$@` means the row carries the target make actually ran -- not a second string that
+# survives a rename or a copy-paste that makes two verbs report one name. It is NOT
+# `TDT_`-prefixed: `backend/app/config.py` refuses any unknown `TDT_` name, and the guard's child
+# builds `Settings` (16 Dec: `TDT_KIT` made the gate's suite stage uncollectable for every lane).
 # The caps are the kit's own budgets, not a suite's: `quick` is <= 60 s, `selftest` 90 s, and the
 # rest answer in seconds. The timeout is a backstop for a hung tool, not a measurement.
 # The eighth guarded verb is the **gate**, and it is the one whose own cost passes these caps: a
@@ -14,7 +16,7 @@
 # `test_kit_receipts.py` reds if a recipe loses the guard; `test_memguard.py` proves the row.
 KIT_CAP ?= 2048
 KIT_TIMEOUT ?= 300
-KIT_GUARD = TDT_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
+KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
 verify-fast: KIT_CAP := 6144
 verify-fast: KIT_TIMEOUT := 2400
 

@@ -493,7 +493,7 @@ def test_a_lane_with_no_log_row_is_unknown_never_a_mismatch(
 # --- the second witness: the guard's row, not the lane's prose ------------------------------
 #: A Makefile where `quick` is a guarded verb, so its receipts can exist at all.
 GUARDED = (
-    "KIT_GUARD = TDT_KIT=$@ sh scripts/memguard.sh 512 20\n"
+    "KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh 512 20\n"
     "quick:\n\t@$(KIT_GUARD) uv run python scripts/quick.py\n"
     "find:\n\t@uv run python scripts/find.py\n"
 )
@@ -568,7 +568,8 @@ def test_a_receipt_for_the_routed_verb_is_the_second_witness(
 def test_a_label_only_receipt_is_one_witness_and_never_two(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The review's forgery: `TDT_KIT=quick … true` has the branch and a later clock, ran nothing.
+    """The review's forgery: `MEMGUARD_KIT=quick … true` has the branch and a later clock, ran
+    nothing.
 
     The scoreboard filtered on the row's `kit` alone, so one environment variable bought the second
     witness -- the state the branch's own review called *two independent witnesses*. It now asks

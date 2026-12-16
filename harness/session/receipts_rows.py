@@ -18,8 +18,9 @@ deliberately *not* copied, because a command line can carry a path or a token; t
 counts, classes and exit codes only.
 
 **`kit` is what was typed, and `kit_corroborated` is the only thing that says it ran.** The guard
-takes the verb from `TDT_KIT`, which the make recipe sets and any lane can set: `TDT_KIT=find true`
-is a row that names a verb nothing ran. So the row carries the label *and* one boolean computed
+takes the verb from `MEMGUARD_KIT`, which the make recipe sets and any lane can set:
+`MEMGUARD_KIT=find true` is a row that names a verb nothing ran. So the row carries the label *and*
+one boolean computed
 from `cmd` (the only witness, and a boolean that leaks no command line), and a reader that counts
 adoption counts `kit_corroborated is True`. Nothing else is allowed to be called adoption.
 """

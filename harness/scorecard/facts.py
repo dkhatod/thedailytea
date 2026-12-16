@@ -398,7 +398,7 @@ def kit_adoption(rows: list[dict[str, Any]]) -> str:
 
     A receipt names the verb it guarded in `kit`, which is an environment label the recipe sets and
     any lane can set -- so the count is taken over rows that also corroborate it from `cmd`
-    (`harness.session.receipts_rows.kit_corroborated`), and a forged `TDT_KIT=quick … true` is
+    (`harness.session.receipts_rows.kit_corroborated`), and a forged `MEMGUARD_KIT=quick … true` is
     printed as a label that bought nothing. The denominator is not optional either: 100 of the rows
     on this lake predate the field and no base before the guard existed could emit one, so a bare
     count measures the author, and the cell says so in the same line.

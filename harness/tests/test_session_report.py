@@ -222,8 +222,8 @@ def test_check_fails_when_a_deterministic_row_moved(
 def test_a_receipt_row_carries_the_kit_label_and_whether_a_command_names_it() -> None:
     """`kit` is what the recipe *typed*; `kit_corroborated` is the only thing that says it ran.
 
-    A forged `TDT_KIT=find … sh scripts/memguard.sh … true` is a row that names a verb nothing ran,
-    and the row that cannot say so is the row a grep counts as adoption. The boolean is derived
+    A forged `MEMGUARD_KIT=find … sh scripts/memguard.sh … true` is a row that names a verb nothing
+    ran, and the row that cannot say so is the row a grep counts as adoption. The boolean is derived
     from `cmd`, which the row deliberately does not carry: a command line holds paths.
     """
     receipt = {

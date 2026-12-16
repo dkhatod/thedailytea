@@ -7,9 +7,11 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
-#        TDT_KIT=<target>         the kit verb this run is (`make quick` -> `quick`), recorded as the
+#        MEMGUARD_KIT=<target>    the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
-#                                 `TDT_KIT=$@` (KIT_GUARD), so the row names the target make ran.
+#                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
+#                                 Not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
+#                                 the child builds it (16 Dec: `TDT_KIT` killed collection).
 #        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`, with
 #                                 `lane_source` saying where it came from: `env` here, else the
 #                                 branch (`lane/<name>` -> `<name>`, any other branch -> its own
@@ -143,9 +145,10 @@ fi
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SHA=$(git rev-parse HEAD 2>/dev/null) || SHA=""
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
-# The verb this run answers to, and the lane it ran in. `TDT_KIT` is set by the make recipe that
-# started the run (`TDT_KIT=$@`), so the row names the target make actually ran and not a second
-# hand-written string that survives a rename.
+# The verb this run answers to, and the lane it ran in. `MEMGUARD_KIT` is set by the make recipe that
+# started the run (`MEMGUARD_KIT=$@`), so the row names the target make actually ran and not a second
+# hand-written string that survives a rename. It lives outside `TDT_` because the guard's child
+# builds `Settings`, which refuses every unknown `TDT_` name.
 #
 # The lane is derived, because asking a lane to announce itself is how the trial's denominator came
 # out empty: 671 rows, `make trial-report LANES=blind-01` -> `0 of 0 measured`, and the lane had done
@@ -155,7 +158,7 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
 # row carries `lane_source` so a reader can tell an explicit id from an inferred one, and both are
 # JSON null only when there is no git at all. A receipt that guessed `pytest` was `make quick` would
 # count a verb the lane never typed, which is the lie the `kit` field exists to end.
-KIT=${TDT_KIT:-}
+KIT=${MEMGUARD_KIT:-}
 LANE=${TDT_LANE:-}
 LANE_SRC=
 if [ -n "$LANE" ]; then

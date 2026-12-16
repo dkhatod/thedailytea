@@ -8,22 +8,27 @@ owner's question -- *are agents using the toolbelt, when they need to* -- was re
 Two halves, because one is cheap and the other is minutes:
 
 - **the wiring** -- static assertions on the Makefile. One variable (`KIT_GUARD`) in front of each
-  kit recipe, and `TDT_KIT=$@` inside it, so the row's `kit` is the target make actually ran rather
-  than a second hand-written string that survives a rename. Running the seven targets for real
-  costs ~20 s (`quick`) to ~90 s (`selftest`), and a test that runs them is a gate nobody keeps.
+  kit recipe, and `MEMGUARD_KIT=$@` inside it, so the row's `kit` is the target make actually ran
+  rather than a second hand-written string that survives a rename. It is not `TDT_`-prefixed:
+  `Settings` refuses unknown `TDT_` names and the guard's child builds it (16 Dec). Running the
+  seven targets for real costs ~20 s (`quick`) to ~90 s (`selftest`), and a test that runs them is
+  a gate nobody keeps.
 - **the row** -- the real guard, in a tmp lake. These live here rather than in
   `scripts/tests/test_memguard.py` for the reason that file's sibling states: it is at its recorded
   size budget (177 lines) and a test growing past a budget is not a licence to raise it. The runner
   below is deliberately not that file's `run()`: its question is the kit contract, and the env it
-  must set (`TDT_KIT`, `TDT_LANE`) is exactly what that helper has no parameter for.
+  must set (`MEMGUARD_KIT`, `TDT_LANE`) is exactly what that helper has no parameter for.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 MAKEFILE = REPO / "Makefile"
@@ -91,7 +96,7 @@ def run_kit(
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
         "MEMGUARD_RECEIPTS": str(rows),
         "MEMGUARD_QUIET": "1",
-        "TDT_KIT": target,
+        "MEMGUARD_KIT": target,
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
     }
     if lane is not None:
@@ -115,16 +120,53 @@ def test_every_kit_verb_runs_through_the_one_recorder() -> None:
 
 
 def test_the_target_name_is_the_row_not_a_second_string_that_can_disagree() -> None:
-    """`TDT_KIT=$@` is the whole trick: the row says `quick` because make ran `quick`.
+    """`MEMGUARD_KIT=$@` is the whole trick: the row says `quick` because make ran `quick`.
 
-    A recipe that spelled `TDT_KIT=quick` by hand would keep saying `quick` after a rename, and a
-    copy-paste would make two verbs report one name -- the drift the row exists to end.
+    A recipe that spelled `MEMGUARD_KIT=quick` by hand would keep saying `quick` after a rename, and
+    a copy-paste would make two verbs report one name -- the drift the row exists to end.
     """
     line = definition()
-    assert any("TDT_KIT=$@" in one for one in line), line
+    assert any("MEMGUARD_KIT=$@" in one for one in line), line
     for name in KIT:
         recipe = recipes()[name]
-        assert "$(KIT_GUARD)" in recipe and "TDT_KIT=" not in recipe, name
+        assert "$(KIT_GUARD)" in recipe and "MEMGUARD_KIT=" not in recipe, name
+
+
+def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two rules, one seam: the guard's knob is outside `TDT_`, and a typo in a setting still reds.
+
+    Measured before this (16 Dec): `KIT_GUARD` exported `TDT_KIT` into every guarded command, so
+    `make verify-fast`'s suite stage died at collection -- `unknown environment variable(s):
+    TDT_KIT` in `harness/tests/test_schemathesis_app.py` -- because the child builds `Settings`,
+    which refuses every unknown `TDT_` name (`backend/app/config.py`). The knob now carries
+    memguard's own prefix instead, like `VISIBILITY_HOME` lives outside `TDT_`. The app's rule is
+    untouched: a mis-typed setting (`TDT_TYPOED_SETTING_NAME`) still raises.
+    """
+    line = definition()
+    assert len(line) == 1, line
+    assignment = re.match(r"^KIT_GUARD\s*[?:+]?=\s*([A-Za-z_][A-Za-z0-9_]*)=", line[0])
+    assert assignment, line
+    name = assignment.group(1)
+    assert not name.upper().startswith("TDT_"), name
+
+    backend = REPO / "backend"
+    if str(backend) not in sys.path:
+        sys.path.append(str(backend))  # a checkout without the editable install
+    from app.config import Settings
+
+    known = {f"TDT_{field.upper()}" for field in Settings.model_fields}
+    for other in sorted(os.environ):
+        if other.upper().startswith("TDT_") and other.upper() not in known:
+            monkeypatch.delenv(other)
+    app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
+    monkeypatch.setenv(name, "verify-fast")
+    assert Settings(performance_dir="", **app_settings).environment == "development"
+
+    monkeypatch.setenv("TDT_TYPOED_SETTING_NAME", "x")
+    with pytest.raises(ValueError, match="TDT_TYPOED_SETTING_NAME"):
+        Settings(performance_dir="", **app_settings)
 
 
 def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:

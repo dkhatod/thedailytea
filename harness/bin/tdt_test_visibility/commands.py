@@ -10,8 +10,9 @@ verdict, and the report sums what the lake stored.
 
 Three vocabularies, each one a word a shell would really run:
 
-- **`kit_corroborated`** -- the recipe passes the verb to the guard (`TDT_KIT`, which any lane can
-  set) and the *payload* to the command, so the payload is the witness: `kit:"quick"` beside
+- **`kit_corroborated`** -- the recipe passes the verb to the guard (`MEMGUARD_KIT`, which any
+  lane can set) and the *payload* to the command, so the payload is the witness:
+  `kit:"quick"` beside
   `cmd:"true"` is a label with nothing behind it.
 - **`scoped` / `bypass`** -- the three command pairs the harness has two spellings of. A line that
   invoked both spellings is not a bypass: the lane reached for the better form.
