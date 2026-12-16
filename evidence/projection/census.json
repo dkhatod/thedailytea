@@ -437,6 +437,7 @@
    "importers": [
     "scripts/check_sizes_base.py",
     "scripts/check_sizes_delta.py",
+    "scripts/check_sizes_guard.py",
     "scripts/check_sizes_write.py",
     "scripts/upkeep.py",
     "scripts/verdict.py"
