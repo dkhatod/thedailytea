@@ -106,9 +106,16 @@ def record(
     `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
     refresh that read three walls cannot sign the fourth; `seconds` is what each of those reads
     cost, kept beside the certificate because the next lane has to be told the price before it
-    pays it, and `states` is what the reading *said*. A certificate signed without a recorded
-    verdict says nothing about the verdict, which is true: `--record` alone may be a person who
-    read the wall by hand, and it may not claim a verdict it never saw.
+    pays it, and `states` is what the reading *said*.
+
+    **A stamp written without a `state` is hand-signed, and a hand signature may not clear a red.**
+    `--record` alone is a person saying "I read it", never a run saying "it is current", and until
+    17 Dec that difference was invisible: `--record` on a two-red tree left `make tip-audit`
+    printing `0 of 4 wall(s) STALE`, exit 0, with no wall run and every `state` dropped -- the
+    escape hatch that skips the reading, used to erase the reading's verdict. So a hand-signed
+    stamp grades `UNSIGNED` in the audit (red, whatever its inputs say) and this function returns
+    2 with the walls named: `refresh` is the verb that runs a wall's own command and signs what it
+    printed. A tree where nothing moved still records and exits 0.
     """
     import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
 
@@ -144,6 +151,16 @@ def record(
         rows[name] = stamp
         moved.append(name)
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    hand = [name for name in moved if not rows[name].get("state")]
+    if hand:
+        print(
+            f"tip-audit: hand-signed {', '.join(hand)} at {head} with no verdict - `--record` says "
+            "a person read the wall, never that a run did, and a page may not read that as clear. "
+            "`make tip-audit` now grades these UNSIGNED (red) until a wall's own command signs "
+            "one: `make walls-refresh` runs exactly those commands and signs what they printed",
+            file=sys.stderr,
+        )
+        return 2
     verdicts = [f"{name} {rows[name]['state']}" for name in moved if rows[name].get("state")]
     print(
         f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
@@ -191,12 +208,14 @@ def _verdict_line(out: str, pattern: str) -> str:
 
 
 def refresh(root: Path = ROOT) -> int:
-    """Re-read every stale wall with its own command, then record -- nothing that did not run.
+    """Re-read every wall whose certificate is not current, then record -- nothing that did not run.
 
     The refusal in `tip_audit.certs` names this verb rather than one of four recipes, and this is
-    that verb: it computes each wall's digest, says which are stale, states what each of those
-    cost the last time it was read and the total *before* spending it, runs exactly their
-    commands, and records after the loop rather than inside it.
+    that verb: it computes each wall's digest, says which, states what each of those cost the last
+    time it was read and the total *before* spending it, runs exactly their commands, and records
+    after the loop rather than inside it. It is also the only thing that signs a verdict, so it
+    picks up the walls `--record` left `UNSIGNED`: those are current, not stale, and still want a
+    run.
 
     Three prices, all paid here rather than discovered later: a wall that finished and printed its
     own verdict is signed whatever its exit code, with `state` saying what it said -- `make
@@ -218,13 +237,13 @@ def refresh(root: Path = ROOT) -> int:
     stale = [one[0] for one in current if one[3] != tip_audit.OK]
     if not stale:
         print(
-            f"walls-refresh: 0 of {len(current)} wall(s) stale at {head} - nothing to re-read, "
-            "nothing spent"
+            f"walls-refresh: 0 of {len(current)} wall(s) to re-read at {head} - nothing to "
+            "re-read, nothing spent"
         )
         return 0
     kept = stamps()
     cost = {name: kept.get(name, {}).get("seconds") for name in stale}
-    print(f"walls-refresh: {len(stale)} of {len(current)} wall(s) stale at {head}:")
+    print(f"walls-refresh: {len(stale)} of {len(current)} wall(s) to re-read at {head}:")
     for name in stale:
         print(f"  {name:<12} {_cost(cost[name]):<26} {table.get(name, 'no command declared')}")
     measured = [one for one in cost.values() if isinstance(one, (int, float))]
@@ -273,8 +292,9 @@ def refresh(root: Path = ROOT) -> int:
 
 
 USAGE = (
-    "usage: tip_stamps.py --record   (record this tree as where each wall was read; clean tree "
-    "only)\n"
+    "usage: tip_stamps.py --record   (hand-sign this tree for every wall whose inputs moved: no "
+    "verdict, so the audit grades them UNSIGNED -- red -- and this exits 2 until a run signs "
+    "them; clean tree only)\n"
     "       tip_stamps.py --refresh  (re-read every stale wall with its own command, sign the "
     "walls that printed their verdict -- red or green -- and record nothing else; clean tree "
     "only)\n"

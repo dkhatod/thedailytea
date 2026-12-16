@@ -685,13 +685,14 @@ sabotage:
 # reject at the tip: a guard whose mutation anchor a refactor had moved, a knob proof that could
 # not see a registry row landed after it, `0/15` printed beside a sibling wall's twelve, and a
 # coverage denominator that was the catalogue's own row count. None of it needed a human; it
-# needed a comparison. This runs no proof (0.2 s against sabotage's 44 s) because every one of
-# those defects is visible in the files the walls read.
+# needed a comparison. This runs no proof (0.2 s against sabotage's 66-117 s, its last three
+# signed readings) because every one of those defects is visible in the files the walls read.
 #   make tip-audit                               # the four checks and one line per wall
 #   make tip-audit ARGS=--require-tip            # the same page: the merge step's argv, kept
 #                                                #   because CI and four docs name it
-#   make tip-audit ARGS=--record                 # stamp the walls whose inputs moved, as read
-#                                                #   here; a wall nobody re-read keeps its own sha
+#   make tip-audit ARGS=--record                 # hand-sign the walls whose inputs moved: no
+#                                                #   verdict, so the page reads them UNSIGNED
+#                                                #   (red) until a wall's own command signs one
 # Exit 0 the four walls describe one tree and no certificate is older than it · 1 either way
 # (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
 # **The staleness check is not a flag.** It ran only under `--require-tip` until 16 Dec, so the
@@ -704,11 +705,12 @@ sabotage:
 # certificate was read at and `HEAD` when that wall's input set has moved since -- which is now what
 # no argument does too.
 # Measured 2.2 s warm over five runs (2.21-2.35 s) here -- the page claimed 0.2 s until this lane
-# measured it,
-# and even at 2.2 s it is 0.2 % of the backend job's 20 min budget, against the 44 s
-# `make sabotage` whose green nobody may now quote second-hand. A lane that moves a wall's inputs
-# re-reads that wall and runs `make tip-audit ARGS=--record`: a diff a reviewer sees, which a run
-# nobody re-read was not.
+# measured it -- and even at 2.2 s it is 0.2 % of the backend job's 20 min budget, against the
+# 66-117 s `make sabotage` whose green nobody may now quote second-hand. A lane that moves a wall's
+# inputs runs `make walls-refresh`: it re-reads exactly those walls and signs what each printed -- a
+# diff a reviewer sees, which a run nobody re-read was not. **`--record` alone is not that.** It
+# hand-signs and exits 2, because a signature is not a verdict and a page may not read one as
+# clear: those walls grade `UNSIGNED` -- current, unmeasured, red -- until a run signs them.
 .PHONY: tip-audit
 tip-audit:
 	uv run python scripts/tip_audit.py $(ARGS)
@@ -716,8 +718,8 @@ tip-audit:
 # --- Walls refresh: clear a stale certificate with the one command the refusal names -----------
 # A `STALE` red meant remembering four recipes -- `make sabotage`, `make knob-proofs`,
 # `make scenarios`, `make verify-fast` -- and then `--record`, and the refusal printed one of the
-# four. Under pressure the `--record` arrives alone, which is worse than no check at all: it
-# certifies a wall nobody re-read at this tree. This target is that remedy as one verb, and it is
+# four. Under pressure the `--record` arrives alone, which is worse than no check at all: it signs a
+# wall nobody re-read at this tree. This target is that remedy as one verb, and it is
 # the whole-file digest's price: 44 % of commits move a wall's inputs, and re-reading the wall is
 # the honest way to pay, so the digest can stay coarse instead of a hand-written selector nobody
 # maintains (see `scripts/tip_stamps.py`'s module docstring: the certificate, the two modes that

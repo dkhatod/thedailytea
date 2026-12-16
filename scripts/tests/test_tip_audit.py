@@ -320,6 +320,16 @@ def _commit(root: Path, message: str) -> None:
         assert tip_audit.git(*args, root=root) is not None
 
 
+def _sign(root: Path, **kw) -> int:
+    """Record this tree as read *with a verdict*: what `refresh` writes after a wall reported.
+
+    `tip_stamps.record` alone is a hand signature -- no `state`, graded `UNSIGNED` and red -- so a
+    test whose baseline is "a certificate was taken here" has to say what the reading said.
+    """
+    kw.setdefault("states", {wall.name: "green" for wall in tip_audit.WALLS})
+    return tip_stamps.record(root, **kw)
+
+
 def _verdict(root: Path) -> list[str]:
     """What the merge step says: the refusal lines only, `wall: why`."""
     audit = tip_audit.Audit()
@@ -336,7 +346,7 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     only `STALE` is what got scrolled past for three hours.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     assert _verdict(root) == [], "a recorded certificate must pass on the tree it was read at"
     read_at = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"][
         "sabotage"
@@ -372,7 +382,7 @@ def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, mo
             ),
         ),
     )
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
 
     (root / "second.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "one of the wall's two inputs moved")
@@ -387,11 +397,11 @@ def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, mo
 def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> None:
     """The neighbour on the same tree: `--record` at the moved tree clears it, and only there."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     assert _verdict(root), "precondition: the moved tree refuses"
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     assert _verdict(root) == []
 
 
@@ -412,12 +422,12 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
 
     (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "parity's inputs moved, sabotage's did not")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
     assert after["sabotage"] == before["sabotage"], after
     assert after["parity"]["sha"] != before["parity"]["sha"], after
@@ -426,7 +436,7 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
 def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
     """Editing the stamp to a sha that *is* `HEAD` buys nothing: the input set never moved."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root)
@@ -439,7 +449,7 @@ def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
 def test_a_revert_to_the_same_bytes_is_green(tmp_path, monkeypatch) -> None:
     """A content certificate, not a history one: a revert puts the input set back, so it holds."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
@@ -451,8 +461,33 @@ def test_recording_on_a_dirty_tree_is_a_refusal(tmp_path, monkeypatch) -> None:
     """A stamp names a commit; a checkout mid-edit is not one, so it cannot mint a certificate."""
     root = _repo(tmp_path, monkeypatch)
     (root / "wall_dep.py").write_text("X = 3\n", encoding="utf-8")
-    assert tip_stamps.record(root) == 2
+    assert _sign(root) == 2
     assert not (root / "tip_stamps.json").exists()
+
+
+def test_a_hand_signed_wall_is_unsigned_and_says_so_on_the_line_a_reader_decides_on(
+    monkeypatch, capsys
+) -> None:
+    """`--record` alone leaves no verdict, and no verdict is not `ok`: the page must not read clear.
+
+    This is the other half of `--record`'s repair. The writing mode may still hand-sign a tree it
+    did not read (it exits 2 and names `make walls-refresh`), and this is the surface that keeps
+    the signature from being mistaken for a certificate: a wall whose inputs match and whose last
+    reading has no verdict is `UNSIGNED` -- counted separately from `STALE`, red, exit 1 -- so
+    no reader has to know which of the two absences it is looking at.
+    """
+    monkeypatch.setattr(
+        tip_audit,
+        "walls",
+        lambda root=tip_audit.ROOT: [("sabotage", "guards that bit", "faf788cd3", "UNSIGNED", "")],
+    )
+    assert tip_audit.main([]) == 1, "current and unmeasured cannot vouch for the tree"
+    page = capsys.readouterr().out
+    first = page.splitlines()[0]
+    assert "0 of 1 wall(s) STALE" in first, f"not stale, and the count says which absence: {first}"
+    assert "1 hand-signed (no verdict)" in first, first
+    assert "(UNSIGNED)" in page, f"and the wall's own line says it:\n{page}"
+    assert "walls-refresh" in page, "a refusal a lane cannot clear is a wall, not a gate"
 
 
 @pytest.mark.parametrize("wall", ["sabotage", "knob-proofs", "scenarios", "parity"])
@@ -461,7 +496,7 @@ def test_every_wall_is_stamped_with_a_sha(wall: str) -> None:
     stamped = {one[0]: one[1:] for one in tip_audit.walls()}
     assert wall in stamped, sorted(stamped)
     number, sha, state, read = stamped[wall]
-    assert number and sha and state in {tip_audit.OK, "STALE"}
+    assert number and sha and state in {tip_audit.OK, "STALE", tip_audit.UNSIGNED}
     assert read in {"", "red", "green"}, f"a certificate's verdict is one of three: {read!r}"
 
 

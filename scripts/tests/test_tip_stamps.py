@@ -116,7 +116,71 @@ def _stamps(root: Path) -> dict[str, dict[str, str]]:
     return json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
 
 
+def _sign(root: Path, **kw) -> int:
+    """Record this tree as read *with a verdict*, which is what `refresh` writes after a run.
+
+    `record` alone is a hand signature and claims no verdict, so the baseline every test here
+    needs -- "a certificate was taken at this tree" -- has to carry what a reading said. The
+    absence of that verdict is now a state of its own (`UNSIGNED`), and
+    `test_record_alone_cannot_clear_a_stale_tree` is where it is measured.
+    """
+    kw.setdefault("states", {wall.name: "green" for wall in tip_audit.WALLS})
+    return tip_stamps.record(root, **kw)
+
+
 # --- the remedy: one command re-reads the walls that are stale, and signs for nothing else ----
+# --- the escape hatch: a hand signature may not clear what nobody read -------------------------
+def test_record_alone_cannot_clear_a_stale_tree(tmp_path, monkeypatch, capsys) -> None:
+    """The mode that skips the reading may not lower the count -- measured on the real tree 17 Dec.
+
+    `make tip-audit ARGS=--record` on a two-red tree printed `recorded knob-proofs, scenarios`,
+    exit 0, and the very next page read `0 of 4 wall(s) STALE`, exit 0: no wall run, and every
+    certificate's `state` dropped. That is this repo's own defect class wearing the remedy's
+    clothes -- a status that reads as success while its subject was never measured -- and the
+    hatch was open because a stamp's missing verdict was indistinguishable from an `ok` one.
+
+    So a hand signature records no `state`, the audit grades it `UNSIGNED`, the page stays red, and
+    the write itself exits 2: a recorded signature is not a cleared certificate.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert _sign(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor, and nobody read the wall")
+    assert _verdict(root), "precondition: the moved tree refuses"
+
+    assert tip_stamps.record(root) == 2, "a hand signature may not read as a cleared certificate"
+    assert "walls-refresh" in capsys.readouterr().err, "the refusal names the verb that signs"
+
+    stamp = _stamps(root)["sabotage"]
+    assert "state" not in stamp, f"a hand signature claims no verdict: {stamp}"
+    assert stamp["inputs"] == tip_audit.inputs_digest(
+        tip_audit.wall_paths(tip_audit.WALLS[0], root), root
+    ), "and it does record the tree it was signed at"
+    graded = {one[0]: one[3] for one in tip_audit.walls(root)}["sabotage"]
+    assert graded == tip_audit.UNSIGNED, graded
+    assert _verdict(root), "current and unmeasured is red: the page may not vouch for it"
+
+
+def test_record_on_a_current_tree_still_does_what_it_always_did(tmp_path, monkeypatch) -> None:
+    """The legitimate neighbour: nothing moved, so `--record` is a no-op that exits 0.
+
+    The refusal above must not turn the command into an error for the lane that already had this
+    tree -- the whole point of a no-growth ratchet is that the safe case stays boring. Nothing is
+    rewritten, no verdict is dropped, and the page does not change.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert _sign(root) == 0
+    _commit(root, "the certificate this tree was read at")
+    before = (root / "tip_stamps.json").read_text(encoding="utf-8")
+
+    assert tip_stamps.record(root) == 0
+    assert (root / "tip_stamps.json").read_text(encoding="utf-8") == before, (
+        "nothing moved: a record that rewrites the file is a record that can drop a verdict"
+    )
+    assert _verdict(root) == []
+    assert _stamps(root)["sabotage"]["state"] == "green", _stamps(root)
+
+
 def test_the_refresh_re_reads_the_stale_wall_and_records_it(tmp_path, monkeypatch) -> None:
     """The remedy, end to end: an input moves, one command re-reads the wall and certifies it.
 
@@ -126,7 +190,7 @@ def test_the_refresh_re_reads_the_stale_wall_and_records_it(tmp_path, monkeypatc
     certifies a reading nobody took.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor, and no re-read of the wall")
     assert _verdict(root), "precondition: the moved tree refuses"
@@ -145,7 +209,7 @@ def test_a_failed_read_signs_nothing_and_names_the_wall(tmp_path, monkeypatch, c
     one shape worse than no check at all -- cannot pass this.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     before = (root / "tip_stamps.json").read_text(encoding="utf-8")
@@ -176,7 +240,7 @@ def test_a_partial_refresh_signs_only_the_wall_that_ran(tmp_path, monkeypatch) -
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "both subjects moved")
@@ -203,7 +267,7 @@ def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
     """
     root = _repo(tmp_path, monkeypatch)
     _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", sleep=1.5)))
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     _commit(root, "the certificate, as a lane commits it")
     started = time.monotonic()
     assert tip_stamps.refresh(root) == 0
@@ -222,7 +286,7 @@ def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> N
     estimate after the run, so the number a lane reads next time is this command's own.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     stamps_path = root / "tip_stamps.json"
     stamped = json.loads(stamps_path.read_text(encoding="utf-8"))
     stamped["wall"]["sabotage"]["seconds"] = 42.5
@@ -252,7 +316,7 @@ def test_a_red_wall_that_reported_is_signed_as_a_red_read(tmp_path, monkeypatch)
     red without the verb pretending the wall was never read.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
 
@@ -272,7 +336,7 @@ def test_a_command_that_printed_no_verdict_signs_nothing(tmp_path, monkeypatch) 
     wall nobody read, and the certificate is compared byte for byte so it cannot happen quietly.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     before = (root / "tip_stamps.json").read_text(encoding="utf-8")
@@ -295,7 +359,7 @@ def test_a_timeout_is_not_a_verdict(tmp_path, monkeypatch) -> None:
     and reported", never "the output contained the words".
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     before = (root / "tip_stamps.json").read_text(encoding="utf-8")
@@ -324,7 +388,7 @@ def test_the_loop_exits_with_the_worst_wall(tmp_path, monkeypatch) -> None:
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "both subjects moved")
@@ -361,7 +425,7 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     stamps_path = root / "tip_stamps.json"
     stamped = json.loads(stamps_path.read_text(encoding="utf-8"))
     stamped["wall"]["parity"]["seconds"] = 8.5
@@ -372,7 +436,7 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     _commit(root, "both subjects moved, and nobody re-read either")
     before = _stamps(root)["parity"]
 
-    assert tip_stamps.record(root, only=frozenset({"sabotage"}), seconds={"sabotage": 12.0}) == 0
+    assert _sign(root, only=frozenset({"sabotage"}), seconds={"sabotage": 12.0}) == 0
     after = _stamps(root)
     assert after["parity"] == before, "a wall nobody read keeps its sha and its measured seconds"
     assert after["sabotage"]["seconds"] == 12.0, after
