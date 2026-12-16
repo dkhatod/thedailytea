@@ -64,6 +64,7 @@ to weaken the check.
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
@@ -83,14 +84,9 @@ READER_ROOTS = (
 
 #: The triage of every name the sweep can still see. `module.py:NAME` -> "<verdict> — <who>".
 #: A row's first word is its verdict, so it cannot be written without choosing one.
-REGISTER: dict[str, str] = {
-    # S2 (ADR-0088 am.09) deleted the legacy consumers of four composition names; the modules
-    # are legacy-engine files that peel in S3, so the names wait frozen rather than wired.
-    "block_defaults.py:block_defaults": "frozen — legacy layout defaults; its last caller (layout validation) was deleted in S2 and the file peels in S3",
-    "recovery.py:recover": "frozen — legacy hand-back pass; the S2 legacy compose branch was its last caller and the file peels in S3",
-    "release.py:release_duplicates": "frozen — legacy duplicate release; the S2 legacy compose branch was its last caller and the file peels in S3",
-    "sketch.py:sketch_pool": "frozen — legacy sketch supply; sketch was removed end-to-end in S2 and the file peels in S3",
-}
+REGISTER: dict[str, str] = json.loads(
+    (Path(__file__).with_name("dead_names_register.json")).read_text(encoding="utf-8")
+)
 
 #: The three ways a name may be unconsumed on purpose. The first word of a register row.
 VERDICTS = ("public", "waiting", "frozen")

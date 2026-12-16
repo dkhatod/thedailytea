@@ -1,0 +1,6 @@
+{
+  "block_defaults.py:block_defaults": "frozen — legacy layout defaults; its last caller (layout validation) was deleted in S2 and the file peels in S3",
+  "recovery.py:recover": "frozen — legacy hand-back pass; the S2 legacy compose branch was its last caller and the file peels in S3",
+  "release.py:release_duplicates": "frozen — legacy duplicate release; the S2 legacy compose branch was its last caller and the file peels in S3",
+  "sketch.py:sketch_pool": "frozen — legacy sketch supply; sketch was removed end-to-end in S2 and the file peels in S3"
+}
