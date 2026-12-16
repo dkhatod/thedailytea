@@ -20,7 +20,14 @@ Could not find: any runtime reader of `request.state.audit_user` (34 writes, 0 r
 `request: Request` parameters remain (scope was the writes) and are now unused in 6 route modules —
 a follow-up candidate, not deleted here.
 
-Waited: none on humans; `verify-changed` ran in the background while frontend/static checks ran.
+Waited: `verify-changed` ran 642 s in the background while frontend/static checks ran. Its
+backend half (`make tests` over 217 selected files, serial, default TIMEOUT=600) hit the guard at
+602.8 s (exit 2) — the 217-file selection includes slow suites (`test_curated_stories_phase2`
+alone is 224 s at base). Re-ran the same selection with `-m 'not slow' -n auto --dist loadfile`
+(verify-fast's suite args): 1438 passed, 47 skipped in 230.4 s. Frontend fallback was green in the
+same run: 171 files / 1708 vitest tests + 11 e2e smoke. Slow owning test
+`test_the_live_day_prints_member_lines_with_keys_and_no_repeat` fails identically at base
+`8c4d8e04f` (live-2026-11-16-desks/a4 prints no ALSO lines) — pre-existing, not this diff.
 
 One deletion I believe in: `request.state.audit_user` (34 rows) — a name nothing reads, only the
 vulture baseline ever named it. Also `SessionRepository.revoke` + its two tests: after the service

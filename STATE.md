@@ -24,7 +24,14 @@ with its 2 tests), the 34 `request.state.audit_user` writes, and 14 frontend zer
 - `lint-imports`: same 1 pre-existing broken contract (`app.curated.flow.page_air -> app.curated.styles`),
   reproduced at base `8c4d8e04f`.
 - `scripts/rederive.py`: every pin matches; `make tip-audit ARGS=--require-tip`: 65/65, 0 red, 0 stale.
-- `make verify-changed BASE=8c4d8e04f`: see lane report.
+- `make verify-changed BASE=8c4d8e04f`: backend selection = 217 test files run serially by
+  `make tests` under the 600 s guard — it hit the guard (exit 2, 602.8 s), so the serial
+  selected run is NOT a green; the same 217 files run `-m 'not slow' -n auto` = **1438 passed,
+  47 skipped** (230.4 s). Frontend fallback (`disclosure.ts` deletion) whole suite green:
+  171 files / 1708 vitest tests + 11 e2e smoke passed. Owning additions: `test_pictures.py` 18
+  passed, `test_curated_stories_phase2.py -m 'not slow'` 11 passed (its slow live-day test fails
+  identically at base `8c4d8e04f`), `test_repositories.py` 1 passed / 3 skipped (no DB),
+  `test_openapi_artefact_is_fresh.py` 2 passed.
 
 ## Open question
 
