@@ -1016,7 +1016,7 @@ owns:
 # `make find` answers "does this concept exist"; this answers "where does this string appear", and
 # it exists because bare `rg` returned 127 in three lanes in one night while `command -v rg`
 # succeeded -- empty stdout that reads exactly like "no matches". It resolves a binary **by running
-# it** (`rg` on PATH, the absolute `/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints
+# it** (`rg` on PATH, the absolute `~/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints
 # which one it used and what that one hides, and refuses with exit 2 when none runs. It also refuses
 # to report a miss until the same binary in the same tree finds the known-present control phrase
 # (`make search-selftest`'s, one owner), because a blind search is the only thing that imitates an

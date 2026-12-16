@@ -66,7 +66,7 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         target="search",
         does=(
             "resolves a working search binary by *running* it (`rg` on `PATH`, the absolute "
-            "`/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints which one it used and "
+            "`~/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints which one it used and "
             "what that one hides, then prints the hit lines; a miss is only reported after the "
             "same binary in the same tree finds the known-present control phrase"
         ),
