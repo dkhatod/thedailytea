@@ -582,9 +582,8 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="tests-fe",
         does=(
-            "runs one frontend selection: `vitest --run` on `*.{test,spec}.{ts,js}`, playwright"
-            " on `*.e2e.ts` in order; no FILES is the floor — vitest suite (~7 s), then `@smoke`"
-            " playwright (~16 s), measured ~23 s"
+            "runs one frontend selection: `vitest --run` on `*.{test,spec}.{ts,js}`, playwright on"
+            " `*.e2e.ts` in order; no FILES is the floor — vitest ~7 s + `@smoke` playwright ~16 s"
         ),
         because="frontend half: verify-changed runs impact_frontend's selection or this floor",
     ),
