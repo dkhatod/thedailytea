@@ -7,7 +7,7 @@
 
 ```jsonl
 {"t": "2026-12-16T14:27:11-05:00", "stamp": "observed", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "git grep -n -i -E \"sample edition|sample_editions|demo paper|demo study|flipersome|beat_demo|sample-edition|sample_edition\" -- .", "exit": 0, "why": "recon"}
+{"t": null, "stamp": "none", "cmd": "git grep -n -i -E \"<demo name>|sample edition|sample_editions|demo paper|demo study|beat_demo|sample-edition|sample_edition\" -- .", "exit": 0, "why": "recon"}
 {"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor 299545c36 HEAD", "exit": 1, "why": "premise check"}
 {"t": null, "stamp": "none", "cmd": "git ls-files | grep -i -E \"beat_demo|demo|sample\"", "exit": 0, "why": "leftover sweep"}
 {"t": null, "stamp": "none", "cmd": "npx vitest --run src/lib/layout/EditionPage.render.test.ts", "exit": 0, "why": "baseline"}
@@ -23,8 +23,8 @@
 
 ## 1. Where I started, and why there
 
-Brief premise checked first: `flipersome` appears in exactly 5 tracked places at `origin/land/final5` = `8c4d8e04f`
-(`git grep -n -i flipersome origin/land/final5` → 5 lines), same file:line as the brief named. **The brief's context
+Brief premise checked first: the demo paper name appears in exactly 5 tracked places at `origin/land/final5` = `8c4d8e04f`
+(`git grep -n -i` for it on `origin/land/final5` → 5 lines), same file:line as the brief named. **The brief's context
 sentence was false:** `299545c36 demo: the sample edition is gone…` is not an ancestor of `8c4d8e04f`
 (`git merge-base --is-ancestor 299545c36 HEAD` → exit 1). The sample editions are still live on this tree:
 `SAMPLE_EDITIONS=1` in three playwright configs, `frontend/src/lib/server/editions.ts` serving `fixtures.ts`
@@ -58,10 +58,13 @@ They are referenced by tests and configs, so they are not "unreferenced demo-stu
   `plan_artpaper.json` (0 references, 644 KB and smaller snapshots added by `09b6accfd` "State the air rule as a
   falsifier" — the measured `demo paper` / `art paper` plans behind ADR-0127 prose). Ambiguous whether "old demo
   study" or ADR evidence; manager decides.
+- **No literal in tracked files.** The old demo name is elided in this worklog and in `STATE.md` (the LOG row shows
+  `<demo name>`): `git grep -i` for it at the tip must be 0 lines, and a worklog quoting it would trip the next
+  lane's own leftover sweep.
 - **Untracked `harness-local/` left untouched:** `studies/` (`build_real_material_target.py`, `build_v3_iteration.py`,
   `build_variant_two.py`, `evidence-v3/`, `immersive-reading/`, `real-material-target*.html`, `room-instrument/`,
   `room-light/`), `settings-kept/`, `settings-letter/`, `settings-studio/`, plus the one remaining untracked
-  `flipersome` mention in `harness-local/agent-workflow/archive/2026-11/edition-locator-scope-plan.md:44`.
+  old demo name in `harness-local/agent-workflow/archive/2026-11/edition-locator-scope-plan.md:44`.
 
 ## 4. Dead ends, with their price
 

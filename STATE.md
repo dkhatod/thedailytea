@@ -8,7 +8,7 @@
 
 ## What exists
 
-- `flipersome's Daily Tea` → `My paper` in the 5 tracked places: `frontend/src/lib/server/fixtures.ts:334`,
+- the demo paper name → `My paper` in the 5 tracked places: `frontend/src/lib/server/fixtures.ts:334`,
   `frontend/src/lib/layout/types.ts:456` (docstring), `frontend/src/lib/layout/EditionPage.render.test.ts:30`,
   `frontend/src/routes/papers/edition.e2e.ts:25` and `:105`. Chosen over `The Daily Tea` because the
   h1 is `profiles.name` and the backend's `DEFAULT_PAPER_NAME` is `My paper`; `The Daily Tea` is also the
@@ -21,11 +21,11 @@
   referenced only by that script), `backend/tests/fixtures/plan_demo.json` + `plan_artpaper.json`
   (unreferenced 644 KB snapshots of the "demo paper"/"art paper" measurements, tied to ADR prose).
 - Untracked `harness-local/agent-workflow/studies/` and `settings-{kept,letter,studio}/` listed for the
-  manager, not touched; the one remaining untracked `flipersome` mention is
+  manager, not touched; the one remaining untracked mention of the old demo name is
   `harness-local/agent-workflow/archive/2026-11/edition-locator-scope-plan.md:44`.
 - Brief premise correction: commit `299545c36` ("the sample edition is gone") is **not an ancestor** of
   `origin/land/final5`; the sample editions (`SAMPLE_EDITIONS=1`, `fixtures.ts` DEMO/QUIET/LIMITED,
-  `edition.e2e.ts`) are still active and referenced. Left as-is (out of scope: only flipersome + unreferenced).
+  `edition.e2e.ts`) are still active and referenced. Left as-is (out of scope: only the demo name + unreferenced).
 
 ## Verified at the code commit (`4d61505e7`)
 
