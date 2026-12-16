@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import Any, ClassVar, Self
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, model_validator
@@ -45,7 +45,7 @@ class EnvNamespaceConfig(BaseModel):
         `env_file` accepts a name or a sequence of names, so callers must not
         assume a string.
         """
-        raw = self.model_config.get("env_file")
+        raw: Any = self.model_config.get("env_file")
         if raw is None:
             return []
         names = [raw] if isinstance(raw, (str, Path)) else list(raw)

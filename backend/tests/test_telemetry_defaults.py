@@ -10,10 +10,8 @@ holds job spans (`jobs`), HTTP request spans (`http`) and resource samples
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
-import socket
 import stat
 import tempfile
 import uuid
@@ -44,6 +42,7 @@ def make_settings(**overrides: object) -> Settings:
 
 def _wait_for_spans(socket_path: Path, job_id: str, count: int) -> dict:
     deadline = 0
+    result: dict = {}
     while deadline < 250:
         try:
             result = query_report(socket_path, job_id)
@@ -65,9 +64,10 @@ def _table_counts(directory: Path) -> dict[str, int]:
         try:
             for table in KIND_TABLES.values():
                 try:
-                    counts[table] = counts.get(table, 0) + conn.execute(
+                    row = conn.execute(
                         f"SELECT COUNT(*) FROM {table}"  # noqa: S608 -- fixed table names
-                    ).fetchone()[0]
+                    ).fetchone()
+                    counts[table] = counts.get(table, 0) + (int(row[0]) if row else 0)
                 except duckdb.Error:
                     counts.setdefault(table, 0)
         finally:
@@ -135,8 +135,10 @@ def test_unknown_telemetry_kind_is_rejected() -> None:
         make_settings(telemetry_kinds="jobs,bogus")
 
 
-def test_telemetry_fields_round_trip_their_own_dump() -> None:
-    settings = make_settings(telemetry=False, telemetry_dir="/tmp/x", telemetry_kinds="jobs,http")
+def test_telemetry_fields_round_trip_their_own_dump(tmp_path: Path) -> None:
+    settings = make_settings(
+        telemetry=False, telemetry_dir=str(tmp_path / "t"), telemetry_kinds="jobs,http"
+    )
     assert Settings.model_validate(settings.model_dump()) == settings
 
 
@@ -223,8 +225,6 @@ def test_recorder_writes_only_the_selected_kinds(
     finally:
         recorder.close()
     counts = _table_counts(directory)
-    import shutil
-
     shutil.rmtree(directory, ignore_errors=True)
     for table, count in written.items():
         assert counts.get(table, 0) == count, (kinds, table, counts)
@@ -280,8 +280,6 @@ async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Pat
     finally:
         monkeypatch.undo()
         recorder.close()
-        import shutil
-
         shutil.rmtree(directory, ignore_errors=True)
 
 
@@ -378,7 +376,5 @@ def test_http_middleware_respects_master_toggle_and_kinds(
     ) as client:
         assert client.get("/healthz").status_code == 200
     counts = _table_counts(jobs_only)
-    import shutil
-
     shutil.rmtree(jobs_only, ignore_errors=True)
     assert counts.get("product_spans", 0) == 0

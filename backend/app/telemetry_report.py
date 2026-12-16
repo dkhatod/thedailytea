@@ -36,11 +36,7 @@ def answer(
         if not isinstance(query, dict):
             query = {}
         job = query.get("job_id", "")
-        if (
-            query.get("command") != "report"
-            or not isinstance(job, str)
-            or len(job) > 64
-        ):
+        if query.get("command") != "report" or not isinstance(job, str) or len(job) > 64:
             result = {"error": "unsupported_command"}
         else:
             rows = conn.execute(

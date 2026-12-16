@@ -48,8 +48,6 @@ class JobTelemetry:
         if self._recorder is None:
             return
         try:
-            self._recorder.span(
-                self._job_id, stage, duration_ms, outcome, source_id=source_id
-            )
+            self._recorder.span(self._job_id, stage, duration_ms, outcome, source_id=source_id)
         except Exception as exc:  # Telemetry must never affect the edition.
             logger.warning("performance recording failed: %s", type(exc).__name__)

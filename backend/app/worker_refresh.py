@@ -115,11 +115,7 @@ async def _fetch_one(
                 render=render.render if render else None,
                 provider_apps=provider_apps,
                 on_stage=(
-                    (
-                        lambda stage, duration, status: on_stage(
-                            source_id, stage, duration, status
-                        )
-                    )
+                    (lambda stage, duration, status: on_stage(source_id, stage, duration, status))
                     if on_stage is not None
                     else None
                 ),

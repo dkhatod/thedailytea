@@ -57,8 +57,11 @@ def test_two_sources_ending_one_stage_in_the_same_ms_are_two_rows(
         ).fetchall()
     finally:
         conn.close()
-    assert rows == [("compose", ""), ("fetch", "11111111-1111-4111-8111-111111111111"),
-                    ("fetch", "22222222-2222-4222-8222-222222222222")]
+    assert rows == [
+        ("compose", ""),
+        ("fetch", "11111111-1111-4111-8111-111111111111"),
+        ("fetch", "22222222-2222-4222-8222-222222222222"),
+    ]
 
 
 def test_a_v3_lake_rebuilds_spans_with_source_id_and_keeps_rows(
@@ -79,15 +82,20 @@ def test_a_v3_lake_rebuilds_spans_with_source_id_and_keeps_rows(
 
     conn = lake.connect()
     try:
-        columns = conn.execute("SELECT column_name FROM information_schema.columns"
-                               " WHERE table_name = 'spans' ORDER BY column_name").fetchall()
+        columns = conn.execute(
+            "SELECT column_name FROM information_schema.columns"
+            " WHERE table_name = 'spans' ORDER BY column_name"
+        ).fetchall()
         assert [row[0] for row in columns] == [
-            "duration_ms", "ended_unix_ms", "job_id", "outcome", "source_id", "stage"
+            "duration_ms",
+            "ended_unix_ms",
+            "job_id",
+            "outcome",
+            "source_id",
+            "stage",
         ]
         rows = conn.execute("SELECT job_id, stage, source_id FROM spans").fetchall()
-        stamp = conn.execute(
-            "SELECT value FROM lake_meta WHERE key = 'schema_version'"
-        ).fetchone()
+        stamp = conn.execute("SELECT value FROM lake_meta WHERE key = 'schema_version'").fetchone()
     finally:
         conn.close()
     assert rows == [("7", "compose", "")]

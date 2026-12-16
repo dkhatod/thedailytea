@@ -1,7 +1,4 @@
-"""Lake federation: merge another visibility lake file into this one.
-
-Split from lake.py to keep it under its size ceiling; the lake module is reached at call time.
-"""
+"""Lake federation: merge another visibility lake file into this one."""
 
 from __future__ import annotations
 
@@ -157,8 +154,9 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
                 if not pairs:
                     continue
                 column_sql = ", ".join(_quoted(target) for target, _source in pairs)
+                defaults = KEY_DEFAULTS.get(table, {})
                 select_sql = ", ".join(
-                    f"{KEY_DEFAULTS.get(table, {}).get(target, _quoted(source))} AS {_quoted(target)}"
+                    f"{defaults.get(target, _quoted(source))} AS {_quoted(target)}"
                     for target, source in pairs
                 )
                 conn.execute(
