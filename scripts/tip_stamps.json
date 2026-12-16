@@ -1,10 +1,10 @@
 {
   "wall": {
     "knob-proofs": {
-      "inputs": "86b7b4cca65f498e",
-      "seconds": 43.8,
-      "sha": "abc2d085f",
-      "state": "red"
+      "inputs": "03abed6d7d2570f1",
+      "seconds": 33.7,
+      "sha": "f1daa5392",
+      "state": "green"
     },
     "parity": {
       "inputs": "cea3d8ee39afbdba",
