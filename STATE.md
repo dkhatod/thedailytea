@@ -1,12 +1,13 @@
 # STATE — lane/view-failures
 
-**Next command:** `perl -e 'alarm shift; exec @ARGV' 120 .venv/bin/python evidence/projection/census.py`
-(re-derive `evidence/projection/census.json` for the new view.py line count), then `make walls-refresh` and
-`make tip-audit ARGS=--require-tip`.
+**Next command:** re-run `census.py`, update the §3 view row and §6 tip-audit consumer row in
+`docs/projection-layer-design.md` to the new counts, then `walls-refresh`, the walls audit with
+`--require-tip`, ruff/format/pyrefly and `check_sizes --changed origin/land/final5`.
 
 **Open question:** none blocking — `view failures --full` is byte-identical to `scripts/escapes.py`
-(7056 B, cmp clean, exit 0); corrupt-ledger temp-root parity passes in all four modes.
+(7056 B, cmp clean, exit 0); the temp-copy corrupt-ledger probe matches `escapes.py --root`'s
+exit 2 in brief/full/json/map.
 
-**Last thing that worked:** 48 passed / 1 skipped (the walls baseline is dirty) on
-`pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q`;
-the one failure is census.json stale (view.py grew past its recorded lines).
+**Last thing that worked:** `pytest scripts/tests/test_view_failures.py scripts/tests/test_view.py
+scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q` → 48 passed,
+1 skipped (dirty wall baseline), 1 failed only on stale `census.json`.

@@ -133,7 +133,6 @@
    ],
    "importers": [
     "evidence/projection/census.py",
-    "scripts/rederive.py",
     "scripts/tip_stamps.py",
     "scripts/view.py"
    ],
@@ -161,7 +160,6 @@
     "walls-refresh"
    ],
    "importers": [
-    "scripts/rederive.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -435,7 +433,6 @@
     "verify-static-changed"
    ],
    "importers": [
-    "scripts/check_sizes_base.py",
     "scripts/check_sizes_delta.py",
     "scripts/check_sizes_guard.py",
     "scripts/check_sizes_write.py",
@@ -446,7 +443,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 446,
+   "lines": 476,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -628,9 +625,12 @@
    ],
    "prints": 6,
    "targets": [
-    "escapes"
+    "escapes",
+    "view"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/view.py"
+   ],
    "ir": [
     "explain_tables",
     "reds",
@@ -1154,7 +1154,6 @@
     "verify-static"
    ],
    "importers": [
-    "scripts/rederive.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -1695,10 +1694,12 @@
    "ir": [
     "explain_tables",
     "knob_proofs",
+    "reds",
     "registry",
+    "reviews",
     "tip_stamps"
    ],
-   "lines": 243,
+   "lines": 315,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls)"
@@ -1998,9 +1999,9 @@
    ]
   },
   "tip-audit": {
-   "total": 40,
-   "code": 24,
-   "docs": 3,
+   "total": 37,
+   "code": 23,
+   "docs": 2,
    "tests": 10,
    "records": 3,
    "code_files": [
@@ -2019,7 +2020,6 @@
     "scripts/known_reds.py",
     "scripts/measure.py",
     "scripts/reader_floor.py",
-    "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_discovery.py",
     "scripts/size_budgets.json",
@@ -2916,7 +2916,7 @@
    "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 38038,
+  "orphan_lines": 38140,
   "views_without_ir": 0
  }
 }

@@ -119,7 +119,7 @@ named patterns.
 | `scripts/adoption.py` | 588 | renderer | adoption,lake | receipts | receipts lake -> per-session adoption rate |
 | `scripts/concepts.py` | 698 | renderer | concepts,find,upkeep | concepts | docs/concepts.md ledger -> one row per concept |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims,receipts,report_sources,reviews | instrument registry -> rate/population census |
-| `scripts/escapes.py` | 700 | renderer | escapes | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
+| `scripts/escapes.py` | 700 | renderer | escapes,view | explain_tables,reds,reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 366 | renderer | fact,facts | facts,report_sources | evidence/facts.jsonl -> one row per fact |
 | `scripts/knob_proofs.py` | 466 | renderer | knob-proofs,tip-audit | knob_proofs,registry | knob_proofs.toml + selftest.toml -> per-number proof |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
@@ -134,7 +134,7 @@ named patterns.
 | `scripts/trial_report.py` | 687 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 243 | renderer | view | explain_tables,knob_proofs,registry,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls) |
+| `scripts/view.py` | 315 | renderer | view | explain_tables,knob_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/knob_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
 | `harness/bin/claims.py` | 626 | printer | claims,denominator | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | report,session-report | receipts | session lake -> aggregate |
@@ -181,7 +181,7 @@ named patterns.
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search,search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
-| `scripts/check_sizes.py` | 446 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
+| `scripts/check_sizes.py` | 476 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel,reel-loop,reel-serve,reel-warm | — | builds, serves and warms the edition reel |
 | `scripts/engine_ab.py` | 639 | renderer | engine-ab | — | composition A/B rig: composes and shoots two editions |
@@ -285,7 +285,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 80 | 40 | 11 | 20 | 9 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 74 | 28 | 7 | 17 | 22 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 40 | 24 | 3 | 10 | 3 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 10 test files (186 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, `test_view.py` 12, six smaller files 12) |
+| tip-audit | 37 | 23 | 2 | 10 | 2 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 10 test files (186 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, `test_view.py` 12, six smaller files 12) |
 | scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -293,7 +293,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-80 + 74 + 40 + 43 = 237 file mentions.
+80 + 74 + 37 + 43 = 234 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
