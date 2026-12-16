@@ -409,6 +409,14 @@ absence is visible, and `validate_registry` now refuses to let a phantom come ba
 It stays here rather than being deleted: a reader who remembers `make who` should find out why it
 cannot run, not find nothing."""
 
+[[registered]]
+entry = "scripts/brief_check.py"
+why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in the gitignored
+`harness-local/agent-workflow/briefs/` — a private, mutable corpus that is absent from every clone (0 of 126 in a
+worktree made from the main checkout). A row here would prove the tool answers on one machine and refuse on none,
+which is the same defect class the tool exists to find. It is registered so its absence from `UNREGISTERED` is a
+decision, not an oversight; a lane runs it as its second command, and `make briefs-lint` covers the tracked half."""
+
 [[instrument]]
 name = "measure"
 entry = "scripts/measure.py"
