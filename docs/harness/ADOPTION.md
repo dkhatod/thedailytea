@@ -58,6 +58,24 @@ compared rather than assumed equal. What that does **not** buy is the thing this
 the four unguarded verbs (`find`, `explain`, `cost`, `verdict`) still leave no row at all, so the
 routed-first number stays a self-report. A better denominator over one verb is not adoption of five.
 
+**Run it from a fresh clone: the lake is gitignored, so ship the sample.** `.cache/` is per-checkout
+and ignored, so a fresh clone has no `receipts.jsonl`: `make adoption` exits **2** (`NOT MEASURED —
+no readable receipts.jsonl at <clone>/.cache/tdt-visibility/runs/receipts.jsonl`) until something
+ran under `scripts/memguard.sh`, and absence is never `0 of 0`. The window flags are
+`ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"` (ISO-8601 UTC, both
+bounds; a bad or reversed bound is exit 2), the lever is `VISIBILITY_HOME` — the runs root, whose
+`receipts.jsonl` is the lake, deliberately not `TDT_VISIBILITY_HOME` — and
+`evidence/adoption-sample/receipts.jsonl` is a committed **synthetic** lake (invented lanes,
+placeholder hashes) for reproducing the page without a real one:
+
+```sh
+VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"
+```
+
+That prints `adoption: 1 of 3 sessions used a scoped command (33%)`, all four fractions with their
+denominators, exit 0. The sample is a fixture, not a fleet number; the real lake is the one the
+guard wrote.
+
 **The trial's measure is therefore not yet instrumented.** `make lanes` prints `match: log+receipt`
 (the lane's `## LOG` names it **and** the guard's row carries a `cmd` that invokes it — the same lane
 typed both, so this is agreement, not independence), `match: log only` (the log claims it, no

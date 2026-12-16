@@ -376,3 +376,47 @@ def test_the_three_bytes_states_are_printed_apart(tmp_path: Path) -> None:
     _code, out, _err = _run(["--path", str(path)])
 
     assert "bytes_out: 1 measured · 1 unmeasurable (null: a terminal or a pipe) · 1" in out, out
+
+
+# --- the committed sample: a fresh clone reproduces a fraction, never NOT MEASURED ---------------
+
+SAMPLE_HOME = SCRIPTS.parent / "evidence" / "adoption-sample"
+SAMPLE_WINDOW = [
+    "--since",
+    "2026-12-15T00:00:00Z",
+    "--until",
+    "2026-12-16T23:59:59Z",
+]
+
+
+def test_the_committed_sample_lake_prints_a_fraction_through_visibility_home(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fresh clone has no `.cache/` lake, so `make adoption` refuses (exit 2) there.
+
+    `evidence/adoption-sample/receipts.jsonl` is the committed synthetic lake that lets the
+    documented command reproduce the page from a clone before anything ran under the guard. The
+    path comes from `VISIBILITY_HOME` (the runs root), never a flag the recipe typed.
+    """
+    monkeypatch.setenv("VISIBILITY_HOME", str(SAMPLE_HOME))
+    code, out, err = _run([*SAMPLE_WINDOW])
+    assert code == 0, (code, out, err)
+    assert "adoption: 1 of 3 sessions used a scoped command (33%)" in out, out
+    assert "scoped sessions / all sessions in the window            1 of 3 (33%)" in out, out
+    assert "rows: 5 (2026-12-15T09:00:12Z -> 2026-12-15T11:05:10Z)" in out, out
+    assert "unparsed: 0 line(s)" in out, out
+    assert "window asked: 2026-12-15T00:00:00Z -> 2026-12-16T23:59:59Z" in out, out
+
+
+def test_the_adoption_page_documents_the_sample_command_and_the_missing_lake() -> None:
+    """The page promised `make adoption` but never named the window flags, `VISIBILITY_HOME` or
+    that a fresh clone has no lake -- the gap the P1 exit proof hit. Pin all four so the doc, the
+    sample and the command cannot drift apart."""
+    page = (SCRIPTS.parent / "docs" / "harness" / "ADOPTION.md").read_text(encoding="utf-8")
+    assert (
+        'VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since '
+        '2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"'
+    ) in page, "the page must carry the literal one-command sample reproduction"
+    assert "a fresh clone has no `receipts.jsonl`" in page
+    assert "deliberately not `TDT_VISIBILITY_HOME`" in page
+    assert '`ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`' in page
