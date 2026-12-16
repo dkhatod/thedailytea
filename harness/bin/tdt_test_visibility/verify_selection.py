@@ -3,9 +3,9 @@
 `selection_runs` is the lake's one log of selector decisions, and it held 0 rows while every
 lane ran `make verify-changed`: only `observe affected --record` wrote it. This module owns the
 row the gate writes — and the row is only evidence if it **joins a run that carries per-test
-rows**: `run_id` is the observed pytest run the gate performed (`observe run verify-changed --
-uv run python scripts/pytest_counts.py …`, or the inner `observe run verify-fast` on the
-fallback), never a guard receipt row. A receipt (`lake_receipts.STAGE = 'receipt'`) is one
+rows**: `run_id` is the observed pytest run the gate performed (`observe run verify-changed`
+around the canonical counts runner, or the inner `observe run verify-fast` on the fallback),
+never a guard receipt row. A receipt (`lake_receipts.STAGE = 'receipt'`) is one
 guarded command with **no** `test_results` by contract: joining one measures nothing.
 
 How the join is made. The gate hands `observe run` a private file path in `TDTOBS_RUN_ID_OUT`;
@@ -25,7 +25,7 @@ What the columns can honestly say:
 - `base_sha` / `head_sha` — resolved commits (`git rev-parse`), falling back to the ref text
   for a base that does not resolve.
 - `run_id` — the observed test-bearing run's `runs.run_id`; when no observed run started (the
-  frontend floor has no observer, a fake runner in a unit test, or a child killed before the
+  browser floor has no observer, a fake runner in a unit test, or a child killed before the
   observer began), the row carries a `sel-…` selection id instead: no `runs` row has that id, so
   `report selection-cost` shows the row as *not measured* and never invents a join.
 

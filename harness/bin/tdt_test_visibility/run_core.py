@@ -328,7 +328,18 @@ def run_command(args: list[str]) -> int:
         )
         if info.is_pytest:
             existing = env.get("PYTHONPATH")
-            env["PYTHONPATH"] = str(TOOL_DIR) + os.pathsep + existing if existing else str(TOOL_DIR)
+            # A shim dir holding only `tdt_test_visibility` (not `harness.py`, which shadows
+            # the `harness` package in a child project): plugin import works, test children sane.
+            shim = run_path / "syspath"
+            with suppress(OSError):
+                shim.mkdir(parents=True, exist_ok=True)
+                (shim / "tdt_test_visibility").symlink_to(
+                    TOOL_DIR / "tdt_test_visibility", target_is_directory=True
+                )
+            plugin_path = shim if shim.is_dir() else TOOL_DIR
+            env["PYTHONPATH"] = (
+                str(plugin_path) + os.pathsep + existing if existing else str(plugin_path)
+            )
         if options.runner == "playwright":
             runner_mod.configure_env(env, run_path, options)
         elif options.runner == "vitest":
