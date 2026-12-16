@@ -90,6 +90,12 @@ STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"harness\.py check --fail-on-seam", "verify-docs", "verify-docs' first line"),
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
+    StepRule(
+        r"\bapt-get install\b.*\bripgrep\b",
+        SETUP,
+        "installs the ripgrep binary the guards selftest row needs; ubuntu-latest ships none, so "
+        "its absence is NOT MEASURED, not a fact about the code under review",
+    ),
     StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
     StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
     StepRule(r"scripts/migrate\.py", SETUP, "applies migrations to the disposable database"),
