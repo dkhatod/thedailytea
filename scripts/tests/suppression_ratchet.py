@@ -122,17 +122,25 @@ def suppressions(root: Path = ROOT) -> list[Suppression]:
     `tokenize`, not a text search: this file's own docstring names the patterns, and a docstring is
     not a suppression. Only a `COMMENT` token disables a diagnostic. `# pyrefly: ignore` is read
     everywhere; `# type: ignore` only under `_TYPE_IGNORE_DIRS`, so the 382 legacy backend
-    comments do not demand rows. `root` is a parameter so the classification can be shown red and
-    green on a two-line fixture instead of the whole tree.
+    comments do not demand rows. Same index rule as `out_of_scope_type_ignores`: the paths come
+    from `_complement_paths`, so an untracked ignored file is out of scope, a forced-added
+    ignored file (`git add -f scripts/build/y.py`) is read wherever it sits, and a tracked path
+    with no file on disk is skipped instead of raising `FileNotFoundError`. `root` is a
+    parameter so the classification can be shown red and green on a two-line fixture instead of
+    the whole tree.
     """
+    paths, tracked = _complement_paths(root)
     rows: list[Suppression] = []
-    for path in root.rglob("*"):
-        if path.suffix not in {".py", ".pyi"}:
+    for relative in paths:
+        parts = relative.split("/")
+        if any(part in _UNREAD_DIRS for part in parts[1:]) and (
+            tracked is None or relative not in tracked
+        ):
             continue
-        relative = path.relative_to(root).as_posix()
-        if any(part in _UNREAD_DIRS for part in relative.split("/")):
+        path = root / relative
+        if not path.exists():
             continue
-        reads_type = relative.split("/", 1)[0] in _TYPE_IGNORE_DIRS
+        reads_type = parts[0] in _TYPE_IGNORE_DIRS
         text = path.read_text(encoding="utf-8", errors="replace")
         if "pyrefly:" not in text and not (reads_type and "type:" in text):
             continue
