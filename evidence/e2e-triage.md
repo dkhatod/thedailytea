@@ -1,6 +1,11 @@
 # E2E delete-candidate triage — all 41 witnesses hand-checked
 
 Base: `land/final5` @ `3660b1e70` (worktree `/tmp/wt-e2et`, branch `lane/e2e-triage`).
+Line numbers and slugs are as of `3660b1e70`. After `lane/demo-sample-removal` deleted the
+sample edition, `routes/papers/edition.e2e.ts` reads `/papers/<profile>/editions/2` from the
+stand-in API (`tests/fake-api.mjs`): row 12's test moved to `:108`, row 14's to `:135`, and
+row 13's `an unknown edition is a 404` was demo-only and is deleted with the sample edition.
+`/papers/demo/editions/42|999` no longer exists; fixture slugs are served by the stand-in API.
 Candidates: the 41 `delete_candidate` rows printed by
 `scripts/e2e_observation_class.py --json` (the classifier's `delete` class: a test whose
 normalised assertion-quote set is a subset of its witness's, or of the same-file union).

@@ -198,6 +198,67 @@ describe('the reading fields (ADR-0010)', () => {
 	});
 });
 
+describe('the composer display (TASK-DK0093, ADR-0040)', () => {
+	const displayOf = (display: Record<string, unknown>) =>
+		toEdition({
+			...DETAIL,
+			items: [{ ...DETAIL.items[0], display }]
+		} as EditionDetailDto).items[0].display;
+
+	it('carries the block label, the compact brief flag and presented_as', () => {
+		const display = displayOf({
+			label: 'The long read',
+			brief: {
+				headline: 'A headline',
+				text: 'A brief line.',
+				headline_lines: 2,
+				body_lines: 3,
+				truncated: true,
+				compact: true,
+				source: 'The Long Margin'
+			},
+			presented_as: {
+				look: 'column',
+				width: 'auto',
+				span: 4,
+				look_adjusted_from: 'lead',
+				look_because: 'fit',
+				width_because: 'space'
+			}
+		});
+		expect(display).toEqual({
+			label: 'The long read',
+			brief: {
+				headline: 'A headline',
+				text: 'A brief line.',
+				headline_lines: 2,
+				body_lines: 3,
+				truncated: true,
+				compact: true,
+				source: 'The Long Margin'
+			},
+			presented_as: {
+				look: 'column',
+				width: 'auto',
+				span: 4,
+				look_adjusted_from: 'lead',
+				look_because: 'fit',
+				width_because: 'space'
+			}
+		});
+	});
+
+	it('leaves label, compact and presented_as off when the display does not state them', () => {
+		const display = displayOf({
+			brief: { headline: 'A headline', text: 'A brief line.', headline_lines: 1, body_lines: 2, truncated: false },
+			presented_as: {}
+		});
+		expect(display).toEqual({
+			brief: { headline: 'A headline', text: 'A brief line.', headline_lines: 1, body_lines: 2, truncated: false }
+		});
+	});
+});
+
 describe('blocksFrom', () => {
 	it('keeps the six kinds and drops anything else', () => {
 		expect(

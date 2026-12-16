@@ -151,11 +151,13 @@ test('a story opens from the keyboard', async ({ page }) => {
 });
 
 test('every story has a control that opens it', async ({ page }) => {
-	await page.goto(EDITION);
+	// The placed fixture is the one edition with a full page of stories (14); the stored
+	// API edition used by the rest of this spec prints two, so the count keeps a real floor.
+	await page.goto('/papers/placed/editions/45');
 	const edition = await visibleEdition(page);
 	const stories = await edition.locator('article.story').count();
 	const openers = await edition.locator('article.story > a.story-open').count();
-	expect(stories).toBeGreaterThan(0);
+	expect(stories).toBeGreaterThan(10);
 	expect(openers).toBe(stories);
 });
 

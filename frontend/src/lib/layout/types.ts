@@ -453,7 +453,7 @@ export interface Edition {
    * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
    */
   planIndexRows?: number;
-  /** `profiles.name`, e.g. "flipersome's Daily Tea". */
+  /** `profiles.name`, e.g. "The Daily Tea". */
   paperName: string;
   number: number;
   /** `YYYY-MM-DD` in the owner's timezone. */

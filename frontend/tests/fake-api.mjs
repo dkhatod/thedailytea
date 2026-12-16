@@ -1,3 +1,5 @@
+// @ts-nocheck -- a plain .mjs stand-in server, imported by fixture-roundtrip.test.ts only;
+// it was never in the tsconfig include, so it stays unchecked as it was before.
 /**
  * A stand-in for the edition endpoints, for the Playwright suite only.
  *
@@ -15,7 +17,7 @@
  */
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIXTURES } from '../src/lib/server/fixtures.ts';
@@ -906,7 +908,7 @@ function fixtureItem(item) {
 	};
 }
 
-function fixtureDetail(slug, edition) {
+export function fixtureDetail(slug, edition) {
 	const geometry = edition.geometry;
 	return {
 		id: `fixture-${slug}`,
@@ -969,7 +971,7 @@ function fixtureDetail(slug, edition) {
 	};
 }
 
-const FIXTURE_DETAILS = Object.fromEntries(
+export const FIXTURE_DETAILS = Object.fromEntries(
 	Object.entries(FIXTURES).map(([slug, edition]) => [slug, fixtureDetail(slug, edition)])
 );
 for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail;
@@ -2080,4 +2082,8 @@ const server = http.createServer(async (req, res) => {
 	return send(res, 404, { code: 'not_found' });
 });
 
-server.listen(PORT, () => console.log(`fake edition API on :${PORT}`));
+// Importable by a test (the fixture round-trip in src/lib/layout/fixture-roundtrip.test.ts)
+// without claiming the port; `node tests/fake-api.mjs` still starts the server.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	server.listen(PORT, () => console.log(`fake edition API on :${PORT}`));
+}
