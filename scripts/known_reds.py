@@ -41,13 +41,14 @@ command exists to refuse.
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 import tempfile
 import tomllib
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+from harness.core import proc  # pyrefly: ignore[missing-import]
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "scripts/tests/known_reds.toml"
@@ -128,7 +129,7 @@ def run(xml_path: Path) -> int:
     # `test_report.py::test_the_committed_page_is_current` red alone, green in one shuffled run).
     report = f"--junit-xml={xml_path}"
     argv = [sys.executable, "-m", "pytest", TESTS, "-q", "-p", "no:randomly", report]
-    return subprocess.call(argv, cwd=str(ROOT))  # noqa: S603 - fixed argv, no shell
+    return proc.run(argv, cwd=ROOT).code  # fixed argv, no shell; the seam takes the code
 
 
 def main(argv: Sequence[str] | None = None) -> int:
