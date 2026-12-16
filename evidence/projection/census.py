@@ -384,7 +384,7 @@ RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 409,
-    "tip-audit checks": 60,
+    "tip-audit checks": 63,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
