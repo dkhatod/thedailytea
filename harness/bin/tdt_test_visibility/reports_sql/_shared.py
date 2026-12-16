@@ -61,7 +61,7 @@ COMPLETE_RUNS = f"""run_sizes AS (
             -- drift. Relative, not absolute, so uniformly small seeded
             -- lakes still qualify.
             WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n AND {TEST_RUNS})"""
+              AND c.n >= 0.25 * m.max_n AND {TEST_RUNS})"""  # noqa: S608 - in-package SQL fragment
 
 #: One row per covered line of a ``pairs`` row. The two callers count and
 #: filter differently, but the expansion from a ``(start, end)`` pair to its

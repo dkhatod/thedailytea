@@ -8,8 +8,8 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1164 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1456 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2620 either way.
+- **1439 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2603 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -286,7 +286,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `PictureCapacity` | `backend/app/curated/contracts/picture_facts.py::PictureCapacity` | What the picture can hold: pixels, shape, focus and the quiet map from one decode. | 21 | 90 |
 | `Primitive` | `backend/app/curated/contracts/block_language.py::Primitive` | One part of a block. | 21 | 345 |
 | `StoredVersion` | `backend/app/curated/facts/types.py::StoredVersion` | One stored item version, and the source facts that sit beside it. | 19 | 20 |
-| `compose` | `backend/app/curated/flow/book.py::compose` | Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best. | 19 | 201 |
+| `compose` | `backend/app/curated/flow/book.py::compose` | Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best. | 19 | 200 |
 | `facts_for` | `backend/app/curated/contracts/picture_facts.py::facts_for` | State one `PictureFacts` from its parts; the measured first failure wins if unset. | 19 | 49 |
 | `score` | `backend/app/curated/critic/rhythm.py::score` | The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1). | 19 | 39 |
 | `contrast_ratio` | `backend/app/curated/contracts/common.py::contrast_ratio` | The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21. | 18 | 8 |
@@ -545,8 +545,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_meta` | `backend/app/curated/flow/form_primitives.py::_meta` | One band line from the typed batch, with the style's own words. | 3 | 33 |
 | `_row` | `backend/app/curated/flow/room_support.py::_row` | A type row's size, line and cut: the designer's row, never a number in code. | 3 | 6 |
 | `_shape` | `backend/app/curated/flow/room_support.py::_shape` | — | 3 | 11 |
-| `accent_parameters` | `backend/app/curated/flow/accent.py::accent_parameters` | The two parameters the paper's own style states (D161: the numbers live in the style's data). | 3 | 7 |
-| `accent_of` | `backend/app/curated/flow/accent.py::accent_of` | One accent for `scope`: the pictures offer, the page asks, the winner is stated. | 3 | 60 |
+| `accent_of` | `backend/app/curated/flow/accent.py::accent_of` | One accent for `scope`: the pictures offer, the page asks, the winner is stated. | 3 | 61 |
+| `accent_parameters` | `backend/app/curated/flow/accent.py::accent_parameters` | The two parameters the paper's own style states (D161: numbers live in style data). | 3 | 7 |
 | `apply_form_marks` | `backend/app/curated/flow/form_marks.py::apply_form_marks` | Stamp each form on the pages it speaks for, once, before the reader draws it. | 3 | 34 |
 | `art_capacity` | `backend/app/curated/contracts/score.py::art_capacity` | The honest plate affordance of a picture, from its stated pixels only. | 3 | 14 |
 | `at` | `backend/app/curated/flow/screen_picture.py::at` | The picture for one cell: the form that holds the box, at the pixels it claims. | 3 | 109 |
@@ -1236,42 +1236,44 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `slow` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | p95 total_ms per test over the last N runs (default 20); worst first. | 13 | 16 |
-| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 11 | 20 |
+| `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 14 | 16 |
+| `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 12 | 20 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 9 | 87 |
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
-| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 6 | 39 |
+| `flakes` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 7 | 39 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 294 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 5 | 19 |
+| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 5 | 32 |
 | `RunOptions` | `harness/bin/tdt_test_visibility/options.py::RunOptions` | — | 4 | 7 |
 | `_redact_secrets` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_redact_secrets` | Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value). | 4 | 7 |
 | `_scrub_paths` | `harness/bin/tdt_test_visibility/evidence_scrub.py::_scrub_paths` | — | 4 | 4 |
 | `compress_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::compress_lines` | Sorted line numbers -> flattened ``[start, end, ...]`` range pairs. | 4 | 16 |
-| `regressions` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first. | 4 | 32 |
+| `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Total total_ms by source file in the latest run, with share of that run's total. | 4 | 19 |
+| `route-risk` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures. | 4 | 97 |
 | `run-health` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed. | 4 | 39 |
 | `safe_location` | `harness/bin/tdt_test_visibility/summary.py::safe_location` | Reduce any path that may leave cwd to a bare basename. | 4 | 17 |
+| `skip-census` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs. | 4 | 30 |
 | `write_json` | `harness/bin/tdt_test_visibility/common.py::write_json` | — | 4 | 2 |
 | `CommandShapeError` | `harness/bin/tdt_test_visibility/binding.py::CommandShapeError` | The caller's command has an ambiguous or conflicting reporter shape. | 3 | 6 |
 | `JsonCase` | `harness/bin/tdt_test_visibility/vitest.py::JsonCase` | — | 3 | 6 |
+| `TEST_RUNS` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::TEST_RUNS` | Which ``runs`` rows are *test* runs. | 3 | 1 |
 | `_refresh_signatures` | `harness/bin/tdt_test_visibility/lake_ingest.py::_refresh_signatures` | Recompute seen_count/first/last for many signatures in ONE grouped scan. | 3 | 29 |
 | `blind-spots` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot. | 3 | 28 |
 | `cache-hit` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Cache-stage spans by outcome (hit/miss effectiveness). | 3 | 13 |
 | `defect-density` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures. | 3 | 42 |
-| `file-budget` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Total total_ms by source file in the latest run, with share of that run's total. | 3 | 19 |
+| `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 3 | 45 |
 | `lake_path_text` | `harness/bin/tdt_test_visibility/provenance.py::lake_path_text` | The lake file these commands read, resolved at call time. | 3 | 8 |
 | `line` | `harness/bin/tdt_test_visibility/killer.py::line` | One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`). | 3 | 16 |
 | `order-dependent` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates. | 3 | 37 |
+| `parameter-flips` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed). | 3 | 54 |
 | `parse_list` | `harness/bin/tdt_test_visibility/vitest.py::parse_list` | — | 3 | 36 |
 | `read_json` | `harness/bin/tdt_test_visibility/common.py::read_json` | — | 3 | 2 |
 | `release-ledger` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none). | 3 | 115 |
 | `render_for_run` | `harness/bin/tdt_test_visibility/render_markdown.py::render_for_run` | Use the renderer bound to the run's manifest, never a summary claim. | 3 | 11 |
 | `risk-heatmap` | `harness/bin/tdt_test_visibility/reports_sql/risk.py::REPORTS_RISK` | Where to add tests next, per backend/app file: churn x thin coverage x failure history. | 3 | 70 |
-| `route-risk` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures. | 3 | 97 |
-| `skip-census` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs. | 3 | 30 |
-| `COMPLETE_RUNS` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::COMPLETE_RUNS` | The completeness floor, as the three CTEs that implement it: ``run_sizes`` (results and decided results per run), ``lake_max`` (the largest run) and ``complete_runs`` (``run_id, started_at``). | 2 | 19 |
 | `DiscoveryUnit` | `harness/bin/tdt_test_visibility/vitest.py::DiscoveryUnit` | — | 2 | 12 |
 | `EventWriter` | `harness/bin/tdt_test_visibility/common.py::EventWriter` | Append events with (pid, local_sequence) identity, never a global seq. | 2 | 65 |
 | `JunitCase` | `harness/bin/tdt_test_visibility/vitest.py::JunitCase` | — | 2 | 6 |
@@ -1280,15 +1282,17 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
 | `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
-| `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 12 |
+| `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
+| `env-attributed` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift. | 2 | 38 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
-| `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 2 | 45 |
 | `inspect_command` | `harness/bin/tdt_test_visibility/binding.py::inspect_command` | Detect a pytest token; never rewrite the caller's selection or flags. | 2 | 68 |
 | `load_events` | `harness/bin/tdt_test_visibility/summary.py::load_events` | — | 2 | 39 |
 | `measured_rows` | `harness/bin/tdt_test_visibility/tablemd.py::measured_rows` | Data rows a rendered page actually shows (0 = nothing matched). | 2 | 7 |
+| `mttr` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix. | 2 | 45 |
 | `n-plus-one` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row. | 2 | 40 |
+| `near-timeout` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown. | 2 | 18 |
 | `pairs_sql` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::pairs_sql` | The ``pairs`` CTE: one row per (file, test, start, end) line range. | 2 | 16 |
 | `parse_junit` | `harness/bin/tdt_test_visibility/native.py::parse_junit` | — | 2 | 64 |
 | `product-latency` | `harness/bin/tdt_test_visibility/reports_sql/product.py::REPORTS_PRODUCT` | Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history. | 2 | 49 |
@@ -1298,6 +1302,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `render` | `harness/bin/tdt_test_visibility/summary.py::render` | — | 2 | 33 |
 | `sanitize` | `harness/bin/tdt_test_visibility/summary.py::sanitize` | Return an allowlisted code or an opaque, body-free classification. | 2 | 4 |
 | `scrub_run_evidence` | `harness/bin/tdt_test_visibility/evidence_scrub.py::scrub_run_evidence` | Scrub native/pytest.xml and top-level logs under ``run_path`` in place. | 2 | 17 |
+| `suite-wall` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first. | 2 | 24 |
 | `versions_digest` | `harness/bin/tdt_test_visibility/vitest.py::versions_digest` | — | 2 | 2 |
 | `vitest_versions` | `harness/bin/tdt_test_visibility/vitest.py::vitest_versions` | — | 2 | 6 |
 | `with_staleness` | `harness/bin/tdt_test_visibility/summary.py::with_staleness` | Refuse evidence whose binding no longer describes the working tree. | 2 | 27 |
@@ -1311,21 +1316,16 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 4 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 4 | 16 |
 | `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
+| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 3 | 57 |
 | `append` | `scripts/life_sources.py::append` | Append only what is new, one JSON object per line, and never rewrite an old row. | 3 | 10 |
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
 | `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
 | `Name` | `scripts/reachable_graph.py::Name` | Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file. | 2 | 42 |
-| `PageChange` | `scripts/probes/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
-| `Pair` | `scripts/probes/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
 | `Ran` | `scripts/ops_types.py::Ran` | One child: its verdict, its seconds, and the text it printed (kept, never re-read). | 2 | 17 |
 | `Row` | `scripts/report_facts.py::Row` | A fact, its cells, and the one place its rules live. | 2 | 6 |
-| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 2 | 52 |
-| `Space` | `scripts/probes/engine_ab_space.py::Space` | How one page spends its room: the foot it leaves, the air inside, the largest hole. | 2 | 17 |
-| `Verdict` | `scripts/probes/engine_ab_index.py::Verdict` | The claim a run was asked to test, and what the run says about it. | 2 | 5 |
 | `as_utc` | `scripts/life_sources.py::as_utc` | A timestamp as UTC, from an ISO string, an epoch number or a datetime. | 2 | 22 |
 | `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
-| `day_class` | `scripts/probes/engine_ab_index.py::day_class` | Which of the day's two papers an engine composed, in one phrase. | 2 | 3 |
 | `found_nothing` | `scripts/found_nothing.py::found_nothing` | What was searched and the tree it was searched at: the reader's evidence that it ran. | 2 | 3 |
 | `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
 | `read_claims` | `scripts/life_sources.py::read_claims` | Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path). | 2 | 19 |

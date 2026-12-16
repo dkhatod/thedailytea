@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
 TOOL_DIR = REPO / "harness" / "bin"
@@ -27,10 +28,9 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
+import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-import tests_cmd  # noqa: E402
-
 from tdt_test_visibility import impact_numbers, lake  # noqa: E402
 
 
@@ -92,15 +92,13 @@ class RealFallbackRun:
             return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
         assert argv[1] == "verify-fast", argv
         env = kwargs.get("env") or dict(os.environ)
-        done = subprocess.run(
+        done = proc_run(
             ["sh", str(REPO / "scripts" / "memguard.sh"), "512", "30", "true"],
             cwd=REPO,
             env=env,
-            capture_output=True,
-            text=True,
-            check=False,
+            timeout=60,
         )
-        return subprocess.CompletedProcess(list(argv), done.returncode, stdout="", stderr="")
+        return subprocess.CompletedProcess(list(argv), done.code, stdout="", stderr="")
 
 
 def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:

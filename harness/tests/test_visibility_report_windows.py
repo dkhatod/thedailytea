@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import duckdb
@@ -84,7 +85,7 @@ def _result(conn: duckdb.DuckDBPyConnection, run_id: str, nodeid: str, **over: o
 
 
 @pytest.fixture()
-def windowed_lake(tmp_path: Path) -> duckdb.DuckDBPyConnection:
+def windowed_lake(tmp_path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
     """Three test-bearing runs (t0-t2) plus two newer receipt rows (rc1, rc2)."""
     conn = seed_conn(tmp_path / "windowed.duckdb")
     for run_id, day, params, corpus in (
@@ -128,7 +129,9 @@ def windowed_lake(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         _result(conn, run_id, "test_reg.py::test_reg", total_ms=100, total_us=100_000)
         _result(conn, run_id, "test_hang.py::test_hang", total_ms=100, total_us=100_000)
         _result(conn, run_id, "test_env.py::test_env", total_ms=300, total_us=300_000)
-        _result(conn, run_id, "test_skip.py::test_skip", outcome="skipped", reason_code="corpus_absent")
+        _result(
+            conn, run_id, "test_skip.py::test_skip", outcome="skipped", reason_code="corpus_absent"
+        )
         _result(conn, run_id, "test_param.py::test_param", total_ms=150, total_us=150_000)
         _result(conn, run_id, "test_active.py::test_active", total_ms=200, total_us=200_000)
         _result(
@@ -241,14 +244,14 @@ def test_the_receipt_exclusion_has_one_owner_and_every_window_applies_it() -> No
     holders = sorted(name for name, text in sources.items() if marker in text)
     assert holders == ["_shared.py"], f"{marker} is defined outside _shared.py: {holders}"
     missing = sorted(
-        name
-        for name in WINDOW_REPORTS
-        if marker not in reports.REPORTS[name].sql_template
+        name for name in WINDOW_REPORTS if marker not in reports.REPORTS[name].sql_template
     )
     assert missing == [], f"run-window report(s) without the receipt exclusion: {missing}"
 
 
-def test_slow_picks_the_test_run_under_a_newer_receipt(windowed_lake: duckdb.DuckDBPyConnection) -> None:
+def test_slow_picks_the_test_run_under_a_newer_receipt(
+    windowed_lake: duckdb.DuckDBPyConnection,
+) -> None:
     md = reports.run_report("slow", conn=windowed_lake, params={"runs_window": 1})
     rows = _rows(md)
     assert rows, md
@@ -259,13 +262,9 @@ def test_slow_picks_the_test_run_under_a_newer_receipt(windowed_lake: duckdb.Duc
 def test_near_timeout_and_file_budget_under_a_newer_receipt(
     windowed_lake: duckdb.DuckDBPyConnection,
 ) -> None:
-    timed = _rows(
-        reports.run_report("near-timeout", conn=windowed_lake, params={"runs_window": 1})
-    )
+    timed = _rows(reports.run_report("near-timeout", conn=windowed_lake, params={"runs_window": 1}))
     assert [row[0] for row in timed] == ["test_hang.py::test_hang"], timed
-    files = _rows(
-        reports.run_report("file-budget", conn=windowed_lake, params={"runs_window": 1})
-    )
+    files = _rows(reports.run_report("file-budget", conn=windowed_lake, params={"runs_window": 1}))
     assert files and "test_slow.py" in [row[0] for row in files], files
 
 
