@@ -84,8 +84,12 @@ READER_ROOTS = (
 #: The triage of every name the sweep can still see. `module.py:NAME` -> "<verdict> — <who>".
 #: A row's first word is its verdict, so it cannot be written without choosing one.
 REGISTER: dict[str, str] = {
-    # Empty at TASK-DK0365: every row named a name in the intent engine or the stance files,
-    # and all seven of those modules are gone. A row is a claim about a name that exists.
+    # S2 (ADR-0088 am.09) deleted the legacy consumers of four composition names; the modules
+    # are legacy-engine files that peel in S3, so the names wait frozen rather than wired.
+    "block_defaults.py:block_defaults": "frozen — legacy layout defaults; its last caller (layout validation) was deleted in S2 and the file peels in S3",
+    "recovery.py:recover": "frozen — legacy hand-back pass; the S2 legacy compose branch was its last caller and the file peels in S3",
+    "release.py:release_duplicates": "frozen — legacy duplicate release; the S2 legacy compose branch was its last caller and the file peels in S3",
+    "sketch.py:sketch_pool": "frozen — legacy sketch supply; sketch was removed end-to-end in S2 and the file peels in S3",
 }
 
 #: The three ways a name may be unconsumed on purpose. The first word of a register row.
