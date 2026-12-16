@@ -519,7 +519,8 @@ tests:
 # `make tests-fe FILES="frontend/src/routes/home/covers.e2e.ts frontend/src/lib/paper/types.test.ts"`
 # runs the vitest files with `vitest --run` and the e2e files with playwright, in frontend/.
 # With no FILES (the fallback when `scripts/impact_frontend.py` cannot attribute a frontend
-# change) it is the floor: the whole vitest suite, then the 11 `@smoke` Playwright tests.
+# change) it is the floor, measured ~23 s: the whole vitest suite (~7 s), then the 11 `@smoke`
+# Playwright tests (~16 s).
 # `set -f` keeps `[slug]` route paths from being globbed; the first non-zero code comes back.
 .PHONY: tests-fe
 tests-fe:
@@ -529,7 +530,7 @@ tests-fe:
 		npx vitest --run || rc=$$?; \
 		npx playwright test --grep @smoke || rc=$$?; \
 	else \
-		unit=$$(printf '%s\n' "$$FE" | tr ' ' '\n' | grep -E '\.(test|spec)\.ts$$' | sed 's|^frontend/||' | tr '\n' ' '); \
+		unit=$$(printf '%s\n' "$$FE" | tr ' ' '\n' | grep -E '\.(test|spec)\.(ts|js)$$' | sed 's|^frontend/||' | tr '\n' ' '); \
 		e2e=$$(printf '%s\n' "$$FE" | tr ' ' '\n' | grep -E '\.e2e\.ts$$' | sed 's|^frontend/||' | tr '\n' ' '); \
 		if [ -n "$$unit" ]; then npx vitest --run $$unit || rc=$$?; fi; \
 		if [ -n "$$e2e" ]; then npx playwright test $$e2e || rc=$$?; fi; \

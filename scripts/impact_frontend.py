@@ -15,7 +15,8 @@ The ladder, and every rung names itself in `rule`:
    parsed for `*.test.ts`/`*.spec.ts` rows; a changed test file also runs itself;
 3. **fallback** -- a source file no rule attributes (`src/lib/**` with no vitest test that reaches
    it, `frontend/tests/**` support helpers) or a frontend config change hands back the whole
-   frontend floor: `make tests-fe` (vitest suite, then `@smoke` playwright), never an empty pass.
+   frontend floor: `make tests-fe` — the whole vitest suite, then the 11 `@smoke` playwright
+   tests, measured ~7 s + ~16 s (~23 s); never an empty pass.
 
 Only `.ts/.js/.mjs/.svelte` sources under `frontend/src` and `frontend/tests`, plus the frontend
 config files, are frontend changes; CSS, static assets and docs select nothing and the static

@@ -143,3 +143,79 @@ def test_a_docs_or_css_change_selects_no_frontend_source(tmp_path: Path) -> None
     assert found.changed == ()
     assert found.tests == ()
     assert found.fallback == "", "an asset change is skipped, not an unattributable source change"
+
+
+REPO = Path(__file__).resolve().parents[2]
+_SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
+_CONFIG_NAMES = {
+    "package.json",
+    "vite.config.ts",
+    "svelte.config.js",
+    "tsconfig.json",
+}
+
+
+def _tracked(*paths: str) -> list[str]:
+    done = proc.run(("git", "ls-files", "--", *paths), cwd=REPO)
+    assert done.code == 0, done.stderr
+    return [line for line in done.stdout.splitlines() if line.strip()]
+
+
+def _real_inputs() -> list[str]:
+    """Every tracked frontend source file and every config directly under `frontend/`."""
+    sources = [
+        path
+        for path in _tracked("frontend/src", "frontend/tests")
+        if path.endswith(_SOURCE_SUFFIXES)
+    ]
+    configs = []
+    for path in _tracked("frontend"):
+        if path.count("/") != 1:
+            continue
+        name = Path(path).name
+        if (
+            name in _CONFIG_NAMES
+            or name.startswith("tsconfig.")
+            or (name.startswith(("playwright", "vite")) and name.endswith(".config.ts"))
+        ):
+            configs.append(path)
+    return sorted(set(sources) | set(configs))
+
+
+def test_every_tracked_frontend_input_selects_tests_or_a_named_fallback(
+    monkeypatch,
+) -> None:
+    """The invariant over the real tree: no tracked frontend source or config selects nothing.
+
+    Walks every tracked `frontend/src` and `frontend/tests` source file plus every config directly
+    under `frontend/`, feeds each to `select` as the one changed file with vitest's relation
+    injected empty (the worst case: only colocated e2e, self-selection or the fallback can answer),
+    and requires tests or a named fallback naming the file. CSS, static assets and docs are
+    excluded by suffix, so a new input the ladder forgets, or a dropped guard, fails here instead
+    of letting a merge run zero frontend tests.
+    """
+    files = _real_inputs()
+    assert len(files) > 500, f"the sweep found only {len(files)} tracked frontend inputs"
+    assert "frontend/src/lib/weather/WeatherPanel.svelte" in files
+    assert "frontend/package.json" in files
+    current = {"rel": ""}
+    universe = impact_frontend._universe(REPO)
+    monkeypatch.setattr(impact_frontend, "_changed", lambda root, base: [current["rel"]])
+    monkeypatch.setattr(impact_frontend, "_deletions", lambda root, base: [])
+    monkeypatch.setattr(impact_frontend, "_universe", lambda root: universe)
+    empty: list[str] = []
+    unnamed: list[str] = []
+    both: list[str] = []
+    for rel in files:
+        assert impact_frontend._is_input(rel), f"{rel} is a frontend input but not classified"
+        current["rel"] = rel
+        found = impact_frontend.select(REPO, "HEAD", vitest=_none)
+        if found.tests and found.fallback:
+            both.append(rel)
+        elif not found.tests and not found.fallback:
+            empty.append(rel)
+        elif found.fallback and rel not in found.fallback:
+            unnamed.append(rel)
+    assert not empty, f"{len(empty)} frontend inputs select nothing: {empty[:5]}"
+    assert not unnamed, f"{len(unnamed)} fallbacks do not name the file: {unnamed[:5]}"
+    assert not both, f"{len(both)} inputs select tests and a fallback: {both[:5]}"
