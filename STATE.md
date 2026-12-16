@@ -1,11 +1,19 @@
 # STATE — lane/review-verdict
 
-**Base:** `cb5ccbd8b` (`origin/land/final5`; rebased from `47c1b7ab0` onto the moved base).
+**Base:** `fbd312df5` (`origin/land/final5`; rebased from `cb5ccbd8b` onto the moved base).
 **HEAD:** see `git log -1`. **Unpushed.**
 
 **Next command:** nothing owed; pins re-derived, walls refreshed and tip-audit run on the rebased tip.
 
     make tip-audit ARGS=--require-tip
+
+**Pass 3 (16 Dec), rebase onto moved `land/final5` `fbd312df5`.**
+
+- Rebased cleanly onto `fbd312df5` (the census commit dropped as already upstream);
+  `test_script_cli_imports.py` EXPECTED = **169** measured at the merged tree (`scripts/*.py` minus
+  `__init__.py`: 168 landed + `review_verdict.py`).
+- `uv run python scripts/rederive.py` at the merged tree: reachable live 290→**291**;
+  census tip-audit 44→**45**, records 7→**8**; report re-derived at the clean tip.
 
 **Pass 2 (16 Dec), two blind-review gaps closed.**
 
