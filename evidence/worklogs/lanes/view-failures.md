@@ -1,7 +1,7 @@
 # view-failures — work log
 
-**Wall clock:** 2026-12-16T08:24:47-05:00 → (close)   **Commands:** see LOG   **Guarded seconds:** see LOG
-**Tip at start:** 69b1bf131   **Tip at end:** 8bcef99e2 (final state commit adds worklog/STATE only)   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, docs/projection-layer-design.md, STATE.md, this worklog
+**Wall clock:** 2026-12-16T08:24:47-05:00 → (close; rebase pass to 09:00)   **Commands:** see LOG   **Guarded seconds:** see LOG
+**Tip at start:** 69b1bf131   **Tip at end:** `9748cbd90` on current `land/final5` (`ec681a919`; the carry-merge is gone — see §10)   **Files touched:** scripts/view.py, scripts/tests/test_view.py, scripts/tests/test_view_failures.py, evidence/projection/census.json, evidence/projection/census.py, docs/projection-layer-design.md, STATE.md, this worklog
 
 ## LOG
 
@@ -18,6 +18,15 @@
 {"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "walls"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "walls audit"}
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q", "exit": 0, "why": "final green: 50 passed"}
+{"t": null, "stamp": "none", "cmd": "git fetch --all --quiet && git rebase --onto 5b03b700f 69b1bf131 lane/view-failures", "exit": 0, "why": "drop the view-verb carry-merge (view-verb landed on land/final5 at bca8fb2f4): 5 commits replayed, no conflicts"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q", "exit": 1, "why": "test_view walls pin: recorded 409 B vs 407 B measured — sabotage certificate red at 5023f9402 ('red read' is 2 B shorter than 'green read')"}
+{"t": null, "stamp": "none", "cmd": "git rebase --onto origin/land/final5 5b03b700f lane/view-failures (rebased onto current land/final5 ec681a919)", "exit": 0, "why": "land/final5 had advanced to ec681a919; the five commits replay clean there too"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/tip_audit.py | wc -c", "exit": 0, "why": "re-derive on ec681a919: page is 405 B — sabotage AND parity certificates red at 36bb805d5, two 'red read' rows"}
+{"t": null, "stamp": "none", "cmd": "uv run python evidence/projection/census.py && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' && uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "405 B re-derived in census.py/census.json/view.py/doc/test docstring: ruff/format/pyrefly 0, census pin 10 passed"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh; uv run python scripts/report.py --check; uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "clean at 9748cbd90: 0 of 4 walls to re-read, report matches, tip-audit 60/60 0 stale (405 B)"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/view.py failures --full > /tmp/view-full.out; .venv/bin/python scripts/escapes.py > /tmp/esc-full.out; cmp /tmp/view-full.out /tmp/esc-full.out; wc -c /tmp/view-full.out", "exit": 0, "why": "byte-identity re-proved at the rebased tip: 7051 B clean"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python /tmp/probe_view_failures.py", "exit": 0, "why": "temp-root corrupt reds.jsonl probe: escapes.py --root tmp exit 2, view failures exit 2 in brief/full/json/map"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed land/final5", "exit": 1, "why": "4 changed files, 0 over budget/ceiling; exit 1 from 1 unmeasured file outside every scope: evidence/projection/census.py"}
 ```
 
 ## 1. Where I started, and why there
@@ -91,5 +100,45 @@ in a follow-up that includes the live-suite half; the view replaces neither yet.
 `view failures --full` is `escapes.py` byte for byte; `--json` rows are the reds defects in the
 window, not the live suite's untracked/regressed reds (run `make reds` for that). The view
 callables now receive `root` through `page()`, so the next store-backed view can be probed in a
-temp copy with `view.main([...], root=tmp)` against `<tool> --root tmp`. `view-verb` is not on
-`land/final5`; this branch merged it, and `scripts/view.py`'s census line count moved to 315.
+temp copy with `view.main([...], root=tmp)` against `<tool> --root tmp`. `view-verb` has landed on
+`land/final5` (`bca8fb2f4`); the carry-merge is gone and `scripts/view.py` is 316 L.
+
+## 10. The rebase: view-verb landed, the carry-merge is gone, and the tip-audit baseline moved
+
+`lane/view-verb` landed on `land/final5` at `bca8fb2f4`, and its `scripts/view.py` and
+`scripts/tests/test_view.py` are byte-identical to `a6476f206` (the commit the carry-merge
+`69b1bf131` had brought in), so the merge had nothing left to carry.
+`git rebase --onto 5b03b700f 69b1bf131 lane/view-failures` replayed the five lane commits (`test`,
+`feat`, `census`, `fix`, `worklog`) with **no conflict**; `scripts/view.py` is 316 L,
+`scripts/tests/test_view.py` 293 L, `scripts/tests/test_view_failures.py` 117 L. `land/final5`
+then showed `ec681a919` as current, so the same `--onto` was repeated onto `origin/land/final5`
+(`ec681a919`); the five commits replayed clean there too (tip `9748cbd90`). No merge commit, no
+conflict resolution needed.
+
+**What the rebase moved — the tip-audit byte baseline.** The recorded 409 B was the `cc73f6f5d`
+reading, when all four certificates were green. On `5b03b700f` the sabotage certificate is red
+(`5023f9402`), so its row reads `red read` instead of `green read` — 2 B shorter, 407 B, and
+`test_walls_clean_page_equals_the_recorded_baseline` went red (`409 == 407`). On current
+`land/final5` (`ec681a919`) **parity** is red too (`36bb805d5`), so two rows read `red read` and
+the page is **405 B**. Re-derived in `evidence/projection/census.py` (`RECORDED_BASELINES["tip-
+audit"]`), `census.json`, `scripts/view.py` (`full_budget_bytes`), the doc's four mentions and the
+test docstring; the doc states the certificate state that moves the number rather than quoting a
+bare 409 B.
+
+**A collision worth recording.** Two processes ran in this worktree at once: the first full
+pytest at `5b03b700f` failed `test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code`
+(brief 1, full/json/map 0) because a second process was writing the corrupt `scripts/tip_stamps.json`
+in the same tree, and a second process rebased the branch onto `origin/land/final5` mid-run
+(reflog `HEAD@{7}`). `git worktree` is one shared tree: a test that corrupts a tracked file to
+prove a red cannot run beside any other read of that tree. The corrupt test passes on the clean
+re-run.
+
+**Re-derived after the rebase, all on a clean tree at `9748cbd90`:** census (`unclassified: 0`,
+`view.py` 316 L, `tip-audit` consumers 38, sum 235) and `test_projection_census.py` 10 passed;
+`walls-refresh` 0 of 4 to re-read; `report.py --check` matches (7 rows, 4 re-measured live);
+`tip-audit --require-tip` 60/60, 0 red, 0 stale, 405 B; `cmp` `view failures --full` and `--map`
+vs `scripts/escapes.py` byte-identical 7051 B; the temp-root corrupt-`reds.jsonl` probe: `escapes.py
+--root tmp` exit 2 and `view failures` exit 2 in brief/full/json/map; the four test files 50
+passed; ruff/format/pyrefly 0; `check_sizes --changed land/final5`: 4 changed files, 0 over
+budget/ceiling, exit 1 only from the unmeasured `evidence/projection/census.py` (outside every
+scope).
