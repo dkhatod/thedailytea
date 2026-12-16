@@ -104,8 +104,8 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         target="view",
         does=(
             "one read verb over the named views: brief by default (≤ 512 B), "
-            "ARGS=\"<view> --full\" today's long page byte for byte, "
-            "ARGS=\"<view> --json\" one JSON object per row; `census` and `walls` are the "
+            'ARGS="<view> --full" today\'s long page byte for byte, '
+            'ARGS="<view> --json" one JSON object per row; `census` and `walls` are the '
             "views built so far"
         ),
         because=(
