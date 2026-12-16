@@ -16,6 +16,10 @@
 {"t": "~15:27", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 8c4d8e04f", "exit": 0, "why": "1 changed file checked, 0 over budget (+page.svelte 208/224)"}
 {"t": "~15:27", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 8c4d8e04f", "exit": 0, "why": "PASS — ruff/format/pyrefly/sizes 0 introduced, 0 pre-existing"}
 {"t": "~15:30", "stamp": "derived", "cmd": "make walls-refresh", "exit": 0, "why": "docs/concepts.md and scripts/size_budgets.json are derived wall inputs: parameter-proofs (50.2 s) and scenarios (5.2 s) re-read green at d60938246, 56 s total"}
+{"t": "~15:33", "stamp": "derived", "cmd": "make verify-docs BASE=8c4d8e04f", "exit": 1, "why": "harness.py scrub names 4 pre-existing /Users/dkat home paths in old worklogs and test_arm_trace.py, none mine; the other steps run by hand were green (`concepts.py` needed one more --write)"}
+{"t": "~15:34", "stamp": "derived", "cmd": "uv run python scripts/concepts.py --write (second pass)", "exit": 0, "why": "the first pass still carried the SourceLookMenu row: the concept index cache had not settled; 1160->1159 shared, 2601 names"}
+{"t": "~15:35", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (background)", "exit": 0, "why": "report unchanged; walls re-read at 5d262cae7 (parameter-proofs 46.8 s, scenarios 4.1 s); every pin matches"}
+{"t": "~15:37", "stamp": "derived", "cmd": "npx playwright test src/routes/sources/settings.e2e.ts tags.e2e.ts add-menu.e2e.ts generate.e2e.ts src/routes/papers/settings.v5.e2e.ts", "exit": 1, "why": "31 passed, 8 failed; the same 8 fail on a clean base worktree at 8c4d8e04f (/tmp/wt-lcbase, same command, same 31/8), so pre-existing"}
 ```
 
 ## 1. Where I started, and why there
@@ -80,6 +84,10 @@ to `frontend/src`, `frontend/tests`, `docs/`, `scripts/`, `harness/`.
   background or after `make walls-refresh`.
 - The first Playwright run (`j19`, 52 s) failed 16 cases because `make verify-changed` was building and
   serving its own preview from the *same* worktree's build output at the same minute. Serialised, rerun.
+- The serialised Playwright run still has 8 reds (`settings.v5.e2e.ts` 23/81/100, `add-menu.e2e.ts`
+  12/32/57, `settings.e2e.ts` 174, `tags.e2e.ts` 85). A clean base worktree at `8c4d8e04f` with the same
+  command (/tmp/wt-lcbase, now removed) fails the identical 8: 31 passed, 8 failed on both. None is in
+  the CI `@smoke` set, which passed 11/11 under `verify-changed`.
 
 ## 5. What I could not find
 
