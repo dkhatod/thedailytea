@@ -30,3 +30,7 @@
   guard pattern names it); sabotage still 43/43 bit and strict-coverage has 0 UNCOVERED.
 - Re-derive at the final clean commit (`scripts/rederive.py`) then refresh the four wall stamps only if
   an input moved (`tests/test_tip_audit.py` reds until then); tip-audit exact count at the tip.
+
+**Checks at the final tree.** verify-changed BASE=9b6d5adb5 green (24 of 820, 334.9 s, 370 passed
+1 skipped); static_delta PASS; check_sizes --changed 5 files 0 over; rederive all pins green;
+tip-audit --require-tip 65/66 (the one red is the suite receipt, stale since the tree moved).
