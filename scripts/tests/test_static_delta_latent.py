@@ -1,7 +1,8 @@
 """The two numbers on the page: `new` fails, `pre-existing` is stated and never fatal.
 
 A scoped static run cannot see a latent error, so its green means "the files you touched are green".
-`Cannot find module 'parameter_inputs'` sat in `scripts/parameter_inputs_pages.py:45` for four hours and
+`Cannot find module 'parameter_inputs'` sat in `scripts/parameter_inputs_pages.py:45` for four hours
+and
 through a land (16 Dec) while every lane that ran a linter read its own scope as the tree. The
 reviewer of that incident had to diff a full tree by hand to learn the number this file pins:
 **how many failures we looked at and did not cause.**
@@ -50,7 +51,8 @@ def test_the_page_states_the_preexisting_number_and_fails_only_on_new(
     """The incident's number, printed: `new: 0` beside `pre-existing: 2` is not the same green.
 
     A scoped run on a branch that touched none of these files printed `0 failing`. The reviewer of
-    `Cannot find module 'parameter_inputs'` had to diff the whole tree by hand to learn how many errors
+    `Cannot find module 'parameter_inputs'` had to diff the whole tree by hand to learn how many
+    errors
     nobody had looked at; this gate is green here and says that number out loud.
     """
     both = {"a.py|E501", "b.py|E501"}

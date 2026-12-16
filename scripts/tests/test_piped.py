@@ -352,7 +352,9 @@ def test_an_unbalanced_quote_inside_a_quoted_bash_c_script_is_counted_not_droppe
 ) -> None:
     """The entry is named before the quote that will not close, so the row is unclassifiable in
     the denominator — not a row that leaves it, which printed `0 of 0` and exited 2."""
-    broken = "bash -c 'uv run python scripts/parameter_proofs.py --pattern \"unterminated | tail -3'"
+    broken = (
+        "bash -c 'uv run python scripts/parameter_proofs.py --pattern \"unterminated | tail -3'"
+    )
     assert piped.instrument(piped._body(piped.adoption.words(broken)), piped.recipes()) == (
         "scripts/parameter_proofs.py"
     ), broken

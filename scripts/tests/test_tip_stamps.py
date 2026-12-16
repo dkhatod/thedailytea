@@ -357,7 +357,8 @@ def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> N
 def test_a_red_wall_that_reported_is_signed_as_a_red_read(tmp_path, monkeypatch) -> None:
     """The ruling: a wall that printed its own verdict has been read, whatever its exit code.
 
-    `make sabotage` exits 1 on its coverage pin and `make parameter-proofs` exits 2 on a registry row no
+    `make sabotage` exits 1 on its coverage pin and `make parameter-proofs` exits 2 on a registry
+    row no
     proof names -- both ran, both reported, both are red *readings*. Refusing to sign them treated
     "the gate ran and said red" as "nobody read it", which is the distinction `rg` exit 1 (absent)
     and 127 (never ran) exists for. The stamp carries what the reading said, so a reader sees the

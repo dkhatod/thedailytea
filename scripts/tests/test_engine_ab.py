@@ -572,7 +572,9 @@ def test_any_style_parameter_can_be_the_b() -> None:
 
     with pytest.raises(KeyError) as missing:
         machine.restyle_style("fit.no_such_parameter", 1)(style)
-    assert "fit.no_such_parameter" in str(missing.value), "a typo must name the path it could not find"
+    assert "fit.no_such_parameter" in str(missing.value), (
+        "a typo must name the path it could not find"
+    )
 
     with pytest.raises(ValidationError):
         machine.restyle_style("fit.scale_steps", "not-a-list")(style)

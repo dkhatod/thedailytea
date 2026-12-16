@@ -2,14 +2,13 @@
 
 Three things are proved here, and one of them is the reason the set exists:
 
-1. **A face is data only.** A fixture style adds one face row and one role mapping, and the
-   reader's CSS gains that face's `@font-face` and that role's variable — with no engine or
-   component line changed, because the exporter reads rows and nothing else.
-2. **The house hand is pinned.** `body` and `furniture` belong to the house scope, and a
-   movement that remaps one is refused with `faces.house_hand_pinned`, its params and a
-   sentence that names the file, the key and the fix.
-3. **The mood is a stated reason with a neutral default.** Every shape may read
-   `style.mood` today; nothing measures the day yet (ORDER.md C4).
+1. **A face is data only.** A fixture style adds one face row and one role mapping, and the reader's
+CSS gains that face's `@font-face` and that role's variable — with no engine or component line
+changed, because the exporter reads rows and nothing else. 2. **The house hand is pinned.** `body`
+and `furniture` belong to the house scope, and a movement that remaps one is refused with
+`faces.house_hand_pinned`, its params and a sentence that names the file, the key and the fix. 3.
+**The mood is a stated reason with a neutral default.** Every shape may read `style.mood` today;
+nothing measures the day yet (ORDER.md C4).
 """
 
 from __future__ import annotations
@@ -85,9 +84,8 @@ def _with_face(document: dict[str, Any], *, scope: str, role: str, cut: str) -> 
 def test_a_face_row_and_a_role_mapping_reach_the_reader_with_no_code_change() -> None:
     """The falsifier: one row + one mapping, and the reader's CSS draws the new face.
 
-    The fixture is a *document*: the emitter, the contract and the components are the
-    committed ones. If adding a face needed a Python or Svelte edit, this test could not
-    pass by editing data.
+    The fixture is a *document*: the emitter, the contract and the components are the committed
+    ones. If adding a face needed a Python or Svelte edit, this test could not pass by editing data.
     """
     base = export.export(Style.model_validate(_document()))
     fixture = _with_face(_document(), scope=FIXTURE_SCOPE, role="display", cut="fixture-face")
@@ -303,7 +301,7 @@ def test_the_neutral_mood_is_the_default_every_shape_can_read() -> None:
     assert mood.reason() == Reason(
         kind="mood",
         code=NEUTRAL_CODE,
-        params={"saturation": NEUTRAL_PARAMETER, "density": NEUTRAL_PARAMETER, "playfulness": NEUTRAL_PARAMETER},
+        params=dict.fromkeys(("saturation", "density", "playfulness"), NEUTRAL_PARAMETER),
     )
 
 

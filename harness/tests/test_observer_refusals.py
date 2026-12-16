@@ -8,7 +8,8 @@ this file covers the observer's two boundaries:
 | defect | the line before | now |
 | ------ | --------------- | --- |
 | the child inherits `TDT_COVERAGE_NIGHTLY`, which `Settings` refuses |
-  18 collection errors, 0 tests, `not_run: 6569` | the parameter crosses as `TDTOBS_COVERAGE_NIGHTLY` |
+  18 collection errors, 0 tests, `not_run: 6569` | the parameter crosses as
+  `TDTOBS_COVERAGE_NIGHTLY` |
 | a collection error counted as a test result | `failed: 18`, `passed: 0`, no sentence |
   `NOT MEASURED: k collection error(s), first: <file>: <reason>`, exit 2 |
 

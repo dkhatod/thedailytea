@@ -420,7 +420,8 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 # pointer that is always there is a banner nobody reads). A node that also failed the run before is
 # a *different* answer: hunt the flake rather than read about the file.
 _FAILED: list[str] = []
-#: The previous run's failures. `TDTOBS_NEXT_STEP_LEDGER` is a probe parameter, so a test never reads or
+#: The previous run's failures. `TDTOBS_NEXT_STEP_LEDGER` is a probe parameter, so a test never
+#: reads or
 #: writes the real one (`harness/tests/test_next_step.py`).
 LEDGER = Path(os.environ.get("TDTOBS_NEXT_STEP_LEDGER", ROOT / ".cache" / "tdt-last-failures.txt"))
 

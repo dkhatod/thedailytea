@@ -125,7 +125,8 @@ def slug_for(desks: bool, pin: float | None, fresh: bool = False, variant: str =
 def pin_style(step: float) -> Callable[[Style], Style]:
     """The settle's pin as data: the shipped ladder replaced by the one step the walk chose.
 
-    One owner of the copy rule (`restyle_style`), so a pin and any other parameter can never disagree
+    One owner of the copy rule (`restyle_style`), so a pin and any other parameter can never
+    disagree
     about whether they mutate the style they were handed. `Style` is frozen and its lists are not
     (`styles/__init__.py:117`), so a pin written as `style.fit.scale_steps[:] = [step]` would
     repin every composition after it in this process and the second engine would be measured

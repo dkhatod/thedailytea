@@ -1,8 +1,10 @@
-"""The gates that prove the harness's own instruments: sabotage, the parameter proofs, the flake hunt.
+"""The gates that prove the harness's own instruments: sabotage, the parameter proofs, the flake
+hunt.
 
 Three entries moved here when the catalogue passed its recorded budget, and they moved because they
 are one kind of thing: each proves that *another* gate can fail. `make sabotage` mutates code and
-asks whether a guard bites; `make parameter-proofs` changes a number's input and asks whether it moves;
+asks whether a guard bites; `make parameter-proofs` changes a number's input and asks whether it
+moves;
 `make flake-test` patches its own classifier into "never unstable" and "always unstable".
 
 They are spliced into `scripts/explain_gates.GATES` where the entries used to sit, the same way

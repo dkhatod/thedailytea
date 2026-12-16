@@ -1,4 +1,5 @@
-"""The parameter proofs bite: an inert parameter is red, and a registry row with no proof is a refusal.
+"""The parameter proofs bite: an inert parameter is red, and a registry row with no proof is a
+refusal.
 
 `make parameter-proofs` is green on today's tree, and green is exactly the state this file has to
 distrust. VALIDATION §I3 asks for a proof that a number *moves*; the way that proof rots is a
@@ -33,8 +34,10 @@ def _registry_counts_today() -> tuple[int, str]:
     """The reader's answer *before* the parameter turns, derived from the registry it counts.
 
     Typed here it was a second owner of the registry's size, and it went stale the night a 13th row
-    landed: the frozen parameter answered for twelve, the page printed thirteen, the number moved on its
-    own, and `test_a_frozen_parameter_is_red` failed -- while the wall it belongs to read green in the
+    landed: the frozen parameter answered for twelve, the page printed thirteen, the number moved on
+    its
+    own, and `test_a_frozen_parameter_is_red` failed -- while the wall it belongs to read green in
+    the
     owner's report. Deriving it is the only version of this fixture that cannot disagree with the
     registry, which is what `make tip-audit` asks of every number with two readers.
     """
@@ -59,7 +62,8 @@ FROZEN: tuple[tuple[str, str, object], ...] = (
     ),
     ("a_phantom_row_moves_the_proof_count", "_registry_counts", _registry_counts_today()),
     ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
-    # The owns proof is one of the gate proofs (`parameter_inputs.PROOFS`, not `pages.PROOFS`) and its
+    # The owns proof is one of the gate proofs (`parameter_inputs.PROOFS`, not `pages.PROOFS`) and
+    # its
     # reader `_owns_census` lives in that module; the frozen answer is today's census. Any fixed
     # answer reds the proof, so this row bites even after the tree's count moves.
     ("an_owner_moves_the_owns_page", "_owns_census", (18, {"constant": 1})),
@@ -71,7 +75,8 @@ def test_a_frozen_parameter_is_red(monkeypatch, proof: str, reader: str, frozen:
     """Change the input, freeze the reader: the number cannot move, so the proof must fail.
 
     This is the red half of red-then-green on the same fixture the green run uses. A reader pinned
-    to one answer is the exact shape of the defect a parameter proof exists to catch (a page reading a
+    to one answer is the exact shape of the defect a parameter proof exists to catch (a page reading
+    a
     constant, a cache, a hand-typed number), so a proof that stayed green here proves nothing.
     """
     function = parameter_proofs.PROOFS[proof]
@@ -100,7 +105,8 @@ def test_the_pre_fix_counter_counts_a_result_type_as_a_spawn(tmp_path: Path) -> 
     Red on 15 Dec, and not for a wrong number: the counter re-implemented the spawn counter's body
     and unpacked its private `_bound_to_subprocess` as a pair while that helper had grown a third
     set — for the very exclusion this proof is about. `ValueError: too many values to unpack`, so
-    `make parameter-proofs` exited 1 and the spawn pin proved nothing at all. Both spellings, because
+    `make parameter-proofs` exited 1 and the spawn pin proved nothing at all. Both spellings,
+    because
     the result class is the one exception and is bound by name as often as reached through the
     module.
     """
@@ -149,7 +155,8 @@ def test_every_row_of_the_real_registry_carries_a_proof() -> None:
     """The census on this tree: every registered number has a proof, and none is red.
 
     The numbers are not asserted here (they move with the fixtures); what is asserted is the state
-    `make parameter-proofs` must report, so a row added without a proof reds this test before it reaches
+    `make parameter-proofs` must report, so a row added without a proof reds this test before it
+    reaches
     the page a lane reads.
     """
     rows = parameter_proofs.load_registry()
@@ -158,7 +165,9 @@ def test_every_row_of_the_real_registry_carries_a_proof() -> None:
     missing = [row.proof for row in rows if row.proof not in parameter_proofs.PROOFS]
     assert not missing, f"a row names a proof no module defines: {missing}"
     assert not [
-        row for row in parameter_proofs.derived_numbers() if row.command not in {r.command for r in rows}
+        row
+        for row in parameter_proofs.derived_numbers()
+        if row.command not in {r.command for r in rows}
     ]
 
 

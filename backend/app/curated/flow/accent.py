@@ -3,9 +3,8 @@
 ADR-0113 §2. The paper has no decorative colour: a page's one accent is taken from a picture
 that votes for it, and the page states why. Three answers, in order:
 
-- **named by the words** — the piece names a colour ("the green of the car's hands-free
-  icon") and a voting picture holds it: that colour wins, because the author already told the
-  reader where to look;
+- **named by the words** — the piece names a colour ("the green of the car's hands-free icon")
+  and a voting picture holds it: that colour wins, because the author told the reader to look;
 - **from the picture** — otherwise the strongest chromatic swatch, by `chroma² · share^.3`,
   where only a picture that votes may enter (a story photograph; never a head shot, an icon,
   a logotype, a title card or an animation). A large low-chroma blue in the upper third is
@@ -58,19 +57,19 @@ NAMED_BY_MEANING: dict[str, str] = {"canceled": "red", "cancelled": "red"}
 #: How far a picture's swatch may sit from the named colour and still be that colour.
 HUE_TOLERANCE = 35.0
 
-#: The share a named colour's cluster must hold to be the thing the author meant. The
-#: prototype found the Mercedes hands-free icon's green in a crop at 0.006; the printing
-#: palette's own floor is higher, and a word the author wrote is evidence the swatch is the
-#: work's, not an artefact (ADR-0113 §2, NR1d 3).
+#: The share a named colour's cluster must hold to be the thing the author meant. The prototype
+#: found the Mercedes hands-free icon's green in a crop at 0.006; the printing palette's own floor
+#: is higher, and a word the author wrote is evidence the swatch is the work's, not an artefact
+#: (ADR-0113 §2, NR1d 3).
 NAMED_MIN_SHARE = 0.006
 
 #: The kinds that vote for an article's accent: a story photograph, never the publisher's art.
 STORY_KINDS: tuple[str, ...] = ("photograph", "video still")
 
 #: The resolver's two taste numbers are the style's rows (`art.accent_chroma_floor` and
-#: `art.accent_min_contrast`, D161/ADR-0121). Nothing is written here: a caller with a style
-#: passes its parameters, and a caller without one reads the shipped style, so a designer moves
-#: taste in data and the paper changes. The decode keeps its own floor for `vivid`.
+#: `art.accent_min_contrast`, D161/ADR-0121). Nothing is written here: a caller with a style passes
+#: its parameters, and a caller without one reads the shipped style, so a designer moves taste in
+#: data and the paper changes. The decode keeps its own floor for `vivid`.
 
 
 @dataclass(frozen=True)
@@ -93,7 +92,7 @@ def _contrast(parameters: AccentParameters) -> float:
 
 
 def accent_parameters(style: Style) -> AccentParameters:
-    """The two parameters the paper's own style states (D161: the numbers live in the style's data)."""
+    """The two parameters the paper's own style states (D161: numbers live in style data)."""
     return AccentParameters(
         style.art.accent_chroma_floor,
         style.art.accent_min_contrast,
@@ -330,10 +329,11 @@ def accent_of(
             if palette is None or palette.vivid_hue is None:
                 continue
             if _hue_gap(palette.vivid_hue, hue) <= HUE_TOLERANCE:
-                return _accent(facts, "accent.named_by_text", scope, item, parameters=parameters, word=name)
-        # No voting swatch holds the word: search the story pictures' own clusters at the
-        # lower floor the author's word justifies, before falling back to the picture's own
-        # strongest swatch (NR1d 3).
+                return _accent(
+                    facts, "accent.named_by_text", scope, item, parameters=parameters, word=name
+                )
+        # No voting swatch holds the word: search the story pictures' own clusters at the floor
+        # the author's word justifies, before the picture's own strongest swatch (NR1d 3).
         held = named_swatch(pictures, hue)
         if held is not None:
             return _named_accent(held[0], scope, item, name)
@@ -345,9 +345,9 @@ def accent_of(
             parameters=parameters,
             ground=ground,
         )
-    # Silence is stated, not implied (D179): the reason carries the floor the pictures were
-    # measured against and the loudest swatch any of them offered, so a reader can see that the
-    # page looked and found nothing, rather than never looking.
+    # Silence is stated, not implied (D179): the reason carries the floor the pictures were measured
+    # against and the loudest swatch any of them offered, so a reader can see that the page looked
+    # and found nothing, rather than never looking.
     best = _best_chroma(pictures, parameters=parameters)
     return Accent(
         vivid=INK_HEX,
@@ -478,8 +478,8 @@ def _hue_gap(one: float, other: float) -> float:
     return min(gap, 360.0 - gap)
 
 
-#: A tone for a colour the words name but no picture holds: the resolver's only use of
-#: `tones_for` outside a measured swatch. Kept here so the arithmetic is named once.
+#: A tone for a colour the words name but no picture holds: the resolver's only use of `tones_for`
+#: outside a measured swatch. Kept here so the arithmetic is named once.
 def tones_of(hex_colour: str) -> tuple[str, str]:
     """One colour's two printable tones, for a caller that already holds a named hex."""
     return tones_for(hex_colour)

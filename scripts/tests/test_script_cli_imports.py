@@ -3,7 +3,8 @@
 A sweep on 16 Dec of every `scripts/*.py` module body in a child with `PYTHONPATH` stripped found
 seven that died at import, all for the same reason: a `from harness…` or sibling-script import
 ran before `ROOT` was on `sys.path`. Four were named in the brief (`brief_check`, `flake_report`,
-`parameter_inputs_pages`, `unclaimed` — `No module named 'harness'`); three more only surfaced because
+`parameter_inputs_pages`, `unclaimed` — `No module named 'harness'`); three more only surfaced
+because
 the sweep covered every module rather than the named list: `engine_ab_index` and `engine_ab_page`
 (`No module named 'plan_diff'`, in `scripts/edition_reel`) and `tip_inputs`
 (`No module named 'tdt_test_visibility'`, in `harness/bin`). Two looked green only by accident:

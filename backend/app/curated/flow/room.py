@@ -1,11 +1,10 @@
 """A followed topic as a room (DK0554, ADR-0121): the page negotiates with its stories.
 
-The stories offer a headline, a summary, the outlets that filed each and a date. The room asks
-what fits. One lead breadth picks a **tier** (a quiet night sets its headline huge, a busy night
-lists more), the blocks are measured on the font's own advances, and a block that cannot fit is
-dropped with a `{kind, code, params}` reason, never silently. Everything a designer would tune
-(the tiers, the type rows, the gauge's tick, the ground, the axis) is the desk row's
-`RoomSpec`; nothing here names a desk or a topic.
+The stories offer a headline, a summary, the outlets and a date. The room asks what fits. One lead
+breadth picks a **tier** (a quiet night sets its headline huge, a busy night lists more), the blocks
+are measured on the font's own advances, and a block that cannot fit is dropped with a `{kind, code,
+params}` reason, never silently. Everything a designer tunes (the tiers, the type rows, the gauge's
+tick, the ground, the axis) is the desk row's `RoomSpec`; nothing here names a desk or a topic.
 
 The hierarchy is the design: the headline leads; breadth ranks the rows and picks the tier but
 prints small (one tick per newsroom), and the outlets' names are a footnote.
@@ -108,8 +107,7 @@ def room(
     y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons)
     y += spec.gap_px
 
-    # What the lead leaves is the room's to spend, highest priority first: the rows (at least
-    # `min_rows`), then the dated axis. A block that cannot fit is dropped and says why.
+    # The lead leaves the rows (at least `min_rows`) first, then the dated axis; a drop says why.
     room_px = h - y
     axis_px = spec.axis_px + spec.gap_px
     row_cost = [_row_height(style, spec, tier, one, w) for one in rest]
@@ -160,8 +158,7 @@ def room(
         )
     if use_axis:
         _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
-    # The ground is set last, where the blocks leave it the most air (GAP-58): the word's
-    # three candidate bands are measured against every text box and the least covered wins.
+    # The ground is set last, where blocks leave most air (GAP-58): the least covered band wins.
     photo, photo_reason = photo_ground(spec, items, palette, frame, out)
     ground, ground_params = (
         (None, {}) if photo else _ground(style, spec, topic, out, x0=x0, w=w, h=h)
@@ -204,11 +201,10 @@ def _ground(
 ) -> tuple[Primitive | None, dict[str, JsonScalar]]:
     """The topic's word set across the sheet, faint, in the band the text covers least.
 
-    The word starts as wide as the sheet; its three candidate bands (head, middle, foot) are
-    scored by the share of the word's ink box that real text boxes cover, and the least covered
-    wins (the foot on a tie: a printer's folio). When even that band is covered above
-    `ground_max_cover`, the word steps down (`ground_steps`) and looks again; no size finds a
-    clear band, no word is printed. Returns the primitive and the reason's params (GAP-67).
+    The word starts as wide as the sheet; its three candidate bands (head, middle, foot) are scored
+    by the share of the ink box real text covers, and the least covered wins (the foot on a tie: a
+    printer's folio). When even that band is covered above `ground_max_cover`, the word steps down
+    (`ground_steps`); no clear band, no word (GAP-67).
     """
     if spec.ground == "none" or not topic:
         return None, {"ground": "none", "why": "off"}
@@ -383,7 +379,11 @@ def _lead(
                 Reason(
                     kind="layout",
                     code="room.block_dropped",
-                    params={"block": "monument", "why": "no_room", "parameter": "monument_min_pitch_px"},
+                    params={
+                        "block": "monument",
+                        "why": "no_room",
+                        "parameter": "monument_min_pitch_px",
+                    },
                 )
             )
     h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
@@ -602,9 +602,8 @@ def _ledger(
                 params={"printed": len(shown), "more": len(left), "parameter": "tiers"},
             )
         )
-    # A short ledger leaves slack (GAP-65). The foot's block is the room's own axis (its second
-    # consumer) when the row asks for one and the slack holds it; the ground word follows by
-    # the same measure as in the room. Neither is a filler: both are blocks the room already has.
+    # A short ledger leaves slack (GAP-65): the room's own axis (its second consumer) when the
+    # row asks and slack holds; the ground word follows the same measure as in the room.
     slack = h - (y + _MORE_PX if left else y)
     if spec.axis and len(items) >= spec.axis_min_items and slack >= spec.axis_px + spec.gap_px:
         _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)

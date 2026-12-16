@@ -16,7 +16,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Palette, Provenance
 from app.curated.contracts.picture_facts import PaletteCluster, PicturePalette, facts_for
-from app.curated.flow.accent import Accent, AccentParameters, accent_parameters, accent_of, voting
+from app.curated.flow.accent import Accent, AccentParameters, accent_of, accent_parameters, voting
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.head import folio
 from app.curated.flow.page_accent import accent_pages, accent_words, article_accent, hue_word

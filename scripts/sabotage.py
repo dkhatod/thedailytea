@@ -65,11 +65,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GATE_TIMEOUT_S = 180.0
 
-# `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness
-# is a package: the repo root goes on the path so the one process runner can be imported.
+# `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness is
+# a package: the repo root goes on the path so the one process runner can be imported.
 sys.path.insert(0, str(ROOT))
-# `scripts/` is not a package either: the discovery half and the self-test half are sibling
-# modules, imported by path for the same reason as the harness package above.
+# `scripts/` is not a package either: the discovery half and the self-test half are sibling modules,
+# imported by path for the same reason as the harness package above.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
@@ -140,8 +140,8 @@ class Entry:
         return ""
 
 
-#: Each created-file mutation's path and the directories it had to make (deepest last). `git
-#: status` cannot see an empty directory, so the restore removes them and reports a failure.
+#: Each created-file mutation's path and the directories it had to make (deepest last). `git status`
+#: cannot see an empty directory, so the restore removes them and reports a failure.
 _CREATED: dict[Path, tuple[Path, ...]] = {}
 
 
@@ -204,7 +204,8 @@ class Coverage:
         bit = "not run" if self.bit is None else f"{self.bit} bit"
         return (
             f"sabotage coverage: {self.guards} guard(s) · {self.mutations} with a mutation · "
-            f"{bit} · {self.parameter_proofs}/{self.instruments} instrument(s) with a parameter proof"
+            f"{bit} · {self.parameter_proofs}/{self.instruments} instrument(s) with a parameter "
+            f"proof"
         )
 
 
@@ -234,10 +235,10 @@ class Report:
         # UNCOVERED is a gap, not a failed measurement: every catalogued guard bit (14 Dec).
         if not self.tree_unchanged:
             return EXIT_UNPROVEN
-        # `--strict-coverage` is the whole spine of the tool: an unproven guard is a failure,
-        # not named debt. Both halves are the same question -- is this row a proof? -- so an
-        # `UNPROVABLE` stub reds here too, and a caller that turns it on cannot be green while
-        # the catalogue carries a guard it only describes (15 Dec).
+        # `--strict-coverage` is the whole spine of the tool: an unproven guard is a failure, not
+        # named debt. Both halves are the same question -- is this row a proof? -- so an
+        # `UNPROVABLE` stub reds here too, and a caller that turns it on cannot be green while the
+        # catalogue carries a guard it only describes (15 Dec).
         if self.strict_coverage and (self.uncovered or self.unprovable):
             return EXIT_SILENT
         return EXIT_OK
@@ -250,10 +251,9 @@ class Report:
 
 
 # --------------------------------------------------------------------- restore
-#
-# The cached copy is the whole safety story: bytes are held in memory before the
-# mutation lands and written back from there, so a crash, a timeout or a
-# KeyboardInterrupt in the gate still restores exactly what was there.
+# The cached copy is the whole safety story: bytes are held in memory before the mutation lands and
+# written back from there, so a crash, a timeout or a KeyboardInterrupt in the gate still restores
+# exactly what was there.
 _ORIGINALS: dict[Path, bytes] = {}
 
 
@@ -282,8 +282,8 @@ def _apply(root: Path, entry: Entry) -> tuple[int, str, str]:
     """Write the mutant. Returns (occurrences replaced, hash before, hash after)."""
     path = root / entry.target
     if entry.create:
-        # A shape, not a line: the guard's subject is a file that must not exist, so the
-        # mutation writes one. A file already there means the mutation cannot land at all.
+        # A shape, not a line: the guard's subject is a file that must not exist, so the mutation
+        # writes one. A file already there means the mutation cannot land at all.
         if path.exists():
             return 0, "absent", "present"
         made = _missing_dirs(path)
@@ -541,8 +541,8 @@ def run_catalogue(
         uncovered=uncovered,
         strict_coverage=strict_coverage,
         unprovable=unprovable,
-        # The denominators come from the whole catalogue, never from the rows that ran: a
-        # `--only` run must not report that the other guards were never proved.
+        # The denominators come from the whole catalogue, never from the rows that ran: a `--only`
+        # run must not report that the other guards were never proved.
         coverage=Coverage(
             guards=len(covered),
             mutations=len({entry.guard for entry in catalogue}),

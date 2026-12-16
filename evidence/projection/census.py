@@ -71,8 +71,8 @@ CRITERION = {
 }
 
 
-#: The four page tools the brief names, and the .py modules each declares it owns. Data, one row
-#: per tool; a declared-owned module enters the universe only if a leg finds it.
+#: The four page tools the brief names, and the .py modules each declares it owns. Data, one row per
+#: tool; a declared-owned module enters the universe only if a leg finds it.
 class PageTool(TypedDict):
     entry: str
     owns: list[str]
@@ -152,7 +152,7 @@ CLASSES: dict[str, tuple[str, str]] = {
         "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
     ),
     "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
-    "scripts/parameter_proofs.py": ("view", "parameter_proofs.toml + selftest.toml -> per-number proof"),
+    "scripts/parameter_proofs.py": ("view", "proofs registry + selftest -> per-number proof"),
     "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
     "scripts/report.py": ("view", "seven facts from harness/report/sources -> the report page"),
     "scripts/test_health.py": ("view", "taxonomy queue + collected.json -> test health"),
@@ -293,9 +293,9 @@ CLASSES: dict[str, tuple[str, str]] = {
 }
 
 
-#: The §4 grouping: the 23 view-orphans and the 4 page tools fall into 13 named views, each a
-#: query over one store (or one index the tree already owns). `reads` are the tokens the doc's
-#: Reads column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
+#: The §4 grouping: the 23 view-orphans and the 4 page tools fall into 13 named views, each a query
+#: over one store (or one index the tree already owns). `reads` are the tokens the doc's Reads
+#: column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
 VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
     "walls": {
         "reads": ["tip_stamps.json", "parameter_proofs.toml", "selftest.toml"],
@@ -377,9 +377,9 @@ EXPLAIN_GATE = "sabotage"
 #: --report` and `test_value --report`'s refusal print the repo path and nothing else that moves:
 #: store `fixed` = bytes minus the printed path and `path_factor` = how many times the path is
 #: printed, so expected bytes in any clean worktree are `fixed + path_factor * len(str(ROOT))`
-#: (recorded observations: 2 197 + 2 * 19 = 2 235 B and 2 197 + 2 * 23 = 2 243 B; 442 + 1 * 19
-#: = 461 B and 442 + 1 * 23 = 465 B). Caveat: worklogs, host timings and red rows move the
-#: ranged entries between clean worktrees of the same sha.
+#: (recorded observations: 2 197 + 2 * 19 = 2 235 B and 2 197 + 2 * 23 = 2 243 B; 442 + 1 * 19 = 461
+#: B and 442 + 1 * 23 = 465 B). Caveat: worklogs, host timings and red rows move the ranged entries
+#: between clean worktrees of the same sha.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},

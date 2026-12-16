@@ -95,7 +95,8 @@ def derived_sources() -> tuple[Path, ...]:
 def derived_tdt_names() -> tuple[str, ...]:
     """Every `TDT_` name the repository's own sources mention, minus the app's settings.
 
-    Scanned rather than mirrored: a hand-maintained list of the guard's parameters is what let families
+    Scanned rather than mirrored: a hand-maintained list of the guard's parameters is what let
+    families
     such as `TDT_LIFE_EVENTS` and `TDT_COVERAGE_NIGHTLY` cross into
     `Settings` unnoticed (16 Dec). The `+` needs a suffix because bare `TDT_` is the prefix's
     prose, not a variable name, and the left boundary keeps `OBSERVER_OWNED_TDT_ENV` from
@@ -190,7 +191,8 @@ def test_the_target_name_is_the_row_not_a_second_string_that_can_disagree() -> N
 def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two rules, one seam: the guard's parameter is outside `TDT_`, and a typo in a setting still reds.
+    """Two rules, one seam: the guard's parameter is outside `TDT_`, and a typo in a setting still
+    reds.
 
     Measured before this (16 Dec): `KIT_GUARD` exported `TDT_KIT` into every guarded command, so
     `make verify-fast`'s suite stage died at collection -- `unknown environment variable(s):
@@ -228,7 +230,8 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
     """Derived, not enumerated: the three later families red here, not after a lane hits them.
 
     `Settings` refuses every unknown `TDT_` name; the guard's own sources may mention `TDT_` names
-    (its parameters, the capacity helper's, the test runner's), and every one not declared by the app
+    (its parameters, the capacity helper's, the test runner's), and every one not declared by the
+    app
     must be kept from the child. Setting every derived name at once runs the Settings-building
     suite; a hand-maintained mirror would pass while missing a family, as it did on 16 Dec.
     """
@@ -261,7 +264,9 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
     assert row["kit"] == "verify-fast" and row["exit"] == 0, row
 
 
-def test_the_capacity_helper_strips_every_derived_parameter_before_the_child(tmp_path: Path) -> None:
+def test_the_capacity_helper_strips_every_derived_parameter_before_the_child(
+    tmp_path: Path,
+) -> None:
     """The helper forks the child, so it is the second launch path that must strip them too.
 
     The helper is taken directly (`python -m harness.core.capacity guard`) with the pytest

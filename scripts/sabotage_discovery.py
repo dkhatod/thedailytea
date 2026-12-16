@@ -233,10 +233,12 @@ def unproved(
 
 
 def coverage_parameter_proofs(root: Path) -> int:
-    """Catalogued instruments carrying a parameter proof, read from the registry that owns the proofs.
+    """Catalogued instruments carrying a parameter proof, read from the registry that owns the
+    proofs.
 
     This line used to read `PARAMETER_PROOFS`, a dict nobody wired, so `make sabotage` printed
-    `0/15 instrument(s) with a parameter proof` while `make parameter-proofs` proved twelve in the same
+    `0/15 instrument(s) with a parameter proof` while `make parameter-proofs` proved twelve in the
+    same
     tree and the owner was told the zero (15 Dec review). A number with two owners disagreed
     with itself; `harness/parameter_proofs.toml` is now the only one, and `make tip-audit` reds if
     this and the registry ever separate again.

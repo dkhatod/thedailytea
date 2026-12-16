@@ -71,7 +71,7 @@ def rules(path: Path | None = None) -> tuple[RenditionRule, ...]:
 
 @cache
 def _loaded(path: Path) -> tuple[RenditionRule, ...]:
-    """One table read once per path: a parameter test points `TABLE` at another file and reads it."""
+    """One table read once per path: a parameter test points `TABLE` elsewhere and reads it."""
     document = json.loads(path.read_text())
     return tuple(RenditionRule.model_validate(one) for one in document["rules"])
 

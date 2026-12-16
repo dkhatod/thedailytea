@@ -12,7 +12,8 @@ this file is the order made executable:
 
 - **the tree answers, not the brief.** Every row below is measured when it is written. A path row
   is `test -f`/`test ! -e`; a count row is the command that counts, baked in; a target row is the
-  census `make explain` prints; an env row reads the module that owns the parameter. Nothing is typed
+  census `make explain` prints; an env row reads the module that owns the parameter. Nothing is
+  typed
   from a paragraph, so the 22-path class cannot recur in a document that cites this file.
 - **a row whose command fails is not written.** It becomes a *finding* on stderr with the seed it
   came from. A green file that quietly dropped a claim is the failure this repository pays for

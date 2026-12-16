@@ -36,8 +36,7 @@ from app.services.curated_compose import compose_plans
 ROOT = Path(__file__).resolve().parents[2]
 
 #: `slow`: every node here composes the owner's two measured nights through the product composer
-#: (~60 s a night, 121 s the parameter's two style arms; measured 13 December 2026) and this road has no
-#: bundle cache -- the plans are the oracle -- so the fast lane would pay it in full every run.
+#: (~60 s a night, 121 s the parameter's two arms; 13 Dec 2026); no bundle cache, so every run pays.
 pytestmark = pytest.mark.slow
 
 #: The two real nights the lane names: refetched, so the native titles exist for the spine.
@@ -192,21 +191,21 @@ def test_second_consumer_two_desks_compose_their_own_pages_in_one_paper(name: st
     assert {str(one["name"]) for one in youtube} == {"feature", "wall"}, (
         f"{name}: the YouTube desk printed {youtube}"
     )
-    # Two desks, two compositions, one paper: the plate's own page and the wall's, and the
-    # desk each page states.
+    # Two desks, two compositions, one paper: the plate's own page and the wall's, and the desk each
+    # page states.
     assert _desk_pages(plan, "anime"), f"{name}: the Anime desk drew no page"
     assert len(_desk_pages(plan, "youtube")) == 2, f"{name}: the YouTube desk lost a page"
     # The Anime page carries the Anime route's letterhead: a desk with a route of its own
     # prints that route's marks on the pages it draws.
     #
     # **What this test no longer asserts (7 Dec 2026).** It used to demand that *every* page
-    # carries its own desk's letterhead. That is not true for a desk with no route of its
-    # own: the Substack desk's pages keep the News route's marks (`label` roles), because the
-    # recipe draws the run and the desk's own page compositor re-stamps the page's desk
-    # afterwards. It is a real gap against G16 ("a form never repaints another department's
-    # pages"), it predates this lane, and it belongs to the desk-composition seam rather
-    # than to a test of two composed desks. Recorded in TASK-DK0564 rather than asserted
-    # here, so this file keeps guarding what it can prove.
+    # carries its own desk's letterhead. That is not true for a desk with no route of its own: the
+    # Substack desk's pages keep the News route's marks (`label` roles), because the recipe draws
+    # the run and the desk's own page compositor re-stamps the page's desk afterwards. It is a real
+    # gap against G16 ("a form never repaints another department's pages"), it predates this lane,
+    # and it belongs to the desk-composition seam rather than to a test of two composed desks.
+    # Recorded in TASK-DK0564 rather than asserted here, so this file keeps guarding what it can
+    # prove.
     style = load_style()
     desk_of_route = {row.route_id: row.desk_id for row in style.form_routes}
     anime_marks = {
@@ -244,8 +243,8 @@ def test_the_atelier_spine_prints_the_refetched_native_title() -> None:
 #: lane that touches a form moves them by design.
 COMPOSED_DESKS = ("anime", "youtube")
 
-#: The roles excluded for the same reason: the colophon prints the paper's own findings, so it
-#: MUST change when the paper states a new reason.
+#: The roles excluded for the same reason: the colophon prints the paper's own findings, so it MUST
+#: change when the paper states a new reason.
 EXCLUDED_ROLES = ("colophon",)
 
 
@@ -292,7 +291,7 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
         compared += 1
         if got != want:
             moved.append(f"{name} {key}")
-    # A liveness floor, not a page count: the baseline holds 20 pages for the 1 December night
-    # and 22 for the 30 November one, so a night that compared a handful measured nothing.
+    # A liveness floor, not a page count: the baseline holds 20 pages for the 1 December night and
+    # 22 for the 30 November one, so a night that compared a handful measured nothing.
     assert compared > 15, f"{name}: the oracle compared only {compared} pages: it measured nothing"
     assert not moved, f"pages of other desks moved: {moved}"

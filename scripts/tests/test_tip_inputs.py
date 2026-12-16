@@ -2,7 +2,7 @@
 
 `tip_audit.certs` compares a content digest of a wall's input set, so this module decides whether a
 red wall keeps a green stamp. A hand-written table is a second opinion about a command that nobody
-measures: `WALLS` listed the two modules `parameter-proofs` runs and not `scripts/size_budgets.json`,
+measures: `WALLS` named the two modules `parameter-proofs` runs, not `scripts/size_budgets.json`,
 which those modules *count*, so the file whose change moved the number did not move the stamp.
 
 The derivation fixes that where it was written. It is **not** a substitute for the table, and the
@@ -58,9 +58,9 @@ def _carried(one: str, tracked: frozenset[str]) -> bool:
 def test_the_budget_file_parameter_proofs_counts_is_one_of_its_inputs() -> None:
     """The bug the lane was opened for: a file the proof modules *count*, derived not tabulated.
 
-    `parameter_inputs.py` reads `scripts/size_budgets.json` by path, so a change to a budget moves the
-    number `parameter-proofs` prints -- and the declared table did not name it, which is how a red wall
-    kept a green certificate.
+    `parameter_inputs.py` reads `scripts/size_budgets.json` by path, so a change to a budget moves
+    the number `parameter-proofs` prints -- and the declared table did not name it, which is how a
+    red wall kept a green certificate.
     """
     assert "scripts/size_budgets.json" in tip_inputs.inputs_for("make parameter-proofs")
 

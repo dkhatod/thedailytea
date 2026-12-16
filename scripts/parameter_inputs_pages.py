@@ -1,6 +1,7 @@
 """The parameter proofs for the numbers a *census page* prints: one more row, one more number.
 
-`scripts/parameter_inputs.py` proves the numbers a lane reads off a gate's own output (a size budget,
+`scripts/parameter_inputs.py` proves the numbers a lane reads off a gate's own output (a size
+budget,
 a spawn pin, a card row, an impact fan-in). The numbers left unproved tonight were a different
 shape: each is printed by a **page** that sweeps a tree — the doc citations, the capacity price,
 the claim score, the denominator, the tier census and the scenario corpus's case count — and each
@@ -21,8 +22,10 @@ the corpus (`cases_spawn.py`, because a case is code). Both use `restored`, whic
 What these cannot see, in one line: whether the number is **right**. A page can count a phantom
 citation it invented and still be wrong about a real one; only a labelled corpus (I4) prices that.
 
-The registry (`harness/parameter_proofs.toml`) names these functions; `scripts/parameter_proofs.py` runs
-them and merges this `PROOFS` with the ones in `parameter_inputs.py`. The split is the 700-line ceiling
+The registry (`harness/parameter_proofs.toml`) names these functions; `scripts/parameter_proofs.py`
+runs
+them and merges this `PROOFS` with the ones in `parameter_inputs.py`. The split is the 700-line
+ceiling
 and one responsibility: this module owns the *fixtures a page needs*, that one owns the gate
 outputs.
 """
@@ -133,7 +136,8 @@ def a_phantom_citation_moves_the_doc_census() -> str:
 
     The row stood `unproved` for a night because the honest step was said to be "a `--root` on the
     checker". It does not need one: `scan(root)` and `seen(root)` already take the tree, and the
-    CLI is only the default. So the parameter is a line on a page in a temp tree, and the direction is
+    CLI is only the default. So the parameter is a line on a page in a temp tree, and the direction
+    is
     two numbers at once — the sweep read one more citation and found one.
     """
     root = Path(tempfile.mkdtemp(prefix="parameter-citations-"))
@@ -188,7 +192,8 @@ def _capacity_numbers(receipts: Path) -> tuple[int, int]:
 def a_receipt_moves_the_capacity_price() -> str:
     """`make capacity-report`: one more receipt is one more row, in its class and in the header.
 
-    The page prices command classes from a receipts file, and `--path` is the parameter. Two directions,
+    The page prices command classes from a receipts file, and `--path` is the parameter. Two
+    directions,
     because the number a lane acts on is per class *and* the total: a second `pytest` run moves the
     `raw pytest` row's `n` by one, and a `make verify-static` run instead moves the total without
     touching `pytest` — a page that counted every row into every class would pass the first and
@@ -246,7 +251,8 @@ def a_judged_row_moves_the_claim_score() -> str:
 
     The page a lane quotes ("hit 60 %") is computed from resolved claims only, and an open
     prediction must not move it — that is the whole distinction the quarantine exists for. So the
-    parameter is an outcome row in the same register: `0` resolved with the prediction alone, `1` with
+    parameter is an outcome row in the same register: `0` resolved with the prediction alone, `1`
+    with
     its judgement, `0` again when the outcome row is removed.
     """
     with tempfile.TemporaryDirectory(prefix="parameter-claims-") as tmp:
@@ -489,7 +495,8 @@ def a_labelled_case_moves_the_scenario_count() -> str:
     """`make scenarios`: the case count is the corpus on disk, so one more case is one more judged.
 
     The summary line prints `48 cases`, and a corpus's whole claim is that the number is what was
-    judged: a typed 48 is a page agreeing with a corpus nobody grew. So the parameter is the corpus -
+    judged: a typed 48 is a page agreeing with a corpus nobody grew. So the parameter is the corpus
+    -
     one more `Case` in `cases_spawn.py`, appended inside `restored` and put back byte for byte -
     and the direction is the summary's total and nothing else, because the added case is copied
     from one that holds: 48 cases → 49 with no instrument below its floor, then 48 again.
@@ -575,7 +582,8 @@ def a_phantom_red_moves_the_escape_count() -> str:
     )
 
 
-#: The proofs this module owns, by the name a row's `proof` field uses. `scripts/parameter_proofs.py`
+#: The proofs this module owns, by the name a row's `proof` field uses.
+#: `scripts/parameter_proofs.py`
 #: merges this with `parameter_inputs.PROOFS`; a row naming a name in neither is red.
 PROOFS: dict[str, Callable[[], str]] = {
     "a_phantom_citation_moves_the_doc_census": a_phantom_citation_moves_the_doc_census,

@@ -1,10 +1,9 @@
 """Seeded-lake falsifiers for the canned visibility reports.
 
-Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing
-a slow test, a regression, a flake, a 3x signature, corpus-reason skips, an
-env-flag-correlated failure, parameter-only failures, order dependence, cache
-spans and an untrustworthy run — then asserts every report's markdown names
-the expected nodeid/signature/count. Also covers the ``run_sql`` guard and
+Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing a slow test, a
+regression, a flake, a 3x signature, corpus-reason skips, an env-flag-correlated failure,
+parameter-only failures, order dependence, cache spans and an untrustworthy run — then asserts every
+report's markdown names the expected nodeid/signature/count. Also covers the ``run_sql`` guard and
 the missing-lake graceful path.
 """
 
@@ -28,9 +27,9 @@ sys.path.insert(0, str(TOOL_DIR))
 import tdt_test_visibility as _pkg  # noqa: E402
 from tdt_test_visibility import reports  # noqa: E402
 
-# Shared lake seeding, loaded by path: pytest's importlib mode never puts
-# this directory on sys.path (see test_schemathesis_app.py). The schema
-# comes from lake.ensure_schema — never a hand-copied DDL here.
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts this directory on sys.path
+# (see test_schemathesis_app.py). The schema comes from lake.ensure_schema — never a hand-copied DDL
+# here.
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
 assert _seed_spec is not None and _seed_spec.loader is not None
 _seedutil = importlib.util.module_from_spec(_seed_spec)
@@ -138,7 +137,9 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         r05=("failed", 300.0, "assertion", CORPUS_SIG_2),
     )
     every(
-        "test_parameter.py::test_workers_sensitive", 150.0, r11=("failed", 150.0, "assertion", PARAMETER_SIG)
+        "test_parameter.py::test_workers_sensitive",
+        150.0,
+        r11=("failed", 150.0, "assertion", PARAMETER_SIG),
     )
     every("test_order.py::test_polluted", 250.0, r03=("failed", 250.0, "assertion", ORDER_SIG))
     every("test_order.py::test_cofail", 250.0, r03=("failed", 250.0, "assertion", COFAIL_SIG))
@@ -294,8 +295,8 @@ def test_slow_report(conn: duckdb.DuckDBPyConnection) -> None:
 
 
 def test_slow_report_orders_sub_ms_tests_by_total_us() -> None:
-    # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates
-    # them, so the slow report must rank the 900 µs test first at 0.9 ms.
+    # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates them, so the slow
+    # report must rank the 900 µs test first at 0.9 ms.
     conn = seed_conn()
     try:
         insert_run(
@@ -659,10 +660,9 @@ def _budget_row(md: str, metric: str) -> list[str]:
 def test_error_budget_breach_on_flake_metric(tmp_path: Path) -> None:
     conn = duckdb.connect(str(_budget_desk_lake(tmp_path)), read_only=True)
     try:
-        # Window = latest 3 runs (d04-d06); prior window = d01-d03.
-        # Flake: 1 of 8 tested nodeids flaky (alpha flaky_two) = 12.5% > 2%.
-        # Failure: 4 of 23 decided results failed = 17.39% > 5% (1 skipped excluded).
-        # Drift: p95 300 ms vs prior 100 ms = +200% > 20% budget.
+        # Window = latest 3 runs (d04-d06); prior window = d01-d03. Flake: 1 of 8 tested nodeids
+        # flaky (alpha flaky_two) = 12.5% > 2%. Failure: 4 of 23 decided results failed = 17.39% >
+        # 5% (1 skipped excluded). Drift: p95 300 ms vs prior 100 ms = +200% > 20% budget.
         md = reports.run_report("error-budget", conn=conn, params={"runs_window": 3})
         flake = _budget_row(md, "flake_rate")
         assert flake[1] == "12.5" and flake[2] == "2" and flake[3] == "BREACH"
@@ -951,9 +951,8 @@ def test_pre_column_lake_degrades_until_writable_connect(
 def test_every_description_is_a_catalogue_row() -> None:
     """`report --list` is an index, not an essay: one scannable line per row.
 
-    The reading guide (thresholds, heuristics, what a column means) belongs in
-    the spec module's docstring; the description is what a reader skims in the
-    catalogue and sees above the table.
+    The reading guide (thresholds, heuristics, what a column means) belongs in the spec module's
+    docstring; the description is what a reader skims in the catalogue and sees above the table.
     """
     over = {
         name: len(spec.description)

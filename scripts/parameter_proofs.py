@@ -1,4 +1,5 @@
-"""`parameter proofs`: the page — which numbers a lane acts on, which proofs move them, which are not.
+"""`parameter proofs`: the page — which numbers a lane acts on, which proofs move them, which are
+not.
 
 `scripts/sabotage.py` proves a *guard* can fail by mutating code. It cannot see a **number**: on
 15 Dec four counted claims were wrong or unmeasurable and every one was caught by a human asking,
@@ -29,7 +30,8 @@ Ad hoc, those were luck. This module and `harness/parameter_proofs.toml` are the
   `harness/selftest.toml` declares as `expect = "row"` with no row here is still derived and named.
 
 **Why the proofs are not pytest tests.** They change files other lanes' tests read, and
-`make verify-fast` runs `pytest ... harness/tests scripts/tests -n auto`; a parameter proof running in
+`make verify-fast` runs `pytest ... harness/tests scripts/tests -n auto`; a parameter proof running
+in
 that pool mutates `docs/harness/HEAD.md` and `harness/tests/test_selftest.py` while another worker
 reads them. So they run one at a time, by the registry, as its own command — and a row whose
 `proof` names no function in `PROOFS` is red, so deleting a proof cannot pass silently either.
@@ -64,10 +66,13 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 from parameter_inputs import PROOFS as GATE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
 from parameter_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
-from parameter_inputs_pages import PROOFS as PAGE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
+from parameter_inputs_pages import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    PROOFS as PAGE_PROOFS,
+)
 
 #: Every proof this registry can run. Two modules because the 700-line ceiling is real: the gate
-#: outputs (`parameter_inputs`) and the census pages (`parameter_inputs_pages`), merged here so a row names
+#: outputs (`parameter_inputs`) and the census pages (`parameter_inputs_pages`), merged here so a
+#: row names
 #: one function and the page cannot tell which module it lives in.
 PROOFS: dict[str, Any] = {**GATE_PROOFS, **PAGE_PROOFS}
 
@@ -211,7 +216,8 @@ def derived_numbers(path: Path = SELFTEST_MANIFEST) -> tuple[Row, ...]:
 #: go on describing a target or a pin that is gone.
 #:
 #: Why here, and not in `scripts/tip_audit.py` where this table was cut: the wall a lane *types* is
-#: `make parameter-proofs`, and while the only copy lived in the audit the page derived its denominator
+#: `make parameter-proofs`, and while the only copy lived in the audit the page derived its
+#: denominator
 #: from `harness/selftest.toml` alone -- so deleting any number whose witness is not a `row`
 #: instrument left this wall green while the audit beside it named the row. One owner, two readers:
 #: `witness_gaps` below is the whole check and both call it, so neither keeps a second opinion. The
@@ -302,7 +308,8 @@ def witness_gaps(root: Path = ROOT) -> tuple[tuple[str, str], ...]:
             gaps.append(
                 (
                     name,
-                    f"{where} still declares this number and harness/parameter_proofs.toml registers no"
+                    f"{where} still declares this number and harness/parameter_proofs.toml "
+                    f"registers no"
                     f" row for it: {len(registry)} row(s), none of them this name",
                 )
             )
@@ -312,7 +319,8 @@ def witness_gaps(root: Path = ROOT) -> tuple[tuple[str, str], ...]:
             gaps.append(
                 (
                     row.name,
-                    "registered, and no witness outside harness/parameter_proofs.toml declares it: name"
+                    "registered, and no witness outside harness/parameter_proofs.toml declares "
+                    "it: name"
                     " the artefact that would miss it, or deleting this row would red nothing",
                 )
             )
@@ -393,9 +401,12 @@ def render(verdicts: tuple[Verdict, ...]) -> str:
     )
     if missing:
         named = ", ".join(v.row.name for v in verdicts if v.state == NO_PROOF)
-        lines.append(f"parameter proofs: NOT MEASURED — {missing} number(s) no input has moved: {named}")
+        lines.append(
+            f"parameter proofs: NOT MEASURED — {missing} number(s) no input has moved: {named}"
+        )
     lines.append(
-        "parameter proofs: what this cannot see — whether a number is *right*, and one whose instrument"
+        "parameter proofs: what this cannot see — whether a number is *right*, and one whose "
+        "instrument"
         " is in neither WITNESSES, this registry, nor PROOFS: it is undeclared, so no wall can"
         " miss it until somebody names it in the table above"
     )
@@ -429,13 +440,17 @@ def main(argv: list[str]) -> int:
         at = rest.index("--only")
         if at + 1 >= len(rest):
             print(
-                f"parameter-proofs: --only needs a row name - nothing measured\n{USAGE}", file=sys.stderr
+                f"parameter-proofs: --only needs a row name - nothing measured\n{USAGE}",
+                file=sys.stderr,
             )
             return 2
         only = rest[at + 1]
         del rest[at : at + 2]
     if rest:
-        print(f"parameter-proofs: no such argument {rest} - nothing measured\n{USAGE}", file=sys.stderr)
+        print(
+            f"parameter-proofs: no such argument {rest} - nothing measured\n{USAGE}",
+            file=sys.stderr,
+        )
         return 2
     try:
         registry = load_registry()

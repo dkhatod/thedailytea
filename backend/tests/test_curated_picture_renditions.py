@@ -279,7 +279,7 @@ def test_second_consumer_anilist_cover_takes_its_rendition_by_data() -> None:
 
 
 def test_parameter_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
-    """Change one row of the table and the chosen file changes: the parameter is the data (law 2/3)."""
+    """Change one row of the table and the file changes: the parameter is the data (law 2/3)."""
     real = json.loads(table.TABLE.read_text())
     for rule in real["rules"]:
         if rule["id"] == "anilist-cover":

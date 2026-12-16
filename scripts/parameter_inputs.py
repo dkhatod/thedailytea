@@ -10,7 +10,8 @@ Every function returns the line the page prints — `0 over budget → 1 → 0`,
 merely *ran* proves nothing: the assertion is that the number moved, in that direction, and that
 the tree came back.
 
-`scripts/parameter_proofs.py` is the page (the registry, the census, the exit codes); this is what it
+`scripts/parameter_proofs.py` is the page (the registry, the census, the exit codes); this is what
+it
 runs. The split is the 700-line ceiling, not a taste: the two together are what the front door
 runs, and a page that also held six fixtures would have no room for the seventh instrument.
 """
@@ -122,7 +123,8 @@ def one_line_at_budget_reds_the_size_gate() -> str:
     """`scripts/check_sizes.py`: a file AT its budget is the tightest row, not a display.
 
     This is the claim that was wrong tonight ("100 % cannot detect growth"): a 715/715 row plus one
-    line prints `1 over budget` and exits 1, and the same tree without the line exits 0. The parameter is
+    line prints `1 over budget` and exits 1, and the same tree without the line exits 0. The
+    parameter is
     one line in the file a lane would edit; the predicted direction is the count of files over
     budget, 0 → 1.
     """
@@ -137,9 +139,13 @@ def one_line_at_budget_reds_the_size_gate() -> str:
         )
     before = _python("scripts/check_sizes.py", "--quiet")
     if not before.ok or "0 over budget" not in _output(before):
-        raise ProofFailed(f"the size gate is already red before the parameter: {_output(before)[-400:]}")
+        raise ProofFailed(
+            f"the size gate is already red before the parameter: {_output(before)[-400:]}"
+        )
     with restored(path):
-        path.write_bytes(path.read_bytes() + b"\n# parameter proof: one line over a recorded budget\n")
+        path.write_bytes(
+            path.read_bytes() + b"\n# parameter proof: one line over a recorded budget\n"
+        )
         red = _python("scripts/check_sizes.py", "--quiet")
     red_output = _output(red)
     if red.code != 1:
@@ -230,7 +236,8 @@ def a_result_type_is_not_a_spawn() -> str:
     if real.get("harness") != pins["harness"]:
         raise ProofFailed(
             f"the counter reads {real.get('harness')} spawns under harness/ against a pin of "
-            f"{pins['harness']}: the pin is red before the parameter, so this proof cannot attribute it"
+            f"{pins['harness']}: the pin is red before the parameter, so this proof cannot "
+            "attribute it"
         )
     honest = module.raw_spawns
     module.raw_spawns = _pre_fix_counter(module)  # pyrefly: ignore[missing-attribute]
@@ -391,7 +398,8 @@ def _impact(root: Path, rel: str) -> tuple[int, int]:
 def an_importer_moves_the_fan_in() -> str:
     """`scripts/impact.py`: one importer in, one more on the fan-in line; delete it, one fewer.
 
-    The number that shipped wrong tonight was a fan-in nobody had moved. The parameter is an importer
+    The number that shipped wrong tonight was a fan-in nobody had moved. The parameter is an
+    importer
     in a fixture checkout: 2 with `pkg/user.py` and the test that imports the same module, 1 with
     `pkg/user.py` deleted, 2 again when it is written back — and the file itself is untouched, so
     the direction cannot be read off the change you made.
@@ -491,7 +499,8 @@ def a_scoped_command_moves_the_rate() -> str:
 def a_new_session_moves_the_discovery_count() -> str:
     """`scripts/trial_report.py`: sessions, and how many of them found a scoped tool.
 
-    The parameter is one receipt line, not the tree, because the number is arithmetic over rows: a lane
+    The parameter is one receipt line, not the tree, because the number is arithmetic over rows: a
+    lane
     at 10:00 and 10:10 is one session with one discovery; a third run at 20:00 -- no scoped tool --
     is 2 sessions and still 1 discovery, and `gap_s` at 20 h collapses it back to 1 and 1. The
     invocation trap is the direction that matters: the same three rows are *two* tool invocations
@@ -556,7 +565,8 @@ def _owns_census(term: str) -> tuple[int, dict[str, int]]:
 def an_owner_moves_the_owns_page() -> str:
     """`scripts/owns.py`: one symbol whose name carries the term is one more row, in that kind.
 
-    The row is derived from the tree -- contracts, checks, rules, constants, tests -- so the parameter
+    The row is derived from the tree -- contracts, checks, rules, constants, tests -- so the
+    parameter
     is one module-level constant whose own name holds the word `enlarge`: the page must print one
     more owner and one more `constant`, and the delete of a source or a rank that stopped
     matching would print fewer. This is the number the blind lanes lost their minutes to, and a
@@ -568,7 +578,8 @@ def an_owner_moves_the_owns_page() -> str:
     if not kinds.get("constant"):
         raise ProofFailed(f"`owns {term}` printed no `constant` row to grow: {kinds}")
     parameter = (
-        b"\n\n# parameter proof: a constant whose own name carries the term\nENLARGED_PROOF_PARAMETER = 1\n"
+        b"\n\n# parameter proof: a constant whose own name carries the term\n"
+        b"ENLARGED_PROOF_PARAMETER = 1\n"
     )
     with restored(path):
         path.write_bytes(path.read_bytes() + parameter)

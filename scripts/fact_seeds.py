@@ -363,7 +363,8 @@ def env_facts() -> tuple[Seed, ...]:
     """Environment parameters a brief names, read from the module that owns them.
 
     Twice in 30 lanes a brief named a path or a variable that had been renamed (`env_absent`,
-    `path_absent`), and both times the lane read three files to find out. The parameter's *name* and its
+    `path_absent`), and both times the lane read three files to find out. The parameter's *name* and
+    its
     *owner file* are the fact; the reader is one `sed`.
 
     Also the correction this round: `recon/lake.md:1` still says the runs dir is

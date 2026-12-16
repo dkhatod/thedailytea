@@ -31,14 +31,14 @@ from .table import Cut
 WORD_CUT = "fit.word_wider_than_measure"
 
 #: The reason a text records when a character had to be substituted: one per text, with each
-#: codepoint and how often it appeared. A paper may never refuse for a glyph its face lacks
-#: (the owner's rule, 16 November), so an uncovered character is drawn as something the face
-#: has and the edition says which and how many.
+#: codepoint and how often it appeared. A paper may never refuse for a glyph its face lacks (the
+#: owner's rule, 16 November), so an uncovered character is drawn as something the face has and the
+#: edition says which and how many.
 GLYPH_MISSING = "typeset.glyph_missing"
 
-#: What an uncovered character draws as when NFKD has no base the face covers. Small on
-#: purpose: an entry is a drawing decision, and the reader draws the substitution because the
-#: breaker writes it into the plan's text. A character not named here draws as `?`.
+#: What an uncovered character draws as when NFKD has no base the face covers. Small on purpose: an
+#: entry is a drawing decision, and the reader draws the substitution because the breaker writes it
+#: into the plan's text. A character not named here draws as `?`.
 SUBSTITUTIONS: Mapping[str, str] = {
     "\u21a9": "<-",  # leftwards arrow with hook: a return key, common in extracted posts
     "\u21aa": "->",  # rightwards arrow with hook
@@ -53,9 +53,9 @@ SUBSTITUTIONS: Mapping[str, str] = {
 #: The last resort, and the character it is measured at.
 UNKNOWN_CHAR = "?"
 
-#: One day breaks the same text at the same measure thousands of times. The memo is
-#: bounded and keeps no caller's findings: a hit replays the reasons into the caller's
-#: own list. The weak reference makes a reused `id` of a collected cut a miss.
+#: One day breaks the same text at the same measure thousands of times. The memo is bounded and
+#: keeps no caller's findings: a hit replays the reasons into the caller's own list. The weak
+#: reference makes a reused `id` of a collected cut a miss.
 _LINES_MAX = 16_384
 _LINES: dict[
     tuple[object, ...],
@@ -77,9 +77,8 @@ class Line:
 
 #: The dashes a browser breaks after: the en dash and the em dash (UAX #14's BA and B).
 DASHES = "\u2013\u2014"
-#: An unbreakable piece of text. A dash or a hard hyphen stays with the piece before it
-#: (page kit §3), so `well-known` offers one break, after `well-`, and `Saturday—but` one,
-#: after the em dash.
+#: An unbreakable piece of text. A dash or a hard hyphen stays with the piece before it (page kit
+#: §3), so `well-known` offers one break, after `well-`, and `Saturday—but` one, after the em dash.
 PIECE = re.compile(rf"[^\s{DASHES}-]*[{DASHES}-]+(?=\S)|[^\s{DASHES}-]+|[{DASHES}-]+")
 
 
@@ -186,10 +185,10 @@ def glyph_reason(missing: Counter[str]) -> Reason:
 
 
 #: The widest piece already measured, by the cut that measured it: `{(id(cut), text, size_px,
-#: tracking_px): (cut, px)}`. The pour asks the same question tens of thousands of times — one
-#: body text of the 28 Nov desk day was measured 38 262 times — so the answer is measured once.
-#: The cut is held with the answer and checked by identity: an address that a collected cut
-#: freed is never read as another cut's table.
+#: tracking_px): (cut, px)}`. The pour asks the same question tens of thousands of times — one body
+#: text of the 28 Nov desk day was measured 38 262 times — so the answer is measured once. The cut
+#: is held with the answer and checked by identity: an address that a collected cut freed is never
+#: read as another cut's table.
 _MEASURED: dict[tuple[int, str, float, float], tuple[Cut, float]] = {}
 
 #: Upper bound on the measurement cache: a paper's worth of words, cleared rather than grown.
@@ -258,7 +257,8 @@ def fit_lines(
 
     The size follows the measure by exact scaling, `size * measure / widest piece`, which reaches
     the widest legal size in one pass and at most three; a search ladder would be a second
-    negotiation. `floor_share` bounds how small it may go; it is a parameter because the honest floor
+    negotiation. `floor_share` bounds how small it may go; it is a parameter because the honest
+    floor
     is "the smallest size this weight may print at", which belongs to the style, not here. The
     default is low enough that a 44 px head in a 141 px cell resolves to 26 px instead of being
     refused — 0.6 refused it, and a refusal is for cells no legal size can serve. When even the
@@ -274,8 +274,8 @@ def fit_lines(
         piece_px = widest_piece_px(text, cut, chosen, tracking_px)
         if measure_px <= 0 or piece_px <= measure_px:
             break
-        # Rounded *down* to a tenth: rounding up put the piece 0.05 px over the measure, so the
-        # loop stalled at a size that still cut the word (observed on the fixture below).
+        # Rounded *down* to a tenth: rounding up put the piece 0.05 px over the measure, so the loop
+        # stalled at a size that still cut the word (observed on the fixture below).
         fits = math.floor(chosen * (measure_px / piece_px) * 10) / 10
         exact = max(floor_px, fits)
         if exact >= chosen:

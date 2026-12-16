@@ -1,8 +1,8 @@
 """The scrim's stated side is data: one row moves the burn, and a second host takes it too.
 
 `top` is a new stated side of the scrim (art call D245: the masthead's ground is a burn across the
-top band, not a patch box). `land.sh` asks a new form capability for a parameter and a second consumer,
-and both are small fast units here, on the real sampler and the real judge:
+top band, not a patch box). `land.sh` asks a new form capability for a parameter and a second
+consumer, and both are small fast units here, on the real sampler and the real judge:
 
 - **parameter**: change only `scrim_side` on the row (`left` -> `top`) and the ground the legibility
   sampler reads under the same run moves — the burn's densest part now sits under the letters.

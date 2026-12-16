@@ -1,11 +1,10 @@
 """The back page: the titles a reader can choose from, and the ending under them.
 
-
-These tests read the page the composer emits, not the plan that describes it. A capped
-front, a desk's leftover count and a fitter-held item must all reach the back with a desk, a
-source, a headline and a length; the set must be a page's worth with at most four rows from
-one source; and no two text boxes on the page may share a pixel. Every failed assertion here
-is either a silent disappearance or a page a reader cannot read.
+These tests read the page the composer emits, not the plan that describes it. A capped front, a
+desk's leftover count and a fitter-held item must all reach the back with a desk, a source, a
+headline and a length; the set must be a page's worth with at most four rows from one source; and no
+two text boxes on the page may share a pixel. Every failed assertion here is either a silent
+disappearance or a page a reader cannot read.
 """
 
 from __future__ import annotations
@@ -306,8 +305,8 @@ def test_the_phone_sets_one_column_and_may_turn_the_page() -> None:
     left = frame.margin_left_px
     for page in pages:
         for primitive in page.primitives:
-            # One column: every box stands inside it. A right-aligned count still starts
-            # inside the measure; a second column would start at its far edge.
+            # One column: every box stands inside it. A right-aligned count still starts inside the
+            # measure; a second column would start at its far edge.
             assert left - 1 <= primitive.x_px < left + frame.content_px
             assert primitive.x_px + primitive.w_px <= left + frame.content_px + 1
     printed = [item_id for page in pages for item_id in _rows(page)]
@@ -392,14 +391,14 @@ def test_compose_puts_the_back_last_with_the_fronts_spill_count(monkeypatch) -> 
     plan, by_id = _plan()
     spilled = {"desk.watching.spilled": _number("desk.watching.spilled", ("v1",))}
     monkeypatch.setattr(book, "spilled_from", lambda _sections: spilled)
-    # This base has no Fronts cap, so inject the post-pour truth at the seam: v1 did not
-    # reach a printed primitive. The real cap is proved in the Fronts-patch probe.
+    # This base has no Fronts cap, so inject the post-pour truth at the seam: v1 did not reach a
+    # printed primitive. The real cap is proved in the Fronts-patch probe.
     monkeypatch.setattr(book, "printed_ids", lambda *_pages: frozenset({"a1", "r1"}))
     composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id="a4")
-    # Decision 33 moves the edition's last page to the colophon; More stands immediately
-    # before it and still owns the mark and its rows. The record may take more than one page
-    # (it states its name, two charts with their sentences and the making-of), so the pin
-    # names the colophon's first page, not the paper's last.
+    # Decision 33 moves the edition's last page to the colophon; More stands immediately before it
+    # and still owns the mark and its rows. The record may take more than one page (it states its
+    # name, two charts with their sentences and the making-of), so the pin names the colophon's
+    # first page, not the paper's last.
     first_colophon = next(i for i, page in enumerate(composed.pages) if page.section == "colophon")
     last = composed.pages[first_colophon - 1]
     assert last.section == "more"
@@ -441,8 +440,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     finally:
         book.spilled_from = original  # type: ignore[assignment]
         book.printed_ids = original_ids  # type: ignore[assignment]
-    # The colophon follows More (decision 33): find the closing page by its mark, not
-    # by its index, so the pin keeps naming the ending after the extra page.
+    # The colophon follows More (decision 33): find the closing page by its mark, not by its index,
+    # so the pin keeps naming the ending after the extra page.
     last = next(
         page
         for page in reversed(composed.pages)
@@ -452,8 +451,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     words = _words(last)
     assert any(primitive.alt == END_MARK for primitive in last.primitives)
     assert goodbye in words
-    # Decision 33 adds the colophon after More; every page of it carries no mark, so the
-    # edition closes once however many pages the record takes.
+    # Decision 33 adds the colophon after More; every page of it carries no mark, so the edition
+    # closes once however many pages the record takes.
     assert not any(
         primitive.alt == END_MARK
         for page in composed.pages
@@ -465,8 +464,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     bye = next(p for p in last.primitives if goodbye in " ".join(line.text for line in p.lines))
     assert bye.y_px + bye.h_px <= mark.y_px, "the sentence looks forward, above the mark"
     assert mark.y_px + mark.h_px < END_FOOT_LIMIT["a4"], "the mark stands above the folio band"
-    # The folio on the back page names the page, not the preset: one folio, and it is the
-    # house one (the owner's fault 7).
+    # The folio on the back page names the page, not the preset: one folio, and it is the house one
+    # (the owner's fault 7).
     foot = [
         " ".join(line.text for line in primitive.lines)
         for primitive in last.primitives
@@ -503,8 +502,8 @@ def test_an_unprinted_leftover_keeps_the_editors_desk() -> None:
             },
         }
     )
-    # No ledger count names u1: the fitter held it, and the editor's reason is the only
-    # routing truth left (the real-day case the probe found on all 34 More rows).
+    # No ledger count names u1: the fitter held it, and the editor's reason is the only routing
+    # truth left (the real-day case the probe found on all 34 More rows).
     entries = collect_more(
         plan,
         by_id,
@@ -748,7 +747,8 @@ def test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given() -> None:
 
 
 def test_the_cap_is_style_data_so_moving_the_row_moves_the_paper() -> None:
-    """A parameter test: only `more.row.title_max_lines` changes, and the same row prints differently.
+    """A parameter test: only `more.row.title_max_lines` changes, and the same row prints
+    differently.
 
     A three-line phone title prints whole at the shipped cap (4) and shortened at 2, so the choice
     is data a designer tunes, not a constant in the row's code.

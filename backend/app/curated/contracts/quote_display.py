@@ -23,14 +23,14 @@ class QuoteDisplay(CuratedModel):
     """Which of a story's own quote blocks print as display quotes, and why.
 
     `quotes` is every quote block the body holds, `shown` how many print in the ruled, page-voice
-    treatment, and `inline` the block indices that print in the reading measure — the same words,
-    at the body's size, with a paragraph's gap and no rule. `reason` names the parameter the decision
-    obeyed (`art.quotes_displayed` with `quotes_displayed: 2` and `quotes: 5`), and
-    `pull_slot` when one of the shown blocks is the pull-quote standing where the author set it.
+    treatment, and `inline` the block indices that print in the reading measure — the same words, at
+    the body's size, with a paragraph's gap and no rule. `reason` names the parameter the decision
+    obeyed (`art.quotes_displayed` with `quotes_displayed: 2` and `quotes: 5`), and `pull_slot` when
+    one of the shown blocks is the pull-quote standing where the author set it.
     """
 
     quotes: int = Field(ge=0, description="Every quote block the story's own body holds.")
-    shown: int = Field(ge=0, description="How many print as display quotes: the parameter's number.")
+    shown: int = Field(ge=0, description="How many print as display quotes: the parameter's count.")
     inline: tuple[Index, ...] = Field(
         default=(),
         description="The block indices printed in the reading measure, in reading order.",

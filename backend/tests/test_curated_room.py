@@ -1,9 +1,8 @@
 """A followed topic prints as a room: the headline leads, breadth is a counted gauge (DK0554).
 
 The wire's stories carry a title, a summary and the outlets that filed each one. The room form
-negotiates with that material (ADR-0121): the lead's breadth picks the tier (how large the
-headline sets), the page keeps the blocks that fit and says which it dropped. Each test states
-one rule:
+negotiates with that material (ADR-0121): the lead's breadth picks the tier (how large the headline
+sets), the page keeps the blocks that fit and says which it dropped. Each test states one rule:
 
 - the `world` desk prints a room page, and the lead's gauge holds one tick per outlet;
 - a busy night and a quiet night print different forms (headline size), by data;
@@ -601,7 +600,8 @@ def test_a_second_desk_inherits_the_monument_by_data_alone() -> None:
 
 
 def test_a_few_newsrooms_stay_ticks_and_do_not_stretch_into_slabs() -> None:
-    """The mid night: six newsrooms print ticks at the parameter's widest pitch, beside the numeral."""
+    """The mid night: six newsrooms print ticks at the parameter's widest pitch, beside the
+    numeral."""
     style = load_style()
     page = _room_pages(_paper(style, [6, 4, 2]))[0]
     gauge = _gauge(page)

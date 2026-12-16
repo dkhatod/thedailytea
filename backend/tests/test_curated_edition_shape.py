@@ -284,8 +284,8 @@ def _with_spares(style, materials: int = 4, spares: int = 3):
         with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
         for index in range(materials)
     ]
-    # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its
-    # first sentence fits the narrowest cell the family gives it (three across).
+    # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its first
+    # sentence fits the narrowest cell the family gives it (three across).
     clean = (
         "The pier is rebuilt. "
         "The fleet came home to a quay that no longer leaked, and the town counted its boats."
@@ -331,7 +331,7 @@ def _with_band_share(style, share: float, *, per_edition: int = 2):
 
 
 def test_parameter_band_ration_prints_a_different_paper() -> None:
-    """`band_min_share` and `band_max_per_edition` are the parameters: change them, the paper changes."""
+    """`band_min_share` and `band_max_per_edition` are parameters: data alone changes the paper."""
     generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
     open_plan, open_facts = _with_spares(generous)
@@ -350,8 +350,8 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     """A second reading desk's read takes the same rationed band, from the same rows."""
     style = _second_consumer(STYLE)
     shape = style.pages.shape("short")
-    # Two reads print, so one band can take the first page end and the ration must state
-    # the second: a one-read shape can never prove a per-edition ration.
+    # Two reads print, so one band can take the first page end and the ration must state the second:
+    # a one-read shape can never prove a per-edition ration.
     frames = dict(shape.frames)
     frames["a4"] = frames["a4"].model_copy(update={"reads_max": 2})
     generous = shape.model_copy(
@@ -364,8 +364,8 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     style = style.model_copy(
         update={"pages": style.pages.model_copy(update={"shapes": {"short": generous}})}
     )
-    # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate),
-    # so the essays state a real sentence that fits the cell the band will give it.
+    # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate), so the
+    # essays state a real sentence that fits the cell the band will give it.
     clean = (
         "The pier is rebuilt. "
         "The fleet came home to a quay that no longer leaked, and the town counted its boats."
@@ -404,10 +404,9 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     assert chosen[0].params["form"] in {row.name for row in generous.band_forms}, (
         "the form is one the shape's own rows name"
     )
-    # The second band's refusal is not asserted here: the fixture's two reads no longer both
-    # leave a hole a band can fill (6 December scan of paragraph sizes found none, GAP-74), so
-    # only the first-desk ration test proves the refusal. The chosen band above is the
-    # second-consumer claim.
+    # The second band's refusal is not asserted here: the fixture's two reads no longer both leave a
+    # hole a band can fill (6 December scan of paragraph sizes found none, GAP-74), so only the
+    # first-desk ration test proves the refusal. The chosen band above is the second-consumer claim.
 
 
 def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
@@ -531,7 +530,7 @@ def test_parameter_band_family_preference_chooses_the_form() -> None:
 
 
 def test_parameter_band_columns_reshape_the_band() -> None:
-    """`band_columns` is the parameter: one column prints one cell, two print two, no code change."""
+    """`band_columns` is a parameter: one column prints one cell, two print two, no code."""
     wide = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 2)
     narrow = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 1)
     wide_plan, wide_facts = _with_spares(wide)
@@ -541,9 +540,9 @@ def test_parameter_band_columns_reshape_the_band() -> None:
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
 
     # The parameter reshapes the band it cannot fit across. A one-column band now keeps the day's
-    # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages
-    # that way: the layout "fixing" itself by deleting material). The count is the promise that
-    # matters here, and it is the same promise in both settings.
+    # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages that
+    # way: the layout "fixing" itself by deleting material). The count is the promise that matters
+    # here, and it is the same promise in both settings.
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
     assert len(_band_cells(narrow_paper)) == 2, "one column keeps both stories, stacked"
 
@@ -673,9 +672,9 @@ def test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_
     )
     assert len(paper.printed_bodies) == 2
     # Re-pinned 6 December (first moved by cc6e8761, whose desk plan leaves wire rows out of the
-    # selector's pool): this fixture now settles on two reads without cycling, so `settle_cycle`
-    # is no longer stated. The guard that remains is that no cycle error is raised and the
-    # paper prints the richer two. The cycle path wants a new fixture (GAP-74).
+    # selector's pool): this fixture now settles on two reads without cycling, so `settle_cycle` is
+    # no longer stated. The guard that remains is that no cycle error is raised and the paper prints
+    # the richer two. The cycle path wants a new fixture (GAP-74).
     assert not any(one.code == "layout.cut.label_mismatch" for one in paper.findings)
 
 

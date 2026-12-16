@@ -1,25 +1,22 @@
-"""One lake content, one markdown — for every report the package exposes.
+"""
+One lake content, one markdown — for every report the package exposes.
 
-The reader diffs last night's page against tonight's. That diff is only
-readable if the same lake renders the same bytes, so a report's row *order*
-must be decided by the report's own identity column and never by the physical
-order rows happen to sit in. Two renders of one lake disagreed because six
-reports sorted by a tied key with no tiebreaker: DuckDB's parallel
-aggregates hand the sort its input in a different order each execution and
-the sort is not stable with respect to it.
+The reader diffs last night's page against tonight's. That diff is only readable if the same lake
+renders the same bytes, so a report's row *order* must be decided by the report's own identity
+column and never by the physical order rows happen to sit in. Two renders of one lake disagreed
+because six reports sorted by a tied key with no tiebreaker: DuckDB's parallel aggregates hand the
+sort its input in a different order each execution and the sort is not stable with respect to it.
 
-Both falsifiers below are real, not hypothetical. The first renders one lake
-three times in one process. The second builds the *same* lake content twice
-with the rows inserted in opposite order — a rebuild, a re-ingest or a
-snapshot restore produces that, and the page must not change.
+Both falsifiers below are real, not hypothetical. The first renders one lake three times in one
+process. The second builds the *same* lake content twice with the rows inserted in opposite order —
+a rebuild, a re-ingest or a snapshot restore produces that, and the page must not change.
 
-The lake is seeded through ``seedutil`` (the lake's own schema) with one
-deliberate tie in every report: equal p95 ms, equal file totals, equal suite
-fail counts, equal skip totals, equal flip rates, equal risk scores. Its runs
-also share ``started_at`` in pairs, so the window boundary, "the latest run"
-and the modal parameter config are ties as well — the three places a report *picks*
-a row instead of sorting one. The data is a list of ``(table, columns)`` rows
-so the two lakes share one definition and differ only in insertion order.
+The lake is seeded through ``seedutil`` (the lake's own schema) with one deliberate tie in every
+report: equal p95 ms, equal file totals, equal suite fail counts, equal skip totals, equal flip
+rates, equal risk scores. Its runs also share ``started_at`` in pairs, so the window boundary, "the
+latest run" and the modal parameter config are ties as well — the three places a report *picks* a
+row instead of sorting one. The data is a list of ``(table, columns)`` rows so the two lakes share
+one definition and differ only in insertion order.
 """
 
 from __future__ import annotations
@@ -49,15 +46,14 @@ MODAL_PARAMETERS = '{"workers": 4}'
 OTHER_PARAMETERS = '{"workers": 8}'
 RARE_PARAMETERS = '{"workers": 2}'
 
-#: Runs share ``started_at`` in pairs, and the two newest share it too, so the
-#: lake has three ties the reports must resolve by key alone: the 20th/newest
-#: run cuts through the (r03, r04) pair, "the latest run" is (r22, r23), and the
-#: modal parameter config is 11 runs against 11.
+#: Runs share ``started_at`` in pairs, and the two newest share it too, so the lake has three ties
+#: the reports must resolve by key alone: the 20th/newest run cuts through the (r03, r04) pair, "the
+#: latest run" is (r22, r23), and the modal parameter config is 11 runs against 11.
 RUN_DAYS = {f"r{i:02d}": (i + 1) // 2 for i in range(1, 22)} | {"r22": 12, "r23": 12}
 RUN_IDS = sorted(RUN_DAYS)
 
-#: A test that exists in one run only: file-budget must not follow the run the
-#: lake happens to read first when the two newest runs tie on started_at.
+#: A test that exists in one run only: file-budget must not follow the run the lake happens to read
+#: first when the two newest runs tie on started_at.
 ONLY_IN = {"r22": ("test_tie.py::test_t", 100.0)}
 
 #: run_id -> nodeids that failed in it, with the signature they carried.
@@ -71,9 +67,12 @@ FAILURES = {
         ("test_gamma.py::test_e", "sig-four"),
         ("test_delta.py::test_f", "sig-five"),
     ],
-    # The modal parameter config is a tie, and these two fail only in the *other*
-    # one: which config counts as modal decides whether they appear at all.
-    "r12": [("test_parameter.py::test_k1", "sig-parameter"), ("test_parameter2.py::test_k2", "sig-parameter2")],
+    # The modal parameter config is a tie, and these two fail only in the *other* one: which config
+    # counts as modal decides whether they appear at all.
+    "r12": [
+        ("test_parameter.py::test_k1", "sig-parameter"),
+        ("test_parameter2.py::test_k2", "sig-parameter2"),
+    ],
 }
 
 #: nodeid -> (total_ms, max-note): 100.0 ms is shared by six tests on purpose.
@@ -157,15 +156,15 @@ def _rows() -> list[tuple[str, dict[str, Any]]]:
                     "platform": "macos",
                     "corpus_present": day % 3 != 0,
                     "model_files_present": True,
-                    # Two configs at 11 runs each: the modal config is a tie, so
-                    # which runs count as "nonmodal" must not be luck.
+                    # Two configs at 11 runs each: the modal config is a tie, so which runs count as
+                    # "nonmodal" must not be luck.
                     "parameters": _parameters(run_id),
                     "extra": "{}",
                 },
             )
         )
-        # Paired runs share a sha: the ledger has one row per sha, so a pair
-        # also ties on last_started_at.
+        # Paired runs share a sha: the ledger has one row per sha, so a pair also ties on
+        # last_started_at.
         rows.append(
             (
                 "git_snapshots",
@@ -206,8 +205,8 @@ def _rows() -> list[tuple[str, dict[str, Any]]]:
                 outcome, signature = "skipped", None
             else:
                 outcome, signature = "passed", None
-            # The one regression the report must find, and it lives in the
-            # newest run only: which run is "latest" is decided by a tiebreak.
+            # The one regression the report must find, and it lives in the newest run only: which
+            # run is "latest" is decided by a tiebreak.
             if run_id == "r23" and nodeid in ("test_reg.py::test_r1", "test_reg.py::test_r2"):
                 total_ms = 1000.0
             rows.append(
@@ -241,8 +240,8 @@ def _rows() -> list[tuple[str, dict[str, Any]]]:
                 },
             )
         )
-    # Two stages with equal span counts and equal outcome breakdowns: the
-    # cache report's aggregate order is the only thing that can separate them.
+    # Two stages with equal span counts and equal outcome breakdowns: the cache report's aggregate
+    # order is the only thing that can separate them.
     for job_id, ended, stage, duration, outcome in (
         ("job1", 1000, "cache", 30, "hit"),
         ("job1", 2000, "cache", 900, "miss"),
@@ -264,8 +263,8 @@ def _rows() -> list[tuple[str, dict[str, Any]]]:
                 },
             )
         )
-    # /a under two methods with identical numbers, /b slow, /c identical to
-    # /a POST: route alone is not a row identity.
+    # /a under two methods with identical numbers, /b slow, /c identical to /a POST: route alone is
+    # not a row identity.
     for route, method, duration, queries, base in (
         ("/a", "GET", 100.0, 12, 1000),
         ("/a", "POST", 100.0, 12, 2000),

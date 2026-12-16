@@ -3,7 +3,7 @@
 `land.sh` asks a new capability for a parameter and a second consumer. Both are fast units here, on
 the composer's own `render` and `compile_effects`:
 
-- **parameter**: state `feather_px` 0 and then 24 on a plate's row, nothing else — the plan's own mark
+- **parameter**: state `feather_px` 0 then 24 on a plate row, nothing else — the plan's mark
   changes, so a designer moves a foot with a number;
 - **second consumer**: state `picture_focal` on a *second host*'s picture (a news plate) and the
   plan carries it for the reader's `object-position`; state none and nothing is emitted, which is

@@ -33,8 +33,8 @@ _GROUPED_NUM_RE = re.compile(r"\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b")
 _DECIMAL_RE = re.compile(r"\b\d+\.\d+\b")
 _LONG_NUM_RE = re.compile(r"\b\d{4,}\b")
 
-# Message bodies are bounded so only a short scrubbed prefix of any long
-# prose (modeled item-body text) can survive into lake columns.
+# Message bodies are bounded so only a short scrubbed prefix of any long prose (modeled item-body
+# text) can survive into lake columns.
 _BODY_CAP = 120
 
 
@@ -186,9 +186,9 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
         note_attempt(row, event)
         note_location(row, payload)
         if kind == "phase.end":
-            # Duplicate reporters of ONE phase execution (same phase_id from
-            # several pids) count once: the first report wins, repeats of the
-            # same phase_id never re-add duration/outcome/failure.
+            # Duplicate reporters of ONE phase execution (same phase_id from several pids) count
+            # once: the first report wins, repeats of the same phase_id never re-add
+            # duration/outcome/failure.
             phase_id = event.get("phase_id")
             if phase_id is not None:
                 report_key = (phase_id, nodeid, str(event.get("phase")))
@@ -197,10 +197,9 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 seen_phase_reports.add(report_key)
             phase = event.get("phase")
             duration = _int_or_none(payload.get("duration_ms"))
-            # Judge Nov28 shape: a second pid reports the SAME execution with
-            # its own phase_id but identical node/phase/attempt/duration/
-            # outcome. That is one execution reported twice - count it once.
-            # (A repeat from the SAME pid is a separate report and still sums.)
+            # Judge Nov28 shape: a second pid reports the SAME execution with its own phase_id but
+            # identical node/phase/attempt/duration/ outcome. That is one execution reported twice -
+            # count it once. (A repeat from the SAME pid is a separate report and still sums.)
             reporter_key = (
                 nodeid,
                 str(phase),
@@ -226,8 +225,8 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 if isinstance(payload.get("failure"), str) and payload["failure"]:
                     row["_failure"] = row["_failure"] or payload["failure"]
             if payload.get("outcome") == "skipped" and row["_skip_reason_text"] is None:
-                # Re-scrub at ingest (events can come from any producer):
-                # same path/secret scrub and 120-char bound as samples.
+                # Re-scrub at ingest (events can come from any producer): same path/secret scrub and
+                # 120-char bound as samples.
                 raw_reason = _str_or_none(payload.get("skip_reason"))
                 if raw_reason:
                     row["_skip_reason_text"] = _scrub_sample(raw_reason) or None
@@ -377,9 +376,9 @@ def _refresh_signatures(conn: Any, signatures: Any) -> None:
             conn.execute("DELETE FROM signatures WHERE signature = ?", [sig])
 
 
-# Shared run-row plumbing for every ingestor: identity, stage/stamps and
-# the env/git snapshot rows are runner-neutral; only the per-test rows
-# differ (events fold for pytest/generic, summary units for vitest).
+# Shared run-row plumbing for every ingestor: identity, stage/stamps and the env/git snapshot rows
+# are runner-neutral; only the per-test rows differ (events fold for pytest/generic, summary units
+# for vitest).
 
 
 def _resolve_run_id(
@@ -426,7 +425,9 @@ def _env_git_rows(
     versions = _dict_or_empty(manifest.get("runner_versions"))
     parameters_raw = env_data.get("parameters")
     parameters_text = (
-        canonical(parameters_raw) if isinstance(parameters_raw, dict) else _str_or_none(parameters_raw) or "{}"
+        canonical(parameters_raw)
+        if isinstance(parameters_raw, dict)
+        else _str_or_none(parameters_raw) or "{}"
     )
     env_row = (
         run_id,
@@ -597,10 +598,9 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     return run_id
 
 
-# Ingestor registry: manifest runner/source kind -> ingestor callable
-# (run_dir, manifest, conn) -> run_id | None, writing that run's rows in one
-# transaction. Adding a runner (playwright/custom) = registering one entry
-# here plus its normalizer; existing ingestors stay untouched and unknown
+# Ingestor registry: manifest runner/source kind -> ingestor callable (run_dir, manifest, conn) ->
+# run_id | None, writing that run's rows in one transaction. Adding a runner (playwright/custom) =
+# registering one entry here plus its normalizer; existing ingestors stay untouched and unknown
 # kinds fall back to the generic events.jsonl ingestor.
 INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
     "generic": ingest_events_run,

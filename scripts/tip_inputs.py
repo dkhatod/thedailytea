@@ -3,9 +3,9 @@
 `tip_audit.py` decides whether a wall's certificate may be carried onto this tree by comparing the
 content digest of that wall's input set. This module is the half that says what the set *is*, and it
 exists because a hand-written input table is a second opinion about a command that nobody measures:
-the table in `WALLS` listed the two modules `parameter-proofs` runs and not `scripts/size_budgets.json`,
-which those modules *count*, so the file whose change moves the number did not move the stamp and a
-red wall kept a green certificate.
+the table in `WALLS` listed the two modules `parameter-proofs` runs and not
+`scripts/size_budgets.json`, which those modules *count*, so the file whose change moves the number
+did not move the stamp and a red wall kept a green certificate.
 
 A derivation answers that by reading the command: the recipe `make <target>` really runs, the `-m`
 module it names, the data paths it passes, and -- through the import closure of every python file in
@@ -16,12 +16,9 @@ new input cannot drift from its own stamp.
 not a preference. Against the four walls of this repository the derivation alone loses five of the
 fifteen declared inputs, on the two walls it was not written against:
 
-    wall          declared  derived  declared input MISSING from derived
-    sabotage             6       33  none
-    parameter-proofs          4       44  none
-    scenarios            2      117  harness/scenarios/, harness/bin/tdt_test_visibility/
-    parity               7       35  scripts/explain_gates.py, explain_provenance.py,
-                                     explain_non_gates.py
+wall declared derived declared input MISSING from derived sabotage 6 33 none parameter-proofs 4 44
+none scenarios 2 117 harness/scenarios/, harness/bin/tdt_test_visibility/ parity 7 35
+scripts/explain_gates.py, explain_provenance.py, explain_non_gates.py
 
 Two independent mechanisms. `parity`'s three `explain_*` modules are reached through
 `harness/bin/harness.py`'s dispatch and not through an import edge, so a static graph cannot see
