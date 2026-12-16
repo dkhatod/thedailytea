@@ -167,7 +167,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 355,
+   "lines": 357,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -720,7 +720,7 @@
     "facts",
     "report_sources"
    ],
-   "lines": 366,
+   "lines": 367,
    "tool": "",
    "cls": "view",
    "why": "evidence/facts.jsonl -> one row per fact"
@@ -1068,10 +1068,10 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 466,
+   "lines": 481,
    "tool": "",
    "cls": "view",
-   "why": "parameter_proofs.toml + selftest.toml -> per-number proof"
+   "why": "proofs registry + selftest -> per-number proof"
   },
   {
    "module": "scripts/piped.py",
@@ -1388,7 +1388,7 @@
     "scripts/static_delta.py"
    ],
    "ir": [],
-   "lines": 73,
+   "lines": 75,
    "tool": "",
    "cls": "one-off",
    "why": "one static-delta run's per-check rows (page half)"
@@ -2297,10 +2297,10 @@
    },
    {
     "module": "scripts/static_delta_page.py",
-    "total": 73,
+    "total": 75,
     "render": 15,
-    "logic": 26,
-    "overhead": 32,
+    "logic": 27,
+    "overhead": 33,
     "render_functions": [
      "render"
     ],
@@ -2315,7 +2315,7 @@
     "logic_spans": {
      "exit_note": 3,
      "note_for": 12,
-     "summary": 11
+     "summary": 12
     }
    },
    {
@@ -2365,15 +2365,15 @@
    }
   ],
   "sum": {
-   "total": 2040,
+   "total": 2042,
    "render": 527,
-   "logic": 1092,
-   "overhead": 421
+   "logic": 1093,
+   "overhead": 422
   },
   "fold": {
    "views": {
     "modules": 17,
-    "render": 828
+    "render": 831
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2384,16 +2384,16 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1797,
+   "total": 1800,
    "distinct": 22,
-   "page_formatting_logic": 809,
+   "page_formatting_logic": 810,
    "different_renderers": {
     "modules": 4,
     "render": 223
    },
    "one_off_halves": {
     "modules": 4,
-    "total": 752,
+    "total": 754,
     "render": 198
    }
   }
