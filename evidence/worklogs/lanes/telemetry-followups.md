@@ -64,6 +64,8 @@ dead or a second owner.
 
 ## Estimates
 
-- `make verify-changed BASE=ab50e2f81` runtime: unmeasured here (run in background).
-- `make walls-refresh` for the `scenarios` wall: ~the cost of `make scenarios`, evidenced as
+- `make verify-changed BASE=ab50e2f81` runtime: measured 186.4 s (static 10.8 s + 170.7 s tests,
+  175 test files, 1409 passed, 0 failed, 804 skipped).
+- `make walls-refresh` for the `scenarios` wall: measured 5.1 s (49 cases, green), evidenced as
   stale because three changed test files are inputs.
+- `make tip-audit ARGS=--require-tip`: 65/65 checks, 0 red, 0 of 4 walls STALE, tree clean.

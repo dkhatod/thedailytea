@@ -20,13 +20,17 @@ Branch `lane/telemetry-followups` off `ab50e2f81` (`lane/telemetry-default-on`; 
 
 ## Checks
 
-- Owning tests green (35 passed, 1 skipped in the four backend files; dev_worker + visibility_routes green).
-- `check-sizes-changed BASE=ab50e2f81`: 0 over budget, 0 over ceiling.
-- `verify-static-delta BASE=ab50e2f81`: PASS, 0 new.
-- `verify-changed BASE=ab50e2f81`: see report.
-- `rederive` + `tip-audit --require-tip` + `walls-refresh` (scenarios wall stale from changed tests): see report.
+- Owning tests: 35 passed, 1 skipped in the four backend files; dev_worker + visibility_routes green;
+  `harness/tests/test_visibility_routes.py` + `scripts/tests/test_config_explain.py`
+  + `scripts/tests/test_kit_receipts.py` = 44 passed.
+- `make verify-changed BASE=ab50e2f81`: green, static 10.8 s + tests 170.7 s = 186.4 s,
+  175 file(s) selected, 1409 passed, 0 failed, 804 skipped.
+- `make check-sizes-changed BASE=ab50e2f81`: 0 over budget, 0 over ceiling.
+- `make verify-static-delta BASE=ab50e2f81`: PASS, 0 new.
+- `scripts/rederive.py`: every pin matches (census/scripts/reachable/report unchanged at final commit).
+- `make walls-refresh`: scenarios wall re-read (49 cases, green in 5.1 s) and recorded at 0bb0bac5a.
+- `make tip-audit ARGS=--require-tip`: 65/65 checks pass, 0 red, 0 of 4 walls STALE, tree clean at faf358b33.
 
 ## Next command
 
-`make walls-refresh` (scenarios wall) after the final commit, then `make tip-audit ARGS=--require-tip`;
-commit stamps; no merge/push.
+Nothing in this lane's scope; no merge/push. Handoff: owner may merge `lane/telemetry-followups`.
