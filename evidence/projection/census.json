@@ -328,7 +328,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 529,
+   "lines": 528,
    "tool": "",
    "cls": "different",
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
@@ -846,7 +846,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 443,
+   "lines": 452,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2055,11 +2055,11 @@
    ]
   },
   "tip-audit": {
-   "total": 63,
+   "total": 65,
    "code": 26,
    "docs": 4,
    "tests": 12,
-   "records": 21,
+   "records": 23,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3003,7 +3003,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39031,
+  "orphan_lines": 39039,
   "views_without_ir": 0
  }
 }

@@ -56,8 +56,8 @@ SHA = re.compile(r"^[0-9a-f]{7,40}$")
 REVIEWS = Path("harness-local/agent-workflow/reviews")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
 #: evidence owes no verdict; anything a reader runs does. A GitHub Actions workflow is the gate
-#: itself, so `.github/workflows/*.yml` is code even though it is YAML; `pyproject.toml`,
-#: `harness/harness.toml` and `openapi.json` stay config (a contract change, not a gate change).
+#: itself, so `.github/workflows/*.yml` is code even though it is YAML; the linter and harness
+#: configs and the API schema stay config (a contract change, not a gate change).
 CODE_SUFFIXES = (
     ".py",
     ".pyi",
