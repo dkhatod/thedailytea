@@ -551,8 +551,16 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
     than ``max_age_days`` go too, job spans and product request spans alike.
     Pruning never leaves zero runs when any exist: the newest run is always
     kept.
+
+    **Receipt rows are never pruned**, by count or by age (`docs/decisions.md`, 16 Dec: a prune
+    took 794 of 994 and halved the adoption denominator while the JSONL still held every row).
+    Retention bounds what a run *wrote*; a receipt is ~600 bytes and the index of a record nothing
+    prunes. `receipt-adoption` also refuses if stored rows stop accounting for what the index
+    recorded, so this policy could only be reversed loudly.
     """
-    found = conn.execute("SELECT run_id, started_at FROM runs").fetchall()
+    found = conn.execute(
+        "SELECT run_id, started_at FROM runs WHERE stage IS DISTINCT FROM 'receipt'"
+    ).fetchall()
     ordered = sorted(found, key=lambda item: (item[1] is not None, item[1], item[0]), reverse=True)
     keep = max(0, int(keep_runs))
     candidates = {run_id for run_id, _started in ordered[keep:]}

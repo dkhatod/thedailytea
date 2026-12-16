@@ -42,11 +42,11 @@ whose `cmd` **invokes** the verb it claims, as a word an interpreter would run r
 yields at least five defensible adoption rates -- of invocations, of sessions, of sessions with a
 corroborated `kit`, of lanes that used the guard at all, and of any of those inside a stated window
 -- and they differ by an order of magnitude (measured 16 Dec: **2 % of invocations**, **8 % of
-sessions all-time**, **13 % of sessions in one 12-hour window**, **21 % of sessions with a
-receipt**, **38 % of sessions that used the guard**). Any one quoted alone is a claim about a
+sessions all-time**, **13 % of sessions in one 17-hour span** (15 Dec, 07:35Z–23:59Z), **21 % of
+sessions with a receipt**, **38 % of sessions that used the guard**). Any one quoted alone is a claim about a
 *self-selected* population: a session exists only where somebody already ran under the guard, so
 none of these is a fleet rate. `make adoption` therefore names the population in its top line
-("among the 33 sessions that used the guard at all, 7 of 33 (21%) — a self-selected population, not
+("among the 34 sessions that used the guard at all, 7 of 34 (21%) — a self-selected population, not
 a fleet") and prints the ladder under it.
 
 **The lake is now auditable, and this page's denominator is stated with it.** `make adoption` (and

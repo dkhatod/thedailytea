@@ -101,7 +101,6 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
     """
     source = path or receipts_path()
     parsed, unparsed = parse(source)
-    record_source(conn, source, parsed, unparsed)
     seen = {row[0] for row in conn.execute("SELECT run_id FROM runs").fetchall()}
     fresh: list[tuple[str, dict[str, Any]]] = []
     for row in parsed:
@@ -110,6 +109,7 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
             seen.add(run_id)
             fresh.append((run_id, row))
     if not fresh:
+        record_source(conn, source, parsed, unparsed, _indexed(conn, parsed))
         return 0
     conn.execute("BEGIN TRANSACTION")
     try:
@@ -140,7 +140,17 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
         with suppress(Exception):
             conn.execute("ROLLBACK")
         raise
+    record_source(conn, source, parsed, unparsed, _indexed(conn, parsed))
     return len(fresh)
+
+
+def _indexed(conn: Any, parsed: list[dict[str, Any]]) -> int:
+    """How many of this file's runs the lake holds right now: the number the report accounts for."""
+    wanted = {receipt_run_id(row) for row in parsed}
+    if not wanted:
+        return 0
+    held = conn.execute("SELECT run_id FROM runs WHERE run_id IN ?", [sorted(wanted)]).fetchall()
+    return len(held)
 
 
 def _measured(row: dict[str, Any]) -> dict[str, Any]:

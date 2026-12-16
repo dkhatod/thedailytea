@@ -330,6 +330,20 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
     if active is None:
         active, owned, path = _connect()
         if active is None:
+            if spec.refuses_without_lake:
+                return _render(
+                    spec.title,
+                    spec.description,
+                    ("trusted", "why"),
+                    [
+                        (
+                            f"REFUSED: no lake file at {path or 'the default path'}",
+                            "nothing has been ingested here; `make visibility-ingest` creates it",
+                        )
+                    ],
+                    report_name=name,
+                    source=_lake_label(path),
+                )
             return _no_lake_md(spec.title, "lake unavailable", path=path)
     source = (
         "DuckDB visibility lake (caller-supplied connection)"

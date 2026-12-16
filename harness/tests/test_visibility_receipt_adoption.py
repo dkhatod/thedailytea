@@ -261,20 +261,43 @@ def test_the_observer_exits_two_on_a_refused_page_and_zero_on_a_trusted_one(
 ) -> None:
     """The exit code is the half that makes a refusal a refusal: a caller reads it, not the `—`.
 
-    Wired through the CLI, because `make visibility-report` runs that and nothing else.
+    Both directions, through the CLI `make visibility-report` runs: a lake whose rows predate the
+    verdict exits 2, the same lake re-ingested clean exits 0. A test that only asserted 0 would
+    pass on a CLI that never refused anything.
     """
     from tdt_test_visibility import cli
     from tdt_test_visibility import lake as lake_mod
 
-    db = tmp_path / "visibility.duckdb"
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path))
-    (tmp_path / ".cache").mkdir(exist_ok=True)
-    conn = lake_mod.connect()
+    conn = lake_mod.connect()  # writable: creates the lake file under this VISIBILITY_HOME
     lake_receipts.ingest_receipts(conn, a_mixed_lake_file(tmp_path))
     conn.close()
-    assert db.exists() or True  # the lake's path is the module's business, not this test's
 
     assert cli.main(["report", "receipt-adoption"]) == 0
+
+    stale = lake_mod.connect()
+    stale.execute(  # type: ignore[attr-defined]
+        "UPDATE env_snapshots SET extra = json_object('cmd', 'make lanes')"
+        " WHERE run_id = (SELECT min(run_id) FROM runs)"
+    )
+    stale.close()
+
+    assert cli.main(["report", "receipt-adoption"]) == 2
+
+
+def test_a_fresh_clone_refuses_by_name_instead_of_printing_no_lake_data_yet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No lake file at all is a fresh clone, and a fresh clone has measured nothing -- exit 2.
+
+    ``no lake data yet`` was the page for this, exit 0: routine for an ad-hoc lookup, wrong for a
+    report whose whole question is all-time. The refusal names the path it looked for.
+    """
+    from tdt_test_visibility import cli
+
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "nothing-here"))
+
+    assert cli.main(["report", "receipt-adoption"]) == 2
 
 
 def test_a_schema_version_this_reader_has_never_seen_is_recorded_not_pooled(
@@ -323,3 +346,74 @@ def test_the_gate_rung_keeps_its_own_boolean_and_kit_keeps_its_own_answer(tmp_pa
     assert stored["gate"] is True, stored
     assert stored["kit_corroborated"] is None, stored
     assert "gate_target" not in stored, stored
+
+
+# --- the retention rule: a prune may never shrink the adoption denominator ---------------------
+
+
+def a_lake_file_of(n: int, tmp_path: Path) -> Path:
+    """`n` distinct receipts: one lane each, so the session count is the row count."""
+    path = tmp_path / "receipts.jsonl"
+    path.write_text(
+        "".join(
+            json.dumps(
+                {
+                    **ROW,
+                    "ts": f"2026-12-14T15:{i // 60:02d}:{i % 60:02d}Z",
+                    "lane": f"lane-{i:03d}",
+                    "cmd": "uv run pytest harness/tests -q",
+                }
+            )
+            + "\n"
+            for i in range(n)
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_pruning_the_lake_keeps_the_receipts_the_all_time_fraction_divides_by(
+    tmp_path: Path,
+) -> None:
+    """994 receipts in, `prune_lake(keep_runs=200)` run, 994 still there.
+
+    Measured 16 Dec: `observe ingest` pruned 794 of 994 receipt rows and the report's denominator
+    fell from 89 sessions to 34 with exit 0 while the append-only JSONL still held all 89. Retention
+    bounds what a run *wrote* (hundreds of rows and megabytes of log per suite run); a receipt is
+    ~600 bytes and the index of a record nobody prunes.
+    """
+    from tdt_test_visibility import lake as lake_mod
+
+    conn = a_lake()
+    lake_receipts.ingest_receipts(conn, a_lake_file_of(260, tmp_path))  # over the 200-run floor
+
+    pruned = lake_mod.prune_lake(conn)
+
+    stored = conn.execute("SELECT count(*) FROM runs WHERE stage = 'receipt'").fetchone()[0]  # type: ignore[attr-defined]
+    assert pruned == 0, "a prune took receipt rows: they are the index of an append-only record"
+    assert stored == 260, stored
+    assert the_reports_row(conn)["trusted"] == "yes", the_reports_row(conn)
+    assert the_reports_row(conn)["sessions"] == "260", the_reports_row(conn)
+
+
+def test_rows_lost_from_the_lake_after_ingest_refuse_by_name(tmp_path: Path) -> None:
+    """The defence behind that policy: if receipt rows *do* go, the page refuses and says how many.
+
+    Deliberately deleting rows is the only way to exercise it once `prune_lake` leaves receipts
+    alone -- which is the point: the check has to be there for the day the policy changes, not only
+    for the day it was wrong.
+    """
+    from tdt_test_visibility.tablemd import has_refusal
+
+    conn = a_lake()
+    lake_receipts.ingest_receipts(conn, a_lake_file_of(40, tmp_path))
+    conn.execute(  # type: ignore[attr-defined]
+        "DELETE FROM runs WHERE run_id IN (SELECT run_id FROM runs LIMIT 15)"
+    )
+
+    page = reports.run_report("receipt-adoption", conn=conn)
+    row = the_reports_row(conn)
+
+    assert has_refusal(page) is True, page
+    assert row["trusted"].startswith("REFUSED: 15 indexed row(s) are gone from the lake"), row
+    assert row["sessions"] == "—" and row["denominator"] == "—", row

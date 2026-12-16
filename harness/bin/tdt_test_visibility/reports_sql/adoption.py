@@ -6,15 +6,23 @@
 stores, sharing one classifier (`commands.py`, which the ingest used to write what this sums), so
 agreement is a fact about the lake and disagreement is a named defect in it.
 
-The **refusal** is the point of the `trusted` column, and it is one predicate over one fact: a
-receipt row whose stored `extra` has no `session` key was ingested by a lake that did not know how
-to classify it. Counting such rows as ordinary rows is how this report once printed *1 session*
-where the raw page printed 88, and *66* where it printed 88 -- exit 0, both times, with no sentence
-saying so. Now every count column prints `—` while `trusted` is not `yes`, and `observe report`
-exits 2 (`tablemd.has_refusal`), the same shape `--strict` already uses for a page that measured
-nothing. An index that predates the schema of what it indexes is rebuilt, not averaged: the lake is
-gitignored and `rm .cache/tdt-visibility/visibility.duckdb && make visibility-ingest` is the whole
-repair.
+The **refusal** is the point of the `trusted` column: three predicates over the lake's own
+accounting, and `—` in every count column while any of them holds. Each is a way this page once
+printed a smaller fraction with exit 0 and no sentence saying so:
+
+- **no receipt rows read** -- a lake that has never ingested (or a fresh clone with no lake file).
+- **rows whose stored `extra` has no `session`** -- folded by a lake that predates the verdict:
+  measured 16 Dec as *1 session* where the raw page printed 88.
+- **`rows_stored` < `runs_indexed`** -- the index recorded how many runs it wrote and the lake now
+  holds fewer. Measured 16 Dec: `observe ingest` pruned 794 of 994 receipt rows and the denominator
+  fell from 89 sessions to 34, silently. `prune_lake` no longer prunes receipt rows (they are the
+  index of an append-only record, ~600 bytes each, and `adoption` is an all-time question); this
+  clause is the defence if that policy is ever changed back.
+
+`observe report` exits 2 on a refusal (`tablemd.has_refusal`), the same shape `--strict` already
+uses for a page that measured nothing. An index that has lost rows is rebuilt, not averaged: the
+lake is gitignored and `rm .cache/tdt-visibility/visibility.duckdb && make visibility-ingest` is the
+whole repair.
 
 Columns, in the order a reader checks them:
 
@@ -62,6 +70,7 @@ _VERDICT = """
             SELECT s.rows_read, s.unparsed, s.window_from, s.window_to,
                    (SELECT count(*) FROM receipts) AS rows_stored,
                    (SELECT count(*) FROM receipts WHERE session IS NULL) AS unindexed,
+                   coalesce((SELECT sum(runs_indexed) FROM receipt_sources), 0) AS runs_indexed,
                    (SELECT count(*) FROM per_session) AS sessions,
                    (SELECT count(*) FROM per_session WHERE guarded) AS guarded_sessions,
                    (SELECT count(*) FROM per_session WHERE scoped) AS scoped_sessions,
@@ -82,6 +91,10 @@ _VERDICT = """
                    CASE WHEN c.rows_read = 0 THEN 'REFUSED: no receipt rows read'
                         WHEN c.unindexed > 0 THEN 'REFUSED: ' || c.unindexed
                             || ' row(s) ingested before the verdict; rebuild the lake'
+                        WHEN c.rows_stored < c.runs_indexed THEN 'REFUSED: '
+                            || (c.runs_indexed - c.rows_stored)
+                            || ' indexed row(s) are gone from the lake (a prune or a delete);'
+                            || ' rebuild the lake'
                         ELSE 'yes' END AS trusted
             FROM counts c)
 """
@@ -138,5 +151,8 @@ REPORTS_ADOPTION: dict[str, ReportSpec] = {
             "schemas",
             "classes",
         ),
+        # An all-time fraction over a lake file that does not exist is not `0 of 0`: it is "nothing
+        # has been ingested" -- the shape a fresh clone has.
+        refuses_without_lake=True,
     ),
 }
