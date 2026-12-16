@@ -21,13 +21,24 @@ until the shooter is proved to draw one paper identically twice.
 from __future__ import annotations
 
 import hashlib
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
-from engine_ab_space import Space, spaces  # pyrefly: ignore[missing-import]
-from plan_diff import pixel_highlight  # pyrefly: ignore[missing-import]
+ROOT = Path(__file__).resolve().parents[1]
+REEL = ROOT / "scripts" / "edition_reel"
+sys.path.insert(0, str(REEL))
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+from engine_ab_space import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+    Space,
+    spaces,
+)
+from plan_diff import pixel_highlight  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 #: The classifier's vocabulary, ordered as its rules run (first match wins). Every kind is a
 #: statement a reader can check on the row: no kind means "something moved" and none "differs".

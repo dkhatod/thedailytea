@@ -97,7 +97,10 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from harness.core import proc
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT
 
 #: Two columns, the header the manager writes. A table with another header is not a premise table.
 HEADER = ("premise", "command")

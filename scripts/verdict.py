@@ -32,13 +32,16 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-import check_sizes  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
-import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
-import quarantine  # pyrefly: ignore[missing-import] - a sibling script
-import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
-import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
-from harness.core import proc  # pyrefly: ignore[missing-import] - the one proc primitive
-from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling script
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+
+import check_sizes  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+import explain_gates  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+import quarantine  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+import verdict_base  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+import verify_tally  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_answer import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     Basis,
     Escalated,
     Found,
@@ -50,8 +53,8 @@ from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling scri
     decide,
     render,
 )
-from verdict_lake import lake_evidence  # pyrefly: ignore[missing-import] - a sibling script
-from verdict_sources import (  # pyrefly: ignore[missing-import] - a sibling script
+from verdict_lake import lake_evidence  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from verdict_sources import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     LAKE_COMMAND,
     SIZES_COMMAND,
     STATIC_COMMAND,

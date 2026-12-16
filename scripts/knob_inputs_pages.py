@@ -41,9 +41,11 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
-from harness.core import proc
-from knob_inputs import (  # pyrefly: ignore[missing-import]  # a path import
-    ROOT,
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT
+from knob_inputs import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     ProofFailed,
     restored,  # re-exported
 )

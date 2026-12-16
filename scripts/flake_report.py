@@ -25,9 +25,15 @@ Exit codes: 0 no node varied, 1 a node varied, 2 nothing was measured.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
-from harness.core.ids import file_of  # pyrefly: ignore[missing-import]  # the one node-id parser
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+# The one node-id parser.
+from harness.core.ids import file_of  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 EXIT_STABLE, EXIT_UNSTABLE, EXIT_NO_MEASUREMENT = 0, 1, 2
 
