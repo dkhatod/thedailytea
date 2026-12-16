@@ -478,7 +478,10 @@ about the lake, and a disagreement names a defect in it — which is why the pai
 second copy of it. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
 (`run_root()`; `VISIBILITY_HOME` moves both), it is gitignored and rebuildable from the JSONL with
 `make visibility-ingest` — so a fresh clone states no number until it has run something, which is
-the honest answer and not a green zero.
+the honest answer and not a green zero. To reproduce the adoption page without a real lake, point
+`VISIBILITY_HOME` at the committed synthetic sample,
+`VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
+(see [ADOPTION.md](harness/ADOPTION.md)).
 
 **Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (4
 cores of 18), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`, `load_ceiling` and
