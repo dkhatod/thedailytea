@@ -96,6 +96,8 @@ prints `brief-check: exit <code> — <n> resolve on a name, <n> green on a print
 the green slot: only a `count` row shows the command prints what the premise claims. Measured at
 `870136f90`: 3 of 185 briefs exit 0 -- 3 on a name resolving only, **0 with a number compared**.
 
+**A blind review's verdict is data.** The reviewer writes `harness-local/agent-workflow/evidence/reviews/<lane>.json` (shape and landing rule in `docs/harness/REVIEW.md`); `uv run python scripts/review_verdict.py --check <path>` exits 0 only for a landable verdict with `blockers: []`, 1 with the named refusal, 2 when absent, and prints the follow-up rows for `FOLLOWUPS.md`.
+
 ## `make scenarios` - is the instrument right, not only able to refuse
 
 `make instruments` proves an instrument can refuse a malformed input; it says nothing about whether
