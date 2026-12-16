@@ -758,6 +758,18 @@ mutation-score:
 test-value:
 	uv run python scripts/test_value.py $(or $(ARGS),--report)
 
+# --- Test taxonomy: five classes, one value rule, a count that may only shrink ---
+# `make test-value` says whether a test EARNS its place; this says what KIND of thing it is, and
+# which behaviour tests are mirrors of the code (fail with it, pass with it, no reader sees the
+# difference). Reads no signal of its own: worth and validity come from test_value/test_health.
+# Nothing is deleted. A report, plus a committed queue the ratchet in scripts/tests/ reads.
+#   make test-taxonomy                     # the taxonomy, the signal state, the queue
+#   make test-taxonomy ARGS=--queue        # rewrite harness/report/test-taxonomy-queue.json
+#   make test-taxonomy ARGS=--check        # the ratchet alone; exit 1 on red, 2 when unmeasured
+.PHONY: test-taxonomy
+test-taxonomy:
+	uv run python scripts/test_taxonomy.py $(or $(ARGS),--report)
+
 # --- Test health: validity and freshness beside worth (docs/test-value.md) ---
 # Joins test-value's classes with what a value model cannot see: a golden mean pinned as one
 # number, an import or route that no longer resolves, a test no mutant kills and the lake never
