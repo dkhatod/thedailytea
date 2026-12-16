@@ -6,9 +6,9 @@ verified; for a follow-up, `git log --oneline land/final5..lane/view-failures` a
 
 **Open question:** none. `lane/view-verb` landed on `land/final5` (`bca8fb2f4`), so the old
 carry-merge `69b1bf131` is gone; `git rebase origin/land/final5` replayed all 12 lane commits
-onto `bc41ce133` with no conflict (the new tip is `cc6a8d291`).
+onto `bc41ce133` with no conflict (verified at `611c42091`; the two follow-ups after the rebase kept `census.py` at its 929-line budget and the doc's measurement-sha mention set to the header sha).
 
-**Last thing that worked:** clean tree at the tip (`cc6a8d291`, base `bc41ce133`): `pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py
+**Last thing that worked:** clean tree at `611c42091` (base `bc41ce133`): `pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py
 scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q` 50 passed;
 `cmp` `view failures --full`/`--map` vs `scripts/escapes.py` byte-identical 7051 B (exit 0);
 brief 161 B, `--json` 74 rows; temp-root corrupt-`reds.jsonl` probe: `escapes.py --root tmp`

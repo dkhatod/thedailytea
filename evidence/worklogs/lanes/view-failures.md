@@ -167,7 +167,8 @@ replaced the stale 407 in `census.py` (`RECORDED_BASELINES["tip-audit"]` + its c
 `test_walls_clean_page_equals_the_recorded_baseline` docstring. `census.py` stayed at its
 929-line budget (same line count).
 
-**Re-checked on the clean rebased tip** (`cc6a8d291`): `pytest` on the four files **50 passed**;
+**Re-checked on the clean rebased tip** (`611c42091`, after one doc-only follow-up keeping the
+measurement-sha mention set equal to the header sha): `pytest` on the four files **50 passed**;
 `test_projection_census.py` 10 passed (census pin `unclassified: 0`); `make tip-audit
 ARGS=--require-tip` 60/60, 0 red, 0 stale, 409 B; `report.py --check` matches (7 rows, 4
 re-measured live); `cmp` `view failures --full` vs `scripts/escapes.py` byte-identical (7051 B);
