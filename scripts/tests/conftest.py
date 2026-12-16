@@ -10,9 +10,7 @@ Only the *git* side is stubbed in both: the question is the join and the sort, n
 
 from __future__ import annotations
 
-import shutil
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -115,23 +113,6 @@ def known_reds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             (run, node, node.split("::", 1)[0]),
         )
     return tmp_path
-
-
-@pytest.fixture()
-def head_tree(tmp_path: Path) -> Iterator[Path]:
-    """A worktree of HEAD, so a writer test does not dirty this tree for its neighbours."""
-    if str(REPO) not in sys.path:
-        sys.path.insert(0, str(REPO))
-    from harness.core import proc  # pyrefly: ignore[missing-import]
-
-    path = tmp_path / "head"
-    added = proc.run(("git", "worktree", "add", "--detach", str(path), "HEAD"), cwd=REPO)
-    assert added.code == 0, added.stderr
-    try:
-        yield path
-    finally:
-        proc.run(("git", "worktree", "remove", "--force", str(path)), cwd=REPO)
-        shutil.rmtree(path, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
