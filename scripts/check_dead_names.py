@@ -69,8 +69,6 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from found_nothing import found_nothing  # pyrefly: ignore[missing-import] - a sibling script
-
 ROOT = Path(__file__).resolve().parent.parent
 TREE = ROOT / "backend/app/composition"
 
@@ -158,11 +156,9 @@ def _exports(tree: ast.Module) -> set[str]:
 
 def _is_final(annotation: ast.expr | None) -> bool:
     """Is this annotation `Final` or `Final[...]`? The tree's convention for a constant."""
-    if isinstance(annotation, ast.Name):
-        return annotation.id == "Final"
     if isinstance(annotation, ast.Subscript):
-        return isinstance(annotation.value, ast.Name) and annotation.value.id == "Final"
-    return False
+        annotation = annotation.value
+    return isinstance(annotation, ast.Name) and annotation.id == "Final"
 
 
 def definitions(tree: Path = TREE) -> list[Defined]:
@@ -497,6 +493,9 @@ def unexplained(report: list[Defined]) -> list[Defined]:
 
 def main(argv: list[str] | None = None) -> int:
     """Print the triage table. Exit 1 when a dead name has no register row."""
+    sys.path.insert(0, str(ROOT))  # `scripts` is a package; its module owns the sentence
+    from scripts.found_nothing import found_nothing
+
     args = sys.argv[1:] if argv is None else argv
     report = sweep()
     for definition in report:

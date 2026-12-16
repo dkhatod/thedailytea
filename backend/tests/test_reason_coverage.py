@@ -384,8 +384,6 @@ ALLOWLIST: dict[str, str] = {
     "continuation.unplaced": "a desk's items past its list; needs an overfilled desk",
     "cover.inside": "the inside cover dropped; needs a cover with no room for it",
     "cover.family": "BARE the cover family the day chose; needs a covers test",
-    "cover.opening_index": "BARE the cover opening index; needs a cover-promise case",
-    "cover.opening_index_absent": "BARE the same index, absent; same case",
     "crop.gave_back": "a crop that returned the picture; needs a form-compose case",
     "desk.form_capped": "a desk's form hit its cap; needs a desk-forms test",
     "desk.form_unknown": "an unknown form id; same desk-forms gap",

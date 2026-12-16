@@ -195,7 +195,8 @@ that referenced the JSON reads the sheet's own roles instead.
 - The cover plate's roles (`cover-lead` 44) are CRAFT2's wiring; the sheet holds the role name in
   `PENDING_ROLES` so it cannot be added before the plate uses it.
 - The long read's own standfirst (`longread-standfirst` 20/29, 17/27) is on the sheet and no
-  block prints it yet; `PENDING_WIRING` fails the moment one does.
+  longer pending: ADR-0115 amendment 01 wired it into the type front's opening, and
+  `test_curated_tokens.py`'s `WIRED` row pins the block and the sheet.
 - Picture fit and crop (D14, CRAFT4), fit slack (D15, CRAFT2/3), and the contents plate's
   two-column rung (unreachable at the 40 px head; CRAFT2 replaces or retires it).
 
