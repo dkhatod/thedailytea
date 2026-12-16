@@ -1,19 +1,21 @@
-"""The ratchet on the mirror count, and the five controls that prove the rule can exclude.
+"""The ratchet on the mirror count, the headline at its own denominator, and the five controls.
 
-Two things are pinned here, and they are the two ways this tool can be wrong:
+Three things are pinned here, and they are the three ways this tool can lie:
 
-  * a queue that may grow -- growth means a signal that used to rescue a test stopped rescuing it,
-    or the rule quietly loosened;
-  * a rule that cannot exclude -- a value rule that queues everything is a delete-everything
-    button, so five tests that are valuable by the rule are named and asserted absent from it.
+  * **a queue that may grow** -- growth means a signal that used to rescue a test stopped rescuing
+    it, or the rule quietly loosened;
+  * **a headline without its denominator** -- "9 redundant" beside 6 602 unmeasured tests reads as a
+    lean suite and means the opposite, so the two numbers are asserted together;
+  * **a rule that cannot exclude** -- five controls, one per rescue path, each asserted absent from
+    the queue. A queue dominated by `unmeasured` is easy to mistake for a queue of worthless tests,
+    and the controls are what make that mistake visible.
 
-Both read the COMMITTED queue (`harness/report/test-taxonomy-queue.json`) and never the cache: a
-fresh clone has no `.cache/tdt-visibility/`, and a gate that needs a kill map would be green
-exactly where nobody had measured anything. The measurement travels as a file; only regenerating
-it needs the probe.
+All of it reads the COMMITTED queue (`harness/report/test-taxonomy-queue.json`) and never the
+cache: a fresh clone has no `.cache/tdt-visibility/`, so a gate that needed a kill map would be
+green exactly where nobody had measured anything. The measurement travels as a file; only
+regenerating it needs the probe.
 
-The reds are proved twice: over the committed file (the real numbers, today) and over a synthetic
-document (so the assertions themselves are shown failing on the same input they must catch).
+`unmeasured` is deliberately absent from every pin. It may fall only by measuring a module.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import test_health  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_taxonomy  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 
@@ -38,24 +41,12 @@ def committed() -> dict[str, Any]:
     return json.loads(test_taxonomy.QUEUE_FILE.read_text(encoding="utf-8"))
 
 
-def queued_roots(document: dict[str, Any]) -> dict[str, int]:
-    found: dict[str, int] = {}
-    for one in document.get("entries", []):
-        found[one["root"]] = found.get(one["root"], 0) + 1
-    return found
-
-
 # --- the count that may only shrink -------------------------------------------------------------
 
 
 def test_the_mirror_count_holds_at_its_pin() -> None:
-    """Growth reds, and a shrink below the pin reds too -- that is the descent, not a pass.
-
-    Both directions in one assertion because they are one fact: the pin is the measurement, and a
-    number that differs from it in either direction is an unrecorded change.
-    """
-    document = committed()
-    problems = test_taxonomy.check(document, test_taxonomy.PINNED)
+    """Growth reds, and a shrink below the pin reds too -- that is the descent, not a pass."""
+    problems = test_taxonomy.check(committed(), test_taxonomy.PINNED)
     assert not problems, "; ".join(problems)
 
 
@@ -73,6 +64,24 @@ def test_every_pin_names_its_reason() -> None:
     assert not silent, f"{silent} pin a count without saying why it is that count"
 
 
+def test_unmeasured_is_never_pinned() -> None:
+    """The rule the steer added: blindness is reported, never budgeted.
+
+    A pin on a blind root would be satisfied more cheaply by deleting tests than by measuring a
+    module. The two maps must not overlap, and every blind root must be named so a green ratchet
+    cannot be read as a lean suite.
+    """
+    overlap = set(test_taxonomy.PINNED) & set(test_taxonomy.PINNED_UNMEASURED)
+    assert not overlap, f"{overlap} is pinned AND unmeasured -- a budget on blindness"
+    document = committed()
+    assert document.get("not_pinned"), (
+        "the committed queue names no unpinned root: a reader would see a green count and no"
+        " blindness beside it"
+    )
+    for root, why in test_taxonomy.PINNED_UNMEASURED.items():
+        assert why.strip(), f"{root} is unpinned without saying why"
+
+
 def test_the_count_cannot_drift_from_the_list() -> None:
     """The number an owner rules on is read by humans; the list is what a lane edits."""
     document = committed()
@@ -82,21 +91,25 @@ def test_the_count_cannot_drift_from_the_list() -> None:
     )
 
 
-# --- the reds, proved on a synthetic document ---------------------------------------------------
+# --- the reds, proved on synthetic documents ----------------------------------------------------
 
 
 def test_the_ratchet_reds_when_a_root_grows() -> None:
-    found, pinned = {"backend/tests": 4}, {"backend/tests": (3, "why")}
-    problems = test_taxonomy.ratchet(found, pinned)
+    problems = test_taxonomy.ratchet({"backend/tests": 4}, {"backend/tests": (3, "why")})
     assert problems and "more than the last measurement" in problems[0]
 
 
 def test_the_ratchet_reds_when_a_pinned_entry_heals() -> None:
-    found, pinned = {"harness/tests": 0}, {"harness/tests": (3, "why")}
-    problems = test_taxonomy.ratchet(found, pinned)
+    """The branch that says 'delete the entry', proved on the input it must catch."""
+    problems = test_taxonomy.ratchet({"harness/tests": 0}, {"harness/tests": (3, "why")})
     assert problems and "every entry healed" in problems[0], (
         "a root that healed must say 'delete the entry', not pass silently"
     )
+
+
+def test_the_ratchet_reds_when_a_root_shrinks_but_not_to_zero() -> None:
+    problems = test_taxonomy.ratchet({"backend/tests": 2}, {"backend/tests": (22, "why")})
+    assert problems and "fewer than the pin" in problems[0]
 
 
 def test_the_ratchet_passes_at_the_pin() -> None:
@@ -112,24 +125,14 @@ def test_an_unpinned_root_reds() -> None:
 
 
 def test_every_queued_row_is_a_mirror() -> None:
-    """"A kill map reached it" and "all four signals measured-absent" must hold for every row.
-
-    This is the check that a hand-edit cannot survive: adding a nodeid to the committed queue is
-    the cheapest way to make a real test look like debt, so the file's own evidence is re-read
-    against the rule rather than trusted.
-    """
+    """Adding a nodeid by hand is the cheapest way to make a real test look like debt."""
     document = committed()
     problems: list[str] = []
     for one in document.get("entries", []):
-        if one["kind"] != "behaviour":
-            problems.append(f"{one['nodeid']}: {one['kind']} is not a queuing class")
-        if one["klass"] not in {"unproven", "redundant"}:
-            problems.append(
-                f"{one['nodeid']}: klass {one['klass']} -- no kill map reached this file, so 'no"
-                " unique kill' is unknown, not zero"
-            )
+        if one["klass"] not in test_taxonomy.QUEUING:
+            problems.append(f"{one['nodeid']}: klass {one['klass']} is not a queuing class")
         absent = one.get("signals_absent") or {}
-        if set(absent) != {"unique-kill", "defect-catch", "refusal-code", "fired-pin"}:
+        if set(absent) != {"unique-kill", "defect-catch", "refusal-code", "declared"}:
             problems.append(f"{one['nodeid']}: the four signals are not all recorded")
         elif any(absent.values()):
             problems.append(f"{one['nodeid']}: a signal is non-zero, so this is not a mirror")
@@ -137,103 +140,222 @@ def test_every_queued_row_is_a_mirror() -> None:
 
 
 def test_the_queue_records_what_it_was_measured_against() -> None:
-    """The denominator is the difference between a measurement and a coincidence.
-
-    Without it, "no unique kill" in this file reads as a fact about the suite. It is a fact about
-    the sampled mutants named beside it.
-    """
-    document = committed()
-    denominator = document.get("denominator") or {}
-    assert denominator.get("mutants_judged", 0) > 0, (
-        "the queue records no mutants judged: 'no unique kill' would be an absent signal printed"
-        " as a zero -- the exact lie this tool exists to prevent"
+    """The denominator is the difference between a measurement and a coincidence."""
+    denominator = committed().get("denominator") or {}
+    assert denominator.get("mutants", 0) > 0, (
+        "the queue records no mutant denominator: 'no unique kill' would be an absent signal"
+        " printed as a zero -- the exact lie this tool exists to prevent"
     )
-    assert denominator.get("modules", 0) > 0
+    assert denominator.get("unmeasured_tests", 0) > 0, (
+        "the queue records no unmeasured count: the headline would have no denominator"
+    )
 
 
 # --- the five controls: a valuable test is never in the queue ----------------------------------
 
 
 def test_the_five_controls_are_valuable_and_not_queued() -> None:
-    """The rule must be able to exclude, or it is not a rule.
-
-    One exemplar per class the rule has to say no to. Each carries the conjunct it fails, so the
-    exclusion is checkable in one sentence rather than trusted.
-    """
     document = committed()
     controls = document.get("controls") or []
     assert len(controls) == 5, (
-        f"{len(controls)} control(s), not 5 -- the five classes the rule must exclude each need a"
-        f" named exemplar: {[one['kind'] for one in controls]}"
+        f"{len(controls)} control(s), not 5 -- each rescue path needs a named exemplar, got"
+        f" {[one['signal'] for one in controls]}"
     )
     queued = {one["nodeid"] for one in document["entries"]}
-    kinds = {one["kind"] for one in controls}
-    assert kinds == set(test_taxonomy.CONTROL_KINDS), f"controls cover {kinds}"
+    assert {one["signal"] for one in controls} >= {"unique", "defect", "code", "unmeasured"}, (
+        "the controls must cover the signals that rescue a test and the class the queue must never"
+        " absorb"
+    )
     for one in controls:
         assert one["nodeid"] not in queued, (
-            f"the control {one['nodeid']} ({one['kind']}) is IN the queue -- the rule let through"
+            f"the control {one['nodeid']} ({one['signal']}) is IN the queue -- the rule let through"
             f" a test valuable by its own evidence: {one['excluded_by']}"
         )
-        assert one["points"] > 0
         assert one["excluded_by"]
 
 
 def test_the_five_controls_are_still_collected() -> None:
     """A control on a test that was deleted proves nothing about the rule that still runs."""
-    document = committed()
-    for one in document.get("controls") or []:
+    for one in committed().get("controls") or []:
         path = ROOT / one["nodeid"].split("::", 1)[0]
         assert path.is_file(), f"control {one['nodeid']} points at a file that no longer exists"
 
 
-# --- the two invariants the rule rests on -------------------------------------------------------
+# --- the headline, which must never be printed without its denominator --------------------------
 
 
-def test_points_and_the_rule_do_not_diverge() -> None:
-    """`points` and the four conjuncts must name the same thing, or the queue measures neither."""
-    mirror = test_value.Row(
-        nodeid="backend/tests/test_x.py::test_y", area="a", klass="unproven", reason="r"
+def test_a_mirror_count_is_never_printed_without_the_unmeasured_count() -> None:
+    """The failure mode the steer named: "only 9 redundant" read as a lean suite."""
+    report = _report()
+    text = "\n".join(test_taxonomy.headline(_health(_rows(), report)))
+    assert "UNMEASURED" in text and "mirrors" in text
+    assert " of 7 tests" in text, f"the headline lost its denominator: {text}"
+
+
+def test_a_measurement_that_judged_nothing_says_unknown_not_zero() -> None:
+    """No verdict is not an empty queue. An empty queue is not a clean suite."""
+    text = "\n".join(test_taxonomy.headline(test_health.Health()))
+    assert "unknown" in text.lower() and "not empty" in text
+
+
+# --- the pipeline, proved end to end on a tree small enough to reason about --------------------
+
+
+def _rows() -> dict[str, test_value.Row]:
+    def row(nodeid: str, **kw: Any) -> test_value.Row:
+        base: dict[str, Any] = {
+            "nodeid": nodeid,
+            "area": "backend/tests:x",
+            "klass": "unproven",
+            "reason": "no-signal-in-a-measured-module",
+        }
+        base.update(kw)
+        return test_value.Row(**base)
+
+    return {
+        # the mirror: in a file that killed a mutant, earning nothing
+        "backend/tests/test_a.py::test_the_page_is_grey": row(
+            "backend/tests/test_a.py::test_the_page_is_grey"
+        ),
+        # ran a mutant, noticed none: excluded by the detector gate, NOT a mirror
+        "backend/tests/test_quiet.py::test_elsewhere": row(
+            "backend/tests/test_quiet.py::test_elsewhere"
+        ),
+        # blind: excluded by its class, NOT a mirror
+        "backend/tests/test_blind.py::test_never_mapped": row(
+            "backend/tests/test_blind.py::test_never_mapped",
+            klass="unmeasured",
+            reason="no kill-map covers backend/tests/test_blind.py",
+        ),
+        # the four signal controls
+        "backend/tests/test_a.py::test_the_endpoint_refuses_a_missing_user": row(
+            "backend/tests/test_a.py::test_the_endpoint_refuses_a_missing_user",
+            klass="load-bearing",
+            reason="refusal-code",
+            codes=("paper.not_found",),
+            code_owner="nodeid",
+        ),
+        "backend/tests/test_a.py::test_the_old_page_in_2019": row(
+            "backend/tests/test_a.py::test_the_old_page_in_2019",
+            klass="load-bearing",
+            reason="defect-catch",
+            defects=("abc12345",),
+        ),
+        "backend/tests/test_a.py::test_the_kind_comes_from_rows": row(
+            "backend/tests/test_a.py::test_the_kind_comes_from_rows",
+            klass="load-bearing",
+            reason="unique-kill",
+            unique=2,
+        ),
+        "backend/tests/test_b.py::test_a_declared_smoke_cannot_be_found": row(
+            "backend/tests/test_b.py::test_a_declared_smoke_cannot_be_found",
+            klass="declared",
+            reason="smoke: it exists",
+            declared="smoke: it exists",
+        ),
+    }
+
+
+def _report() -> test_value.Report:
+    return test_value.Report(
+        rows=list(_rows().values()),
+        signals={
+            "kill-map": {"modules": 1, "mutants": 2, "seconds": 1.0, "measured_files": 3},
+            "defect": {"caught": 1, "replayed": 2, "known": 1, "stale": 0},
+            "refusal": {"codes": 1, "nodeid": 1},
+            "cost": {"rows": 1, "known": 1, "lake_rows": 1, "memory_files": 0},
+            "collection": {"seconds": 0.0, "nodeids": 7},
+        },
+        collected_at="",
+        collection_seconds=0.0,
     )
-    assert mirror.points == 0
-    assert test_taxonomy.rule_holds(mirror) == ""
-    valuable = test_value.Row(
-        nodeid="backend/tests/test_x.py::test_z",
-        area="a",
-        klass="load-bearing",
-        reason="unique-kill",
-        unique=1,
+
+
+def _health(rows: dict[str, test_value.Row], _report_: Any = None) -> Any:
+    """A Health over those rows. The report argument is accepted so a caller can pass one."""
+    return test_health.Health(rows=dict(rows))
+
+
+def _documents() -> list[dict[str, Any]]:
+    return [
+        {
+            "module": "backend/app/core/matte.py",
+            "all_killers": True,
+            "seconds": 2.0,
+            "judged": 2,
+            "mutants": [
+                {
+                    "ident": "cmp@10#0",
+                    "verdict": "killed",
+                    "files": ["backend/tests/test_a.py", "backend/tests/test_quiet.py"],
+                    "killers": ["backend/tests/test_a.py::test_the_page_is_grey"],
+                },
+                {
+                    "ident": "negate@11#0",
+                    "verdict": "survived",
+                    "files": ["backend/tests/test_quiet.py"],
+                    "killers": [],
+                },
+            ],
+        }
+    ]
+
+
+def test_the_pipeline_queues_the_mirror_and_nothing_else() -> None:
+    queue, controls, problems = test_taxonomy.queue_of(_health(_rows()), _documents())
+    assert not problems
+    assert [one.nodeid for one in queue] == ["backend/tests/test_a.py::test_the_page_is_grey"], (
+        "the queue must be exactly the one test nothing noticed"
     )
-    assert valuable.points > 0
-    assert test_taxonomy.rule_holds(valuable) == ""
+    assert [one["signal"] for one in controls] == [
+        "unique",
+        "defect",
+        "code",
+        "unmeasured",
+        "declared",
+    ], f"the five controls are not all findable: {controls}"
+    assert not {one["nodeid"] for one in controls} & {one.nodeid for one in queue}
 
 
-def test_a_test_named_like_a_refusal_but_asserting_no_code_is_behaviour() -> None:
-    """The brief's own trap: classify by signal, never by name.
+def test_a_file_that_noticed_no_break_is_not_measured() -> None:
+    """Ran a mutant is not the same as could notice one."""
+    assert test_taxonomy.detectors(_documents()) == {"backend/tests/test_a.py"}
+    queue, _controls, _problems = test_taxonomy.queue_of(_health(_rows()), _documents())
+    assert "backend/tests/test_quiet.py::test_elsewhere" not in {one.nodeid for one in queue}
 
-    A test called `test_the_endpoint_refuses_a_missing_user` that asserts no refusal code is a
-    behaviour test. If this ever returns `refuses`, something started reading names.
-    """
-    row = test_value.Row(
-        nodeid="backend/tests/test_users.py::test_the_endpoint_refuses_a_missing_user",
-        area="backend/tests:users",
-        klass="unproven",
-        reason="no-signal-in-a-measured-module",
+
+def test_an_unmeasured_test_is_never_queued_end_to_end() -> None:
+    queue, _controls, _problems = test_taxonomy.queue_of(_health(_rows()), _documents())
+    assert "backend/tests/test_blind.py::test_never_mapped" not in {one.nodeid for one in queue}
+
+
+def test_the_document_and_the_ratchet_round_trip() -> None:
+    """The file the ratchet reads is the file the measurement writes, with its denominator."""
+    queue, controls, _problems = test_taxonomy.queue_of(_health(_rows()), _documents())
+    states = [test_taxonomy.Signal("kill-map", True, 2, "1 map(s)")]
+    written = test_taxonomy.document(
+        queue, queue, controls, states, _report(), {"backend/tests": (1, "why")},
+        {"scripts/tests": "x"},
     )
-    kind, why = test_taxonomy.kind_of(row.nodeid, row, {})
-    assert kind == "behaviour", f"{kind} came from the name, not a signal ({why})"
+    assert written["count"] == len(written["entries"]) == 1
+    assert written["denominator"]["mutants"] == 2
+    assert written["denominator"]["unmeasured_tests"] == 1
+    assert not test_taxonomy.check(written, {"backend/tests": (1, "why")})
+    grew = test_taxonomy.check(written, {})
+    assert grew and "backend/tests" in grew[0], "an unpinned root must red"
 
 
-def test_an_unmeasured_file_is_never_queued() -> None:
-    """Blindness is not evidence. The `klass` conjunct is what makes the zero a measurement."""
-    row = test_value.Row(
-        nodeid="backend/tests/test_x.py::test_y",
-        area="a",
-        klass="unmeasured",
-        reason="no kill-map covers backend/tests/test_x.py",
+def test_a_declared_test_is_never_queued_even_when_it_asserts_nothing_measured() -> None:
+    """A declaration with a reason exempts a test without pretending it was proved."""
+    declared = test_value.Row(
+        nodeid="backend/tests/test_b.py::test_a_declared_smoke",
+        area="backend/tests:b",
+        klass="declared",
+        reason="smoke: it exists",
+        declared="smoke: it exists",
     )
-    kind, _why = test_taxonomy.kind_of(row.nodeid, row, {})
-    assert kind == "behaviour"
-    assert not test_taxonomy.is_mirror(row, kind), (
-        "an unmeasured test satisfies points==0 and would queue every test in the tree if the"
-        " klass conjunct were dropped"
+    assert declared.points > 0
+    queue, _controls, _problems = test_taxonomy.queue_of(
+        test_health.Health(rows={declared.nodeid: declared}), []
     )
+    assert not queue

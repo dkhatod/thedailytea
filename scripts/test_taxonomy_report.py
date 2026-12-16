@@ -1,0 +1,262 @@
+"""Turn the queue into the page an owner rules on — and nothing else.
+
+The split is `test_value`/`value_report`'s, for the same reason: the decision lives in
+`test_taxonomy.py`, and this module only formats a decision someone else made. Every line it prints
+carries the denominator that makes it a measurement, because the one thing this page must never do
+is show a mirror count that reads as a verdict on the suite.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # `test_taxonomy` imports *this* module, never the reverse
+    from collections.abc import Sequence
+
+    from test_health import Health  # pyrefly: ignore[missing-import]
+    from test_taxonomy import Documents, Entry  # pyrefly: ignore[missing-import]
+    from test_value import Report  # pyrefly: ignore[missing-import]
+
+    from harness.core import proc  # noqa: F401  # pyrefly: ignore[missing-import]
+
+#: The classes `test_value` decides, and the one conjunct of the rule each one answers. Read by
+#: `render` so the taxonomy printed is the taxonomy enforced.
+CLASSES = ("load-bearing", "redundant", "declared", "unproven", "unmeasured")
+
+#: The two classes the deletion rule reaches. `unmeasured` is deliberately absent: blindness is not
+#: evidence, and a queue that included it would be 92 % of the suite.
+QUEUING = frozenset({"unproven", "redundant"})
+
+
+@dataclass(frozen=True)
+class Signal:
+    """One of the four signals, as this run found it: measured with rows, or absent."""
+
+    name: str
+    present: bool
+    rows: int
+    note: str
+
+
+# --- which modules are worth a kill map --------------------------------------------------------
+
+
+def churn(days: int = 180) -> dict[str, int]:
+    """Commits that touched each app module, from git. Zero here means 'not measured', not 'cold'."""
+    from harness.core import proc  # local: this module is imported before ROOT is on sys.path
+
+    ran = proc.run(
+        ["git", "log", f"--since={days} days ago", "--name-only", "--pretty=format:"],
+        cwd=ROOT,
+        timeout=120,
+    )
+    found: dict[str, int] = {}
+    for line in ran.output.splitlines():
+        if line.startswith("backend/app/") and line.endswith(".py"):
+            found[line] = found.get(line, 0) + 1
+    return found
+
+
+def references() -> dict[str, int]:
+    """How many test files name each app module's stem -- the blast radius a map would buy."""
+    found: dict[str, int] = {}
+    for base in value_signals.TESTS:
+        for path in base.rglob("test_*.py"):
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            for stem in set(re.findall(r"\b([a-z][a-z0-9_]{3,})\.py\b", text)):
+                found.setdefault(stem, 0)
+                found[stem] += 1
+    return found
+
+
+def proposal(
+    documents: Documents, detectors: Any, days: int = 180
+) -> list[dict[str, Any]]:
+    """Modules to map next, by (test files that name them) x (commits that touched them).
+
+    The cost column is MEASURED on modules already mapped, never estimated: the three mapped so far
+    differ by two orders of magnitude, so an estimate would be wrong for whichever one an owner
+    picked first.
+    """
+    mapped = {str(one.get("module")): one for one in documents}
+    touched, named = churn(days), references()
+    rows: list[dict[str, Any]] = []
+    for path in sorted((value_signals.APP).rglob("*.py")):
+        if path.name == "__init__.py":
+            continue
+        key = path.relative_to(ROOT).as_posix()
+        reach = named.get(path.stem, 0)
+        commits = touched.get(key, 0)
+        if not reach and not commits:
+            continue
+        document = mapped.get(key)
+        rows.append(
+            {
+                "module": key,
+                "test_files_naming_it": reach,
+                "commits_touching_it": commits,
+                "priority": reach * commits,
+                "mapped": document is not None,
+                "measured_seconds": (document or {}).get("seconds"),
+                "judged_mutants": (document or {}).get("judged"),
+                "detector_files": len(detectors([document])) if document else 0,
+            }
+        )
+    return sorted(rows, key=lambda one: (-one["priority"], one["module"]))
+
+
+# --- report ------------------------------------------------------------------------------------
+
+
+def headline(health: test_health.Health) -> list[str]:
+    """The two numbers that must never be printed apart."""
+    total = len(health.rows)
+    if not total:
+        return [
+            "THE HEADLINE: unknown. No test has a verdict, because no nodeid collection covers this",
+            "  tree -- the queue is unknown, not empty, and not 0.",
+        ]
+    blind = sum(1 for row in health.rows.values() if row.klass == "unmeasured")
+    provable = total - blind
+    share = 100.0 * provable / total
+    return [
+        f"THE HEADLINE: {blind} of {total} tests ({100 - share:.0f} %) are UNMEASURED -- no kill",
+        "  map reaches them, so nothing can say they are mirrors. The queue below is what is KNOWN,",
+        f"  over the {provable} test(s) ({share:.0f} %) a signal could judge: it is an upper bound",
+        "  on mirrors, never a measure of suite quality.",
+    ]
+
+
+def render(
+    health: Health,
+    found: dict[str, int],
+    ordered: Sequence[Entry],
+    control_rows: Sequence[dict[str, Any]],
+    states: Sequence[Signal],
+    problems: Sequence[str],
+    pinned: dict[str, tuple[int, str]],
+    blind_roots: dict[str, str],
+    *,
+    top: int = 10,
+) -> str:
+    lines = [
+        "test-taxonomy -- the deletion queue over test_value's classes, and its denominator",
+        "",
+        "SIGNALS (an absent signal is never a zero)",
+    ]
+    for one in states:
+        lines.append(
+            f"  {'MEASURED' if one.present else 'ABSENT  '} {one.name:9} {one.rows:6}  {one.note}"
+        )
+    lines.extend(["", "THE CLASSES test_value decides, and whether the deletion rule reaches them"])
+    tally: dict[str, int] = {klass: 0 for klass in CLASSES}
+    for row in health.rows.values():
+        tally[row.klass if row.klass in tally else "unproven"] += 1
+    for klass in CLASSES:
+        rule = "a named twin already holds the kill" if klass == "redundant" else (
+            "no signal earned it, on a measured module"
+            if klass == "unproven"
+            else "no signal earned it, and no model reached it"
+            if klass == "unmeasured"
+            else "something measured names what it protects"
+        )
+        reach = "QUEUE" if klass in QUEUING else "never"
+        lines.append(f"  {klass:12} {tally[klass]:6}  {reach:5}  {rule}")
+    lines.extend(["", *headline(health), ""])
+    known = [s for s in states if s.name == "kill-map" and s.present]
+    lines.append(
+        f"DELETION QUEUE: {len(ordered)} mirror(s), over the kill maps that exist"
+        f" ({known[0].rows if known else 0}) -- nothing is deleted by this tool"
+    )
+    for root in sorted(set(found) | set(pinned)):
+        have, pin = found.get(root, 0), pinned.get(root, (0, ""))[0]
+        lines.append(
+            f"  {'ok  ' if have == pin else 'RED '} {root:16} {have:5} pinned {pin}"
+        )
+    for root, why in sorted(blind_roots.items()):
+        lines.append(f"  --   {root:16} {'unknown':>5} not pinned  {why}")
+    lines.extend(["", f"THE FIRST {min(top, len(ordered))} OF THE QUEUE (evidence per row)"])
+    for number, one in enumerate(ordered[:top], start=1):
+        cost = f"{one.seconds:.2f}s" if one.seconds is not None else "cost unknown (never cheap)"
+        lines.append(f"  {number:2}. {one.nodeid}")
+        lines.append(f"      {cost} · klass {one.klass} · {one.reason}")
+        lines.append(
+            "      signals: unique-kill 0 · defect-catch 0 · refusal-code 0 · declared none"
+            " (a kill map reached this file)"
+        )
+        for note in one.unseen:
+            lines.append(f"      could not see: {note}")
+    if control_rows:
+        lines.extend(["", "THE CONTROLS (valuable by the rule, therefore not in the queue)"])
+        for one in control_rows:
+            lines.append(
+                f"  {one['nodeid']}  [{one['klass']}, via {one['signal']}, {one['points']} points]"
+            )
+            lines.append(f"      excluded by {one['excluded_by']}")
+    if problems:
+        lines.extend(["", "RULE DIVERGENCE", *(f"  {one}" for one in problems)])
+    return "\n".join(lines)
+
+
+def document(
+    queue: Sequence[Entry],
+    ordered: Sequence[Entry],
+    control_rows: Sequence[dict[str, Any]],
+    states: Sequence[Signal],
+    report: Report,
+    pinned: dict[str, tuple[int, str]],
+    blind_roots: dict[str, str],
+) -> dict[str, Any]:
+    """The committed queue: its count cannot drift from its entries, and the denominator travels."""
+    return {
+        "about": (
+            "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven"
+            " and redundant tests on files a kill map reached. Nothing here is deleted"
+            " automatically, and unmeasured tests are never in it."
+        ),
+        "generated": datetime.now(UTC).isoformat(timespec="seconds"),
+        "count": len(queue),
+        "denominator": {
+            "modules": report.signals["kill-map"]["modules"],
+            "mutants": report.signals["kill-map"]["mutants"],
+            "measured_files": report.signals["kill-map"]["measured_files"],
+            "judged_tests": len(report.rows),
+            "unmeasured_tests": sum(
+                1 for row in report.rows if row.klass == "unmeasured"
+            ),
+            "note": (
+                "'no unique kill' means no unique kill among these judged mutants. It is a measured"
+                " zero over this denominator, not over the suite"
+            ),
+        },
+        "signals": {
+            one.name: {"present": one.present, "rows": one.rows, "note": one.note}
+            for one in states
+        },
+        "pinned": {root: {"count": count, "reason": why} for root, (count, why) in sorted(pinned.items())},
+        "not_pinned": dict(sorted(blind_roots.items())),
+        "controls": list(control_rows),
+        "entries": [
+            {
+                "nodeid": one.nodeid,
+                "root": one.root,
+                "klass": one.klass,
+                "reason": one.reason,
+                "seconds": one.seconds,
+                "unseen": list(one.unseen),
+                "signals_absent": {
+                    "unique-kill": 0,
+                    "defect-catch": 0,
+                    "refusal-code": 0,
+                    "declared": 0,
+                },
+            }
+            for one in ordered
+        ],
+    }

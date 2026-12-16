@@ -1,112 +1,94 @@
-"""Five test classes, one value rule, and a count of mirrors that may only shrink.
+"""The deletion queue over `test_value`'s own classes, and a count of it that may only shrink.
 
-`make test-value` answers *does this test prove anything?* -- one verdict per test from four
-measured signals. It has never said *what kind of thing a test is*, and a verdict without a kind is
-a number an owner cannot rule on: a `refuses` test and a `behaviour` test that both earn nothing
-are not the same debt. Deleting the first breaks a promise; deleting the second costs nothing.
+`test_value` already owns the taxonomy and the rule this module would otherwise invent:
 
-This module adds the missing axis and nothing else. It reads no signal of its own: every
-measurement comes from `test_value.measure`, reached through `test_health.measure` (which joins
-worth with validity), and every judgement below is a *classification* of a row those modules
-already decided. One question, one owner:
+    load-bearing  earns its place -- a unique kill, a defect catch, a refusal code a reader is
+                  shown, or a `# test-value: declare smoke|perf|oracle` reason.
+                  DELETION RULE: never queued. Something measured names what it protects.
+    redundant     another test covers every break it notices (a strict-subset kill-set, or a twin
+                  whose costlier side is named).
+                  DELETION RULE: queued -- a named twin already holds the kill.
+    unproven      inside a module a kill map covers, and none of the four signals earned it.
+                  DELETION RULE: queued -- this is the mirror of the code: it fails with the code,
+                  passes with the code, and no reader ever sees the difference.
+    declared      exempted by a comment that states a reason.
+                  DELETION RULE: never queued; a declaration without a reason exempts nothing.
+    unmeasured    no kill map reaches this file. The model is BLIND here, not exonerating.
+                  DELETION RULE: **never queued, and never pinned.** This class may fall only by
+                  measuring a module, never by deleting a test.
 
-    purpose  (this module)   what the test is FOR       -- the five classes below
-    verdict  (test_value)    whether it EARNS its place -- load-bearing/redundant/unproven/unmeasured
-    validity (test_health)   whether what it asserts is STILL TRUE
+So this module adds no sixth class and no fifth signal. It adds the three things the model cannot
+give itself: the queue as a reviewed artefact, the headline read at its own denominator, and a
+ratchet over the queue.
 
-## The five classes, the question each answers, and its deletion rule
+## The headline is `unmeasured`, and nothing here may say otherwise
 
-    refuses
-      Question: does this test prove the system rejects something on purpose -- in a sentence a
-        reader is shown?
-      Signal:   the refusal census names this nodeid as the owner of a code a reader is shown
-        (`backend/tests/test_reason_coverage.py`, reused by import, never re-derived here).
-      Rule:     NEVER queued by this tool. A code anything branches on is a product promise; the
-        census decides its fate, not a value model.
+The last complete run (`docs/test-value.md`) read:
 
-    regression
-      Question: did this bug actually ship, and would this test have caught it?
-      Signal:   the defect corpus records this nodeid among the tests that failed on a replayed
-        shipped defect (`scripts/defect_corpus.json`, written by `defect_replay.py`).
-      Rule:     NEVER queued while the defect still replays as caught. A catch is evidence from a
-        real bug, the strongest fact in this repo.
+    load-bearing 388 · redundant 9 · declared 0 · unproven 168 · unmeasured 6 602   of 7 167
 
-    invariant
-      Question: does this test pin a value or property that must not drift (a golden mean, a
-        corpus day with a stated lifetime)?
-      Signal:   a validity citation that a pin MOVED -- `stale-golden` or `aged-fixture`, from
-        `test_health`. A pin that fired is load-bearing by definition: someone must re-pin it, and
-        the re-pin is the work. A pin that has never fired leaves no trace, so it is
-        indistinguishable from behaviour and is judged as behaviour. Said plainly, not guessed.
-      Rule:     queued only when no pin has fired AND the three signals below are silent.
+Read alone, "9 redundant" suggests a lean suite. Read with its denominator it is the opposite:
+**9 of 7 167 mirrors are known, and 6 602 tests -- 92 % -- cannot be judged at all**, because two
+of the app's modules have a kill map. A value model's coverage is its bottleneck, not its
+arithmetic, and every printed line here carries the denominator that says so.
 
-    contract
-      Question: does this test pin an interface another owner depends on (a symbol, a route)?
-      Signal:   an `orphaned` citation -- it cites something the tree no longer defines. That
-        citation is the only evidence this repo has that a test is a contract test; a resolved
-        citation leaves no trace, so a contract test with a live contract falls to `behaviour`.
-      Rule:     NEVER queued while it carries an unresolved citation: that is must-update work,
-        the opposite of debt.
+The queue is therefore an *upper bound on known mirrors*, never a measure of suite quality, and
+`--report` prints the two numbers together or not at all.
 
-    behaviour
-      Question: does this test observe what the code does, and would anything notice if it
-        stopped?
-      Signal:   the residual -- none of the four above.
-      Rule:     **THE VALUE RULE.** A behaviour test with no unique kill, no defect catch, no
-        refusal code anything branches on, and no fired pin is a MIRROR OF THE CODE: it fails with
-        the code, passes with the code, and no reader ever sees the difference. Those, and only
-        those, are the deletion queue.
+## Absence is not a zero
 
-    unclassifiable
-      Earns its place on a signal that names no kind: a unique kill, a refusal code owned by its
-        whole file, or a `# test-value: declare` reason. It is valuable (never queued) and its kind
-        is not knowable from here. Named, not guessed -- this class exists so the other five do not
-        absorb a test they cannot explain.
+`value_signals` returns an empty mapping both when a signal was measured and found nothing and when
+the data is absent; `test_value.main` is the one place that turns absence into exit 2. Kept here
+structurally:
 
-## The rule, mechanised
+  * a row is queued only when its `klass` is `unproven` or `redundant`, i.e. a kill map REACHED its
+    file. `points == 0` alone would queue every test in the tree;
+  * `test_value`'s measured set is every file that *ran* a mutant, which is not every file that
+    could *notice* one -- mapping `backend/app/core/matte.py` runs the ten files that import it, and
+    most of them cannot detect a matte break. `detectors` keeps only files that killed a mutant;
+  * each signal prints `MEASURED n` or `ABSENT` with the command that builds it, never `0`, and
+    `--queue` REFUSES (exit 2) rather than writing a queue from a blind tree;
+  * the committed queue carries the kill map's own denominator beside the claim it supports, so
+    "no unique kill among 10 judged mutants of one module" can never read as "no unique kill".
 
-    queued(row)  <=>  row.points == 0                          # nothing earned it
-                 and  row.klass in {"unproven", "redundant"}   # a kill map REACHED it
-                 and  unique == 0 and defects == () and codes == () and not declared
-                 and  kind == "behaviour"
+## The ratchet, and what it refuses to pin
 
-`points` is `test_value`'s own arithmetic (`value_report.TENTHS`); the four conjuncts are spelled
-out beside it, and the two are cross-checked on every run, so if `TENTHS` ever stops covering one
-of them this module reds instead of quietly queuing a valuable test.
+`PINNED` holds one number per test root for the QUEUE, with the reason it is that number.
+`scripts/tests/test_taxonomy.py` reads the COMMITTED queue, so it runs on a fresh clone with no
+`.cache/`:
 
-## Absence is not a zero -- the three places this queue would otherwise lie
+  * red when a root's queue grew -- a signal that used to rescue a test stopped rescuing it;
+  * red when it shrank below the pin -- an entry healed, and the descent is a commit that lowers the
+    pin (and deletes the entry once it reaches 0);
+  * red on a queued row outside a pinned root, or whose own evidence is not `unproven`/`redundant`;
+  * **never a pin on `unmeasured`**. A pin there would make blindness a budget, and the cheapest way
+    to satisfy it would be deleting tests instead of mapping a module. The class is reported with
+    its denominator and is allowed to fall only by measuring.
 
-`value_signals` returns an empty mapping both when a signal was measured and found nothing and
-when the data is simply absent; `test_value.main` is the one place that turns absence into exit 2.
-This module keeps that distinction structurally:
+## Which modules are worth a kill map
 
-  * `points == 0` alone would queue every test in the tree. The `klass` conjunct is what makes it
-    a measurement: `unmeasured` means no kill map reached the file, so "no unique kill" is
-    UNKNOWN and the test is not queueable. Blindness is never evidence.
-  * every signal prints its own state -- `absent` with the command that builds it, or `n rows`.
-    Never `0`. `--queue` REFUSES (exit 2) rather than writing a queue from a blind tree.
-  * the committed queue carries the kill-map denominator it was measured against, per module, so
-    "no unique kill among N sampled mutants" can never be read as "no unique kill".
+`--propose` ranks app modules by test files that reference them times commits that touched them,
+and prints the cost of a `mutation_probe` call MEASURED on modules already mapped -- never an
+estimate. The three mapped so far differ by two orders of magnitude, so an estimate would be wrong
+for whichever module an owner picked first:
 
-## The count that may only shrink
-
-`PINNED` holds one number per test root with the reason it is that number. The ratchet lives in
-`scripts/tests/test_taxonomy.py` and reads the COMMITTED queue, not the cache: it runs on a fresh
-clone with no `.cache/`, reds when a root's queue grew, reds when it shrank below the pin (an
-entry healed -- lower the pin, and delete the entry once it reaches 0), and reds on a queued test
-outside a pinned root.
+    backend/app/core/matte.py           82.8 s   12 mutants, 10 judged,  3 detector file(s)
+    backend/app/core/weather_prefs.py    1.9 s    1 mutant,   1 judged,  1 detector file(s)
+    backend/app/core/item_versions.py    0.0 s    1 mutant,   1 judged,  0 detector file(s)
 
 Usage:
 
-    make test-taxonomy                    # the taxonomy, the signal state, the queue, the ratchet
-    make test-taxonomy ARGS=--queue       # rewrite the committed queue (the one command needing a map)
-    make test-taxonomy ARGS=--check       # the ratchet alone; exit 1 on red, 2 when unmeasured
+    make test-taxonomy                    # signals, classes, the headline, the queue, the controls
+    make test-taxonomy ARGS=--queue       # rewrite the committed queue (the only map-needing command)
+    make test-taxonomy ARGS=--check       # the ratchet alone; exit 1 on red
+    make test-taxonomy ARGS=--propose     # which modules to map next, with measured cost
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -123,39 +105,47 @@ if str(SCRIPTS) not in sys.path:
 import test_health  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
+from test_taxonomy_report import (  # noqa: E402 - the page, which decides nothing
+    CLASSES,
+    QUEUING,
+    Signal,
+    document,
+    headline,
+    proposal,
+    render,
+)
 
-#: The committed queue. Committed on purpose: the ratchet must run on a fresh clone, where the
-#: kill maps it was built from are absent, so the *measurement* travels as a file and only the
-#: regeneration needs the cache.
+#: The committed queue. Committed on purpose: the ratchet must run on a fresh clone, where the kill
+#: maps it was built from are absent, so the measurement travels as a file and only the regeneration
+#: needs the probe.
 QUEUE_FILE = ROOT / "harness" / "report" / "test-taxonomy-queue.json"
 
-#: The five classes plus the honest sixth. Order is the precedence a test with two signals is read
-#: in: a promise outranks a bug, a bug outranks a pin, a pin outranks a citation.
-KINDS = ("refuses", "regression", "invariant", "contract", "behaviour", "unclassifiable")
+#: The kill maps that ship with the repo, so a fresh clone can measure the two modules the last run
+#: used without rebuilding anything. `test_value`'s cache is machine-local; these are the maps that
+#: are not.
+COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 
-#: The classes whose deletion rule can put a test in the queue. Every other class is excluded by
-#: construction, which is what makes the control set possible to state. eslint-disable-next-line
-QUEUING = frozenset({"behaviour"})
-
-#: Citation signal -> the class it evidences. `never-killed` is absent on purpose: it restates
-#: `test_value`'s `unproven` verdict, which is a verdict, not a purpose. Reading it as a kind would
-#: let the verdict smuggle itself into the taxonomy.
-CITATION_KIND = {
-    "stale-golden": "invariant",
-    "aged-fixture": "invariant",
-    "orphaned": "contract",
+#: One number per test root for QUEUED tests, which MAY ONLY SHRINK, with the reason it is that
+#: number. A root at 0 keeps no entry: the entry is the debt, and a zero is not debt. A root whose
+#: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
+PINNED: dict[str, tuple[int, str]] = {
+    "backend/tests": (
+        22,
+        "measured on the one committed kill map (backend/app/core/matte.py, 12 mutants, 10 judged,"
+        " 3 files that killed one). 22 of the 492 tests a signal could judge are mirrors; the"
+        " other 8367 tests are unmeasured and deliberately unpinned",
+    ),
 }
 
-#: One number per test root that MAY ONLY SHRINK, with the reason it is that number today.
-#: A root that reaches 0 keeps no entry: the entry is the debt, and a zero-entry is not debt.
-PINNED: dict[str, tuple[int, str]] = {}
+#: Roots whose queue is unknown because no kill map reaches a module their tests assert. Named,
+#: never pinned: a pin here would make blindness a budget, and deleting tests would satisfy it more
+#: cheaply than measuring. `--report` prints these beside the pins so a green ratchet can never be
+#: read as "the suite is lean".
+PINNED_UNMEASURED: dict[str, str] = {
+    "scripts/tests": "no map covers a scripts/ module: every test here is unmeasured, not a mirror",
+    "harness/tests": "no map covers a harness/ module: every test here is unmeasured, not a mirror",
+}
 
-#: What a queued row must also carry to be honest: the module count the kill map reached it
-#: through is in `Row.unseen` (test_value's own sentence), never recomputed here.
-PROMISE = test_health.test_value.PROMISE
-
-#: The kill-map documents, as objects, for the one question `test_value` cannot answer: *which*
-#: files the map measured rather than merely ran. See `detectors`.
 Documents = Sequence[dict[str, Any]]
 
 
@@ -165,81 +155,36 @@ class Entry:
 
     nodeid: str
     root: str
-    kind: str
-    why: str
-    seconds: float | None
     klass: str
+    reason: str
+    seconds: float | None
     unseen: tuple[str, ...]
 
 
-@dataclass(frozen=True)
-class Signal:
-    """One of the four signals, as this run found it: measured with rows, or absent."""
-
-    name: str
-    present: bool
-    rows: int
-    note: str
+# --- what the map measured, and what it only ran ----------------------------------------------
 
 
-# --- classification: a kind is read from a signal, never from a test's name --------------------
+def detectors(documents: Documents) -> set[str]:
+    """The test files that actually NOTICED a break in a mapped module.
 
+    `test_value`'s measured set is every file that *ran* a mutant. Those are not the same set, and
+    the difference is this queue's honesty: mapping `backend/app/core/matte.py` runs the ten files
+    that import it, so all ten look measured -- while the cutout files among them cannot notice a
+    matte break, because matte is not what they assert. Queuing their tests would make the queue a
+    function of which module someone happened to map.
 
-def cited(health: test_health.Health) -> dict[str, list[str]]:
-    """nodeid -> the validity signals `test_health` raised for it."""
-    found: dict[str, list[str]] = {}
-    for one in health.citations:
-        found.setdefault(one.nodeid, []).append(one.signal)
+    A file that killed at least one mutant has shown it can detect a break in the mapped module, so
+    "no unique kill" about its tests is a measurement of them. A file that killed nothing is
+    unmapped in the only sense that matters.
+    """
+    found: set[str] = set()
+    for document in documents:
+        for one in document.get("mutants", []):
+            if one.get("verdict") != "killed":
+                continue
+            for killer in one.get("killers") or ():
+                found.add(str(killer).split("::", 1)[0])
     return found
-
-
-def kind_of(nodeid: str, row: test_value.Row, flags: dict[str, list[str]]) -> tuple[str, str]:
-    """(class, the signal that decided it). Precedence is `KINDS`' order, minus the residual.
-
-    Every branch names a measurement this module did not make. There is no `name.startswith`
-    anywhere in this file: a test called `test_refusal_...` that asserts no code is a behaviour
-    test here, and that is the whole point of the brief.
-    """
-    if row.codes and row.code_owner == "nodeid":
-        return "refuses", f"refusal-code: owns {', '.join(row.codes)}"
-    if row.codes:  # a code the whole file asserts: the test is not named as its witness
-        return "unclassifiable", (
-            f"file-owned refusal code {', '.join(row.codes)}: the census cannot name this test"
-        )
-    if row.defects:
-        return "regression", f"defect-catch: {', '.join(row.defects)}"
-    for signal, kind in CITATION_KIND.items():
-        if signal in flags.get(nodeid, ()):
-            return kind, f"fired-{kind}-pin: {signal}"
-    if row.points > 0:
-        return "unclassifiable", f"earns {row.points} on {row.reason}, which names no kind"
-    return "behaviour", "residual: no signal names a kind"
-
-
-def is_mirror(row: test_value.Row, kind: str) -> bool:
-    """The rule, spelled out. `points` is cross-checked against it in `rule_holds`."""
-    return (
-        kind in QUEUING
-        and row.points == 0
-        and row.klass in {"unproven", "redundant"}  # a kill map reached this file
-        and row.unique == 0
-        and not row.defects
-        and not row.codes
-        and not row.declared
-    )
-
-
-def rule_holds(row: test_value.Row) -> str:
-    """`points == 0` must mean exactly the four conjuncts; "" when it does, else the divergence.
-
-    A guard, not a formality: `points` is `value_report.TENTHS`' arithmetic, and if a signal is
-    added to one and not the other, the queue starts measuring something the rule does not say.
-    """
-    earned = bool(row.unique or row.defects or row.codes or row.declared)
-    return "" if (row.points > 0) == earned else (
-        f"{row.nodeid}: points={row.points} but earned={earned}"
-        " -- value_report.TENTHS and this rule have diverged"
-    )
 
 
 def root_of(nodeid: str) -> str:
@@ -256,24 +201,21 @@ def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
 
     Each signal is asked separately, because they fail independently: a tree can hold a defect
     corpus and a refusal census and still have no kill map, and reporting the three it holds as
-    absent would be as wrong as reporting the one it lacks as zero. A reader that raises `Missing`
-    is absent and carries the command that builds it; a reader that returns rows has a measured
-    count. Nothing here prints `0` for a signal it could not measure.
+    absent would be as wrong as reporting the one it lacks as zero.
     """
-    states: list[Signal] = []
-    states.append(
+    states: list[Signal] = [
         Signal(
             "kill-map",
             bool(maps),
             len(maps),
-            f"{len(maps)} map(s): " + (
-                ", ".join(one.name for one in maps)
+            (
+                f"{len(maps)} map(s): " + ", ".join(one.name for one in maps)
                 if maps
                 else "ABSENT -- not 0. Build one: uv run python scripts/mutation_probe.py"
                 " <module> --keep-kills " + str(value_signals.CACHE / "kill-map")
             ),
         )
-    )
+    ]
     try:
         _, corpus = value_signals.load_corpus(value_signals.CORPUS)
         states.append(
@@ -282,7 +224,7 @@ def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
                 corpus["caught"] > 0,
                 corpus["caught"],
                 f"{corpus['caught']} caught / {corpus['replayed']} replayed -- "
-                + ("measured" if corpus["caught"] else "ABSENT: no defect replayed as caught"),
+                + ("measured" if corpus["caught"] else "ABSENT: none replayed as caught"),
             )
         )
     except value_signals.Missing as gap:
@@ -319,42 +261,22 @@ def signal_states(maps: Sequence[Path], lake: Path) -> list[Signal]:
 # --- the queue ---------------------------------------------------------------------------------
 
 
-def detectors(documents: Documents) -> set[str]:
-    """The test files that actually NOTICED a break in a mapped module.
-
-    `test_value`'s `measured` set is every file that *ran* a mutant. Those are not the same set,
-    and the difference is the whole honesty of this queue: mapping `backend/app/core/matte.py`
-    runs the ten cutout files that import it, so all ten look measured -- while not one of them
-    kills a matte mutant, because matte is not what they assert. Calling those tests `unproven`
-    makes the queue a function of which module someone happened to map.
-
-    A file that killed at least one mutant has demonstrated it can detect a break in the mapped
-    module, so "no unique kill" about its tests is a measurement of them. A file that killed
-    nothing is unmapped in the only sense that matters, and its tests stay out of the queue --
-    blindness, again, is not evidence.
-    """
-    found: set[str] = set()
-    for document in documents:
-        for one in document.get("mutants", []):
-            if one.get("verdict") != "killed":
-                continue
-            for killer in one.get("killers") or ():
-                found.add(str(killer).split("::", 1)[0])
-    return found
-
-
-def build(
+def queue_of(
     health: test_health.Health, documents: Documents = ()
 ) -> tuple[list[Entry], list[dict[str, Any]], list[str]]:
-    """(queue, the five controls, problems). The controls prove the rule can exclude."""
-    flags = cited(health)
+    """(queue, the five controls, problems). `test_value`'s rule, restricted to what was measured."""
     can_detect = detectors(documents)
-    problems = [bad for row in health.rows.values() if (bad := rule_holds(row))]
+    problems: list[str] = []
     queue: list[Entry] = []
     for nodeid in sorted(health.rows):
         row = health.rows[nodeid]
-        kind, why = kind_of(nodeid, row, flags)
-        if not is_mirror(row, kind):
+        if row.klass not in QUEUING:
+            continue
+        if row.points != 0:
+            problems.append(
+                f"{nodeid}: {row.klass} with {row.points} points -- the class and the arithmetic"
+                " disagree, so the queue would not be the rule"
+            )
             continue
         if can_detect and test_value.file_of(nodeid) not in can_detect:
             continue  # ran a mutant, never noticed one: unmapped in the only sense that matters
@@ -362,51 +284,83 @@ def build(
             Entry(
                 nodeid=nodeid,
                 root=root_of(nodeid),
-                kind=kind,
-                why=why,
-                seconds=row.seconds,
                 klass=row.klass,
+                reason=row.reason,
+                seconds=row.seconds,
                 unseen=row.unseen,
             )
         )
-    return queue, controls(health, flags, {one.nodeid for one in queue}), problems
+    return queue, controls(health, {one.nodeid for one in queue}, can_detect), problems
 
 
-#: Five tests that are valuable BY THE RULE, one per signal that can rescue a test. Chosen from the
-#: measurement, never named by hand, and then asserted absent from the queue: if the rule ever
-#: loosens, the control that depends on the loosened signal stops holding and the gate says so.
-CONTROL_KINDS = ("refuses", "regression", "invariant", "contract", "unclassifiable")
+#: The five controls: four rescue paths that are always available, plus a fifth that names what
+#: this tree can still show. `declared` is 0 today, and a control set that quietly became four
+#: would stop proving that a declaration is exempt -- so the fifth slot falls back to the detector
+#: gate (a test that RAN a mutant but never noticed one), which is the loudest alternative.
+CONTROL_SIGNALS = ("unique", "defect", "code", "unmeasured")
+
+
+def control_signal(row: test_value.Row) -> str:
+    """Which signal earns this row, read from the row rather than from its class."""
+    if row.unique:
+        return "unique"
+    if row.defects:
+        return "defect"
+    if row.codes:
+        return "code"
+    if row.declared:
+        return "declared"
+    return "unmeasured" if row.klass == "unmeasured" else "none"
 
 
 def controls(
-    health: test_health.Health, flags: dict[str, list[str]], queued: set[str]
+    health: test_health.Health, queued: set[str], can_detect: set[str]
 ) -> list[dict[str, Any]]:
-    """One valuable exemplar per class the rule must be able to exclude, with its evidence."""
+    """Five valuable exemplars, each asserted absent from the queue.
+
+    The fifth is `declared` when the tree declares anything, else the detector gate: a test that ran
+    a mutant and noticed nothing has `points == 0` and the same class as a mirror, and is excluded
+    only because its file proved it cannot detect a break in the mapped module. That exclusion is
+    the one a reader is most likely to mistake for debt, which is why it is a control and not a
+    footnote.
+    """
+    declares = any(row.declared for row in health.rows.values())
+    wanted = [*CONTROL_SIGNALS, "declared" if declares else "detector"]
     found: list[dict[str, Any]] = []
-    for wanted in CONTROL_KINDS:
+    taken: set[str] = set()
+    for want in wanted:
         for nodeid in sorted(health.rows):
-            if nodeid in queued:
+            if nodeid in queued or nodeid in taken:
                 continue
             row = health.rows[nodeid]
-            kind, why = kind_of(nodeid, row, flags)
-            if kind != wanted or row.points <= 0:
+            if want == "detector":
+                if row.klass not in QUEUING or row.points or test_value.file_of(nodeid) in can_detect:
+                    continue
+                reason = (
+                    "detector gate: its file ran a mutant and killed none, so matte is not what it"
+                    " asserts -- 'no unique kill' about it is unknown, not zero"
+                )
+            elif control_signal(row) != want:
                 continue
+            else:
+                reason = excluded_by(row)
+            taken.add(nodeid)
             found.append(
                 {
                     "nodeid": nodeid,
-                    "kind": kind,
-                    "why": why,
+                    "klass": row.klass,
+                    "signal": want,
                     "points": row.points,
                     "in_queue": False,
-                    "excluded_by": _excluded_by(row, kind),
+                    "excluded_by": reason,
                 }
             )
             break
     return found
 
 
-def _excluded_by(row: test_value.Row, kind: str) -> str:
-    """The conjunct of the rule this test fails -- the one sentence an owner can check."""
+def excluded_by(row: test_value.Row) -> str:
+    """The one sentence an owner can check the exclusion against."""
     if row.unique:
         return f"unique-kill: {row.unique} mutant(s) died only to this test"
     if row.defects:
@@ -415,7 +369,9 @@ def _excluded_by(row: test_value.Row, kind: str) -> str:
         return f"refusal-code: {', '.join(row.codes)} ({row.code_owner})"
     if row.declared:
         return f"declared: {row.declared}"
-    return f"kind={kind}: not behaviour, so the behaviour rule does not reach it"
+    if row.klass == "unmeasured":
+        return "unmeasured: no kill map reached its file, so 'no unique kill' is unknown, not zero"
+    return f"klass={row.klass}: not a queuing class"
 
 
 def ranked(queue: Sequence[Entry]) -> list[Entry]:
@@ -424,7 +380,7 @@ def ranked(queue: Sequence[Entry]) -> list[Entry]:
 
 
 def counts(queue: Sequence[Entry]) -> dict[str, int]:
-    """One pinned number per test root; a root with no queue entry keeps no entry."""
+    """One number per test root; a root with no queue entry keeps no entry."""
     found: dict[str, int] = {}
     for one in queue:
         found[one.root] = found.get(one.root, 0) + 1
@@ -440,180 +396,24 @@ def ratchet(found: dict[str, int], pinned: dict[str, tuple[int, str]]) -> list[s
             continue
         if have > pin:
             problems.append(
-                f"{root}: {have} mirror(s), pin {pin} -- {have - pin} more than the last "
-                "measurement. Find the signal that used to rescue them, or raise the pin with a "
-                "reason here"
+                f"{root}: {have} mirror(s), pin {pin} -- {have - pin} more than the last"
+                " measurement. Find the signal that used to rescue them, or raise the pin here with"
+                " a reason"
             )
         elif pin and not have:
             problems.append(
-                f"{root}: 0 mirror(s), pin {pin} -- every entry healed. Delete the PINNED entry; "
-                "a zero is not debt"
+                f"{root}: 0 mirror(s), pin {pin} -- every entry healed. Delete the PINNED entry; a"
+                " zero is not debt"
             )
         else:
             problems.append(
-                f"{root}: {have} mirror(s), pin {pin} -- fewer than the pin. Lower it in the same "
-                "commit that earned it (that is the descent)"
+                f"{root}: {have} mirror(s), pin {pin} -- fewer than the pin. Lower it in the same"
+                " commit that earned it; that is the descent"
             )
     return problems
 
 
-# --- report ------------------------------------------------------------------------------------
-
-
-def render(
-    health: test_health.Health,
-    queue: Sequence[Entry],
-    control_rows: Sequence[dict[str, Any]],
-    states: Sequence[Signal],
-    problems: Sequence[str],
-    pinned: dict[str, tuple[int, str]],
-    *,
-    top: int = 10,
-) -> str:
-    lines = [
-        "test-taxonomy -- what kind of thing each test is, and which mirrors of the code it holds",
-        "",
-        "SIGNALS (an absent signal is never a zero)",
-    ]
-    for one in states:
-        lines.append(f"  {'MEASURED' if one.present else 'ABSENT  '} {one.name:9} {one.rows:6}"
-                     f"  {one.note}")
-    judged = len(health.rows)
-    lines.extend(
-        [
-            "",
-            f"tests with a verdict: {judged} of a tree whose collection is measured by"
-            " `make test-value` (unmeasured files are named below, never counted as zero)",
-            "",
-            "THE FIVE CLASSES",
-        ]
-    )
-    flags = cited(health)
-    tally: dict[str, int] = {kind: 0 for kind in KINDS}
-    for nodeid, row in health.rows.items():
-        tally[kind_of(nodeid, row, flags)[0]] += 1
-    for kind in KINDS:
-        rule = "QUEUE: " + ("the value rule below" if kind in QUEUING else "never")
-        lines.append(f"  {kind:15} {tally[kind]:6}  {rule}")
-    closed = sum(tally.values())
-    if judged and closed != judged:
-        lines.append(f"  UNCLASSIFIED   {judged - closed:6}  a test this list did not reach")
-    found = counts(queue)
-    lines.extend(["", f"DELETION QUEUE: {len(queue)} mirror(s) -- behaviour tests no signal earned",
-                  "  (nothing is deleted by this tool; this is a list an owner rules on)"])
-    for root in sorted(set(found) | set(pinned)):
-        have, pin = found.get(root, 0), pinned.get(root, (0, ""))[0]
-        mark = "ok  " if have == pin else "RED "
-        lines.append(f"  {mark} {root:16} {have:5} pinned {pin}")
-    lines.extend(["", f"THE FIRST {min(top, len(queue))} OF THE QUEUE (evidence per row)"])
-    for number, one in enumerate(ranked(queue)[:top], start=1):
-        cost = f"{one.seconds:.2f}s" if one.seconds is not None else "cost unknown (never cheap)"
-        lines.append(f"  {number:2}. {one.nodeid}")
-        lines.append(f"      {cost} · {one.klass} · {one.why}")
-        lines.append(
-            "      four signals: unique-kill 0 (a kill map reached this file) · defect-catch 0 ·"
-            " refusal-code 0 · fired-pin 0"
-        )
-        for note in one.unseen:
-            lines.append(f"      could not see: {note}")
-    if control_rows:
-        lines.extend(["", "THE CONTROLS (valuable by the rule, therefore not queued)"])
-        for one in control_rows:
-            lines.append(f"  {one['nodeid']}  [{one['kind']}, {one['points']} points]")
-            lines.append(f"      excluded by {one['excluded_by']}")
-    if problems:
-        lines.extend(["", "RULE DIVERGENCE", *(f"  {one}" for one in problems)])
-    return "\n".join(lines)
-
-
-def document(
-    queue: Sequence[Entry],
-    control_rows: Sequence[dict[str, Any]],
-    states: Sequence[Signal],
-    report: test_value.Report,
-) -> dict[str, Any]:
-    """The committed queue. Its `count` cannot drift from its `entries`, and the denominator that
-    makes 'no unique kill' a measurement travels beside every claim that rests on it."""
-    ranked_queue = ranked(queue)
-    return {
-        "about": (
-            "The deletion queue from scripts/test_taxonomy.py: behaviour tests no signal earned, "
-            "on files a kill map reached. Nothing here is deleted automatically."
-        ),
-        "generated": datetime.now(UTC).isoformat(timespec="seconds"),
-        "count": len(queue),
-        "denominator": {
-            "modules": report.signals["kill-map"]["modules"],
-            "mutants_judged": report.signals["kill-map"]["mutants"],
-            "measured_files": report.signals["kill-map"]["measured_files"],
-            "note": (
-                "'no unique kill' below means no unique kill among these sampled mutants. It is a"
-                " measured zero over this denominator, not over the suite"
-            ),
-        },
-        "signals": {one.name: {"present": one.present, "rows": one.rows, "note": one.note}
-                    for one in states},
-        "pinned": {root: {"count": count, "reason": why}
-                   for root, (count, why) in sorted(PINNED.items())},
-        "controls": list(control_rows),
-        "entries": [
-            {
-                "nodeid": one.nodeid,
-                "root": one.root,
-                "kind": one.kind,
-                "why": one.why,
-                "klass": one.klass,
-                "seconds": one.seconds,
-                "unseen": list(one.unseen),
-                "signals_absent": {
-                    "unique-kill": 0,
-                    "defect-catch": 0,
-                    "refusal-code": 0,
-                    "fired-pin": 0,
-                },
-            }
-            for one in ranked_queue
-        ],
-    }
-
-
 # --- the run -----------------------------------------------------------------------------------
-
-
-def measure(*, kill_maps: Sequence[Path], lake: Path, lifetime: int) -> test_health.Health:
-    """Worth and validity from their owners; this module owns neither."""
-    return test_health.measure(
-        tests=list(value_signals.TESTS),
-        today=date.today(),
-        lifetime=lifetime,
-        kill_maps=kill_maps,
-        lake=lake,
-    )
-
-
-def report_of(health: test_health.Health, kill_maps: Sequence[Path], lake: Path) -> test_value.Report | None:
-    """The `Report` the signals live on, or None when the worth model is blind.
-
-    `test_health.measure` keeps the rows but not the Report, and the signal states are the Report's.
-    Re-measuring is cheap: the slow parts (collection, the refusal census) are cached, and the kill
-    maps are JSON on disk. A blind tree returns None rather than a confident zero.
-    """
-    if not kill_maps:
-        return None
-    collected = value_signals.CACHE / "collected.json"
-    if not value_signals.read_collected(collected):
-        return None
-    try:
-        return test_value.measure(
-            kill_maps=kill_maps,
-            corpus=value_signals.CORPUS,
-            lake=lake,
-            memory=value_signals.MEMORY,
-            collected=collected,
-            cache=value_signals.CACHE,
-        )
-    except test_value.Missing:
-        return None
 
 
 def committed(path: Path = QUEUE_FILE) -> dict[str, Any]:
@@ -634,30 +434,37 @@ def check(document_: dict[str, Any], pinned: dict[str, tuple[int, str]]) -> list
     entries = document_.get("entries", [])
     if document_.get("count") != len(entries):
         problems.append(
-            f"count says {document_.get('count')} and entries holds {len(entries)} -- the number"
-            " an owner rules on has drifted from the list it counts"
+            f"count says {document_.get('count')} and entries holds {len(entries)} -- the number an"
+            " owner rules on has drifted from the list it counts"
         )
     found: dict[str, int] = {}
     for one in entries:
         found[one.get("root", "")] = found.get(one.get("root", ""), 0) + 1
-        absent = one.get("signals_absent") or {}
-        if one.get("kind") != "behaviour":
-            problems.append(f"{one.get('nodeid')}: queued as {one.get('kind')}, not behaviour")
-        if one.get("klass") not in {"unproven", "redundant"}:
+        if one.get("klass") not in QUEUING:
             problems.append(
-                f"{one.get('nodeid')}: klass {one.get('klass')} -- no kill map reached it, so"
-                " 'no unique kill' is unknown, not zero"
+                f"{one.get('nodeid')}: klass {one.get('klass')} is not a queuing class"
             )
-        if set(absent) != {"unique-kill", "defect-catch", "refusal-code", "fired-pin"} or any(
-            absent.values()
-        ):
-            problems.append(f"{one.get('nodeid')}: the four signals are not all measured-absent")
+        absent = one.get("signals_absent") or {}
+        if set(absent) != {"unique-kill", "defect-catch", "refusal-code", "declared"}:
+            problems.append(f"{one.get('nodeid')}: the four signals are not all recorded absent")
+        elif any(absent.values()):
+            problems.append(f"{one.get('nodeid')}: a signal is non-zero, so this is not a mirror")
     problems.extend(ratchet(found, pinned))
-    denominator = document_.get("denominator") or {}
-    if not denominator.get("mutants_judged"):
+    recorded = {
+        root: one.get("count") for root, one in (document_.get("pinned") or {}).items()
+    }
+    expected = {root: count for root, (count, _why) in pinned.items()}
+    if recorded != expected:
         problems.append(
-            "the queue records no mutants judged: 'no unique kill' would be an absent signal read"
-            " as a zero"
+            f"the committed queue records pins {recorded} and the code pins {expected} -- the file"
+            " and the ratchet disagree about the number, so neither is the measurement. Lower a pin"
+            " and regenerate the file in the same commit"
+        )
+    denominator = document_.get("denominator") or {}
+    if not denominator.get("mutants"):
+        problems.append(
+            "the queue records no mutant denominator: 'no unique kill' would be an absent signal"
+            " read as a zero"
         )
     return problems
 
@@ -667,10 +474,13 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--report", action="store_true", help="the taxonomy and the queue (default)")
     parser.add_argument("--queue", action="store_true", help="rewrite the committed queue")
     parser.add_argument("--check", action="store_true", help="the ratchet alone")
-    parser.add_argument("--kill-maps", default=str(value_signals.CACHE / "kill-map"))
+    parser.add_argument("--propose", action="store_true", help="which modules to map next")
+    parser.add_argument(
+        "--kill-maps", default=str(COMMITTED_MAPS), help="maps for worth (default: the committed)"
+    )
     parser.add_argument("--lake", default=str(value_signals.LAKE), help="the lake (read only)")
-    parser.add_argument("--lifetime-days", type=int, default=test_health.LIFETIME_DAYS)
     parser.add_argument("--top", type=int, default=10, help="how many queue rows to print")
+    parser.add_argument("--days", type=int, default=180, help="churn window for --propose")
     return parser.parse_args(argv)
 
 
@@ -686,30 +496,71 @@ def main(argv: Sequence[str] | None = None) -> int:
     maps_dir = Path(args.kill_maps)
     maps = [maps_dir] if maps_dir.is_file() else value_signals.kill_maps_in(maps_dir)
     lake = Path(args.lake)
-    health = measure(kill_maps=maps, lake=lake, lifetime=args.lifetime_days)
-    report = report_of(health, maps, lake)
-    states = signal_states(maps, lake)
     documents = value_signals.load_maps(maps)[0] if maps else []
 
-    if report is None:
-        for note in health.notes:
-            print(f"note: {note}")
-        print(render(health, [], [], states, [], PINNED, top=args.top))
-        print(
-            "\nexit 2: the kill-map signal is ABSENT, so no test can be shown to have no unique"
-            " kill -- the queue is unknown, not empty. Nothing was written."
-        )
-        return 2
+    health = test_health.measure(
+        tests=list(value_signals.TESTS), today=date.today(), kill_maps=maps, lake=lake
+    )
+    states = signal_states(maps, lake)
 
-    queue, control_rows, problems = build(health, documents)
+    if args.propose:
+        for one in proposal(documents, detectors, args.days)[: args.top]:
+            mapped = (
+                f"mapped: {one['measured_seconds']}s, {one['judged_mutants']} judged,"
+                f" {one['detector_files']} detector file(s)"
+                if one["mapped"]
+                else "not mapped"
+            )
+            print(
+                f"{one['priority']:6}  {one['module']:52} {one['test_files_naming_it']:4} test"
+                f" file(s) x {one['commits_touching_it']:4} commit(s)  {mapped}"
+            )
+        return 0
+
+    for note in health.notes:
+        print(f"note: {note}")
+    queue, control_rows, problems = queue_of(health, documents)
+    blind_roots = dict(PINNED_UNMEASURED)
     if args.queue:
+        if not health.rows:
+            print(
+                "exit 2: no test has a verdict (no nodeid collection), so the queue is UNKNOWN,"
+                " not empty. Nothing was written."
+            )
+            return 2
+        report = test_value.measure(
+            kill_maps=maps,
+            corpus=value_signals.CORPUS,
+            lake=lake,
+            memory=value_signals.MEMORY,
+            collected=value_signals.CACHE / "collected.json",
+            cache=value_signals.CACHE,
+        )
         QUEUE_FILE.parent.mkdir(parents=True, exist_ok=True)
         QUEUE_FILE.write_text(
-            json.dumps(document(queue, control_rows, states, report), indent=2) + "\n",
+            json.dumps(
+                document(
+                    queue, ranked(queue), control_rows, states, report, PINNED, blind_roots
+                ),
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         print(f"wrote {QUEUE_FILE.relative_to(ROOT)}: {len(queue)} mirror(s)")
-    print(render(health, queue, control_rows, states, problems, PINNED, top=args.top))
+    print(
+        render(
+            health,
+            counts(queue),
+            ranked(queue),
+            control_rows,
+            states,
+            problems,
+            PINNED,
+            blind_roots,
+            top=args.top,
+        )
+    )
     if problems:
         print(f"\nexit 2: {len(problems)} rule divergence(s) -- the queue would not be the rule")
         return 2

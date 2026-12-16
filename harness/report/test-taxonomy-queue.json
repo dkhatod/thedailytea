@@ -1,0 +1,463 @@
+{
+  "about": "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven and redundant tests on files a kill map reached. Nothing here is deleted automatically, and unmeasured tests are never in it.",
+  "generated": "2026-12-16T03:58:05+00:00",
+  "count": 22,
+  "denominator": {
+    "modules": 1,
+    "mutants": 12,
+    "measured_files": 10,
+    "judged_tests": 8859,
+    "unmeasured_tests": 8367,
+    "note": "'no unique kill' means no unique kill among these judged mutants. It is a measured zero over this denominator, not over the suite"
+  },
+  "signals": {
+    "kill-map": {
+      "present": true,
+      "rows": 1,
+      "note": "1 map(s): matte.json"
+    },
+    "defect": {
+      "present": true,
+      "rows": 14,
+      "note": "14 caught / 19 replayed -- measured"
+    },
+    "refusal": {
+      "present": true,
+      "rows": 246,
+      "note": "246 code(s) a reader is shown, 243 owned by one test -- measured"
+    },
+    "cost": {
+      "present": false,
+      "rows": 26680,
+      "note": "0 test(s) with a duration of 26680 lake row(s) -- ABSENT: no row carries a duration"
+    }
+  },
+  "pinned": {
+    "backend/tests": {
+      "count": 22,
+      "reason": "measured on the one committed kill map (backend/app/core/matte.py, 12 mutants, 10 judged, 3 files that killed one). 22 of the 492 tests a signal could judge are mirrors; the other 8367 tests are unmeasured and deliberately unpinned"
+    }
+  },
+  "not_pinned": {
+    "harness/tests": "no map covers a harness/ module: every test here is unmeasured, not a mirror",
+    "scripts/tests": "no map covers a scripts/ module: every test here is unmeasured, not a mirror"
+  },
+  "controls": [
+    {
+      "nodeid": "backend/tests/test_matte.py::test_the_kind_comes_from_the_rows_not_from_the_pixels",
+      "klass": "load-bearing",
+      "signal": "unique",
+      "points": 5.0,
+      "in_queue": false,
+      "excluded_by": "unique-kill: 5 mutant(s) died only to this test"
+    },
+    {
+      "nodeid": "backend/tests/test_config.py::test_corpus_knobs_are_known_env_vars",
+      "klass": "load-bearing",
+      "signal": "defect",
+      "points": 2.0,
+      "in_queue": false,
+      "excluded_by": "defect-catch: e85ffab3"
+    },
+    {
+      "nodeid": "backend/tests/test_archive_compose.py::test_a_flagged_block_prints_an_old_unseen_story",
+      "klass": "load-bearing",
+      "signal": "code",
+      "points": 1.2,
+      "in_queue": false,
+      "excluded_by": "refusal-code: archive, within_window (nodeid)"
+    },
+    {
+      "nodeid": "backend/tests/test_account.py::test_avatar_http_contract_and_scope",
+      "klass": "unmeasured",
+      "signal": "unmeasured",
+      "points": 0.0,
+      "in_queue": false,
+      "excluded_by": "unmeasured: no kill map reached its file, so 'no unique kill' is unknown, not zero"
+    },
+    {
+      "nodeid": "backend/tests/test_api_cutouts_db.py::test_a_missing_plate_file_gets_404",
+      "klass": "unproven",
+      "signal": "detector",
+      "points": 0.0,
+      "in_queue": false,
+      "excluded_by": "detector gate: its file ran a mutant and killed none, so matte is not what it asserts -- 'no unique kill' about it is unknown, not zero"
+    }
+  ],
+  "entries": [
+    {
+      "nodeid": "backend/tests/test_cutout_hit_provenance.py::test_a_body_that_does_not_reproduce_the_name_does_not_inherit_the_plate",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_cutout_hit_provenance.py::test_a_cold_store_measures_and_states_a_closed_reason",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_cutout_hit_provenance.py::test_a_legacy_plate_is_backfilled_on_a_hit",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_cutout_hit_provenance.py::test_a_second_verified_address_is_kept_beside_the_first",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_cutout_hit_provenance.py::test_an_inconsistent_record_is_refused_not_repaired",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_a_cut_out_is_stored_under_its_digest_and_stated_once",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_a_frame_with_no_figure_is_refused_not_offered",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_decontamination_recovers_the_figure_colour",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_holds_px_is_a_measure_not_a_guess",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_knob_the_row_chooses_the_model_and_the_hold_tolerance",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_the_ramp_is_measured_on_known_answers",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte.py::test_the_run_counts_what_it_spent_per_model",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_picture_below_the_minimum_states_small_size",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_picture_exactly_at_the_minimum_is_eligible",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_picture_smaller_than_the_ceiling_keeps_its_own_width",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_picture_with_no_pixels_is_refused_not_divided_by[0-40]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_picture_with_no_pixels_is_refused_not_divided_by[40-0]",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_plate_is_never_thinner_than_one_pixel",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_row_exactly_at_the_machines_ceiling_is_a_row_it_can_spare",
+      "root": "backend/tests",
+      "klass": "redundant",
+      "reason": "subset: backend/tests/test_matte_refusals.py::test_the_minimum_is_the_most_permissive_row_not_the_strictest kills all 1 of its mutants and more",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 1 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_row_whose_model_is_missing_is_never_run",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_a_tools_file_that_states_the_blocks_is_read_verbatim",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    },
+    {
+      "nodeid": "backend/tests/test_matte_refusals.py::test_the_plate_is_scaled_down_to_the_plate_ceiling",
+      "root": "backend/tests",
+      "klass": "unproven",
+      "reason": "no-signal-in-a-measured-module",
+      "seconds": null,
+      "unseen": [
+        "this file ran mutants of 0 mapped module(s); breaks outside those mutants are not counted",
+        "promise-level behaviour (accessibility, determinism, copy tone, time/memory) is invisible to a line mutation"
+      ],
+      "signals_absent": {
+        "unique-kill": 0,
+        "defect-catch": 0,
+        "refusal-code": 0,
+        "declared": 0
+      }
+    }
+  ]
+}

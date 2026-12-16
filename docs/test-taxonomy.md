@@ -1,0 +1,108 @@
+# The deletion queue, its denominator, and the ratchet over it
+
+<!-- Ready for the manager to place. Linked from docs/README.md's task table. -->
+
+[Test value](test-value.md) already owns the taxonomy and the rule: four measured signals — a
+**unique kill**, a **defect catch**, a **refusal code** a reader is shown, and a `declare` reason —
+sort every test into five classes. This page does not restate that model or add a sixth class. It
+covers the three things the model cannot give itself: the queue as a reviewed file, the headline
+read at its own denominator, and a ratchet over the queue.
+
+```sh
+make test-taxonomy                     # signals, classes, the headline, the queue, the controls
+make test-taxonomy ARGS=--queue        # rewrite the committed queue (the only map-needing command)
+make test-taxonomy ARGS=--check        # the ratchet alone; exit 1 on red
+make test-taxonomy ARGS=--propose      # which modules to map next, with measured cost
+```
+
+**Nothing is deleted by any of this.** The queue is a list an owner rules on.
+
+## The five classes, and what the deletion rule does with each
+
+| class | what it means | deletion rule |
+|---|---|---|
+| `load-bearing` | a unique kill, a defect catch, a refusal code, or a declared reason earns it | **never queued** — something measured names what it protects |
+| `redundant` | another test covers every break it notices (a strict-subset kill-set, or a twin whose costlier side is named) | **queued** — a named twin already holds the kill |
+| `unproven` | inside a module a kill map covers, and no signal earned it | **queued** — this is the mirror of the code: it fails with the code, passes with the code, and no reader sees the difference |
+| `declared` | exempted by a comment that states a reason | **never queued** — a declaration without a reason exempts nothing |
+| `unmeasured` | no kill map reaches this file: the model is blind here, not exonerating | **never queued, and never pinned** — this class may fall only by measuring a module |
+
+## The headline is `unmeasured`
+
+The last complete run read:
+
+```
+load-bearing 388 · redundant 9 · declared 0 · unproven 168 · unmeasured 6 602     of 7 167
+```
+
+Read alone, "9 redundant" suggests a lean suite. Read with its denominator it is the opposite: nine
+known mirrors, and **92 % of the suite that no signal can judge at all**, because two of the app's
+modules had a kill map. A value model's coverage is its bottleneck, not its arithmetic.
+
+`make test-taxonomy` therefore prints the mirror count and the unmeasured count together or not at
+all, and a test pins that they cannot be separated. The queue is an *upper bound on known mirrors*,
+never a measure of suite quality.
+
+## The kill map is the bottleneck, and it is machine-local
+
+`make test-value` exits 2 in a fresh worktree: no kill map was found. Mapping is deliberately not
+automatic — `mutation_probe.py` writes files in place and restores them by sha — and the maps live
+under `.cache/tdt-visibility/`, which git does not carry. The maps that *do* travel with the repo
+are in `harness/report/sources/kill-map/`, and `make test-taxonomy` reads those by default so a
+fresh clone measures something instead of refusing.
+
+Today that is **one** module. What the queue therefore cannot see, stated precisely:
+
+* every test in `scripts/tests` and `harness/tests` — no map covers a module those tests assert, so
+  all of them are `unmeasured`, and none is queued;
+* every `backend/tests` file that ran a mutant of `matte.py` but never **killed** one — those files
+  are unmapped in the only sense that matters, and `detectors` keeps them out. Without that gate
+  the queue would be a function of which module someone happened to map;
+* any break in a mapped module that its twelve mutants do not express.
+
+### Which modules to map next
+
+`make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
+touched them in 180 days. The cost column is **measured**, never estimated, because the mapped
+modules differ by two orders of magnitude — an estimate would be wrong for whichever one an owner
+picked first:
+
+| module | measured cost | mutants judged | detector files |
+|---|---|---|---|
+| `backend/app/core/matte.py` | 82.8 s | 10 | 3 |
+| `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
+| `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
+
+A full pass at the top of that ranking is hours, not minutes, and a module that yields one mutant
+buys almost nothing: the denominator is what a map is worth, so prefer fewer modules with denser
+mutation sets over more modules with `--max 1`.
+
+## Absence is not a zero
+
+* a row is queued only when its class is `unproven` or `redundant` — a kill map *reached* its file.
+  `points == 0` alone would queue every test in the tree;
+* each signal prints `MEASURED n` or `ABSENT` with the command that builds it, never `0`, and
+  `--queue` refuses (exit 2) rather than writing a queue from a blind tree;
+* the committed queue carries the map's own denominator beside the claim it supports, so "no unique
+  kill among 10 judged mutants of one module" can never be read as "no unique kill".
+
+## The ratchet, and what it refuses to pin
+
+`PINNED` in `scripts/test_taxonomy.py` holds one number per test root for the **queue**, with the
+reason it is that number. `scripts/tests/test_taxonomy.py` reads the committed queue, so it runs on
+a fresh clone with no `.cache/`:
+
+* **red when a root's queue grew** — a signal that used to rescue a test stopped rescuing it;
+* **red when it shrank below the pin** — an entry healed, and the descent is a commit that lowers
+  the pin and regenerates the file (and deletes the entry once it reaches 0);
+* **red when the file and the code disagree about a pin**, so neither is treated as the measurement;
+* **red on a queued row outside a pinned root**, or whose own evidence is not all four signals
+  measured-absent — a hand-edit cannot smuggle a real test into the list;
+* **never a pin on `unmeasured`**. A pin there would make blindness a budget, and the cheapest way
+  to satisfy it would be deleting tests instead of mapping a module. `PINNED_UNMEASURED` names those
+  roots and prints beside every pin, so a green ratchet is never read as a lean suite.
+
+Five controls are pinned with it — one per rescue path (`unique`, `defect`, `code`, `unmeasured`)
+plus a fifth that is `declared` when the tree declares anything and the detector gate otherwise —
+and every one is asserted absent from the queue. A rule that cannot exclude is a delete-everything
+button, and a queue of nine known mirrors is easiest to mistake for one.
