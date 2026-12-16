@@ -1640,7 +1640,7 @@
   "scripts/tests/test_verify_commit.py": 480,
   "scripts/tests/test_verify_tally.py": 362,
   "scripts/tests_cmd.py": 298,
-  "scripts/tip_audit.py": 588,
+  "scripts/tip_audit.py": 613,
   "scripts/tip_inputs.py": 298,
   "scripts/tree_source.py": 164,
   "scripts/value_signals.py": 371,

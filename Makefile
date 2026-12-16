@@ -746,14 +746,14 @@ sabotage:
 # needed a comparison. This runs no proof (0.2 s against `make sabotage`'s tens of seconds to
 # two minutes -- its measured owner is `scripts/tip_stamps.json`, never this comment) because every
 # one of those defects is visible in the files the walls read.
-#   make tip-audit                               # the four checks and one line per wall
+#   make tip-audit                               # the five checks and one line per wall
 #   make tip-audit ARGS=--require-tip            # the same page: the merge step's argv, kept
 #                                                #   because CI and four docs name it
 #   make tip-audit ARGS=--record                 # hand-sign the walls whose inputs moved: no
 #                                                #   verdict, so the page reads them UNSIGNED
 #                                                #   (red) until a wall's own command signs one
 # Exit 0 the four walls describe one tree and no certificate is older than it · 1 either way
-# (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the four checks).
+# (see `uv run python scripts/tip_audit.py -h`, and the module docstring for the five checks).
 # **The staleness check is not a flag.** It ran only under `--require-tip` until 16 Dec, so the
 # default page computed every wall's `STALE` for its table and then printed `0 red` over it: one
 # tree, one second, the plain command said all-clear and the flag said red. The default now refuses
