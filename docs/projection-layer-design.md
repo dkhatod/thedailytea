@@ -201,8 +201,8 @@ named patterns.
 | `scripts/run_drills.py` | 876 | printer | drills | — | fault-injection drill runner (test rig) |
 | `scripts/showcase_png.py` | 376 | printer | showcase-png | — | composes and shoots one showcase page (render rig) |
 | `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
-| `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
-| `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
+| `scripts/test_taxonomy.py` | 642 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
+| `scripts/test_value.py` | 674 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 298 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; page is verdict_answer.py |
 | `scripts/verify_changed.py` | 335 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |

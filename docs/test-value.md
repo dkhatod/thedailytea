@@ -26,9 +26,11 @@ these reach **because no kill map covers its module** is *unmeasured*: the model
 and calling it unproven would build a deletion list out of blindness. Every unproven and unmeasured
 row carries `unseen`: the sentences stating what the model could not see.
 
-Classes, one per row: `load-bearing` · `redundant` (another test covers every break it notices —
-subset, or a named twin whose keeper is chosen by known-and-lower cost) · `declared` · `unproven` ·
-`unmeasured`.
+Classes, one per row: `load-bearing` · `redundant` (a body-identical twin — same canonical AST
+body and same kill-set — whose keeper is chosen by known-and-lower cost) · `declared` · `unproven` ·
+`unmeasured`. A strict-subset or same-kill-set test with a **different body** is only a *candidate
+replacement* in `unseen`, never a redundancy warrant: a shared generic mutant killed incidentally
+by 9-90 tests is a lead to read, not proof it catches the same break.
 
 ## What one report prints
 
@@ -43,7 +45,7 @@ classes: unmeasured 8093 · redundant 20 · load-bearing 380 · declared 0 · un
 
 THE FINDING
 unmeasured: 8093 of 8885 tests — the model is BLIND, not exonerating: 3 app module(s) have a kill map
-redundant: 20 of 8885 tests — another test covers every break they notice; read it against the unmeasured count above, never alone
+redundant: 20 of 8885 tests — an identical-body twin covers every sampled break they notice; read it against the unmeasured count above, never alone
 unproven: 392 of 8885 tests — inside the modules a kill map covers, and no signal earned them
   their cost: 0.2s known for 47 of them; 345 have no measured duration (never counted as cheap)
   a survivor is bounded by the map's reach: in the 3 module(s) mapped source=importers the whole importer set ran for every mutant, so 0 killed there says those importers notice none of these breaks — never that the module's tests are worthless
@@ -82,10 +84,11 @@ second line says to treat an edge as ± the local offset.
 
 **`--deletion-queue` prints the rows a reader can act on, and nothing else.** It lists only the
 `redundant` and `unproven` rows with their rule, their kill-set evidence (`kills`, `unique`, and
-what the model could not see) and the named replacement candidate where the rule names one;
+what the model could not see) and the named body twin where the redundancy rule names one;
 `replacement: none named` is printed, never guessed, and `(itself queued)` marks a replacement that
-is itself in the queue; the chain is followed by reading that row (9 of today's 12 end at a queued
-`unproven` row with no replacement named, not a named keeper). Load-bearing, declared and
+is itself in the queue. A kill-set shadow appears only as a `candidate replacement only:` line in
+`unseen` — never as `rule: subset:` and never as a named keeper; the chain is followed by reading
+that row, not by taking the batch. Load-bearing, declared and
 `unmeasured` rows are never queued — `unmeasured` is blindness, not a deletion list. The committed
 queue file, its
 per-root pin and the ratchet live in [test-taxonomy](test-taxonomy.md):
@@ -135,7 +138,12 @@ per-root pin and the ratchet live in [test-taxonomy](test-taxonomy.md):
 - **Stale corpora and hop distance**: 41 of the corpus's nodeids no longer exist; a mutant on a line
   no recorded test executes is a survivor *by construction*, and the probe says so.
 - **A twin is not a duplicate in the world**: an identical kill-set can hide layered assertions
-  (recon, composition cluster: coverage overlap overstates redundancy). The evidence here is
+  (recon, composition cluster: coverage overlap overstates redundancy). That is why the rule
+  requires an identical canonical body as well as an identical kill-set; and why a kill-set
+  subset with a different body is only a candidate lead. The prune-2 lane measured the cost of
+  forgetting this: all 146 queued `redundant` rows rested on one generic validation mutant killed
+  incidentally by 9-90 tests (134 non-chain plus 12 in chains), and their named replacements
+  asserted other behaviour and would not catch the break. The evidence here is
   stronger than coverage — the same mutants failed — but it is still only the mutants we generated.
 
 ## The nightly record, advisory until `unmeasured` is a minority

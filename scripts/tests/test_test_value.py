@@ -144,11 +144,22 @@ def test_a_mutant_only_one_test_kills_makes_that_test_load_bearing(tmp_path: Pat
     assert (two.klass, two.unique) == ("unproven", 0)
 
 
-def test_a_shared_kill_is_never_unique_and_the_loser_of_a_subset_is_redundant(
+def _bodies(tmp: Path, one: str, two: str) -> None:
+    (tmp / "t").mkdir()
+    (tmp / "t" / "a.py").write_text(one + "\n" + two, encoding="utf-8")
+
+
+def test_a_shared_kill_is_never_unique_and_a_subset_kill_set_is_only_a_candidate(
     tmp_path: Path,
 ) -> None:
-    """Two tests with the same kill-set are redundant *for that module* — and the one whose
-    kill-set is a strict subset loses, because the other already covers every break it notices."""
+    """A strict-subset kill-set names a lead, not a proved replacement. The real-data case:
+    both tests incidentally kill one generic validation mutant, while asserting other behaviour.
+    The row must stay in the queue as unproven, never earn a redundancy warrant it cannot keep."""
+    _bodies(
+        tmp_path,
+        "def test_one():\n    assert check(1)\n",
+        "def test_two():\n    assert check(2) != 0\n",
+    )
     report = measured(
         tmp_path,
         [
@@ -160,14 +171,23 @@ def test_a_shared_kill_is_never_unique_and_the_loser_of_a_subset_is_redundant(
             )
         ],
         collected=["t/a.py::test_one", "t/a.py::test_two"],
+        tests=[tmp_path],
     )
     rows = by_id(report)
     assert rows["t/a.py::test_one"].klass == "load-bearing"  # killed 20 alone: unique
-    assert rows["t/a.py::test_two"].klass == "redundant"
-    assert "subset" in rows["t/a.py::test_two"].reason
+    assert rows["t/a.py::test_two"].klass == "unproven"
+    assert "subset" not in rows["t/a.py::test_two"].reason
+    assert any("candidate replacement" in line for line in rows["t/a.py::test_two"].unseen)
 
 
-def test_two_tests_with_the_same_kill_set_are_named_so_only_one_is_kept(tmp_path: Path) -> None:
+def test_two_tests_with_identical_bodies_and_the_same_kill_set_name_one_keeper(
+    tmp_path: Path,
+) -> None:
+    _bodies(
+        tmp_path,
+        "def test_one():\n    assert validate(DEFAULT)\n",
+        "def test_two():\n    assert validate(DEFAULT)\n",
+    )
     report = measured(
         tmp_path,
         [
@@ -180,6 +200,7 @@ def test_two_tests_with_the_same_kill_set_are_named_so_only_one_is_kept(tmp_path
         ],
         collected=["t/a.py::test_one", "t/a.py::test_two"],
         rows=[("t/a.py::test_one", "t/a.py", 900, "passed")],
+        tests=[tmp_path],
     )
     rows = by_id(report)
     # An unknown cost is not a cheap cost, so the test whose cost is *known* is the keeper and
@@ -190,6 +211,30 @@ def test_two_tests_with_the_same_kill_set_are_named_so_only_one_is_kept(tmp_path
     assert any("twin-keeper" in line for line in rows["t/a.py::test_one"].unseen)
     assert rows["t/a.py::test_two"].klass == "redundant"
     assert "twin" in rows["t/a.py::test_two"].reason
+    assert "identical body" in rows["t/a.py::test_two"].reason
+
+
+def test_identical_bodies_reached_through_identical_helpers_are_body_twins(
+    tmp_path: Path,
+) -> None:
+    """The prune-2 pair: `measure(png(smooth()))` and `measure(png(photograph_like()))` differ
+    only by a call to a helper whose own body is byte-identical."""
+    _bodies(
+        tmp_path,
+        "def smooth():\n    return png(1, 1)\n\ndef test_one():\n    assert measure(smooth())\n",
+        "def photograph_like():\n    return png(1, 1)\n\ndef test_two():\n"
+        "    assert measure(photograph_like())\n",
+    )
+    report = measured(
+        tmp_path,
+        [kill_map(mutants=[mutant("cmp@10#0", killers=["t/a.py::test_one", "t/a.py::test_two"])])],
+        collected=["t/a.py::test_one", "t/a.py::test_two"],
+        rows=[("t/a.py::test_one", "t/a.py", 900, "passed")],
+        tests=[tmp_path],
+    )
+    rows = by_id(report)
+    assert rows["t/a.py::test_one"].klass == "unproven"
+    assert rows["t/a.py::test_two"].klass == "redundant"
 
 
 def test_a_defect_catch_makes_a_test_load_bearing(tmp_path: Path) -> None:

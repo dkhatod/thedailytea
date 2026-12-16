@@ -17,8 +17,8 @@ make test-taxonomy ARGS=--propose      # which modules to map next, with measure
 
 **Nothing is deleted by any of this.** The queue is a list an owner rules on. `make test-value
 ARGS=--deletion-queue` shows every redundant/unproven row from the live measurement *before* the
-taxonomy's detector gate (501 today → 414 committed: 146 redundant + 355 unproven live, the 87
-extra unproven rows are dropped by the gate) with their rule, evidence and replacement candidate;
+taxonomy's detector gate (501 today → 414 committed: 0 redundant + 501 unproven live, the 87
+extra unproven rows are dropped by the gate) with their rule, evidence and candidate lead;
 this page owns the committed queue, its pin and the ratchet over it.
 
 ## The five classes, and what the deletion rule does with each
@@ -26,8 +26,8 @@ this page owns the committed queue, its pin and the ratchet over it.
 | class | what it means | deletion rule |
 |---|---|---|
 | `load-bearing` | a unique kill, a defect catch, a refusal code, or a declared reason earns it | **never queued** — something measured names what it protects |
-| `redundant` | another test covers every break it notices (a strict-subset kill-set, or a twin whose costlier side is named) | **queued** — a named twin already holds the kill |
-| `unproven` | inside a module a kill map covers, and no signal earned it | **queued** — this is the mirror of the code: it fails with the code, passes with the code, and no reader sees the difference |
+| `redundant` | a body-identical twin (same canonical AST body and kill-set) whose costlier/unknown-cost side is named | **queued** — the named body twin already holds the kill |
+| `unproven` | inside a module a kill map covers, and no signal earned it; a kill-set subset or shadow with a different body is only a candidate lead in `unseen`, never a warrant | **queued** — this is the mirror of the code: it fails with the code, passes with the code, and no reader sees the difference |
 | `declared` | exempted by a comment that states a reason | **never queued** — a declaration without a reason exempts nothing |
 | `unmeasured` | no kill map reaches this file: the model is blind here, not exonerating | **never queued, and never pinned** — this class may fall only by measuring a module |
 
@@ -307,11 +307,17 @@ census entry went too; `test_the_default_preset_is_valid` stays), and
 fixture (`photograph_like`) and assertion are byte-identical to
 `test_a_plain_picture_states_no_baked_text` in `test_picture_facts_9.py` (that copy stays: set 10 skips
 without the OCR model, set 9 does not). The pin in `scripts/test_taxonomy.py`, the committed queue and
-`make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other 134
-non-chain `redundant` rows are NOT pruned**: every one of them rests on a single generic mutant
-(a `cmp` mutant in `matte.py` at line 204 for 6, `negate` in `picture_quality.py` at line 213 for
-49, `cmp` in `layouts.py` at lines 174 and 198 for 79) that 86-90 tests kill incidentally; their
-named replacements assert other behaviour and would not catch their breaks.
+`make test-taxonomy ARGS=--check` all moved together; the suite stayed green.
+
+**The other 146 `redundant` rows (134 non-chain + 12 chains) were a false warrant and are now
+`unproven` candidates.** Each rested on a single generic mutant (a `cmp` mutant in `matte.py` at
+line 204 for 6, `negate` in `picture_quality.py` at line 213 for 49, `cmp` in `layouts.py` at lines
+174 and 198 for 79, plus the 12 chained rows) that 9-90 tests kill incidentally; their named
+replacements assert other behaviour and would not catch their breaks. The rule now accepts a
+redundancy warrant only for a **body-identical twin** (same canonical AST body and kill-set) and
+reports a kill-set subset or shadow as `candidate replacement only:` in `unseen`. The queue was
+re-derived at this lane's final commit: **0 redundant + 414 unproven**, pin **414 → 414** (unchanged:
+both classes queue; the move is class honesty, not deletion).
 
 ## The ratchet, and what it refuses to pin
 

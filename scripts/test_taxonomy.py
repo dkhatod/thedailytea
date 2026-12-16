@@ -5,9 +5,10 @@
     load-bearing  earns its place -- a unique kill, a defect catch, a refusal code a reader is
                   shown, or a `# test-value: declare smoke|perf|oracle` reason.
                   DELETION RULE: never queued. Something measured names what it protects.
-    redundant     another test covers every break it notices (a strict-subset kill-set, or a twin
-                  whose costlier side is named).
-                  DELETION RULE: queued -- a named twin already holds the kill.
+    redundant     a body-identical twin (same canonical AST body and kill-set) names the
+                  costlier/unknown-cost side as the candidate. A kill-set subset or shadow with
+                  a different body is a candidate lead, never a redundancy warrant.
+                  DELETION RULE: queued -- the named body twin already holds the kill.
     unproven      inside a module a kill map covers, and none of the four signals earned it.
                   DELETION RULE: queued -- this is the mirror of the code: it fails with the code,
                   passes with the code, and no reader ever sees the difference.
@@ -153,7 +154,11 @@ PINNED: dict[str, tuple[int, str]] = {
         " distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted,"
         " not as a proved mirror. The first figure quoted here was 54, which was wrong --"
         " kill_share counted killer nodeids instead of distinct mutants, inflating every share"
-        " and hiding exactly the weak rows an owner needs to see first",
+        " and hiding exactly the weak rows an owner needs to see first."
+        " The 16 Dec subset-rule tightening moved all 146 kill-set-shadow rows from redundant to"
+        " unproven (a body-identical twin is now the only redundancy warrant), re-derived at 0"
+        " redundant + 414 unproven: the pin is 414 -> 414 because both classes queue, and the"
+        " move is class honesty, not a deletion.",
     ),
 }
 

@@ -92,6 +92,21 @@ def test_unmeasured_is_never_pinned() -> None:
         assert why.strip(), f"{root} is unpinned without saying why"
 
 
+def test_no_committed_row_claims_a_kill_set_subset_is_a_redundant_twin() -> None:
+    """The prune-2 finding, as a probe over the committed queue: all 146 'redundant' rows named
+    a `subset:` replacement that only shared a generic mutant (57-90 killers each) and would not
+    catch the row's break. A kill-set shadow is a candidate lead in `unseen`, never a warrant."""
+    entries = committed()["entries"]
+    subset = [one["nodeid"] for one in entries if str(one["reason"]).startswith("subset:")]
+    assert not subset, f"{len(subset)} row(s) still claim a kill-set subset is a replacement"
+    unproved = [
+        one["nodeid"]
+        for one in entries
+        if one["klass"] == "redundant" and "identical body" not in str(one["reason"])
+    ]
+    assert not unproved, f"{len(unproved)} redundant row(s) rest on something else"
+
+
 def test_the_count_cannot_drift_from_the_list() -> None:
     """The number an owner rules on is read by humans; the list is what a lane edits."""
     document = committed()
