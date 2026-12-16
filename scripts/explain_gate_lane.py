@@ -103,9 +103,9 @@ LANE_GATES: tuple[Gate, ...] = (
             "tests than the risk"
         ),
         cost=(
-            "6.7 s scoped on the commit that landed it - 1.0 s static plus 4.1 s of the 42 tests "
-            "that reach a 3-file change, 3 of 756 test files selected; the fallback is the whole "
-            "suite, 639.5 s measured there"
+            "seconds scoped — measured 16 Dec at `7d95332c6` on `scripts/impact.py`: 4 of 817 "
+            "test files, 47 passed, 28.5 s; the fallback is the whole suite, 639.5 s measured "
+            "earlier"
         ),
         when=(
             "before a commit on a branch; nothing runs it automatically, and `make verdict` is "
@@ -113,9 +113,9 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         sha="f55104748",
         prevents=(
-            "the fast gate's 1364 s for a one-line edit: its static half was scoped and its suite "
-            "half was not, so a lane paid for the whole tree over a comment and nothing in "
-            "between existed"
+            "the fast gate's whole-tree minutes for a one-line edit: its static half was scoped "
+            "and its suite half was not, so a lane paid for the whole tree over a comment and "
+            "nothing in between existed"
         ),
         causes=(
             "`fell back to the whole suite` is the honest answer, not a slow mode: a deletion, "
@@ -125,15 +125,16 @@ LANE_GATES: tuple[Gate, ...] = (
             "carries the two doc sweeps and is the whole answer for a sentence",
             "the exit code is the child's - the static stage, the selected run or the fallback's "
             "- so make prints 2 for a red: read the receipt line for which stage failed",
-            "`BASE` defaults to origin/main, so a branch cut from a lane tip passes THE tip: the "
-            "selection is the diff, and the wrong diff is a green nobody measured",
+            "`BASE` unset uses this lane's claim, else the merge-base with origin/main: inside a "
+            "stack pass BASE=<the sha your lane started from>, because the selection is the diff "
+            "and the wrong diff is a green nobody measured",
         ),
         fix=(
             "read the receipt line first: a red in the static stage is `make verify-static-delta "
             "BASE=<ref>`'s answer, a red in the selection is the test it names, and a one-off "
             "fallback is the graph's known blind spot rather than a bug to silence"
         ),
-        reproduce="make verify-changed BASE=HEAD~3",
+        reproduce="make verify-changed BASE=<sha>",
         exits=(
             ("0", "green: the static stage and the selected tests, or the doc-only branch, passed"),
             (

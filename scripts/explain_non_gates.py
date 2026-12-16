@@ -145,6 +145,7 @@ NON_GATES: tuple[NonGate, ...] = (
             "exit code is the answer, it needs a Gate entry in `scripts/explain_gates.py`, which "
             "was at its 948-line budget when this landed and must be split first"
         ),
+        cost="about 90 s: runs every registered instrument, valid and invalid",
     ),
     NonGate(
         target="scenarios",
@@ -278,6 +279,7 @@ NON_GATES: tuple[NonGate, ...] = (
             "dirty tree, or a run that wrote no report). A landing is refused on a non-zero exit, "
             "which is the manager's rule (MANAGER.md), not this target's"
         ),
+        cost="~10-30 min (both suites); read: `make view ARGS=failures` (~2 s)",
     ),
     NonGate(
         target="dead-names",

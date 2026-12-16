@@ -284,3 +284,7 @@ backups/
 
 # Schemathesis run artifacts (local runs + nightly)
 .schemathesis/
+
+# Lane state: each lane writes STATE.md in its own worktree at every commit, never tracked
+# (removed from the index 16 Dec by lane/docs-truth; the untracked file stays in the worktree).
+/STATE.md

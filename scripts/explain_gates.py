@@ -179,12 +179,12 @@ GATES: tuple[Gate, ...] = (
             "so this tool printed '0 failing' while ruff reported 2"
         ),
         causes=(
-            "the base ref is stale: `BASE=origin/main` re-reads it",
+            "the base ref is stale: pass BASE=<sha> (BASE = the sha your lane started from)",
             "a failure that also exists at the base is reported, not fatal - and not yours",
             "output in a shape no signature knows is invisible until a pattern is added",
         ),
         fix="read the introduced set; a pre-existing red is named and left alone in your pass",
-        reproduce="make verify-static-delta BASE=origin/main",
+        reproduce="make verify-static-delta BASE=<sha>",
     ),
     Gate(
         id="verify-docs",
@@ -200,7 +200,7 @@ GATES: tuple[Gate, ...] = (
             "never existed"
         ),
         causes=(
-            "BASE unset resolves to origin's default branch: pass BASE=origin/main",
+            "BASE unset uses this lane's claim, else origin's default branch: pass BASE=<sha>",
             "a citation into a gitignored path (harness-local/) is invisible to the check",
             "the scrub flags a home path or hostname you pasted into a log",
         ),
@@ -300,13 +300,13 @@ GATES: tuple[Gate, ...] = (
             "as its own; --changed narrows the report and the exit code to its files"
         ),
         causes=(
-            "BASE defaults to HEAD: `BASE=origin/main` includes branch commits",
+            "BASE defaults to HEAD: `BASE=<sha>` includes branch commits",
             "no BASE, no claim, clean tree: it refuses (exit 2), because nothing was checked",
             "--changed is mutually exclusive with --write by design",
             "a file already this large at BASE and not grown is standing debt",
         ),
         fix="read only the `size:` lines whose path is yours",
-        reproduce="make check-sizes-changed BASE=origin/main",
+        reproduce="make check-sizes-changed BASE=<sha>",
     ),
     Gate(
         id="warm-compose",

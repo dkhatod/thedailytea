@@ -215,7 +215,7 @@ def test_a_guessed_base_far_behind_head_refuses_before_any_child(
     out = capsys.readouterr().out
     assert "NOT MEASURED" in out, out
     assert f"{verdict_base.STALE_COMMITS + 1} commits behind HEAD" in out, out
-    assert "BASE=<the commit this lane started from>" in out, out
+    assert "BASE = the sha your lane started from" in out, out
 
 
 def test_the_receipt_names_the_base_and_why_it_was_chosen(

@@ -112,6 +112,7 @@ class NonGate:
     target: str
     does: str  # one line: what running it actually does
     because: str  # one line: why that is not a verdict on the tree
+    cost: str = ""  # one line: roughly how long, when it is slow enough to price
 
 
 @dataclass(frozen=True)

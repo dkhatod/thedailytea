@@ -159,7 +159,7 @@ def test_no_claim_says_the_set_is_the_whole_branch_and_what_narrows_it(
 
     assert static_changed.main([]) == 0
     _, err = capsys.readouterr()
-    assert "pass BASE=<the commit this lane started from>" in err, err
+    assert "pass BASE = the sha your lane started from" in err, err
 
 
 def head(repo: Path) -> str:
@@ -204,7 +204,7 @@ def test_no_claim_and_a_far_base_refuses_instead_of_widening(
     assert out == "", out
     assert "refused, nothing was measured" in err, err
     assert f"{past} commits behind HEAD" in err, err
-    assert "BASE=<the commit this lane started from>" in err, err
+    assert "BASE = the sha your lane started from" in err, err
 
 
 def test_a_recorded_claim_is_trusted_at_the_same_distance(

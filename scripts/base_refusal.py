@@ -13,7 +13,16 @@ distance, because a record is a fact and the merge base is an inference.
 
 from __future__ import annotations
 
+import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+
+#: The one sentence every surface prints for "my base"; the law is `docs/harness/HEAD.md`.
+RULE = "BASE = the sha your lane started from"
+
+
+def start_sha() -> str:
+    """The sha this lane branch started from: merge-base HEAD with its upstream, or ""."""
+    return ledger.git_line("merge-base", "HEAD", "@{upstream}") or ""
 
 
 def stale_guess(chosen: verdict_base.Base, count: int | None = None) -> str | None:
@@ -31,6 +40,6 @@ def stale_guess(chosen: verdict_base.Base, count: int | None = None) -> str | No
     return (
         f"no claim here and the only base git can name is {behind} commits behind HEAD, so "
         f"{scope} every lane's work since {verdict_base.UPSTREAM}, not this lane's; pass "
-        "BASE=<the commit this lane started from> once, or `make claim`, and it selects only "
-        "its own"
+        f"{RULE} once (BASE=<sha>; `git merge-base HEAD @{{upstream}}` prints it), "
+        "or claim with `make lanes CLAIM=<path> LANE=<lane>`, and it selects only its own"
     )

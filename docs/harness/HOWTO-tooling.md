@@ -14,13 +14,14 @@ The wrapper takes the same options.
 
 **`check_sizes --changed HEAD` is vacuously green - never quote it as proof.** It compares the tree to
 itself, prints `green (vacuous: nothing changed)`, and certifies nothing. The meaningful form is
-`--changed <integration-ref>` (e.g. `origin/main`). The same trap in other tools: any check whose base
-defaults to `HEAD`.
+`--changed <sha>` where BASE = the sha your lane started from (`git merge-base HEAD @{upstream}` prints
+it), never `origin/main`. The same trap in other tools: any check whose base defaults to `HEAD`.
 
 ## `make quick` - the four stages a lane may run before a commit
 
-`make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*
-break something" ran neither. Changelog 34 is the receipt: every scoped gate green and **two cheap
+`make verify-fast` is minutes (~700 s on the 14 Dec tree; `make explain ARGS=verify-fast` owns the
+current cost) and `make test-visible` ~284 s, so a lane that wanted to know "did *I* break something"
+ran neither. Changelog 34 is the receipt: every scoped gate green and **two cheap
 tree-shape gates red on the commit**. `make quick` is the seconds answer - 9.7 / 10.6 / 11.5 s warm on this tree, best of 3 - and it prints its own four lines with seconds, so an overrun is visible rather
 than felt.
 
@@ -49,11 +50,12 @@ can vouch for a diff. Three absences, three words, none of them a zero:
                                                                    gate's own list, labelled
 
 **What it cannot see, and this is the whole point of the footer.** A logic bug no whole-tree scan
-looks at; a cross-cutting change whose damage lands in a module the lake never covered; **anything
-under `scripts/` or `harness/`** - `coverage_collect._SOURCE_PREFIXES` is `backend/app/` +
-`frontend/src/`, so those files can never carry an edge and `unknown` is structural there, not a
-testing gap you can close by waiting; the frontend type gate; and a red that was already on your base
-(stage 1 names a red and never attributes it).
+looks at; a cross-cutting change whose damage lands in a module the lake never covered; the frontend
+type gate; and a red that was already on your base (stage 1 names a red and never attributes it).
+**The affected stage has no lake edge for `scripts/` or `harness/`** (550 Python files there;
+`coverage_collect._SOURCE_PREFIXES` is `backend/app/` + `frontend/src/`): for those the answer is
+`make impact FILE=<p>`, then `make verify-changed BASE=<sha>` - measured 16 Dec at `7d95332c6` on
+`scripts/impact.py`: 4 of 817 test files, 47 passed, 28.5 s.
 
 **Exit codes** are `0` green, `1` a stage red, `2` a stage that could not measure (the shape budget
 ran out, or the lake and the manifest were both empty). **A dirty tree is reported, not fatal** - a

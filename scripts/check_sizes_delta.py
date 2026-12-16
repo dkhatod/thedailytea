@@ -11,8 +11,8 @@ This is a **reader**, not a second opinion: the rules are `check_sizes.py`'s and
 it, never restated here. The only fact it adds is the delta against a base ref, which it asks git
 for; it walks no scope root.
 
-    make check-sizes-delta BASE=origin/main
-    uv run python scripts/check_sizes_delta.py --base origin/main
+    make check-sizes-delta BASE=<sha>
+    uv run python scripts/check_sizes_delta.py --base <sha>
 
     backend/tests/mine.py  now 712  budget 700  ceiling 700  (grown by 12 since BASE)  OVER budget
     scripts/book.py  now 740  budget 700  ceiling 700  (unchanged since BASE)  debt, unchanged
@@ -45,9 +45,6 @@ for entry in (str(SCRIPTS), str(ROOT)):
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-
-#: The integration ref, the same default the other lane-sized tools use.
-DEFAULT_BASE = "origin/main"
 
 GREEN, OVER, NOTHING = 0, 1, 2
 
@@ -177,9 +174,19 @@ def main(argv: list[str]) -> int:
         description="The size table for the files this branch changed, and the delta since BASE.",
     )
     parser.add_argument(
-        "--base", default=DEFAULT_BASE, metavar="REF", help=f"base ref (default {DEFAULT_BASE})"
+        "--base",
+        default=None,
+        metavar="REF",
+        help="base ref (default: the upstream merge-base, else verdict_base's answer)",
     )
-    return report(parser.parse_args(argv).base)
+    args = parser.parse_args(argv)
+    base = args.base
+    if not base:
+        import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
+        import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+
+        base = base_refusal.start_sha() or verdict_base.resolve(None).ref
+    return report(base)
 
 
 if __name__ == "__main__":

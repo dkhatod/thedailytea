@@ -52,6 +52,7 @@ class Provenance:
     unaudited: str = ""  # why nobody has filled this row in yet; empty means the row was audited
     question: str = ""  # the row's line on `make card`; empty = not on the card
     call: str = ""  # the words after `make <target>` on the card, placeholders in <angle>s
+    also: tuple[str, ...] = ()  # other commands the same card row names, rendered after the first
 
 
 #: The bar, one row per target. The three cells and the invoker/reader convention are in
@@ -129,7 +130,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         2,
         "gate:verify-static",
         question="is my change small enough?",
-        call="BASE=HEAD~3",
+        call="BASE=<sha>",
     ),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance(
@@ -650,27 +651,27 @@ PROVENANCE: tuple[Provenance, ...] = (
         "same record shape the `tests` row counts - so the run is visible to the merge gate "
         "while nothing invokes this target but the lane that typed it; the selection is read by "
         "that lane and by no code",
+        question=(
+            "what is my base (`git merge-base HEAD @{upstream}` prints "
+            "BASE = the sha your lane started from), and what do I type before I land?"
+        ),
+        call="BASE=<sha>",
+        also=("make quick BASE=<sha>", "make verdict"),
     ),
     Provenance(
         "verify-docs",
         "receipt",
         1,
         "ci:verify.yml",
-        question="are my docs and links true?",
-        call="BASE=HEAD~3",
+        question="are my docs and links true, and which lint and type findings did I add?",
+        call="BASE=<sha>",
+        also=("make verify-static-delta BASE=<sha>",),
     ),
     Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
     Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
     Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
     Provenance("verify-static-changed", "none", 2, "manual"),
-    Provenance(
-        "verify-static-delta",
-        "none",
-        2,
-        "manual",
-        question="which lint and type findings did I add?",
-        call="BASE=HEAD~3",
-    ),
+    Provenance("verify-static-delta", "none", 2, "manual"),
     Provenance("verify-tally", "none", 1, "manual"),
     Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
     Provenance("visibility-report", "none", 0, "manual"),

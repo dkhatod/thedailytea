@@ -3,11 +3,11 @@
 One owner for the vocabulary later moves answer to: standard `HEAD.md`, commands
 `HOWTO-tooling.md`, change `HOWTO-change.md`, belt `TOOLBELT.md` — none restated here.
 
-**Today at `9ee33fc8d`:** `scripts/` is flat and role-blind — 169 top-level `scripts/*.py` (170
-with `__init__.py`), 92 named nowhere in `Makefile` (the rule: a script's basename, `cover.py`,
+**Today at `7d95332c6`:** `scripts/` is flat and role-blind — 169 top-level `scripts/*.py`
+(including `__init__.py`), 89 named nowhere in `Makefile` (the rule: a script's stem, `cover`,
 does not occur as a substring anywhere in `Makefile` — `grep -F`, comments included), subdirs
-only `tests/` and `edition_reel/`; `Makefile` defines 108 targets (189 target-and-`.PHONY` lines),
-10 carrying `$(KIT_GUARD)`.
+`probes/`, `tests/` and `edition_reel/`; `Makefile` defines 109 targets (111 target lines, 191
+target-and-`.PHONY` lines), 10 carrying `$(KIT_GUARD)`.
 
 ## Layers
 
@@ -47,17 +47,18 @@ only `tests/` and `edition_reel/`; `Makefile` defines 108 targets (189 target-an
 | recon | `make find TERM=<thing>`, `make search TERM=<pattern>` |
 | claim | `make lanes CLAIM="<file>" LANE=<lane>` |
 | in-loop check | `make verify-changed BASE=<sha>` (and `make quick BASE=<sha>`, four stages ≤ 60 s) |
-| final gate | `make land-gate` today |
+| final gate | `make land-gate` gates a merge sha, not your tree; a lane's last check is `make verdict` |
 
 The owner's names for the last two are `make check BASE=<sha>` and `make land-check BASE=<sha>`
-(`FULL=1` for the whole suite) — planned and not built at `9ee33fc8d`; the `landing-floor` lane
+(`FULL=1` for the whole suite) — planned and not built at `7d95332c6`; the `landing-floor` lane
 holds the landing floor. Manager verbs are separate and off the lane card.
 
 ## Naming
 
 `scripts/<role>_<object>.py`, or the role's subdir (`gates/`, `views/`, `probes/` — none exists
 yet). The first docstring line says the role; the name says *what it is for*, not a metaphor (the
-`knob` → `parameter` rename). Its test is `test_<name>.py` in `scripts/tests/`.
+`knob` → `parameter` rename). Its tests are the ones `make impact FILE=<path>` selects — there is
+no `test_<name>.py` rule.
 
 ## Where do I put a new thing?
 

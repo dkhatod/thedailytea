@@ -93,12 +93,15 @@ sys.path.insert(0, str(ROOT / "harness"))
 # because they import this module *inside pytest*, where ROOT is already on the path.
 sys.path.insert(0, str(ROOT))
 
+import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: The same base every lane's scoped gate uses. `origin/main` cannot be green in a shared
-#: checkout (it lints the gitignored `harness-local/**`), and a lane's question is "mine".
-DEFAULT_BASE = "1084f1eaa"
+#: The sha the 14 Dec candidate measurements were taken at: a measurement's provenance, never
+#: a base default. BASE is resolved at run time by `base_refusal` (`start_sha`, else its claim /
+#: merge-base answer): a hard-coded sha here was 1,406 commits stale.
+MEASURED_AT = "1084f1eaa"
 
 #: The promise, per stage. Their sum is the ≤ 60 s claim; a stage that overruns prints it.
 STAGE_BUDGET = {"shape": 20.0, "static": 15.0, "sizes": 8.0, "affected": 15.0}
@@ -125,7 +128,7 @@ class Candidate:
     name: str
     node: str
     seconds: float
-    where: str = DEFAULT_BASE
+    where: str = MEASURED_AT
     why: str = ""
 
 
@@ -198,7 +201,7 @@ EXCLUDED: tuple[Candidate, ...] = (
     ),
     Candidate(
         "docs-gate",
-        "uv run python harness/bin/harness.py check --fail-on-seam --base " + DEFAULT_BASE,
+        "uv run python harness/bin/harness.py check --fail-on-seam --base " + MEASURED_AT,
         5.23,
         why="over the 5 s budget on a warm tree, and seam attribution needs the branch's own "
         "commits; `make verify-docs` owns it",
@@ -604,21 +607,24 @@ from quick_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base", default=DEFAULT_BASE, help="the integration ref to diff against")
+    parser.add_argument(
+        "--base", default=None, help=f"the lane's starting sha; default: {base_refusal.RULE}"
+    )
     parser.add_argument("--json", action="store_true", help="the same page as data")
     parser.add_argument("--discover", action="store_true", help="re-measure every candidate")
     parser.add_argument(
         "--cap", type=float, default=60.0, help="wall-clock cap for the four stages"
     )
     args = parser.parse_args(argv)
+    base = args.base or base_refusal.start_sha() or verdict_base.resolve(None).ref
 
     started = time.perf_counter()
     dirty = porcelain()
-    files = changed(args.base) if not args.discover else []
-    shape = stage_shape(base=args.base, cap=STAGE_BUDGET["shape"], discover=args.discover)
+    files = changed(base) if not args.discover else []
+    shape = stage_shape(base=base, cap=STAGE_BUDGET["shape"], discover=args.discover)
     static = stage_static(files=files)
-    sizes = stage_sizes(base=args.base)
-    affected = stage_affected(base=args.base, files=files, cap=STAGE_BUDGET["affected"])
+    sizes = stage_sizes(base=base)
+    affected = stage_affected(base=base, files=files, cap=STAGE_BUDGET["affected"])
     stages = [shape, static, sizes, affected]
     if dirty:
         shape.detail.append(
@@ -639,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             json.dumps(
                 {
-                    "base": args.base,
+                    "base": base,
                     "seconds": round(seconds, 2),
                     "dirty": dirty,
                     "exit": code,
@@ -667,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     else:
-        print(render(stages, base=args.base, seconds=seconds))
+        print(render(stages, base=base, seconds=seconds))
         print(FOOTER)
 
     state = "green" if code == 0 else ("red" if code == 1 else "unmeasurable")

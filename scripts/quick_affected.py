@@ -44,7 +44,7 @@ selector answers with the fast gate's own list — `verify_tally.test_files()` x
 It prints `from the manifest (N), not from the lake (0 covered)`, because a fallback that reads
 like a measurement is the defect this whole page exists to name.
 
-Usage: `uv run python scripts/quick_affected.py --base 1084f1eaa [--json]` (or `import` and call
+Usage: `uv run python scripts/quick_affected.py --base <sha> [--json]` (or `import` and call
 `select`, which is what `scripts/quick.py` does).
 """
 
@@ -463,10 +463,21 @@ def _fallback(root: Path, read: Read, changed: list[str], *, covered: int) -> Re
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base", default="1084f1eaa")
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="the sha the lane started from; default: the upstream merge-base, else verdict_base",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    read = select(ROOT, base=args.base)
+    if args.base:
+        base = args.base
+    else:
+        import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
+        import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+
+        base = base_refusal.start_sha() or verdict_base.resolve(None).ref
+    read = select(ROOT, base=base)
     if args.json:
         print(
             json.dumps(

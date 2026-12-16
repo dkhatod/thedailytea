@@ -29,7 +29,7 @@ dev-only experiments.
 
     python scripts/check_sizes.py                  # the gate: the whole tree
     python scripts/check_sizes.py --changed        # only files changed vs HEAD, untracked included
-    python scripts/check_sizes.py --changed origin/main   # ... and branch commits since a base
+    python scripts/check_sizes.py --changed <sha>   # ... and branch commits since your lane's base
     python scripts/check_sizes.py --write          # record a split or a shrink; refuses a raise
     python scripts/check_sizes.py --write scripts/edition_reel/ scripts/setup.py
                                                    # ... only these paths, leaving other files'
@@ -61,6 +61,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
 import check_sizes_paths  # pyrefly: ignore[missing-import] - a sibling script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -261,10 +262,8 @@ def main(argv: list[str]) -> int:
                     "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
                     "- nothing was checked"
                 )
-                print(
-                    "size: name a base to measure the branch: --base origin/main, "
-                    "or --changed origin/main"
-                )
+                print(f"size: name a base — {base_refusal.RULE}: --base <sha>,")
+                print("or --changed <sha>; `git merge-base HEAD @{upstream}` prints it")
                 return 2
             print("size: green (vacuous: nothing changed, so nothing was checked)")
             return 0

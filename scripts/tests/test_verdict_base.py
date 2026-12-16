@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -375,7 +376,10 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
 
 
 def make_dry(root: Path, *args: str) -> str:
-    done = proc_run(("make", "-n", *args), cwd=root)  # fixed argv, no shell; make is on PATH
+    # A parent `make verify-changed BASE=<sha>` exports BASE in MAKEFLAGS, which would make a
+    # bare `make -n verdict` look like it was given BASE= on the command line; scrub the parent.
+    env = {k: v for k, v in os.environ.items() if k not in {"MAKEFLAGS", "MFLAGS", "MAKELEVEL"}}
+    done = proc_run(("make", "-n", *args), cwd=root, env=env)  # fixed argv; make is on PATH
     assert done.code == 0, done.output
     return done.stdout
 

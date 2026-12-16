@@ -16,9 +16,52 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
 
 | block | entries | page |
 |---|---|---|
+| 16 Dec — docs-truth: one base, the door, and the false sentences | 41–47 | this page |
 | 15 Dec — the owner's product ruling, one home, and both judges | 32–37 | this page |
 | 14 Dec, later — the claims gate, and the two rules inserted as `18a`/`19a` | 18–31 | `STANDARD-CHANGELOG-2026-12-14.md` |
 | 14 Dec, late — testing, bases, durability, and two exit-code traps | 1–17 | `STANDARD-CHANGELOG-2026-12-14-early.md` |
+
+## 16 Dec — docs-truth: one base, the door, and the false sentences
+
+41. **One owner for "my base".** `BASE = the sha your lane started from`, never `origin/main` and never a stale
+    hard-coded sha; `git merge-base HEAD @{upstream}` prints it (`scripts/verdict_base.py` owns the sentence and
+    `start_sha`). `make quick`/`check_sizes`/`static_delta`/`base_refusal` print the same rule or resolve it the
+    same way, and every card row reads `BASE=<sha>` instead of `HEAD~3`. No new verb: the one-line git command is
+    the print, because a target would need a card row and a census row for one `merge-base`.
+
+42. **The `scripts/`/`harness/` question is answerable in 28.5 s.** `make quick`'s affected stage has no lake edge
+    for `scripts/` or `harness/` (`coverage_collect._SOURCE_PREFIXES` is `backend/app/` + `frontend/src/`); the answer
+    is `make impact FILE=<p>` then `make verify-changed BASE=<sha>` — measured 16 Dec at `7d95332c6` on
+    `scripts/impact.py`: 4 of 817 test files, 47 passed, 28.5 s. `MAP.md` no longer claims a `test_<name>.py` rule.
+
+43. **There is a "before I land" row, and `make land-gate` is not it.** The card names `make verify-changed
+    BASE=<sha>`, `make quick BASE=<sha>`, `make verdict`; `make land-gate` gates a merge sha, not your tree, and a
+    lane's last check is `make verdict` (`docs/harness/MAP.md`).
+
+44. **One state page reachable from the law, and no lane state file tracked at the root.** `docs/harness/README.md`
+    points at the loop's current handoff snapshot (if a command disagrees, the command wins); a lane's own state
+    file stays in its worktree untracked and ignored.
+
+45. **Card rows carry cost, and `make view` is on the card.** Costs come from the explain registry where it carries
+    one; `make reds` is `~10–30 min` and points at the cheap read `make view ARGS=failures` (~2 s measured at
+    `7d95332c6`, uv startup included). `make help` == `make card` == `HEAD.md`'s block stays byte-equal at 15 lines.
+
+46. **Two instructions that were wrong (moved from `HEAD.md`, measured 16 Dec).** `make evidence PATH=…` cannot work —
+    make exports it and breaks every child; the spelling is `make evidence REL=…`. `pytest harness/tests -k "lanes or
+    sizes"` selects nothing (650 deselected) — name the files a change owns. Two paths two lanes got wrong: the
+    receipts module is `harness/bin/tdt_test_visibility/lake_receipts.py`, and ~~`harness/tests/visibility_receipts.py`~~
+    has never existed; `static_delta --base origin/main` cannot be green in a shared checkout because it lints the
+    gitignored `harness-local` (653 of 819 findings lived only there at `9ee33fc8d`) — use the lane's base sha.
+
+47. **Dated measurements moved out of `HEAD.md` (16 Dec).** A missing target is a finding, not a reason to stop:
+    `make evidence REL=…` is at `Makefile::evidence`; `timeout` is absent here (`command -v timeout` → rc 1), so cap
+    with the `perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' <n> <cmd>` form. The étude measured a
+    **53 KB median** to answer questions whose routed answers are 160–273 B (14 Dec); the best reports ran 5–8 KB
+    briefs. At `870136f90` (16 Dec) **3 of 185 briefs** were green and six of nine carried a false premise (370 brief
+    files, median 3 690 B today). `verify-changed` measured 26 of 26 commits in 6.7 s (15 Dec) against that tree's
+    `verify-fast` **1 364 s**; the 14 Dec tree measured `verify-fast` ~700 s (`make explain ARGS=verify-fast` owns the
+    current cost). Over 30 studied lanes (14 Dec): fast lanes (≤35 min) bounded every command 4 of 8, slow lanes
+    (≥60 min) 0 of 9, and 68 of 95 priced dead ends were `wrong_model` at ~159 s each.
 
 ## 15 Dec — the owner's product ruling, one home, and both judges
 
@@ -41,7 +84,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
 
 34. **Run both judges, never one.** `reviews` had every scoped gate green — `explain`, `check_sizes`, `static_delta`, its own 20 tests —
     and **two real gates were red on its commit**: `test_no_file_under_scripts_gained_a_raw_runner` (its new script used raw
-    `subprocess`) and `test_the_scan_reads_this_tree` (its `STATE.md` lost every committed heading). Both are **cheap tree-shape
+    `subprocess`) and `test_the_scan_reads_this_tree` (its ~~`STATE.md`~~ lost every committed heading). Both are **cheap tree-shape
     tests**, both were found only by running the wide pair (1 648 passed, 5 failed, 719 s). **The fix is not the 12-minute run**: it is
     that ~~`make gate`~~ has a *missing half* — the tree-shape tests belong in the 20 s path, not in the suite. (The target is not
     in the tree at HEAD; it lives on `lane/impact-gate`, so `make law-check` prints the struck name rather than reading this entry as
@@ -70,7 +113,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     live worktree holds (`/private/tmp/wt-sync` held `lane/standard-sync` here) — report it and leave the checkout alone.
 40. **Re-derive the queue per merge; it was wrong in four ways at once.** (a) `lane/prove-sync` and `lane/standard-sync` are the
     **same sha** (`1bdb09f03`), so landing the second is an empty merge. (b) Three of the 13 "one-file conflicts" (`beta`,
-    `tables-shape-b`, `capacity-profiles`) differ from the new head by `STATE.md` **alone** — content already landed under other
+    `tables-shape-b`, `capacity-profiles`) differ from the new head by ~~`STATE.md`~~ **alone** — content already landed under other
     patches, so landing them adds a page and nothing a reader can use. (c) Two (`dead-slack-owner`, `lake-verdict`) write the size
     their own change grew into `size_budgets.json`: changelog 30, refused. (d) One proven-green branch (`wire-or-retire`)
     introduced **3** static failures — a 400-character `declared=` string, E501 plus format — and only `static_delta` saw it.

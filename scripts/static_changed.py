@@ -95,7 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         # narrows it - a lane cannot tell its own red from the branch's without the base.
         print(
             "static-changed: no claim in this checkout, so that is every commit since main - "
-            "pass BASE=<the commit this lane started from> to select only its own files",
+            f"pass {base_refusal.RULE} (BASE=<sha>; `git merge-base HEAD @{{upstream}}` prints "
+            "it) to select only its own files",
             file=sys.stderr,
         )
     try:
