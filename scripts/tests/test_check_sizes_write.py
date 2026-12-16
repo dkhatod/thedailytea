@@ -145,10 +145,10 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     that agrees with the code it checks. Under `SMALL_FILE_LINES` a recorded number is ignored
     by the gate (`check_sizes.py` falls back to the ceiling), so `--write` replaces a stale
     sub-50 row rather than ratcheting it, and refusing there would let one stale tiny entry
-    block a whole-tree write. The real tree's whole increase is named below: a second one
-    cannot pass here as "raises nothing".
+    block a whole-tree write. This tree's whole delta is pinned empty below: a stale sub-50
+    row re-recorded past the rule's line, or any other increase, reds with both numbers named.
+    The pin is exact, so no second increase can hide as "raises nothing".
     """
-    small = check_sizes.SMALL_FILE_LINES
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
@@ -158,8 +158,8 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     assert check_sizes.main(["--write"]) == 0
     written = json.loads(scratch.read_text())
     increased = {r: (o, written[r]) for r, o in recorded.items() if written.get(r, 0) > o}
-    # No recorded budget of 50 lines or more moved up: the guard's claim, on the whole delta.
-    assert {r: pair for r, pair in increased.items() if pair[0] >= small} == {}
-    # The one increase the tree does make: a stale sub-50 row replaced at its measured size,
-    # which is past the rule's line and so a live ratchet where the 38 was ignored by the gate.
-    assert increased == {"backend/app/export_openapi.py": (38, 52)}
+    # The whole delta is empty: 52 and 165 are recorded, so no recorded budget moved up.
+    # A stale sub-50 row re-recorded at its measured size — past the rule's line, a live
+    # ratchet the gate now counts — or any other increase names both numbers here and reds.
+    # Nothing is filtered out of this assertion: the recorded -> written delta is compared whole.
+    assert increased == {}
