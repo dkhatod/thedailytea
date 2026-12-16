@@ -60,6 +60,8 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported from any cwd
 if str(ROOT) not in sys.path:  # `harness.core.proc` is the repo's one proc primitive
     sys.path.insert(0, str(ROOT))
 
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
 from scripts.e2e_observation_rules import (  # noqa: E402
     CANDIDATE,
     CLASSES,
@@ -75,7 +77,6 @@ from scripts.e2e_observation_rules import (  # noqa: E402
     classify,
     parse_tests,
 )
-from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 # --------------------------------------------------------------------------------------
 #: A `git ls-files` here is a directory read, not a network call; 30 s means a hung filesystem.
