@@ -4,6 +4,8 @@ Every test here writes its own lake — the real one is another lane's evidence 
 file runs. The two shapes that must never be confused are the reason the instrument exists: a lake
 where *no instrument ran* and a lake where *no instrument was piped* are the same green `0` on a
 page that does not print its denominator, and an empty or missing lake exits **2**, never 0.
+
+Run them with `uv run pytest scripts/tests/test_piped.py -q`.
 """
 
 from __future__ import annotations
@@ -185,6 +187,45 @@ def test_a_quoted_bar_is_not_a_pipe_and_a_pipe_inside_bash_c_is(tmp_path: Path) 
     assert piped.pipe_state(wrapped) == (piped.PIPED, ["tail"], ""), wrapped
     no_space = "bash -c 'uv run python scripts/check_sizes.py 2>&1|tail -3'"
     assert piped.pipe_state(no_space)[0] == piped.PIPED, no_space
+
+
+def test_a_quoted_bash_c_script_is_an_instrument_row_and_its_pipe_is_a_pipe(tmp_path: Path) -> None:
+    """The script a `bash -c '... | tail -3'` row quotes is shell code, not one opaque argument.
+
+    Read unsplit the row named no instrument and left the denominator without a word: a lake that
+    held one piped instrument page printed `0 of 0` and exited 2.
+    """
+    quoted = "bash -c 'uv run python scripts/knob_proofs.py claims | tail -3'"
+    assert piped.instrument(piped._body(piped.adoption.words(quoted)), piped.recipes()) == (
+        "scripts/knob_proofs.py"
+    ), quoted
+    assert piped.pipe_state(quoted) == (piped.PIPED, ["tail"], ""), quoted
+    path = lake(tmp_path, _receipt(quoted, lane="quoted"))
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (1, 1, 0, 0), got.why
+    assert got.measured() is True
+    code, out, err = _run(["--path", str(path)])
+    assert code == 0, (code, out, err)
+    assert "1 of 1 instrument invocations" in out, out
+
+
+def test_a_pipe_inside_a_command_substitution_is_not_a_pipe_of_the_instrument(
+    tmp_path: Path,
+) -> None:
+    """`$(ls | head -3)` reads `ls` into an argument; the instrument's page never reaches it."""
+    sub = "uv run python scripts/knob_proofs.py --dir $(ls scripts | head -3)"
+    assert piped.pipe_state(sub) == (piped.UNPIPED, [], ""), sub
+    ticked = "uv run python scripts/knob_proofs.py --dir `ls scripts | head -3`"
+    assert piped.pipe_state(ticked)[0] == piped.UNPIPED, ticked
+    mixed = "uv run python scripts/knob_proofs.py --dir $(ls | head -1) | tail -3"
+    assert piped.pipe_state(mixed) == (piped.PIPED, ["tail"], ""), mixed
+    path = lake(
+        tmp_path,
+        _receipt(sub, lane="subs"),
+        _receipt("uv run python scripts/knob_proofs.py | tail -3", lane="slicer"),
+    )
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
 
 
 def test_an_unbalanced_quote_is_unclassifiable_and_never_guessed_into_a_column(

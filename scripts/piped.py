@@ -21,9 +21,12 @@ table, so a reader can argue with the population instead of only with the fracti
 **`cmd` is a shell string, so it is parsed as one.** `shlex` with `punctuation_chars` is the shell's
 own tokenising: a bare `|` token is a pipe, and a `|` inside a quoted argument
 (`grep -E 'a|b'`, `pytest -k 'a or b'`) is not — a substring test calls that piped and reads a page
-a lane consumed whole. A string `shlex` cannot parse (an unbalanced quote), or one at the guard's
-160-byte cut with no pipe visible (`memguard.sh`: `cut -c1-160` — a pipe typed after the cut is
-invisible), is **unclassifiable**: counted, printed with its reason, never guessed into a column.
+a lane consumed whole. A pipe inside a `$(...)` or backtick substitution pipes that command's
+own output into an argument (`cmd --dir $(ls | head -1)` pipes `ls`), not the instrument's page
+to a reader, so it is not a pipe here. A string `shlex` cannot parse (an unbalanced quote), or
+one at the guard's 160-byte cut with no pipe visible (`memguard.sh`: `cut -c1-160` — a pipe typed
+after the cut is invisible), is **unclassifiable**: counted, printed with its reason, never
+guessed into a column.
 
 Two rules the sibling `scripts/adoption.py` settled and this page keeps rather than re-derives:
 
@@ -37,6 +40,8 @@ Two rules the sibling `scripts/adoption.py` settled and this page keeps rather t
 The gap this page cannot close is stated on the page itself: the guard records the command it was
 handed, and a lane's `make X | tail -3` hands the guard only the recipe's payload — the pipe stays
 in the lane's shell and never reaches the lake.
+
+Its tests are `uv run pytest scripts/tests/test_piped.py -q`.
 """
 
 from __future__ import annotations
@@ -166,7 +171,13 @@ def instrument(
         return None
     head = body[0].split("/")[-1]
     if head in _LAUNCHERS and "-c" in body[:2] and depth < 3:
-        return instrument(body[body.index("-c") + 1 :], table, depth + 1)
+        script = body[body.index("-c") + 1 :]
+        if script and (len(script) == 1 or any(ch.isspace() for ch in script[0])):
+            # A quoted script (`bash -c 'uv run python scripts/x.py | tail -3'`) reaches the
+            # guard as one argv word; the shell re-tokenises it before running, so the instrument
+            # is at the head only after the same split. Read unsplit, the row left the denominator.
+            script = (_tokens(script[0]) or [script[0]]) + script[1:]
+        return instrument(script, table, depth + 1)
     if head == "make":
         target = _target(body)
         if not target or target not in table or depth >= 3:
@@ -201,11 +212,35 @@ def _tokens(cmd: str) -> list[str] | None:
         return None
 
 
+def _substituted(tokens: list[str]) -> list[bool]:
+    """True for each token the shell reads as inside a `$(...)` or backtick substitution.
+
+    `shlex` hands `$(` over as a `$` (or `x=$`) token followed by `(`, so the region is a depth
+    count; a backtick substitution stays inside words (`\\`ls`, `head``), so it is counted by
+    parity. A `|` there is the substituted command's own reader (`cmd --dir $(ls | head -1)`) and
+    never a reader of the instrument's output — counting it called a whole page read piped.
+    """
+    inside: list[bool] = []
+    parens = 0
+    ticks = 0
+    for index, part in enumerate(tokens):
+        before = tokens[index - 1] if index else ""
+        if part == "(" and before.endswith("$"):
+            parens += 1
+        elif part == ")" and parens:
+            parens -= 1
+        else:
+            ticks += part.count("`")
+        inside.append(bool(parens) or ticks % 2 == 1)
+    return inside
+
+
 def _consumers(tokens: list[str]) -> list[str]:
     """The command words that read the stream after each `|`: `tail`, `head`, `grep`, no args."""
+    inner = _substituted(tokens)
     out: list[str] = []
     for index, part in enumerate(tokens):
-        if part != "|":
+        if part != "|" or inner[index]:
             continue
         rest = tokens[index + 1 :]
         while rest and (rest[0] in ("!", "time") or _ASSIGNMENT.match(rest[0])):
@@ -516,8 +551,15 @@ def caveats(answer: Answer) -> list[str]:
     )
     notes.append(
         "a pipe is a bare `|` token from `shlex(punctuation_chars=True)`, recursed into `sh -c` / "
-        "`bash -c` scripts; a `|` inside a quoted argument (`grep -E 'a|b'`, `pytest -k 'a or "
-        "b'`) is not one, and was counted piped by a substring test"
+        "`bash -c` scripts (`bash -c 'uv run python scripts/x.py | tail -3'` is a quoted script, "
+        "re-tokenised like the shell would); a `|` inside a quoted argument (`grep -E 'a|b'`, "
+        "`pytest -k 'a or b'`) is not one, and neither is a pipe inside a `$(...)` or backtick "
+        "substitution (`cmd --dir $(ls | head -1)` pipes `ls`, not the instrument)"
+    )
+    notes.append(
+        "an instrument invoked *inside* a substitution (`echo $(uv run python scripts/x.py | "
+        "head -3)`) is not an instrument row here: the guard recorded `echo`, and the row is read "
+        "at the head it really executes"
     )
     return notes
 
