@@ -1,6 +1,6 @@
 test-value — what each test is worth (nothing is deleted; this is a report)
 
-measured: tree 615e94ec3 · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21 (128 run(s) in the lake, 0 recorded at this tree)
+measured: tree 78429089e · window 2026-12-13T20:19:50..2026-12-16T04:53:54 · kill maps 2026-12-16T04:48:27+00:00..2026-12-16T04:53:54+00:00 · kill maps built at 2755e4631 · lake runs 2026-12-13T20:19:50..2026-12-15T06:55:21 (128 run(s) in the lake, 0 recorded at this tree)
            window edges compare kill maps (UTC +00:00) with lake runs (the recorder's local clock, no offset): treat an edge as +-the local offset
 kill maps: 3 module(s), 36 mutants, 297.8s of mutation, 47 test files inside them; every killer recorded (no -x); 3/3 source=importers (no per-line coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 · main 8/3/1 · services/compose 1/11
 defect corpus: 14 caught / 19 replayed; 45 nodeid(s) in this tree, 41 no longer collected
