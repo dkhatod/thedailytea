@@ -19,8 +19,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 
 NO_CLAIM = "no claim was made in this checkout"
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "d34097cc716a3205a7c68f367ce324b18081d281676568c447cd4a5b7f0e02a0"
-PINNED_WRITTEN_50 = "51fd1bdb9f07e7c05de3aa9c9a3fac386bdc2243a373d4e3f63474bdb3440f4a"
+PINNED_ROWS_50 = "ca503cfb8a725955bf37dc973ef021ddfed576cff2a6b67ea3d5e28019b3a8d6"
+PINNED_WRITTEN_50 = "7e23f9f21808de71e75032f3c557744d287a2988e1a9edb113b1c247162a68db"
 
 
 def git(repo: Path, *args: str) -> None:
