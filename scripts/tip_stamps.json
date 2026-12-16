@@ -1,9 +1,9 @@
 {
   "wall": {
     "knob-proofs": {
-      "inputs": "5985c9b736e73bda",
-      "seconds": 24.8,
-      "sha": "0b7c44074",
+      "inputs": "86b7b4cca65f498e",
+      "seconds": 43.8,
+      "sha": "abc2d085f",
       "state": "red"
     },
     "parity": {
@@ -13,9 +13,9 @@
       "state": "green"
     },
     "sabotage": {
-      "inputs": "29eba3570f1fbbf1",
-      "seconds": 66.0,
-      "sha": "0b7c44074",
+      "inputs": "7377d1648e516726",
+      "seconds": 92.0,
+      "sha": "abc2d085f",
       "state": "red"
     },
     "scenarios": {
