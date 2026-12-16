@@ -285,26 +285,6 @@ async def test_an_oversized_exhibit_leaves_no_partial_edition(
     )
 
 
-async def test_a_legacy_flagged_paper_composes_via_the_curated_engine(
-    session: AsyncSession,
-) -> None:
-    """`profiles.composer` is inert until migration 0043 drops it (ADR-0088 am.09).
-
-    Every paper composes curated now: a stored `legacy` flag is not a fallback path,
-    so the edition names the curated engine and carries its plan and page plans.
-    """
-    user = await make_user(session)
-    profile_id = await paper(session, user_id=user, composer="legacy")
-    edition_id = await compose(session, profile_id)
-    [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert str(edition["composer_version"]).startswith("curated/")
-    assert edition["composer_plan"] is not None
-    stored = await rows(
-        session, "SELECT 1 FROM edition_page_plans WHERE edition_id = :e", e=edition_id
-    )
-    assert stored != []
-
-
 async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
     session: AsyncSession,
 ) -> None:

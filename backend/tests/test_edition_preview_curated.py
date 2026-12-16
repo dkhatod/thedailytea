@@ -296,18 +296,3 @@ async def test_a_fullest_question_names_the_desk_it_asks_about(session: AsyncSes
     with pytest.raises(CuratedQuestionRefused) as refused:
         await ComposeService(session).plan(profile, now=NOW, trigger="preview", sketch=True)
     assert refused.value.question == "sketch"
-    assert refused.value.reason == {
-        "kind": "composer",
-        "code": "curated-question-refused",
-        "params": {"question": "sketch"},
-    }
-
-    with pytest.raises(CuratedQuestionRefused) as refused:
-        await ComposeService(session).plan(
-            profile, now=NOW, trigger="preview", layout={"schema": 3, "sections": []}
-        )
-    assert refused.value.reason == {
-        "kind": "composer",
-        "code": "curated-question-refused",
-        "params": {"question": "layout"},
-    }

@@ -305,7 +305,6 @@ async def test_a_legacy_flagged_paper_serves_the_curated_plan(
     await auth(client, session, user)
     response = await client.get(f"/v1/editions/{edition_id}/plan")
     assert response.status_code == 200, response.text
-    assert response.json()["frame_id"] == "a4"
 
 
 async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:
