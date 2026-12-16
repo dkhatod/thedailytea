@@ -8,6 +8,12 @@ has ended, whether or not it printed an end mark** — the constraint is page-le
 story-level. This module answers that one question, so the ladder itself is not written twice
 (ADR-0121: the material offers, the layout asks, one negotiation chooses by measured fit).
 
+**This module owns the ladder's half of "a page with room", never the law's.** `page_air`
+judges every page by the share of the *sheet* that stands empty (`page.slack_max_share`); this
+one asks the narrower question the page end needs, over the *working area*: may a band be
+offered here? A page can be a hole by the law and no hole for the ladder, and the reverse. The
+one direction that matters is named in `unserved` below.
+
 A page is a hole when all of these hold:
 
 - it prints at least one story's words, and it is one desk's page (`Page.desk`). The offers a
@@ -121,29 +127,61 @@ class Hole(TypedDict):
     own: list[Primitive]
 
 
+def hole_depth(page: Page, frame: Frame, ended: set[int], min_share: float) -> int | None:
+    """The depth this page's hole starts at, or None when the page is not a hole at all.
+
+    The desk gate is deliberately *not* here: it decides who may be offered material, not
+    whether the page is empty. `unserved` is that refusal named as data.
+    """
+    foot = frame.height_px - frame.margin_bottom_px
+    if page.air or page.n not in ended:
+        return None
+    if any(one.end_mark is not None for one in page.primitives):
+        return None
+    if not any(one.item_id for one in page.primitives):
+        return None
+    top = max(
+        (min(one.y_px + one.h_px, foot) for one in page.primitives if one.role not in MARGIN),
+        default=frame.margin_top_px,
+    )
+    if (foot - top) / max(1, foot) < min_share:
+        return None
+    return int(top)
+
+
 def page_holes(paper: PagePlan, frame: Frame, min_share: float) -> dict[int, int]:
     """Every page the band ladder may be offered, with the depth its ink reaches.
 
     `min_share` is the shape's own `band_min_share`: the number the ladder's window reads, so a
     page too tight for any band is not even named, and the knob moves both together.
     """
-    foot = frame.height_px - frame.margin_bottom_px
     ended = run_ended(paper)
     found: dict[int, int] = {}
     for page in paper.pages:
-        if page.air or not page.desk or page.n not in ended:
-            continue
-        if any(one.end_mark is not None for one in page.primitives):
-            continue
-        if not any(one.item_id for one in page.primitives):
-            continue
-        top = max(
-            (min(one.y_px + one.h_px, foot) for one in page.primitives if one.role not in MARGIN),
-            default=frame.margin_top_px,
-        )
-        if (foot - top) / max(1, foot) < min_share:
-            continue
-        found[page.n] = int(top)
+        depth = hole_depth(page, frame, ended, min_share)
+        if depth is not None and page.desk:
+            found[page.n] = depth
+    return found
+
+
+def unserved(paper: PagePlan, frame: Frame, min_share: float) -> dict[int, int]:
+    """The holes the ladder may **not** serve, because no desk owns the page, with their depth.
+
+    A page two departments share (the cross-desk briefing rundown) has an empty `Page.desk`,
+    and a band spends *that page's own desk's* material: there is nothing it is entitled to be
+    offered. So the ladder's refusal is a rule, not an oversight — which is exactly why the
+    refusal has to be data. `day-2026-12-01-refetched` p29 is the measured case: a rundown page
+    whose run has ended, 0.660 of the sheet standing empty under its last row and 637 px of
+    slack the pour recorded and did not spend, and no ladder able to reach it. `page_air`'s law
+    owns that page; this function is the other owner saying, in its own vocabulary, why it
+    cannot.
+    """
+    ended = run_ended(paper)
+    found: dict[int, int] = {}
+    for page in paper.pages:
+        depth = hole_depth(page, frame, ended, min_share)
+        if depth is not None and not page.desk:
+            found[page.n] = depth
     return found
 
 

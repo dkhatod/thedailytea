@@ -20,7 +20,15 @@ from app.curated.dev.day_source import MEASURED as CORPUS
 from app.curated.dev.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
-from tests.page_air import BACK_ROLE, air_share, frame_of, height_of, over_air, plan_of
+from tests.page_air import (
+    BACK_ROLE,
+    frame_of,
+    height_of,
+    law_share,
+    plan_of,
+    sheet_air_share,
+    unstated_air,
+)
 
 
 def test_the_page_height_is_the_styles_frame_and_a_literal_is_a_defect() -> None:
@@ -33,8 +41,8 @@ def test_the_page_height_is_the_styles_frame_and_a_literal_is_a_defect() -> None
     """
     plan = plan_of("artpaper")
     honest = height_of(plan)
-    page = max(plan["pages"], key=lambda one: air_share(one, honest))
-    assert air_share(page, honest) != air_share(page, 1056), (
+    page = max(plan["pages"], key=lambda one: sheet_air_share(one, honest))
+    assert sheet_air_share(page, honest) != sheet_air_share(page, 1056), (
         f"page {page['n']} reads the same at {honest} px and at the old 1056 px literal: the "
         "height is not being read from the frame"
     )
@@ -44,7 +52,7 @@ def test_the_page_height_is_the_styles_frame_and_a_literal_is_a_defect() -> None
     frame["height_px"] = honest + 300
     taller = Style.model_validate(document)
     assert frame_of(plan, taller).height_px == honest + 300
-    assert air_share(page, height_of(plan, taller)) > air_share(page, honest)
+    assert sheet_air_share(page, height_of(plan, taller)) > sheet_air_share(page, honest)
 
 
 def _synthetic(n: int, *, ink_to: float, height: int, air: bool = False) -> dict[str, Any]:
@@ -69,9 +77,9 @@ def test_an_over_airy_page_reds_by_page_and_share_and_a_filled_one_passes() -> N
     airy = _synthetic(2, ink_to=0.65, height=height)
     tail = _synthetic(3, ink_to=0.99, height=height)
 
-    assert air_share(airy, height) == pytest.approx(0.35)
-    assert over_air([filled, airy, tail], height) == [(2, 0.35)]
-    assert over_air([filled, tail], height) == []
+    assert sheet_air_share(airy, height) == pytest.approx(0.35)
+    assert unstated_air([filled, airy, tail], height, law_share()) == {2: (0.35, 0)}
+    assert unstated_air([filled, tail], height, law_share()) == {}
 
 
 def test_a_page_that_declares_its_air_is_not_a_finding_and_the_back_cover_is_exempt() -> None:
@@ -79,7 +87,7 @@ def test_a_page_that_declares_its_air_is_not_a_finding_and_the_back_cover_is_exe
     height = 1000
     declared = _synthetic(1, ink_to=0.60, height=height, air=True)
     back = {**_synthetic(2, ink_to=0.60, height=height), "role": BACK_ROLE}
-    assert over_air([declared, back], height) == []
+    assert unstated_air([declared, back], height, law_share()) == {}
 
 
 # ------------------------------------------------------------------- the two measured nights
@@ -91,14 +99,22 @@ NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
 #: `harness-local/` is the owner's scratch and is not carried by every worktree.
 REASON = "the measured corpus is absent; harness-local/corpus/measured is not carried by a worktree"
 
-#: What the honest height finds on each night, page and share of the page standing empty with no
-#: air declared: the record, not a pass. These are the pages `evidence/reds.jsonl`
-#: `air-undeclared-body-page` names, measured by `over_air` above. A page that stops being airy
+#: What the honest height finds on each night, page, share of the page standing empty with no air
+#: declared, and the slack the pour recorded there and did not spend (`Page.slack_px`): the
+#: record, not a pass. Both numbers are read, so a page that keeps its share and spends its
+#: slack — or the reverse — moves this table in the same commit. These are the pages `evidence/reds.jsonl`
+#: `air-undeclared-body-page` names, measured by `unstated_air` above. A page that stops being airy
 #: (the pour fills its foot or the page declares its air) leaves this table in the same commit
 #: that closes the reds row, so the assertion below reds until both move together.
 MEASURED = {
-    "day-2026-12-01-refetched": ((14, 0.278), (21, 0.519), (22, 0.332), (29, 0.66)),
-    "day-2026-11-30-refetched": ((6, 0.503), (15, 0.346), (23, 0.264), (29, 0.573), (30, 0.66)),
+    "day-2026-12-01-refetched": ((14, 0.278, 208), (21, 0.519, 479), (22, 0.332, 269), (29, 0.66, 637)),
+    "day-2026-11-30-refetched": (
+        (6, 0.503, 461),
+        (15, 0.346, 285),
+        (23, 0.264, 192),
+        (29, 0.573, 539),
+        (30, 0.66, 637),
+    ),
 }
 
 
@@ -132,9 +148,10 @@ def test_the_measure_reads_the_real_night_and_names_the_pages_the_floor_finds(ni
     fallback was the difference between a page and no page.
     """
     plan, height = _night(night)
-    found = over_air(plan["pages"], height)
-    at_literal = over_air(plan["pages"], 1056)
-    assert found == list(MEASURED[night]), f"{night}: {found} at {height} px"
+    found = unstated_air(plan["pages"], height, law_share())
+    at_literal = unstated_air(plan["pages"], 1056, law_share())
+    found_rows = [(n, share, slack) for n, (share, slack) in found.items()]
+    assert found_rows == list(MEASURED[night]), f"{night}: {found_rows} at {height} px"
     assert len(found) > len(at_literal), (
         f"{night}: a {height} px page and the old 1056 px literal find the same pages "
         f"({found}): the height is not the fact this test reads"
