@@ -20,7 +20,7 @@
 - Walls re-read at `3ef2a243b` (all four stale: Makefile moved): sabotage 43/43 exit 0,
   parameter-proofs 17/17, scenarios 49, parity 76 — no red reading signed.
 - Brief premise not reproduced: doc §4 `claims` row stays **Folded 2** because
-  `census.py::VIEW_GROUPS` sets `folded = len(modules)` and the census test pins it; the Reads
+  `evidence/projection/census.py::VIEW_GROUPS` sets `folded = len(modules)` and the census test pins it; the Reads
   cell, test docstring and census IR are the fixed over-claims. Not redesigned in a landing.
 
 ## Verified at the pre-merge tip (`79ba5f024`)
