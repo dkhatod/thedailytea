@@ -190,8 +190,8 @@ def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
         "WALLS",
         (tip_audit.Wall("wall", "a number", ("scripts/wall.py",), "make wall"),),
     )
-    monkeypatch.setattr(tip_audit, "STAMPS", root / "tip_stamps.json")
-    assert tip_audit.record(root) == 0
+    monkeypatch.setattr(tip_audit.tip_stamps, "STAMPS", root / "tip_stamps.json")
+    assert tip_audit.tip_stamps.record(root) == 0
     assert _refusals(root) == [], "a certificate read at this tree must pass on this tree"
 
     (root / "scripts" / "size_budgets.json").write_text('{"a": 1, "b": 2}\n', encoding="utf-8")
