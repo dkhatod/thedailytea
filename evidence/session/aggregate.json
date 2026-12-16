@@ -22,7 +22,7 @@
       "torn_lines": 0
     },
     "telemetry": {
-      "env": "TDT_TELEMETRY",
+      "env": "TDTOBS_TELEMETRY",
       "path": "~/.local/state/tdt/telemetry.jsonl",
       "reason": "no telemetry source installed",
       "rows": null,

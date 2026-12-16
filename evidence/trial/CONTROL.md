@@ -11,7 +11,7 @@ an ancestor of HEAD, `scripts/claim_kit.py` is in the tree, and the behaviour wa
 make lanes LANE=trial CLAIM="scripts/lanes.py evidence/trial/CONTROL.md"   # prints `next  make explain|fact|find` per path (<=3)
 make lanes LANE=trial2 CLAIM="README.md"                                   # prints NO `next` line  -> silent on a doc-only claim
 ```
-Run under `TDT_LANES_DIR=/tmp/trial-ledger`, shared ledger untouched.
+Run under `TDTOBS_LANES_DIR=/tmp/trial-ledger`, shared ledger untouched.
 
 ## The control: 4 of 16, and why that denominator is the one to attack
 

@@ -35,9 +35,9 @@ MAKEFILE = REPO / "Makefile"
 GUARD = REPO / "scripts" / "memguard.sh"
 sys.path.insert(0, str(REPO))
 
-from harness.core import proc  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
-from harness.core.capacity_guard import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    GUARD_ENV_KNOBS,
+from harness.core import (  # noqa: E402 - after REPO  # pyrefly: ignore[missing-import]
+    guard_env,
+    proc,
 )
 
 #: The kit verbs this file insists on, as the Makefile spells them.
@@ -72,39 +72,37 @@ def app_known_tdt_names() -> set[str]:
     return {f"TDT_{field.upper()}" for field in Settings.model_fields}
 
 
-def derived_tdt_names() -> tuple[str, ...]:
-    """Every `TDT_` name the guard's own sources mention, minus the app's settings.
+def derived_sources() -> tuple[Path, ...]:
+    """Every non-test Python/shell source under `scripts/` and `harness/`, plus the root ones.
 
-    Scanned rather than mirrored: a hand-maintained list of the guard's knobs is what let three
-    more families (`TDT_PROFILE`, `TDT_PYTEST_COUNTS`, `TDT_TESTS_*`) cross into `Settings`
-    unnoticed (16 Dec). The `+` needs a suffix because bare `TDT_` is the prefix's prose, not a
-    variable name.
+    No hand list: a new reader anywhere under those trees is scanned without editing this file.
+    Tests are excluded because they set deliberate junk names; they are not readers of a knob.
     """
-    sources = [
-        REPO / "scripts" / "memguard.sh",
-        *sorted((REPO / "harness" / "core").glob("capacity*.py")),
-        REPO / "scripts" / "tests_cmd.py",
-        MAKEFILE,
-        REPO / "conftest.py",
-        REPO / "scripts" / "lanes.py",
-        REPO / "scripts" / "repo_search.py",
-        REPO / "harness" / "session" / "telemetry.py",
-        REPO / "scripts" / "evidence.py",
-    ]
+    found = [REPO / "conftest.py", MAKEFILE]
+    for base in (REPO / "scripts", REPO / "harness"):
+        for path in sorted(base.rglob("*")):
+            if path.suffix not in {".py", ".sh"}:
+                continue
+            if "tests" in path.parts or "__pycache__" in path.parts:
+                continue
+            if path.name.startswith("test_"):
+                continue
+            found.append(path)
+    return tuple(found)
+
+
+def derived_tdt_names() -> tuple[str, ...]:
+    """Every `TDT_` name the repository's own sources mention, minus the app's settings.
+
+    Scanned rather than mirrored: a hand-maintained list of the guard's knobs is what let families
+    such as `TDT_PROFILE`, `TDT_PYTEST_COUNTS`, `TDT_TESTS_*` and `TDT_LIFE_EVENTS` cross into
+    `Settings` unnoticed (16 Dec). The `+` needs a suffix because bare `TDT_` is the prefix's
+    prose, not a variable name.
+    """
     found: set[str] = set()
-    for path in sources:
+    for path in derived_sources():
         found.update(re.findall(r"TDT_[A-Z0-9_]+", path.read_text(encoding="utf-8")))
     return tuple(sorted(found - app_known_tdt_names()))
-
-
-def unset_tdt_names() -> tuple[set[str], ...]:
-    """The `TDT_` names on each `unset` line in `scripts/memguard.sh`."""
-    text = GUARD.read_text(encoding="utf-8")
-    return tuple(
-        set(re.findall(r"TDT_[A-Z0-9_]+", words))
-        for words in re.findall(r"^\s*unset\s+([^\n#]+)", text, re.MULTILINE)
-        if "TDT_" in words
-    )
 
 
 def knob_value(name: str) -> str:
@@ -232,12 +230,11 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
     """
     knobs = derived_tdt_names()
     assert knobs, "the scan found no TDT_ names; it is not reading its sources"
-    assert set(knobs) == set(GUARD_ENV_KNOBS), (knobs, GUARD_ENV_KNOBS)
-    unset_lines = unset_tdt_names()
-    assert unset_lines and all(names == set(GUARD_ENV_KNOBS) for names in unset_lines), (
-        unset_lines,
-        GUARD_ENV_KNOBS,
-    )
+    assert app_known_tdt_names() == guard_env.declared_tdt_names(REPO)
+    popped = guard_env.popped_tdt_names(REPO)
+    assert set(knobs) == set(popped), (knobs, popped)
+    assert not (app_known_tdt_names() & set(knobs)), "a declared setting belongs in the child"
+    assert "TDT_TYPOED_SETTING_NAME" not in popped
     rows = tmp_path / "receipts.jsonl"
     env = {
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
@@ -292,6 +289,38 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
     assert done.stdout.strip().splitlines()[-1] == "[]", (done.stdout, done.stderr)
     row = json.loads(rows.read_text().splitlines()[-1])
     assert row["kit"] == "verify-fast" and row["exit"] == 0, row
+
+
+def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: Path) -> None:
+    """The rule pops names the tree mentions; a typo nobody mentions still reaches `Settings`.
+
+    `TDT_PERFORMANCE_DIR` is declared by `Settings`, so it passes through unchanged; a mis-typed
+    setting is not in the sources and is not popped, so `Settings` still refuses it (leg (c) in
+    `test_the_kit_verb_crosses_under_a_name_the_app_does_not_police` pins the refusal itself).
+    """
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "MEMGUARD_KIT": "verify-fast",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "TDT_PERFORMANCE_DIR": str(tmp_path / "perf"),
+        "TDT_TYPOED_SETTING_NAME": "x",
+    }
+    probe = (
+        "import json, os; print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
+    )
+    done = proc.run(
+        ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
+        env=env,
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert done.code == 0, (done.code, done.stderr[-800:])
+    assert done.stdout.strip().splitlines()[-1] == (
+        '["TDT_PERFORMANCE_DIR", "TDT_TYPOED_SETTING_NAME"]'
+    ), (done.stdout, done.stderr)
 
 
 def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:

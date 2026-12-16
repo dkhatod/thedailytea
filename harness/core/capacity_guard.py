@@ -42,6 +42,10 @@ from harness.core.capacity import (  # pyrefly: ignore[missing-import]
     reserve,
     rewrite_njobs,
 )
+from harness.core.guard_env import (  # pyrefly: ignore[missing-import]
+    popped_tdt_names,
+    scrub_environ,
+)
 from harness.core.proc import run as run_argv  # pyrefly: ignore[missing-import]
 
 # --- the guard's side of it: one process between memguard.sh and the child --------------------
@@ -72,19 +76,6 @@ PLAN_KEYS = (
 TICK_S = 0.2
 CENSUS_EVERY = 5
 EARLY_TICKS = (2, 4)  # 0.4 s and 0.8 s after the fork: where xdist brings its workers up
-
-#: `scripts/memguard.sh`'s own knobs, and `capacity.py`'s `TDT_CAPACITY_POLICY`, share the app's
-#: `TDT_` prefix; `Settings` refuses every unknown `TDT_` name. They are read here or in the shell
-#: for the run, never by the child, so they are popped from the child's environment before `execvp`.
-GUARD_ENV_KNOBS = (
-    "TDT_LANE",
-    "TDT_WEIGHT",
-    "TDT_LABEL",
-    "TDT_CAPACITY",
-    "TDT_CAPACITY_NOWAIT",
-    "TDT_CLASS",
-    "TDT_CAPACITY_POLICY",
-)
 
 
 def _flat(value: Any) -> str:
@@ -219,13 +210,13 @@ def _spawn(command: Sequence[str], *, policy: Policy, stats: Path | None) -> int
     child lives: `children_peak` is the only witness of the width a run really held. The cost is
     one `ps` per second and up to `TICK_S` before the run is reported done.
     """
+    popped = popped_tdt_names()
     sys.stdout.flush()
     sys.stderr.flush()
     pid = os.fork()
     if pid == 0:  # pragma: no cover - the child
         try:
-            for knob in GUARD_ENV_KNOBS:
-                os.environ.pop(knob, "")
+            scrub_environ(os.environ, popped)
             if policy.nice:
                 os.nice(policy.nice)
             os.execvp(command[0], list(command))  # noqa: S606 - argv, never a shell

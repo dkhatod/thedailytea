@@ -99,6 +99,9 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+# The checkout that owns this script: `guard_env.py` lives there even when the caller's cwd is not
+# a worktree (the guard's own unqueued tests run from a throwaway directory).
+GUARD_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd) || GUARD_ROOT=${top:-.}
 # The interpreter the helper and the lake resolver use: the venv's when this checkout has one, else
 # `uv run python` (which provisions the lock's interpreter), else `python3` from PATH. Defined here
 # because two decisions below need it and neither may start a second interpreter of its own.
@@ -277,6 +280,7 @@ case "$OUT_BYTES_0" in ''|*[!0-9]*) OUT_BYTES_0="" ;; esac
 
 HELPER=no
 HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
+SCRUB_SRC='import sys; sys.path.insert(0, sys.argv[1]); from harness.core.guard_env import main; raise SystemExit(main(sys.argv[2:]))'
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
 # Why the helper cannot run, in the one line a lane reads: each cause has a different next command.
 CAP_WHY=
@@ -296,10 +300,13 @@ if [ -z "$CAP_WHY" ]; then
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" 8>&- & PID=$!
 else
   say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
-  # The guard's own knobs live under the app's `TDT_` prefix; `Settings` refuses them, so the child
-  # starts without them. The helper path strips the same names in `capacity_guard` before `execvp`.
-  unset TDT_LANE TDT_WEIGHT TDT_LABEL TDT_CAPACITY TDT_CAPACITY_NOWAIT TDT_CLASS TDT_CAPACITY_POLICY
-  "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
+  # No hand list: `guard_env.py` pops every `TDT_` name the tree's non-test sources mention that
+  # `Settings` does not declare; the helper path applies the same rule in `capacity_guard`.
+  if [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; then
+    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" 8>&- & PID=$!
+  else
+    "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
+  fi
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
   [ "$HELPER" = yes ] || return 0
@@ -364,8 +371,11 @@ if [ "$HELPER" = yes ] && [ ! -f "$PLAN" ] && ! kill -0 "$PID" 2>/dev/null; then
   wait "$PID" 2>/dev/null
   say "MEMGUARD: capacity helper died before it could plan (interpreter: $CAP_PICK): running the command without the queue"
   HELPER=no; CAP_STATE=inert
-  unset TDT_LANE TDT_WEIGHT TDT_LABEL TDT_CAPACITY TDT_CAPACITY_NOWAIT TDT_CLASS TDT_CAPACITY_POLICY
-  "$@" & PID=$!
+  if [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; then
+    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" & PID=$!
+  else
+    "$@" & PID=$!
+  fi
 fi
 start=$(date +%s); peak=0
 while kill -0 $PID 2>/dev/null; do
