@@ -16,7 +16,7 @@ holds whichever keys of `[capacity]` that rung overrides -- today that is `max_n
 table is the whole mechanism: a rung that wants `cpu_budget` or `nice` too adds a key and this file
 applies it through `dataclasses.replace`, with no second code path to keep in step.
 
-**Selection is deterministic, and widening is typed.** `TDT_PROFILE` names a profile; then `CI=1`
+**Selection is deterministic, and widening is typed.** `TDTOBS_PROFILE` names a profile; then `CI=1`
 selects `ci`; then `~/.tdt/owner-active` (the hold file, CAPACITY-PROFILES.md section 3) selects
 `laptop-shared`; then `[capacity] profile` in `harness.toml` decides. That last key defaults to
 `laptop-shared`, **not** to `laptop-solo`: a machine that just rebooted, or a ninth relaunched lane,
@@ -65,14 +65,15 @@ __all__ = [
 PROFILES: tuple[str, ...] = ("laptop-shared", "laptop-solo", "ci")
 
 #: The rung a machine is on when nothing says otherwise: the one that protects a person at the
-#: keyboard. Widening to `laptop-solo` is typed (`TDT_PROFILE=laptop-solo`), never defaulted.
+#: keyboard. Widening to `laptop-solo` is typed (`TDTOBS_PROFILE=laptop-solo`), never defaulted.
 DEFAULT_PROFILE = "laptop-shared"
 
-#: `TDT_PROFILE` names the rung for one run; it is also how a test pins a rung with no filesystem.
-PROFILE_ENV = "TDT_PROFILE"
+#: `TDTOBS_PROFILE` names the rung for one run; it is also how a test pins a rung with no
+#: filesystem. Outside `TDT_` because the app's `Settings` refuses unknown names in that namespace.
+PROFILE_ENV = "TDTOBS_PROFILE"
 
 #: The owner-present hold file (CAPACITY-PROFILES.md section 3). Its existence -- not its content --
-#: selects `laptop-shared` even when `TDT_PROFILE` says `laptop-solo`: the hold is the person
+#: selects `laptop-shared` even when `TDTOBS_PROFILE` says `laptop-solo`: the hold is the person
 #: saying "I am working here", and that is the one signal a lane must not be able to outvote.
 HOLD_PATH = Path.home() / ".tdt" / "owner-active"
 
@@ -150,7 +151,7 @@ def select_profile(
     hold: Path | str | None = None,
     declared: str = "",
 ) -> str:
-    """The profile's name: the argument, else `TDT_PROFILE`, `CI`, the hold file, `declared`.
+    """The profile's name: the argument, else `TDTOBS_PROFILE`, `CI`, the hold file, `declared`.
 
     An unknown name is a `ValueError` and never a fallback: a lane that typed `laptop-shard` gets a
     refusal naming the three rungs, not a quiet two-worker run it will blame on xdist.

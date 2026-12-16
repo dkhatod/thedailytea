@@ -11,7 +11,7 @@
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
 #                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
 #                                 Not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
-#                                 the child builds it (16 Dec: `TDT_KIT` killed collection).
+#                                 the child builds it (16 Dec: the old TDT_-prefixed spelling killed collection).
 #        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`, with
 #                                 `lane_source` saying where it came from: `env` here, else the
 #                                 branch (`lane/<name>` -> `<name>`, any other branch -> its own

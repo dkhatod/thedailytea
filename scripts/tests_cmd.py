@@ -183,7 +183,7 @@ def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
         **os.environ,
         "MEMGUARD_RECEIPT": str(receipt),
         "MEMGUARD_QUIET": "1",  # the guard's line would be a second summary; ours carries it
-        "TDT_PYTEST_COUNTS": str(receipt.with_suffix(".counts.json")),
+        "TDTOBS_PYTEST_COUNTS": str(receipt.with_suffix(".counts.json")),
     }
     command = ["sh", str(GUARD), str(cap_mb), str(timeout), *argv]
     # A fixed argv, no shell, paths composed here: the one process this tool starts is the run.
@@ -245,18 +245,18 @@ def fold_receipt() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tests_cmd.py", description=__doc__.splitlines()[0])
-    parser.add_argument("--files", default=os.environ.get("TDT_TESTS_FILES", ""))
-    parser.add_argument("--why", default=os.environ.get("TDT_TESTS_WHY", ""))
+    parser.add_argument("--files", default=os.environ.get("TDTOBS_TESTS_FILES", ""))
+    parser.add_argument("--why", default=os.environ.get("TDTOBS_TESTS_WHY", ""))
     parser.add_argument("--deselect", action="append", default=[], metavar="NODEID")
     parser.add_argument(
-        "--timeout", type=int, default=int(os.environ.get("TDT_TESTS_TIMEOUT", 600))
+        "--timeout", type=int, default=int(os.environ.get("TDTOBS_TESTS_TIMEOUT", 600))
     )
-    parser.add_argument("--mem", type=int, default=int(os.environ.get("TDT_TESTS_MEM", 4000)))
-    parser.add_argument("--args", default=os.environ.get("TDT_TESTS_ARGS", ""))
+    parser.add_argument("--mem", type=int, default=int(os.environ.get("TDTOBS_TESTS_MEM", 4000)))
+    parser.add_argument("--args", default=os.environ.get("TDTOBS_TESTS_ARGS", ""))
     args = parser.parse_args(argv)
 
     files = files_from(args.files)
-    entries = [*args.deselect, os.environ.get("TDT_TESTS_DESELECT", "")]
+    entries = [*args.deselect, os.environ.get("TDTOBS_TESTS_DESELECT", "")]
     deselects = [one for entry in entries for one in entry.split()]
     if (why := refusal(files, deselects, args.why)) is not None:
         print(why, file=sys.stderr)

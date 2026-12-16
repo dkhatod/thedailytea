@@ -104,14 +104,15 @@ def test_the_clamp_line_names_both_numbers_and_the_rung(policy: Path) -> None:
 
 def test_selection_is_named_then_ci_then_the_hold_file_then_the_default(tmp_path: Path) -> None:
     hold = tmp_path / "owner-active"
-    # 1. the argument, then TDT_PROFILE, win over everything -- including CI.
+    # 1. the argument, then TDTOBS_PROFILE, win over everything -- including CI.
     assert select_profile("laptop-solo", environ={"CI": "1"}, hold=hold) == "laptop-solo"
-    assert select_profile(None, environ={"TDT_PROFILE": "laptop-solo"}, hold=hold) == "laptop-solo"
+    asked = {"TDTOBS_PROFILE": "laptop-solo"}
+    assert select_profile(None, environ=asked, hold=hold) == "laptop-solo"
     # 2. a CI environment selects the rung that does not clamp.
     assert select_profile(None, environ={"CI": "true"}, hold=hold) == "ci"
     # 3. the owner-present hold file (CAPACITY-PROFILES section 3): its existence is the signal.
     hold.write_text("", encoding="utf-8")
-    assert select_profile(None, environ={"TDT_PROFILE": "laptop-solo"}, hold=hold) == "laptop-solo"
+    assert select_profile(None, environ=asked, hold=hold) == "laptop-solo"
     assert select_profile(None, environ={}, hold=hold) == "laptop-shared"
     # 4. nothing said: the `[capacity] profile` key, defaulted to the rung that protects a person.
     assert select_profile(None, environ={}, hold=tmp_path / "absent") == DEFAULT_PROFILE
@@ -143,9 +144,9 @@ def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.M
     """The wiring, not just the helper: the hook pytest actually calls returns the rung's width."""
     import conftest  # the root module pytest already imported; this asserts *its* answer
 
-    monkeypatch.setenv("TDT_PROFILE", "laptop-solo")
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
     assert conftest.pytest_xdist_auto_num_workers(None) == 4  # pyrefly: ignore[bad-argument-type] - the hook reads no config on this path
-    monkeypatch.setenv("TDT_PROFILE", "ci")
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
     assert conftest.pytest_xdist_auto_num_workers(None) is None  # pyrefly: ignore[bad-argument-type] - None = leave xdist alone
     assert set(PROFILES) == {"laptop-shared", "laptop-solo", "ci"}
 

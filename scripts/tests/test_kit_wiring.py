@@ -134,9 +134,9 @@ def test_the_scoreboard_reads_every_guarded_verb_from_the_makefile() -> None:
 
     Measured: `lane-start` was invisible to the parser because its guard is the *second* recipe
     line, and a `make lanes` row for it would have printed `not corroborated` for a verb that has a
-    receipt. The eight are asserted by name because a ninth is a decision, not a parse.
+    receipt. All ten are asserted by name because an eleventh is a decision, not a parse.
 
-    The eighth is `verify-fast`, and it is a decision taken on a measurement: the gate left three
+    The gate is `verify-fast`, and it is a decision taken on a measurement: the gate left three
     run dirs in the lake and no receipt row, so a census over `receipts.jsonl` read the gate as
     "nothing ran". Its guard sits *inside* the `--stage "suite=…"` argument, which is why this
     parser (tab lines, `$(KIT_GUARD)` in the text) has to see it at all.

@@ -80,7 +80,7 @@ reserve_mb    = 2000   # never allocated: the owner's own work and the OS
 #                      you see; the line it prints names both blockers when it does.
 #
 # The rung this machine is on when nothing else says otherwise. `harness/core/capacity_profile.py`
-# selects `TDT_PROFILE` > `CI` > the owner-hold file (`~/.tdt/owner-active`) > this key, and the
+# selects `TDTOBS_PROFILE` > `CI` > the owner-hold file (`~/.tdt/owner-active`) > this key, and the
 # root `conftest.py` clamps `pytest -n` (auto, logical or an explicit 18) at the chosen profile's
 # `max_njobs` -- printed once, width only. Defaulted to the rung that protects a person at the
 # keyboard: a rebooted machine or a relaunched lane must not widen the fleet by saying nothing.
@@ -92,7 +92,7 @@ profile       = "laptop-shared"
 max_njobs = 2
 
 [profile.laptop-solo]
-# The owner is away and the machine is a workshop. Reached by naming it (`TDT_PROFILE=laptop-solo`).
+# The owner is away and the machine is a workshop. Reached by naming it (`TDTOBS_PROFILE=laptop-solo`).
 max_njobs = 4
 
 [profile.ci]

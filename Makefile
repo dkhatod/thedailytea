@@ -6,7 +6,8 @@
 # `MEMGUARD_KIT=$@` means the row carries the target make actually ran -- not a second string that
 # survives a rename or a copy-paste that makes two verbs report one name. It is NOT
 # `TDT_`-prefixed: `backend/app/config.py` refuses any unknown `TDT_` name, and the guard's child
-# builds `Settings` (16 Dec: `TDT_KIT` made the gate's suite stage uncollectable for every lane).
+# builds `Settings` (16 Dec: the old TDT_-prefixed spelling made the gate's suite stage
+# uncollectable for every lane).
 # The caps are the kit's own budgets, not a suite's: `quick` is <= 60 s, `selftest` 90 s, and the
 # rest answer in seconds. The timeout is a backstop for a hung tool, not a measurement.
 # The eighth guarded verb is the **gate**, and it is the one whose own cost passes these caps: a
@@ -510,8 +511,8 @@ DESELECT ?=
 EXTRA ?=
 .PHONY: tests
 tests:
-	@TDT_TESTS_FILES='$(FILES)' TDT_TESTS_WHY='$(WHY)' TDT_TESTS_MEM='$(MEM)' \
-	TDT_TESTS_TIMEOUT='$(TIMEOUT)' TDT_TESTS_DESELECT='$(DESELECT)' TDT_TESTS_ARGS='$(EXTRA)' \
+	@TDTOBS_TESTS_FILES='$(FILES)' TDTOBS_TESTS_WHY='$(WHY)' TDTOBS_TESTS_MEM='$(MEM)' \
+	TDTOBS_TESTS_TIMEOUT='$(TIMEOUT)' TDTOBS_TESTS_DESELECT='$(DESELECT)' TDTOBS_TESTS_ARGS='$(EXTRA)' \
 		uv run python scripts/tests_cmd.py
 
 

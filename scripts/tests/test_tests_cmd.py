@@ -246,7 +246,7 @@ def counts_from_runner(path: Path, tmp_path: Path, *flags: str) -> dict[str, int
     done = proc_run(
         [sys.executable, "scripts/pytest_counts.py", str(path), "-q", *flags],
         cwd=REPO,
-        env={**os.environ, "TDT_PYTEST_COUNTS": str(written)},
+        env={**os.environ, "TDTOBS_PYTEST_COUNTS": str(written)},
         timeout=120,
     )
     assert done.code == 0, done.output
