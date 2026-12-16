@@ -79,7 +79,8 @@ for whichever module an owner picked first:
 Usage:
 
     make test-taxonomy                    # signals, classes, the headline, the queue, the controls
-    make test-taxonomy ARGS=--queue       # rewrite the committed queue (the only map-needing command)
+    make test-taxonomy ARGS=--queue       # rewrite the committed queue (the only map-needing
+                                          # command)
     make test-taxonomy ARGS=--check       # the ratchet alone; exit 1 on red
     make test-taxonomy ARGS=--propose     # which modules to map next, with measured cost
 """
@@ -88,11 +89,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -102,21 +102,19 @@ sys.path.insert(0, str(ROOT))
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import mutation_residue  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_health  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
-from test_taxonomy_report import (  # noqa: E402 - the page, which decides nothing
-    CLASSES,
+from test_taxonomy_report import (  # noqa: E402 - the page  # pyrefly: ignore[missing-import]
     QUEUING,
     Signal,
     collection_note,
     collection_state,
     detection,
-    excluded_by,
-    kill_share,
     document,
-    headline,
+    excluded_by,
+    headline,  # noqa: F401 - re-exported: scripts/tests calls test_taxonomy.headline
+    kill_share,
     proposal,
     render,
 )
@@ -140,15 +138,16 @@ PINNED: dict[str, tuple[int, str]] = {
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
         " file-granular. Five maps give 417: picture_quality 15 detector files, layouts 7, matte 3,"
-        " picture_scope 1, source_tag_report 0. The last rise, 208 -> 417, came entirely from mapping"
+        " picture_scope 1, source_tag_report 0. The last rise, 208 -> 417, came entirely from"
+        " mapping"
         " `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled `redundant` 65 ->"
         " 149 without a single test changing. So a rise after a new map is expected and is NOT a"
         " regression -- but a rise with no new map is, and that is what this pin is for."
         " EVIDENCE, measured: 201 of the 417 rows rest on their own file noticing exactly ONE"
         " distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted,"
-        " not as a proved mirror. The first figure quoted here was 54, which was wrong -- kill_share"
-        " counted killer nodeids instead of distinct mutants, inflating every share and hiding"
-        " exactly the weak rows an owner needs to see first",
+        " not as a proved mirror. The first figure quoted here was 54, which was wrong --"
+        " kill_share counted killer nodeids instead of distinct mutants, inflating every share"
+        " and hiding exactly the weak rows an owner needs to see first",
     ),
 }
 
@@ -228,8 +227,8 @@ def detectors(documents: Documents) -> set[str]:
     unmapped in the only sense that matters.
     """
     found: set[str] = set()
-    for document in documents:
-        for one in document.get("mutants", []):
+    for doc in documents:
+        for one in doc.get("mutants", []):
             if one.get("verdict") != "killed":
                 continue
             for killer in one.get("killers") or ():
@@ -342,7 +341,10 @@ def signal_states(
 def queue_of(
     health: test_health.Health, documents: Documents = ()
 ) -> tuple[list[Entry], list[dict[str, Any]], list[str]]:
-    """(queue, the five controls, problems). `test_value`'s rule, restricted to what was measured."""
+    """(queue, the five controls, problems).
+
+    `test_value`'s rule, restricted to what was measured.
+    """
     can_detect = detectors(documents)
     share = kill_share(documents)
     problems: list[str] = []
@@ -414,7 +416,11 @@ def controls(
                 continue
             row = health.rows[nodeid]
             if want == "detector":
-                if row.klass not in QUEUING or row.points or test_value.file_of(nodeid) in can_detect:
+                if (
+                    row.klass not in QUEUING
+                    or row.points
+                    or test_value.file_of(nodeid) in can_detect
+                ):
                     continue
                 reason = (
                     "detector gate: its file ran a mutant and killed none, so matte is not what it"
@@ -504,7 +510,7 @@ def map_drift(document_: dict[str, Any], maps_dir: Path = COMMITTED_MAPS) -> lis
     recorded = document_.get("maps") or {}
     on_disk: dict[str, str] = {}
     base = Path(maps_dir)
-    for path in (sorted(base.rglob("*.json")) if base.is_dir() else []):
+    for path in sorted(base.rglob("*.json")) if base.is_dir() else []:
         try:
             one = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -549,18 +555,14 @@ def check(
     for one in entries:
         found[one.get("root", "")] = found.get(one.get("root", ""), 0) + 1
         if one.get("klass") not in QUEUING:
-            problems.append(
-                f"{one.get('nodeid')}: klass {one.get('klass')} is not a queuing class"
-            )
+            problems.append(f"{one.get('nodeid')}: klass {one.get('klass')} is not a queuing class")
         absent = one.get("signals_absent") or {}
         if set(absent) != {"unique-kill", "defect-catch", "refusal-code", "declared"}:
             problems.append(f"{one.get('nodeid')}: the four signals are not all recorded absent")
         elif any(absent.values()):
             problems.append(f"{one.get('nodeid')}: a signal is non-zero, so this is not a mirror")
     problems.extend(ratchet(found, pinned))
-    recorded = {
-        root: one.get("count") for root, one in (document_.get("pinned") or {}).items()
-    }
+    recorded = {root: one.get("count") for root, one in (document_.get("pinned") or {}).items()}
     expected = {root: count for root, (count, _why) in pinned.items()}
     if recorded != expected:
         problems.append(
@@ -580,7 +582,9 @@ def check(
 
 def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--report", action="store_true", help="the taxonomy and the queue (default)")
+    parser.add_argument(
+        "--report", action="store_true", help="the taxonomy and the queue (default)"
+    )
     parser.add_argument("--queue", action="store_true", help="rewrite the committed queue")
     parser.add_argument("--check", action="store_true", help="the ratchet alone")
     parser.add_argument("--propose", action="store_true", help="which modules to map next")

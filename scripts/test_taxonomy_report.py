@@ -28,11 +28,10 @@ import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing
 if TYPE_CHECKING:  # `test_taxonomy` imports *this* module, never the reverse
     from collections.abc import Sequence
 
+    from harness.core import proc  # noqa: F401  # pyrefly: ignore[missing-import]
     from test_health import Health  # pyrefly: ignore[missing-import]
     from test_taxonomy import Documents, Entry  # pyrefly: ignore[missing-import]
-    from test_value import Report  # pyrefly: ignore[missing-import]
-
-    from harness.core import proc  # noqa: F401  # pyrefly: ignore[missing-import]
+    from test_value import Report, Row  # pyrefly: ignore[missing-import]
 
 #: The classes `test_value` decides, and the one conjunct of the rule each one answers. Read by
 #: `render` so the taxonomy printed is the taxonomy enforced.
@@ -57,7 +56,10 @@ class Signal:
 
 
 def churn(days: int = 180) -> dict[str, int]:
-    """Commits that touched each app module, from git. Zero here means 'not measured', not 'cold'."""
+    """Commits that touched each app module, from git.
+
+    Zero here means 'not measured', not 'cold'.
+    """
     from harness.core import proc  # local: this module is imported before ROOT is on sys.path
 
     ran = proc.run(
@@ -95,9 +97,7 @@ def references() -> dict[str, int]:
     return found
 
 
-def proposal(
-    documents: Documents, detectors: Any, days: int = 180
-) -> list[dict[str, Any]]:
+def proposal(documents: Documents, detectors: Any, days: int = 180) -> list[dict[str, Any]]:
     """Modules to map next, by (test files that name them) x (commits that touched them).
 
     The cost column is MEASURED on modules already mapped, never estimated: the three mapped so far
@@ -155,12 +155,13 @@ def mutable(path: Path) -> int:
 # --- report ------------------------------------------------------------------------------------
 
 
-def headline(health: test_health.Health) -> list[str]:
+def headline(health: Health) -> list[str]:
     """The two numbers that must never be printed apart."""
     total = len(health.rows)
     if not total:
         return [
-            "THE HEADLINE: unknown. No test has a verdict, because no nodeid collection covers this",
+            "THE HEADLINE: unknown. No test has a verdict, because no nodeid collection"
+            " covers this",
             "  tree -- the queue is unknown, not empty, and not 0.",
         ]
     blind = sum(1 for row in health.rows.values() if row.klass == "unmeasured")
@@ -168,7 +169,8 @@ def headline(health: test_health.Health) -> list[str]:
     share = 100.0 * provable / total
     return [
         f"THE HEADLINE: {blind} of {total} tests ({100 - share:.0f} %) are UNMEASURED -- no kill",
-        "  map reaches them, so nothing can say they are mirrors. The queue below is what is KNOWN,",
+        "  map reaches them, so nothing can say they are mirrors. The queue below is what is"
+        " KNOWN,",
         f"  over the {provable} test(s) ({share:.0f} %) a signal could judge: it is an upper bound",
         "  on mirrors, never a measure of suite quality.",
     ]
@@ -196,16 +198,20 @@ def render(
             f"  {'MEASURED' if one.present else 'ABSENT  '} {one.name:9} {one.rows:6}  {one.note}"
         )
     lines.extend(["", "THE CLASSES test_value decides, and whether the deletion rule reaches them"])
-    tally: dict[str, int] = {klass: 0 for klass in CLASSES}
+    tally: dict[str, int] = dict.fromkeys(CLASSES, 0)
     for row in health.rows.values():
         tally[row.klass if row.klass in tally else "unproven"] += 1
     for klass in CLASSES:
-        rule = "a named twin already holds the kill" if klass == "redundant" else (
-            "no signal earned it, on a measured module"
-            if klass == "unproven"
-            else "no signal earned it, and no model reached it"
-            if klass == "unmeasured"
-            else "something measured names what it protects"
+        rule = (
+            "a named twin already holds the kill"
+            if klass == "redundant"
+            else (
+                "no signal earned it, on a measured module"
+                if klass == "unproven"
+                else "no signal earned it, and no model reached it"
+                if klass == "unmeasured"
+                else "something measured names what it protects"
+            )
         )
         reach = "QUEUE" if klass in QUEUING else "never"
         lines.append(f"  {klass:12} {tally[klass]:6}  {reach:5}  {rule}")
@@ -228,9 +234,7 @@ def render(
         lines.append(f"  rows by how many distinct mutants their file noticed: {cuts}")
     for root in sorted(set(found) | set(pinned)):
         have, pin = found.get(root, 0), pinned.get(root, (0, ""))[0]
-        lines.append(
-            f"  {'ok  ' if have == pin else 'RED '} {root:16} {have:5} pinned {pin}"
-        )
+        lines.append(f"  {'ok  ' if have == pin else 'RED '} {root:16} {have:5} pinned {pin}")
     for root, why in sorted(blind_roots.items()):
         lines.append(f"  --   {root:16} {'unknown':>5} not pinned  {why}")
     lines.extend(["", f"THE FIRST {min(top, len(ordered))} OF THE QUEUE (evidence per row)"])
@@ -239,7 +243,10 @@ def render(
         lines.append(f"  {number:2}. {one.nodeid}")
         lines.append(f"      {cost} · klass {one.klass} · {one.reason}")
         judged = (
-            ", ".join(f"{module}×{count}" for module, count in one.judged_by)
+            ", ".join(
+                f"{module}×{count}"  # noqa: RUF001 - the page's shape
+                for module, count in one.judged_by
+            )
             or "nothing -- its file killed no mutant"
         )
         lines.append(
@@ -296,21 +303,19 @@ def document(
             "mutants": report.signals["kill-map"]["mutants"],
             "measured_files": report.signals["kill-map"]["measured_files"],
             "judged_tests": len(report.rows),
-            "unmeasured_tests": sum(
-                1 for row in report.rows if row.klass == "unmeasured"
-            ),
+            "unmeasured_tests": sum(1 for row in report.rows if row.klass == "unmeasured"),
             "note": (
                 "'no unique kill' means no unique kill among these judged mutants. It is a measured"
                 " zero over this denominator, not over the suite. `judged_tests` may breathe with"
                 " the untracked artefacts a parametrised test discovers (measured: 8859, 8878,"
-                " 8885 across this lane), while `count` -- the pinned number -- did not move at all."
+                " 8885 across this lane), while `count` -- the pinned number -- did not move at"
+                " all."
                 " Collection is deterministic given the filesystem: two back-to-back runs both read"
                 " 8885 with identical nodeid sets"
             ),
         },
         "signals": {
-            one.name: {"present": one.present, "rows": one.rows, "note": one.note}
-            for one in states
+            one.name: {"present": one.present, "rows": one.rows, "note": one.note} for one in states
         },
         "maps": {
             str(one.get("module")): {
@@ -319,7 +324,9 @@ def document(
             }
             for one in documents
         },
-        "pinned": {root: {"count": count, "reason": why} for root, (count, why) in sorted(pinned.items())},
+        "pinned": {
+            root: {"count": count, "reason": why} for root, (count, why) in sorted(pinned.items())
+        },
         "not_pinned": dict(sorted(blind_roots.items())),
         "controls": list(control_rows),
         "entries": [
@@ -330,7 +337,7 @@ def document(
                 "reason": one.reason,
                 "seconds": one.seconds,
                 "unseen": list(one.unseen),
-                "judged_by": {module: count for module, count in one.judged_by},
+                "judged_by": dict(one.judged_by),
                 "signals_absent": {
                     "unique-kill": 0,
                     "defect-catch": 0,
@@ -351,9 +358,10 @@ def collection_state() -> tuple[int, bool, bool]:
 
     `value_signals.read_collected` returns the nodeids and does not check which roots they came
     from, while `collect` writes ONE cache file per call with whatever roots it was given. So a
-    per-root collection -- the cheap way to measure one directory -- silently replaces the whole-tree
-    cache with a partial one, and every reader after it judges a fraction of the suite without
-    saying so. It happened here: after three per-root runs the cache held 1514 of 8885.
+    per-root collection -- the cheap way to measure one directory -- silently replaces the
+    whole-tree cache with a partial one, and every reader after it judges a fraction of the
+    suite without saying so. It happened here: after three per-root runs the cache held 1514 of
+    8885.
 
     The roots are in the file, so the check is free. This module refuses to present a partial cache
     as the collection.
@@ -406,7 +414,10 @@ def collection_note(count: int, standing: bool, whole_tree: bool = True) -> str:
 
 
 def kill_share(documents: Documents) -> dict[str, dict[str, int]]:
-    """file -> {module: mutants in that module this file killed}. The evidence behind `detectors`."""
+    """file -> {module: mutants in that module this file killed}.
+
+    The evidence behind `detectors`.
+    """
     share: dict[str, dict[str, int]] = {}
     counted: set[tuple[str, str, str]] = set()
     for document in documents:
@@ -427,6 +438,7 @@ def kill_share(documents: Documents) -> dict[str, dict[str, int]]:
                 per[module] = per.get(module, 0) + 1
     return share
 
+
 # --- what the maps measured, summarised -------------------------------------------------------
 
 
@@ -444,10 +456,11 @@ def detection(documents: Documents) -> tuple[int, int, list[str]]:
     blind = [str(one.get("module")) for one in documents if not int(one.get("killed") or 0)]
     return killed, judged, blind
 
+
 # --- what the maps measured, summarised -------------------------------------------------------
 
 
-def excluded_by(row: test_value.Row) -> str:
+def excluded_by(row: Row) -> str:
     """The one sentence an owner can check the exclusion against."""
     if row.unique:
         return f"unique-kill: {row.unique} mutant(s) died only to this test"

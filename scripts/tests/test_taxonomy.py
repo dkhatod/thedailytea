@@ -424,7 +424,9 @@ def test_the_maps_declare_a_denominator_that_would_notice_a_stop_first_failure_r
     """`all_killers` false means 'only this test noticed' would be alphabetical order."""
     for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
-        assert document.get("all_killers"), f"{path.name} was built with a stop-at-first-failure run"
+        assert document.get("all_killers"), (
+            f"{path.name} was built with a stop-at-first-failure run"
+        )
         assert document.get("judged", 0) > 0, (
             f"{path.name} judged no mutant: it buys nothing for the queue's denominator"
         )
@@ -493,8 +495,9 @@ def test_each_module_has_exactly_one_map_document() -> None:
     map that killed 9 of 10. The report said matte had no detection, which was false.
 
     The counter-rule this replaces was "a covered module must be mapped from the lake". That was
-    falsified by the same run: `source=lake` is not universally better, it is better exactly when the
-    lake covers the lines being mutated. So the guard checks the ambiguity, not the source.
+    falsified by the same run: `source=lake` is not universally better, it is better exactly
+    when the lake covers the lines being mutated. So the guard checks the ambiguity, not the
+    source.
     """
     by_module: dict[str, list[Path]] = {}
     for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
@@ -514,7 +517,7 @@ def test_each_module_has_exactly_one_map_document() -> None:
 
 
 def test_every_map_records_how_it_chose_its_tests() -> None:
-    """"lake" or "importers" is the difference between a measurement and a neighbourhood."""
+    """ "lake" or "importers" is the difference between a measurement and a neighbourhood."""
     for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
