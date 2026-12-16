@@ -933,6 +933,28 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
+# --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
+# `make find` answers "does a concept already exist" and `make measure` "which command prints a
+# number about it". This answers the third question, the one four blind lanes each lost 6-25
+# minutes to: "which file owns this concept, and what is it called there?" The lane's own words:
+# "the vocabulary is split across four files with no map - the refusal is in `flow/picture_width.py`,
+# the vocabulary in `contracts/picture_scale.py`, the rate in `styles/magazine/pictures.json`, the
+# re-check in `critic/rules/picture.py`, and none of them greps for 'enlarge'." Every row is
+# derived on the run from five sources (contracts, the critic rule registry, decision functions,
+# constants and style rows, and the tests that assert them) with `file:line`, the identifier it is
+# called by there, and the kind of ownership -- no hand-written map. A word with no contract owner
+# also gets the tree's own word for it: the words written on the same prose line anywhere in
+# `backend/app` (a shared line is the tree's claim that two words name one thing, and the row
+# prints that line, so a reader can disagree), which is how a reader's `enlarge` reaches
+# `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A word nothing owns
+# exits 2 and names the nearest words the index does hold, never a green empty table.
+#   make owns TERM=enlarge            # the owners, the bridge, and no prose
+#   make owns TERM=caption ARGS=--all # every row, not the first ten
+#   make owns TERM=air ARGS=--json    # the rows as data, for a caller
+owns:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make owns TERM=<word> (e.g. enlarge)'; exit 2; }
+	uv run python scripts/owns.py "$(TERM)" $(ARGS)
+
 # --- Which command prints a number about this noun (`scripts/measure.py`) ---
 # `make find` answers "does a concept already exist"; this answers the other half of the two blind
 # lanes' failure: the prose is findable in a minute and the *measurement* cost 25 and 38 minutes,

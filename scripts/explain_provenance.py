@@ -347,6 +347,19 @@ PROVENANCE: tuple[Provenance, ...] = (
         "a noun -- two blind lanes paid 25 and 38 minutes apiece for that answer -- and that "
         "reader is not code this tree can count",
     ),
+    Provenance(
+        "owns",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make owns TERM=enlarge` and "
+        "needs a line of the table (valid) plus the exit 2 that names the words it does hold when "
+        "no TERM is given (invalid), so that row is both invoker and reader. Nothing else consumes "
+        "the table: `scripts/tests/test_owns.py` reads it, which this row's convention never "
+        "counts. The reader that matters is a lane in its first ten minutes -- four blind lanes "
+        "paid 6, 8, 20 and 25 minutes for this answer -- and that reader is not code this tree "
+        "can count",
+    ),
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),
     Provenance(
