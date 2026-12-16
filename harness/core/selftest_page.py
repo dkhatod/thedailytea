@@ -89,7 +89,7 @@ def render(report: Report, *, brief: bool = False) -> str:
     )
     lines = [head]
     shown = [r for r in rows if r.reds or r.unmeasured] if brief else rows
-    cap = 90 if brief else 150
+    cap = 44 if brief else 150
     for outcome in shown:
         flag = ""
         if outcome.reds:
@@ -107,10 +107,14 @@ def render(report: Report, *, brief: bool = False) -> str:
             f"refuse {refused}  invoked: {invoker}{flag}"
         )
         for red in outcome.reds[1:]:
+            if brief:
+                break
             lines.append(f"  {'':<18}{'':>7}  {red}")
         for gap in outcome.unmeasured[1:]:
+            if brief:
+                break
             lines.append(f"  {'':<18}{'':>7}  NOT MEASURED: {gap}")
-        if outcome.refuse_note:
+        if outcome.refuse_note and not brief:
             lines.append(
                 f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
             )
@@ -118,7 +122,7 @@ def render(report: Report, *, brief: bool = False) -> str:
         manuals = [r.row.name for r in rows if r.accepted]
         if manuals:
             lines.append(f"  manual, reasons on --full: {', '.join(manuals)}")
-    if report.manifest.unlanded:
+    if report.manifest.unlanded and not brief:
         lines.append(f"  NOT ON THIS TREE ({len(report.manifest.unlanded)}):")
         for absent in report.manifest.unlanded:
             first, *rest = absent.where.splitlines() or [""]
@@ -127,6 +131,8 @@ def render(report: Report, *, brief: bool = False) -> str:
     for problem in report.phantom:
         lines.append(f"  PHANTOM: {problem}")
     for exclusion in report.manifest.excluded:
+        if brief:
+            continue
         hits = [p for p in report.excluded_matched if Path(p).match(exclusion.glob)]
         named = ", ".join(hits) if hits else "no path (stale row)"
         lines.append(f"  EXCLUDED ({len(hits)}): {exclusion.glob} — {named}")
@@ -142,4 +148,12 @@ def render(report: Report, *, brief: bool = False) -> str:
         " red(s)" + (f" · {gaps} NOT MEASURED (not a red)" if gaps else "")
     )
     lines.append(f"selftest: exit {report.exit_code()} — {verdict}")
+    if brief:
+        kinds = []
+        if report.manifest.unlanded:
+            kinds.append(f"NOT ON THIS TREE {len(report.manifest.unlanded)}")
+        if report.manifest.excluded:
+            kinds.append(f"EXCLUDED {len(report.manifest.excluded)} globs")
+        if kinds:
+            lines.append(f"selftest: {', '.join(kinds)} on the full page: ARGS=--full")
     return "\n".join(lines)
