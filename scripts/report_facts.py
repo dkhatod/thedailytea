@@ -51,10 +51,10 @@ class Cell:
     """One measured value, or the reason it is not measured.
 
     `live` means the fact is re-measured on every run, so a committed page may hold an older value
-    and `--check` must not compare it blindly. `lake_derived` means the value is read from the
-    visibility lake rather than from this tree: it moves with use, so no commit can pin it and
-    `--check` never compares it at all. `source` is always the producer: a command to type, or a
-    path to read. `why` is only set when `measured` is false.
+    and `--check` must not compare it blindly. `unpinned` means no commit pins the value — a
+    lake-derived number moves with use, a tree-wide file count moves on every landing that adds or
+    removes a file — so `--check` never compares it. `source` is always the producer: a command to
+    type, or a path to read. `why` is only set when `measured` is false.
     """
 
     text: str
@@ -62,7 +62,7 @@ class Cell:
     measured: bool = True
     why: str = ""
     live: bool = True
-    lake_derived: bool = False
+    unpinned: bool = False
 
 
 @dataclass(frozen=True)
@@ -236,19 +236,19 @@ _QUIET = re.compile(
 )
 
 
-def sizes(run: Runner) -> Cell:
-    """Named debt, not growth: `check_sizes.py` owns which of the two a number is."""
+def sizes(run: Runner) -> tuple[Cell, ...]:
+    """Named debt, not growth: `check_sizes.py` owns that. Counts are `unpinned`, not compared."""
     result = run(_argv(SIZES))
     match = _QUIET.search(result.stdout)
     if not match:
-        return _refused(result, SIZES)
+        return (_refused(result, SIZES),)
     over, ceiling = int(match.group("over")), int(match.group("ceiling"))
     debt = " (named debt, not growth)" if ceiling else ""
-    text = (
-        f"{match.group('files')} files · {match.group('budgets')} with a recorded budget · "
-        f"{over} over budget · {ceiling} over the hard ceiling{debt}"
+    files, budgets = match.group("files"), match.group("budgets")
+    return (
+        Cell(text=f"{over} over budget · {ceiling} over the hard ceiling{debt}", source=SIZES),
+        Cell(f"{files} files · {budgets} with a recorded budget", SIZES, unpinned=True),
     )
-    return Cell(text=text, source=SIZES)
 
 
 # --- fact 5: examples ----------------------------------------------------------------------
@@ -321,9 +321,9 @@ _MTTC_MEASURED = frozenset({0, 3})
 def mttc(run: Runner, root: Path) -> Cell:
     """The harness's own number, by its own four codes — never by whether the exit was zero.
 
-    The one `lake_derived` fact: it reads the visibility lake, which grows with use, so two trees
-    at one commit disagree and no commit can pin the value. `--check` therefore never compares it;
-    the row that taught the rule.
+    An `unpinned` fact: it reads the visibility lake, which grows with use, so two trees at one
+    commit disagree and no commit can pin the value. `--check` never compares it; the row that
+    taught the rule.
     """
     result = run(_argv(MTTC))
     said = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
@@ -337,7 +337,7 @@ def mttc(run: Runner, root: Path) -> Cell:
     return Cell(
         text=_relative(line.replace("observer error: ", "").strip(), root),
         source=MTTC,
-        lake_derived=True,
+        unpinned=True,
     )
 
 

@@ -199,7 +199,7 @@ def render_json(page: Page) -> str:
                         "source": cell.source,
                         "measured": cell.measured,
                         "why": cell.why,
-                        "volatile": cell.live or cell.lake_derived,
+                        "volatile": cell.live or cell.unpinned,
                     }
                     for cell in row.cells
                 ],
@@ -214,7 +214,7 @@ def render_json(page: Page) -> str:
 def compared_labels(page: Page) -> tuple[str, ...]:
     """The rows a commit can own: every cell comes from a captured artefact, not from use."""
     return tuple(
-        row.label for row in page.rows if all(not (c.live or c.lake_derived) for c in row.cells)
+        row.label for row in page.rows if all(not (c.live or c.unpinned) for c in row.cells)
     )
 
 

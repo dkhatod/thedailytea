@@ -5,12 +5,10 @@ crash: it is a page that prints a plausible number no artefact backs — the exa
 harness exists to prevent, committed by the harness itself. Three rules are therefore tested
 here rather than trusted:
 
-1. **a missing source is NOT MEASURED with its reason and exit 2, never a zero, never a blank.**
-   A page that reads `0 introduced` because `static_delta` was not installed is worse than no
-   page, so the *absent* case is a first-class test with its own exit code.
+1. **a missing source is NOT MEASURED with its reason and exit 2, never a zero, never a blank:**
+   a page reading `0 introduced` without `static_delta` is worse than no page, so absence is tested.
 2. **every row names the command or path that produced it**, and the value moves when the
-   artefact moves. The second half is what separates "read from an artefact" from "a literal in
-   a template that happens to sit beside one".
+   artefact moves: that separates "read from an artefact" from "a literal beside one".
 3. **the committed page cannot drift.** Live rows are re-measured on every run, so they are
    allowed to differ; everything else — labels, sources, doc links, captured artefacts — is
    pinned by a fingerprint and `--check` fails when it moves without the page being regenerated.
@@ -296,9 +294,9 @@ def test_exit_is_zero_only_when_every_fact_is_measured(tmp_path: Path) -> None:
 def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
     """The stamp moved from a header into the document; the rule that needs it did not move.
 
-    A run's counts are only evidence beside the tree they were measured on, because the same sweep
-    gives different numbers on the same tree (3 disagreed in 49 s, then 1 in 15 s). A document
-    that drops `sha` is a transcription and the page says so rather than printing the counts.
+    A run's counts are only evidence beside the tree they were measured on (the same sweep gave
+    3 disagreed in 49 s, then 1 in 15 s). A document that drops `sha` is a transcription, and the
+    page says so rather than printing the counts.
     """
     tree = full_tree(tmp_path)
     tree.source(
@@ -314,30 +312,25 @@ def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_committed_page_is_current() -> None:
-    """The drift guard: regenerate and compare, and never call a dirty tree current.
+    """The drift guard: regenerate and compare; a dirty tree fails, never passes.
 
-    A live value is compared against the committed page when this tree *is* the commit, so a
-    template edit, a refreshed artefact, or a number the tool no longer prints is red here rather
-    than discovered by the owner a week later. A tree with uncommitted changes is exit 2, never 0:
-    its numbers are a lane's, not the branch's facts — a lane re-rendered this page from its own
-    checkout once and `sizes` came to read `1764 … 2 over budget`, which matches no sha. CI runs
-    this in a clean checkout, where it is the strict 0.
+    Its numbers are a lane's, not the branch's — a lane re-rendered this page and `sizes` read
+    `1764 … 2 over budget`, matching no sha. Failing on dirtiness keeps an uncommitted edit from
+    reading as current-or-moved; CI runs this in a clean checkout, the strict 0.
     """
     code, said = report.check(REPO)
 
-    if report._dirty(REPO):  # pyrefly: ignore[private-usage]
-        assert code in (0, 2), said
-    else:
-        assert code == 0, said
+    dirty = report._dirty(REPO)  # pyrefly: ignore[private-usage]
+    assert not dirty, f"uncommitted changes in this tree: {said}"
+    assert code == 0, said
 
 
 def test_check_survives_a_live_fact_becoming_measurable(tmp_path: Path) -> None:
     """A page rendered where the lake exists stays current where it does not.
 
-    The footer counts the facts that could not be measured, and that count is a rendering of the
-    live cells: a worktree has no visibility lake, so `observe mttc` exits 2 there and the count
-    moves from 0 to 1 with nothing committed having changed. Comparing that sentence made
-    `--check` red in every lane and in CI, for the one difference `live` already exempts.
+    A worktree has no visibility lake, so `observe mttc` exits 2 there and the footer's count of
+    unmeasured facts moves from 0 to 1 with nothing committed having changed. Comparing that
+    sentence made `--check` red in every lane and in CI, for what `live` already exempts.
     """
     root = full_tree(tmp_path).root
     report.write(report.build(root, run=fake_run(every_fact())), root)
@@ -369,10 +362,9 @@ def test_a_map_at_the_module_path_reaches_the_page_and_a_stem_keyed_one_does_not
 ) -> None:
     """The kill map's identity is the module path, seen from the reader's side.
 
-    A flat `glob` in this reader reported "no kill map" for a tree of nested maps — the same defect
-    as the stem key, one layer out: the writer says which module a percentage belongs to, and the
-    page drops the fact. The flat `matte.json` this fixture already holds is the *same* module as
-    the nested one, so it is one row carrying the newer map, not two rows disagreeing.
+    A flat `glob` reported "no kill map" for a tree of nested maps — the same defect as the stem
+    key, one layer out. The flat `matte.json` here is that same module, so the newer nested map
+    replaces it: one row, not two rows disagreeing.
     """
     tree = full_tree(tmp_path)
     tree.kill_map(
@@ -402,46 +394,47 @@ def test_a_map_at_the_module_path_reaches_the_page_and_a_stem_keyed_one_does_not
 def test_a_moved_live_value_fails_and_names_both_numbers(tmp_path: Path) -> None:
     """The defect this guard could not see: a live number moved and the page said it was current.
 
-    The tool now prints 240 files where the committed page says 100. `--check` must not pass: it
-    names the row, the committed value and the live value, so a reader can tell which side moved.
+    The sizes row is two facts: the tree's file and budget counts are `unpinned`, moving on every
+    landing that adds or removes a file (4 re-derives), so `--check` never compares them. Budget
+    compliance is a commit's: the tool printing 3 over budget where the page says 0 must fail,
+    naming the row, the committed value and the live value.
     """
     root = full_tree(tmp_path).root
     report.write(report.build(root, run=fake_run(every_fact())), root)
 
-    answers = every_fact()
-    answers["check_sizes.py"] = _ran(
-        0, "size: 240 files, 90 budgets, 0 over budget, 2 over ceiling\n"
-    )
-    code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: False)
-
-    assert code == 1, said
-    assert "sizes" in said, said
-    assert "100 files" in said and "240 files" in said, said
+    # the file count moves in both cases; only the second moves the budget compliance.
+    for over, want in ((0, 0), (3, 1)):
+        moved = _ran(0, f"size: 240 files, 210 budgets, {over} over budget, 2 over ceiling\n")
+        run = fake_run({**every_fact(), "check_sizes.py": moved})
+        code, said = report.check(root, run=run, uncommitted=lambda _: False)
+        assert code == want, said
+        if want:
+            assert "0 over budget" in said and "3 over budget" in said and "sizes" in said, said
 
 
 def test_a_moved_live_value_in_a_dirty_tree_is_not_a_pass(tmp_path: Path) -> None:
     """Exit 2, never 0: a lane's uncommitted number is not that commit's fact.
 
     The page once read `1764 … 2 over budget` because a lane re-rendered it from its own checkout.
-    A tree with uncommitted changes must therefore refuse to call a moved value current — and say
-    both numbers and the reason, so the lane can re-render from a clean worktree at a named sha.
+    A tree with uncommitted changes must refuse to call a moved value current — and say both
+    numbers and the reason, so the lane can re-render from a clean worktree at a named sha.
     """
     root = full_tree(tmp_path).root
     report.write(report.build(root, run=fake_run(every_fact())), root)
 
     answers = every_fact()
     answers["check_sizes.py"] = _ran(
-        0, "size: 240 files, 90 budgets, 0 over budget, 2 over ceiling\n"
+        0, "size: 100 files, 90 budgets, 3 over budget, 2 over ceiling\n"
     )
     code, said = report.check(root, run=fake_run(answers), uncommitted=lambda _: True)
 
     assert code == 2, said
     assert "uncommitted" in said, said
-    assert "100 files" in said and "240 files" in said, said
+    assert "0 over budget" in said and "3 over budget" in said, said
 
 
-def test_a_lake_derived_value_is_never_compared(tmp_path: Path) -> None:
-    """`mttc` reads the lake, which moves with use: no commit can pin it, so it is not drift.
+def test_an_unpinned_value_is_never_compared(tmp_path: Path) -> None:
+    """`mttc` reads the lake, which moves with use: no commit pins it, so it is not drift.
 
     The row that taught the rule: the owner's checkout has 63 observed runs, a fresh worktree has
     none, and neither number is a fact about a commit.
@@ -461,9 +454,8 @@ def test_a_live_value_carries_the_tree_that_measured_it(tmp_path: Path) -> None:
     """Provenance beside every live value: a number without its tree cannot be checked later.
 
     The page once read `sizes 1764 files` while the tool printed 1781 at the sha it claimed to
-    describe, and nothing on the page could say which tree 1764 belonged to. The stamp is
-    provenance, not a fact: it names the sha and whether that tree was the commit, and `--check`
-    never compares it (a page that pinned its own sha could never be committed).
+    describe. The stamp names the sha and whether that tree was the commit, and `--check` never
+    compares it (a page that pinned its own sha could never be committed).
     """
     page = report.build(full_tree(tmp_path).root, run=fake_run(every_fact()))
     md, html = page.render_md(), page.render_html()
@@ -475,3 +467,11 @@ def test_a_live_value_carries_the_tree_that_measured_it(tmp_path: Path) -> None:
             if cell.live and cell.measured:
                 assert f"{cell.text} ({stamp})" in md, cell.text
                 assert f"{cell.text} ({stamp})" in html, cell.text
+
+
+def test_sizes_pins_both_cells_against_the_tools_line() -> None:
+    """The counts are unpinned: a mis-parse of files/budgets would pass every gate."""
+    line = "size: 2012 files, 1652 budgets, 1 over budget, 2 over ceiling\n"
+    compliance, counts = report.report_facts.sizes(fake_run({"check_sizes.py": _ran(0, line)}))
+    assert not compliance.unpinned and compliance.text.startswith("1 over budget · 2 over the")
+    assert counts.unpinned and counts.text == "2012 files · 1652 with a recorded budget"

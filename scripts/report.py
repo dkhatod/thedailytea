@@ -29,8 +29,8 @@ committed page must not hide:
   empty). In a tree with uncommitted changes the same numbers are printed and the exit is 2, never
   0: those are a lane's numbers, not the branch's facts, and rendering the page from such a tree is
   how `sizes` came to read `1764 files … 2 over budget`, a value that matches no sha;
-- **a `lake_derived` live value** (`observe mttc`) is never compared: it reads the visibility lake,
-  which moves with use, so no commit can pin it.
+- **an `unpinned` live value** (`observe mttc` reads a lake; `check_sizes.py`'s file count moves on
+  every landing) is never compared: no commit pins it.
 
 Every live value also carries the sha and the cleanliness of the tree that measured it, beside the
 value: a number without its tree cannot be checked later. That sentence is provenance, not a fact,
@@ -243,7 +243,7 @@ def build(root: Path = ROOT, run: Runner | None = None) -> Page:
                 "make explain ARGS=verify-static-delta",
                 (report_facts.static_delta(measure),),
             ),
-            Row("sizes", "make explain ARGS=check-sizes", (report_facts.sizes(measure),)),
+            Row("sizes", "make explain ARGS=check-sizes", report_facts.sizes(measure)),
             Row("examples", "scripts/check_examples.py", (report_facts.examples(root),)),
             Row(
                 "gates with a decision",
@@ -368,7 +368,7 @@ def _moved_values(page: Page, committed: dict[str, str]) -> list[tuple[str, str,
         html = name.endswith(".html")
         for label, shown in _values(text, html=html).items():
             for cell, value in zip(cells.get(label, ()), shown, strict=False):
-                if not (cell.live and cell.measured and not cell.lake_derived):
+                if not (cell.live and cell.measured and not cell.unpinned):
                     continue
                 value = _unstamped(value)
                 if not value or value.startswith("NOT MEASURED") or value.startswith("**NOT"):
@@ -426,8 +426,8 @@ def check(
 ) -> tuple[int, str]:
     """Regenerate and compare. 1 when the page drifted, 2 when this tree is not the commit.
 
-    A live value is compared only where the comparison means something: it is measured, it is not
-    lake-derived, and this tree carries no uncommitted change. A dirty tree has numbers no commit
+    A live value is compared only where the comparison means something: it is measured, it is
+    not `unpinned`, and this tree carries no uncommitted change. A dirty tree has numbers no commit
     owns, so a moved value is printed with both sides and the exit is 2 — never 0, because a page
     rendered from such a tree pins a lane's arithmetic as the branch's (that is how `sizes` came
     to read `1764 files … 2 over budget`, a value that matches no sha). `uncommitted` is the seam
