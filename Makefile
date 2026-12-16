@@ -1252,7 +1252,7 @@ verdict:
 .PHONY: quick
 quick:
 	@uv run --no-project python -c "from scripts.denominator import recordable_line; print(recordable_line())"
-	@$(KIT_GUARD) uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = dirty tree" >&2; exit $$rc
+	@$(KIT_GUARD) uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = could not be measured (and no stage is red) — see the named stage" >&2; exit $$rc
 
 # --- The tier census: the proposal's own number, re-derived from the table beside it ----------
 # `evidence/tier/counts.py` sums `table.tsv` and refuses to exit 0 unless `PROPOSAL.md` carries the
