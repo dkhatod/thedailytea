@@ -294,7 +294,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-83 + 82 + 54 + 43 = 262 file mentions.
+85 + 82 + 54 + 43 = 264 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
