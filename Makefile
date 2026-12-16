@@ -1319,11 +1319,26 @@ capacity-report:
 # `ARGS=--only adoption` into the `make adoption` that row runs -- measured on this lane, the row's
 # valid probe refused with `no such argument ['--only', 'adoption']` and exit 2 while the same
 # command passed outside make. A per-target name is the only spelling a nested make cannot rewrite.
+# Windows, because a rate is a fraction of a *period* and the lake grows while it is read:
+# `ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T00:00:00Z"` cuts one, and two
+# checkouts that state the same window over the same lake print the same fraction -- which is what
+# makes the number auditable rather than remembered. `unparsed:` is printed even at 0: a skipped
+# line leaves every denominator, so its count is part of the answer and never a footnote.
+# The same fraction is also a canned report over `visibility.duckdb` (`make visibility-report
+# REPORT=receipt-adoption`), computed from the verdict the ingest stored: two stores, one
+# classifier, so agreement is a fact about the lake and a disagreement names a defect in it.
 # Registered as an `[[instrument]]` in harness/selftest.toml.
-.PHONY: adoption
+.PHONY: adoption lake
 ADOPTION_LEGEND ?= 0 the rate is printed; 2 NOT MEASURED: no readable lake, or no session in it
 adoption:
 	uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
+
+# `make lake` is `make adoption` under the name the audit uses, plus the one thing `adoption`
+# leaves implicit: the window this fraction is over, stated by the caller or by the data, never
+# assumed. One printer, two names, so a reviewer who asks "what does the lake say" and a manager
+# who asks "did my brief route anyone" cannot be shown two different numbers.
+lake:
+	uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "lake: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two
