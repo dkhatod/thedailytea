@@ -16,7 +16,7 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-PINNED_WRITTEN_50 = "905bd073e2134de48e945e1f200a2bb964cf9e6b3abadf6e543e79b70be8bb7d"
+PINNED_WRITTEN_50 = "81d23bb7b1c3dbf180d53f56eb40cc8845548619f651d39ec1b95bf40c1fff21"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
