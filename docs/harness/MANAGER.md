@@ -241,8 +241,8 @@ workflow root `*.md` | 56 | 1 173 647 | **1/56** | 35/56 |
 `recon/*.md` | 12 | 67 563 | **8/12** | 9/12 |
 
 The three history archives were **621 226 B — 53 % of the workflow root, 1 of 56 routed** — and now sit in
-`evidence/archive/` with a three-line pointer at each old path. The prose was never the problem: **4.1 MB of docs against
-31 GB of untracked artefacts** (`agent-workflow/evidence` 14 GB, `cache` 12 GB, `review` 4.5 GB). Cut prose by its reader;
+`archive/` with a three-line pointer at each old path. The prose was never the problem: **4.1 MB of docs against
+31 GB of untracked artefacts** (`agent-workflow/scratch` 14 GB, `cache` 12 GB, `review` 4.5 GB). Cut prose by its reader;
 cut artefacts by their date.
 
 **This file is not the durable record** — `harness-local/` is gitignored (`.gitignore:12`), so MANAGER.md has no history.

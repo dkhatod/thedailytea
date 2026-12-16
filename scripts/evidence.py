@@ -1,7 +1,7 @@
 """Where a lane's evidence goes: the clone's evidence dir, never a worktree's copy.
 
 `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`) and not `.cache`,
-so a worktree holds a **copy** of `harness-local/agent-workflow/evidence/`. A lane that writes
+so a worktree holds a **copy** of `harness-local/agent-workflow/scratch/`. A lane that writes
 there has written into a directory nobody else reads: on 14 Dec one lane's `RESULT.md` and its
 work log sat in a worktree copy, invisible to the manager, and were nearly lost with the
 worktree (friction #3, measured cost: one manual copy and a near-miss).
@@ -26,7 +26,7 @@ a command-line variable into the recipe, so `PATH=suite-stratum/RESULT.md` leave
 unable to find `uv`, `git` or `mkdir` (`/bin/sh: uv: command not found`, measured on this tree).
 The Makefile refuses that spelling by name rather than failing 40 lines later.
 
-**What it cannot see.** It resolves one root — `<clone>/harness-local/agent-workflow/evidence` —
+**What it cannot see.** It resolves one root — `<clone>/harness-local/agent-workflow/scratch` —
 and refuses a `REL` that climbs out of it (`..`, an absolute path elsewhere). It does not know
 which of the clone's worktrees is yours, whether another lane is already writing that file, or
 whether the name means anything: `make lanes` prints the same root so the two agree.
@@ -99,11 +99,11 @@ def shared_checkout(root: Path | None = None) -> Path:
 
 
 def evidence_root() -> Path:
-    """`$TDTOBS_EVIDENCE`, else the clone's `harness-local/agent-workflow/evidence`."""
+    """`$TDTOBS_EVIDENCE`, else the clone's `harness-local/agent-workflow/scratch`."""
     override = os.environ.get(ENV)
     if override:
         return Path(override).expanduser().resolve()
-    return shared_checkout() / "harness-local" / "agent-workflow" / "evidence"
+    return shared_checkout() / "harness-local" / "agent-workflow" / "scratch"
 
 
 def resolve(raw: str) -> Path:

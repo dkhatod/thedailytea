@@ -18,7 +18,7 @@ Each reader names the one owner it reads, and what that owner cannot say:
   say nothing about intent, and a detached tree has no branch to be ahead.
 - **trust** — `harness/scorecard/sources/studies.json`, captured from `STUDIES.md`. It cannot say
   more than the clause each study's `today` cell opens with.
-- **interviews · work logs** — `harness-local/agent-workflow/evidence/worklogs/`. Neither can
+- **interviews · work logs** — `harness-local/agent-workflow/records/worklogs/`. Neither can
   corroborate itself: an interview is a report, not a proof.
 - **lane attribution** — the receipt's `lane` field. It does not exist yet (#170), so no split is
   printed at all.
@@ -76,8 +76,8 @@ WORKFLOW = Path("harness-local/agent-workflow")
 #: The standard is tracked, so it is not under `WORKFLOW` any more (owner ruling 14 Dec):
 #: `harness-local/agent-workflow/` holds evidence and lane artefacts, never the standard's pages.
 STANDARD = Path("docs/harness")
-INTERVIEWS = WORKFLOW / "evidence/worklogs/interviews.jsonl"
-LANE_LOGS = WORKFLOW / "evidence/worklogs/lanes"
+INTERVIEWS = WORKFLOW / "records/worklogs/interviews.jsonl"
+LANE_LOGS = WORKFLOW / "records/worklogs/lanes"
 
 #: Below this, a percentile is not reported: it would be the maximum (or the median of two)
 #: wearing a percentile's clothes, and a reader cannot tell that from a real p95.

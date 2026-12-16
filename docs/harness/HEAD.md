@@ -63,7 +63,7 @@ rule on it — those two prove things about other people's commits, which is the
 Two sentences of thinking is cheaper than 159 seconds of the wrong build.
 
 **If a brief names a target that is not on your tree, say so and use the path.** Two measured cases tonight: `make evidence REL=…`
-exists only on an **unlanded** branch (write to `<clone>/harness-local/agent-workflow/evidence/<lane>/` directly and note it),
+exists only on an **unlanded** branch (write to `<clone>/harness-local/agent-workflow/scratch/<lane>/` directly and note it),
 and `timeout` is not on every machine here (`command -v timeout` → rc 1), so the cap is
 `perl -e 'alarm shift; exec @ARGV or die "cannot exec: $!\n"' <n> <cmd>` with the child's rc echoed —
 the old `'alarm 30; exec @ARGV' 30 git …` form execs a program named `30` and reports success

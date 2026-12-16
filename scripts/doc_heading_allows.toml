@@ -20,3 +20,10 @@ heading = "backend/app/core/sources/names.py — pure: no database, no network, 
 why = """the resolver moved to backend/app/curated/contracts/facts.py, so the heading's path was
   wrong and the section was retitled. The words died with the path; the section did not. Recorded
   from the tip that reds on this row alone (16 Dec)."""
+
+[[allow]]
+doc = "docs/harness/REVIEW.md"
+heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<lane>.json`"
+why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
+  `reviews/`, so the heading named a directory no clone has. The convention and the section are
+  unchanged; only the path in the heading is corrected."""

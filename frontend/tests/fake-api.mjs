@@ -876,7 +876,7 @@ DETAILS[SLICE_FAULT] = SLICE_BYTES ? sliceDetail(SLICE_FAULT, 2, true) : null;
  *
  * `READER_SLICE_MIXED_DAY_DTO` names a directory holding `mixed-day.edition.json` and its
  * `provenance.json`, as written by
- * `harness-local/agent-workflow/evidence/reader-slice/generate_mixed_day_dto.py`. Nothing is
+ * `harness-local/agent-workflow/scratch/reader-slice/generate_mixed_day_dto.py`. Nothing is
  * generated here and nothing is committed: the slice is off unless a caller supplies the path, so
  * the collected suite never depends on it. The document is served **unmodified** — its sha256 is
  * computed from the bytes on disk and reported by `GET /__slice` so a run can say which document

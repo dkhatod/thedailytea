@@ -463,7 +463,7 @@ def _readme(
         "",
         "```",
         "python scripts/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1 \\",
-        "    --out harness-local/agent-workflow/evidence/engine-ab",
+        "    --out harness-local/agent-workflow/scratch/engine-ab",
         "```",
         "",
         "| engine | day class | step | pages | compositions | seconds | peak MB |",

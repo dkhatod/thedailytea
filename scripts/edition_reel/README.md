@@ -65,7 +65,7 @@ A failed capture is shown on the card; it is never swallowed. A repeat verdict r
 same draft. The artifact is the exact A4 PNG the owner judged; member pages are never marked.
 The first-reaction text is saved separately and appears before every machine summary.
 
-The ledger lives at `harness-local/agent-workflow/evidence/taste-ledger` by default; pass
+The ledger lives at `harness-local/agent-workflow/scratch/taste-ledger` by default; pass
 `--ledger DIR` for a probe. Point it at a real copy of the ledger directory, not a symlink:
 `capture.py` derives its repository root from its own path and reads its canonical input
 path from there.

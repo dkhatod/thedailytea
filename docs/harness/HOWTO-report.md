@@ -31,7 +31,7 @@ hold the work.
 started, and anything that cost more than one command. It is the same paragraph you would want to find
 waiting for you, so write it for that person and not for a report.
 
-**Keep a command log.** Open `harness-local/agent-workflow/evidence/logs/<your-lane>.jsonl`
+**Keep a command log.** Open `harness-local/agent-workflow/scratch/logs/<your-lane>.jsonl`
 before your first probe and append one line per command you run — `{"t": "HH:MM", "cmd": "<exact text>",
 "exit": <code>, "why": "<one word>"}` — or, if writing a file is awkward in your harness, close your
 report with a fenced `LOG` block in the same shape. In order, exact text, exit code. It is **reported**

@@ -29,7 +29,7 @@ that no
 longer exists is exit 2 — a skip list that drifts is how a stale rule hides.
 
 **Enforced means tracked, and that is §71, not a preference.** The gitignored corpus
-(`harness-local/agent-workflow/evidence/worklogs/lanes/`) is a **copy**: every worktree carries its
+(`harness-local/agent-workflow/records/worklogs/lanes/`) is a **copy**: every worktree carries its
 own
 and nothing about it is reviewable, committable or even present in a clean checkout. Enforcing it
 made

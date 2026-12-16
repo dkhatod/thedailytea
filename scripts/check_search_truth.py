@@ -73,7 +73,7 @@ REQUIRED_ROOTS = ("backend", "docs", "frontend", "harness", "scripts")
 # comment says must stay out. Exact zero rather than a ceiling: a widened whitelist is the failure,
 # and it is the one thing a count can name without arguing about how many briefs a lane wrote.
 HEAVY_DIRS = (
-    "harness-local/agent-workflow/evidence",
+    "harness-local/agent-workflow/scratch",
     "harness-local/cache",
     "harness-local/corpus",
     "harness-local/evidence",

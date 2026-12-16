@@ -10,7 +10,7 @@ incident it cites happened. So the tool is judged by sources outside itself, in 
   be invented;
 - every reproduce command must name a **make target or file that exists today**, so a newcomer
   copying it cannot dead-end;
-- the log reader is proved on **real saved logs** from `harness-local/agent-workflow/evidence/`,
+- the log reader is proved on **real saved logs** from `harness-local/agent-workflow/scratch/`,
   whose ruff output carries ANSI/OSC-8 colour — the same escapes that made the attribution tool
   report a false PASS (commit 9e4ea688).
 
@@ -235,7 +235,7 @@ def test_a_gate_explanation_states_the_failure_causes_and_the_smallest_fix() -> 
 
 # --- 4. the killer feature: read a saved red log ----------------------------------------------
 
-# Real lines, from harness-local/agent-workflow/evidence (ruff and pyrefly agree to shout).
+# Real lines, from harness-local/agent-workflow/scratch (ruff and pyrefly agree to shout).
 RUFF_LOG = """\
 \x1b[1m\x1b[91mF541\x1b[0m [\x1b[1m\x1b[96m*\x1b[0m] f-string without any placeholders
    \x1b[1m\x1b[94m-->\x1b[0m harness-local/probe.py:183:9

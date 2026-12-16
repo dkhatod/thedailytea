@@ -17,7 +17,7 @@ from typing import Any
 
 SCHEMA = "tdt.taste-ledger.input.v1"
 REPO = Path(__file__).resolve().parents[2]
-LEDGER_REL = "harness-local/agent-workflow/evidence/taste-ledger"
+LEDGER_REL = "harness-local/agent-workflow/scratch/taste-ledger"
 DEFAULT_CODES = REPO / LEDGER_REL / "CODES.json"
 VERDICTS = {"print", "not", "unsure"}
 SAFE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
