@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import io
 import json
-import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -22,8 +21,12 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
+ROOT = SCRIPTS.parent
+if str(ROOT) not in sys.path:  # `harness.core.proc` is the repo's one proc primitive
+    sys.path.insert(0, str(ROOT))
 
 import piped  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 
 def _receipt(cmd: str, **extra: object) -> dict[str, object]:
@@ -325,19 +328,13 @@ def test_an_escaped_backslash_before_a_backtick_matches_real_bash(tmp_path: Path
     assert "backtick" in why, why
     assert piped.pipe_state(tailed) == (piped.PIPED, ["tail"], ""), tailed
 
-    def bash(script: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603 - fixed bash argv, no shell over these strings
-            ["bash", "-c", script],  # noqa: S607 - on PATH
-            input="",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    def bash(script: str) -> proc.Ran:
+        return proc.run(["bash", "-c", script], input="")
 
-    assert bash("bash -c 'true --dir \\\\`printf x`'").returncode == 0, "valid bash"
-    assert bash("bash -c 'true --dir \\`printf x | cat`'").returncode != 0, "bash syntax error"
+    assert bash("bash -c 'true --dir \\\\`printf x`'").code == 0, "valid bash"
+    assert bash("bash -c 'true --dir \\`printf x | cat`'").code != 0, "bash syntax error"
     ran = bash("bash -c 'true --dir \\`printf x; printf \"a\\nb\\n\" | tail -1'")
-    assert (ran.returncode, ran.stdout) == (0, "b\n"), ran.stderr
+    assert (ran.code, ran.stdout) == (0, "b\n"), ran.stderr
 
     path = lake(
         tmp_path,
