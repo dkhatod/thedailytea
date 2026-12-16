@@ -87,6 +87,12 @@ noticed a break makes every test in it judgeable. One map made that concrete: ad
 **15 test files** killed one of its mutants. 174 of the 208 rows rest on that single map, and **54
 rest on their own file killing exactly one mutant** — a sibling noticed the break, not the test.
 
+**The queue size is a function of how many modules are mapped.** Each map adds every test file that
+killed one of its mutants, so mapping `layouts.py` (6 mutants, 3 killed) took the queue from **208 to
+417** and doubled `redundant` 65 → 149 **without a single test changing**. A rise after a new map is
+expected and is not a regression; a rise with no new map is, and that is what the pin detects. The
+pin's own reason field says this, so the next lane does not read 417 as a verdict on the suite.
+
 So every row carries `judged by: <module>×N`, where N is how many of that map's mutants *its own
 file* killed, and the report prints the weak-evidence count beside the total. Read a row with `×1`
 as "not contradicted", not as "proved to be a mirror".
@@ -181,16 +187,19 @@ that far — `pytest exit 124`, the baseline timed out — so a map was impossib
 | `backend/app/core/picture_quality.py` | 10 | green, 91 s, 8 judged — then re-taken from the lake at 59 s |
 | `backend/app/services/source_tag_report.py` | 1 | green, 14.2 s, 10 judged, **0 killed** |
 | `backend/app/services/picture_scope.py` | 1 | green, 22.3 s, 10 judged, 8 killed |
+| `backend/app/services/layouts.py` | 11 | green, 17.9 s, 6 judged, 3 killed, 7 detector files |
 | `backend/app/core/matte.py` | 12 | green, 82.8 s, 10 judged |
 | `backend/app/curated/flow/book.py` | 89 | **baseline timeout** (`exit 124`) |
 | `backend/app/curated/contracts/facts.py` | 247 | **baseline timeout** (`exit 124`) |
 
-Six modules below thirteen importers went green; two above eighty-nine did not. Nothing between
-thirteen and eighty-nine was measured, so "roughly a dozen" is a bracket, not a threshold — and
-`backend/app/services/layouts.py` (11 importers) remains **unknown**: it was batched with
-`picture_quality` by a command whose output was piped through a `grep`, which hid both the exit code
-and the reason. Do not pipe a probe through a filter that can hide its refusal — redirect to a file
-and read the file.
+Seven modules below thirteen importers went green; two above eighty-nine did not. Nothing between
+thirteen and eighty-nine was measured, so "roughly a dozen" is a bracket, not a threshold.
+
+`layouts.py` (11 importers) was first reported **unknown** here, because it was batched with
+`picture_quality` by a command whose output was piped through a `grep` that hid both the exit code
+and the reason. Re-run alone, unfiltered, it went green in 17.9 s and produced the last map —
+6 mutants, 3 killed, 7 detector files. Do not pipe a probe through a filter that can hide its
+refusal: redirect to a file and read the file. That mistake cost two diagnostics in this lane.
 
 So a module is worth a map when it has something to mutate **and** few enough importers to baseline
 green inside `--timeout` (default 60 s) — that is the flag `mutation_probe.baseline` is given;

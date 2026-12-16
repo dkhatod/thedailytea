@@ -136,14 +136,16 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        208,
-        "raised 34 -> 208 by ONE more map, and the jump is the file-granularity of `detectors`,"
-        " not a worse suite: `backend/app/core/picture_quality.py` judged 8 mutants, killed 4, and"
-        " 15 test FILES killed one of them, so every test in those files became judgeable -- 174 of"
-        " the 208 rows rest on that single map. 54 rows rest on their own file killing exactly one"
-        " mutant, i.e. a sibling noticed the break and the test did not. Every row now carries `judged"
-        " by: <module>xN` so the claim is falsifiable. Lower this pin when the rule narrows to the"
-        " test rather than the file; do not read 208 as 208 proved mirrors",
+        417,
+        "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
+        " Every map adds every test file that killed one of its mutants, because `detectors` is"
+        " file-granular. Five maps give 417: picture_quality 15 detector files, layouts 7, matte 3,"
+        " picture_scope 1, source_tag_report 0. The last rise, 208 -> 417, came entirely from mapping"
+        " `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled `redundant` 65 ->"
+        " 149 without a single test changing. So a rise after a new map is expected and is NOT a"
+        " regression -- but a rise with no new map is, and that is what this pin is for. 54 rows"
+        " rest on their own file killing exactly one mutant; read those as not-contradicted, not as"
+        " proved mirrors. Renegotiate this whole gate when per-test line ranges reach more modules",
     ),
 }
 
