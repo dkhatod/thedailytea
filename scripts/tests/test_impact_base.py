@@ -271,9 +271,18 @@ def test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass(
 
     A wrong match is worse than no match -- selecting another project's test would make a scoped
     green say nothing about the file that moved -- so only a declared row places a data change,
-    and `route()` still reads it as doc-only (the suite is not run for it).
+    and `route()` still reads it as doc-only (the suite is not run for it). The edge for
+    `census.json` is declared here and it is *another* file that moved, so the glob is the thing
+    under test and not an empty table.
     """
-    root = _committed(tmp_path, **{"data__unclaimed.json": "{}\n"})
+    root = _committed(
+        tmp_path,
+        **{
+            "data__unclaimed.json": "{}\n",
+            "evidence__projection__census.json": '{"counts": {}}\n',
+            "harness__harness.toml": EDGE,
+        },
+    )
     _write(root, "data/unclaimed.json", '{"x": 1}\n')
     found = impact.select(root, "HEAD")
     assert found.changed == (), found.changed

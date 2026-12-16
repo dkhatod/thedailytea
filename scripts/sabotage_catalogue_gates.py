@@ -453,4 +453,64 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="`--plan` prints the frontend selection beside the python one: a plan that omits "
         "the frontend files the gate will run is a plan that disagrees with the run.",
     ),
+    # --- the declared data edge: census.json -> test_projection_census.py (16 Dec) -------------
+    #
+    # A data file a test opens by path has no import edge, so the selector could not see a
+    # census re-derive and left the guard outside `verify-changed` (two reviews recorded the red).
+    # The row lives in `harness/harness.toml` `[[visibility.data_edges]]`; these four mutations are
+    # the fourth guard file's price: four new tests, one mutation each, so the wall stays at its
+    # pin and the edge cannot rot back to an empty selection.
+    Entry(
+        name="impact-data-edge-rung",
+        guard=f"{IMPACT_TESTS}::test_a_declared_data_file_change_selects_the_test_that_opens_it",
+        target=IMPACT,
+        find="    for row in rows if isinstance(rows, list) else []:\n",
+        replace="    for row in rows if isinstance(rows, dict) else []:  # sabotaged: rows as a table\n",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_declared_data_file_change_selects_the_test_that_opens_it -q",
+        expect="evidence/projection/census.json",
+        note="the row is a TOML array of tables; reading it as one table answers no edges, and a"
+        " census change falls back to 'nothing was measured' -- the defect this rung retires.",
+    ),
+    Entry(
+        name="impact-data-edge-not-a-wildcard",
+        guard=f"{IMPACT_TESTS}"
+        "::test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass",
+        target=IMPACT,
+        find="    return tuple(path for path in files if any(Path(path).full_match(edge.glob) "
+        "for edge in edges))\n",
+        replace="    return tuple(files)  # sabotaged: every changed file is a data edge\n",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass -q",
+        expect="data/unclaimed.json",
+        note="a wrong match is worse than no match: selecting a test for an undeclared data file"
+        " makes a scoped green say nothing about the file that moved.",
+    ),
+    Entry(
+        name="checkout-declares-census-edge",
+        guard=f"{IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge",
+        target="harness/harness.toml",
+        find='glob = "evidence/projection/census.json"\n',
+        replace='glob = "evidence/projection/census.example.json"  # sabotaged: row drifts\n',
+        gate=f"uv run pytest {IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge -q",
+        expect="no [visibility] data edge claims",
+        note="a dropped or drifted row does not error -- it returns the branch to a selection"
+        " of zero for a census change, so this checkout's own row is pinned by a test.",
+    ),
+    Entry(
+        name="verify-changed-data-not-doc-only",
+        guard=f"{VERIFY_CHANGED_TESTS}"
+        "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only",
+        target=VERIFY_CHANGED,
+        find="    if not found.fallback and not found.changed and not found.removed and "
+        "not found.data:\n",
+        replace="    if not found.fallback and not found.changed and not found.removed:  "
+        "# sabotaged: a data change is doc-only\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only -q",
+        expect="no python changed against the base",
+        note="a census-only branch arrives with `changed == ()` and a test in `tests`: reading"
+        " `changed` alone prints 'no python changed -- the suite is not run' and exits 0 over"
+        " the guard the data move reds.",
+    ),
 )

@@ -335,11 +335,11 @@ def test_a_declared_data_change_runs_its_test_and_is_not_doc_only(
     )
     out = capsys.readouterr().out
     assert code == 0
+    assert "no python changed against the base" not in out, out
     assert run.calls == [
         ("make", "verify-static-changed BASE=HEAD"),
         ("make", "tests FILES=scripts/tests/test_projection_census.py"),
     ], run.calls
-    assert "no python changed against the base" not in out
     assert "selected by data" in out, out
 
 
