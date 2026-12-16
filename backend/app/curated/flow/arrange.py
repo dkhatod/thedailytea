@@ -1,9 +1,11 @@
 """Departments as named arrangements, and the one judge that chooses a whole paper.
 
-The walk is greedy: arrangements, templates, then the editorial variants (form and lead),
-then cover layouts, then the crown last because it reacts to the final plan. `flow/search.py`
-owns the bounded search bodies; this module orchestrates the axes and keeps thin aliases for
-callers that learned the helpers here. Nothing draws, and the critic is never imported: the
+The walk is greedy: arrangements, then the editorial variants (form and lead), then cover
+layouts, then the crown last because it reacts to the final plan. The template family is not
+composed: it never beat the incumbent arrangement in the measured walk (ADR-0088 amendment 38).
+`flow/search.py` owns the bounded search bodies; this module orchestrates the axes and keeps
+thin aliases for callers that learned the helpers here. Nothing draws, and the critic is never
+imported: the
 caller hands in a judge, a cost and (for the whole-paper contour) its reason builder.
 """
 
@@ -147,18 +149,13 @@ def walked(
         reasons=reasons,
     )
     candidate, composed, rank = best
-    candidate, composed, rank = search.templates(
-        style,
-        seed,
-        facts,
-        cuts,
-        frame,
-        steps,
-        counted_compose,
-        counted_cost,
-        judge,
-        incumbent=(candidate, composed, rank),
-    )
+    # The template family is not composed: the study curated-prune-2026-12-16 measured 0 wins
+    # in 80 candidates per issue over five warm issues (400 composes), every template compose
+    # printing the incumbent arrangement paper byte-for-byte, at 45-48 % of compose time
+    # (ADR-0088 amendment 38). Its offer still counts in the allowance's denominator so the
+    # editorial axes' budget keeps its bound (`layout.candidate_budget`): pruning a family must
+    # not silently shrink an unrelated search (docs/decisions.md, 14 December 2026).
+    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
         seed,

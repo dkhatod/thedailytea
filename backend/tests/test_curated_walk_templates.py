@@ -1,0 +1,83 @@
+"""The curated walk spends no template candidate, and pruning the family keeps its budget.
+
+Study curated-prune-2026-12-16: 80 template candidates per issue over five warm issues, 0 wins,
+every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue (48.2 % of
+compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from functools import wraps
+from typing import Any
+
+import pytest
+
+from app.curated.flow import arrange, axes, search
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edition, make_plan
+from tests.curated_editor_fixtures import facts as fact
+from tests.test_curated_critic_fixture import FRAME, page, plan_of
+
+
+def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The template family is not composed, and pruning it leaves the axis budget intact.
+
+    The template offer still counts in the allowance's denominator: `layout.candidate_budget`
+    keeps its bound, because a budget must not shrink when an unrelated family gets cheaper
+    (docs/decisions.md, 14 December 2026: a budget is an input, never a percentage of work).
+    """
+    style = load_style()
+    day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
+    plan = make_plan(day, cut_rule=style.body_cut, style=style)
+    facts = {item.item_id: item for item in day.pool}
+    steps = (0.0, 0.5)
+    paper = plan_of([page(1)])
+
+    counts: Counter[str] = Counter()
+    allowance: list[int] = []
+    real_templates = search.templates
+    real_trials = axes.trials
+
+    @wraps(real_templates)
+    def counting_templates(*args: Any, **kwargs: Any) -> Any:
+        counts["template_calls"] += 1
+        return real_templates(*args, **kwargs)
+
+    @wraps(real_trials)
+    def counting_trials(**kwargs: Any) -> Any:
+        counts["composes_before_axes"] = counts["composes"]
+        allowance.append(kwargs["allowance"])
+        return real_trials(**kwargs)
+
+    def compose_at(*args: Any) -> Any:
+        counts["composes"] += 1
+        return paper
+
+    def cost(*args: Any) -> float:
+        return 100.0
+
+    def judge(one: Any, _frame: Any) -> tuple[float, ...]:
+        return (1.0, 1.0, 1.0, 0.0, 1.0)
+
+    monkeypatch.setattr(search, "templates", counting_templates)
+    monkeypatch.setattr(axes, "trials", counting_trials)
+    arrange.walked(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts={},
+        frame=FRAME,
+        steps=steps,
+        compose_at=compose_at,
+        cost=cost,
+        judge=judge,
+    )
+    family = sum(len(names) for names in search.templates_for(plan).values())
+    arrangements = len(search.candidates(plan, style))
+    expected = int((arrangements + family) * len(steps) * 0.10)
+    assert counts["template_calls"] == 0, "the walk spent a template candidate"
+    assert counts["composes_before_axes"] == arrangements * len(steps), counts
+    assert allowance == [expected], (allowance, expected)

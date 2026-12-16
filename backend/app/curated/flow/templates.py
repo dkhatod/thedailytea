@@ -176,8 +176,8 @@ DISPLAY = Band((Zone("display-piece", span=2, needs="text", min_px=560, sentence
 QUOTE = Band((Zone("quote-block", span=2, needs="text", min_px=560, quote=True),))
 TRACKLIST = Band((Zone("display-tracklist", span=2, needs="text", min_px=520, tracks=True),))
 
-#: The templates. A department tries the ones its material can fill and keeps the page the
-#: rhythm judge scores best; the name and the score are the reason it leaves on the plan.
+#: The templates. A department prints the first one its material opens on (`deskflow._composer`);
+#: name and share leave as `page.template`; the whole-paper search is not run (ADR-0088 am. 38).
 TEMPLATES: tuple[Template, ...] = (
     Template(
         name="still_hero",
