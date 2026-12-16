@@ -173,9 +173,9 @@ def enable_if_configured(app: Any, engine: Any, settings: Any) -> Any | None:
     lifetime. An unwritable or shared directory degrades to no spans and a log
     line; it never fails a request.
     """
-    if not getattr(settings, "telemetry", True):
+    if not settings.telemetry_on:
         return None
-    directory = str(getattr(settings, "telemetry_dir", "") or "").strip()
+    directory = str(settings.telemetry_dir).strip()
     if not directory:
         return None
     from app.telemetry import PerformanceRecorder

@@ -338,6 +338,7 @@ def test_worker_cli_respects_master_toggle(monkeypatch, tmp_path: Path) -> None:
     settings = SimpleNamespace(
         plugins_dir=None,
         telemetry=False,
+        telemetry_on=False,
         telemetry_dir=str(tmp_path),
         telemetry_kinds="",
         ingest_lead_time_minutes=5,
@@ -378,3 +379,67 @@ def test_http_middleware_respects_master_toggle_and_kinds(
     counts = _table_counts(jobs_only)
     shutil.rmtree(jobs_only, ignore_errors=True)
     assert counts.get("product_spans", 0) == 0
+
+
+# --- One owner for "is telemetry on" ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("telemetry", "has_directory"),
+    [(True, True), (True, False), (False, True), (False, False)],
+)
+def test_worker_and_api_adapters_agree_with_settings_telemetry_on(
+    telemetry: bool, has_directory: bool
+) -> None:
+    """Both process adapters enable iff `Settings.telemetry_on`, on/off x empty/non-empty."""
+    from fastapi import FastAPI
+    from sqlalchemy import create_engine
+
+    from app.http_telemetry import enable_if_configured
+    from app.telemetry_boot import start_worker_recorder
+
+    # A short path: the recorder's Unix socket path has a ~100-byte limit.
+    base = Path(tempfile.mkdtemp(prefix="tel-", dir=os.sep + "tmp")) if has_directory else None
+    directory = str(base / "perf") if base is not None else ""
+    settings = make_settings(telemetry=telemetry, telemetry_dir=directory)
+    worker = start_worker_recorder(settings, worker_id="test")
+    engine = create_engine("sqlite://")
+    try:
+        api = enable_if_configured(FastAPI(), SimpleNamespace(sync_engine=engine), settings)
+    finally:
+        engine.dispose()
+    try:
+        assert (worker is not None) == settings.telemetry_on
+        assert (api is not None) == settings.telemetry_on
+        assert (worker is not None) == (api is not None)
+    finally:
+        if worker is not None:
+            worker.close()
+        if api is not None:
+            api.close()
+        if base is not None:
+            shutil.rmtree(base, ignore_errors=True)
+
+
+def test_both_adapters_follow_telemetry_on_instead_of_the_raw_fields(tmp_path: Path) -> None:
+    """The one predicate decides; adapters never re-derive it from telemetry/telemetry_dir."""
+    from fastapi import FastAPI
+    from sqlalchemy import create_engine
+
+    from app.http_telemetry import enable_if_configured
+    from app.telemetry_boot import start_worker_recorder
+
+    directory = tmp_path / "perf"
+    settings = SimpleNamespace(
+        telemetry=True,
+        telemetry_dir=str(directory),
+        telemetry_kinds="",
+        telemetry_on=False,
+    )
+    assert start_worker_recorder(settings, worker_id="test") is None
+    engine = create_engine("sqlite://")
+    try:
+        assert enable_if_configured(FastAPI(), SimpleNamespace(sync_engine=engine), settings) is None
+    finally:
+        engine.dispose()
+    assert not directory.exists()

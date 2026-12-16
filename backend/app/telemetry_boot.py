@@ -19,7 +19,7 @@ logger = logging.getLogger("app.worker")
 
 def start_worker_recorder(settings: Any, *, worker_id: str) -> PerformanceRecorder | None:
     """The recorder for this worker process, or None when off/unavailable."""
-    if not (getattr(settings, "telemetry", True) and str(settings.telemetry_dir).strip()):
+    if not settings.telemetry_on:
         return None
     try:
         from app.telemetry import PerformanceRecorder

@@ -296,7 +296,7 @@ def test_load_app_never_touches_the_operators_telemetry(monkeypatch, tmp_path: P
     """`observe ingest` usually runs with TDT_TELEMETRY_DIR set; a report helper
     that builds the app must not attach the request recorder or create a file."""
     perf = tmp_path / "perf"
-    monkeypatch.setenv("TDT_PERFORMANCE_DIR", str(perf))
+    monkeypatch.setenv("TDT_TELEMETRY_DIR", str(perf))
     app = route_map.load_app(ROOT)
     names = [getattr(entry.cls, "__name__", "") for entry in app.user_middleware]
     assert not any("HttpSpan" in name for name in names)

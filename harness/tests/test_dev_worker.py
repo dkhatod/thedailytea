@@ -1,4 +1,4 @@
-"""The local worker leaves telemetry to Settings' default (on, `.cache/telemetry`).
+"""The local worker leaves telemetry to Settings' default (on, `<repo>/harness-local/performance`).
 
 The Makefile no longer injects a directory: one owner for the default is
 `Settings.telemetry_dir`, which `make config --key telemetry_dir` explains.
