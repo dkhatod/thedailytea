@@ -15,7 +15,10 @@ make test-taxonomy ARGS=--check        # the ratchet alone; exit 1 on red
 make test-taxonomy ARGS=--propose      # which modules to map next, with measured cost
 ```
 
-**Nothing is deleted by any of this.** The queue is a list an owner rules on.
+**Nothing is deleted by any of this.** The queue is a list an owner rules on. `make test-value
+ARGS=--deletion-queue` prints the same redundant/unproven rows from the live measurement with their
+rule, evidence and replacement candidate; this page owns the committed queue, its pin and the
+ratchet over it.
 
 ## The five classes, and what the deletion rule does with each
 
@@ -45,10 +48,11 @@ At the tip of this lane, with five modules mapped:
 load-bearing 386 · redundant 149 · declared 0 · unproven 355 · unmeasured 7 995   of 8 885
 ```
 
-Still **90 % blind**. That is the whole finding: the mirror count moved 22 → 34 → 208 → 417 as
-modules were mapped, each time because more tests became *judgeable*, not because the suite got
-worse — while the unmeasured share went only 94 % → 90 %, which is what "the queue is an upper
-bound" means in practice. Quote these next to the map count, because the queue is a function of it.
+Still **90 % blind**. That is the whole finding: the mirror count moved 22 → 34 → 208 → 417 → 416
+as modules were mapped, each rise because more tests became *judgeable*, not because the suite got
+worse, and the fall because one exact duplicate was deleted — while the unmeasured share went only
+94 % → 90 %, which is what "the queue is an upper bound" means in practice. Quote these next to the
+map count, because the queue is a function of it.
 
 `make test-taxonomy` therefore prints the mirror count and the unmeasured count together or not at
 all, and a test pins that they cannot be separated. The queue is an *upper bound on known mirrors*,
@@ -101,17 +105,17 @@ noticed. Counted correctly:
 
 ```
 rows by how many distinct mutants their file noticed:
-    >=1: 417   >=2: 216   >=3: 83   >=5: 19
+    >=1: 416   >=2: 215   >=3: 83   >=5: 19
 ```
 
-**201 of the 417 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
+**201 of the 416 rows (48 %) rest on their file noticing exactly one mutant** — a sibling noticed the
 break, not the test — and only 19 rest on five or more. Read a low-share row as *not contradicted*,
 not as a proved mirror. An earlier revision of this page said 54, because `kill_share` counted
 killer nodeids rather than distinct mutants: a mutant killed by three tests in one file added three
 to that file's share, which inflated every number and hid precisely the weak rows an owner needs to
 see first. The bug was found by printing the distribution and seeing a share of 97 against a map that
 judged 44. A second implementation recounting from the raw maps agrees with the committed file on
-all 417 rows.
+all 416 rows.
 
 Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
 — `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and
@@ -284,6 +288,13 @@ that against the maps that ship in `harness/report/sources/kill-map/`. Without i
 on a stale file — it compares committed numbers with committed pins, and both stay put when a new map
 lands. That is not hypothetical: `picture_scope.py` landed a second map, a fresh measurement read 34
 mirrors against a pin of 22, and `--check` still said green until the audit was added.
+
+**The pin has fallen once.** `417 -> 416` on 16 Dec:
+`backend/tests/test_layout_height.py::test_a_legacy_block_without_a_height_still_saves` was deleted
+as an exact duplicate of `backend/tests/test_layout_service.py::test_the_default_preset_is_valid`
+(both call `validate_layout(DEFAULT_LAYOUT)`; a third copy remains in `test_layout_look_width.py`),
+and its `KNOWN_UNASSERTED` census entry went with it. The pin in `scripts/test_taxonomy.py`, the
+committed queue and `make test-taxonomy ARGS=--check` all moved together; the suite stayed green.
 
 ## The ratchet, and what it refuses to pin
 

@@ -80,6 +80,15 @@ made here. The two frame clocks differ — a kill map stamps UTC (`+00:00`), a l
 recorder's local clock with no offset — and the window compares their wall-clock text, so a
 second line says to treat an edge as ± the local offset.
 
+**`--deletion-queue` prints the rows a reader can act on, and nothing else.** It lists only the
+`redundant` and `unproven` rows with their rule, their kill-set evidence (`kills`, `unique`, and
+what the model could not see) and the named replacement candidate where the rule names one;
+`replacement: none named` is printed, never guessed. Load-bearing, declared and `unmeasured` rows
+are never queued — `unmeasured` is blindness, not a deletion list. The committed queue file, its
+per-root pin and the ratchet live in [test-taxonomy](test-taxonomy.md):
+`make test-taxonomy` prints the headline and top rows, `ARGS=--queue` rewrites the reviewed file,
+`ARGS=--check` runs the pin. Nothing here deletes a test.
+
 ## Cost, and where it goes
 
 - A kill map is the expensive part: one coverage run over the module's importer files, then each

@@ -134,16 +134,19 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        417,
+        416,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
-        " file-granular. Five maps give 417: picture_quality 15 detector files, layouts 7, matte 3,"
-        " picture_scope 1, source_tag_report 0. The last rise, 208 -> 417, came entirely from"
-        " mapping"
-        " `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled `redundant` 65 ->"
-        " 149 without a single test changing. So a rise after a new map is expected and is NOT a"
-        " regression -- but a rise with no new map is, and that is what this pin is for."
-        " EVIDENCE, measured: 201 of the 417 rows rest on their own file noticing exactly ONE"
+        " file-granular. Five maps judged 46 mutants; the last rise, 208 -> 417, came entirely"
+        " from mapping `backend/app/services/layouts.py` (6 mutants, 3 killed), which doubled"
+        " `redundant` 65 -> 149 without a single test changing. A rise after a new map is expected"
+        " and is NOT a regression -- but a rise with no new map is, and that is what this pin is"
+        " for. THE PIN HAS FALLEN ONCE: 417 -> 416 when"
+        " backend/tests/test_layout_height.py::test_a_legacy_block_without_a_height_still_saves"
+        " was deleted as an exact duplicate of"
+        " backend/tests/test_layout_service.py::test_the_default_preset_is_valid (both call"
+        " validate_layout(DEFAULT_LAYOUT)); its KNOWN_UNASSERTED census entry went too."
+        " EVIDENCE, measured: 201 of the 416 rows rest on their own file noticing exactly ONE"
         " distinct mutant; only 19 rest on five or more. Read a low-share row as not-contradicted,"
         " not as a proved mirror. The first figure quoted here was 54, which was wrong --"
         " kill_share counted killer nodeids instead of distinct mutants, inflating every share"

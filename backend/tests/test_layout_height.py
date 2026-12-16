@@ -66,10 +66,6 @@ def test_a_height_that_is_not_a_name_is_refused() -> None:
     assert _errors(_layout(height=2)) == [{"field": "sections[0].blocks[0].height", "code": "type"}]
 
 
-def test_a_legacy_block_without_a_height_still_saves() -> None:
-    validate_layout(DEFAULT_LAYOUT)
-
-
 # --- What the composer reads ----------------------------------------------
 
 

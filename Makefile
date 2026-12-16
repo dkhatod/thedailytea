@@ -822,6 +822,7 @@ mutation-score:
 # the nodeid collection is cached; --refresh-collect re-measures the denominator.
 #   make test-value                              # the table, by class
 #   make test-value ARGS=--prune-candidates      # ranked by cost per unit of value
+#   make test-value ARGS=--deletion-queue        # only redundant/unproven, rule + evidence + replacement
 #   make test-value ARGS='--kill-map backend/app/core/matte.py --max 12'   # one module's map
 .PHONY: test-value
 test-value:
