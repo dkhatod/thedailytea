@@ -215,6 +215,12 @@ def render(
         f"DELETION QUEUE: {len(ordered)} mirror(s), over the kill maps that exist"
         f" ({known[0].rows if known else 0}) -- nothing is deleted by this tool"
     )
+    weak = sum(1 for one in ordered if sum(count for _m, count in one.judged_by) <= 1)
+    if weak:
+        lines.append(
+            f"  of which {weak} rest on their own file killing ONE mutant -- a sibling noticed the"
+            " break, not the test. `judged by:` on each row says which module and how many"
+        )
     for root in sorted(set(found) | set(pinned)):
         have, pin = found.get(root, 0), pinned.get(root, (0, ""))[0]
         lines.append(
@@ -227,10 +233,14 @@ def render(
         cost = f"{one.seconds:.2f}s" if one.seconds is not None else "cost unknown (never cheap)"
         lines.append(f"  {number:2}. {one.nodeid}")
         lines.append(f"      {cost} · klass {one.klass} · {one.reason}")
+        judged = (
+            ", ".join(f"{module}×{count}" for module, count in one.judged_by)
+            or "nothing -- its file killed no mutant"
+        )
         lines.append(
             "      signals: unique-kill 0 · defect-catch 0 · refusal-code 0 · declared none"
-            " (a kill map reached this file)"
         )
+        lines.append(f"      judged by: {judged}")
         for note in one.unseen:
             lines.append(f"      could not see: {note}")
     if control_rows:
@@ -264,6 +274,9 @@ def document(
         ),
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
         "count": len(queue),
+        "weak_evidence": sum(
+            1 for one in queue if sum(count for _module, count in one.judged_by) <= 1
+        ),
         "denominator": {
             "modules": report.signals["kill-map"]["modules"],
             "mutants": report.signals["kill-map"]["mutants"],
@@ -303,6 +316,7 @@ def document(
                 "reason": one.reason,
                 "seconds": one.seconds,
                 "unseen": list(one.unseen),
+                "judged_by": {module: count for module, count in one.judged_by},
                 "signals_absent": {
                     "unique-kill": 0,
                     "defect-catch": 0,
@@ -372,3 +386,55 @@ def collection_note(count: int, standing: bool, whole_tree: bool = True) -> str:
             " it. Re-collect all three roots or the queue judges a fraction of the suite"
         )
     return f"{count} nodeid(s) over all three roots, no residue marker standing"
+
+
+# --- what the maps measured, summarised -------------------------------------------------------
+
+
+def kill_share(documents: Documents) -> dict[str, dict[str, int]]:
+    """file -> {module: mutants in that module this file killed}. The evidence behind `detectors`."""
+    share: dict[str, dict[str, int]] = {}
+    for document in documents:
+        module = str(document.get("module"))
+        for one in document.get("mutants", []):
+            if one.get("verdict") != "killed":
+                continue
+            for killer in one.get("killers") or ():
+                file = str(killer).split("::", 1)[0]
+                per = share.setdefault(file, {})
+                per[module] = per.get(module, 0) + 1
+    return share
+
+# --- what the maps measured, summarised -------------------------------------------------------
+
+
+def detection(documents: Documents) -> tuple[int, int, list[str]]:
+    """(killed, judged, maps that killed nothing). A map is worth its detection, not its size.
+
+    `source_tag_report.py` judged ten mutants and **killed none**: ten breaks in that module and
+    nothing in the tree noticed one. Rendering that as "10 judged" beside matte's "10 judged, 9
+    killed" makes the two look like the same purchase, when one is a map and the other is a
+    detection hole. A zero-killed map also contributes no detector file, so it adds no row to the
+    queue: it buys membership in `measured` and nothing else.
+    """
+    killed = sum(int(one.get("killed") or 0) for one in documents)
+    judged = sum(int(one.get("judged") or 0) for one in documents)
+    blind = [str(one.get("module")) for one in documents if not int(one.get("killed") or 0)]
+    return killed, judged, blind
+
+# --- what the maps measured, summarised -------------------------------------------------------
+
+
+def excluded_by(row: test_value.Row) -> str:
+    """The one sentence an owner can check the exclusion against."""
+    if row.unique:
+        return f"unique-kill: {row.unique} mutant(s) died only to this test"
+    if row.defects:
+        return f"defect-catch: {', '.join(row.defects)}"
+    if row.codes:
+        return f"refusal-code: {', '.join(row.codes)} ({row.code_owner})"
+    if row.declared:
+        return f"declared: {row.declared}"
+    if row.klass == "unmeasured":
+        return "unmeasured: no kill map reached its file, so 'no unique kill' is unknown, not zero"
+    return f"klass={row.klass}: not a queuing class"

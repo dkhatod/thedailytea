@@ -112,6 +112,9 @@ from test_taxonomy_report import (  # noqa: E402 - the page, which decides nothi
     Signal,
     collection_note,
     collection_state,
+    detection,
+    excluded_by,
+    kill_share,
     document,
     headline,
     proposal,
@@ -133,12 +136,14 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        34,
-        "raised 22 -> 34 by MEASURING, not by loosening: two more modules got a kill map"
-        " (picture_scope.py, 10 judged, 8 killed, 1 detector file; source_tag_report.py, 10"
-        " judged, 0 detector files). The 12 new mirrors were unmeasured before, not tests that"
-        " lost a signal -- so the number rose while the suite did not change, which is the"
-        " descent working: 8322 of 8859 tests (94 %) are still unmeasured",
+        208,
+        "raised 34 -> 208 by ONE more map, and the jump is the file-granularity of `detectors`,"
+        " not a worse suite: `backend/app/core/picture_quality.py` judged 8 mutants, killed 4, and"
+        " 15 test FILES killed one of them, so every test in those files became judgeable -- 174 of"
+        " the 208 rows rest on that single map. 54 rows rest on their own file killing exactly one"
+        " mutant, i.e. a sibling noticed the break and the test did not. Every row now carries `judged"
+        " by: <module>xN` so the claim is falsifiable. Lower this pin when the rule narrows to the"
+        " test rather than the file; do not read 208 as 208 proved mirrors",
     ),
 }
 
@@ -164,6 +169,12 @@ class Entry:
     reason: str
     seconds: float | None
     unseen: tuple[str, ...]
+    #: The module(s) that judged this row, and how many of that map's mutants its OWN file killed.
+    #: `detectors` is file-granular: one test noticing a break makes every test in its file look
+    #: judged. One map with 15 such files took this queue from 34 to 208, and most of that growth is
+    #: tests that never asserted the mapped module -- they share a file with a test that did. An
+    #: owner needs to see whether "no unique kill" is a fact about the test or its neighbourhood.
+    judged_by: tuple[tuple[str, int], ...] = ()
 
 
 # --- what the map measured, and what it only ran ----------------------------------------------
@@ -230,13 +241,19 @@ def root_of(nodeid: str) -> str:
 # --- the four signals, as states rather than counts -------------------------------------------
 
 
-def signal_states(maps: Sequence[Path], lake: Path, empty: Sequence[str] = ()) -> list[Signal]:
+def signal_states(
+    maps: Sequence[Path],
+    lake: Path,
+    empty: Sequence[str] = (),
+    documents: Documents = (),
+) -> list[Signal]:
     """What each of the four signals IS this run -- read from its own reader, never from a total.
 
     Each signal is asked separately, because they fail independently: a tree can hold a defect
     corpus and a refusal census and still have no kill map, and reporting the three it holds as
     absent would be as wrong as reporting the one it lacks as zero.
     """
+    killed, judged, no_detection = detection(documents)
     states: list[Signal] = [
         Signal(
             "kill-map",
@@ -245,6 +262,13 @@ def signal_states(maps: Sequence[Path], lake: Path, empty: Sequence[str] = ()) -
             (
                 f"{len(maps)} usable map(s): "
                 + ", ".join(one.name for one in maps)
+                + (f"; {killed} of {judged} judged mutants killed" if judged else "")
+                + (
+                    f"; NO DETECTION in {', '.join(no_detection)} -- judged mutants nothing"
+                    " noticed, so no queue row can come from there"
+                    if no_detection
+                    else ""
+                )
                 + (
                     f"; {len(empty)} dropped for judging 0 mutants: {', '.join(empty)}"
                     if empty
@@ -315,6 +339,7 @@ def queue_of(
 ) -> tuple[list[Entry], list[dict[str, Any]], list[str]]:
     """(queue, the five controls, problems). `test_value`'s rule, restricted to what was measured."""
     can_detect = detectors(documents)
+    share = kill_share(documents)
     problems: list[str] = []
     queue: list[Entry] = []
     for nodeid in sorted(health.rows):
@@ -337,6 +362,7 @@ def queue_of(
                 reason=row.reason,
                 seconds=row.seconds,
                 unseen=row.unseen,
+                judged_by=tuple(sorted(share.get(test_value.file_of(nodeid), {}).items())),
             )
         )
     return queue, controls(health, {one.nodeid for one in queue}, can_detect), problems
@@ -406,21 +432,6 @@ def controls(
             )
             break
     return found
-
-
-def excluded_by(row: test_value.Row) -> str:
-    """The one sentence an owner can check the exclusion against."""
-    if row.unique:
-        return f"unique-kill: {row.unique} mutant(s) died only to this test"
-    if row.defects:
-        return f"defect-catch: {', '.join(row.defects)}"
-    if row.codes:
-        return f"refusal-code: {', '.join(row.codes)} ({row.code_owner})"
-    if row.declared:
-        return f"declared: {row.declared}"
-    if row.klass == "unmeasured":
-        return "unmeasured: no kill map reached its file, so 'no unique kill' is unknown, not zero"
-    return f"klass={row.klass}: not a queuing class"
 
 
 def ranked(queue: Sequence[Entry]) -> list[Entry]:
@@ -595,7 +606,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     health = test_health.measure(
         tests=list(value_signals.TESTS), today=date.today(), kill_maps=maps, lake=lake
     )
-    states = signal_states(maps, lake, empty)
+    states = signal_states(maps, lake, empty, documents)
 
     if args.propose:
         for one in proposal(documents, detectors, args.days)[: args.top]:

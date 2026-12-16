@@ -210,7 +210,7 @@ def measure(body: bytes) -> Quality | None:
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return None
     width, height = image.size
-    if not (width <= 0 or height <= 0):
+    if width <= 0 or height <= 0:
         return None
     grey = _grey(image)
     sharpness, focus = _sharpness_and_focus(grey)

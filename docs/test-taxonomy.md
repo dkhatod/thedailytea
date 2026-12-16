@@ -81,6 +81,17 @@ mutants between them). What the queue therefore cannot see, stated precisely:
 * any break in a mapped module that its own mutants do not express — `matte.py` has 12 catalogued
   of which 10 are judgeable, because two stop the module importing.
 
+**`detectors` is file-granular, and that is the loudest caveat here.** A file whose *one* test
+noticed a break makes every test in it judgeable. One map made that concrete: adding
+`backend/app/core/picture_quality.py` (8 judged, 4 killed) took the queue from **34 to 208**, because
+**15 test files** killed one of its mutants. 174 of the 208 rows rest on that single map, and **54
+rest on their own file killing exactly one mutant** — a sibling noticed the break, not the test.
+
+So every row carries `judged by: <module>×N`, where N is how many of that map's mutants *its own
+file* killed, and the report prints the weak-evidence count beside the total. Read a row with `×1`
+as "not contradicted", not as "proved to be a mirror". Narrowing the rule from the file to the test
+would need per-test line ranges in the lake, which this tree does not have.
+
 ### Which modules to map next
 
 `make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
