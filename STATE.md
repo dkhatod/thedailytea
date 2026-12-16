@@ -1,37 +1,38 @@
-# STATE — lane/pin-collapse (continuation)
+# STATE — lane/followups-1
 
-**Base:** `land/final5` = `bca8fb2f4` (rebased from `b248a46ac`). **HEAD:** see `git log -1`. **Unpushed.**
-**Tip at handoff:** `7de5457fd` + this STATE commit.
+**Base:** `ec681a919` (`origin/land/final5` when the worktree was cut; local `land/final5` was one
+merge behind at `dc0c02ae9`, so the moved tip is the base). **HEAD:** see `git log -1`.
+**Unpushed.**
 
-**Next command:** nothing owed on the code; one command if the tree moves again:
+**Next command:** nothing owed on the two fixes; run the walls refresh and audit on the final tip.
 
-    uv run python scripts/rederive.py   # then commit + run again on the clean tree
+    make walls-refresh
+    make tip-audit ARGS=--require-tip
 
-**What changed.**
-- `scripts/check_sizes_base.py` (new, `lines_at_ref` split out of `scripts/check_sizes.py`): uses
-  `harness.core.proc.run`, no raw `subprocess`. `scripts/check_sizes.py` budget lowered 476 -> 446.
-- New `("evidence", ".py", 700)` scope in `scripts/check_sizes.py`: `evidence/projection/census.py`
-  and `evidence/tier/counts.py` are now measured instead of refused. `census.py` has a NEW budget row
-  `929` at its current 929 lines (over the 700 ceiling = named debt, not growth; no ceiling was raised).
-  `scripts/size_budgets.json` dropped the stale `<50`-line row for `check_sizes_base.py` and holds
-  `rederive.py`: 214, `test_rederive.py`: 121.
-- `scripts/rederive.py` (new): census, `EXPECTED`, reachable counts, report page, stamps in order;
-  refuses rather than invents; the clean read happens before each commit-pinned step so a pin this
-  run wrote skips the page/stamps honestly (commit, then run again).
-- Pins after the rebase: `EXPECTED = 166`, reachable `live 287`, `census.py` 929 lines, doc table
-  38 consumers / 235 mentions, report page re-rendered clean, wall stamps refreshed at `dc620cffc`.
-- Base reds fixed here (both reproduced at `bca8fb2f4`): raw `subprocess` in
-  `scripts/tests/suppression_ratchet.py`; two `# type: ignore` in `scripts/tests/test_view.py`
-  (replaced by a `cast`); `PINNED_WRITTEN_50` in `test_check_sizes_write.py` follows the merged tree.
+**What changed.** Two recorded `FOLLOWUPS.md` rows (16 Dec) closed, both in the parity guard:
 
-**Open questions for the owner.**
-1. `evidence/projection/census.py` is at 929/929 budget: the next line there reddens `check_sizes`;
-   it wants a split, named here not done (scope).
-2. `evidence/tier/counts.py` (85 lines) is in the new `evidence` scope but has no budget row — under
-   its 700 ceiling, so fine until it grows past 700.
-3. The brief named `make rederive`; no such target exists. The script is the entry point
-   (`docs/harness/HOWTO-tooling.md`); adding a make target would move the target census, report and
-   reachable pins, so it was not added.
+- `scripts/tests/suppression_ratchet.py`: `_complement_paths` returns `(paths, tracked)` — `-t`
+  tags each `git ls-files -z` entry (`?` untracked, upper-case in the index) so the tracked set
+  rides the call the walk already made, and `out_of_scope_type_ignores` applies the nested
+  `_UNREAD_DIRS` skip only to a path git does not track (`git add -f backend/build/x.py` is
+  counted); a tracked path with no file on disk (deleted, not `git rm`'d) is skipped before
+  `read_text` instead of raising `FileNotFoundError`. Frozen map unchanged:
+  `{".": 0, "backend": 382, "frontend": 0, "plugins": 0}`.
+- `scripts/tests/test_complement_walk.py` (new, 68 lines — `test_static_argv_parity.py` sits at
+  697 of a 700 ceiling with no recorded budget, so the two git-repo fixture assertions live in a
+  sibling; it spawns through `harness.core.proc.run`, since a raw `subprocess` under `scripts/`
+  reds `test_primitive_duplication`): forced-added nested ignored file counted; tracked-deleted
+  file skipped; `.pyi` counted.
+- `evidence/projection/census.json` + `docs/projection-layer-design.md` §6: this lane's STATE.md
+  and worklog name `tip-audit`, so the tip-audit consumer row moved 36 → 38 (docs 1 → 2, records
+  2 → 3) and the doc's row and `80 + 74 + 38 + 43 = 235` moved with it.
+- `evidence/adoption-sample/README.md`: measured — the fixture carries 20 of `scripts/memguard.sh`'s
+  **30** row keys (not 28: the `record_row` printf writes 30), the 10 capacity keys absent;
+  wording now says which 20 and why, instead of "in the shape the guard writes".
 
-**Last thing that worked:** `uv run python scripts/rederive.py` twice on the clean tip — rc 0 both
-times, 0 bytes changed, `walls-refresh: 0 of 4 wall(s) to re-read`; the audit verb 60/60 at the tip.
+**Open question:** none. Base `ec681a919` carries two pre-existing reds, both reproduced verbatim
+at `ec681a919` in a detached worktree and untouched here: parity
+`test_a_suppression_is_the_house_pattern_or_carries_a_reason` (2 `# type: ignore` in
+`scripts/tests/test_view.py` with no row) and `test_no_file_under_scripts_gained_a_raw_runner`
+(`scripts/tests/suppression_ratchet.py`, 2 spawns at base and 2 here) — both fixed on unlanded
+`lane/pin-collapse`, which had not moved to land/final5 during this lane.
