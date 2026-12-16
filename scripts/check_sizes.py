@@ -22,10 +22,10 @@ dev-only experiments.
 5. **A code file nobody scoped is named, not passed.** `--changed` also answers for files it
    cannot measure: a changed `.py`/`.svelte` outside every scope root is reported as unmeasured
    and fails, so no whole code root can grow giant while the lane is told "green".
-6. **A refusal when nothing was measured.** `--changed` with no `--base`, no recorded claim and no
-   working-tree change cannot name a change set. It exits 2 and says so instead of printing a
-   green: the exit code is the verdict a lane reads, and this form measured nothing while a lane's
-   committed growth went unexamined.
+6. **A refusal when the working-tree form measured nothing.** `--changed` (default `HEAD`) with no
+   `--base`, no recorded claim and no working-tree change cannot name a change set: its diff never
+   sees committed growth, so exit 0 would be a verdict about nothing. A named base (`--changed
+   origin/main`) has named the set: an empty diff against it is a vacuous green, not a refusal.
 
     python scripts/check_sizes.py                  # the gate: the whole tree
     python scripts/check_sizes.py --changed        # only files changed vs HEAD, untracked included
@@ -253,10 +253,10 @@ def main(argv: list[str]) -> int:
         unmeasured = sorted(rel for rel in touched - scoped if code_like(rel))
         files = [row for row in files if row[0] in touched]
         if not files and not unmeasured:
-            if not branch and own is None and not args.base:
-                # Nothing changed, no base named, and no claim to attribute against, so this run
-                # cannot name a change set: it measured nothing. Saying that as a green exit 0 is
-                # how a lane whose work is already committed reads its own growth as checked.
+            if not branch and own is None and not args.base and args.changed == "HEAD":
+                # Working-tree form (`--changed` / `--changed HEAD`) with nothing changed and no
+                # base or claim: its diff never sees committed growth, so no change set can be
+                # named. A named base's empty diff is every file since it -- vacuous green.
                 print(
                     "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
                     "- nothing was checked"

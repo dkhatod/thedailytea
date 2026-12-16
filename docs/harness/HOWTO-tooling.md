@@ -12,9 +12,11 @@ law; this is the detail it points at.
 worktree; a brief that says plain `git worktree add` costs 200 MB of copy and contradicts the house rule.
 The wrapper takes the same options.
 
-**`check_sizes --changed HEAD` is vacuously green - never quote it as proof.** It compares the tree to
-itself, prints `green (vacuous: nothing changed)`, and certifies nothing. The meaningful form is
-`--changed <integration-ref>` (e.g. `origin/main`). The same trap in other tools: any check whose base
+**`check_sizes --changed HEAD` measures the working tree - never quote it as proof of a branch.**
+It compares the tree to itself: with nothing changed, no claim and no `--base` it refuses (exit 2),
+and otherwise prints `green (vacuous: nothing changed)`, which certifies nothing. The meaningful form
+is `--changed <integration-ref>` (e.g. `origin/main`); an empty diff against a named base is a
+vacuous green too, and the line says so. The same trap in other tools: any check whose base
 defaults to `HEAD`.
 
 ## `make quick` - the four stages a lane may run before a commit
@@ -28,7 +30,7 @@ than felt.
 |---|---|---|
 | `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
 | `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
-| `sizes` | 8 s | `check_sizes --changed <your claim's sha>` |
+| `sizes` | 8 s | `check_sizes --changed <base>` - the base `--base` gave (default `1084f1eaa`); a clean tree against it is a vacuous green, and the row prints that line |
 | `affected` | 15 s | the tests the lake says your change can reach |
 
 **`--discover` re-measures the candidate table.** A shape candidate is in the daily set only because

@@ -301,7 +301,7 @@ GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "BASE defaults to HEAD: `BASE=origin/main` includes branch commits",
-            "no BASE, no claim, clean tree: it refuses (exit 2), because nothing was checked",
+            "--changed (working-tree form), no claim, no --base, clean tree: refuses (exit 2)",
             "--changed is mutually exclusive with --write by design",
             "a file already this large at BASE and not grown is standing debt",
         ),

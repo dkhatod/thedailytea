@@ -422,6 +422,10 @@ def stage_sizes(*, base: str) -> Stage:
     The verdict is the tool's own exit code, never a parse of its prose: the summary line
     `0 over budget` contains the words a naive "over budget" match looks for, and a gate that
     reads its neighbour's summary as a red is the parser defect `verdict_sources` avoids.
+
+    A clean tree against `base` is `green (vacuous: nothing changed, so nothing was checked)`:
+    that sentence is the stage's whole answer, so it is the row's detail. A green with nothing
+    under it read the same as a measured zero.
     """
     stage = Stage("sizes", STAGE_BUDGET["sizes"])
     started = time.perf_counter()
@@ -434,8 +438,10 @@ def stage_sizes(*, base: str) -> Stage:
     stage.measured = True
     for line in out.splitlines():
         summary = line.strip()
-        if (line.startswith("size: ") and "changed file(s)" in line) or summary.startswith(
-            "branch:"
+        if (
+            (line.startswith("size: ") and "changed file(s)" in line)
+            or summary.startswith("branch:")
+            or "vacuous" in line
         ):
             stage.detail.append(summary)
     if code == proc.TIMEOUT:
