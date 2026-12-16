@@ -1,13 +1,15 @@
-# Lane nightly-coverage-red — state
+# Lane land-q56 — state
 
-`origin/land/final5` = `7d95332c6`; the nightly `coverage` red (`NIGHTLY_COVERAGE_RC: 1` on
-`5cb7626ec`) was 19 backend test failures in five files, all reproduced at the tip and one cause
-each: a by-path sibling import in `scripts/check_dead_names.py`, two ghost `ALLOWLIST` rows in
-`test_reason_coverage.py`, a stale `PENDING_WIRING` row for `longread-standfirst` in
-`test_curated_tokens.py`, a drifted `frontend/src/lib/curated/fixtures/lead.json`, and a stale
-More-page oracle in `test_curated_more_title_handles.py`. Fixed in one commit; the five files now
-run `48 passed`; docs updated: `docs/adr/0107-one-token-sheet-is-the-house-style.md` and
-`docs/composition-engine-gaps.md` GAP-09. Worklog:
-`evidence/worklogs/lanes/nightly-coverage-red.md`.
+Landed `lane/nightly-coverage-red` @ `4822fa348` (19 nightly backend reds fixed, 5 files) rebased
+onto `origin/land/final5` = `9b6d5adb5` (floor tip). Rebase → merge `--no-ff`, push
+`HEAD:refs/heads/land/final5`. Worktree `/tmp/wt-lq56b`; branch `land-q56b-work`; report
+`evidence/worklogs/lanes/land-q56.md`.
 
-Next command: `make verify-changed BASE=origin/land/final5`, then `make tip-audit ARGS=--require-tip`.
+Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state
+replaces the lane's), `scripts/tip_stamps.json` (scenarios re-read green at the rebased tip; the
+other three walls' inputs did not move), `evidence/projection/census.json` + `docs/projection-layer-design.md`
+(census re-derived: `check_dead_names.py` 528 L, `tip-audit` consumers 60·25·3·11·21, sum 268,
+`orphan_lines` 38935).
+
+Next command: `make tip-audit ARGS=--require-tip` (expect green with the suite receipt at this
+tree), or `make land-check BASE=9b6d5adb5`.
