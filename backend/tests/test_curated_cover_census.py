@@ -8,12 +8,15 @@ The census reads the 8 fixture editions (7 with a lead) and, when the owner's co
 and its front is rendered by the real cover builder (`cover_page`), which states a type front as the
 `layout.cover.type_led` finding. Each lead is rendered as its facts stand and again with its own
 still refused (`withdraw`), so the picture-family leads reach the plateless state the 16 Dec ruling
-is about. Family admission is untouched, so a moved count is a regression; no lead may state a front
-the ruling does not give it, and a `picture: false` family with a still stays quiet, never a front.
+is about; the rendered page is read too, so a type-led lead prints no still of its own and decks
+only sentences its facts state. Family admission is untouched, so a moved count is a regression;
+no lead may state a front the ruling does not give it, and a `picture: false` family with a still
+stays quiet, never a front.
 """
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import NamedTuple
 
@@ -24,6 +27,7 @@ from app.curated.contracts.blocks import BodyBlock
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.page_plan import Page
 from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
@@ -55,6 +59,9 @@ CAPTURED_FAMILIES = {
 CUTS = cuts_for(STYLE)
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
 
+#: A deck line ends where the source ended a sentence: the page prints whole sentences only.
+SENTENCE = re.compile(r"(?<=[.!?…])\s+")
+
 
 class Census(NamedTuple):
     leads: int
@@ -62,14 +69,44 @@ class Census(NamedTuple):
     families: dict[str, int]
     wrong_front: list[str]
     refused_wrong: list[str]
+    wrong_page: list[str]
     picture_off_with_still: list[str]
 
 
-def _front(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[Reason]:
-    """What the real cover builder states as a type front for this plan's lead."""
+def _front(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> tuple[Page, list[Reason]]:
+    """The real cover page, and what it states as a type front for this plan's lead."""
     findings: list[Reason] = []
-    cover_page(STYLE, plan, facts, CUTS, FRAME, findings=findings)
-    return [one for one in findings if one.code == "layout.cover.type_led"]
+    page = cover_page(STYLE, plan, facts, CUTS, FRAME, findings=findings)
+    return page, [one for one in findings if one.code == "layout.cover.type_led"]
+
+
+def _page_sound(page: Page, lead: ItemFacts, stated: Reason) -> bool:
+    """A type-led page prints no still of its lead and decks only the lead's own sentences."""
+    lead_printed = any(
+        part.type == "picture" and str(part.picture_item_id or part.item_id) == lead.item_id
+        for part in page.primitives
+    )
+    decks = [
+        " ".join(line.text for line in part.lines)
+        for part in page.primitives
+        if part.type == "text" and part.role == "deck" and part.lines
+    ]
+    if lead_printed or (stated.params["deck"] == "summary") != bool(decks):
+        return False
+    stated_words = " ".join(
+        " ".join(
+            [
+                lead.deck or "",
+                *(block.text or "" for block in lead.body if block.kind == "paragraph"),
+            ]
+        ).split()
+    )
+    return all(
+        sentence in stated_words
+        for deck in decks
+        for sentence in SENTENCE.split(" ".join(deck.split()))
+        if sentence
+    )
 
 
 def _census(rows: list[Row]) -> Census:
@@ -77,6 +114,7 @@ def _census(rows: list[Row]) -> Census:
     leads = plateless = 0
     wrong_front: list[str] = []
     refused_wrong: list[str] = []
+    wrong_page: list[str] = []
     picture_off_with_still: list[str] = []
     for name, plan, facts in rows:
         if plan.lead is None or plan.lead not in facts:
@@ -90,18 +128,37 @@ def _census(rows: list[Row]) -> Census:
         plateless += not honest
         if not layout.picture and has_still(lead):
             picture_off_with_still.append(name)
-        stated = _front(plan, facts)
+        page, stated = _front(plan, facts)
         expected = not honest and layout.name != "quiet"
         shown = [one.params["family"] for one in stated]
-        if shown != ([layout.name] if expected else []):
+        good_front = shown == ([layout.name] if expected else [])
+        if not good_front:
             wrong_front.append(name)
+        page_ok = not expected or (good_front and _page_sound(page, lead, stated[0]))
         refused = facts
         if lead.picture is not None and lead.picture.url:
             refused = withdraw(facts, {stem(lead.picture.url)}).items
-        if bool(_front(plan, refused)) != (layout.name != "quiet"):
+        refused_page, refused_stated = _front(plan, refused)
+        refused_choices = covers_for(plan, refused, lead_family(STYLE), STYLE)
+        refused_layout = refused_choices[0].layout if refused_choices else floor_family(STYLE)
+        refused_shown = [one.params["family"] for one in refused_stated]
+        expected_refused = [refused_layout.name] if refused_layout.name != "quiet" else []
+        if refused_shown != expected_refused:
             refused_wrong.append(name)
+        elif expected_refused and not _page_sound(
+            refused_page, refused[plan.lead], refused_stated[0]
+        ):
+            page_ok = False
+        if not page_ok:
+            wrong_page.append(name)
     return Census(
-        leads, plateless, dict(families), wrong_front, refused_wrong, picture_off_with_still
+        leads,
+        plateless,
+        dict(families),
+        wrong_front,
+        refused_wrong,
+        wrong_page,
+        picture_off_with_still,
     )
 
 
@@ -113,6 +170,7 @@ def test_the_fixture_neighbour_census_holds_under_the_new_formula() -> None:
     assert census.families == FIXTURE_FAMILIES
     assert census.wrong_front == []
     assert census.refused_wrong == []
+    assert census.wrong_page == []
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
@@ -129,6 +187,7 @@ def test_the_captured_neighbour_census_holds_under_the_new_formula() -> None:
     assert census.families == CAPTURED_FAMILIES
     assert census.wrong_front == []
     assert census.refused_wrong == []
+    assert census.wrong_page == []
     # The two picture:false-with-still days are the quiet fold: they stay quiet, never a type
     # front, whether or not their still is served.
     assert census.picture_off_with_still == ["quiet-2026-11-10", "quiet-2026-11-10-desks"]
