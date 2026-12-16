@@ -394,8 +394,8 @@ def _lake_provenance(lake: Path, tree: str) -> dict[str, int]:
             if tree:
                 at = conn.execute(
                     "SELECT count(*) FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
-                    " WHERE g.sha LIKE ?",
-                    [f"{tree}%"],
+                    " WHERE g.sha LIKE ? || '%'",
+                    [tree],
                 ).fetchone()
                 at_tree = int(at[0]) if at and at[0] is not None else 0
         finally:
