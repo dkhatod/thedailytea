@@ -51,8 +51,13 @@ manager from the review's closing block) has this fixed shape:
 ```json
 {"lane": "lane/x", "sha": "<reviewed tip>", "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",
  "blockers": [{"claim": "...", "command": "...", "exit": 1}], "followups": [{"finding": "...", "owner": "...", "reversal": "..."}],
- "could_not_check": ["..."]}
+ "could_not_check": ["..."], "gap": "..."}
 ```
+
+`gap` is optional prose naming the stated gap when the verdict is `trustworthy with the stated gap`;
+it is a separate key from `could_not_check` because an accepted limitation need not be a check that
+could not run. `trustworthy with the stated gap` is refused unless the gap is recorded — either
+`could_not_check` non-empty or `gap` non-empty; plain `trustworthy` needs no gap.
 
 **Rule.** A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
 `blockers: []`; every `followups` entry is appended to `FOLLOWUPS.md`; `blockers` non-empty reopens the lane.
@@ -65,7 +70,7 @@ prints the rows ready to append.
 | gate | rule |
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
-**before a land** | not required — but the land's own evidence says whether it names a metric, and a `NO METRIC` + `NO REVIEW` land is the first deletion candidate |
+**before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |
 

@@ -2,9 +2,11 @@
 
 The rule lives in `docs/harness/REVIEW.md`: a landing proceeds only with verdict `trustworthy` or
 `trustworthy with the stated gap` AND `blockers: []`, and the follow-ups are printed ready to append
-to `FOLLOWUPS.md`. This file pins each refusal by the CLI's real exit code and named reason: a
-blocker (1), a non-landable verdict (1), a malformed/missing-key/empty-field verdict file (1), and
-an absent file (2, NOT MEASURED). The happy path exits 0 and prints the follow-up row.
+to `FOLLOWUPS.md`. `trustworthy with the stated gap` must record its gap (`could_not_check`
+non-empty or a non-empty `gap` key), while plain `trustworthy` needs none. This file pins each
+refusal by the CLI's real exit code and named reason: a blocker (1), a non-landable verdict (1),
+an unstated gap (1), a malformed/missing-key/empty-field verdict file (1), and an absent file (2,
+NOT MEASURED). The happy path exits 0 and prints the follow-up row.
 """
 
 from __future__ import annotations
@@ -137,3 +139,32 @@ def test_followups_mode_prints_only_the_rows(tmp_path: Path) -> None:
     assert len(lines) == 1
     assert lines[0].startswith("| ")
     assert "the comment says 167 while the pin holds 168" in lines[0]
+
+
+@pytest.mark.parametrize("gap_field", [{}, {"gap": "   "}])
+def test_trustworthy_with_the_stated_gap_refuses_when_no_gap_is_recorded(
+    tmp_path: Path, gap_field: dict[str, str]
+) -> None:
+    data = _verdict(verdict="trustworthy with the stated gap", could_not_check=[], **gap_field)
+    path = _write(tmp_path, data)
+    done = _run("--check", str(path))
+    assert done.code == 1
+    assert "UNSTATED GAP: verdict trustworthy with the stated gap" in done.stderr
+    assert "could_not_check or gap" in done.stderr
+
+
+def test_plain_trustworthy_needs_no_gap(tmp_path: Path) -> None:
+    path = _write(tmp_path, _verdict(verdict="trustworthy", could_not_check=[]))
+    done = _run("--check", str(path))
+    assert done.code == 0, f"stdout={done.stdout!r} stderr={done.stderr!r}"
+
+
+def test_the_gap_key_records_the_stated_gap(tmp_path: Path) -> None:
+    data = _verdict(
+        verdict="trustworthy with the stated gap",
+        could_not_check=[],
+        gap="fresh-clone adoption proof not run",
+    )
+    path = _write(tmp_path, data)
+    done = _run("--check", str(path))
+    assert done.code == 0, f"stdout={done.stdout!r} stderr={done.stderr!r}"

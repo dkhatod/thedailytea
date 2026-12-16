@@ -7,11 +7,13 @@ closing block) writes `harness-local/agent-workflow/evidence/reviews/<lane>.json
      "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",
      "blockers": [{"claim": "...", "command": "...", "exit": 1}],
      "followups": [{"finding": "...", "owner": "...", "reversal": "..."}],
-     "could_not_check": ["..."]}
+     "could_not_check": ["..."], "gap": "..."}
 
 A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
-`blockers: []`. Any blocker reopens the lane; every follow-up is appended to `FOLLOWUPS.md`.
-The validator prints the follow-up rows (`--followups` prints only those rows).
+`blockers: []`. `trustworthy with the stated gap` must record its gap in `could_not_check`
+(non-empty) or the optional `gap` string (non-empty); plain `trustworthy` needs none. Any blocker
+reopens the lane; every follow-up is appended to `FOLLOWUPS.md`. The validator prints the
+follow-up rows (`--followups` prints only those rows).
 
     uv run python scripts/review_verdict.py --check <verdict.json>
     uv run python scripts/review_verdict.py --followups <verdict.json>
@@ -19,7 +21,7 @@ The validator prints the follow-up rows (`--followups` prints only those rows).
 | exit | means |
 | ---- | ----- |
 | 0 | landable: parses, required keys, landable verdict, `blockers == []`, `lane`/`sha` set |
-| 1 | refused by name: `BAD VERDICT FILE: ...`, `NOT LANDABLE: ...`, or `BLOCKED: ...` |
+| 1 | refused by name: `BAD VERDICT FILE: ...`, `NOT LANDABLE: ...`, `BLOCKED: ...`, or `UNSTATED GAP: ...` |
 | 2 | `NOT MEASURED`: the verdict file is absent |
 
 **What it cannot see.** It cannot tell whether a verdict was earned, only that the reviewer signed
@@ -38,6 +40,7 @@ from typing import Any
 
 REQUIRED = ("lane", "sha", "verdict", "blockers", "followups", "could_not_check")
 LANDABLE = ("trustworthy", "trustworthy with the stated gap")
+GAPFUL = "trustworthy with the stated gap"
 NOT_LANDABLE = "not yet worth reading"
 BLOCKER_KEYS = ("claim", "command", "exit")
 FOLLOWUP_KEYS = ("finding", "owner", "reversal")
@@ -70,6 +73,8 @@ def load(path: Path) -> dict[str, Any]:
     for key in ("blockers", "followups", "could_not_check"):
         if not isinstance(data[key], list):
             raise Refused(f"BAD VERDICT FILE: key {key} must be a list")
+    if "gap" in data and not isinstance(data["gap"], str):
+        raise Refused("BAD VERDICT FILE: key gap must be a string")
     for index, blocker in enumerate(data["blockers"]):
         _require_shape(blocker, BLOCKER_KEYS, f"blocker {index}")
     for index, followup in enumerate(data["followups"]):
@@ -97,6 +102,11 @@ def check(data: dict[str, Any]) -> str:
             str(blocker.get("claim", "unnamed blocker")) for blocker in data["blockers"]
         )
         raise Refused(f"BLOCKED: blockers non-empty: {claims}")
+    gap = data.get("gap")
+    if verdict == GAPFUL and not (data["could_not_check"] or (isinstance(gap, str) and gap.strip())):
+        raise Refused(
+            f"UNSTATED GAP: verdict {GAPFUL} needs could_not_check or gap non-empty"
+        )
     return f"OK: {data['lane']} @ {data['sha']}: {verdict}"
 
 
