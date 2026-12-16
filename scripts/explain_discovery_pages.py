@@ -15,20 +15,6 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 #: Concatenated in front of `explain_non_gates.py`'s own rows, which re-export the whole table.
 DISCOVERY_PAGES: tuple[NonGate, ...] = (
     NonGate(
-        target="find",
-        does="searches the concept index for one term (`make find TERM=card`)",
-        because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
-    ),
-    NonGate(
-        target="measure",
-        does="what states a number about a noun, with `file:line` and one runnable command",
-        because=(
-            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
-            "derived sources, the shape `find` has; a gate would promise a red on a noun nothing "
-            "measures"
-        ),
-    ),
-    NonGate(
         target="owns",
         does=(
             "which module owns a word, under which identifier, with `file:line` and the kind of "
