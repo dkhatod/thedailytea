@@ -387,7 +387,6 @@ forbidden_modules = [
   "app.models",
   "app.api",
   "app.composition",
-  "app.rankers",
   "app.core",
   "app.features",
   "app.db",
@@ -448,7 +447,7 @@ forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typ
 name = "The curated engine does not import the legacy composers"
 type = "forbidden"
 source_modules = ["app.curated"]
-forbidden_modules = ["app.composition", "app.rankers"]
+forbidden_modules = ["app.composition"]
 
 # The editor reads facts and states the editorial plan, nothing else: it knows no
 # pixels and no style, so the composer and the reader stay the only consumers of

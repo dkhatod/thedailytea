@@ -84,9 +84,9 @@ class Composed:
     # with the edition and never updated; the legacy engine keeps none, because its
     # page is `frozen_layout`.
     page_plans: Mapping[str, Mapping[str, object]] | None = None
-    # Why this edition's engine composed it, as `{kind, code, params}`. A
-    # fallback records `composer` / `fell-back` here; a new engine that composed
-    # the paper records nothing, because the plan is its record.
+    # Why this edition's engine composed it, as `{kind, code, params}`. No writer
+    # fills it since the legacy fallback was deleted (S2); the column stays NULL
+    # until S3 (migration 0043) drops it.
     composer_reasons: tuple[Mapping[str, object], ...] = ()
     # Fingerprint of the effective inputs this edition was decided under
     # (layout + per-source priority): the evidence key its qualification
@@ -181,7 +181,9 @@ class ComposeService:
         `today` is the paper as it stands. A draft `layout` and a `sketch` are
         legacy questions the curated engine never answers, so each is refused
         with a `{kind, code, params}` reason (never a silent fallback), as is
-        `fullest` without a desk.
+        `fullest` without a desk. A `composer='legacy'` profile also composes
+        curated: the legacy engine is deleted (S2) and migration 0043 (S3)
+        drops the inert flag.
         """
         if sketch:
             raise curated_compose.CuratedQuestionRefused("sketch")

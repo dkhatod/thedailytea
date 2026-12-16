@@ -135,7 +135,8 @@ def unasserted_reason_in(path: Path, name: str) -> str | None:
 
 
 #: The suite as it stands: every entry is one of the honest exceptions above, or
-#: debt to pay. Measured 2026-12-13 over `backend/tests` (49 of 4 947 tests).
+#: debt to pay. Measured 2026-12-13 over `backend/tests` (49 of 4 947 tests); 14
+#: rows went with the deleted legacy layout tests (16 Dec S2 cutover).
 #: Shrink it; never add to it without a reason the docstring does not already give.
 KNOWN_UNASSERTED = frozenset(
     {
@@ -157,20 +158,6 @@ KNOWN_UNASSERTED = frozenset(
         "test_curated_style_fixture.py::test_the_style_satisfies_its_own_rules",
         "test_curated_tokens.py::test_every_reference_in_a_fragment_resolves",
         "test_db.py::test_database_disposes_cleanly",
-        "test_dk0164_feed_groups_layout.py::test_a_group_of_two_terms_is_valid",
-        "test_dk0164_feed_groups_layout.py::test_groups_combine_with_flat_tags",
-        "test_layout_answers_contract.py::test_the_projection_it_builds_passes_the_schema",
-        "test_layout_contents.py::test_a_contents_block_that_names_a_later_section_saves",
-        "test_layout_contents.py::test_the_archive_flag_as_false_still_saves_on_a_contents_block",
-        "test_layout_height.py::test_every_height_is_accepted_on_save",
-        "test_layout_look_width.py::test_a_block_look_and_width_are_accepted_on_save",
-        "test_layout_look_width.py::test_automatic_is_accepted_for_both_keys",
-        "test_layout_look_width.py::test_every_look_in_the_catalogue_is_accepted",
-        "test_layout_look_width.py::test_every_width_is_accepted",
-        "test_layout_service.py::test_a_margin_the_page_can_hold_is_accepted",
-        "test_layout_service.py::test_a_valid_type_spec_is_accepted",
-        "test_layout_service.py::test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid",
-        "test_layout_service.py::test_the_default_preset_is_valid",
         "test_performance_telemetry.py::test_unwritable_path_never_raises",
         "test_plugins_sdk.py::test_protocol_accepts_duck_typed_context",
         "test_schema_invariants.py::test_a_block_range_cannot_run_backwards",

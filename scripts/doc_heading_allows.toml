@@ -70,3 +70,20 @@ why = "§3's class subsection title carried the count of different modules from 
 doc = "STATE.md"
 heading = "STATE — lane/landing-floor (pass 2)"
 why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/projection-doc-derived-pass2"
+why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit;
+  the base heading is the previous lane's status headline, replaced by this lane's status with no
+  section lost. Recorded by the legacy-composer-s2-backend pass 2 lane (base 68bfd26f0)."""
+
+# --- docs/concepts.md: a module the S2 cutover deleted --------------------------------------
+# The generated concept ledger lists one section per module that holds shared concepts. The S2
+# backend cutover deletes `backend/app/rankers/`; its section disappears with the module and no
+# replacement module exists.
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/rankers"
+why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."
