@@ -33,3 +33,13 @@
 the rebase: `scripts/tests/test_view.py::test_walls_clean_page_equals_the_recorded_baseline`
 asserts the tip-audit page is the pinned `409 B` and reads `407` (24 other tests in that file
 pass); it is waiting on `9a34bfdc` and this lane touches neither the page nor its baseline.
+
+**Pass 3 (16 Dec).** The lane's own new `scripts/tests/test_complement_walk.py` (116 lines) crossed
+the >=50-line write set with no recorded row, reddening
+`test_check_sizes_write.py::test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget`
+at `c172d46e0` (red-before proven). Fix: `check_sizes.py --write scripts/tests/test_complement_walk.py`
+recorded it at 116; pins moved `PINNED_WRITTEN_50` `51fd1bdb…` → `7e23f9f2…` and `PINNED_ROWS_50`
+`d34097cc…` → `ca503cfb…` (adding the row moves the recorded set too). Green 5 passed.
+`land/final5` still at `45e0668f2` (no rebase needed); walls-refresh re-read knob-proofs at
+`d89e6319a` (17 proved, 42.9 s); tip-audit 60/60. The `test_view.py` baseline red is untouched and
+still waits on `lane/walls-baseline`.

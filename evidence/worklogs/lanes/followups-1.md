@@ -147,3 +147,12 @@ format 0; pyrefly 0 errors (`--project-excludes 'harness-local/**' --project-exc
 0 of 4 stale; tip-audit `--require-tip` 60/60, 0 stale. The remaining base red is
 `test_view.py::test_walls_clean_page_equals_the_recorded_baseline` (407 != 409), fixed by
 unlanded `9a34bfdc`, untouched here.
+
+## Pass 3 — the pin the lane left stale (16 Dec, ~12 min)
+
+```jsonl
+{"t": "2026-12-16T09:43:00-05:00", "stamp": "observed", "why": "red-before at c172d46e0: pytest scripts/tests/test_check_sizes_write.py -q -> 1 failed: PINNED_WRITTEN_50 51fd1bdb != 7e23f9f2 (test_complement_walk.py 116 lines, unrecorded)"}
+{"t": "2026-12-16T09:45:00-05:00", "stamp": "observed", "why": "uv run python scripts/check_sizes.py --write scripts/tests/test_complement_walk.py -> 116 recorded; pins PINNED_WRITTEN_50 -> 7e23f9f2, PINNED_ROWS_50 -> ca503cfb; the test is green 5 passed. Whole-tree --write was tried first and rejected: it strips the 247 stale <50 rows, an unrelated 568-line diff"}
+{"t": "2026-12-16T09:52:00-05:00", "stamp": "observed", "why": "commit d89e6319a; land/final5 unchanged at 45e0668f2 (no rebase); 41 passed over the four test files; ruff/format/pyrefly 0; check_sizes --changed land/final5 0 over budget"}
+{"t": "2026-12-16T09:55:00-05:00", "stamp": "observed", "why": "make walls-refresh -> knob-proofs re-read green 42.9 s at d89e6319a; commit bc34c65f6; make tip-audit ARGS=--require-tip 60/60, 0 STALE"}
+```
