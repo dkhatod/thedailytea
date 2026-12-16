@@ -60,6 +60,13 @@ Today that is **one** module. What the queue therefore cannot see, stated precis
   the queue would be a function of which module someone happened to map;
 * any break in a mapped module that its twelve mutants do not express.
 
+**Read the `redundant` rows the same way.** A `redundant` verdict is a claim about kill-sets, so
+under a one-module map it is only ever a claim about that module. Today three of the twenty-two
+queued rows are `redundant` because a cutout-provenance test killed the same single `matte.py`
+mutant as a `matte` test — which says nothing about whether the cutout test is redundant for
+cutouts. Every queued row names the twin or the module it lost to, so an owner can check the claim
+before acting on it; do not delete a `redundant` row on the strength of a thin map alone.
+
 ### Which modules to map next
 
 `make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
