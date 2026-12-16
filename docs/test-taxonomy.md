@@ -81,6 +81,19 @@ mutants between them). What the queue therefore cannot see, stated precisely:
 * any break in a mapped module that its own mutants do not express — `matte.py` has 12 catalogued
   of which 10 are judgeable, because two stop the module importing.
 
+### The denominator breathes; the pin does not
+
+The nodeid collection is deterministic **given the filesystem** — two back-to-back runs both read
+8 885 with identical sets — but the *filesystem* includes untracked artefacts that a parametrised
+test discovers. Across this lane the total read 8 859, then 8 878, then 8 885, as kill maps and a
+queue file appeared under `.cache/` and `harness/report/sources/`. The queue count never moved:
+34 before the drift and 34 after, with no entry entering or leaving.
+
+That is the right pair of properties, and it is why the pin is on the queue rather than on the
+suite: `judged_tests` is recorded as context, and a number that drifts with a cache cannot gate a
+commit. If a lane ever needs the denominator itself to be stable, the fix belongs in whatever test
+is discovering artefacts at collection time, not here.
+
 **Read the `redundant` rows the same way.** A `redundant` verdict is a claim about kill-sets, so
 under a thin map it is only ever a claim about the modules mapped. Fifteen of the thirty-four
 queued rows are `redundant` because a test killed the same mutants as another and lost on cost — which says nothing about whether the cutout test is redundant for

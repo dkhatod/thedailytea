@@ -273,7 +273,11 @@ def document(
             ),
             "note": (
                 "'no unique kill' means no unique kill among these judged mutants. It is a measured"
-                " zero over this denominator, not over the suite"
+                " zero over this denominator, not over the suite. `judged_tests` may breathe with"
+                " the untracked artefacts a parametrised test discovers (measured: 8859, 8878,"
+                " 8885 across this lane), while `count` -- the pinned number -- did not move at all."
+                " Collection is deterministic given the filesystem: two back-to-back runs both read"
+                " 8885 with identical nodeid sets"
             ),
         },
         "signals": {
