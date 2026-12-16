@@ -177,7 +177,8 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/view.py": (
         "view",
         "the one read verb: named views as data (explain tables + Makefile -> census, "
-        "tip_stamps/parameter_proofs/selftest -> walls)",
+        "tip_stamps/parameter_proofs/selftest -> walls, reds/reviews ledgers -> failures, "
+        "claims.jsonl -> claims)",
     ),
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (

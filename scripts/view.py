@@ -10,7 +10,8 @@ declared brief flags stays zero and `--map` is the only alias a caller spelled b
 
 Nothing here restates a count or a page: each row hands the verb the renderer that already owns
 it (`explain_brief` for the census brief and map, `tip_audit` for the walls page, `escapes` for
-the failures page and rows), so the view cannot drift from the page it stands in for. A view's
+the failures page and rows, `harness/bin/claims.py` for the claims page and rows), so the view
+cannot drift from the page it stands in for. A view's
 `full_budget_bytes` is its first measured size; `scripts/tests/test_view.py` pins brief (≤ 512 B),
 full (== the budget and, for the
 census, the live baseline in `evidence/projection/census.json`) and the JSON rows, and proves a
@@ -23,9 +24,19 @@ drifted answer reds.
 - a **missing or empty store** is a refusal with **exit 2** ("nothing to read"), never a brief
   that reads clean because there was nothing behind it;
 - the catalogue's own exit code is the census view's (3 when a gate cannot name its decision), the
-  audit's is the walls view's (1 on a red or unchecked staleness) and the escapes reading's is
-  the failures view's (2 when a ledger cannot be read or nothing is measurable), **in every mode**
-  (brief, full, json, map), so a caller of the view gets the same verdict as a caller of the tool.
+  audit's is the walls view's (1 on a red or unchecked staleness), the escapes reading's is the
+  failures view's (2 when a ledger cannot be read or nothing is measurable) and the claim
+  register's is the claims view's (0 a register with predictions, 2 no register or none that
+  parses), **in every mode** (brief, full, json, map), so a caller of the view gets the same
+  verdict as a caller of the tool.
+
+**What `claims` cannot see.** It folds the two orphans of design §4's `claims` view, but only the
+register half is inside the tree: `scripts/lanes.py` reads the clone-shared lane ledger in
+`<git-common-dir>/tea-lanes` (or `$TDTOBS_LANES_DIR`), which is mutable and per-clone, so this
+verb does not read it -- `make lanes` stays that half's page. The register's retro-fit guard,
+`--check` and `--score` need git and are not run here; a line that is not a prediction and not an
+outcome is counted by the owner's own page, never repaired, and a register whose rows all fail to
+parse has no prediction and exits 2.
 
 **What `failures` cannot see.** It reads the two ledgers and git through `escapes.read`: a red no
 suite has reported into `evidence/reds.jsonl` has no row, and today's live suite (the
@@ -37,11 +48,15 @@ entry sha or no named reporting guard is counted as a gap (`existed: null`), nev
 from __future__ import annotations
 
 import argparse
+import contextlib
+import datetime
+import io
 import json
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -214,6 +229,71 @@ def _failures_rows(root: Path = ROOT) -> tuple[Row, ...]:
     )
 
 
+# --- claims: the claim register's page and rows (harness/bin/claims.py + scripts/lanes.py) ---
+
+
+def _claims_owner() -> ModuleType:
+    """The register's owner, imported from `harness/bin`: what reads it does not vary by root."""
+    path = str(ROOT / "harness" / "bin")
+    if path not in sys.path:
+        sys.path.append(path)
+    import claims as owner  # pyrefly: ignore[missing-import]
+
+    return owner
+
+
+def _claims_tool(root: Path = ROOT) -> tuple[int, str]:
+    """`harness/bin/claims.py --file <root>/claims.jsonl`'s own page and exit code, captured."""
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(io.StringIO()):
+        code = _claims_owner().main(["--file", str(root / "claims.jsonl")])
+    return code, buffer.getvalue()
+
+
+def _claims_brief(root: Path = ROOT) -> Page:
+    """The resolved line alone: how many predictions have an outcome, the denominator beside it."""
+    code, text = _claims_tool(root)
+    first = text.splitlines()[0] if text else ""
+    return Page(code, first + "\n" if first else "")
+
+
+def _claims_full(root: Path = ROOT) -> Page:
+    """`harness/bin/claims.py`'s listing page, byte for byte, with claims' own exit code."""
+    code, text = _claims_tool(root)
+    return Page(code, text)
+
+
+def _claims_verdict(root: Path = ROOT) -> int:
+    """Claims' exit code in list mode, for the modes (`json`) that print rows instead of a page."""
+    return _claims_tool(root)[0]
+
+
+def _claims_rows(root: Path = ROOT) -> tuple[Row, ...]:
+    """One row per prediction in the register, with the verdict its outcomes resolved to."""
+    owner = _claims_owner()
+    predictions, judgements, _broken = owner.load(root / "claims.jsonl")
+    latest = owner._verdicts(judgements)
+    today = datetime.datetime.now(datetime.UTC).date()
+    resolved = {id(item["row"]) for item in owner._resolved(predictions, latest, today)}
+    rows: list[Row] = []
+    for row in predictions:
+        ident = row.get("id")
+        verdict = latest.get(ident) if isinstance(ident, str) else None
+        rows.append(
+            {
+                "kind": "claim",
+                "id": ident,
+                "lane": row.get("lane"),
+                "confidence": owner._confidence(row),
+                "written": row.get("written"),
+                "expires": row.get("expires"),
+                "verdict": verdict.get("verdict") if isinstance(verdict, dict) else None,
+                "resolved": id(row) in resolved,
+            }
+        )
+    return tuple(rows)
+
+
 # --- the table: one row per view -----------------------------------------------------------
 
 VIEWS: tuple[View, ...] = (
@@ -243,6 +323,15 @@ VIEWS: tuple[View, ...] = (
         brief=_failures_brief,
         full=_failures_full,
         full_budget_bytes=7051,
+    ),
+    View(
+        name="claims",
+        reads=("claims.jsonl",),
+        query=_claims_rows,
+        verdict=_claims_verdict,
+        brief=_claims_brief,
+        full=_claims_full,
+        full_budget_bytes=504,
     ),
 )
 

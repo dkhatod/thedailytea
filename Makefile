@@ -1003,7 +1003,8 @@ explain:
 
 # --- The one read verb: named views as data, brief by default, --full / --json (scripts/view.py) ---
 # `docs/projection-layer-design.md` §5: `make view ARGS="census"` prints the brief, `ARGS="census
-# --full"` today's long page byte for byte, `ARGS="census --json"` the rows as JSONL. Unknown
+# --full"` today's long page byte for byte, `ARGS="census --json"` the rows as JSONL. Views today:
+# `census`, `walls`, `failures`, `claims` (the prediction register's page and rows). Unknown
 # view or an empty store exits 2 rather than answering empty.
 .PHONY: view
 view:

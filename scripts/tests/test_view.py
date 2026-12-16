@@ -141,6 +141,7 @@ def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
         "census": {"kind", "id"},
         "walls": {"wall", "number", "sha", "state"},
         "failures": {"kind", "id", "escape", "existed", "guard", "gap"},
+        "claims": {"kind", "id", "lane", "confidence", "verdict", "resolved"},
     }[name]
     for row in rows:
         assert expected <= set(row), f"view {name} --json row lost {expected - set(row)}"
@@ -224,6 +225,11 @@ def test_every_mode_carries_the_tools_exit_code(
         )
         monkeypatch.setattr(view.escapes, "read", lambda *a, **k: empty)
         expected = 2
+    elif name == "claims":
+        monkeypatch.setattr(
+            view, "_claims_tool", lambda *a, **k: (2, "claims: resolved 0/0 — UNKNOWN\n")
+        )
+        expected = 2
     else:
         audit = view.tip_audit.Audit()
         audit.red("anchors", "probe", f"red store probe ({mode})")
@@ -233,7 +239,7 @@ def test_every_mode_carries_the_tools_exit_code(
         expected = 1
     assert view.main([name, *flags]) == expected, f"{name} {mode} dropped the tool's exit code"
     out = capsys.readouterr().out
-    assert out != "" or (name == "failures" and mode == "json"), (
+    assert out != "" or (name in ("failures", "claims") and mode == "json"), (
         "a red answer still prints its page or rows"
     )
 
