@@ -16,7 +16,7 @@
 - **The red the lane could not see:** `make sabotage` at the rebased tip was **42/43, 1 BASELINE
   RED, exit 2** — `doc-citation-symbol`'s gate `check_doc_citations.py` was red before any
   mutation on four citations in prune-2's new `docs/test-taxonomy.md` paragraph (a deleted
-  test cited as `file.py::symbol`, and three mutation keys written as `module.py::mutator`). The
+  test cited in the `file::symbol` form, and three mutation keys written as `module::mutator`). The
   `sabotage` wall declares only `scripts/sabotage*.py` + `harness/selftest.toml` as inputs, so a
   doc edit never moves its digest: `tip-audit` said `ok, green read`, `walls-refresh` had nothing
   to re-read. **Finding reported, not redesigned here.** Fixed the doc honestly (prose names the
