@@ -145,10 +145,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     # --- view: whole-store projection, bare `make <x>` --------------------------------------
     "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
     "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
-    "scripts/config_explain.py": (
-        "view",
-        "backend/app/config.py Settings model -> one row per key",
-    ),
+    "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
     "scripts/escapes.py": (
         "view",
@@ -285,10 +282,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/tests_cmd.py": ("different", "runs one pytest selection under memguard; summary echo"),
     "scripts/verify_changed.py": ("different", "gate runner: scoped gate composed of three pieces"),
     "scripts/verify_stages.py": ("different", "gate runner: runs a gate's stages"),
-    "scripts/verdict.py": (
-        "different",
-        "driver of the verdict page; the page is verdict_answer.py",
-    ),
+    "scripts/verdict.py": ("different", "driver of the verdict page; page is verdict_answer.py"),
     "scripts/vocab.py": ("different", "gate: make targets named by pages exist"),
     "harness/bin/harness.py": (
         "different",
@@ -307,10 +301,7 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "reads": ["tip_stamps.json", "knob_proofs.toml", "selftest.toml"],
         "modules": ["scripts/knob_proofs.py", "scripts/tip_audit.py"],
     },
-    "config": {
-        "reads": ["backend/app/config.py"],
-        "modules": ["scripts/config_explain.py"],
-    },
+    "config": {"reads": ["backend/app/config.py"], "modules": ["scripts/config_explain.py"]},
     "census": {
         "reads": ["Makefile", "selftest.toml", "explain_*"],
         "modules": [
