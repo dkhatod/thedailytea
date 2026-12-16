@@ -27,7 +27,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from harness.bin.tdt_test_visibility.home import run_root  # pyrefly: ignore[missing-import]
 from harness.core.capacity import (  # pyrefly: ignore[missing-import]
     DEFAULT_WEIGHT,
     EXIT_UNKNOWN,
@@ -46,6 +45,7 @@ from harness.core.guard_env import (  # pyrefly: ignore[missing-import]
     popped_tdt_names,
     scrub_environ,
 )
+from harness.core.home import run_root  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as run_argv  # pyrefly: ignore[missing-import]
 
 # --- the guard's side of it: one process between memguard.sh and the child --------------------

@@ -25,9 +25,6 @@ from harness.core import ids, proc  # noqa: E402  # pyrefly: ignore[missing-impo
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "p8-toy"
 #: What a second project copies: the primitives, and the adapters that read its own config.
 COPIED = ("app.py", "check.py", "Makefile", "README.md", ".gitignore")
-#: The one module of `bin/tdt_test_visibility/` that `harness/core` imports (`HOME_ENV`,`run_root`).
-#: Copying the whole package would copy the tea's test-visibility product; this is the leak.
-LEAKED_HOME = ("__init__.py", "home.py")
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -49,10 +46,6 @@ def _toy(tmp_path: Path, *, adapter: bool = True) -> Path:
     (toy / "harness" / "bin").mkdir(parents=True)
     for module in sorted((ROOT / "harness" / "bin").glob("*.py")):
         shutil.copy(module, toy / "harness" / "bin" / module.name)
-    visibility = toy / "harness" / "bin" / "tdt_test_visibility"
-    visibility.mkdir()
-    for name in LEAKED_HOME:
-        shutil.copy(ROOT / "harness" / "bin" / "tdt_test_visibility" / name, visibility / name)
     shutil.copy(FIXTURE / "selftest.toml", toy / "harness" / "selftest.toml")
     if adapter:
         shutil.copy(FIXTURE / "harness.toml", toy / "harness" / "harness.toml")
@@ -68,10 +61,10 @@ def _harness(toy: Path, *args: str) -> proc.Ran:
 
 def test_the_copy_boundary_leaves_the_teas_product_behind(tmp_path: Path) -> None:
     toy = _toy(tmp_path)
-    copied = sorted(p.name for p in (toy / "harness" / "bin" / "tdt_test_visibility").iterdir())
-    assert copied == sorted(LEAKED_HOME)
+    assert not (toy / "harness" / "bin" / "tdt_test_visibility").exists()
     assert not (toy / "harness" / "corpus").exists()
     assert (toy / "harness" / "core" / "proc.py").is_file()
+    assert (toy / "harness" / "core" / "home.py").is_file()
 
 
 def test_proc_run_returns_the_toys_own_exit_code_and_a_timeout_sentinel(tmp_path: Path) -> None:

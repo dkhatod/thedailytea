@@ -38,7 +38,7 @@ after 18 and 19 were already taken are `18a` and `19a`.
     selected **21 of 23 tests and skipped exactly the two that were red**. A selector that hides the failure it was written to catch
     is worse than no proof.
 22. **A green exit 0 can hide a wrong environment variable.** `make selftest` printed "all green" while writing to the *shared* lake,
-    because `harness/core/selftest.py:378` still exports `TDT_VISIBILITY_HOME` while `home.py:29` reads `VISIBILITY_HOME` — measured
+    because `harness/core/selftest.py:378` still exports `TDT_VISIBILITY_HOME` while `harness/bin/tdt_test_visibility/home.py:29` reads `VISIBILITY_HOME` — measured
     by the six empty `/tmp/selftest-*/lake` dirs it should have created. A rename is not done until a `rg` over **the whole tree**
     shows only the new name; the sweep that renamed it missed its own consumer.
 

@@ -211,9 +211,8 @@ primitives live in `harness/core/`, the config lives in the project.
   `harness.toml` is a real default (`_FALLBACK_CFG`: corpus `harness/corpus`, seam gate off), and
   `check --fail-on-seam` then **fails closed at exit 2** — the adapter is what turns the gate on.
 
-**The copy boundary** is `harness/core/` + `harness/bin/` top level, plus
-`harness/bin/tdt_test_visibility/home.py` (the leak below). **Not** copied: the rest of
-`harness/bin/tdt_test_visibility/` — 73 files, 16 188 Python lines of the tea's test-visibility
+**The copy boundary** is literally `harness/core/` + `harness/bin/` top level. **Not** copied:
+`harness/bin/tdt_test_visibility/` — 71 files, 16 188 Python lines of the tea's test-visibility
 product, which assumes `frontend/`, `backend/app/`, vitest/pytest and `.cache/tdt-visibility` — and
 `harness/corpus/` (the tea's scenarios, though `[paths] corpus` already points elsewhere).
 
@@ -226,11 +225,9 @@ files). Proved in-tree by `harness/tests/test_p8_toy.py`, with zero edits to har
 `core/capacity.py report`'s honest refusal (needs ≥5 rows/class) and `scripts/memguard.sh`'s class
 guard.
 
-**The leak, named:** four modules of `harness/core/` — `capacity.py`, `capacity_guard.py`,
-`capacity_report.py`, `selftest.py` — import `HOME_ENV`/`run_root` from
-`harness.bin.tdt_test_visibility.home`, so a second project carries that one 133-line module until
-the two names move out of the visibility package. Moving them is the fix; a copy in core would be a
-second owner of the same fact.
+**One owner for the home primitives:** `HOME_ENV`, `run_root` and the shared-checkout resolution
+live in `harness/core/home.py`; `harness/bin/tdt_test_visibility/home.py` re-exports them so the
+tea's callers keep that import path. No `harness/core/` module imports `harness/bin/`.
 
 **The product-fact count — definition, number, rule.** The regex is the P8 brief's, over the raw
 text of every file under the two roots, counted as **occurrences** not lines, docstrings included,
@@ -239,11 +236,14 @@ text of every file under the two roots, counted as **occurrences** not lines, do
     grep -rEoh 'backend|frontend|scripts/|evidence/|thedailytea|Tea' harness/core harness/bin | wc -l
 
 Measured 16 Dec 2026 on `5cb7626ec`: **147** = `harness/core` **48** · `harness/bin` top level **2**
-· `harness/bin/tdt_test_visibility` **97**. (The first measurement, lane `p8-toy` @ `d5ccb1432`,
-said 80; the same files give 147 on that tip — `git diff d5ccb1432..5cb7626ec -- harness/core
-harness/bin` is empty — so 80 miscounted: 10 is how many core *files* match, and 148 included one
-match cached in a `__pycache__` `.pyc`.) **The rule: the count only falls.**
-`harness/tests/test_product_facts.py` pins 48 / 2 / 97 and reds in both directions — a new fact
+· `harness/bin/tdt_test_visibility` **97**. Re-measured after the home move: **146** = `harness/core`
+**48** · `harness/bin` top level **2** · `harness/bin/tdt_test_visibility` **96** (the one
+`backend/` path fact in `HOME_ENV`'s comment was reworded; core stayed 48). (The first measurement,
+lane `p8-toy` @ `d5ccb1432`, said 80; the same files give 147 on that tip — `git diff
+d5ccb1432..5cb7626ec -- harness/core harness/bin` is empty — so 80 miscounted: 9 is how many core
+*files* match, and 148 included one match cached in a `__pycache__` `.pyc`.) **The rule: the count
+only falls.**
+`harness/tests/test_product_facts.py` pins 48 / 2 / 96 and reds in both directions — a new fact
 names the set and says move it into `harness/harness.toml`; a fall says lower the pin in the same
 commit. The fix for a fact is data in the adapter (`[capacity.classes]` for `capacity_report.py`'s
 class mapping, a `prefix` key for the `TDT_` namespace, `[paths] corpus` for the scenarios); the

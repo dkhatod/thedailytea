@@ -86,6 +86,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from harness.core.home import HOME_ENV  # pyrefly: ignore[missing-import]
 from harness.core.registry import (  # pyrefly: ignore[missing-import]
     discover_entry_points,
     validate_registry,
@@ -99,24 +100,13 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "harness" / "selftest.toml"
 
 
-def _lake_env() -> str:
-    """The name every instrument reads its runs root from: the owner's `home.HOME_ENV`.
-
-    A literal here was the whole defect (14 Dec): this file exported a second spelling — the
-    `TDT_`-prefixed one the app rejects as a deployment typo — while the reader read the first, and
-    the gate went green while writing every row's lake into the SHARED runs dir; six empty
-    `$TMPDIR/selftest-*/lake` dirs were the only evidence. Importing the constant makes the two
-    spellings one fact; `harness/bin` is appended, never prepended, so no module there can shadow a
-    stdlib or third-party name in this process.
-    """
-    sys.path.append(str(ROOT / "harness" / "bin"))
-    from tdt_test_visibility.home import HOME_ENV  # pyrefly: ignore[missing-import]
-
-    return HOME_ENV
-
-
-#: The env var a row's lake is handed over in. One owner: `harness/bin/tdt_test_visibility/home.py`.
-LAKE_ENV = _lake_env()
+#: The env var a row's lake is handed over in. One owner: `harness/core/home.py::HOME_ENV`.
+#: A literal here was the whole defect (14 Dec): this file exported a second spelling — the
+#: `TDT_`-prefixed one the app rejects as a deployment typo — while the reader read the first, and
+#: the gate went green while writing every row's lake into the SHARED runs dir; six empty
+#: `$TMPDIR/selftest-*/lake` dirs were the only evidence. Importing the constant makes the two
+#: spellings one fact.
+LAKE_ENV = HOME_ENV
 
 #: Where an invoker is looked for. The brief's own list: a make target, a gate table, CI.
 SEARCH_PATHS: tuple[str, ...] = ("Makefile", "harness/harness.toml", ".github/workflows")
@@ -520,7 +510,8 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
     into the refusal would let the valid fixture answer the invalid question — the gate reported
     `refuse ✗ exit 0` the first time it ran, and the bug was this file, not the instrument.
 
-    The lake is handed over under `home.HOME_ENV`, the one name every reader reads. This line used a
+    The lake is handed over under `home.HOME_ENV` (`harness/core/home.py`), the one name every
+    reader reads. This line used a
     second spelling that agreed with the fixtures and with nothing else, so every row answered,
     every row refused, and every run landed in the shared lake instead of the lake below.
     `test_visibility_home.py` names that retired spelling and proves it is refused.

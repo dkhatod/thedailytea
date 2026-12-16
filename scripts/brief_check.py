@@ -13,7 +13,7 @@ four files, and an unanswerable row is a refusal rather than a paragraph nobody 
 
     | premise | command |
     |---|---|
-    the lake is read from one place | `harness/bin/tdt_test_visibility/home.py::shared_checkout`
+    the lake is read from one place | `harness/core/home.py::shared_checkout`
     `sabotage` reports `25/26` guards bit | `uv run python scripts/sabotage.py`
 
 -- where a row is **verifiable** when its command cell is exactly one backticked span (`\\|` is

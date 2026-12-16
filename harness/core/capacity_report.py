@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from harness.bin.tdt_test_visibility.home import run_root  # pyrefly: ignore[missing-import]
+from harness.core.home import run_root  # pyrefly: ignore[missing-import]
 
 # --- the profiler: which class costs what -----------------------------------------------------
 
