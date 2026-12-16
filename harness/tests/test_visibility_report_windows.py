@@ -135,8 +135,8 @@ def windowed_lake(tmp_path: Path) -> duckdb.DuckDBPyConnection:
             conn,
             run_id,
             "test_flake.py::test_flaky",
-            outcome="passed" if run_id == "t1" else "failed",
-            signature="sig-flaky" if run_id == "t0" else None,
+            outcome="failed" if run_id == "t1" else "passed",
+            signature="sig-flaky" if run_id == "t1" else None,
             total_ms=200,
             total_us=200_000,
         )

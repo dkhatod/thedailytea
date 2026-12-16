@@ -34,6 +34,7 @@ answer — an unresolved red has no duration at all and prints blank.
 
 from __future__ import annotations
 
+from ._shared import TEST_RUNS
 from ._spec import ReportSpec
 
 __all__ = [
@@ -128,7 +129,7 @@ def sql(attributions: str = ATTRIBUTIONS_LIVE) -> str:
         WITH runs_ordered AS (
             SELECT run_id, CAST(started_at AS TIMESTAMP) AS started_at,
                    row_number() OVER (ORDER BY CAST(started_at AS TIMESTAMP), run_id) AS run_n
-            FROM runs),
+            FROM runs WHERE {TEST_RUNS}),
         results AS (
             SELECT {key} AS file, tr.run_id, lower(coalesce(tr.outcome, '')) AS outcome
             FROM test_results tr),
@@ -212,7 +213,7 @@ def sql(attributions: str = ATTRIBUTIONS_LIVE) -> str:
                -- Only on the total row: how many runs this page is drawn from, so the page
                -- states its own evidence instead of a reader guessing or passing it in.
                CASE WHEN GROUPING(week) = 1 AND GROUPING(file) = 1
-                    THEN (SELECT count(*) FROM runs) END AS runs_in_lake
+                    THEN (SELECT count(*) FROM runs WHERE {TEST_RUNS}) END AS runs_in_lake
         FROM timed
         GROUP BY GROUPING SETS ((week, file), (week), ())
         ORDER BY CASE scope WHEN 'all' THEN 0 WHEN 'week' THEN 1 ELSE 2 END,
