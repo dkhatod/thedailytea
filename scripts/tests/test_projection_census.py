@@ -9,6 +9,7 @@ in place, so the committed bytes are restored in a `finally` even when the compa
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -26,6 +27,28 @@ def _census() -> dict[str, Any]:
 
 def _doc() -> str:
     return DOC.read_text(encoding="utf-8")
+
+
+def _git(*args: str) -> str:
+    sys.path.insert(0, str(ROOT))
+    from harness.core import proc  # pyrefly: ignore[missing-import]
+
+    ran = proc.run(["git", *args], cwd=ROOT, timeout=60)
+    assert ran.code == 0, f"git {' '.join(args)} failed: {ran.stderr.strip()}"
+    return ran.stdout.strip()
+
+
+def _stem(module: str) -> str:
+    """The doc's §4 label for an orphan module: its short stem (same rule as census._view_label)."""
+    rel = module.removesuffix(".py")
+    parts = rel.split("/")
+    if parts[0] == "scripts":
+        return "/".join(parts[1:])
+    if parts[0] == "harness":
+        if len(parts) > 2 and parts[1] in ("core", "bin"):
+            return "/".join(parts[2:])
+        return "/".join(parts[1:])
+    return rel
 
 
 def _cells(line: str) -> list[str]:
@@ -114,11 +137,80 @@ def test_the_doc_enumerates_the_orphans_the_census_holds() -> None:
     orphans = {c["module"]: c for c in _census()["orphans"]}
     text = _doc()
     section = text[text.index("## 3.") : text.index("## 4.")]
-    rows = re.findall(r"^\| `([^`]+)` \| (\d+) \| (renderer|printer) \|", section, re.M)
-    assert {mod for mod, _, _ in rows} == set(orphans), "§3's orphan table drifted from census.json"
-    for mod, lines, leg in rows:
-        assert int(lines) == orphans[mod]["lines"], f"§3's line count for {mod} drifted"
-        assert leg == orphans[mod]["found_by"], f"§3's found-by leg for {mod} drifted"
+    classes = {"named views": "view", "one-offs": "one-off", "different things": "different"}
+    seen: dict[str, str] = {}
+    for part in re.split(r"^### ", section, flags=re.M)[1:]:
+        head = part.splitlines()[0].strip()
+        matched = [cls for prefix, cls in classes.items() if head.startswith(prefix)]
+        assert len(matched) == 1, f"§3's subsection {head!r} is not one of the three classes"
+        cls = matched[0]
+        count = re.search(r"\((\d+)\)", head)
+        assert count, f"§3's subsection {head!r} lost its count"
+        rows = re.findall(
+            r"^\| `([^`]+)` \| (\d+) \| (renderer|printer) \| (.*?) \| (.*?) \| (.*?) \|$",
+            part,
+            re.M,
+        )
+        expected = sum(1 for o in orphans.values() if o["cls"] == cls)
+        assert int(count.group(1)) == expected == len(rows), (
+            f"§3's {head!r} count drifted from census.json ({expected} {cls} rows)"
+        )
+        for mod, lines, leg, targets, ir, _why in rows:
+            assert mod not in seen, f"§3 lists {mod} in two subsections"
+            seen[mod] = cls
+            assert mod in orphans, f"§3 lists {mod}, which census does not hold"
+            o = orphans[mod]
+            assert o["cls"] == cls, f"§3 puts {mod} under {head!r}; census classes it {o['cls']!r}"
+            assert int(lines) == o["lines"], f"§3's line count for {mod} drifted"
+            assert leg == o["found_by"], f"§3's found-by leg for {mod} drifted"
+            got_targets = (
+                [] if targets.strip() in ("—", "") else [t.strip() for t in targets.split(",")]
+            )
+            assert got_targets == o["targets"], f"§3's targets for {mod} drifted from census.json"
+            got_ir = [] if ir.strip() in ("—", "") else [t.strip() for t in ir.split(",")]
+            assert got_ir == o["ir"], f"§3's IR for {mod} drifted from census.json"
+    assert set(seen) == set(orphans), "§3's orphan table drifted from census.json"
+
+
+def test_the_doc_groups_the_views_the_census_groups() -> None:
+    data = _census()
+    text = _doc()
+    groups = data["view_groups"]
+    counts = data["counts"]
+    assert groups["count"] == 12
+    heading = re.search(r"^## 4\. The named views they really are \((\d+)\)", text, re.M)
+    assert heading, "§4's heading is gone or reworded"
+    assert int(heading.group(1)) == groups["count"]
+    intro = re.search(
+        r"The (\d+) view-orphans and (\d+) tools fall into \*\*(\d+) named views\*\*", text
+    )
+    assert intro, "§4's intro line is gone or reworded"
+    assert tuple(int(g) for g in intro.groups()) == (
+        counts["views"],
+        counts["page_tools"],
+        groups["count"],
+    ), "§4's intro counts drifted from census.json"
+    rows = {
+        row[0].strip("`"): row
+        for row in _table(text, "| View | Reads | Modules (orphans + tool) | Folded |")
+    }
+    assert set(rows) == set(groups["groups"]), "§4's view table drifted from census.json"
+    for name, group in groups["groups"].items():
+        cells = rows[name]
+        for token in group["reads"]:
+            assert token in cells[1], f"§4's {name} Reads cell lost {token!r}"
+        labels = set(re.findall(r"`([^`]+)`", cells[2])) | set(
+            re.findall(r"\*\*([^*]+)\*\*", cells[2])
+        )
+        assert labels == set(group["labels"]), f"§4's {name} module list drifted from census.json"
+        assert _int(cells[3]) == group["folded"] == len(group["modules"])
+    adoption = groups["groups"]["adoption"]
+    assert len(adoption["modules"]) == 5, "§4's adoption prose says five modules"
+    assert "five modules read the same receipts lake" in text
+    assert (
+        sum(g["folded"] for g in groups["groups"].values())
+        == counts["views"] + counts["page_tools"]
+    )
 
 
 def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
@@ -158,25 +250,46 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["explain map"],
         base["explain one gate"],
     ), "§2's explain bytes drifted"
-    got = re.search(r"brief (\d[\d ]*) B / `--full` (\d[\d ]*) B", rows["selftest"][-1])
+    got = re.search(
+        r"brief (\d[\d ]*)[\u2013-](\d[\d ]*) B / `--full` (\d[\d ]*)[\u2013-](\d[\d ]*) B",
+        rows["selftest"][-1],
+    )
     assert got and tuple(_int(g) for g in got.groups()) == (
-        base["selftest brief"],
-        base["selftest full"],
+        base["selftest brief"]["min"],
+        base["selftest brief"]["max"],
+        base["selftest full"]["min"],
+        base["selftest full"]["max"],
     ), "§2's selftest bytes drifted"
     assert f"`--json` {_space(base['scorecard json'])} B" in rows["scorecard"][-1]
     assert rows["tip-audit"][-1].startswith(f"{_space(base['tip-audit'])} B")
     assert f"{base['tip-audit checks']} checks" in rows["tip-audit"][2]
-    baselines = {
-        row[0]: [_int(n) for n in re.findall(r"(\d[\d ]*) B", row[1])]
-        for row in _table(text, "| Page | Baseline | Note |")
-    }
-    assert baselines["explain brief / `--map`"] == [base["explain brief"], base["explain map"]]
-    assert baselines["selftest brief / `--full`"] == [base["selftest brief"], base["selftest full"]]
-    assert baselines["tip-audit"] == [base["tip-audit"]]
-    assert baselines["scorecard `--json`"] == [base["scorecard json"]]
-    assert baselines["test-taxonomy `--report`"] == [base["test-taxonomy report"]]
-    assert baselines["quick"] == [base["quick"]]
-    assert baselines["value_report"] == [base["value-report refusal"]]
+    baseline_cells = {row[0]: row[1] for row in _table(text, "| Page | Baseline | Note |")}
+
+    def bytes_in(cell: str) -> list[int]:
+        return [_int(n) for n in re.findall(r"(\d[\d ]*) B", cell)]
+
+    def ranges_in(cell: str) -> list[int]:
+        return [
+            n
+            for pair in re.findall(r"(\d[\d ]*)[\u2013-](\d[\d ]*) B", cell)
+            for n in (_int(pair[0]), _int(pair[1]))
+        ]
+
+    assert bytes_in(baseline_cells["explain brief / `--map`"]) == [
+        base["explain brief"],
+        base["explain map"],
+    ]
+    assert ranges_in(baseline_cells["selftest brief / `--full`"]) == [
+        base["selftest brief"]["min"],
+        base["selftest brief"]["max"],
+        base["selftest full"]["min"],
+        base["selftest full"]["max"],
+    ]
+    assert bytes_in(baseline_cells["tip-audit"]) == [base["tip-audit"]]
+    assert bytes_in(baseline_cells["scorecard `--json`"]) == [base["scorecard json"]]
+    assert bytes_in(baseline_cells["test-taxonomy `--report`"]) == [base["test-taxonomy report"]]
+    assert bytes_in(baseline_cells["quick"]) == [base["quick"]]
+    assert bytes_in(baseline_cells["value_report"]) == [base["value-report refusal"]]
 
 
 def test_the_doc_quotes_the_consumer_counts_the_census_holds() -> None:
@@ -211,6 +324,10 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
         row[0].strip("`"): row
         for row in _table(text, "| Module | Total | render | logic | overhead | Class |")
     }
+    kinds = {
+        c["module"]: ("tool" if c["tool"] else c["cls"])
+        for c in data["orphans"] + data["tool_modules"]
+    }
     for row in split["modules"]:
         mod = row["module"]
         assert mod in rows, f"§6's line-split row for {mod} is gone or reworded"
@@ -221,6 +338,10 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
             row["logic"],
             row["overhead"],
         ), f"§6's line split for {mod} drifted from census.json"
+        expected = kinds.get(mod)
+        assert expected and expected in cells[5].replace("*", ""), (
+            f"§6's class for {mod} drifted from census.json ({expected})"
+        )
     total = split["sum"]
     assert tuple(_lead_int(c) for c in rows["**sum of the 8**"][1:5]) == (
         total["total"],
@@ -255,6 +376,73 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
     assert logic and int(logic.group(1)) == total["logic"]
     formatting = re.search(r"\((\d+) of them page formatting", text)
     assert formatting and int(formatting.group(1)) == fold["page_formatting_logic"]
+    ops_row = rows["scripts/ops_page.py"]
+    ops_split = next(r for r in split["modules"] if r["module"] == "scripts/ops_page.py")
+    spans = {k: int(v) for k, v in ops_split["logic_spans"].items()}
+    named = re.findall(
+        r"`(selftest_facts|reds_facts|claims_facts|three_numbers|escalations|what_ran)` (\d+)",
+        ops_row[3],
+    )
+    assert named, "§6's ops_page logic breakdown is gone or reworded"
+    for fn, size in named:
+        assert spans[fn] == int(size), f"§6's ops_page span for {fn} drifted from census.json"
+    ops_tree = ast.parse((ROOT / "scripts" / "ops.py").read_text(encoding="utf-8"))
+    imported_nodes = [
+        node
+        for node in ast.walk(ops_tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "ops_page"
+    ]
+    imported = {alias.name for node in imported_nodes for alias in node.names}
+    imported_logic = [fn for fn in spans if fn in imported]
+    assert set(imported_logic) == {"selftest_facts", "reds_facts", "claims_facts"}, (
+        "§6's ops_page imported set drifted from scripts/ops.py"
+    )
+    kept = sum(spans[fn] for fn in imported_logic)
+    rest = sum(spans[fn] for fn in spans if fn not in imported_logic)
+    assert set(spans) - set(imported_logic) == {"three_numbers", "escalations", "what_ran"}
+    assert (kept, rest) == (34, 127), "§6's ops_page 34/127 split drifted"
+    assert (
+        f"**{kept} of the {sum(spans.values())} logic lines** "
+        "(`selftest_facts`, `reds_facts`, `claims_facts`)"
+    ) in ops_row[6]
+    other = re.search(
+        r"the other \*\*(\d+)\*\* \(`three_numbers`, `escalations`, `what_ran`\)", text
+    )
+    assert other and int(other.group(1)) == rest
+    not_bought = re.search(
+        r"`ops_page`\s+(\d+) — of which only (\d+) are imported by `scripts/ops\.py:(\d+)`, "
+        r"the other (\d+)",
+        text,
+    )
+    assert not_bought, "§6's Not-bought ops_page sentence is gone or reworded"
+    assert (
+        int(not_bought.group(1)),
+        int(not_bought.group(2)),
+        int(not_bought.group(4)),
+    ) == (sum(spans.values()), kept, rest), "§6's Not-bought ops_page sentence drifted"
+    assert (
+        imported_nodes and min(n.lineno for n in imported_nodes) == int(not_bought.group(3)) == 84
+    )
+    ops_page_tree = ast.parse((ROOT / "scripts" / "ops_page.py").read_text(encoding="utf-8"))
+    render_fn = next(
+        n
+        for n in ops_page_tree.body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "render"
+    )
+    trio = {"three_numbers", "escalations", "what_ran"}
+    calls = [
+        (n.func.id, n.lineno)
+        for n in ast.walk(ops_page_tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in trio
+    ]
+    assert calls and all(render_fn.lineno <= line <= render_fn.end_lineno for _, line in calls), (
+        "§6 says the other three logic functions are called only inside render in ops_page.py"
+    )
+    test_ops = (ROOT / "harness" / "tests" / "test_ops.py").read_text(encoding="utf-8").splitlines()
+    refs = [(i, name) for i, line in enumerate(test_ops, 1) for name in trio if name in line]
+    assert refs == [(382, "escalations")], (
+        "§6 says the other three are called once from harness/tests/test_ops.py:382"
+    )
     fold_rows = _table(text, "| Fold item | Modules | Lines |")
 
     def by_phrase(phrase: str) -> list[str]:
@@ -268,9 +456,13 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
         fold["views"]["modules"],
         fold["views"]["render"],
     ), "§6's view-render fold row drifted from census.json"
-    assert _lead_int(by_phrase("non-render page formatting")[2]) == fold["taxonomy_nonrender"]
+    tax_row = by_phrase("non-render page formatting")
+    assert _lead_int(tax_row[2]) == fold["taxonomy_nonrender"]
+    assert "(same 1)" in tax_row[1]
     assert _lead_int(by_phrase("whole file (render 19")[2]) == fold["explain_brief"]
+    assert _lead_int(by_phrase("whole file (render 19")[1]) == 1
     assert _lead_int(by_phrase("`selftest_page.py` render")[2]) == fold["selftest_page_render"]
+    assert _lead_int(by_phrase("`selftest_page.py` render")[1]) == 1
     tools = by_phrase("Tool renderers")
     got = re.search(
         r"`explain\.py` (\d+), `tip_audit\.py` (\d+), `scorecard/__init__\.py` (\d+)", tools[0]
@@ -280,6 +472,7 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
         fold["tool_renderers"]["scripts/tip_audit.py"],
         fold["tool_renderers"]["harness/scorecard/__init__.py"],
     ]
+    assert _lead_int(tools[1]) == sum(1 for k in fold["tool_renderers"] if k != "sum")
     assert _lead_int(tools[2]) == fold["tool_renderers"]["sum"]
     total_row = by_phrase("total foldable")
     distinct = re.search(r"(\d+) distinct", total_row[1])
@@ -288,26 +481,152 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
     assert f"{_space(fold['total'])} foldable lines" in text
 
 
-def test_the_doc_quotes_the_wall_input_counts_the_census_holds() -> None:
+def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> None:
     data = _census()
     text = _doc()
     walls = data["wall_inputs"]
+    names = ("sabotage", "knob-proofs", "scenarios", "parity")
     quoted = re.search(
         r"input sets at `[0-9a-f]+`: sabotage (\d+),\s+knob-proofs (\d+), scenarios (\d+), "
         r"parity (\d+) paths",
         text,
     )
     assert quoted, "§6's wall-input counts line is gone or reworded"
-    assert tuple(int(g) for g in quoted.groups()) == (
-        walls["sabotage"]["paths"],
-        walls["knob-proofs"]["paths"],
-        walls["scenarios"]["paths"],
-        walls["parity"]["paths"],
-    ), "§6's wall-input sizes drifted from census.json"
+    assert tuple(int(g) for g in quoted.groups()) == tuple(walls[n]["paths"] for n in names), (
+        "§6's wall-input sizes drifted from census.json"
+    )
     members = re.search(r"\((\d+) of the (\d+) universe modules are in a wall input set", text)
     assert members, "§7's wall-input membership line is gone or reworded"
     assert int(members.group(1)) == walls["universe_in_any"]
     assert int(members.group(2)) == data["counts"]["universe"]
+    path_sets = {n: set(walls[n]["path_list"]) for n in names}
+    all_paths = set().union(*path_sets.values())
+    assert re.search(r"`Makefile` and\s+`harness/selftest\.toml` are in all four", text)
+    for required in ("Makefile", "harness/selftest.toml"):
+        assert all(required in path_sets[n] for n in names), f"{required} is not in all four walls"
+
+    def resolve(token: str, row_tokens: list[str]) -> tuple[str, str]:
+        if "*" in token:
+            return "glob", token.split("*")[0]
+        candidates = [token]
+        for other in row_tokens:
+            if "/" in other and other != token:
+                candidates.append(str(Path(other).parent / token))
+        candidates.extend([f"scripts/{token}", f"harness/core/{token}"])
+        for cand in candidates:
+            if cand in all_paths:
+                return "path", cand
+        return "path", token
+
+    def is_file_token(token: str) -> bool:
+        if "*" in token or token == "Makefile":
+            return True
+        return Path(token).suffix in (".py", ".toml", ".json", ".jsonl", ".md", ".yaml", ".yml")
+
+    table = _table(text, "| File a P4 change would touch | sab | knob | scen | parity |")
+    assert len(table) >= 10, "§6's wall-input matrix is gone or truncated"
+    for cells in table:
+        row_tokens = [token for token in re.findall(r"`([^`]+)`", cells[0]) if is_file_token(token)]
+        assert row_tokens, f"§6's wall-input matrix row has no file: {cells[0]!r}"
+        claimed = [n for n, mark in zip(names, cells[1:], strict=True) if "●" in mark]
+        for token in row_tokens:
+            kind, val = resolve(token, row_tokens)
+            if kind == "glob":
+                actual = [n for n in names if any(p.startswith(val) for p in path_sets[n])]
+            else:
+                actual = [n for n in names if val in path_sets[n]]
+            assert actual == claimed, (
+                f"§6's wall-input matrix marks {token!r} as {claimed}; census says {actual}"
+            )
+    also = text[text.index("Also in wall inputs") : text.index("**The trap")]
+    for segment in also.split(":", 1)[1].split(";"):
+        files = re.findall(r"`([^`]+)`", segment)
+        rhs = segment.split("→", 1)[1]
+        claimed = [n for n in names if n in rhs]
+        for mod in files:
+            actual = [n for n in names if mod in path_sets[n]]
+            assert actual == claimed, (
+                f"§6's Also-in-wall-inputs line puts {mod!r} in {claimed}; census says {actual}"
+            )
+    trap = text[text.index("**The trap") :]
+    toml_lines = (ROOT / "harness" / "selftest.toml").read_text(encoding="utf-8").splitlines()
+    assert toml_lines[114].strip() == 'entry = "scripts/tip_audit.py"'
+    assert toml_lines[628].strip() == 'entry = "scripts/tip_stamps.py"'
+    assert "(lines 115, 629; all four walls)" in trap
+    assert all("harness/selftest.toml" in path_sets[n] for n in names)
+    trap_tokens = set(re.findall(r"`([^`]+)`", trap))
+    assert {
+        "scripts/tip_audit.py",
+        "tip_inputs.py",
+        "tip_stamps.py",
+        "tip_stamps.json",
+    } <= trap_tokens, "§6's trap no longer names the scripts that are in no wall input set"
+    assert re.search(
+        r"\*\*not\*\* `scripts/tip_audit\.py`,\s+`tip_inputs\.py`, `tip_stamps\.py` or "
+        r"`tip_stamps\.json`, which are in \*\*none\*\* of the four input\s+sets today",
+        trap,
+    ), "§6's trap no longer states the four scripts are in no wall input set"
+    assert re.search(
+        r"`parity`'s command includes\s+`harness/tests/test_selftest\.py` "
+        r"\(the registry agreement\)\s+"
+        r"and its declared inputs include\s+`explain_gates\.py`, `explain_provenance\.py`, "
+        r"`explain_non_gates\.py`",
+        trap,
+    ), "§6's trap no longer states what parity watches"
+    assert re.search(
+        r"adding the `view` target\s+to the Makefile stales \*\*all four\*\* walls", trap
+    ), "§6's trap no longer states that the Makefile target stales all four walls"
+    assert re.search(r"changing `report_facts\.py` stales none of them", trap)
+    for mod in (
+        "scripts/tip_audit.py",
+        "scripts/tip_inputs.py",
+        "scripts/tip_stamps.py",
+        "scripts/tip_stamps.json",
+    ):
+        actual = [n for n in names if mod in path_sets[n]]
+        assert actual == [], f"§6's trap says {mod} is in no wall input set; census says {actual}"
+    parity = walls["parity"]
+    assert "harness/tests/test_selftest.py" in parity["command"]
+    assert "harness/tests/test_selftest.py" in trap
+    for mod in (
+        "scripts/explain_gates.py",
+        "scripts/explain_provenance.py",
+        "scripts/explain_non_gates.py",
+    ):
+        assert Path(mod).name in trap, f"§6's trap no longer names parity's declared input {mod}"
+        assert mod in parity["declared"], f"parity's declared inputs lost {mod}"
+        assert mod in parity["path_list"]
+
+
+def test_the_doc_restates_the_counts_it_pins() -> None:
+    data = _census()
+    text = _doc()
+    counts = data["counts"]
+    base = data["byte_baselines"]
+    printer_views = sorted(
+        _stem(c["module"])
+        for c in data["orphans"]
+        if c["cls"] == "view" and c["found_by"] == "printer"
+    )
+    assert len(printer_views) == 6
+    phrase = r",\s+".join(
+        f"`{name}`" for name in ("reds", "reviews", "claims", "lanes", "reachable", "toolbelt_card")
+    )
+    assert re.search(rf"6 views \({phrase}\) are found by the printer leg", text)
+    assert printer_views == ["claims", "lanes", "reachable", "reds", "reviews", "toolbelt_card"]
+    assert f"**{counts['one_off']} one-offs** keep their own" in text
+    assert f"The **{counts['different']} different** modules are untouched" in text
+    assert f"explain's today is {base['explain brief']} B" in text
+    assert (
+        f"selftest's is {base['selftest brief']['min']}\u2013{base['selftest brief']['max']} B"
+        in text
+    )
+    assert re.search(rf"{data['flags']['json']} `--json` flags, no\s+`--brief`", text)
+    assert "2 default-page parser sites in 2 files" in text
+    assert (
+        f"explain brief {base['explain brief']} B + `--map` {_space(base['explain map'])} B" in text
+    )
+    assert f"tip-audit {base['tip-audit']} B" in text
 
 
 def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
@@ -315,10 +634,24 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     header = re.search(r"^Measured at `([0-9a-f]{7,40})`", text, re.M)
     assert header, "the doc header must name the sha the numbers were measured at"
     sha = header.group(1)
+    assert _git("cat-file", "-t", sha) == "commit", (
+        f"the doc header sha {sha} is not a commit in this repository"
+    )
+    branch = "lane/projection-design"
+    try:
+        _git("rev-parse", "--verify", f"{branch}^{{commit}}")
+    except AssertionError:
+        branch = "HEAD"
+    base = _git("merge-base", branch, "land/final5")
+    assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, (
+        f"the doc header sha {sha} must equal merge-base({branch}, land/final5) = {base}"
+    )
     assert "52c5eb8ff" not in text, "the doc still quotes the old measurement sha"
-    for pattern in (
-        rf"rest are measured at `{sha}`",
-        rf"input sets at `{sha}`",
-        rf"wall_inputs` at `{sha}`",
-    ):
-        assert re.search(pattern, text), f"measurement-sha mention disagrees with header: {pattern}"
+    mentions = set(re.findall(r"(?:Measured|measured)\s+at\s+`([0-9a-f]{7,40})`", text))
+    mentions |= set(re.findall(r"clean\s+`([0-9a-f]{7,40})`", text))
+    mentions |= set(re.findall(r"(?<![A-Za-z])at\s+`([0-9a-f]{7,40})`", text))
+    assert mentions, "the doc has no measurement-sha mention besides the header"
+    assert mentions == {sha}, f"measurement-sha mentions disagree with the header {sha}: {mentions}"
+    assert f"rest are measured at `{sha}`" in text
+    assert f"input sets at `{sha}`" in text
+    assert f"wall_inputs` at `{sha}`" in text

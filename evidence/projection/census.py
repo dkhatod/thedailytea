@@ -279,6 +279,57 @@ CLASSES: dict[str, tuple[str, str]] = {
 }
 
 
+#: The §4 grouping: the 20 view-orphans and the 4 page tools fall into 12 named views, each a
+#: query over one store (or one index the tree already owns). `reads` are the tokens the doc's
+#: Reads column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
+VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
+    "walls": {
+        "reads": ["tip_stamps.json", "knob_proofs.toml", "selftest.toml"],
+        "modules": ["scripts/knob_proofs.py", "scripts/tip_audit.py"],
+    },
+    "census": {
+        "reads": ["Makefile", "selftest.toml", "explain_*"],
+        "modules": [
+            "scripts/denominator.py",
+            "scripts/toolbelt_card.py",
+            "scripts/explain.py",
+            "harness/core/selftest.py",
+        ],
+    },
+    "failures": {"reads": ["evidence/reds.jsonl"], "modules": ["scripts/reds.py"]},
+    "reviews": {"reads": ["evidence/reviews.jsonl"], "modules": ["scripts/reviews.py"]},
+    "claims": {
+        "reads": ["claims.jsonl", "tea-lanes"],
+        "modules": ["harness/bin/claims.py", "scripts/lanes.py"],
+    },
+    "adoption": {
+        "reads": ["receipts.jsonl"],
+        "modules": [
+            "scripts/adoption.py",
+            "scripts/trial_report.py",
+            "harness/core/capacity_report.py",
+            "harness/session/report.py",
+            "scripts/life.py",
+        ],
+    },
+    "taxonomy": {
+        "reads": ["test-taxonomy-queue.json"],
+        "modules": ["scripts/test_taxonomy_report.py", "scripts/test_health.py"],
+    },
+    "index": {
+        "reads": ["docs/concepts.md", "reachable_pins.json"],
+        "modules": ["scripts/concepts.py", "scripts/reachable.py"],
+    },
+    "upkeep": {"reads": ["size_budgets.json"], "modules": ["scripts/upkeep.py"]},
+    "facts": {"reads": ["evidence/facts.jsonl"], "modules": ["scripts/facts.py"]},
+    "verdict": {"reads": ["escalation_paths.json"], "modules": ["scripts/verdict_answer.py"]},
+    "report": {
+        "reads": ["harness/report/sources"],
+        "modules": ["scripts/report.py", "harness/scorecard/__init__.py"],
+    },
+}
+
+
 #: The 8 page-half modules §6 splits by AST: renderer-function lines / other top-level logic
 #: (functions + whole class spans) / module overhead (the remainder: imports, constants, blanks).
 PAGE_HALVES: tuple[str, ...] = (
@@ -295,19 +346,20 @@ PAGE_HALVES: tuple[str, ...] = (
 #: The gate `explain` measures for the one-gate page, named so the doc can quote it.
 EXPLAIN_GATE = "sabotage"
 
-#: Page byte baselines measured at `0ad568096` (clean worktree) that are not re-run on every
-#: census: `explain` is re-measured live by `measure_pages`; selftest (~60 s, timings move it),
-#: quick (~15 s, timings move it), scorecard (reads `harness-local/`), test-taxonomy (~5 s) and
-#: value_report (its refusal prints the repo path) are recorded here so the doc quotes one owner.
-RECORDED_BASELINES: dict[str, int] = {
-    "selftest brief": 858,
-    "selftest full": 5067,
+#: Page byte baselines recorded at the doc's header sha that are not re-run on every census:
+#: `explain` is re-measured live by `measure_pages`; selftest (~60 s, and its red rows and timings
+#: move the byte count, so it is an observed range), quick (~15 s, timings move it), scorecard
+#: (reads `harness-local/`), test-taxonomy (~5 s) and value_report (its refusal prints the repo
+#: path) are recorded here so the doc quotes one owner.
+RECORDED_BASELINES: dict[str, object] = {
+    "selftest brief": {"min": 644, "max": 858},
+    "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 405,
     "tip-audit checks": 45,
-    "scorecard json": 8670,
-    "test-taxonomy report": 2247,
-    "quick": 34861,
-    "value-report refusal": 467,
+    "scorecard json": 7901,
+    "test-taxonomy report": 2245,
+    "quick": 34845,
+    "value-report refusal": 466,
 }
 
 
@@ -358,6 +410,8 @@ def line_split() -> dict[str, object]:
                 "overhead": total - r - m,
                 "render_functions": [name for name, _ in render],
                 "logic_functions": [name for name, _ in logic],
+                "render_spans": dict(render),
+                "logic_spans": dict(logic),
             }
         )
     sums = {
@@ -410,7 +464,7 @@ def fold_split(orphans: list[Candidate], split: dict[str, object]) -> dict[str, 
 
 
 def wall_input_counts(universe: set[str]) -> dict[str, object]:
-    """Each validation wall's input-set size and how many universe modules sit in it."""
+    """Each validation wall's input-set size, membership and how many universe modules sit in it."""
     scripts_dir = str(ROOT / "scripts")
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
@@ -422,9 +476,65 @@ def wall_input_counts(universe: set[str]) -> dict[str, object]:
     for wall in tip_audit.WALLS:
         paths = set(tip_inputs.wall_inputs(wall.command, wall.declared, ROOT))
         union |= paths
-        out[wall.name] = {"paths": len(paths), "universe": len(universe & paths)}
+        out[wall.name] = {
+            "paths": len(paths),
+            "universe": len(universe & paths),
+            "command": wall.command,
+            "declared": sorted(wall.declared),
+            "path_list": sorted(paths),
+        }
     out["universe_in_any"] = len(universe & union)
     return out
+
+
+def _view_label(module: str, tool_entries: dict[str, str]) -> str:
+    """The doc's label for a §4 module: the tool name for a tool entry, else its short stem."""
+    if module in tool_entries:
+        return tool_entries[module]
+    rel = module.removesuffix(".py")
+    parts = rel.split("/")
+    if parts[0] == "scripts":
+        return "/".join(parts[1:])
+    if parts[0] == "harness":
+        if len(parts) > 2 and parts[1] in ("core", "bin"):
+            return "/".join(parts[2:])
+        return "/".join(parts[1:])
+    return rel
+
+
+def view_groups(orphans: list[Candidate]) -> dict[str, object]:
+    """The §4 grouping, checked against the census classes and the four tool entries."""
+    tool_entries = {tool["entry"]: name for name, tool in PAGE_TOOLS.items()}
+    by_mod = {c.module: c for c in orphans}
+    groups: dict[str, object] = {}
+    seen: list[str] = []
+    for name, group in VIEW_GROUPS.items():
+        labels: list[str] = []
+        for mod in group["modules"]:
+            if mod in tool_entries:
+                pass
+            elif mod not in by_mod:
+                raise SystemExit(f"VIEW_GROUPS.{name} names {mod}, not a page-orphan or tool entry")
+            elif by_mod[mod].cls != "view":
+                raise SystemExit(
+                    f"VIEW_GROUPS.{name} names {mod}, classed {by_mod[mod].cls!r}, not view"
+                )
+            labels.append(_view_label(mod, tool_entries))
+            seen.append(mod)
+        groups[name] = {
+            "reads": list(group["reads"]),
+            "modules": list(group["modules"]),
+            "labels": labels,
+            "folded": len(group["modules"]),
+        }
+    expected = {c.module for c in orphans if c.cls == "view"} | set(tool_entries)
+    if len(seen) != len(set(seen)):
+        raise SystemExit("VIEW_GROUPS lists a module twice")
+    if set(seen) != expected:
+        missing = sorted(expected - set(seen))
+        extra = sorted(set(seen) - expected)
+        raise SystemExit(f"VIEW_GROUPS misses {missing} / adds {extra}")
+    return {"count": len(groups), "groups": groups}
 
 
 def flag_count(flag: str) -> int:
@@ -708,6 +818,7 @@ def main() -> int:
         "orphans": [asdict(c) for c in orphans],
         "consumers": consumer_counts,
         "line_split": {**split, "fold": fold_split(orphans, split)},
+        "view_groups": view_groups(orphans),
         "wall_inputs": wall_input_counts(in_universe),
         "flags": {"json": flag_count("--json"), "brief": flag_count("--brief")},
         "byte_baselines": {**RECORDED_BASELINES, **pages["bytes"]},  # type: ignore[dict-item]
