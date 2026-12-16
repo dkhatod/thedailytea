@@ -113,7 +113,7 @@ def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
 
 
 def test_walls_clean_page_equals_the_recorded_baseline() -> None:
-    """On a clean tree with fresh certificates the page is the pinned 409 B / 60 checks."""
+    """On a clean tree with fresh certificates the page is the pinned 407 B / 60 checks."""
     base = _baselines()
     got = _run("scripts/view.py", "walls")
     checks = int(base["tip-audit checks"])

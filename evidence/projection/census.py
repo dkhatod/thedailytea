@@ -366,8 +366,10 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (409 B / 60
-#: checks) is exact wherever the tree is clean; **four** entries below are **observed ranges
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (407 B / 60
+#: checks at `5b03b700f`, where the sabotage certificate is red and the row reads `red read`;
+#: 409 B while it was green) is exact wherever the tree is clean; **four** entries below are
+#: **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads
 #: `harness-local/` worklogs (the 8 600 floor assumes a coworktree-style clean worktree that
@@ -383,7 +385,7 @@ EXPLAIN_GATE = "sabotage"
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
-    "tip-audit": 409,
+    "tip-audit": 407,
     "tip-audit checks": 60,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
