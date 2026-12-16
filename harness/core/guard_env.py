@@ -2,8 +2,9 @@
 
 The guard has no hand-maintained list of knobs to strip. The rule is derived from the tree:
 
-* every `TDT_` name matched by a non-test Python/shell source under `scripts/` or `harness/`, plus
-  the root `conftest.py` and `Makefile`, is a name the repository's own code may hand a child;
+* every `TDT_` name matched by a non-test Python/shell source under `scripts/`, `harness/` or
+  `backend/app/`, plus the root `conftest.py` and `Makefile`, is a name the repository's own code
+  may hand a child (a bounded identifier: `OBSERVER_OWNED_TDT_ENV` yields nothing);
 * minus the `TDT_` names `backend/app/config*.py`'s `Settings` declares, which are the app's
   configuration and pass through untouched.
 
@@ -23,7 +24,7 @@ from collections.abc import Iterable, MutableMapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-_TDT = re.compile(r"TDT_[A-Z0-9_]+")
+_TDT = re.compile(r"(?<![A-Za-z0-9_])TDT_[A-Z0-9_]+")
 
 
 def _class_fields(table: dict[str, Path]) -> dict[str, tuple[set[str], set[str]]]:
@@ -73,9 +74,9 @@ def declared_tdt_names(root: Path = ROOT) -> set[str]:
 
 
 def source_files(root: Path = ROOT) -> tuple[Path, ...]:
-    """Every non-test Python/shell source under `scripts/` and `harness/`, plus the root ones."""
+    """Every non-test Python/shell source under `scripts/`, `harness/`, `backend/app/`, and root."""
     found = [root / "conftest.py", root / "Makefile"]
-    for base in (root / "scripts", root / "harness"):
+    for base in (root / "scripts", root / "harness", root / "backend" / "app"):
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*")):

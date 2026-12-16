@@ -414,12 +414,12 @@ def env_facts() -> tuple[Seed, ...]:
             kind="env",
             source="harness/core/selftest.py:382",
             expect="popped",
-            probe=("grep -q 'env.pop(\"TDT_LANE\"' harness/core/selftest.py"),
+            probe=("grep -q 'env.pop(\"MEMGUARD_LANE\"' harness/core/selftest.py"),
             claim=(
-                "`TDT_LANE` is popped before a selftest assertion, so exporting it cannot change a "
-                "suite result -- and never export it on a suite command line"
+                "`MEMGUARD_LANE` is popped before a selftest assertion, so exporting it cannot "
+                "change a suite result -- and never export it on a suite command line"
             ),
-            verify="grep -q 'env.pop(\"TDT_LANE\"' harness/core/selftest.py",
+            verify="grep -q 'env.pop(\"MEMGUARD_LANE\"' harness/core/selftest.py",
         ),
     )
 

@@ -12,7 +12,7 @@
 #                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
 #                                 Not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
 #                                 the child builds it (16 Dec: the old TDT_-prefixed spelling killed collection).
-#        TDT_LANE=<name>          the lane this run belongs to, recorded as the row's `lane`, with
+#        MEMGUARD_LANE=<name>     the lane this run belongs to, recorded as the row's `lane`, with
 #                                 `lane_source` saying where it came from: `env` here, else the
 #                                 branch (`lane/<name>` -> `<name>`, any other branch -> its own
 #                                 name), else `detached:<short-sha>` on a headless checkout. Nothing
@@ -20,11 +20,11 @@
 #                                 a receipt nobody can attribute is a trial with no denominator.
 #                                 The row's `wait_s` is how long the capacity queue held the run
 #                                 (0 when it never queued, null when the helper never ran).
-#        TDT_WEIGHT=<cores>       how many cores this run holds in the capacity queue (default 2).
-#        TDT_LABEL=<name>         what the queue calls this run in other lanes' waiting lines.
-#        TDT_CAPACITY=0           do not queue: run at once and record capacity=off (legal, counted).
-#        TDT_CAPACITY_NOWAIT=1    do not wait for a core: record bypass=true in the receipt.
-#        TDT_CLASS=<lane|review|gate|build>  what kind of run this is, recorded as the row's
+#        MEMGUARD_WEIGHT=<cores>  how many cores this run holds in the capacity queue (default 2).
+#        MEMGUARD_LABEL=<name>    what the queue calls this run in other lanes' waiting lines.
+#        MEMGUARD_CAPACITY=0      do not queue: run at once and record capacity=off (legal, counted).
+#        MEMGUARD_CAPACITY_NOWAIT=1  do not wait for a core: record bypass=true in the receipt.
+#        MEMGUARD_CLASS=<lane|review|gate|build>  what kind of run this is, recorded as the row's
 #                                 `class`. Unset means the guard writes the fact it measured: `gate`
 #                                 when the capacity policy put this run behind the gate rung, else
 #                                 `lane`. A class nobody set and nothing measured is not guessed.
@@ -48,8 +48,8 @@
 # caps `pytest -n` at the policy's `max_njobs`, so the argv the receipt records is the argv that
 # ran. The child's exit code is untouched (0, 3, 24 stay 0, 3, 24; a kill at the cap is still
 # 137), and when the queue cannot be used the run happens anyway and says so: `capacity=inert`
-# (a read-only checkout cannot write a lock file), `capacity=off` (`TDT_CAPACITY=0`) or
-# `capacity=bypass` (`TDT_CAPACITY_NOWAIT=1`). A guard that failed because it could not get a
+# (a read-only checkout cannot write a lock file), `capacity=off` (`MEMGUARD_CAPACITY=0`) or
+# `capacity=bypass` (`MEMGUARD_CAPACITY_NOWAIT=1`). A guard that failed because it could not get a
 # core would be a guard that fails instead of measuring, which is the one thing it may never do.
 # Decisions reach this file through a flat `KEY=VALUE` side-channel in $TMPDIR, because the reader
 # here is a shell and a command line full of quotes is not JSON's business.
@@ -155,17 +155,16 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
 #
 # The lane is derived, because asking a lane to announce itself is how the trial's denominator came
 # out empty: 671 rows, `make trial-report LANES=blind-01` -> `0 of 0 measured`, and the lane had done
-# real work. `TDT_LANE` wins (source `env`); else the branch it is standing on (`lane/<name>` -> the
+# real work. `MEMGUARD_LANE` wins (source `env`); else the branch it is standing on (`lane/<name>` -> the
 # name, any other branch -> its own name, source `branch`); else a detached head, which is named by
 # the commit it is at (`detached:<short-sha>`, source `detached`) because `HEAD` is not a lane. The
 # row carries `lane_source` so a reader can tell an explicit id from an inferred one, and both are
 # JSON null only when there is no git at all. A receipt that guessed `pytest` was `make quick` would
 # count a verb the lane never typed, which is the lie the `kit` field exists to end.
 KIT=${MEMGUARD_KIT:-}
-LANE=${TDT_LANE:-}
-# `class` is captured before the child launches: the guard's `TDT_` knobs must not reach the child
-# (`Settings` refuses them), and the row still records the class the caller set.
-CLS=${TDT_CLASS:-}
+LANE=${MEMGUARD_LANE:-}
+# `class` is captured before the child launches so the row records the class the caller set.
+CLS=${MEMGUARD_CLASS:-}
 LANE_SRC=
 if [ -n "$LANE" ]; then
   LANE_SRC=env
@@ -197,7 +196,7 @@ LANE_SRC_JSON=$(json_label "$LANE_SRC")
 # Flat `KEY=VALUE` lines from `capacity.py guard`, read best-effort: an absent plan is a guard that
 # ran without the queue, which is already printed and already in the row as its own state.
 CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
-CAP_WEIGHT=${TDT_WEIGHT:-2}; CAP_LABEL=${TDT_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
+CAP_WEIGHT=${MEMGUARD_WEIGHT:-2}; CAP_LABEL=${MEMGUARD_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
 # The queue's clock, kept by the shell because it is the only party in scope that sees both sides of
 # admission: null when no helper ran, else whole seconds spent watching `capacity=pending`.
 CAP_WAIT=null
@@ -294,7 +293,7 @@ fi
 if [ -z "$CAP_WHY" ]; then
   HELPER=yes
   [ "$CAP_PICK" = .venv/bin/python ] || say "MEMGUARD: capacity helper: $CAP_PICK"
-  NOWAIT=""; [ -n "${TDT_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
+  NOWAIT=""; [ -n "${MEMGUARD_CAPACITY_NOWAIT:-}" ] && NOWAIT=--nowait
   "$CPY" $PYRUN -c "$HELPER_SRC" "${top:-.}" guard \
     --plan "$PLAN" --stats "$STATS" --root "$(dirname "$RECEIPTS")" \
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" 8>&- & PID=$!

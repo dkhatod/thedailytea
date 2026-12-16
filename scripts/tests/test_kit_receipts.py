@@ -17,7 +17,7 @@ Two halves, because one is cheap and the other is minutes:
   `scripts/tests/test_memguard.py` for the reason that file's sibling states: it is at its recorded
   size budget (177 lines) and a test growing past a budget is not a licence to raise it. The runner
   below is deliberately not that file's `run()`: its question is the kit contract, and the env it
-  must set (`MEMGUARD_KIT`, `TDT_LANE`) is exactly what that helper has no parameter for.
+  must set (`MEMGUARD_KIT`, `MEMGUARD_LANE`) is exactly what that helper has no parameter for.
 """
 
 from __future__ import annotations
@@ -73,13 +73,14 @@ def app_known_tdt_names() -> set[str]:
 
 
 def derived_sources() -> tuple[Path, ...]:
-    """Every non-test Python/shell source under `scripts/` and `harness/`, plus the root ones.
+    """Every non-test Python/shell source under `scripts/`, `harness/`, `backend/app/`, and root.
 
-    No hand list: a new reader anywhere under those trees is scanned without editing this file.
-    Tests are excluded because they set deliberate junk names; they are not readers of a knob.
+    No hand list: a new reader anywhere under those trees is scanned without editing this file
+    (the app's own sources are scanned too: `backend/app/main.py` reads `TDT_API_HOST`). Tests are
+    excluded because they set deliberate junk names; they are not readers of a knob.
     """
     found = [REPO / "conftest.py", MAKEFILE]
-    for base in (REPO / "scripts", REPO / "harness"):
+    for base in (REPO / "scripts", REPO / "harness", REPO / "backend" / "app"):
         for path in sorted(base.rglob("*")):
             if path.suffix not in {".py", ".sh"}:
                 continue
@@ -95,13 +96,16 @@ def derived_tdt_names() -> tuple[str, ...]:
     """Every `TDT_` name the repository's own sources mention, minus the app's settings.
 
     Scanned rather than mirrored: a hand-maintained list of the guard's knobs is what let families
-    such as `TDT_PROFILE`, `TDT_PYTEST_COUNTS`, `TDT_TESTS_*` and `TDT_LIFE_EVENTS` cross into
+    such as `TDT_LIFE_EVENTS` and `TDT_COVERAGE_NIGHTLY` cross into
     `Settings` unnoticed (16 Dec). The `+` needs a suffix because bare `TDT_` is the prefix's
-    prose, not a variable name.
+    prose, not a variable name, and the left boundary keeps `OBSERVER_OWNED_TDT_ENV` from
+    yielding a phantom `TDT_ENV`.
     """
     found: set[str] = set()
     for path in derived_sources():
-        found.update(re.findall(r"TDT_[A-Z0-9_]+", path.read_text(encoding="utf-8")))
+        found.update(
+            re.findall(r"(?<![A-Za-z0-9_])TDT_[A-Z0-9_]+", path.read_text(encoding="utf-8"))
+        )
     return tuple(sorted(found - app_known_tdt_names()))
 
 
@@ -151,7 +155,7 @@ def run_kit(
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
     }
     if lane is not None:
-        env["TDT_LANE"] = lane
+        env["MEMGUARD_LANE"] = lane
     done = proc.run(["sh", str(GUARD), "512", "30", *command], env=env, cwd=cwd, timeout=60)
     written = [line for line in rows.read_text().splitlines() if line.strip()]
     assert written, (done.code, done.stderr)
@@ -260,19 +264,16 @@ def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Pa
 def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path: Path) -> None:
     """The helper forks the child, so it is the second launch path that must strip them too.
 
-    Run from the checkout root so the guard takes the helper path (its `.venv` is picked by
-    absolute path); the child prints the `TDT_` names it inherited.
+    The helper is taken directly (`python -m harness.core.capacity guard`) with the pytest
+    interpreter, not through the shell's `.venv`/`uv` discovery: the old form skipped without
+    `.venv`, so CI had no proof of `capacity_guard._spawn`'s scrub at all. `plan` and `stats`
+    prove the helper reached `_spawn`; the child prints the `TDT_` names it inherited.
     """
-    if not (REPO / ".venv" / "bin" / "python").exists():
-        pytest.skip("no .venv in this checkout: the guard falls back to the unqueued path")
     knobs = derived_tdt_names()
     assert knobs, "the scan found no TDT_ names; it is not reading its sources"
-    rows = tmp_path / "receipts.jsonl"
+    plan = tmp_path / "plan"
+    stats = tmp_path / "stats"
     env = {
-        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
-        "MEMGUARD_RECEIPTS": str(rows),
-        "MEMGUARD_QUIET": "1",
-        "MEMGUARD_KIT": "verify-fast",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         **{name: knob_value(name) for name in knobs},
     }
@@ -280,15 +281,35 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
         "import json, os; print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
     )
     done = proc.run(
-        ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
+        [
+            sys.executable,
+            "-m",
+            "harness.core.capacity",
+            "guard",
+            "--plan",
+            str(plan),
+            "--stats",
+            str(stats),
+            "--root",
+            str(tmp_path),
+            "--weight",
+            "1",
+            "--label",
+            "fork-scrub",
+            "--nowait",
+            "--",
+            sys.executable,
+            "-c",
+            probe,
+        ],
         env=env,
         cwd=REPO,
         timeout=60,
     )
     assert done.code == 0, (done.code, done.stderr[-800:])
     assert done.stdout.strip().splitlines()[-1] == "[]", (done.stdout, done.stderr)
-    row = json.loads(rows.read_text().splitlines()[-1])
-    assert row["kit"] == "verify-fast" and row["exit"] == 0, row
+    assert "capacity=" in plan.read_text(encoding="utf-8"), plan.read_text(encoding="utf-8")
+    assert "cpu_s=" in stats.read_text(encoding="utf-8"), stats.read_text(encoding="utf-8")
 
 
 def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: Path) -> None:
@@ -307,6 +328,7 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         "TDT_PERFORMANCE_DIR": str(tmp_path / "perf"),
         "TDT_TYPOED_SETTING_NAME": "x",
+        "TDT_API_HOST": "0.0.0.0",  # noqa: S104 - a setting value, not a bind
     }
     probe = (
         "import json, os; print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
@@ -321,6 +343,89 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
     assert done.stdout.strip().splitlines()[-1] == (
         '["TDT_PERFORMANCE_DIR", "TDT_TYPOED_SETTING_NAME"]'
     ), (done.stdout, done.stderr)
+
+
+def test_a_nested_guard_keeps_the_callers_own_knobs_in_the_inner_row(tmp_path: Path) -> None:
+    """The guard's caller knobs cross in `MEMGUARD_*`, so an inner guard still sees them.
+
+    Before: `TDT_CAPACITY=0 TDT_WEIGHT=7 TDT_LANE=probe TDT_CLASS=gate sh scripts/memguard.sh
+    512 60 sh scripts/memguard.sh 512 60 true` lost lane/class/weight and recorded
+    capacity=held in the inner row, because the outer guard popped its own TDT_-prefixed knobs
+    before launching the inner guard. The base (0947fc175) kept all four.
+    """
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "MEMGUARD_CAPACITY": "0",
+        "MEMGUARD_WEIGHT": "7",
+        "MEMGUARD_LANE": "probe",
+        "MEMGUARD_CLASS": "gate",
+    }
+    done = proc.run(
+        ["sh", str(GUARD), "512", "60", "sh", str(GUARD), "512", "60", "true"],
+        env=env,
+        cwd=REPO,
+        timeout=120,
+    )
+    assert done.code == 0, (done.code, done.stderr[-800:])
+    written = [json.loads(line) for line in rows.read_text().splitlines() if line.strip()]
+    assert len(written) >= 2, written
+    inner, outer = written[-2], written[-1]  # the inner guard exits first and writes its row
+    assert (inner["lane"], inner["class"], inner["capacity"]) == (
+        "probe",
+        "gate",
+        "off",
+    ), inner
+    assert (outer["lane"], outer["class"], outer["capacity"]) == (
+        "probe",
+        "gate",
+        "off",
+    ), outer
+    assert inner["weight"] == outer["weight"] and inner["weight"] > 2, (
+        inner["weight"],
+        outer["weight"],
+    )
+
+
+def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path) -> None:
+    """`TDT_API_HOST` is read by `backend/app/main.py`, outside `scripts/` and `harness/`.
+
+    Measured at 34514ebd3: `TDT_API_HOST=0.0.0.0` survived the scrub and the guarded child's
+    `Settings` refused it (`SETTINGS_REFUSED unknown environment variable(s): TDT_API_HOST`).
+    The scan now covers `backend/app` non-test sources too, with declared `Settings` names exempt.
+    """
+    assert "TDT_API_HOST" in derived_tdt_names()
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "MEMGUARD_KIT": "verify-fast",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "TDT_API_HOST": "0.0.0.0",  # noqa: S104 - a setting value, not a bind
+    }
+    probe = (
+        "import json, os, sys\n"
+        f"sys.path.insert(0, {str(REPO / 'backend')!r})\n"
+        "from app.config import Settings\n"
+        "app = Settings(performance_dir='', database_url='postgresql://dead.invalid/db',"
+        " secrets_key='k' * 32)\n"
+        "print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))\n"
+        "print(app.environment)"
+    )
+    done = proc.run(
+        ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
+        env=env,
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert done.code == 0, (done.code, done.stderr[-800:])
+    lines = done.stdout.strip().splitlines()
+    assert "[]" in lines and lines[-1] == "development", (lines, done.stderr[-400:])
+    assert "SETTINGS_REFUSED" not in done.stderr, done.stderr
 
 
 def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:

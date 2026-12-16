@@ -276,17 +276,17 @@ def main(argv: Sequence[str]) -> int:
     if not command:
         print("capacity: guard needs a command after --", file=sys.stderr)
         return 2
-    path = options.get("policy") or os.environ.get("TDT_CAPACITY_POLICY") or None
+    path = options.get("policy") or os.environ.get("MEMGUARD_CAPACITY_POLICY") or None
     policy = load_policy(path)
     root = Path(options.get("root") or run_root())
     try:
-        weight = int(options.get("weight") or os.environ.get("TDT_WEIGHT") or DEFAULT_WEIGHT)
+        weight = int(options.get("weight") or os.environ.get("MEMGUARD_WEIGHT") or DEFAULT_WEIGHT)
     except ValueError:
         weight = DEFAULT_WEIGHT
-    label = options.get("label") or os.environ.get("TDT_LABEL") or ""
+    label = options.get("label") or os.environ.get("MEMGUARD_LABEL") or ""
     plan = Path(options["plan"]) if "plan" in options else None
     stats = Path(options["stats"]) if "stats" in options else None
-    nowait = "--nowait" in flags or os.environ.get("TDT_CAPACITY_NOWAIT", "").strip() == "1"
+    nowait = "--nowait" in flags or os.environ.get("MEMGUARD_CAPACITY_NOWAIT", "").strip() == "1"
     try:
         return guard(
             command,

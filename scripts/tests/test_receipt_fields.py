@@ -69,11 +69,11 @@ def test_bytes_out_is_null_when_the_stream_cannot_be_measured_and_never_zero(
 def test_a_caller_that_names_the_class_gets_it_and_the_gate_rung_answers_without_one(
     tmp_path: Path,
 ) -> None:
-    """`class` is written, not derived twice: `TDT_CLASS` wins, else the fact the queue measured."""
+    """`class` is written, not derived twice: `MEMGUARD_CLASS` wins, else the measured gate rung."""
     receipt = tmp_path / "receipt.txt"
     rows = tmp_path / "runs" / "receipts.jsonl"
     rc, written = run(
-        ["512", "30", "true"], receipt, rows=rows, timeout_env={"TDT_CLASS": "review"}
+        ["512", "30", "true"], receipt, rows=rows, timeout_env={"MEMGUARD_CLASS": "review"}
     )
     assert rc == 0, written
     row = json.loads(rows.read_text().splitlines()[-1])

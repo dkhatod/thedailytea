@@ -84,9 +84,10 @@ def user_hash() -> str:
 def _contradiction(row: dict[str, Any]) -> list[str]:
     """The row's `lane` against the branch spellings it carries; one row, one owner.
 
-    `lane` outranks `branch` everywhere a report joins on it, and `TDT_LANE` lets a lane name itself
-    anything, so a row claiming `lane: a` on `branch: lane/b` was attributed to whichever field the
-    reader happened to trust. Neither field can be preferred here: the row says two things.
+    `lane` outranks `branch` everywhere a report joins on it, and `MEMGUARD_LANE` lets a lane name
+    itself anything, so a row claiming `lane: a` on `branch: lane/b` was attributed to whichever
+    field the reader happened to trust. Neither field can be preferred here: the row says two
+    things.
     """
     lane = row.get("lane")
     if not isinstance(lane, str) or not lane:

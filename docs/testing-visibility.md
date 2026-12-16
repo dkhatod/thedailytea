@@ -403,7 +403,7 @@ when no helper ran), and the admission verdict `weight` · `label` · `gate` · 
 version does not move for a new key, and every row written before them still parses (`cpu_s` is
 then absent, and the profiler says `tier from ram (no cpu_s in these rows)` rather than treating
 the absence as zero). `capacity=inert` is a read-only checkout that could not write a lock file and
-`capacity=off` is `TDT_CAPACITY=0`: a guard that failed because it could not get a core would fail
+`capacity=off` is `MEMGUARD_CAPACITY=0`: a guard that failed because it could not get a core would fail
 instead of measuring, so the run happens and the row says which kind of unguarded it was.
 
 **The receipt says which kit verb ran, and which lane.** `<runs>/receipts.jsonl` held **92 rows
@@ -412,14 +412,21 @@ by hand. The eight guarded targets (`quick`, `selftest`, `lane-start`, `law-chec
 `harness-docs`, `lanes`, and `verify-fast`) now run under this same guard: one `KIT_GUARD` in the
 Makefile sets `MEMGUARD_KIT=$@` (not `TDT_`-prefixed: `Settings` refuses unknown `TDT_` names and
 the guarded child builds the app — 16 Dec, `TDT_KIT` made the gate's suite stage uncollectable for
-every lane), so the row carries **`kit`** — the target make actually ran, `null` for a plain
-guarded command — and **`lane`**, derived so that a lane never has to remember to name
-itself: `TDT_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
+every lane; the guard's own caller knobs are `MEMGUARD_LANE`, `MEMGUARD_CLASS`, `MEMGUARD_WEIGHT`,
+`MEMGUARD_LABEL`, `MEMGUARD_CAPACITY`, `MEMGUARD_CAPACITY_NOWAIT` and `MEMGUARD_CAPACITY_POLICY`
+for the same reason, so a nested guard keeps them), so the row carries **`kit`** — the target make
+actually ran, `null` for a plain guarded command — and **`lane`**, derived so that a lane never has
+to remember to name itself: `MEMGUARD_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
 branch → its own name, `lane_source: branch`), else a detached head as `detached:<short-sha>`
 (`lane_source: detached`), because `HEAD` is not a lane. The source is recorded because an
 explicit id and an inferred one are different facts. This is the join the adoption trial reads: its
 first blind lane ran real guarded commands and `make trial-report LANES=blind-01` printed `0 of 0
 measured`, because `lane` was only filled when the guard was handed one and no brief mentions it.
+The guarded child's environment is scrubbed of every `TDT_` name the tree's non-test sources
+mention (`scripts/`, `harness/`, `backend/app/`, root `conftest.py` and `Makefile`) minus the
+`TDT_` names `Settings` declares: a name the app reads directly (`TDT_API_HOST`) is removed, a
+mis-typed setting still reaches `Settings`, and an identifier such as `OBSERVER_OWNED_TDT_ENV`
+mentions no name.
 `verify-fast` is the gate rather than a kit verb, and it is the one guarded target whose own cost passes the kit's caps
 (a measured suite peaks at 2 053 MB), so it raises `KIT_CAP`/`KIT_TIMEOUT` **target-locally**: the
 row proves the gate ran, and the guard may not become the gate's new way to fail. Both fields are
@@ -438,7 +445,7 @@ while the append-only JSONL still held all 89. Retention bounds what a run *wrot
 runs an ingest left in the lake, and the report refuses if `rows_stored` ever drops below it — so
 the policy can change back only loudly. Two
 fields the guard writes at the call site, because no later reader can know either: **`class`**
-(`lane`/`review`/`gate`/`build`; `TDT_CLASS` when a caller sets it, else `gate` when the capacity
+(`lane`/`review`/`gate`/`build`; `MEMGUARD_CLASS` when a caller sets it, else `gate` when the capacity
 policy put the run behind the gate rung, else `lane`) and **`bytes_out`** (the child's stdout length,
 measured as the redirect target's growth through a copy of fd 1 — `null`, never `0`, when stdout is a
 terminal or a pipe, because wrapping the child's stdout would change what it sees). `gate` as
