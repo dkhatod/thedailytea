@@ -7,9 +7,10 @@ is only exercised by the night it guards is a ratchet whose own refusal nobody h
 tests build the junit shape pytest emits and run the check against **the committed list**, proving
 all three verdicts on one input each:
 
-1. **the shipped list is green** — a report in which exactly the frozen ids fail reads exit 0;
+1. **the shipped list is green** — a report in which exactly the frozen ids fail reads exit 0
+   (the list is empty since 16 Dec, so the report is the all-green one and the check still reads 0);
 2. **a new id is red** — the same report with one extra failure is `NEW RED`;
-3. **a silent fix is red** — the same report with one frozen id passing is `FIXED`, because a list
+3. **a silent fix is red** — a non-empty list whose frozen id passes is `FIXED`, because a list
    that absorbs an improvement is the defect inverted.
 
 The report is generated here rather than committed, so a shrinking list shrinks the fixture with
@@ -53,7 +54,9 @@ def _report(tmp_path: Path, results: dict[str, bool]) -> Path:
 
 def test_the_shipped_list_reads_green_against_a_report_of_itself(tmp_path: Path) -> None:
     known = known_reds.load()
-    assert known, "an empty list is legal only once the suite is green; then this test says so"
+    # `assert known, "an empty list is legal only once the suite is green; then this test says so"`
+    # was dropped in `e4b11dd43` because the list is empty since 16 Dec and this test still has to
+    # read the shipped empty list green; the nightly's `NEW RED` plus a full green suite replace it.
     report = _report(
         tmp_path, dict.fromkeys(known, False) | {"scripts/tests/test_x.py::test_ok": True}
     )
@@ -77,10 +80,12 @@ def test_a_red_that_is_not_on_the_list_is_refused(
 def test_a_listed_red_that_goes_green_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    known = known_reds.load()
-    fixed = sorted(known)[0]
-    report = _report(tmp_path, {test: test == fixed for test in known})
-    assert known_reds.main(["--report", str(report)]) == known_reds.FINDING
+    # A synthetic row: the shipped list is empty since 16 Dec, and the refusal must still be proved.
+    fixed = "scripts/tests/test_x.py::test_frozen"
+    path = tmp_path / "list.toml"
+    path.write_text(f'[[red]]\nid = "{fixed}"\nreason = "a reason"\n')
+    report = _report(tmp_path, {fixed: True})
+    assert known_reds.main(["--list", str(path), "--report", str(report)]) == known_reds.FINDING
     out = capsys.readouterr().out
     assert f"FIXED    {fixed}" in out, "a row that stayed after its fix is the defect inverted"
     assert "delete its row in the same commit" in out

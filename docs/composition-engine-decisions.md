@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
-verified: 2026-12-14
+verified: 2026-12-16
 ---
 
 # Composition decisions: inputs, stories, cuts and pictures
@@ -33,9 +33,11 @@ gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`).
 
 The five editorial signals are favourite, continuity, rarity, freshness and sitting fit
 (`curated/editor/signals.py`). Style rows price them; a signal without the fact needed for its reason
-cannot claim it. Feature selection, the lead and page form are distinct: for example, picture capacity
-can affect lead ordering (`curated/editor/order.py`), even though it is not one of the five feature
-signals. Source and kind penalties encourage variety; they are not a guarantee of it.
+cannot claim it. Feature selection, the lead and page form are distinct: the lead's rank is the editor's weight
+alone (`curated/editor/lead.py`, re-exported by `order.py`), and a plate chooses the form the page
+draws, never admits or demotes a candidate (ADR-0123 decision 3) — picture capacity is recorded
+beside the rank as a form fact, and is not one of the five feature signals. Source and kind
+penalties encourage variety; they are not a guarantee of it.
 
 ## Duplicate, story, desk and pairing are different relationships
 
