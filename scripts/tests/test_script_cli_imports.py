@@ -43,10 +43,11 @@ sys.path.insert(0, str(REPO))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Every top-level script module except the package marker. Pin so a new one cannot go unchecked.
-#: 169 since `lane/review-verdict` added `scripts/review_verdict.py` (168: `lane/config-explain`'s
-#: `config_explain.py`; 167: `lane/followups-2`'s `check_sizes_guard.py`; 166: `lane/pin-collapse`'s
-#: `rederive.py`).
-EXPECTED = 172
+#: 167: 172 at `lane/followups-3` minus the five engine A/B modules moved to
+#: `scripts/probes/` (169 since `lane/review-verdict` added `scripts/review_verdict.py`;
+#: 168: `lane/config-explain`'s `config_explain.py`; 167: `lane/followups-2`'s
+#: `check_sizes_guard.py`; 166: `lane/pin-collapse`'s `rederive.py`).
+EXPECTED = 167
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.
 _PROBE = (

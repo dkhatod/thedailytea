@@ -525,7 +525,7 @@ why = """`make defect-replay` — replays a recorded defect to prove a fix holds
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
-entry = "scripts/engine_ab.py"
+entry = "scripts/probes/engine_ab.py"
 why = """`make engine-ab` — the A/B of two engines over the same material. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
 

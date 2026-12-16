@@ -149,7 +149,7 @@ named patterns.
 | `scripts/check_examples.py` | 679 | renderer | — | explain_tables,receipts | gate: every documented command runs once; row list |
 | `scripts/check_sizes_delta.py` | 186 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
 | `scripts/cost.py` | 659 | renderer | cost,tests | explain_tables | argument query: prices one pytest command from the lake |
-| `scripts/cover.py` | 206 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
+| `scripts/cover.py` | 207 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
 | `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
 | `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
 | `scripts/impact.py` | 543 | printer | impact,impact-base,verify-changed | — | argument (FILE/branch): reverse import closure query |
@@ -185,7 +185,7 @@ named patterns.
 | `scripts/check_sizes.py` | 446 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel,reel-loop,reel-serve,reel-warm | — | builds, serves and warms the edition reel |
-| `scripts/engine_ab.py` | 639 | renderer | engine-ab | — | composition A/B rig: composes and shoots two editions |
+| `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: composes and shoots two editions |
 | `scripts/evidence.py` | 298 | printer | evidence,lane-start | lanes_ledger,receipts | resolves and prints an evidence path (CLI echo) |
 | `scripts/export_faces.py` | 145 | printer | faces,faces-check | styles | writes the reader's @font-face blocks and face variables from the style rows |
 | `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |

@@ -15,6 +15,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "probes"))
 sys.path.insert(0, str(SCRIPTS / "edition_reel"))
 sys.path.insert(0, str(SCRIPTS.parent / "backend"))
 sys.path.insert(0, str(SCRIPTS.parent))

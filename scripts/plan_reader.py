@@ -36,7 +36,7 @@ from typing import Any
 from pydantic import ValidationError
 
 SCRIPTS = Path(__file__).resolve().parent
-for _path in (SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
+for _path in (SCRIPTS, SCRIPTS / "probes", SCRIPTS / "edition_reel", SCRIPTS.parent / "backend"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 

@@ -143,7 +143,7 @@
     ["scripts/compose_overlay.py", "art"],
     ["scripts/cover.py", "art"],
     ["scripts/curated_store.py", "art"],
-    ["scripts/engine_ab*", "art"],
+    ["scripts/probes/engine_ab*", "art"],
     ["scripts/export_faces.py", "art"],
     ["scripts/export_tokens.py", "art"],
     ["scripts/fetch_*", "art"],

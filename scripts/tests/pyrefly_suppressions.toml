@@ -198,7 +198,7 @@ count = 3
 reason = "`plan`/`page` are `dict[str, object]` fixtures, so `plan[\"frames\"]` and `page[\"primitives\"]` are `object` values that hold lists of dicts at run time"
 
 [[suppression]]
-file = "scripts/engine_ab.py"
+file = "scripts/probes/engine_ab.py"
 tool = "type"
 kind = "arg-type"
 count = 1

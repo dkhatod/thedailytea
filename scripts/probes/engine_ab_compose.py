@@ -1,7 +1,7 @@
 """Compose one corpus day, count what it cost, and draw every page through the reader.
 
-The engine half of the A/B instrument (`scripts/engine_ab.py` is the command; the artefact is
-`scripts/engine_ab_index.py`). Four things live here, and each has one job:
+The engine half of the A/B instrument (`scripts/probes/engine_ab.py` is the command; the artefact is
+`scripts/probes/engine_ab_index.py`). Four things live here, and each has one job:
 
 - **the pin** — a style copy whose ladder is one step (`pin_style`), or any style parameter at all
   (`restyle_style`). Both copy; neither edits the style it is handed, because `Style` is frozen
@@ -35,8 +35,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 REEL = ROOT / "scripts" / "edition_reel"
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REEL))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "backend"))

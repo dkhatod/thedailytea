@@ -239,7 +239,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
-    "scripts/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
+    "scripts/probes/engine_ab.py": ("different", "composition A/B rig: composes and shoots two editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
         "different",
