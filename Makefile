@@ -954,6 +954,23 @@ find:
 owns:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make owns TERM=<word> (e.g. enlarge)'; exit 2; }
 	uv run python scripts/owns.py "$(TERM)" $(ARGS)
+# --- The one text search (`scripts/repo_search.py`) ---
+# `make find` answers "does this concept exist"; this answers "where does this string appear", and
+# it exists because bare `rg` returned 127 in three lanes in one night while `command -v rg`
+# succeeded -- empty stdout that reads exactly like "no matches". It resolves a binary **by running
+# it** (`rg` on PATH, the absolute `/Users/dkat/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints
+# which one it used and what that one hides, and refuses with exit 2 when none runs. It also refuses
+# to report a miss until the same binary in the same tree finds the known-present control phrase
+# (`make search-selftest`'s, one owner), because a blind search is the only thing that imitates an
+# absence. `ARGS` passes the tool's own flags: `ARGS=--no-ignore` walks what `.ignore` hides,
+# `ARGS=-i` ignores case.
+# Exit 0 the search ran and answered (hits, or a proved miss) · 2 the search did not run.
+#   make search TERM=rank                          # the search a lane should type first
+#   make search TERM=rank ARGS=--no-ignore         # including the gitignored trees
+.PHONY: search
+search:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make search TERM=<pattern>'; exit 2; }
+	uv run python scripts/repo_search.py "$(TERM)" $(ARGS)
 
 # --- Which command prints a number about this noun (`scripts/measure.py`) ---
 # `make find` answers "does a concept already exist"; this answers the other half of the two blind

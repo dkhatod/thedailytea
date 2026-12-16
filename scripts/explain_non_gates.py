@@ -29,15 +29,16 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 from __future__ import annotations
 
 from explain_discovery_pages import DISCOVERY_PAGES  # pyrefly: ignore[missing-import]
+from explain_non_gates_lane import LANE_NON_GATES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
 # Why each of these is not a gate. The rule is in the module docstring: the answer must be in
 # this line, not in the exit code. Alphabetical, because nobody hunts for a recipe here; they
 # arrive from the census or from a red somebody blamed on the wrong thing.
-#: The pages a reader reads *before* a gate can answer -- `find`, `measure`, `owns` -- live in
-#: `explain_discovery_pages.py`: this file was at 699 of its 700 lines, and the ceiling's remedy is
-#: a new module with one responsibility, not a shorter row.
+# `LANE_NON_GATES` is spliced first: the four look-up verbs moved to their own table when this one
+# reached 699 of its 700 lines, and `explain_non_gates_lane.py` says where that line is drawn.
 NON_GATES: tuple[NonGate, ...] = (
+    *LANE_NON_GATES,
     *DISCOVERY_PAGES,
     NonGate(
         target="adoption",
@@ -127,18 +128,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "code reports only that the card rendered. The door is the thing this target is, and "
             "`scripts/tests/test_tool_inventory.py::test_first_minute` holds the rc 0, the single "
             "pointer and the rows that resolve"
-        ),
-    ),
-    NonGate(
-        target="concepts",
-        does=(
-            "checks the ledger against the tree it renders (`--check` is the default); "
-            "`ARGS=--write` is the only form that writes"
-        ),
-        because=(
-            "the writing form is explicit because a no-argument write regenerated a tracked "
-            "file and destroyed another lane's uncommitted ledger - twice; the bare form checks, "
-            "exits 1 when the ledger is stale, and never writes"
         ),
     ),
     NonGate(
