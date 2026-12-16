@@ -142,10 +142,11 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
             source_columns = _table_columns(conn, f"{_MERGE_ALIAS}.{_quoted(table)}")
             aliases = {new: old for owner, old, new in COLUMN_RENAMES if owner == table}
             pairs: list[tuple[str, str]] = []
-            for target in target_columns if source_columns is not None else []:
-                source = target if target in source_columns else aliases.get(target, "")
-                if source in source_columns:
-                    pairs.append((target, source))
+            if source_columns is not None:
+                for target in target_columns:
+                    source = target if target in source_columns else aliases.get(target, "")
+                    if source in source_columns:
+                        pairs.append((target, source))
             plan.append((table, pk, pairs))
             if table in _CONFLICT_TABLES and pairs:
                 conflicts[table] = _conflict_count(conn, table, pk, pairs)
