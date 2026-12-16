@@ -790,10 +790,11 @@
    ],
    "importers": [
     "harness/scenarios/observe.py",
+    "scripts/impact_frontend.py",
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 538,
+   "lines": 543,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -1643,7 +1644,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 296,
+   "lines": 335,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1971,9 +1972,9 @@
   },
   "selftest": {
    "total": 82,
-   "code": 28,
+   "code": 29,
    "docs": 7,
-   "tests": 22,
+   "tests": 21,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -1990,6 +1991,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
+    "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
     "scripts/fact_seeds.py",
     "scripts/memguard.sh",
@@ -2022,7 +2024,6 @@
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
-    "scripts/tests/test_explain_setup_steps.py",
     "scripts/tests/test_kit_receipts.py",
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2031,11 +2032,11 @@
    ]
   },
   "tip-audit": {
-   "total": 47,
+   "total": 50,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 10,
+   "records": 13,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2725,7 +2726,7 @@
    ]
   },
   "scenarios": {
-   "paths": 124,
+   "paths": 125,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2833,6 +2834,7 @@
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
+    "scripts/impact_frontend.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
@@ -2931,7 +2933,7 @@
    "max": 5067
   },
   "tip-audit": 409,
-  "tip-audit checks": 60,
+  "tip-audit checks": 63,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -2949,15 +2951,15 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18281,
+  "explain map": 18291,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 108,
+  "targets": 109,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 70,
+  "non_gate": 71,
   "unclassified": 0
  },
  "counts": {
@@ -2974,7 +2976,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38450,
+  "orphan_lines": 38494,
   "views_without_ir": 0
  }
 }
