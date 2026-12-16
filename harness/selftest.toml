@@ -111,14 +111,17 @@ valid = { args = ["TERM=enlarge"], expect = "row" }
 # word. Both name what is missing rather than printing an empty table with exit 0.
 invalid = { args = [], expect = "refuses" }
 
-[[instrument]]
-name = "tip-audit"
+[[registered]]
 entry = "scripts/tip_audit.py"
-command = "make tip-audit"
-timeout = 60
-invoker = "manual, and after any lane that touches `sabotage*`, `knob_proofs*`, `harness/scenarios/` or `harness/selftest.toml`: the four walls each certify a tree, and a wall's green is only current while the files it reads are the files it read. This is the comparison that costs 0.2 s instead of a 44 s mutation run"
-valid = { args = [], expect = "text" }
-invalid = { args = ["--nonsense"], expect = "refuses" }
+why = """`make tip-audit` — the four walls' certificates against this tree, and (since 16 Dec) the
+staleness refusal on the *ordinary* page rather than only under `--require-tip`. Registered rather
+than judged: its exit 0 is a fact about the tree, not about the tool — "all four certificates are
+current and signed" — so `expect = "text"` cannot grade it. A `valid` probe would read green only
+on a tree whose four walls were re-read (100 s of wall commands) and red on a lane that moved one,
+which is the refusal working exactly as designed; a `refuses` probe would be a claim that the tool
+is *supposed* to fail on any tree. Its falsifiers are `scripts/tests/test_tip_audit.py` and
+`scripts/tests/test_tip_stamps.py` (57 together), and the four numbers it certifies are the rows
+for `sabotage`, `knob-proofs`, `scenarios` and `parity`."""
 
 [[instrument]]
 name = "vocabulary"

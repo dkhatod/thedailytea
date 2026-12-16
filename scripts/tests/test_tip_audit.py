@@ -223,6 +223,75 @@ def test_a_repeated_or_mixed_mode_is_a_refusal(argv: list[str]) -> None:
     assert tip_audit.main(argv) == 2
 
 
+# --- the default page: the staleness check is not a flag ------------------------------------
+def _stale_walls(root=tip_audit.ROOT):
+    """The wall table with one certificate older than this tree, and the rest current.
+
+    Only the *freshness* is fabricated, because it is the input under test: the row is the real
+    `sabotage` wall and the real sha its certificate was read at, so `certs` produces the refusal a
+    lane actually reads, remedy line and all.
+    """
+    return [
+        ("sabotage", "guards that bit", "e201aa01f", "STALE", "red"),
+        ("parity", "make targets · instruments", "870136f90", tip_audit.OK, "green"),
+    ]
+
+
+def test_a_stale_certificate_reds_the_default_page(monkeypatch, capsys) -> None:
+    """Red first: the test the default page did not have, on the tree that read all-clear.
+
+    Until 16 Dec `main` called `certs` only under `--require-tip`, so one `STALE` wall beside a
+    current one printed `0 red` and exited 0 -- the staleness was *computed* for the wall's own
+    line and then dropped from the total, which is this file's defect class one level up: a
+    reading that cannot see its subject reads as no reds. Against that code the exit is 0 and the
+    first assertion fails; everything it checks was true of the stale tree and invisible.
+    """
+    monkeypatch.setattr(tip_audit, "walls", _stale_walls)
+    code = tip_audit.main([])
+    page = capsys.readouterr().out
+    assert code == 1, f"a page carrying a stale certificate may not exit 0:\n{page}"
+    first = page.splitlines()[0]
+    assert "1 of 2 wall(s) STALE" in first, f"the stale count leads the page: {first}"
+    assert "1 red" in first, f"and so does the red count: {first}"
+    assert "staleness checked" in first, f"the page says what it did: {first}"
+    assert "(STALE" in page, f"the stale wall's own line says so too:\n{page}"
+    assert "walls-refresh" in page, "a refusal a lane cannot clear is a wall, not a gate"
+
+
+def test_the_flag_and_the_default_are_one_gate(capsys) -> None:
+    """`--require-tip` keeps its meaning by the default now having it: prove the merge.
+
+    Both argv print the same page and exit the same on this tree, whose four certificates are
+    current (`test_the_real_tree_carries_no_stale_certificate`). The flag survives because CI, the
+    Makefile and four docs name that argv -- a documented command that stops working is a wall
+    wearing a gate's name -- not because it selects a different reading, and this assertion is
+    what stops it drifting back into being the only gate.
+    """
+    assert tip_audit.main([]) == 0
+    default = capsys.readouterr().out
+    assert tip_audit.main(["--require-tip"]) == 0
+    strict = capsys.readouterr().out
+    assert default == strict, "two argv, one gate: a page that differs is a check that differs"
+    first = strict.splitlines()[0]
+    assert "0 red" in first and "0 of 4 wall(s) STALE" in first, first
+    assert "staleness checked" in first, first
+
+
+def test_a_page_that_skipped_the_comparison_cannot_read_green(monkeypatch, capsys) -> None:
+    """A mode that does not run `certs` must not vouch for the tree, whatever it printed.
+
+    The exit code is the page's claim, so it is not `len(failures)` alone: a page whose staleness
+    check never ran has compared nothing, and comparing nothing is not `0 red`. This closes the
+    trap for the *next* mode somebody adds -- the first line says `NOT checked`, and the shell
+    sees 1 without a single finding.
+    """
+    monkeypatch.setattr(tip_audit, "certs", lambda audit, root=tip_audit.ROOT: None)
+    assert tip_audit.main([]) == 1, "a page that could not vouch must not exit 0"
+    first = capsys.readouterr().out.splitlines()[0]
+    assert "staleness NOT checked" in first, first
+    assert "0 red" in first, f"and the counts alone must not read as the verdict: {first}"
+
+
 # --- the refusal: a certificate is not older than the tree it is carried onto --------------
 def _repo(tmp_path: Path, monkeypatch) -> Path:
     """A one-file git repo whose single wall depends on that file, and nothing else.
@@ -251,6 +320,16 @@ def _commit(root: Path, message: str) -> None:
         assert tip_audit.git(*args, root=root) is not None
 
 
+def _sign(root: Path, **kw) -> int:
+    """Record this tree as read *with a verdict*: what `refresh` writes after a wall reported.
+
+    `tip_stamps.record` alone is a hand signature -- no `state`, graded `UNSIGNED` and red -- so a
+    test whose baseline is "a certificate was taken here" has to say what the reading said.
+    """
+    kw.setdefault("states", {wall.name: "green" for wall in tip_audit.WALLS})
+    return tip_stamps.record(root, **kw)
+
+
 def _verdict(root: Path) -> list[str]:
     """What the merge step says: the refusal lines only, `wall: why`."""
     audit = tip_audit.Audit()
@@ -267,7 +346,7 @@ def test_a_moved_input_reds_the_merge_by_wall_name_and_both_shas(tmp_path, monke
     only `STALE` is what got scrolled past for three hours.
     """
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     assert _verdict(root) == [], "a recorded certificate must pass on the tree it was read at"
     read_at = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"][
         "sabotage"
@@ -303,7 +382,7 @@ def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, mo
             ),
         ),
     )
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
 
     (root / "second.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "one of the wall's two inputs moved")
@@ -318,11 +397,11 @@ def test_the_refusal_says_how_many_inputs_moved_and_names_the_first(tmp_path, mo
 def test_the_same_tree_again_is_green_after_a_re_read(tmp_path, monkeypatch) -> None:
     """The neighbour on the same tree: `--record` at the moved tree clears it, and only there."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     assert _verdict(root), "precondition: the moved tree refuses"
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     assert _verdict(root) == []
 
 
@@ -343,12 +422,12 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
     _commit(root, "the other wall's subject")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     before = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
 
     (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
     _commit(root, "parity's inputs moved, sabotage's did not")
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     after = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
     assert after["sabotage"] == before["sabotage"], after
     assert after["parity"]["sha"] != before["parity"]["sha"], after
@@ -357,7 +436,7 @@ def test_a_re_read_never_signs_for_a_wall_nobody_read(tmp_path, monkeypatch) -> 
 def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
     """Editing the stamp to a sha that *is* `HEAD` buys nothing: the input set never moved."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root)
@@ -370,7 +449,7 @@ def test_a_forged_stamp_still_reds(tmp_path, monkeypatch) -> None:
 def test_a_revert_to_the_same_bytes_is_green(tmp_path, monkeypatch) -> None:
     """A content certificate, not a history one: a revert puts the input set back, so it holds."""
     root = _repo(tmp_path, monkeypatch)
-    assert tip_stamps.record(root) == 0
+    assert _sign(root) == 0
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
     _commit(root, "a refactor")
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
@@ -382,8 +461,33 @@ def test_recording_on_a_dirty_tree_is_a_refusal(tmp_path, monkeypatch) -> None:
     """A stamp names a commit; a checkout mid-edit is not one, so it cannot mint a certificate."""
     root = _repo(tmp_path, monkeypatch)
     (root / "wall_dep.py").write_text("X = 3\n", encoding="utf-8")
-    assert tip_stamps.record(root) == 2
+    assert _sign(root) == 2
     assert not (root / "tip_stamps.json").exists()
+
+
+def test_a_hand_signed_wall_is_unsigned_and_says_so_on_the_line_a_reader_decides_on(
+    monkeypatch, capsys
+) -> None:
+    """`--record` alone leaves no verdict, and no verdict is not `ok`: the page must not read clear.
+
+    This is the other half of `--record`'s repair. The writing mode may still hand-sign a tree it
+    did not read (it exits 2 and names `make walls-refresh`), and this is the surface that keeps
+    the signature from being mistaken for a certificate: a wall whose inputs match and whose last
+    reading has no verdict is `UNSIGNED` -- counted separately from `STALE`, red, exit 1 -- so
+    no reader has to know which of the two absences it is looking at.
+    """
+    monkeypatch.setattr(
+        tip_audit,
+        "walls",
+        lambda root=tip_audit.ROOT: [("sabotage", "guards that bit", "faf788cd3", "UNSIGNED", "")],
+    )
+    assert tip_audit.main([]) == 1, "current and unmeasured cannot vouch for the tree"
+    page = capsys.readouterr().out
+    first = page.splitlines()[0]
+    assert "0 of 1 wall(s) STALE" in first, f"not stale, and the count says which absence: {first}"
+    assert "1 hand-signed (no verdict)" in first, first
+    assert "(UNSIGNED)" in page, f"and the wall's own line says it:\n{page}"
+    assert "walls-refresh" in page, "a refusal a lane cannot clear is a wall, not a gate"
 
 
 @pytest.mark.parametrize("wall", ["sabotage", "knob-proofs", "scenarios", "parity"])
@@ -392,7 +496,7 @@ def test_every_wall_is_stamped_with_a_sha(wall: str) -> None:
     stamped = {one[0]: one[1:] for one in tip_audit.walls()}
     assert wall in stamped, sorted(stamped)
     number, sha, state, read = stamped[wall]
-    assert number and sha and state in {tip_audit.OK, "STALE"}
+    assert number and sha and state in {tip_audit.OK, "STALE", tip_audit.UNSIGNED}
     assert read in {"", "red", "green"}, f"a certificate's verdict is one of three: {read!r}"
 
 
