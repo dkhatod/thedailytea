@@ -52,6 +52,7 @@ def write(root: Path, rel: str, text: str) -> None:
 def doc(root: Path, line: str) -> None:
     write(root, "docs/adr/0001-a-record.md", f"# A record\n\n{line}\n")
 
+
 # --- a record that writes a whole path is read even with no line and no symbol -------------------
 #
 # ADR-0095 specified the one resolver at `backend/app/core/sources/names.py`. Nobody ever wrote that
