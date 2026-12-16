@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1456 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2621 either way.
+- **1160 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1442 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2602 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1312,21 +1312,16 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Missing` | `scripts/verdict_answer.py::Missing` | A required gate with no usable evidence, and the command that would produce it. | 4 | 6 |
 | `Ran` | `scripts/verdict_answer.py::Ran` | One gate that produced evidence: the command, its exit, and what it said. | 4 | 16 |
 | `Red` | `scripts/verdict_answer.py::Red` | A failure: what kind, where, the premise it relied on, and who said so. | 4 | 8 |
+| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 3 | 57 |
 | `append` | `scripts/life_sources.py::append` | Append only what is new, one JSON object per line, and never rewrite an old row. | 3 | 10 |
 | `Escalated` | `scripts/verdict_answer.py::Escalated` | A changed path the declared list says this gate cannot judge, and who judges instead. | 2 | 11 |
 | `LifeError` | `scripts/life_sources.py::LifeError` | A source this tool could not read; the caller prints it and exits 2. | 2 | 2 |
 | `Measure` | `scripts/ops_types.py::Measure` | What one step produced: the verdict, and the facts the page needs from it. | 2 | 11 |
 | `Name` | `scripts/reachable_graph.py::Name` | Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file. | 2 | 42 |
-| `PageChange` | `scripts/probes/engine_ab_index.py::PageChange` | One row of the report: a page, the kind of change, and the numbers that moved. | 2 | 10 |
-| `Pair` | `scripts/probes/engine_ab_index.py::Pair` | Two engines of one day, and the page-by-page difference between them. | 2 | 29 |
 | `Ran` | `scripts/ops_types.py::Ran` | One child: its verdict, its seconds, and the text it printed (kept, never re-read). | 2 | 17 |
 | `Row` | `scripts/report_facts.py::Row` | A fact, its cells, and the one place its rules live. | 2 | 6 |
-| `Selection` | `scripts/impact.py::Selection` | What a branch's change selects, and -- the honest half -- when it cannot be attributed. | 2 | 52 |
-| `Space` | `scripts/probes/engine_ab_space.py::Space` | How one page spends its room: the foot it leaves, the air inside, the largest hole. | 2 | 17 |
-| `Verdict` | `scripts/probes/engine_ab_index.py::Verdict` | The claim a run was asked to test, and what the run says about it. | 2 | 5 |
 | `as_utc` | `scripts/life_sources.py::as_utc` | A timestamp as UTC, from an ISO string, an epoch number or a datetime. | 2 | 22 |
 | `cut` | `scripts/life_sources.py::cut` | The cut a number was taken at: sha256 and byte size of exactly what this page read. | 2 | 11 |
-| `day_class` | `scripts/probes/engine_ab_index.py::day_class` | Which of the day's two papers an engine composed, in one phrase. | 2 | 3 |
 | `found_nothing` | `scripts/found_nothing.py::found_nothing` | What was searched and the tree it was searched at: the reader's evidence that it ran. | 2 | 3 |
 | `reachability` | `scripts/life_sources.py::reachability` | One git call per sha: reachable, unreachable, or absent from this repository. | 2 | 21 |
 | `read_claims` | `scripts/life_sources.py::read_claims` | Every claim in the one ledger this clone shares (`scripts/lanes.py` owns the path). | 2 | 19 |
