@@ -290,3 +290,172 @@ def test_a_doc_only_change_runs_no_suite_and_says_so(capsys: pytest.CaptureFixtu
     assert code == 0
     assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
     assert "no python changed against the base" in capsys.readouterr().out
+
+
+# --- the plan: what the gate says it will run, after it ran it -------------------------------
+
+PLAN_FILE = " — make tests FILES="
+
+
+def _plan_files(out: str) -> set[str]:
+    """The files the plan names, read out of the printed lines the way a pipe would read them.
+
+    Both shapes are parsed, because both are the plan: one line per file, or -- over the block's
+    budget -- the one command that names every file.
+    """
+    named: set[str] = set()
+    for line in out.splitlines():
+        if PLAN_FILE in line:
+            named.add(line.split(PLAN_FILE, 1)[1].strip())
+        elif line.startswith("  make tests FILES="):
+            named.update(line.split("FILES=", 1)[1].strip().strip('"').split())
+    return named
+
+
+def _ran(out: str) -> set[str]:
+    """The files the run actually executed, read off the receipt line it printed."""
+    receipt = [line for line in out.splitlines() if " · selection make tests FILES=" in line]
+    assert len(receipt) == 1, f"one receipt line names the selection: {out}"
+    return set(receipt[0].split("FILES=", 1)[1].strip().strip('"').split())
+
+
+def test_the_plan_names_exactly_the_files_the_run_ran(capsys: pytest.CaptureFixture[str]) -> None:
+    """The claim this lane is: a set equality, printed on both sides.
+
+    A plan that names one test the run skipped is a lie with a friendly face, so this compares
+    sets rather than counts and asserts the sides are both visible in the output.
+    """
+    selected = _selection(
+        changed=("scripts/impact.py",),
+        tests=("scripts/tests/test_impact.py", "harness/tests/test_scenarios.py"),
+        rule="imports",
+    )
+    run = Recorder(0, 0)
+    assert verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b: selected) == 0
+    out = capsys.readouterr().out
+
+    planned, ran = _plan_files(out), _ran(out)
+    assert planned == ran == set(selected.tests), (planned, ran)
+    assert run.calls[-1] == ("make", "tests FILES=" + " ".join(selected.tests)), run.calls
+    # After the verdict, not before it: a plan printed first promises files, and the promise is
+    # only worth reading once the child's own line is on screen.
+    assert out.index("verify-changed: green") < out.index("plan: 2 test file(s)")
+
+
+def test_plan_only_prints_the_plan_and_spends_no_child(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--plan` is for piping: the plan alone, exit 0, and no stage paid for to answer."""
+    run = Recorder()
+    code = verify_changed.main(
+        ["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: _selection()
+    )
+
+    assert code == 0, code
+    assert run.calls == [], f"a plan is a question about the diff, not a gate: {run.calls}"
+    out = capsys.readouterr().out
+    assert all(line.startswith(("plan:", "  ")) for line in out.splitlines() if line), out
+    assert "verify-changed:" not in out, out
+    assert _plan_files(out) == {"scripts/tests/test_mod.py"}, out
+
+
+def test_plan_with_nothing_attributable_says_so_and_exits_non_zero(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Never an empty success: a pipe must tell "nothing to run" from "nothing wrong"."""
+    run = Recorder()
+    empty = _selection(changed=("scripts/mod.py",), tests=())
+    code = verify_changed.main(["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: empty)
+
+    assert code != 0, "an empty plan that exits 0 reads as a pass"
+    assert code != 2, "2 is the refused base's code, not the empty plan's"
+    assert run.calls == [], run.calls
+    out = capsys.readouterr().out
+    assert "no test is attributable to these files" in out, out
+    assert _plan_files(out) == set(), out
+
+    doc_only = _selection(changed=(), tests=())
+    assert (
+        verify_changed.main(["--plan", "--base", "HEAD"], run=run, select=lambda _r, _b: doc_only)
+        != 0
+    )
+    assert "no python changed against the base" in capsys.readouterr().out
+
+
+def test_a_selection_over_the_block_budget_still_names_every_file(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ten lines at most, and no file dropped to fit them: the cap is on lines, not on the set."""
+    many = _selection(tests=tuple(f"scripts/tests/test_m{i:02d}.py" for i in range(12)))
+    run = Recorder(0, 0)
+    assert verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b: many) == 0
+    out = capsys.readouterr().out
+
+    plan = [line for line in out.splitlines() if line.startswith(("plan:", "  "))]
+    assert len(plan) <= 10, plan
+    assert _plan_files(out) == set(many.tests), out
+
+
+def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[str]) -> None:
+    """A change spread over areas has no subject in this view, so the index is named."""
+    spread = _selection(changed=("backend/app/x.py", "scripts/y.py"))
+    assert (
+        verify_changed.main(
+            ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: spread
+        )
+        == 0
+    )
+    assert "make owns TERM=" in capsys.readouterr().out
+
+    one_area = _selection(changed=("scripts/y.py",))
+    verify_changed.main(
+        ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: one_area
+    )
+    assert "make owns TERM=" not in capsys.readouterr().out
+
+
+def test_plan_mode_keeps_the_refusal_before_any_plan(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Same refusal in both modes: a plan scoped against a guessed base is the trap one layer up."""
+    guess = verdict_base.Base("f" * 40, verdict_base.FALLBACK)
+    monkeypatch.setattr(verify_changed.verdict_base, "resolve", lambda _explicit: guess)
+    monkeypatch.setattr(
+        verify_changed.verdict_base, "distance", lambda _ref: verdict_base.STALE_COMMITS + 1
+    )
+    run = Recorder()
+
+    code = verify_changed.main(["--plan"], run=run, select=lambda _r, _b: _selection())
+
+    assert code == 2, code
+    assert run.calls == [], run.calls
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out, out
+    assert "plan:" not in out, "a refused base has no plan to print"
+
+
+def test_no_plan_is_printed_where_no_selection_ran(capsys: pytest.CaptureFixture[str]) -> None:
+    """The counterexample to the set equality: a plan must not survive a path that ran nothing.
+
+    A static red, a doc-only branch and the whole-suite fallback all run files the plan never
+    named, so a plan printed on any of them would be the one lie worth guarding against.
+    """
+    cases = {
+        "static red": (_selection(), (1,)),
+        "doc only": (_selection(changed=(), tests=()), (0,)),
+        "fallback": (_selection(tests=(), fallback="no importer: x"), (0, 0)),
+    }
+    for name, (selection, codes) in cases.items():
+        run = Recorder(*codes)
+        verify_changed.main(["--base", "HEAD"], run=run, select=lambda _r, _b, s=selection: s)
+        out = capsys.readouterr().out
+        assert "plan:" not in out, f"{name} ran files the plan did not name: {out}"
+
+    refused = _selection(tests=(), fallback="declared plugin load site")
+    assert (
+        verify_changed.main(
+            ["--plan", "--base", "HEAD"], run=Recorder(), select=lambda _r, _b: refused
+        )
+        == 1
+    )
+    out = capsys.readouterr().out
+    assert "no test is attributable to these files" in out, out
+    assert "declared plugin load site" in out, "the plan repeats the graph's own refusal"

@@ -28,6 +28,15 @@ construction to a subprocess, a fixture, a `conftest.py` and a declared plugin l
 cannot attribute a change it prints the reason and runs the whole suite instead. A scoped gate that
 silently ran fewer tests than the risk would be worse than the slow one it replaced.
 
+**The plan is the receipt's file list, and it is printed after the verdict.** The discovery layer
+(`make find`, `measure`, `owns`) was unused because nothing broke when a lane skipped it, so the
+one place every lane already stands now says what it ran: the test files attributable to the diff,
+each with the one command that runs it, and a line naming `make owns TERM=` when the change has no
+single subject. It is read off the same `Selection` whose `FILES=` the run was handed, never off a
+second listing — a plan is worth printing only where it *equals* what ran. `--plan` prints that
+block alone, for piping, and exits 1 when it names no test: an empty plan that exits 0 would read
+as a pass.
+
 Exit: the child's own code — the static stage's, the selected run's, or the whole suite's. Never a
 summary's, and never a pipeline's (the defect `scripts/tests_cmd.py` was written to end).
 """
@@ -65,6 +74,12 @@ from scripts.impact import select as impact_select  # noqa: E402
 #: order without a 700-second suite.
 Selector = Callable[[Path, str], Selection]
 
+#: Test files the plan prints one per line. Eight, not ten: the block also carries its header and,
+#: when the change has no single subject, the index verb, and the whole plan is a ten-line budget.
+#: A longer selection gets the one command that runs all of it -- the command this gate ran -- so
+#: the plan never shortens its own file list to fit.
+PLAN_FILES = 8
+
 
 def verdict(code: int) -> str:
     """`green`, or `red, exit N (make's code, not a count)`.
@@ -75,6 +90,59 @@ def verdict(code: int) -> str:
     above this receipt because the child inherits stdio; this line must not look like them.
     """
     return "green" if code == 0 else f"red, exit {code} (make's code, not a count)"
+
+
+def unattributed(found: Selection) -> str:
+    """Why no single test file is attributable, in the words the plan prints.
+
+    Three shapes, and each is a measurement rather than a gap: the graph refused to attribute the
+    change (its own reason), the branch changed no python at all, or the graph named no test.
+    """
+    if found.fallback:
+        return found.fallback
+    if not found.changed and not found.removed:
+        return "no python changed against the base — the static stage is the whole answer"
+    return "empty selection: no test reaches these files through an import"
+
+
+def plan_lines(found: Selection) -> list[str]:
+    """The plan: the test files attributable to this diff, each with the command that runs it.
+
+    Read off the same `Selection` the run hands to `make tests`, never off a second listing: a
+    plan is worth printing only where it *equals* what ran, and one that names a test the run
+    skips is a lie with a friendly face. Ten lines at most.
+    """
+    if not found.tests:
+        return [f"plan: no test is attributable to these files — {unattributed(found)}"]
+    scope = f"{len(found.tests)} test file(s) against {found.base}"
+    if len(found.tests) > PLAN_FILES:
+        # One command names every file, and it is the one this gate ran: nothing is dropped to
+        # fit the budget, which is the only way a capped plan could lie about a set.
+        lines = [f"plan: {scope} — one command, the one this gate runs:", f"  {found.command()}"]
+    else:
+        lines = [f"plan: {scope}, each with the one command that runs it"]
+        lines += [f"  {test} — make tests FILES={test}" for test in found.tests]
+    areas = sorted({path.split("/", 1)[0] for path in found.changed or found.removed})
+    if len(areas) > 1:
+        # A change spread over areas has no single subject, and the import graph is the wrong index
+        # for "what is this about": the domain-noun map is the right one, named so it can be used.
+        lines.append(
+            f"  the subject is unclear ({len(areas)} areas: {', '.join(areas)}) —"
+            " `make owns TERM=<a domain noun>` names who owns it"
+        )
+    return lines
+
+
+def print_plan(found: Selection) -> int:
+    """`--plan`: the plan alone, and a non-zero exit when it names no test.
+
+    An empty plan that exits 0 is the empty success this lane exists to end: a pipe, or a lane,
+    would read "nothing to run" as "nothing failed". 1 is this mode's own "empty" -- 2 stays the
+    refused base's, and a plan never spends a child to answer.
+    """
+    for line in plan_lines(found):
+        print(line)
+    return 0 if found.tests else 1
 
 
 def _run(argv: list[str], run: Runner) -> tuple[int, float]:
@@ -105,6 +173,12 @@ def main(
         help="the ref this lane is against; default: the claim this checkout recorded, else the "
         "merge base with main (scripts/verdict_base.py owns the choice and prints the reason)",
     )
+    parser.add_argument(
+        "--plan",
+        action="store_true",
+        help="print only the plan -- the test files this diff is attributable to and the one "
+        "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
+    )
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. `origin/main` used to be the default here while the
     # static stage had just learned to refuse it: on this feature line that named a base 1 082
@@ -115,6 +189,11 @@ def main(
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
     base = chosen.ref
+    if args.plan:
+        # Only the plan, because this mode is for piping, and its first line carries the base the
+        # set was scoped against. No child runs: the plan answers a question about the diff, and
+        # the gate that spends the seconds is the default mode.
+        return print_plan(select(ROOT, base))
     print(f"verify-changed: base {base} - {chosen.why}")
     started = time.monotonic()
 
@@ -173,6 +252,11 @@ def main(
         f" · {found.cap_cost()}"
         f" · selection {found.command()}"
     )
+    # After the verdict, and only where a selection actually ran: a plan printed before the run
+    # would promise files, and printing one after the whole-suite fallback would name files that
+    # were not the ones run. Same `found`, so the list is the `FILES=` the child was handed.
+    for line in plan_lines(found):
+        print(line)
     return code
 
 
