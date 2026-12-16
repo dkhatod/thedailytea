@@ -83,66 +83,27 @@ mutants between them). What the queue therefore cannot see, stated precisely:
 
 ### The denominator breathes; the pin does not
 
-The nodeid collection is deterministic **given the filesystem** — two back-to-back runs both read
-8 885 with identical sets — but the *filesystem* includes untracked artefacts that a parametrised
-test discovers. Across this lane the total read 8 859, then 8 878, then 8 885, as kill maps and a
-queue file appeared under `.cache/` and `harness/report/sources/`. The queue count never moved:
-34 before the drift and 34 after, with no entry entering or leaving.
+Two things move the nodeid total, and neither is the suite changing. Both were measured here.
 
-That is the right pair of properties, and it is why the pin is on the queue rather than on the
-suite: `judged_tests` is recorded as context, and a number that drifts with a cache cannot gate a
-commit. If a lane ever needs the denominator itself to be stable, the fix belongs in whatever test
-is discovering artefacts at collection time, not here.
+**A collection taken during a probe is short.** `mutation_probe` writes a residue marker, then
+mutates a module **in place**, so a pytest collection running at that moment sees a repository that
+is briefly not itself and the tests importing that module lose their cases. `scripts/tests` read
+**1 488** and **1 507** while probes ran, against a clean **1 514** read four times — including once
+with `.cache/` removed, to rule artefacts out. The marker is the only signal that says a collection
+is untrustworthy in this way, so `make test-taxonomy` prints it as its own state and marks it
+`ABSENT` while one stands.
 
-**Read the `redundant` rows the same way.** A `redundant` verdict is a claim about kill-sets, so
-under a thin map it is only ever a claim about the modules mapped. Fifteen of the thirty-four
-queued rows are `redundant` because a test killed the same mutants as another and lost on cost — which says nothing about whether the cutout test is redundant for
-cutouts. Every queued row names the twin or the module it lost to, so an owner can check the claim
-before acting on it; do not delete a `redundant` row on the strength of a thin map alone.
+**A per-root collection overwrites the whole-tree cache.** `value_signals.collect` writes one
+`collected.json` per call with whatever roots it was given, and `read_collected` does not check
+which. Collecting one directory — the cheap way to measure it — silently replaces the cache with a
+partial one, and every reader after it judges a fraction of the suite without saying so. After three
+per-root runs the cache held **1 514 of 8 885**. The roots are in the file, so the check is free:
+the tool now marks a partial cache `ABSENT` and names the roots it is missing.
 
-### Which modules to map next
-
-`make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
-touched them in 180 days, and prints the mutation catalogue's size beside that priority. The cost
-column is **measured**, never estimated, because the mapped modules differ by two orders of
-magnitude — an estimate would be wrong for whichever one an owner picked first:
-
-| module | measured cost | mutants judged | detector files |
-|---|---|---|---|
-| `backend/app/core/matte.py` | 82.8 s | 10 | 3 |
-| `backend/app/services/picture_scope.py` | 22.3 s | 10 (8 killed, 80 %) | 1 |
-| `backend/app/services/source_tag_report.py` | 14.2 s | 10 | 0 |
-| `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
-| `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
-
-**Churn is not the whole ranking, and the catalogue is what corrects it.** 34 app modules have
-*nothing the mutation catalogue can break*, so a probe on them returns `0 of 0 judged` and buys
-nothing at any price — `backend/app/core/retention.py` is a `frozenset` of table names and measures
-zero in 33 s. The sharpest example is `backend/app/composition/layout.py`: the highest churn × reach
-in the whole tree (11 test files × 15 commits) and **0 mutable constructs**. `--propose` sorts those
-last and labels them `CANNOT BE MEASURED`, so the top of the list is spent on modules a map can
-actually judge.
-
-A full pass at the top of that ranking is hours, not minutes, and a module that yields one mutant
-buys almost nothing: the denominator is what a map is worth, so prefer fewer modules with denser
-mutation sets over more modules with `--max 1`.
-
-**And the baseline is the second gate.** A probe first runs every test that imports the module, to
-prove the tree is green before it breaks anything. Two of the four modules measured here never got
-that far — `pytest exit 124`, the baseline timed out — so a map was impossible at any `--max`:
-
-| module | test files importing it | outcome |
-|---|---|---|
-| `backend/app/core/weather_prefs.py` | 2 | green, 1.9 s, 1 mutant judged |
-| `backend/app/core/matte.py` | 12 | green, 82.8 s, 10 judged |
-| `backend/app/curated/flow/book.py` | 89 | **baseline timeout** (`exit 124`) |
-| `backend/app/curated/contracts/facts.py` | 247 | **baseline timeout** (`exit 124`) |
-
-So a module is worth a map when it has something to mutate **and** few enough importers to baseline
-green inside `--deadline`. Both failures restored their bytes and left no residue. The practical
-target is a module under roughly a dozen importers — which is why both maps that exist are in
-`backend/app/core/`: the modules with the most churn in this repo are the ones a line-mutation probe
-cannot measure cheaply, and that, not the arithmetic, is why 94 % of the suite is unmeasured.
+The queue count never moved through any of it — 34 at 8 859, at 8 885, and with the cache removed.
+That is the right pair of properties, and it is why the pin is on the queue rather than on the suite:
+`judged_tests` is recorded as context, and a number that moves with a cache or a running probe cannot
+gate a commit.
 
 ## Absence is not a zero
 

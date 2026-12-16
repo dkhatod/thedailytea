@@ -102,6 +102,7 @@ sys.path.insert(0, str(ROOT))
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import mutation_residue  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_health  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import test_value  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
@@ -109,6 +110,8 @@ from test_taxonomy_report import (  # noqa: E402 - the page, which decides nothi
     CLASSES,
     QUEUING,
     Signal,
+    collection_note,
+    collection_state,
     document,
     headline,
     proposal,
@@ -282,6 +285,15 @@ def signal_states(maps: Sequence[Path], lake: Path, empty: Sequence[str] = ()) -
         )
     except value_signals.Missing as gap:
         states.append(Signal("refusal", False, 0, f"ABSENT -- not 0. {gap.why}: {gap.command}"))
+    count, whole_tree, standing = collection_state()
+    states.append(
+        Signal(
+            "collection",
+            bool(count) and whole_tree and not standing,
+            count,
+            collection_note(count, standing, whole_tree),
+        )
+    )
     seconds, _flake, cost = value_signals.load_cost(lake)
     states.append(
         Signal(

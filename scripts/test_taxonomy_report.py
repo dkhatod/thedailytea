@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
+import mutation_residue  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 
 if TYPE_CHECKING:  # `test_taxonomy` imports *this* module, never the reverse
@@ -312,3 +313,62 @@ def document(
             for one in ordered
         ],
     }
+
+
+# --- the collection, as a state rather than a count -----------------------------------------
+
+
+def collection_state() -> tuple[int, bool, bool]:
+    """(nodeids, the cache covers all three roots, a mutation residue marker is standing).
+
+    `value_signals.read_collected` returns the nodeids and does not check which roots they came
+    from, while `collect` writes ONE cache file per call with whatever roots it was given. So a
+    per-root collection -- the cheap way to measure one directory -- silently replaces the whole-tree
+    cache with a partial one, and every reader after it judges a fraction of the suite without
+    saying so. It happened here: after three per-root runs the cache held 1514 of 8885.
+
+    The roots are in the file, so the check is free. This module refuses to present a partial cache
+    as the collection.
+    """
+    import json as _json
+
+    path = value_signals.CACHE / "collected.json"
+    standing = bool(mutation_residue.refusal(ROOT).strip())
+    if not path.is_file():
+        return 0, False, standing
+    try:
+        document = _json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, _json.JSONDecodeError):
+        return 0, False, standing
+    nodeids = list(document.get("nodeids") or ())
+    want = {str(one) for one in value_signals.TESTS}
+    return len(nodeids), set(document.get("roots") or ()) == want, standing
+
+
+def collection_note(count: int, standing: bool, whole_tree: bool = True) -> str:
+    """What the nodeid collection is worth, and why a count taken mid-probe is not it.
+
+    `mutation_probe` writes a residue marker before it mutates a module **in place**, so a pytest
+    collection taken during a probe is collected against a repository that is briefly not itself:
+    the test files that import the mutated module lose their cases. Measured in this lane --
+    `scripts/tests` read 1488 and 1507 while probes ran, against a clean 1514 read four times,
+    including once with `.cache/` removed to rule artefacts out.
+
+    A queue pinned on a short collection is a queue whose denominator is a moment of someone else's
+    mutation. The marker is the only signal that says so, so it is printed as its own state.
+    """
+    if not count:
+        return "ABSENT -- not 0. No nodeid collection: run `make test-value` once to cache it"
+    if standing:
+        return (
+            f"{count} nodeid(s), but A MUTATION RESIDUE MARKER IS STANDING -- a collection taken"
+            " while a probe mutates a module in place is short by the tests that import it"
+            " (measured here: 1488 and 1507 against a clean 1514). Re-collect before pinning"
+        )
+    if not whole_tree:
+        return (
+            f"{count} nodeid(s) and THE CACHE IS A PARTIAL TREE -- it does not cover"
+            f" {', '.join(str(one) for one in value_signals.TESTS)}; a per-root collect overwrote"
+            " it. Re-collect all three roots or the queue judges a fraction of the suite"
+        )
+    return f"{count} nodeid(s) over all three roots, no residue marker standing"

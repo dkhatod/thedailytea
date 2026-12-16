@@ -1,6 +1,6 @@
 {
   "about": "The deletion queue from scripts/test_taxonomy.py over test_value's classes: unproven and redundant tests on files a kill map reached. Nothing here is deleted automatically, and unmeasured tests are never in it.",
-  "generated": "2026-12-16T04:10:25+00:00",
+  "generated": "2026-12-16T04:12:38+00:00",
   "count": 34,
   "denominator": {
     "modules": 3,
@@ -25,6 +25,11 @@
       "present": true,
       "rows": 246,
       "note": "246 code(s) a reader is shown, 243 owned by one test -- measured"
+    },
+    "collection": {
+      "present": true,
+      "rows": 8885,
+      "note": "8885 nodeid(s) over all three roots, no residue marker standing"
     },
     "cost": {
       "present": false,
