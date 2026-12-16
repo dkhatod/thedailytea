@@ -485,8 +485,8 @@ def test_a_partial_refresh_signs_only_the_wall_that_ran(tmp_path, monkeypatch) -
         tip_audit,
         "WALLS",
         (
-            ("sabotage", "guards that bit", ("wall_dep.py",)),
-            ("parity", "make targets", ("other.py",)),
+            tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), ""),
+            tip_audit.Wall("parity", "make targets", ("other.py",), ""),
         ),
     )
     (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
