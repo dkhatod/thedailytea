@@ -139,6 +139,55 @@ def layout_of(root: str | Path) -> Layout:
     return Layout(path_roots=roots("path_roots"), scan_roots=roots("scan_roots"))
 
 
+@dataclass(frozen=True)
+class DataEdge:
+    """A file a test opens or launches by path: declared in `[[visibility.data_edges]]`.
+
+    `selector_closure` answers static AST imports only, so a data file a test opens by path
+    (`evidence/projection/census.json`) or a python writer it launches (`census.py`) has no
+    import edge and `scripts/impact.py` cannot attribute a change to it. The row is **declared**
+    in `harness/harness.toml`, the checkout's data like `path_roots`, never inferred: `glob`
+    matches the whole repo-relative path (`Path.full_match`, as `LoadSite.glob` does), `tests`
+    are the test files that consume the file, and `why` says why the edge is a declaration.
+    """
+
+    glob: str
+    tests: tuple[str, ...]
+    why: str
+
+
+def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
+    """The checkout's `[visibility] data_edges` rows, or `()` when it declares none.
+
+    The same posture as :func:`layout_of`: a missing file, table or malformed row answers empty,
+    because this library has no opinion about a tree it was not told about. A malformed or stale
+    row in *this* repository is loud in `scripts/tests/test_blind_inventory.py`, which pins it.
+    """
+    try:
+        import tomllib
+
+        raw = (Path(root) / "harness/harness.toml").read_bytes()
+        table = tomllib.loads(raw.decode("utf-8"))
+    except Exception:
+        return ()
+    rows = table.get("visibility", {}).get("data_edges", [])
+    edges: list[DataEdge] = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        glob, tests = row.get("glob"), row.get("tests")
+        if not isinstance(glob, str) or not isinstance(tests, list):
+            continue
+        named = tuple(item for item in tests if isinstance(item, str))
+        edges.append(DataEdge(glob=glob, tests=named, why=str(row.get("why", ""))))
+    return tuple(edges)
+
+
+def is_declared(rel_file: str, edges: tuple[DataEdge, ...]) -> bool:
+    """A path is placed by declaration only when its row names at least one test."""
+    return any(edge.tests and edge.glob and Path(rel_file).full_match(edge.glob) for edge in edges)
+
+
 class LoadSite(NamedTuple):
     """A consumer that is not an import: files that some code opens by path.
 
