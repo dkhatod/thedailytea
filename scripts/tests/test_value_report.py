@@ -158,6 +158,8 @@ def test_the_nightly_primes_both_signals_a_fresh_runner_lacks_and_reads_advisory
         assert "_RC" not in str(named[name].get("run", "")), f"{name} must not feed the verdict"
     assert order.index(mates) < order.index(worth)
     assert order.index(memory) < order.index(worth)
+    assert order.index(memory) < order.index("Upload accumulated nightly lake")
+    assert order.index(memory) > order.index("Merge previous lake with tonight")
     assert "scripts/test_value.py --kill-map" in str(named[mates]["run"])
     assert "--deadline 240" in str(named[mates]["run"]), "120 s truncated main's 174.82 s"
     assert "scripts/mem_profile.py" in str(named[memory]["run"])
