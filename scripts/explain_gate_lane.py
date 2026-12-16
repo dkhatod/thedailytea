@@ -155,9 +155,9 @@ LANE_GATES: tuple[Gate, ...] = (
             "all six are green"
         ),
         cost=(
-            "256 s locally on this lane's diff (37 test file(s) selected: 233 s of tests; static "
-            "delta 5.1 s, parity trio 8.6 s, tip-audit 5.0 s); verify-changed alone was 11.9 s "
-            "on a doc-only diff, and CI adds setup-uv + uv sync (not measured)"
+            "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "
+            "static delta 7.0 s, parity trio 9.3 s, tip-audit 5.9 s); verify-changed alone was "
+            "11.9 s on a doc-only diff, and CI adds setup-uv + uv sync (not measured)"
         ),
         when=(
             "in CI on every pull request and push (verify.yml's `Landing floor` step, BASE = "
