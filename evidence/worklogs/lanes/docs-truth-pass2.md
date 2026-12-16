@@ -1,7 +1,7 @@
 # docs-truth-pass2 — work log
 
 **Wall clock:** 2026-12-16T15:13:12-05:00 → 2026-12-16T15:25:00-05:00   **Commands:** 3   **Guarded seconds:** unknown
-**Tip at start:** 83c719a08   **Tip at end:** 83c719a08   **Files touched:** 21
+**Tip at start:** 4916eeb55   **Tip at end:** 8f7c918e8   **Files touched:** 26
 
 ## LOG
 

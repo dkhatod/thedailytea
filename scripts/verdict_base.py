@@ -4,7 +4,7 @@ A stacked branch's merge base with anything fixed is a guess, so a lane inside o
 its siblings' commits (measured: 633 files, none the lane's, 295 commits ahead). The base has to
 be recorded, and the claim is a record of a moment in one checkout:
     make verdict    # base 4f2a1c9d (recorded when lane "cover" claimed these paths, 42m ago)
-    make verdict ARGS='--base origin/main'   # the caller's own answer, still the override
+    make verdict ARGS='--base <sha>'   # the caller's own answer, still the override
 Three answers, in this order, printed beside the verdict:
 1. **`--base`**: the caller chose it.
 2. **this checkout's live claim**: the sha recorded when it claimed; widening keeps it, and a

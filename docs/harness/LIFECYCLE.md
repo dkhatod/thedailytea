@@ -152,7 +152,7 @@ of passing `None` into `claim_rows`.
 
 ```
 make land-gate ARGS="--sha 965ad0f4d"                  # base defaults to the landing's parent
-make land-gate ARGS="--sha 965ad0f4d --base 1084f1eaa --json"
+make land-gate ARGS="--sha 965ad0f4d --base <sha> --json"
 make land-gate ARGS="--sha 965ad0f4d --keep"           # leave the checkout to re-read
 uv run python scripts/land_gate.py --sha 965ad0f4d     # the same, without make
 ```
