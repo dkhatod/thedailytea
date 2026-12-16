@@ -303,6 +303,29 @@ def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
     )
 
 
+def test_a_red_reading_at_another_tree_is_re_read(tmp_path, monkeypatch) -> None:
+    """A red reading is not a clearance: a fix outside the table must re-sign the wall.
+
+    Measured on the real tree at `45e0668f2`: `sabotage` was read red at `36bb805d5` (two gates
+    running a spawn count), the fix landed in `scripts/tests/suppression_ratchet.py` -- a file the
+    wall's input table does not name -- so the digest never moved and `refresh` skipped a red wall
+    whose tree was gone. A red reading says the wall was red *there*; only a re-read says what it
+    says here.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=1)))
+    assert tip_stamps.refresh(root) == 0, "precondition: a reported red is a signed reading"
+    assert _stamps(root)["sabotage"]["state"] == "red", _stamps(root)
+    (root / "README.md").write_text("a fix the table does not name\n", encoding="utf-8")
+    _commit(root, "the fix lands outside the declared inputs")
+
+    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")))
+    assert tip_stamps.refresh(root) == 0
+    stamp = _stamps(root)["sabotage"]
+    assert stamp["state"] == "green", "the re-read at this tree is what signs it green"
+    assert stamp["sha"] == tip_audit.git("rev-parse", "--short", "HEAD", root=root), stamp
+
+
 def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> None:
     """The banner: every stale wall, its last measured seconds, and the total, before any run.
 
