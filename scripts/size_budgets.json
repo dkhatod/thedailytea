@@ -1621,6 +1621,7 @@
   "scripts/tests/test_page_end.py": 409,
   "scripts/tests/test_page_pictures.py": 91,
   "scripts/tests/test_plan_reader.py": 461,
+  "scripts/tests/test_reds.py": 715,
   "scripts/tests/test_reel_warm.py": 130,
   "scripts/tests/test_refetch_predating.py": 127,
   "scripts/tests/test_report.py": 477,
