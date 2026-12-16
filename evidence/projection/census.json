@@ -1540,7 +1540,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 687,
+   "lines": 692,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1970,11 +1970,11 @@
    ]
   },
   "selftest": {
-   "total": 78,
+   "total": 82,
    "code": 28,
-   "docs": 7,
-   "tests": 20,
-   "records": 23,
+   "docs": 8,
+   "tests": 22,
+   "records": 24,
    "code_files": [
     ".github/workflows/nightly.yml",
     "Makefile",
@@ -2010,6 +2010,7 @@
     "harness/tests/fixtures/p8-toy/check.py",
     "harness/tests/fixtures/p8-toy/selftest.toml",
     "harness/tests/selftestfix.py",
+    "harness/tests/test_nightly_jobs.py",
     "harness/tests/test_observer_refusals.py",
     "harness/tests/test_ops.py",
     "harness/tests/test_ops_verdicts.py",
@@ -2025,15 +2026,16 @@
     "scripts/tests/test_kit_receipts.py",
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
+    "scripts/tests/test_trial_report.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 45,
+   "total": 46,
    "code": 24,
    "docs": 3,
    "tests": 10,
-   "records": 8,
+   "records": 9,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2972,7 +2974,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38424,
+  "orphan_lines": 38429,
   "views_without_ir": 0
  }
 }

@@ -25,7 +25,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -35,6 +34,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import trial_report  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 BRIEFS = Path(__file__).resolve().parents[2] / "harness-local" / "agent-workflow" / "briefs"
 
@@ -340,12 +340,10 @@ def test_the_script_imports_when_selftest_hands_it_pythonpath_on_the_root() -> N
     test inside pytest has this test module's own path entries.
     """
     root = SCRIPTS.parent.resolve()
-    run = subprocess.run(  # noqa: S603 - fixed argv of our own script, no shell
-        [sys.executable, str(SCRIPTS / "trial_report.py"), "--help"],
-        cwd=str(root),
+    run = proc.run(
+        (sys.executable, str(SCRIPTS / "trial_report.py"), "--help"),
+        cwd=root,
         env={**os.environ, "PYTHONPATH": str(root)},
-        capture_output=True,
-        text=True,
         timeout=20,
     )
-    assert run.returncode == 0, run.stderr
+    assert run.code == 0, run.stderr

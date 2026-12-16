@@ -91,6 +91,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reachable", ("make reachable",)),
     ("fact", ("make fact", "make facts")),
     ("explain", ("make explain",)),
+    ("config", ("make config",)),
     ("view", ("make view",)),
     ("escapes", ("make escapes",)),
     ("impact", ("make impact", "make impact-base")),
