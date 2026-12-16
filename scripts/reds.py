@@ -444,6 +444,11 @@ def _found_by_problem(found_by: str, root: Path) -> str:
             "say 'YYYY-MM-DD <which review> (<citation>)'"
         )
     citations = [one or two for one, two in CITATION.findall(found_by)]
+    # A parenthesised citation is often prose that CONTAINS a backticked path, and the parenthesised
+    # branch captures the prose with its backticks, so the path inside was never tried (measured
+    # twice, 15 and 16 Dec). Every backticked span inside a captured citation is a candidate too.
+    for one in list(citations):
+        citations += [span for span in re.findall(r"`([^`]+)`", one) if span != one]
     if not citations:
         return f"review row whose found_by {found_by!r} cites nothing: name {CITATION_FORMS}"
     if not any(_resolves(one, root) for one in citations):
