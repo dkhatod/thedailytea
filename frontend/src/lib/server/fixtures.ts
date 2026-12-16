@@ -78,7 +78,7 @@ const LAYOUT: FrozenLayout = {
   ],
 };
 
-const demoItems: EditionItem[] = [
+const paperItems: EditionItem[] = [
   // ---- Front Page: a lead across the page, then two stories of equal length.
   item(
     "front",
@@ -369,7 +369,7 @@ export const PLACED: Edition = {
     leadingPx: 26,
     columnPx: 320,
   },
-  items: demoItems.map((entry, index) => {
+  items: paperItems.map((entry, index) => {
     const pageIndex = Math.min(PLACED_PAGES.length - 1, Math.floor(index / 3));
     const slot = index % 3;
     const wide = slot === 0;
