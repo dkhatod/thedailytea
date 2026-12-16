@@ -30,6 +30,7 @@ import type {
   PageContract,
   PageGeometry,
   Placement,
+  PresentedAs,
   QuietSection,
   Reason,
   TypeSpec,
@@ -445,7 +446,24 @@ function displayFrom(
       // The source line the composer charged: absent on older editions,
       // and then the renderer draws no source line (page-contract §4).
       ...(source ? { source } : {}),
+      // The compact pixel-charged brief (TASK-DK0093): the renderer selects the CSS
+      // from the stored flag, so it must survive the adapter.
+      ...(brief.compact === true ? { compact: true } : {}),
     };
+  }
+  // The block label the composer charged in the rows above a brief block (page-contract §7).
+  const label = text(raw.label);
+  if (label) display.label = label;
+  // The frozen facts about the block a placement belongs to (ADR-0040): why it printed as it did.
+  const presented = isRecord(raw.presented_as) ? raw.presented_as : null;
+  if (presented) {
+    const as: PresentedAs = {};
+    for (const key of ['look', 'width', 'look_adjusted_from', 'look_because', 'width_because'] as const) {
+      const value = text(presented[key]);
+      if (value) as[key] = value;
+    }
+    if (typeof presented.span === 'number') as.span = presented.span;
+    if (Object.keys(as).length > 0) display.presented_as = as;
   }
   // The block label the composer charged on the first entry of a brief block
   // (page-contract §7): the renderer draws it in the two rows above.
