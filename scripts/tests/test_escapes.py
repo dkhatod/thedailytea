@@ -395,6 +395,16 @@ def test_uv_run_a_script_path_or_script_flag_runs_the_file() -> None:
         (["uv", "run", "--no-project", "-s", "scripts/x.py"], False),
         (["uv", "run", "--script", "scripts/x.py", "--flag"], False),
         (["uv", "run", "--quiet", "scripts/x.py"], False),
+        # a path without `.py` is run too: `uv run scripts/run` executes the file (uv 0.13.15).
+        (["uv", "run", "scripts/run"], False),
+        (["uv", "run", "-s", "scripts/run"], False),
+        (["uv", "run", "--script", "scripts/run"], False),
+        (["uv", "run", "--gui-script", "scripts/run"], False),
+        # the flags make even a bare name a script: `uv run -s noext` runs ./noext as Python,
+        # while `uv run noext` looks it up on PATH (and fails here). This pins the flags.
+        (["uv", "run", "-s", "noext"], False),
+        (["uv", "run", "--script", "noext"], False),
+        (["uv", "run", "--gui-script", "noext"], False),
     ]
     for words, read_only in rows:
         assert makefile_census.reads_only(words) is read_only, words
@@ -404,6 +414,9 @@ def test_uv_run_a_script_path_or_script_flag_runs_the_file() -> None:
     assert escapes._executed("uv run -s scripts/x.py arg", "scripts/x.py")
     assert escapes._executed("uv run --script scripts/x.py", "scripts/x.py")
     assert escapes._executed("uv run --gui-script scripts/x.py", "scripts/x.py")
+    assert escapes._executed("uv run scripts/run", "scripts/run")
+    assert escapes._executed("uv run -s noext", "noext")
+    assert not escapes._executed("uv run noext", "noext")
     assert not escapes._executed("uv run cat scripts/x.py", "scripts/x.py")
 
 

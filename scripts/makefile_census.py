@@ -261,8 +261,9 @@ def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
 
     `-m`/`--module` is uv's own boolean Python module flag (`uv run -m unittest x.py`), so the
     next word becomes a `python -m <module>` call and is judged by the same read-only rule.
-    `-s`/`--script`/`--gui-script` run the next path as Python, and a `.py` first tool word is
-    run by uv directly, so both become the `python <script>` form rather than an unknown tool.
+    `-s`/`--script`/`--gui-script` run the next word as a Python script path, and a path-like
+    first tool word (`.py`, `scripts/run`) is run by uv directly, so both become the `python
+    <script>` form rather than an unknown tool.
     """
     if "run" not in args:
         return None
@@ -284,8 +285,8 @@ def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
 
 
 def _uv_run_python(tool: list[str]) -> list[str]:
-    """`uv run <tool...>`: a `.py` path is executed by Python, not looked up as a tool."""
-    if tool and Path(tool[0]).name.endswith(".py"):
+    """`uv run <tool...>`: a path (`x.py`, `scripts/run`) is run, not looked up as a tool."""
+    if tool and (Path(tool[0]).name.endswith(".py") or "/" in tool[0]):
         return ["python", *tool]
     return tool
 
