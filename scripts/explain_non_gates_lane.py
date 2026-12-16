@@ -1,4 +1,4 @@
-"""The look-up verbs, spliced: the non-gates a lane runs before it edits anything.
+"""The lane's own non-gates, spliced: look-ups, the premise check, and one report.
 
 `explain_non_gates.py` owns the declared non-gate table and the rule that draws its line; this is
 the fourth splice of a shape that was already here three times (`explain_gate_shape.py` holds the
@@ -7,11 +7,15 @@ one tuple). It exists for the reason those did: the owner table sat **1 line** u
 700-line budget, so the next classified target could not be added without raising a ceiling or
 compressing a row, and a wall that recurs is a missing seam, not bad luck.
 
-The line between the tables is **what a lane arrives holding**. A row here is one of the four
-verbs that answer "does this already exist / where is it measured / where does this string
-appear" - `find`, `measure`, `search`, and `concepts`, the ledger the first and last of those
-read. Every one is a lookup: its answer is a table or a list of hits on the page, and its refusal
-is an argument nobody passed, not a verdict on the tree. The product's non-gates stay next door.
+The line between the tables is **what a lane reaches for beside its editor**: the verbs that
+answer "does this already exist / where is it measured / where does this string appear" - `find`,
+`measure`, `search`, and `concepts`, the ledger the first and last of those read - the premise
+check it arrives holding (`brief-check`), and the report over what the harness has measured about
+itself - the test-value queue (`test-taxonomy`). Every one's answer is a table, and a non-zero
+exit is a refusal or a red on its own artefact (a missing argument, a queue that would not be the
+rule), not a verdict on the product. `lake`, the other report, is an `Alias` of `adoption`'s own
+entry in `scripts/explain_targets.py`: its recipe is `adoption`'s verbatim, so it has no row of
+its own here. The product's non-gates stay next door.
 
 Nothing in this file is code: it is the declaration that `explain_targets.census()` reads through
 `explain_non_gates.NON_GATES`.
@@ -21,7 +25,8 @@ from __future__ import annotations
 
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
-#: The look-up verbs, one row each, moved here verbatim from the owner table.
+#: The lane's own non-gates: the look-up verbs moved here verbatim from the owner table, plus
+#: the premise check and the report over the harness's own test measurements.
 LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="concepts",
@@ -77,6 +82,23 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "review. Bare `rg` returned 127 in three lanes in one night while `command -v rg` "
             "succeeded, and empty stdout read exactly like `no matches`; that is why the "
             "refusal lives in the command instead of in a gate a lane must remember to type"
+        ),
+    ),
+    NonGate(
+        target="test-taxonomy",
+        does=(
+            "prints the taxonomy over `test_value`'s classes, the deletion queue at its own "
+            "denominator and the controls; `ARGS=--check` is the ratchet over the committed "
+            "queue (plus map drift) typed by hand, exit 1 on red, `ARGS=--queue` the only "
+            "writer, `ARGS=--propose` ranks modules to map"
+        ),
+        because=(
+            "the answer is the page, not the exit code: with no nodeid collection it printed "
+            "`THE HEADLINE: unknown` and exited 0, because absence is a printed state and not a "
+            "red. The ratchet that turns red on a grown committed queue is "
+            "`scripts/tests/test_taxonomy.py` in the suite, not this target; report mode's exit "
+            "2 is `queue_of`'s fresh measurement finding a class and its arithmetic disagreeing "
+            "- the queue would not be the rule - and it never reads the committed file"
         ),
     ),
 )

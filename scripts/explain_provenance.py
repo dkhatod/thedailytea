@@ -68,6 +68,16 @@ class Provenance:
 #: 19), and `make explain` prints the count. What is never legal is a target with no row at all -
 #: that is a target nobody decided about, which is the defect this table exists to name.
 PROVENANCE: tuple[Provenance, ...] = (
+    Provenance(
+        "brief-check",
+        "none",
+        0,
+        "manual",
+        declared="`harness/selftest.toml` registers it under `[[registered]]`, not "
+        "`[[instrument]]` - a row that ran it would prove the tool answers over one machine's "
+        "private briefs - so nothing invokes it and no code reads the refusal; the reader is the "
+        "lane that typed it as its second command",
+    ),
     Provenance("briefs-lint", "none", 0, "manual"),
     Provenance(
         "capacity-report",
@@ -284,6 +294,16 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="read by `scripts/life.py`, where `covered_by_gate` rises on that row "
         "(docs/harness/LIFECYCLE.md); `harness/selftest.toml` registers it rather than running it, "
         "so the lander types it after a merge",
+    ),
+    Provenance(
+        "lake",
+        "none",
+        0,
+        "manual",
+        declared="one printer, two names: the recipe is `adoption`'s verbatim, and the "
+        "`[[instrument]]` row in harness/selftest.toml that invokes and grades it runs `make "
+        "adoption` - `gate:selftest` is that row's cell, not this name's. Its reader is the "
+        "audit's reviewer asking what the lake says, not code this tree can count",
     ),
     Provenance(
         "lane-start",
@@ -535,6 +555,16 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("test-env-stripped", "none", 1, "ci:verify.yml"),
     Provenance("test-health", "none", 0, "manual"),
+    Provenance(
+        "test-taxonomy",
+        "harness/report/test-taxonomy-queue.json",
+        0,
+        "manual",
+        declared="`ARGS=--queue` is the only writer and the committed file is read by "
+        "`scripts/tests/test_taxonomy.py`, its own test, which this row's convention never "
+        "counts; no workflow or `[[instrument]]` row runs the target, so its reader is the "
+        "person who asked for the taxonomy instead of the ratchet the suite runs",
+    ),
     Provenance(
         "tip-audit",
         "none",
