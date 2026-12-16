@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -70,13 +69,8 @@ def is_head_spelling(ref: str) -> bool:
         return False
 
     def commit(spec: str) -> str | None:
-        done = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ("git", "rev-parse", "--verify", "-q", spec),  # noqa: S607 - git is on PATH
-            cwd=check_sizes.ROOT,
-            capture_output=True,
-            text=True,
-        )
-        return done.stdout.strip() if done.returncode == 0 else None
+        done = proc.run(("git", "rev-parse", "--verify", "-q", spec), cwd=check_sizes.ROOT)
+        return (done.text_out or "").strip() if done.code == 0 else None
 
     head = commit("HEAD^{commit}")
     return head is not None and commit(f"{ref}^{{commit}}") == head
