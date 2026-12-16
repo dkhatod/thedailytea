@@ -5,8 +5,9 @@
       "sha": "8dfd34ea0"
     },
     "parity": {
-      "inputs": "e425d592694e02cd",
-      "sha": "8dfd34ea0"
+      "inputs": "7b81713db5f3f5df",
+      "seconds": 8.5,
+      "sha": "baad64bc0"
     },
     "sabotage": {
       "inputs": "3395fae95fb35851",
