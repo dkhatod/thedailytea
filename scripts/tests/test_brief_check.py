@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
-import re
 
 import pytest
 
@@ -214,23 +213,39 @@ def test_an_escaped_pipe_in_a_command_cell_is_a_command_not_a_cell_break(tmp_pat
     assert code == 0 and lines[0].startswith("OK"), lines
 
 
-def test_the_sweep_is_bounded_and_says_how_many_were_green(capsys):
-    """Relative to the corpus this checkout carries: 185 here, 126 from main checkout, 0 elsewhere.
+def test_the_sweep_is_bounded_and_says_how_many_were_green(tmp_path, capsys, monkeypatch):
+    """40 fixture briefs, 6 with a table: one line per row and per table brief, not per file.
 
-    A hardcoded total is the private-corpus assumption that made this test fail in a worktree made
-    from the main checkout -- the same class as a stale count in a brief, from the other direction.
+    The checkout's own briefs are gitignored local state (325-417 files here), so a bound on the
+    printed line count only means something against a corpus this test controls.
     """
+    briefs = tmp_path / "briefs"
+    briefs.mkdir()
+
+    monkeypatch.setattr(brief_check, "_briefs", lambda _root: [])
     code = brief_check.main(["brief_check.py"])
     out = capsys.readouterr().out.splitlines()
-    total = len(brief_check._briefs(ROOT))
-    if not total:
-        assert code == 2, "a checkout with no briefs must refuse, not pass"
-        assert "measured nothing" in out[-1], out
-        return
-    count = [line for line in out if line.startswith(f"{total} briefs: ")]
-    assert len(count) == 1, count
+    assert code == 2, "a checkout with no briefs must refuse, not pass"
+    assert "measured nothing" in out[-1], out
+
+    with_table = 6
+    for n in range(40):
+        body = "# A brief under test\n\nno premise table here\n"
+        if n < with_table:
+            body = (
+                "# A brief under test\n\n| premise | command |\n|---|---|\n"
+                f"| the premise index lives there | `{REAL_PATH}` |\n"
+            )
+        (briefs / f"brief-{n:02d}.md").write_text(body)
+    monkeypatch.setattr(brief_check, "_briefs", lambda _root: sorted(briefs.glob("*.md")))
+    code = brief_check.main(["brief_check.py"])
+    out = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    count = [line for line in out if line.startswith("40 briefs: ")]
+    assert len(count) == 1, out
+    assert count[0].startswith(f"40 briefs: {with_table} exit 0 — "), count[0]
+    assert f"{40 - with_table} with no table" in count[0], count[0]
     exit_line = [line for line in out if line.startswith("brief-check: exit ")]
-    assert len(exit_line) == 1, exit_line
-    green = re.match(rf"{total} briefs: ({total}) exit 0", count[0])
-    assert code == (0 if green else 1), count[0]
+    assert len(exit_line) == 1, out
+    assert code == 1, count[0]
+    assert len(out) == with_table * 2 + 3, out
     assert len(out) <= 30, f"{len(out)} lines: the sweep must stay a table, not a transcript"
