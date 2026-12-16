@@ -228,3 +228,77 @@ def test_the_documented_depth_is_the_boundary_and_one_edge_past_it_is_cap_hit(
     found_past = impact.select(_chain(past, edges=depth + 1), "HEAD")
     assert found_past.tests == (), found_past.tests
     assert found_past.cap_hit, "one edge past the cap must be reported, not silently dropped"
+
+
+# --- a data file a test opens by path: declared, because no import names it ------------------
+
+EDGE = (
+    '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+    '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+    'tests = ["scripts/tests/test_mod.py"]\n'
+    'why = "written by a script and opened by path in the test; no import statement names it"\n'
+)
+
+
+def test_a_declared_data_file_change_selects_the_test_that_opens_it(tmp_path: Path) -> None:
+    """`changed()` reads `.py` only, so a JSON edit is invisible to the import graph.
+
+    `evidence/projection/census.json` is opened by path in `test_projection_census.py`: a branch
+    that re-derived it selected nothing for it and left the guard's red outside the composed gate
+    (reviews/surface-ratchet.json, reviews/p7-night-dispatch.json). The edge is declared in
+    `[visibility] data_edges` -- one row per data file -- and selected as its own rung.
+    """
+    root = _committed(
+        tmp_path,
+        **{
+            "evidence__projection__census.json": '{"counts": {}}\n',
+            "harness__harness.toml": EDGE,
+        },
+    )
+    _write(root, "evidence/projection/census.json", '{"counts": {"universe": 2}}\n')
+    found = impact.select(root, "HEAD")
+    assert found.changed == (), found.changed
+    assert found.data == ("evidence/projection/census.json",), found.data
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert found.rule.startswith("data"), found.rule
+
+
+def test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass(
+    tmp_path: Path,
+) -> None:
+    """The counterexample: an undeclared data file adds no edge, and the gate must not invent one.
+
+    A wrong match is worse than no match -- selecting another project's test would make a scoped
+    green say nothing about the file that moved -- so only a declared row places a data change,
+    and `route()` still reads it as doc-only (the suite is not run for it).
+    """
+    root = _committed(tmp_path, **{"data__unclaimed.json": "{}\n"})
+    _write(root, "data/unclaimed.json", '{"x": 1}\n')
+    found = impact.select(root, "HEAD")
+    assert found.changed == (), found.changed
+    assert found.data == (), found.data
+    assert found.tests == (), found.tests
+    assert found.fallback == "", found.fallback
+
+
+def test_this_checkout_declares_the_census_data_edge() -> None:
+    """The live row, pinned here beside the selector that reads it: deleting it is a red test.
+
+    A dropped row does not error -- it quietly returns the branch to "nothing was measured" for a
+    census change, which is the whole defect. The declared test file must also exist, or the rung
+    selects a path pytest cannot run.
+    """
+    row = next(
+        (
+            edge
+            for edge in impact.data_edges(impact.ROOT)
+            if Path("evidence/projection/census.json").full_match(edge.glob)
+        ),
+        None,
+    )
+    assert row is not None, "no [visibility] data edge claims evidence/projection/census.json"
+    assert "scripts/tests/test_projection_census.py" in row.tests, row.tests
+    assert row.why.strip(), "a declared edge says why it is declared, not inferred"
+    for test in row.tests:
+        assert (impact.ROOT / test).is_file(), f"declared data-edge test {test} is not a file here"
