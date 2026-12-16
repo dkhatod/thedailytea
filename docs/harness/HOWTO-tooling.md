@@ -146,3 +146,16 @@ only** — a screenshot, not data.
 `harness-local/corpus/INVENTORY.md` counts items per file, so it answers *"how big is this pool"* and **not** *"which
 directory is a pool"* — it is hand-maintained and untracked (gitignored with all of `harness-local/`), so it is a map of
 *this* machine. Measured 16 Dec: three blind lanes spent 10–20 minutes each finding the table above.
+
+## `uv run python scripts/rederive.py` - the generated pins, one command in one order
+
+Five pins move when a script or a scope moves, and each already had its own writer: the projection census
+(`evidence/projection/census.json`), the script-population `EXPECTED` in
+`scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
+page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`). `rederive.py`
+runs those writers in the order that keeps them true: census, `EXPECTED`, reachable counts, report page,
+stamps. It refuses rather than blanks: a writer that exits non-zero fails the run (2), an unclassified
+census orphan or a reachable row with no hand `why`/`expires` is named (1), never invented. On a dirty tree
+it derives the worktree pins and skips the two commit-pinned artefacts (report page, stamps) with a line
+saying why: commit, then run it again. The table of what each pin derives, what it cannot, and the order is
+the docstring of `scripts/rederive.py`.

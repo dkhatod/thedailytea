@@ -57,10 +57,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,6 +76,10 @@ SCOPES = (
     ("harness/tests", ".py", 700),
     ("plugins", ".py", 700),
     ("scripts", ".py", 700),
+    # `evidence/projection/census.py` is a writer with a hand CLASSES map, and `evidence/tier/
+    # counts.py` a census script: both code-like `.py` a lane changes, previously in no scope at
+    # all, so `--changed` refused to measure them instead of holding a ceiling.
+    ("evidence", ".py", 700),
 )
 
 #: Written down because a rule with invisible exceptions is not a rule.
@@ -190,43 +192,6 @@ def ledger_base() -> tuple[str | None, str]:
     return None, chosen.why
 
 
-def lines_at_ref(ref: str) -> dict[str, int]:
-    """Per-path line counts at `ref`, through one throwaway worktree.
-
-    The gate's own words are "no growth". A recorded budget remembers the last
-    accepted size, but a file that was already over it before this branch has
-    debt nobody in this branch caused; without this floor every lane inherits
-    that debt as its own failure and the gate stops being about the change.
-    """
-    worktree = Path(tempfile.mkdtemp(prefix="size-base-"))
-    try:
-        add = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", "worktree", "add", "--detach", str(worktree), ref],  # noqa: S607 - git is on PATH
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if add.returncode != 0:
-            raise SystemExit(f"size: git worktree add {ref} failed: {add.stderr.strip()}")
-        counts: dict[str, int] = {}
-        for rel, _size, _ceiling in tracked_files(root=worktree):
-            path = worktree / rel
-            try:
-                counts[rel] = len(path.read_text(encoding="utf-8").splitlines())
-            except (OSError, UnicodeDecodeError):
-                continue
-        return counts
-    finally:
-        subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", "worktree", "remove", "--force", str(worktree)],  # noqa: S607 - git is on PATH
-            cwd=ROOT,
-            capture_output=True,
-            check=False,
-        )
-        shutil.rmtree(worktree, ignore_errors=True)
-
-
 #: How many near-budget rows one run prints before it summarises the rest.
 NEAR_SHOWN = 6
 
@@ -314,7 +279,12 @@ def main(argv: list[str]) -> int:
     # The floor a file is measured from: the caller's `--base`, else this lane's own base. Both
     # are "the size before this change", which is why one ref answers both questions.
     floor_ref = args.base or (own_ref if own is not None else None)
-    base_counts = lines_at_ref(floor_ref) if floor_ref else {}
+    if floor_ref:
+        import check_sizes_base  # pyrefly: ignore[missing-import] - a sibling script
+
+        base_counts = check_sizes_base.lines_at_ref(floor_ref)
+    else:
+        base_counts = {}
     # Two different readings, named separately and counted per FILE: a recorded budget
     # is the ratchet (this file grew); a ceiling is the design cap, named as debt when a
     # budget is on file and fatal only for a file with none. A file can breach both, and

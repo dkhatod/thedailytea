@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -30,9 +31,10 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 CENSUS = ROOT / "evidence" / "projection" / "census.json"
 
 
-def _baselines() -> dict[str, object]:
+def _baselines() -> dict[str, Any]:
     """The recorded page bytes, loaded the way `test_projection_census.py` loads them."""
-    return json.loads(CENSUS.read_text(encoding="utf-8"))["byte_baselines"]  # type: ignore[no-any-return]
+    loaded = json.loads(CENSUS.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], loaded["byte_baselines"])
 
 
 def _run(script: str, *args: str) -> proc.Ran:
@@ -114,7 +116,7 @@ def test_walls_clean_page_equals_the_recorded_baseline() -> None:
     """On a clean tree with fresh certificates the page is the pinned 409 B / 60 checks."""
     base = _baselines()
     got = _run("scripts/view.py", "walls")
-    checks = int(base["tip-audit checks"])  # type: ignore[arg-type]
+    checks = int(base["tip-audit checks"])
     if not _clean_tip_audit_page(got.stdout):
         pytest.skip("tree is dirty or a wall certificate is stale: the baseline is the clean read")
     assert f"tip-audit: {checks}/{checks} check(s) pass" in got.stdout

@@ -133,6 +133,7 @@
    ],
    "importers": [
     "evidence/projection/census.py",
+    "scripts/rederive.py",
     "scripts/tip_stamps.py",
     "scripts/view.py"
    ],
@@ -160,6 +161,7 @@
     "walls-refresh"
    ],
    "importers": [
+    "scripts/rederive.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -433,6 +435,7 @@
     "verify-static-changed"
    ],
    "importers": [
+    "scripts/check_sizes_base.py",
     "scripts/check_sizes_delta.py",
     "scripts/check_sizes_write.py",
     "scripts/upkeep.py",
@@ -442,7 +445,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 476,
+   "lines": 446,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -1150,6 +1153,7 @@
     "verify-static"
    ],
    "importers": [
+    "scripts/rederive.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -1993,9 +1997,9 @@
    ]
   },
   "tip-audit": {
-   "total": 36,
-   "code": 23,
-   "docs": 1,
+   "total": 38,
+   "code": 24,
+   "docs": 2,
    "tests": 10,
    "records": 2,
    "code_files": [
@@ -2014,6 +2018,7 @@
     "scripts/known_reds.py",
     "scripts/measure.py",
     "scripts/reader_floor.py",
+    "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_discovery.py",
     "scripts/size_budgets.json",
@@ -2910,7 +2915,7 @@
    "renderer": 33,
    "printer": 52
   },
-  "orphan_lines": 38068,
+  "orphan_lines": 38038,
   "views_without_ir": 0
  }
 }
