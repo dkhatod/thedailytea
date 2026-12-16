@@ -1,0 +1,39 @@
+# P7 Bombadil trial — per-night dispatch of nightly.yml on land/final5.
+#
+# GitHub starts a `schedule:` workflow only from the default branch (`main`), and main's
+# nightly.yml carries no bombadil-sources job; land/final5 is not the default branch, so its
+# own `schedule:` never fires. This one job runs the same command night 1 used
+# (`gh workflow run nightly.yml --ref land/final5`), once a night inside the trial's approved
+# nights 2-10 only (docs/bombadil-trial-design.md): 2026-12-17..2026-12-25 UTC. The date
+# window is checked before the dispatch, so a forgotten removal cannot buy an eleventh night.
+# `actions: write` lives on this job alone and the token makes one API call; no checkout and
+# no third-party action. Delete this file with the trial
+# (scripts/tests/test_bombadil_trial.py names it).
+name: bombadil-night-dispatch
+
+on:
+  schedule:
+    # 08:37 UTC: off-peak and off the hour, after main's own 08:17 nightly start.
+    - cron: "37 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch nightly.yml on land/final5 for the Bombadil trial
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          today=$(date -u +%F)
+          if [ "$today" \< "2026-12-17" ] || [ "$today" \> "2026-12-25" ]; then
+            echo "outside the trial's nights 2-10 window (2026-12-17..2026-12-25 UTC); skipping"
+            exit 0
+          fi
+          gh workflow run nightly.yml --repo "$REPO" --ref land/final5

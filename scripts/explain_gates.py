@@ -621,7 +621,7 @@ GATES: tuple[Gate, ...] = (
         cost=(
             "about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)"
         ),
-        when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
+        when="nightly bombadil-sources job, dispatched on land/final5 from main (never a PR)",
         sha="6f0b7ced7",
         prevents=(
             "source settings were hand-written checkboxes with no schema contract and no "

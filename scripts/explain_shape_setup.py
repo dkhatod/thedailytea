@@ -41,9 +41,9 @@ SETUP_RULES: tuple[StepRule, ...] = (
         "the visibility lake and worth report: priming, reports; advisory, never blocks",
     ),
     StepRule(
-        r"visibility\.duckdb|\bgh api\b|\bgh run download\b",
+        r"visibility\.duckdb|\bgh api\b|\bgh run download\b|\bgh workflow run\b",
         SETUP,
-        "lake housekeeping: finds, downloads, merges and prunes the accumulated lake",
+        "gh CLI housekeeping/dispatch: lake artifacts, the trial's nightly; judges nothing",
     ),
     StepRule(
         r"PYTHONPATH=harness/bin", SETUP, "computes the selector shadow escapes; writes a row"

@@ -13,11 +13,29 @@ mounts today, the source-settings card on `/papers/[slug]/sources`. The old v5 s
 date, and nothing runs on a pull request.
 **Delete after:** `2026-12-26` (10 nights from `Approved:`). The date is read by
 `scripts/tests/test_bombadil_trial.py`, which fails from 2026-12-27 until the trial is deleted:
-remove the spec, the dependency, the make target and the nightly job (no renewal by silence).
+remove the spec, the dependency, the make target, the nightly job and the dispatcher
+(`.github/workflows/bombadil-night-dispatch.yml`, from `main` too) — no renewal by silence.
 **Installed:** dev-only dependency `@antithesishq/bombadil@0.8.1` (`frontend/package.json`), one
 spec `frontend/bombadil/source-settings.ts`, one `make` target `bombadil-sources` (`Makefile`,
 added in the same commit as the spec), one nightly job `bombadil-sources`
 (`.github/workflows/nightly.yml`, `schedule` + `workflow_dispatch` only).
+**How nights 2–10 run.** GitHub starts a `schedule:` workflow only from the default branch
+(`main`), and `main`'s `nightly.yml` carries no `bombadil-sources` job; `land/final5` is not the
+default branch, so its own `schedule:` never fires. Night 1 (2026-12-16) was a manual
+`gh workflow run nightly.yml --ref land/final5`: run `49819398551`, `bombadil-sources` job
+green, artifact `bombadil-sources-49819398551-1`. Nights 2–10 use that same dispatch once a
+night from `.github/workflows/bombadil-night-dispatch.yml` on `main`: cron 08:37 UTC,
+`actions: write` confined to its one job, and a date window of 2026-12-17..2026-12-25 UTC
+(nights 2–10) so a forgotten removal cannot buy an eleventh night. The owner copies that one
+file to `main` before 2026-12-17 08:37 UTC; until then, or if the dispatcher is unavailable,
+run the command by hand each night. The expiry is a fixed date from `Approved:` and a missed
+dispatch never extends it. A night counts if at least one `nightly.yml` run on `land/final5`
+that UTC date has a `bombadil-sources` job (the run's overall conclusion also reflects its
+other jobs — night 1 was red in seven unrelated jobs while `bombadil-sources` was green — so
+count the job, not the conclusion); the count is GitHub's run history, nothing tracked writes
+it: `gh run list -w nightly.yml -b land/final5 -e workflow_dispatch -L 30 --json databaseId,createdAt`
+then `gh run view <id> --json jobs --jq '.jobs[] | select(.name=="bombadil-sources") | .startedAt'`
+per run — count distinct UTC dates.
 
 ## The counts, re-derived before designing on them
 At `land/final5` = `0947fc175`, from `uv run --no-project python scripts/e2e_observation_class.py --json`
@@ -98,11 +116,12 @@ separately observable from browser state. The other defaults are not exported.
 
 ## Measurement that decides
 - **Falsifier:** **10 nights** from `Approved:`; the threshold is nights, not runs — a night counts
-  if at least one run completed, and the decision fires after 10 nights (or earlier if the owner
+  if at least one run completed (count them from the workflow runs as under "How nights 2–10
+  run"), and the decision fires after 10 nights (or earlier if the owner
   stops it, or 5 nights executed with zero human-real violations and ≥80% noise). If Bombadil
   produces **no violation a human calls real** (a defect in the product, replayable and
-  reproducible), **delete it** — remove the spec, the dependency, the make target and the nightly
-  job. No "keep for later". Up to 3 runs/night is a cost ceiling, not the sample size. The
+  reproducible), **delete it** — remove the spec, the dependency, the make target, the nightly
+  job and the dispatcher. No "keep for later". Up to 3 runs/night is a cost ceiling, not the sample size. The
   deadline is encoded as `**Delete after:** 2026-12-26` above and enforced by
   `scripts/tests/test_bombadil_trial.py`, not left to prose.
 - **Cost ceiling:** `--time-limit=60s` per run, **nightly only** (never `@smoke`/`verify.yml`,
