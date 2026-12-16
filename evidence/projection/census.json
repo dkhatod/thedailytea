@@ -1,7 +1,7 @@
 {
  "criterion": {
   "view": "whole population of one stored IR/index, printed with no required argument (bare `make <x>`); every reader gets the same rows from the same store",
-  "one-off": "an argument-parameterised query over the same lake/index (TERM=, BASE=, FILE=, DAY=, a sha, a brief path), or a report of one run/selection's measurement",
+  "one-off": "an argument-parameterised query over the same lake/index (TERM=, BASE=, FILE=, DAY=, a sha, a brief path, a --since/--until window), or a report of one run/selection's measurement",
   "different": "not a reader's report of a data population: gate diagnostic (exit code is the verdict), mutation/asset build, doc generator, driver whose page is another module, CLI echo"
  },
  "population_rule": "tracked, non-test scripts/ | harness/ | evidence/ module that is a renderer by name or a module a Makefile recipe names (path or -m) with no renderer; the only carved-out path is harness/bin/tdt_test_visibility/ (a tooling package, not pages)",
@@ -247,7 +247,8 @@
     "lake"
    ],
    "importers": [
-    "scripts/knob_inputs.py"
+    "scripts/knob_inputs.py",
+    "scripts/piped.py"
    ],
    "ir": [
     "receipts"
@@ -807,7 +808,7 @@
     "knob_proofs",
     "registry"
    ],
-   "lines": 459,
+   "lines": 463,
    "tool": "",
    "cls": "view",
    "why": "knob_proofs.toml + selftest.toml -> per-number proof"
@@ -1015,6 +1016,23 @@
    "why": "argument (PLAN=): the page-end funnel for one stored plan"
   },
   {
+   "module": "scripts/piped.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 6,
+   "targets": [],
+   "importers": [],
+   "ir": [
+    "receipts"
+   ],
+   "lines": 699,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (--since/--until/--path) query over the receipts lake -> the piped fraction; no make target"
+  },
+  {
    "module": "scripts/pr_stack.py",
    "found_by": "printer",
    "functions": [],
@@ -1046,7 +1064,7 @@
    "ir": [
     "collected"
    ],
-   "lines": 315,
+   "lines": 316,
    "tool": "",
    "cls": "different",
    "why": "writes a flaky test into quarantine.toml"
@@ -1786,10 +1804,10 @@
  ],
  "consumers": {
   "explain": {
-   "total": 74,
+   "total": 75,
    "code": 37,
    "docs": 11,
-   "tests": 17,
+   "tests": 18,
    "records": 9,
    "code_files": [
     "Makefile",
@@ -1839,6 +1857,7 @@
     "scripts/tests/test_explain_provenance.py",
     "scripts/tests/test_explain_targets.py",
     "scripts/tests/test_facts.py",
+    "scripts/tests/test_piped.py",
     "scripts/tests/test_reader_floor.py",
     "scripts/tests/test_scripts_package.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -1851,10 +1870,10 @@
    ]
   },
   "selftest": {
-   "total": 71,
+   "total": 72,
    "code": 27,
    "docs": 7,
-   "tests": 15,
+   "tests": 16,
    "records": 22,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -1899,6 +1918,7 @@
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
     "scripts/tests/test_kit_receipts.py",
+    "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_vocab.py"
    ]
@@ -2486,8 +2506,8 @@
    ]
   },
   "knob-proofs": {
-   "paths": 64,
-   "universe": 20,
+   "paths": 66,
+   "universe": 21,
    "command": "make knob-proofs",
    "declared": [
     "harness/knob_proofs.toml",
@@ -2497,6 +2517,7 @@
    ],
    "path_list": [
     "Makefile",
+    "backend/app/core/upscale.py",
     "claims.jsonl",
     "docs/concepts.md",
     "docs/harness/HEAD.md",
@@ -2555,6 +2576,7 @@
     "scripts/lanes.py",
     "scripts/law_check.py",
     "scripts/makefile_census.py",
+    "scripts/owns.py",
     "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/size_budgets.json",
@@ -2751,7 +2773,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 32
+  "universe_in_any": 33
  },
  "flags": {
   "json": 20,
@@ -2766,12 +2788,12 @@
    "min": 4702,
    "max": 5067
   },
-  "tip-audit": 405,
-  "tip-audit checks": 45,
-  "scorecard json": 7901,
-  "test-taxonomy report": 2245,
-  "quick": 34845,
-  "value-report refusal": 466,
+  "tip-audit": 407,
+  "tip-audit checks": 46,
+  "scorecard json": 8704,
+  "test-taxonomy report": 2235,
+  "quick": 36336,
+  "value-report refusal": 461,
   "explain brief": 378,
   "explain map": 17841,
   "explain one gate": 1337
@@ -2785,20 +2807,20 @@
   "unclassified": 0
  },
  "counts": {
-  "universe": 90,
+  "universe": 91,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 82,
+  "orphans": 83,
   "views": 20,
-  "one_off": 26,
+  "one_off": 27,
   "different": 36,
   "unclassified": 0,
-  "view_share": 0.244,
+  "view_share": 0.241,
   "found_by": {
-   "renderer": 30,
+   "renderer": 31,
    "printer": 52
   },
-  "orphan_lines": 36448,
+  "orphan_lines": 37152,
   "views_without_ir": 0
  }
 }

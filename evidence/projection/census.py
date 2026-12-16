@@ -64,7 +64,8 @@ CRITERION = {
     "view": "whole population of one stored IR/index, printed with no required argument (bare "
     "`make <x>`); every reader gets the same rows from the same store",
     "one-off": "an argument-parameterised query over the same lake/index (TERM=, BASE=, FILE=, "
-    "DAY=, a sha, a brief path), or a report of one run/selection's measurement",
+    "DAY=, a sha, a brief path, a --since/--until window), or a report of one run/selection's "
+    "measurement",
     "different": "not a reader's report of a data population: gate diagnostic (exit code is the "
     "verdict), mutation/asset build, doc generator, driver whose page is another module, CLI echo",
 }
@@ -192,6 +193,11 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/static_changed.py": ("one-off", "argument (base) -> the changed-file query"),
     "scripts/ops_page.py": ("one-off", "the five sections of one `make ops` run (page half)"),
     "scripts/page_end.py": ("one-off", "argument (PLAN=): the page-end funnel for one stored plan"),
+    "scripts/piped.py": (
+        "one-off",
+        "argument (--since/--until/--path) query over the receipts lake -> the piped fraction; "
+        "no make target",
+    ),
     "scripts/quick_page.py": ("one-off", "one row per stage of one `make quick` run (page half)"),
     "scripts/static_delta_page.py": (
         "one-off",
@@ -346,21 +352,60 @@ PAGE_HALVES: tuple[str, ...] = (
 #: The gate `explain` measures for the one-gate page, named so the doc can quote it.
 EXPLAIN_GATE = "sabotage"
 
-#: Page byte baselines recorded at the doc's header sha that are not re-run on every census:
-#: `explain` is re-measured live by `measure_pages`; selftest (~60 s, and its red rows and timings
-#: move the byte count, so it is an observed range), quick (~15 s, timings move it), scorecard
-#: (reads `harness-local/`), test-taxonomy (~5 s) and value_report (its refusal prints the repo
-#: path) are recorded here so the doc quotes one owner.
+#: Page byte baselines `census.py` does not re-run, recorded from a clean worktree at the doc's
+#: header sha: `explain` is re-measured live by `measure_pages`; `tip-audit` is recorded here;
+#: `scorecard` reads `harness-local/` worklogs, `test-taxonomy` takes ~5 s, `quick` ~15 s and moves
+#: with red rows and timings, `test_value --report`'s refusal prints the repo path, and `selftest`
+#: (~60 s, red rows and timings move it) is an observed range rather than one number.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 644, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
-    "tip-audit": 405,
-    "tip-audit checks": 45,
-    "scorecard json": 7901,
-    "test-taxonomy report": 2245,
-    "quick": 34845,
-    "value-report refusal": 466,
+    "tip-audit": 407,
+    "tip-audit checks": 46,
+    "scorecard json": 8704,
+    "test-taxonomy report": 2235,
+    "quick": 36336,
+    "value-report refusal": 461,
 }
+
+
+class SplitRow(TypedDict):
+    """One §6 page-half module's AST line split: totals, spans and the function names."""
+
+    module: str
+    total: int
+    render: int
+    logic: int
+    overhead: int
+    render_functions: list[str]
+    logic_functions: list[str]
+    render_spans: dict[str, int]
+    logic_spans: dict[str, int]
+
+
+class SplitSums(TypedDict):
+    """The §6 page-half columns summed over `SplitRow`s."""
+
+    total: int
+    render: int
+    logic: int
+    overhead: int
+
+
+class LineSplit(TypedDict):
+    """`line_split()`'s answer: one row per page-half module, plus the column sums."""
+
+    modules: list[SplitRow]
+    sum: SplitSums
+
+
+def _span(node: ast.stmt) -> int:
+    """A statement's line count. `ast.parse` fills `end_lineno` for every node it returns."""
+    if node.end_lineno is None:
+        raise SystemExit(
+            f"{type(node).__name__} at line {node.lineno}: this parsed AST has no end_lineno"
+        )
+    return node.end_lineno - node.lineno + 1
 
 
 def _line_spans(tree: ast.Module) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
@@ -370,16 +415,16 @@ def _line_spans(tree: ast.Module) -> tuple[list[tuple[str, int]], list[tuple[str
     logic: list[tuple[str, int]] = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            span = node.end_lineno - node.lineno + 1
+            span = _span(node)
             (render if node.name in render_names else logic).append((node.name, span))
         elif isinstance(node, ast.ClassDef):
-            span = node.end_lineno - node.lineno + 1
+            span = _span(node)
             inner = 0
             for item in node.body:
                 if isinstance(item, ast.FunctionDef):
                     key = f"{node.name}.{item.name}"
                     if key in render_names:
-                        got = item.end_lineno - item.lineno + 1
+                        got = _span(item)
                         render.append((key, got))
                         inner += got
             logic.append((node.name, span - inner if inner else span))
@@ -392,9 +437,9 @@ def _render_lines(rel: str) -> int:
     return sum(span for _, span in render)
 
 
-def line_split() -> dict[str, object]:
+def line_split() -> LineSplit:
     """The §6 deletion-line split: per page-half module and its sum, straight from the AST."""
-    rows: list[dict[str, object]] = []
+    rows: list[SplitRow] = []
     for rel in PAGE_HALVES:
         text = (ROOT / rel).read_text(encoding="utf-8")
         render, logic = _line_spans(ast.parse(text))
@@ -414,15 +459,18 @@ def line_split() -> dict[str, object]:
                 "logic_spans": dict(logic),
             }
         )
-    sums = {
-        key: sum(int(row[key]) for row in rows) for key in ("total", "render", "logic", "overhead")
+    sums: SplitSums = {
+        "total": sum(row["total"] for row in rows),
+        "render": sum(row["render"] for row in rows),
+        "logic": sum(row["logic"] for row in rows),
+        "overhead": sum(row["overhead"] for row in rows),
     }
     return {"modules": rows, "sum": sums}
 
 
-def fold_split(orphans: list[Candidate], split: dict[str, object]) -> dict[str, object]:
+def fold_split(orphans: list[Candidate], split: LineSplit) -> dict[str, object]:
     """The §6 fold table: what is foldable, what stays, by the same AST spans."""
-    rows = {str(row["module"]): row for row in split["modules"]}  # type: ignore[index]
+    rows = {row["module"]: row for row in split["modules"]}
     renderer_views = [c for c in orphans if c.cls == "view" and c.found_by == "renderer"]
     tools = ("scripts/explain.py", "scripts/tip_audit.py", "harness/scorecard/__init__.py")
     tool_renderers = {mod: _render_lines(mod) for mod in tools}
@@ -431,45 +479,40 @@ def fold_split(orphans: list[Candidate], split: dict[str, object]) -> dict[str, 
     explain_brief = rows["scripts/explain_brief.py"]
     selftest_page = rows["harness/core/selftest_page.py"]
     different = [c for c in orphans if c.cls == "different" and c.functions]
-    one_off_halves = [
-        row for row in split["modules"] if CLASSES.get(str(row["module"]), ("", ""))[0] == "one-off"
+    one_off_halves: list[SplitRow] = [
+        row for row in split["modules"] if CLASSES.get(row["module"], ("", ""))[0] == "one-off"
     ]
     total = (
         views_render
-        + (int(taxonomy["total"]) - int(taxonomy["render"]))
-        + int(explain_brief["total"])
-        + int(selftest_page["render"])
+        + (taxonomy["total"] - taxonomy["render"])
+        + explain_brief["total"]
+        + selftest_page["render"]
         + sum(tool_renderers.values())
     )
     return {
         "views": {"modules": len(renderer_views), "render": views_render},
-        "taxonomy_nonrender": int(taxonomy["total"]) - int(taxonomy["render"]),
-        "explain_brief": int(explain_brief["total"]),
-        "selftest_page_render": int(selftest_page["render"]),
+        "taxonomy_nonrender": taxonomy["total"] - taxonomy["render"],
+        "explain_brief": explain_brief["total"],
+        "selftest_page_render": selftest_page["render"],
         "tool_renderers": {**tool_renderers, "sum": sum(tool_renderers.values())},
         "total": total,
         "distinct": len(renderer_views) + 1 + 1 + len(tools),
-        "page_formatting_logic": int(split["sum"]["logic"])
-        - int(rows["scripts/verdict_answer.py"]["logic"]),  # type: ignore[index]
+        "page_formatting_logic": split["sum"]["logic"] - rows["scripts/verdict_answer.py"]["logic"],
         "different_renderers": {
             "modules": len(different),
             "render": sum(_render_lines(c.module) for c in different),
         },
         "one_off_halves": {
             "modules": len(one_off_halves),
-            "total": sum(int(row["total"]) for row in one_off_halves),
-            "render": sum(int(row["render"]) for row in one_off_halves),
+            "total": sum(row["total"] for row in one_off_halves),
+            "render": sum(row["render"] for row in one_off_halves),
         },
     }
 
 
 def wall_input_counts(universe: set[str]) -> dict[str, object]:
     """Each validation wall's input-set size, membership and how many universe modules sit in it."""
-    scripts_dir = str(ROOT / "scripts")
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    import tip_audit  # after ROOT is on sys.path
-    import tip_inputs
+    from scripts import tip_audit, tip_inputs  # after ROOT is on sys.path
 
     out: dict[str, object] = {}
     union: set[str] = set()

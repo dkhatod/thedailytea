@@ -435,6 +435,7 @@ def test_the_doc_quotes_the_line_split_and_fold_the_census_holds() -> None:
         for n in ast.walk(ops_page_tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in trio
     ]
+    assert render_fn.end_lineno is not None, "an ast.parse'd render function has an end_lineno"
     assert calls and all(render_fn.lineno <= line <= render_fn.end_lineno for _, line in calls), (
         "§6 says the other three logic functions are called only inside render in ops_page.py"
     )
