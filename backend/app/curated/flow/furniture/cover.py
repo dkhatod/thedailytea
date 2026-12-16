@@ -111,11 +111,9 @@ def cover_page(
         # A refused still is not a smaller still: the front is a designed typographic event.
         lead = lead.model_copy(update={"picture": None})
     #: A front this page *sets in type*: the family designs the lead as type (`picture: false` in
-    #: `covers.json`) or its stated still this run cannot serve (`honest_picture` is false), and
-    #: it is not the quiet fold, whose two stated fields are its whole composition (`cover_quiet`).
-    #: A picture family with no honest plate is a type front too: it opens on the lead's own
-    #: words and breathes once, instead of keeping a pictured front's spread for a missing plate
-    #: (owner ruling, 16 Dec).
+    #: `covers.json`) or its stated still is unserved (`honest_picture` false), not the quiet fold
+    #: (`cover_quiet`). A picture family with no honest plate is a type front too: it opens on the
+    #: lead's own words and breathes once, not a pictured spread for a missing plate (16 Dec).
     type_front = not honest_picture and layout.name != "quiet"
     room = above_folio(box, style).height_px
     plate: list[Part] = []
