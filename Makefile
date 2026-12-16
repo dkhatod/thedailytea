@@ -686,9 +686,14 @@ tip-audit:
 # itself, and a wall nobody has measured prints the 900 s cap. A dirty tree is a refusal before
 # anything runs: a stamp names a commit, so commit the change that moved the input, refresh, then
 # commit the stamp.
-#   make walls-refresh                            # re-read the stale walls, record those that ran
-# Exit 0 every stale wall was read and recorded · 2 a wall's command failed or the tree is dirty
-# (nothing was signed for a wall that did not run).
+#   make walls-refresh                            # re-read the stale walls, sign those that reported
+# Exit 0 every stale wall was read and signed, with the verdict it printed in `state` · 2 a wall
+# printed no verdict (a crash, a timeout, a usage error) or the tree is dirty -- nothing is signed
+# for a wall that did not report.
+# A red wall that *printed its verdict* is signed `state: red`, not refused: `make sabotage` exits 1
+# on its coverage pin and `make knob-proofs` exits 2 on a registry row no proof names, and both ran
+# and reported. Refusing them called "the gate ran and said red" "nobody read it", which is `rg`
+# exit 1 (absent) beside `rg` exit 127 (never ran).
 # Absent between the revert and this land, because a target whose script rejects its argument is
 # the phantom class: `--refresh` had no verb until `scripts/tip_stamps.py` was split out of
 # `tip_audit.py` -- the split exists now, so the target does.

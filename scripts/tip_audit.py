@@ -111,6 +111,10 @@ class Wall(NamedTuple):
     declared: tuple[str, ...]
     command: str
     remedy: str = ""
+    #: A line the wall prints when its run *finished and reported*, whatever its exit code -- so a
+    #: red wall is a red reading and a crash is not a reading at all. `refresh` signs the first and
+    #: refuses the second, which is the `rg` 1-vs-127 distinction applied to a gate.
+    verdict: str = ""
 
 
 #: What each wall *is*, the files that invalidate its certificate, and the command it runs. Data,
@@ -130,6 +134,7 @@ WALLS: tuple[Wall, ...] = (
         ),
         "make sabotage",
         "make sabotage",
+        r"\bsabotage: \d+/\d+ guards bit",
     ),
     Wall(
         # Both proof modules and the registry: a stamp that watched only
@@ -145,6 +150,7 @@ WALLS: tuple[Wall, ...] = (
         ),
         "make knob-proofs",
         "make knob-proofs",
+        r"\bknob proofs: \d+ number",
     ),
     Wall(
         # The corpus *and* the instruments it judges: a change to a counter is a change to
@@ -154,6 +160,7 @@ WALLS: tuple[Wall, ...] = (
         ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
         "make scenarios",
         "make scenarios",
+        r"\bscenarios: \d+ cases",
     ),
     Wall(
         "parity",
@@ -175,6 +182,7 @@ WALLS: tuple[Wall, ...] = (
         # reading must be a command the lane that moved the input may run** (measured 15 Dec).
         "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q",
+        r"\b\d+ (?:passed|failed)",
     ),
 )
 
@@ -420,13 +428,15 @@ def wall_paths(wall: Wall, root: Path = ROOT) -> tuple[str, ...]:
     return tip_inputs.wall_inputs(wall.command, wall.declared, root)
 
 
-def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
+def walls(root: Path = ROOT) -> list[tuple[str, str, str, str, str]]:
     """`wall · number · sha` per wall: where its certificate was read, and whether it still holds.
 
     `sha` is the stamp's sha, the tree the reading was taken at -- not `HEAD`. A number is quoted
     with the tree it was true at, and `ok` means this tree is that tree for the files that make
     the number. Anything else is `STALE`, the state the merge step refuses: the certificate is
-    older than the tree it is being carried onto.
+    older than the tree it is being carried onto. The fifth field is what that reading *said* --
+    `red` or `green`, empty for a certificate signed without a recorded verdict -- because "current
+    and red" and "current and green" are different facts about the same tree.
     """
     recorded = tip_stamps.stamps()
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
@@ -439,7 +449,8 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str]]:
             git("log", "-1", "--format=%h", "--", *paths, root=root) or head
         )
         fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
-        out.append((name, wall.number, sha, OK if fresh else "STALE"))
+        read = str(stamp.get("state") or "")
+        out.append((name, wall.number, sha, OK if fresh else "STALE", read))
     return out
 
 
@@ -479,7 +490,7 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     head = git("rev-parse", "--short", "HEAD", root=root) or "?"
     recorded = tip_stamps.stamps()
     by_name = {wall.name: wall for wall in WALLS}
-    for name, _number, sha, state in audit.walls:
+    for name, _number, sha, state, _read in audit.walls:
         if state == OK:
             continue
         wall = by_name.get(name)
@@ -508,8 +519,9 @@ def render(audit: Audit) -> str:
     for one in audit.findings:
         counted[one.check] = counted.get(one.check, 0) + 1
     lines.append("")
-    for name, number, sha, state in audit.walls:
-        lines.append(f"{name:<12} · {number:<26} · {sha} ({state})")
+    for name, number, sha, state, read in audit.walls:
+        said = f", {read} read" if read else ""
+        lines.append(f"{name:<12} · {number:<26} · {sha} ({state}{said})")
     passed = len(audit.findings) - len(audit.failures)
     lines.append(
         f"tip-audit: {passed}/{len(audit.findings)} check(s) pass · "

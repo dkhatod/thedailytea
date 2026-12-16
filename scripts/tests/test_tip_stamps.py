@@ -40,6 +40,11 @@ def _repo(tmp_path: Path, monkeypatch) -> Path:
     return root
 
 
+#: The line every fake wall prints when it ran and reported: `sabotage: 3 verdict`. A wall's
+#: `verdict` is what separates "the gate ran and said red" from "it never got that far".
+VERDICT = r"{name}: \d+ verdict"
+
+
 def _table(monkeypatch, *rows: tuple[str, tuple[str, ...], str]) -> None:
     """Install the wall table the test argues with: `(name, declared inputs, command)` per row.
 
@@ -50,7 +55,9 @@ def _table(monkeypatch, *rows: tuple[str, tuple[str, ...], str]) -> None:
         tip_audit,
         "WALLS",
         tuple(
-            tip_audit.Wall(name, f"{name}'s number", declared, command, command)
+            tip_audit.Wall(
+                name, f"{name}'s number", declared, command, command, VERDICT.format(name=name)
+            )
             for name, declared, command in rows
         ),
     )
@@ -70,8 +77,14 @@ def _verdict(root: Path) -> list[str]:
     return [f"{one.subject}: {one.why}" for one in audit.failures]
 
 
-def _reader(root: Path, name: str, *, code: int = 0, sleep: float = 0.0) -> str:
-    """A wall command the test owns: it writes `ran.log`, sleeps, and exits with `code`.
+def _reader(
+    root: Path, name: str, *, code: int = 0, sleep: float = 0.0, verdict: bool = True
+) -> str:
+    """A wall command the test owns: it writes `ran.log`, sleeps, prints a verdict, exits `code`.
+
+    `verdict=False` is the other kind of failure -- a crash, a missing module, a usage error --
+    which prints no line the wall ever prints, and that is the difference between a red reading
+    and no reading at all.
 
     The script lives *beside* the temp repo, never in it: an untracked file would make the tree
     dirty, and a dirty tree is the refusal `record` already owns -- the cost case would then pass
@@ -80,9 +93,17 @@ def _reader(root: Path, name: str, *, code: int = 0, sleep: float = 0.0) -> str:
     the wall's declared input exactly as if the command were empty.
     """
     script = root.parent / f"{name}.py"
+    # A traceback is the shape of every non-run this guard exists for: output, and no verdict.
+    said = (
+        f"print({name!r} + ': 3 verdict')"
+        if verdict
+        else "print('Traceback (most recent call last):')"
+    )
     script.write_text(
         "import sys, time\n"
         f"open({str(root.parent / 'ran.log')!r}, 'a', encoding='utf-8').write({name!r} + '\\n')\n"
+        f"{said}\n"
+        "sys.stdout.flush()\n"
         f"time.sleep({sleep})\n"
         f"sys.exit({code})\n",
         encoding="utf-8",
@@ -114,6 +135,7 @@ def test_the_refresh_re_reads_the_stale_wall_and_records_it(tmp_path, monkeypatc
     assert tip_stamps.refresh(root) == 0
     assert (root.parent / "ran.log").exists(), "the refresh must actually run the wall's command"
     assert _verdict(root) == [], "a wall that ran and was recorded must clear its own refusal"
+    assert _stamps(root)["sabotage"]["state"] == "green", _stamps(root)
 
 
 def test_a_failed_read_signs_nothing_and_names_the_wall(tmp_path, monkeypatch, capsys) -> None:
@@ -128,7 +150,10 @@ def test_a_failed_read_signs_nothing_and_names_the_wall(tmp_path, monkeypatch, c
     _commit(root, "a refactor")
     before = (root / "tip_stamps.json").read_text(encoding="utf-8")
 
-    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=3)))
+    _table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=3, verdict=False)),
+    )
     assert tip_stamps.refresh(root) == 2
     assert (root / "tip_stamps.json").read_text(encoding="utf-8") == before, (
         "a failed read must leave the old certificate byte for byte"
@@ -160,15 +185,13 @@ def test_a_partial_refresh_signs_only_the_wall_that_ran(tmp_path, monkeypatch) -
     _table(
         monkeypatch,
         ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")),
-        ("parity", ("other.py",), _reader(root, "parity", code=4)),
+        ("parity", ("other.py",), _reader(root, "parity", code=4, verdict=False)),
     )
     assert tip_stamps.refresh(root) == 2
     after = _stamps(root)
     assert after["parity"] == parity_before, "the wall that failed keeps its own certificate"
     assert after["sabotage"]["inputs"] != parity_before["inputs"], after
-    assert [name for name, _n, _s, _st in tip_audit.walls(root) if _st != tip_audit.OK] == [
-        "parity"
-    ], after
+    assert [one[0] for one in tip_audit.walls(root) if one[3] != tip_audit.OK] == ["parity"], after
 
 
 def test_a_current_wall_is_not_re_run(tmp_path, monkeypatch) -> None:
@@ -219,12 +242,79 @@ def test_the_cost_is_said_before_it_is_spent(tmp_path, monkeypatch, capsys) -> N
     )
 
 
-def test_the_loop_exits_with_the_worst_wall(tmp_path, monkeypatch) -> None:
-    """The exit is the worst wall's verdict: one red among greens is still a refresh that failed.
+def test_a_red_wall_that_reported_is_signed_as_a_red_read(tmp_path, monkeypatch) -> None:
+    """The ruling: a wall that printed its own verdict has been read, whatever its exit code.
 
-    Otherwise a lane that read three walls and met one red would read exit 0 and carry on with a
-    certificate that is stale by its own file. The neighbour -- every stale wall green -- must be 0,
-    or the exit says nothing at all.
+    `make sabotage` exits 1 on its coverage pin and `make knob-proofs` exits 2 on a registry row no
+    proof names -- both ran, both reported, both are red *readings*. Refusing to sign them treated
+    "the gate ran and said red" as "nobody read it", which is the distinction `rg` exit 1 (absent)
+    and 127 (never ran) exists for. The stamp carries what the reading said, so a reader sees the
+    red without the verb pretending the wall was never read.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_stamps.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+
+    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=1)))
+    assert tip_stamps.refresh(root) == 0, "a reported red is a read: the refresh succeeded"
+    stamp = _stamps(root)["sabotage"]
+    assert stamp["state"] == "red", stamp
+    assert stamp["sha"] == tip_audit.git("rev-parse", "--short", "HEAD", root=root), stamp
+    assert _verdict(root) == [], "and its certificate is current at this tree"
+
+
+def test_a_command_that_printed_no_verdict_signs_nothing(tmp_path, monkeypatch) -> None:
+    """The other half of the ruling: a run that never reported is not a reading.
+
+    The fake wall prints a traceback and exits non-zero, which is the shape of a crash, a missing
+    module or a usage error: output, no verdict. A refresh that signed this would be certifying a
+    wall nobody read, and the certificate is compared byte for byte so it cannot happen quietly.
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_stamps.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    before = (root / "tip_stamps.json").read_text(encoding="utf-8")
+
+    _table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=2, verdict=False)),
+    )
+    assert tip_stamps.refresh(root) == 2
+    assert (root / "tip_stamps.json").read_text(encoding="utf-8") == before, (
+        "a run with no verdict must leave the old certificate byte for byte"
+    )
+
+
+def test_a_timeout_is_not_a_verdict(tmp_path, monkeypatch) -> None:
+    """A wall that printed its verdict and then hung did not finish the reading.
+
+    `RUN_CAP` is the harness's own cap, and a wedge is a finding rather than a refresh: the output
+    looks like a reading because the first line is one, so the rule has to be "the command finished
+    and reported", never "the output contained the words".
+    """
+    root = _repo(tmp_path, monkeypatch)
+    assert tip_stamps.record(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    _commit(root, "a refactor")
+    before = (root / "tip_stamps.json").read_text(encoding="utf-8")
+
+    monkeypatch.setattr(tip_stamps, "RUN_CAP", 0.3)
+    _table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", sleep=1.2)),
+    )
+    assert tip_stamps.refresh(root) == 2, "a timeout names the wall and signs nothing"
+    assert (root / "tip_stamps.json").read_text(encoding="utf-8") == before
+
+
+def test_the_loop_exits_with_the_worst_wall(tmp_path, monkeypatch) -> None:
+    """Exit 0 only when every stale wall reported: one unread wall is still a failed refresh.
+
+    The worst outcome is now *no reading*, not *a red one* -- a reported red is signed and named.
+    Otherwise a lane that read three walls and met one crash would carry on with a certificate that
+    is stale by its own file.
     """
     root = _repo(tmp_path, monkeypatch)
     _table(
@@ -242,16 +332,17 @@ def test_the_loop_exits_with_the_worst_wall(tmp_path, monkeypatch) -> None:
     _table(
         monkeypatch,
         ("sabotage", ("wall_dep.py",), _reader(root, "sabotage", code=5)),
-        ("parity", ("other.py",), _reader(root, "parity")),
+        ("parity", ("other.py",), _reader(root, "parity", verdict=False)),
     )
-    assert tip_stamps.refresh(root) == 2, "a red wall is not signed, and the exit says so"
-    _commit(root, "parity's reading, as a lane commits it")
+    assert tip_stamps.refresh(root) == 2, "one wall that never reported fails the loop"
+    assert _stamps(root)["sabotage"]["state"] == "red", "and the wall that did report is signed"
+    _commit(root, "sabotage's red reading, as a lane commits it")
     _table(
         monkeypatch,
         ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")),
         ("parity", ("other.py",), _reader(root, "parity")),
     )
-    assert tip_stamps.refresh(root) == 0, "the neighbour: every stale wall read is a green refresh"
+    assert tip_stamps.refresh(root) == 0, "the neighbour: every stale wall reporting is a refresh"
 
 
 def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monkeypatch) -> None:

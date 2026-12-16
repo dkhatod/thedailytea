@@ -16,10 +16,11 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   did not move keeps its older sha, and `only` narrows the write further, to the walls a caller
   actually ran.
 - `refresh` -- the remedy as one verb. It says which walls are stale and what each cost the last
-  time it was read, runs exactly their own commands, and records only the ones that exited 0 --
-  after the loop and never inside it, so a partial refresh cannot sign for a wall it did not read.
-  A wall that failed keeps its old certificate byte for byte, and its command's last line is
-  printed, because "red" without the line is a wall a lane cannot repair.
+  time it was read, runs exactly their own commands, and signs the ones that *reported*: a wall
+  whose run printed its own verdict is signed `state: red` or `green`, and a run that printed none
+  -- a crash, a timeout, a usage error -- signs nothing and keeps its old certificate byte for
+  byte. Signing happens after the loop and never inside it, so a partial refresh cannot sign for a
+  wall it did not read.
 - `main` -- `--record` and `--refresh`, the two modes that write. The audit's own page stays in
   `tip_audit.py`, which delegates these two here so that a documented `make tip-audit ARGS=--record`
   keeps working.
@@ -39,9 +40,11 @@ while each was green at its own sha, and a printed warning is what a manager scr
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
@@ -49,6 +52,9 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
+
+if TYPE_CHECKING:  # the audit is imported at call time, so its name is needed only here
+    import tip_audit
 
 #: Where each wall's certificate lives: `{wall: {sha, inputs, seconds}}`. Data, beside the
 #: catalogues it names, because a certificate a reviewer cannot read in a diff is not a claim
@@ -87,6 +93,7 @@ def record(
     root: Path = ROOT,
     only: frozenset[str] | None = None,
     seconds: Mapping[str, float] | None = None,
+    states: Mapping[str, str] | None = None,
 ) -> int:
     """Write the input set of every wall whose inputs moved, with the sha it was read at.
 
@@ -99,7 +106,9 @@ def record(
     `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
     refresh that read three walls cannot sign the fourth; `seconds` is what each of those reads
     cost, kept beside the certificate because the next lane has to be told the price before it
-    pays it.
+    pays it, and `states` is what the reading *said*. A certificate signed without a recorded
+    verdict says nothing about the verdict, which is true: `--record` alone may be a person who
+    read the wall by hand, and it may not claim a verdict it never saw.
     """
     import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
 
@@ -129,14 +138,19 @@ def record(
         cost = (seconds or {}).get(name, kept.get(name, {}).get("seconds"))
         if isinstance(cost, (int, float)):
             stamp["seconds"] = round(float(cost), 1)
+        said = (states or {}).get(name)
+        if said in ("red", "green"):
+            stamp["state"] = said
         rows[name] = stamp
         moved.append(name)
     STAMPS.write_text(json.dumps({"wall": rows}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    verdicts = [f"{name} {rows[name]['state']}" for name in moved if rows[name].get("state")]
     print(
         f"tip-audit: recorded {', '.join(moved) or 'nothing new'} at {head} in {STAMPS.name} - "
         "that says each was read at this tree, so the next tree that moves an input must read "
         "it again; "
         f"kept {sorted(set(rows) - set(moved)) or 'none'} at their own shas"
+        + (f"; the reads said {', '.join(verdicts)}" if verdicts else "")
     )
     return 0
 
@@ -153,6 +167,29 @@ def _cost(seconds: object) -> str:
     return f"unmeasured, {RUN_CAP:g} s cap"
 
 
+def _reported(wall: tip_audit.Wall, kind: str, out: str) -> bool:
+    """Did the command finish and print the wall's own verdict line -- or merely fail?
+
+    The distinction the whole verb rests on. `make sabotage` exits 1 on its coverage pin *after*
+    printing `26/26 guards bit`, and `make knob-proofs` exits 2 after printing `15 proved`: those
+    ran and reported, so they are red readings. A crash, a missing module or a usage error prints
+    output too and reports nothing, and that is `rg` exit 127 beside `rg` exit 1 -- never ran,
+    beside ran and found none. A timeout never finished, so its output is not a reading whatever it
+    says. A wall that declares no line is only read on exit 0: the conservative direction.
+    """
+    if kind == "timeout":
+        return False
+    if not wall.verdict:
+        return kind == "green"
+    return re.search(wall.verdict, out) is not None
+
+
+def _verdict_line(out: str, pattern: str) -> str:
+    """The wall's own sentence, echoed: the ledger of *why* it is red stays where it belongs."""
+    said = [one for one in out.splitlines() if one.strip() and re.search(pattern, one)]
+    return " ".join(said[-1].split())[:160] if said else " ".join(out.split())[-160:]
+
+
 def refresh(root: Path = ROOT) -> int:
     """Re-read every stale wall with its own command, then record -- nothing that did not run.
 
@@ -161,11 +198,12 @@ def refresh(root: Path = ROOT) -> int:
     cost the last time it was read and the total *before* spending it, runs exactly their
     commands, and records after the loop rather than inside it.
 
-    Three prices, all paid here rather than discovered later: a wall whose command exits non-zero
-    is not recorded (its old certificate stands, and the exit names it), a wall whose digest did
-    not move is not run at all, and one command's failure does not throw away the reads beside it
-    -- `record` is asked for the walls that ran, so a lane that paid 48 s for `sabotage` keeps it
-    when `parity` reds.
+    Three prices, all paid here rather than discovered later: a wall that finished and printed its
+    own verdict is signed whatever its exit code, with `state` saying what it said -- `make
+    sabotage` exits 1 on its coverage pin and that is a red *reading*, not an absentee -- while a
+    wall that printed no verdict keeps its old certificate and is named on stderr, a wall whose
+    digest did not move is not run at all, and one command's failure does not throw away the reads
+    beside it.
 
     Each line it runs is the wall's own `remedy`, and the digest it compares is derived from the
     wall's `command`: two facts, one row each, adjacent where a reader argues with them.
@@ -177,7 +215,7 @@ def refresh(root: Path = ROOT) -> int:
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
     table = {wall.name: wall.remedy for wall in tip_audit.WALLS}
     current = tip_audit.walls(root)
-    stale = [name for name, _number, _sha, state in current if state != tip_audit.OK]
+    stale = [one[0] for one in current if one[3] != tip_audit.OK]
     if not stale:
         print(
             f"walls-refresh: 0 of {len(current)} wall(s) stale at {head} - nothing to re-read, "
@@ -196,7 +234,9 @@ def refresh(root: Path = ROOT) -> int:
         + (f" + {unmeasured} unmeasured" if unmeasured else "")
         + ", then recorded"
     )
+    by_name = {wall.name: wall for wall in tip_audit.WALLS}
     read: dict[str, float] = {}
+    states: dict[str, str] = {}
     red: list[tuple[str, str]] = []
     for name in stale:
         command = table.get(name)
@@ -205,32 +245,39 @@ def refresh(root: Path = ROOT) -> int:
             continue
         print(f"  reading {name}: {command}", flush=True)
         kind, out, seconds = sabotage.run_gate(root, command, RUN_CAP)
-        print(f"  {name:<12} {kind} in {_secs(seconds)}", flush=True)
-        if kind == "green":
-            read[name] = seconds
-        else:
+        wall = by_name[name]
+        if not _reported(wall, kind, out):
             said = sabotage._last_line(out) or "it printed nothing"
-            red.append((name, f"{kind} in {_secs(seconds)}: {said}"))
+            red.append((name, f"{kind} in {_secs(seconds)} with no verdict: {said}"))
+            continue
+        states[name] = "green" if kind == "green" else "red"
+        read[name] = seconds
+        print(
+            f"  {name:<12} {states[name]} in {_secs(seconds)} — {_verdict_line(out, wall.verdict)}",
+            flush=True,
+        )
     if red:
         for name, why in red:
             print(f"tip-audit: NOT RECORDED {name}: {why}", file=sys.stderr)
         print(
-            "tip-audit: a stamp says the wall was read *here*, and a command that exited non-zero "
-            "did not read it: those certificates keep their own shas. The walls that did run are "
-            "recorded, so a second attempt pays only for these",
+            "tip-audit: a stamp says the wall was read *here*, and a run that printed no verdict "
+            "did not read it -- a crash, a timeout or a usage error is not a red reading. Those "
+            "certificates keep their own shas. The walls that did report are recorded, so a second "
+            "attempt pays only for these",
             file=sys.stderr,
         )
         if read:
-            record(root, only=frozenset(read), seconds=read)
+            record(root, only=frozenset(read), seconds=read, states=states)
         return 2
-    return record(root, only=frozenset(read), seconds=read)
+    return record(root, only=frozenset(read), seconds=read, states=states)
 
 
 USAGE = (
     "usage: tip_stamps.py --record   (record this tree as where each wall was read; clean tree "
     "only)\n"
-    "       tip_stamps.py --refresh  (re-read every stale wall with its own command, then record "
-    "only the walls that ran; clean tree only)\n"
+    "       tip_stamps.py --refresh  (re-read every stale wall with its own command, sign the "
+    "walls that printed their verdict -- red or green -- and record nothing else; clean tree "
+    "only)\n"
     "       (the audit itself is `scripts/tip_audit.py`, and `make tip-audit` runs it)"
 )
 

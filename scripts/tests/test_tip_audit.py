@@ -389,10 +389,11 @@ def test_recording_on_a_dirty_tree_is_a_refusal(tmp_path, monkeypatch) -> None:
 @pytest.mark.parametrize("wall", ["sabotage", "knob-proofs", "scenarios", "parity"])
 def test_every_wall_is_stamped_with_a_sha(wall: str) -> None:
     """One line per wall, `wall · number · sha`: the review's metrology point, checked as data."""
-    stamped = {name: (number, sha, state) for name, number, sha, state in tip_audit.walls()}
+    stamped = {one[0]: one[1:] for one in tip_audit.walls()}
     assert wall in stamped, sorted(stamped)
-    number, sha, state = stamped[wall]
+    number, sha, state, read = stamped[wall]
     assert number and sha and state in {tip_audit.OK, "STALE"}
+    assert read in {"", "red", "green"}, f"a certificate's verdict is one of three: {read!r}"
 
 
 def test_the_real_tree_carries_no_stale_certificate() -> None:
