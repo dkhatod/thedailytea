@@ -198,6 +198,14 @@ refuses when `rows_stored` drops below it — the policy can be changed back onl
 until a second reader of the lake wants an old receipt gone: nothing today does, and the JSONL it
 indexes is never pruned either.
 
+**Confirmed — the post-merge fork point is `merge-base(tip, the merge's first parent)` (16 December
+2026).** The projection doc's header sha is the sha the numbers were measured at, which is the
+lane's fork point off `land/final5`, not land's tip at merge time: when land advances between the
+lane's fork point and its merge, the merge's first parent is already ahead of it. The pinning test
+finds the land merge whose second parent is the lane tip (or whose subject names the lane after the
+branch is deleted), takes `merge-base(tip, first parent)`, and when no such merge exists (squashed
+or cherry-picked) only requires the header sha to be an ancestor of `HEAD`.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
