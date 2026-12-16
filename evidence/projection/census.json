@@ -2101,8 +2101,8 @@
    ]
   },
   "scorecard": {
-   "total": 43,
-   "code": 18,
+   "total": 44,
+   "code": 19,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -2118,6 +2118,7 @@
     "harness/selftest.toml",
     "harness/session/receipts_rows.py",
     "harness/session/utilization.py",
+    "scripts/blind_pins.json",
     "scripts/explain_non_gates.py",
     "scripts/explain_provenance.py",
     "scripts/fact_seeds.py",
