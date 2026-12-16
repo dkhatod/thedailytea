@@ -44,17 +44,20 @@ def _no_fe(_root: Path, _base: str) -> Selection:
     return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
 
 
-def _selection(**overrides: object) -> Selection:
-    base: dict[str, object] = {
-        "base": "HEAD",
-        "changed": ("scripts/mod.py",),
-        "tests": ("scripts/tests/test_mod.py",),
-        "universe": 700,
-        "importers": 1,
-        "rule": "imports",
-    }
-    base.update(overrides)
-    return Selection(**base)  # type: ignore[arg-type]
+def _selection(
+    *,
+    tests: tuple[str, ...] = ("scripts/tests/test_mod.py",),
+    fallback: str = "",
+) -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=("scripts/mod.py",),
+        tests=tests,
+        universe=700,
+        importers=1,
+        rule="imports",
+        fallback=fallback,
+    )
 
 
 def _repo_probe() -> tuple[str, Path]:
