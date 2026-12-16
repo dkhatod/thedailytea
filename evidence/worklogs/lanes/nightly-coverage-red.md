@@ -98,8 +98,9 @@ dailytea:dailytea@localhost:5432/dailytea_test uv run pytest backend/tests/test_
 backend/tests/test_curated_tokens.py backend/tests/test_reason_coverage.py
 backend/tests/test_curated_dev_skeleton.py backend/tests/test_curated_more_title_handles.py -q -p
 no:randomly` → `48 passed in 23.10s` (was `5 failed, 14 errors` = the 19 CI nodeids).
-- `make verify-changed BASE=origin/land/final5` → green · static 10.2 s + tests 21.1 s = 33.0 s ·
-  selected 5 test file(s), `32 passed, 0 failed` · `0 over budget, 0 over ceiling`; the changed
+- `make verify-changed BASE=origin/land/final5` → green at `4701e1e22` · static 10.2 s + tests
+  21.1 s = 33.0 s, re-run at `222b0028f` 34.2 s · selected 5 test file(s), `32 passed, 0 failed` ·
+  `0 over budget, 0 over ceiling`; the changed
   code files print their headroom: test_curated_tokens 505/507, test_reason_coverage 666/700,
   scripts/check_dead_names 528/529.
 - `uv run ruff check` + `ruff format --check` on the four changed Python files → clean.
