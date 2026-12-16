@@ -39,3 +39,33 @@ code is gone (`git grep -i knob` = only the 20 historical files).
 **Estimates.** 208 tracked files / 11 renames (`evidenced`: `git grep -l -i knob` + `git ls-files`);
 lines wrapped to stay in budget 31 files (`evidenced`: check_sizes output); wall times above
 (`evidenced`: logs under `/tmp/knob-inv/`).
+
+## Pass 2 — the lake schema fix and the rebase onto a moved `land/final5`
+
+**Base moved.** `origin/land/final5` fetched at `97479997c` (the brief named `42680a27b`). Rebasing
+`fbd312df5..lane/knob-rename` hit 10 conflicts across 6 of the 11 commits: `STATE.md`,
+`docs/projection-layer-design.md` (x2), `scripts/tip_stamps.json` (x2), `harness/report/report.{html,md}`
+(x2), `evidence/projection/census.json`. Resolved by keeping the rename where it collided and
+re-deriving every generated pin at the merged tree (`census.json`, the projection doc's orphan and
+consumer counts, report page, wall stamps); post-base living `knob-proofs` mentions in
+`.github/workflows/nightly.yml` and `harness/tests/test_nightly_jobs.py` were renamed too.
+
+**The gap that was real.** The rename changed `env_snapshots.knobs` to `parameters` in the DDL with
+no migration and no `SCHEMA_VERSION` bump: on a v2 lake the readers raised `BinderException`,
+positional ingest silently wrote the old column, and old→new `merge_lake_file` intersected the two
+names to nothing and skipped the table. Fixed at the cause: `SCHEMA_VERSION = 3` (a v2 reader
+merging a v3 lake would silently drop every env row, so the bump makes it refuse), a guarded
+`RENAME COLUMN` in `schema.apply_column_renames` (DuckDB has no `RENAME COLUMN IF EXISTS`) run on
+writable connect, federation aliasing `knobs AS parameters` for an older source, and a named-column
+ingest INSERT. Reads still never migrate (the existing reports doctrine); the doc names the
+rebuild path. Budgets forced prose re-wrapping in the four touched modules (no ceiling raised).
+
+**Red then green.** New v2-lake fixture (current shape with `parameters` renamed back to `knobs`,
+stamp `2`): 3 tests failed before the fix (migration left `knobs`, repair reader hit the binder
+error, merge returned `env_snapshots=0`) and passed after (migration preserves the row and stamps 3,
+ingest writes `parameters`, `parameter-flips` renders, merge maps `knobs` into `parameters`).
+
+**Checks at `dac9ddbb8`.** lake suite 543 passed / 1 skipped; spot tests 167 passed; parity trio 76
+passed; ruff check 0, format 0, pyrefly 0; `check_sizes --changed land/final5` 0 over budget;
+`report.py --check` 0; `tip-audit --require-tip` 60/60 at a clean tree.
+
