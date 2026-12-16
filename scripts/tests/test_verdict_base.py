@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -375,7 +376,12 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
 
 
 def make_dry(root: Path, *args: str) -> str:
-    done = proc_run(("make", "-n", *args), cwd=root)  # fixed argv, no shell; make is on PATH
+    """`make -n` in a clean environment: a parent make exports its command-line overrides through
+    MAKEFLAGS (`make land-check BASE=<sha>` and `make verify-changed BASE=<sha>` do), so a bare
+    `make -n verdict` inside one would read BASE as if the caller had typed it. Cleared, what runs
+    is the bare call this test names."""
+    env = {key: value for key, value in os.environ.items() if key != "MAKEFLAGS"}
+    done = proc_run(("make", "-n", *args), cwd=root, env=env)  # fixed argv, no shell
     assert done.code == 0, done.output
     return done.stdout
 
