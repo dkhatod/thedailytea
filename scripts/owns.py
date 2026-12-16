@@ -330,11 +330,6 @@ def render(
         )
         lines.append(f"  {bridge.word:<12} {where}")
         lines.append(f"  {'':<12} shares {bridge.path}:{bridge.line}")
-    if bridged:
-        lines += [
-            "",
-            f"next: make owns TERM={bridged[0][0].word}   # the whole answer for that word",
-        ]
     if not any(row.kind == "contract" for row in rows):
         lines += [
             "",
