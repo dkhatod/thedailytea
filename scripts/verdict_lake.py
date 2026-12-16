@@ -19,16 +19,19 @@ import sys
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
-import verify_tally  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
-from harness.core import proc  # pyrefly: ignore[missing-import] - the one proc primitive
-from verdict_answer import (  # pyrefly: ignore[missing-import] - a sibling script
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
+
+import verify_tally  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_answer import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     NO_EVIDENCE_REMEDY,
     Found,
     Gap,
     Missing,
     Ran,
 )
-from verdict_sources import (  # pyrefly: ignore[missing-import] - a sibling script
+from verdict_sources import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     LAKE_COMMAND,
     LakeRead,
     ReceiptRun,

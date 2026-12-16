@@ -23,11 +23,19 @@ file, and this module only fills its one hole.
 from __future__ import annotations
 
 import html as html_text
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from engine_ab_index import (  # pyrefly: ignore[missing-import]
+ROOT = Path(__file__).resolve().parents[1]
+REEL = ROOT / "scripts" / "edition_reel"
+sys.path.insert(0, str(REEL))
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+from engine_ab_index import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     Control,
     PageChange,
     Pair,
@@ -36,7 +44,10 @@ from engine_ab_index import (  # pyrefly: ignore[missing-import]
     compose_cost,
     day_class,
 )
-from engine_ab_space import FRAMES, Space  # pyrefly: ignore[missing-import]
+from engine_ab_space import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+    FRAMES,
+    Space,
+)
 
 #: The width a sheet is drawn at in the table's CSS (`table.pages td.sheet`). A reviewer must
 #: read the scale under every thumbnail: a 794 px sheet at 300 px made a 24 px heading look like

@@ -45,6 +45,10 @@ ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
+# Appended, not inserted: `harness/bin/harness.py` would shadow the `harness` package.
+_BIN = str(ROOT / "harness" / "bin")
+if _BIN not in sys.path:
+    sys.path.append(_BIN)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from tdt_test_visibility import selector_closure  # noqa: E402  # pyrefly: ignore[missing-import]
