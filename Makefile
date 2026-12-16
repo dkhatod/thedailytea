@@ -1059,6 +1059,19 @@ fact:
 	@test "$(origin ID)" = "command line" || { echo 'usage: make fact ID=<fact-id>   (every id: make facts ARGS=--list)'; exit 2; }
 	@uv run python scripts/facts.py --id "$(ID)"
 
+# --- A brief's own premise rows (`scripts/brief_check.py`) ---
+# Six of nine briefs in one night carried a false premise and four of those hid work: a fix
+# re-derived after it had landed, "25/26 guards bit" over two unmeasurable gates, a dedupe key
+# that collapses six runs. The premise index above answers the tree; this answers ONE brief's own
+# `| premise | command |` rows, before the lane reads four files, and refuses rather than warns.
+# The lane's second command: `make brief-check BRIEF=harness-local/agent-workflow/briefs/x.md`.
+# Exit 0 every verifiable row OK · 1 a row ABSENT/DRIFTED (named, with its exit code) · 2 nothing
+# was verifiable (no table, or a table of prose). BRIEF= empty sweeps the active set and counts.
+BRIEF ?=
+.PHONY: brief-check
+brief-check:
+	@uv run python scripts/brief_check.py $(BRIEF)
+
 # --- The law gate: a rule names where it is true, and only artefacts that exist (scripts/law_check.py) ---
 # `rev-law-2` measured the queue a reader treats as law: 12 hold, 10 stale, 6 unverifiable, and
 # 1 of 28 mechanically enforced -- the other 25 prose. The class it named is not "a rule was wrong"
