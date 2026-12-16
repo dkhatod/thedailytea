@@ -1,32 +1,19 @@
-# STATE — lane land-q54
+# STATE — lane/vulture-ratchet-in-land
 
-**Landed:** `lane/view-claims` @ `6793893f7` (live rebase of 6 commits; 2 empty dropped) onto
-**`origin/land/final5` = `b88af8a04`** (brief named `3fa1113ef`; moved by land queues 51/52/53).
-**Worktree:** `/tmp/wt-lq54` · **Branch:** `lane/land-q54` (tracks `origin/land/final5`).
+**Base:** `origin/land/final5` @ `8c4d8e04f` · **Worktree:** `/tmp/wt-vrl` · **Branch:**
+`lane/vulture-ratchet-in-land`.
 
-**Next command:** `git merge --no-ff`, push `HEAD:refs/heads/land/final5`, then
-`git ls-remote origin land/final5` must equal the merge sha, and re-run
-`make tip-audit ARGS=--require-tip` + the owning tests at that sha.
+**What exists:** `scripts/vulture_ratchet.py` (one owner of the vulture @60 baseline ratchet:
+exit 0 green / 1 new findings + triage hint / 2 NOT MEASURED; rc 3 = findings; removals notice),
+`scripts/tests/test_vulture_ratchet.py` (8 tests), nightly `vulture-triage` step now one line
+calling the script (heredoc deleted), land path: `verify-static` whole-tree + scoped when FILES
+touch `backend/app`, `verify-static-changed` via `VULTURE_RATCHET_SCOPED` when the diff touches
+`backend/app`; `explain_gates.py` + 3 docs + `reachable_pins.json` live 296.
 
-## What exists
+**Next command:** run `uv run python scripts/rederive.py` at the final clean commit (refreshes
+census/EXPECTED/report/STALE walls: Makefile + explain_gates moved all four walls), commit the
+derived pins, then `make tip-audit ARGS=--require-tip` at the final sha.
 
-- `lane/view-claims` rebased onto `b88af8a04` (4 lane commits + 2 landing re-derive commits):
-  the `claims` view in `scripts/view.py` (`--full` == `harness/bin/claims.py`, 504 B, exit parity
-  0/2 in brief/full/json/map), `test_view_claims.py`, `test_view.py`, Makefile `view` target,
-  census/doc §3/§4/§6 + stamps.
-- Conflicts resolved by re-deriving: census `tip-audit` consumers 55/24/3/10/18, sum 263,
-  `orphan_lines 38587` (landing worklog adds one record → re-derived 56/24/3/10/19, sum 264);
-  §3 `evidence.py` IR `receipts`; §2/§6/§7 tip-audit 65 checks.
-- Walls re-read at `3ef2a243b` (all four stale: Makefile moved): sabotage 43/43 exit 0,
-  parameter-proofs 17/17, scenarios 49, parity 76 — no red reading signed.
-- Brief premise not reproduced: doc §4 `claims` row stays **Folded 2** because
-  `evidence/projection/census.py::VIEW_GROUPS` sets `folded = len(modules)` and the census test pins it; the Reads
-  cell, test docstring and census IR are the fixed over-claims. Not redesigned in a landing.
-
-## Verified at the pre-merge tip (`79ba5f024`)
-
-- owning tests 62 passed · cmp identical 504 B · temp-root corrupt probe 2/2/2/2/2
-- parity trio 76 · `check_sizes --changed b88af8a04` 0 over budget · ruff 0 · format 0 (2 371) ·
-  pyrefly 0 · reachable `--check` pinned · `report.py --check` green · `rederive.py` all pins match
-- walls: `make sabotage` 43/43 exit 0 · `make tip-audit ARGS=--require-tip` 65/65 ·
-  0 red · 0 of 4 STALE · exit 0
+**Last thing that worked:** red-first probe — appended unused def to `backend/app/api/errors.py`
+→ script exit 1 and `verify-static-changed` red on `NEW …`; restored → 482 current, 0 new, 0
+removed, green. `static_delta --base 8c4d8e04f`: PASS 0/0/0. Owning tests 92 passed.

@@ -65,7 +65,7 @@ STEP_RULES: tuple[StepRule, ...] = (
         SETUP,
         "provisions, mints and drops the scratch database and cookie the fuzz step needs",
     ),
-    StepRule(r"--min-confidence 60", "ci-vulture-triage", "the dead-code ratchet"),
+    StepRule(r"scripts/vulture_ratchet\.py", "ci-vulture-triage", "the dead-code ratchet"),
     StepRule(r"\bzizmor@", "ci-zizmor", "the workflow linter"),
     StepRule(r"docker compose --profile app up", "ci-docker-boot", "the stack the smoke grades"),
     StepRule(r"scripts/docker-smoke\.sh", "ci-docker-boot", "the smoke script itself"),
