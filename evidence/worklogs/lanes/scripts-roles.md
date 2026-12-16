@@ -89,3 +89,23 @@ cover 205); report page rederived; 4 walls refreshed at 6f507c923.
 - Census: re-derived at the final tree (records needles unchanged — counting worklogs is honest; census.py 929/929 left
   untouched and the re-derive is the last commit); §6 consumer rows updated (explain 83, tip-audit 48, sum 256);
   `docs/projection-layer-design.md` §3 engine_ab `why` synced to "shoots both editions".
+
+## Landing (land queue 51, rebased onto land/final5 3fa1113ef)
+- Rebased 6 commits onto `3fa1113ef`; conflicts resolved: `scripts/probes/engine_ab.py` (kept the
+  parameter rename + probes path + short day for the 100-col line), `test_script_cli_imports.py`
+  (`EXPECTED` 172 − 5 probes + `check_sizes_paths.py` = **168**), `STATE.md`, generated
+  `census.json` / `docs/projection-layer-design.md` §6 / `tip_stamps.json` (re-derived at the
+  merged tree).
+- Found a pre-existing red on the base `3fa1113ef` (reproduced in a detached worktree):
+  `test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget` failed on 11 stale recorded
+  budgets (room.py 631→630, test_config.py 330→329, test_curated_edition_shape.py 711→710,
+  test_curated_faces.py 333→331, test_curated_facts_predates.py 170→169,
+  test_curated_page_compositions.py 298→297, tdt_test_visibility/schema.py 292→291,
+  test_parameter_guards.py 67→66, test_visibility_report_stability.py 433→432,
+  test_visibility_reports.py 1051→1050, tip_inputs.py 298→295). Recorded those 11 shrinks with
+  `check_sizes.py --write <paths>`; re-pinned `PINNED_ROWS_50` / `PINNED_WRITTEN_50` to the merged
+  tree (recorded `f5a7ab00…`, written `905bd073…`).
+- Census at the merged tree: explain 83/40/11/20/12, tip-audit 52/24/3/10/15, sum 260; reachable
+  pin live 294 → **295** (new `scripts/check_sizes_paths.py`); EXPECTED **168**.
+- Walls re-read and signed at the rebased tip; `make tip-audit ARGS=--require-tip` green.
+
