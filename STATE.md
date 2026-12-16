@@ -1,29 +1,25 @@
-# STATE — lane test-window-receipts
+# Lane land-q57 — state
 
-**Base:** `origin/land/final5` = `b88af8a04`. **Branch:** `lane/test-window-receipts` (worktree `/tmp/wt-twr`).
+Landed `lane/test-window-receipts` @ `1e8175ecd` (10 commits off `b88af8a04`) rebased onto
+`origin/land/final5` = `0aab0be8e` (floor tip). Worktree `/tmp/wt-lq57`; branch `lane/land-q57`;
+worklog `evidence/worklogs/lanes/land-q57.md`. Rebase → merge `--no-ff`, push
+`HEAD:refs/heads/land/final5`.
 
-**Done.**
-1. Receipt exclusion (item 1): `reports_sql/_shared.py::TEST_RUNS = "stage IS DISTINCT FROM
-   'receipt'"` is the one owner; applied in the new `reports_sql/windows.py` (slow, regressions,
-   near-timeout, file-budget, flakes, skip-census, env-attributed, parameter-flips, hermeticity,
-   mttr), `attribution.py` (mttc), `routes.py` (route-risk) and `COMPLETE_RUNS` (budget/quality).
-   `reports_sql/_catalogue.py` holds `DEFAULT_LIMITS`/`EMPTY_NOTES` so `_shared.py` stays in budget.
-   Real lake read-only: `slow --limit 3` worst p95 141958.97 ms (window holds 9,305 tests / 138,078
-   results; 4,183 carry timings), `file-budget` 132 file rows, `mttc` 28 runs, `mttr` false
-   resolutions gone. Tests: `harness/tests/test_visibility_report_windows.py` (9 red → green).
-2. Selection recording (item 2): `scripts/memguard.sh` honours `MEMGUARD_ROW_COPY=<path>` (private
-   copy of its exact JSON row); `harness/bin/tdt_test_visibility/verify_selection.py` folds pending
-   receipts and inserts `selection_runs` with `run_id` = that receipt row (`runs.run_id`),
-   `mode=verify-changed:selected|fallback`, selected test files + rule, changed files, resolved
-   base/head shas. `scripts/verify_changed.py` passes the copy path per stage and records
-   best-effort. `impact_numbers.escape_report` scores only `coverage|fallback|all` modes.
-   Red-first: `scripts/tests/test_verify_changed_selection.py` (3 red → green). Real
-   `make verify-changed BASE=b88af8a04`: green, 391 passed, row `receipt-c7a594045d3805c4`
-   (22 test files, 14 changed files) joined to its run.
-3. Suite-wall (item 3): new report `suite-wall` in `windows.py` — per test-bearing run wall
-   `finished_at - started_at` vs 600 s constant, result count, BREACH/within budget; empty note in
-   `_catalogue.py`. `file-budget` stays the per-file rollup. Docs: `docs/testing-visibility.md`
-   (§2, §4, §11 table, known gaps), `docs/concepts.md` regenerated (base was already stale there).
+Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state),
+`docs/concepts.md` (regenerated at the replayed tree, 1164 shared of 2603), `evidence/projection/census.json`
+(95 in universe), `scripts/reachable_pins.json` (live 299 / manual 9 / one-shot 1 / orphan 2),
+`scripts/tip_stamps.json` (all four walls re-read green at the rebased tip: sabotage 43/43 BITE exit 0,
+parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
 
-**Next:** none for this lane — final checks (`rederive.py`, `tip-audit --require-tip`,
-`static_delta`, `check_sizes --changed`) run at `458779fc6`+; owner merges/pushes.
+Merge-only red fixed forward: `scripts/tests/test_verify_changed_selection.py` carried a bare
+`# type: ignore[arg-type]`; the base's parity rule classifies it. Replaced with a typed keyword
+fixture (`003e8d7d2`), parity 76 passed. `docs/projection-layer-design.md` §3 line count
+(`scripts/verify_changed.py` 335 → 382) and §6 wall-input sizes/matrix (scenarios 125 → 127;
+`scripts/lanes.py` now in parameter-proofs + scenarios) followed the census; `test_projection_census.py`
+10 passed.
+
+Owning tests at the rebased tip: `verify_changed.py --base 0aab0be8e` selected 27 of 821 test
+files, 484 passed / 0 failed / 0 skipped, exit 0.
+
+Next: `make land-check BASE=0aab0be8e` (six stages), then `make land-suite` receipt committed alone,
+then `make tip-audit ARGS=--require-tip`.
