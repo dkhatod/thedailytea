@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -303,6 +304,50 @@ def test_a_pipe_inside_a_quoted_bash_c_substitution_is_not_a_pipe_of_the_instrum
     )
     got = answer(path)
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
+
+
+def test_an_escaped_backslash_before_a_backtick_matches_real_bash(tmp_path: Path) -> None:
+    """A blanket unmask ate a single-quoted literal backslash, reading all three shapes wrong:
+    two backslashes + paired backtick is valid bash (unpiped); one backslash before a bare
+    backtick is a syntax error (unclassifiable); a literal backtick before a second instrument
+    still pipes to tail."""
+    script = "uv run python scripts/knob_proofs.py"
+    doubled = f"bash -c '{script} --dir \\\\`ls`'"
+    bare = f"bash -c '{script} --dir \\`ls | head -1`'"
+    tailed = f"bash -c '{script} --dir \\`ls; {script} | tail -3'"
+    for cmd in (doubled, bare, tailed):
+        assert piped.instrument(piped._body(piped.adoption.words(cmd)), piped.recipes()) == (
+            "scripts/knob_proofs.py"
+        ), cmd
+    assert piped.pipe_state(doubled) == (piped.UNPIPED, [], ""), doubled
+    state, consumers, why = piped.pipe_state(bare)
+    assert (state, consumers) == (piped.UNKNOWN, []), (state, consumers, why)
+    assert "backtick" in why, why
+    assert piped.pipe_state(tailed) == (piped.PIPED, ["tail"], ""), tailed
+
+    def bash(script: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - fixed bash argv, no shell over these strings
+            ["bash", "-c", script],  # noqa: S607 - on PATH
+            input="",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    assert bash("bash -c 'true --dir \\\\`printf x`'").returncode == 0, "valid bash"
+    assert bash("bash -c 'true --dir \\`printf x | cat`'").returncode != 0, "bash syntax error"
+    ran = bash("bash -c 'true --dir \\`printf x; printf \"a\\nb\\n\" | tail -1'")
+    assert (ran.returncode, ran.stdout) == (0, "b\n"), ran.stderr
+
+    path = lake(
+        tmp_path,
+        _receipt(doubled, lane="doubled"),
+        _receipt(bare, lane="bare"),
+        _receipt(tailed, lane="tailed"),
+    )
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (3, 1, 1, 1), got.why
+    assert got.consumers == {"tail": 1}, got.consumers
 
 
 def test_an_unbalanced_quote_inside_a_quoted_bash_c_script_is_counted_not_dropped(

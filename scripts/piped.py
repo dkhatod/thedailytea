@@ -209,9 +209,9 @@ _LITERAL = "\x01"
 
 
 def _masked(cmd: str) -> str:
-    """`cmd` with each backtick the shell reads as a literal replaced by `_LITERAL`.
-    Single quotes and a backslash escape make a backtick a literal; double quotes do not. Masked,
-    `--pattern 'a`b' | tail -3` keeps its pipe instead of losing it to one literal backtick."""
+    """`cmd` with backticks the shell reads as a literal replaced by `_LITERAL`. Single quotes
+    and a backslash escape make a backtick literal; double quotes do not. An escaped backtick
+    loses its `\\` (a live backtick for the inner `-c` shell); a single-quoted one keeps it."""
     out: list[str] = []
     quote = ""
     index = 0
@@ -219,7 +219,7 @@ def _masked(cmd: str) -> str:
         char = cmd[index]
         after = cmd[index + 1] if index + 1 < len(cmd) else ""
         if char == "\\" and quote != "'" and after:
-            out += [char, _LITERAL if after == "`" else after]
+            out += [_LITERAL] if after == "`" else [char, after]
             index += 2
             continue
         if char == quote:
@@ -302,7 +302,7 @@ def pipes(cmd: str, depth: int = 0) -> tuple[str, list[str], str]:
             outer = tokens[index - 1].split("/")[-1] if index else ""
             if part == "-c" and outer in _LAUNCHERS and index + 1 < len(tokens):
                 # the -c word is re-read by a shell that never saw the outer quotes: unmask it
-                script = tokens[index + 1].replace("\\" + _LITERAL, "`").replace(_LITERAL, "`")
+                script = tokens[index + 1].replace(_LITERAL, "`")
                 state, inner, why = pipes(script, depth + 1)
                 if state == UNKNOWN:
                     return UNKNOWN, [], f"inside its {outer} -c script: {why}"
