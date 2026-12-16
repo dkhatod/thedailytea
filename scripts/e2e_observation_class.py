@@ -60,7 +60,7 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported from any cwd
 if str(ROOT) not in sys.path:  # `harness.core.proc` is the repo's one proc primitive
     sys.path.insert(0, str(ROOT))
 
-from e2e_observation_rules import (  # noqa: E402
+from scripts.e2e_observation_rules import (  # noqa: E402
     CANDIDATE,
     CLASSES,
     DOM,
@@ -95,7 +95,7 @@ def git_files(*patterns: str) -> list[str]:
 
 def signature(result: Classified) -> frozenset[str]:
     """Normalised assertion set, computed once per test."""
-    cached = getattr(result, "_sig", None)
+    cached = result._sig
     if cached is not None:
         return cached
     out = set()

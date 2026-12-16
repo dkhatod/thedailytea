@@ -312,9 +312,11 @@ def _check(
         return Finding(*where, problem)
     text = path.read_text(encoding="utf-8", errors="replace")
     start = groups.get("start")
-    end = groups.get("end") or start
-    if start and (int(end) > len(text.splitlines()) or int(end) < int(start)):
-        return Finding(*where, "range past the file")
+    if isinstance(start, str):
+        end = groups.get("end")
+        end = end if isinstance(end, str) else start
+        if int(end) > len(text.splitlines()) or int(end) < int(start):
+            return Finding(*where, "range past the file")
     symbol = groups.get("symbol")
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")

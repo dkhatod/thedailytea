@@ -158,6 +158,13 @@ def generate(out: Path, instruments: tuple[str, ...]) -> dict[str, list[Labelled
     return generated
 
 
+def _listed(value: object) -> tuple[str, ...]:
+    """A string list an expectation carries: the case builders write tuples, JSON writes lists."""
+    if not isinstance(value, list | tuple):
+        return ()
+    return tuple(str(item) for item in value)
+
+
 def _checks(expect: dict[str, object], answer: Answer) -> list[str]:
     """Every expectation this case states and the answer does not meet, named one by one."""
     problems: list[str] = []
@@ -171,16 +178,16 @@ def _checks(expect: dict[str, object], answer: Answer) -> list[str]:
         elif wanted not in answer.fallback:
             problems.append(f"fallback {answer.fallback!r} does not carry {wanted!r}")
     if "items" in expect:
-        want, got = set(expect["items"]), set(answer.items)
+        want, got = set(_listed(expect["items"])), set(answer.items)
         missing, extra = sorted(want - got), sorted(got - want)
         if missing:
             problems.append(f"items missing {missing}")
         if extra:
             problems.append(f"items not expected {extra}")
-    for phrase in expect.get("contains", ()):
+    for phrase in _listed(expect.get("contains")):
         if str(phrase) not in answer.text:
             problems.append(f"output is missing {phrase!r}")
-    for phrase in expect.get("caller", ()):
+    for phrase in _listed(expect.get("caller")):
         if str(phrase) not in answer.caller:
             problems.append(f"the consumer is missing {phrase!r}")
     if "count" in expect and answer.count != expect["count"]:

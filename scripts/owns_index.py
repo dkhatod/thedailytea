@@ -310,7 +310,7 @@ def _named(node: ast.AST) -> frozenset[str]:
     return words(getattr(node, "name", ""))
 
 
-def _said(node: ast.AST) -> frozenset[str]:
+def _said(node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) -> frozenset[str]:
     """The words in a symbol's first docstring paragraph: what it says it is."""
     return words((ast.get_docstring(node) or "").split("\n\n")[0])
 
@@ -389,7 +389,7 @@ def _named_stem(path: Path) -> frozenset[str]:
     return words(path.stem)
 
 
-def _assign_name(node: ast.AST) -> str:
+def _assign_name(node: ast.Assign | ast.AnnAssign) -> str:
     """The name a module-level assignment binds, when it binds one simple name."""
     target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0]
     if isinstance(target, ast.Name):
@@ -440,8 +440,12 @@ def _registry_rows(node: ast.Assign) -> dict[str, str]:
         return {}
     pairs: dict[str, str] = {}
     for key, item in zip(value.keys, value.values, strict=False):
-        named = isinstance(item, ast.Attribute) and isinstance(item.value, ast.Name)
-        if named and isinstance(key, ast.Constant) and isinstance(key.value, str):
+        if (
+            isinstance(item, ast.Attribute)
+            and isinstance(item.value, ast.Name)
+            and isinstance(key, ast.Constant)
+            and isinstance(key.value, str)
+        ):
             pairs[key.value] = f"{item.value.id}.{item.attr}"
     return pairs
 

@@ -171,7 +171,7 @@ def _literals_of(rel_file: str, root: Path) -> set[str]:
     except (OSError, SyntaxError, UnicodeDecodeError):
         return set()
     found: set[str] = set()
-    stack = [tree]
+    stack: list[ast.AST] = [tree]
     while stack:
         node = stack.pop()
         for child in ast.iter_child_nodes(node):

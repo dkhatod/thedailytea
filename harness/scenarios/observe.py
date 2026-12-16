@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import re
+import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
@@ -67,14 +68,9 @@ def _capture(answer: Answer, call) -> None:
     answer.text = out.getvalue() + err.getvalue()
 
 
-class _Green:
+def _green(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
     """A green child's answer: `verify_changed` reads the return code and nothing else."""
-
-    returncode = 0
-
-
-def _green(*_args: object, **_kwargs: object) -> _Green:
-    return _Green()
+    return subprocess.CompletedProcess[str]([], 0, "", "")
 
 
 def _caller(tree: Path) -> str:

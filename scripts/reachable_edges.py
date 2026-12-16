@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -204,7 +204,7 @@ def _argv_names(call: ast.Call) -> Iterator[str]:
                 yield node.id
 
 
-def _module_path_constants(tree: ast.AST, names: Name) -> dict[str, set[str]]:
+def _module_path_constants(tree: ast.Module, names: Name) -> dict[str, set[str]]:
     """Name -> the modules its module-level value spells, from the string parts of that value.
 
     Only *module-level* assignments: a local rebuilt inside a loop is a value, not a fact about the
@@ -213,13 +213,12 @@ def _module_path_constants(tree: ast.AST, names: Name) -> dict[str, set[str]]:
     """
     found: dict[str, set[str]] = {}
     for node in tree.body:
-        targets: list[ast.expr] = []
-        value: ast.expr | None = None
+        targets: Sequence[ast.expr]
         if isinstance(node, ast.Assign):
-            targets, value = list(node.targets), node.value
+            targets, value = node.targets, node.value
         elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        if value is None:
+            targets, value = (node.target,), node.value
+        else:
             continue
         literals = _string_parts(value)
         spelled: set[str] = set()

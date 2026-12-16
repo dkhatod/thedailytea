@@ -21,11 +21,11 @@ from pathlib import Path
 
 from harness.scenarios.cases import Case
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from harness_docs import READ_CUT  # noqa: E402
+from scripts.harness_docs import READ_CUT  # noqa: E402
 
 MAKEFILE = ".PHONY: alpha beta\n\nalpha:\n\t@echo a\n\nbeta:\n\t@echo b\n"
 TOOL = "scripts/tool.py"

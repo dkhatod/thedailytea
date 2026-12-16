@@ -110,6 +110,7 @@ def test_a_queued_run_records_the_seconds_the_queue_held_it(tmp_path: Path) -> N
     )
     try:
         deadline = time.monotonic() + 20
+        assert holder.stdout is not None  # `PIPE` above makes the stream readable
         while time.monotonic() < deadline and not holder.stdout.readline().startswith("held"):
             pass
         receipt = tmp_path / "receipt.txt"

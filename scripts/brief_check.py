@@ -233,7 +233,7 @@ def _flat(text: str) -> str:
     return re.sub(r"[\s,_]", "", text)
 
 
-def check(root: Path, premise: str, command: str) -> tuple[str, str, str, str | None]:
+def check(root: Path, premise: str, command: str) -> tuple[str, str, str, int | None]:
     """`(status, shape, detail, exit code)` for one row. Never `OK` for something not measured."""
     span = _one_span(command)
     if span is None:
