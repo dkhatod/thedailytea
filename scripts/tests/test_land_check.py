@@ -98,7 +98,7 @@ def _fake_pytest(code: int, junit: bool = True):
         if argv[0] == "git":
             return proc.run(argv, cwd=cwd, timeout=timeout)
         if junit and code == 0:
-            target = Path(cwd) / land_check.JUNIT
+            target = Path(cwd or ".") / land_check.JUNIT
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(
                 '<testsuite tests="3" failures="0" errors="0" skipped="1"></testsuite>\n',

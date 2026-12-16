@@ -61,6 +61,18 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
     ),
     NonGate(
+        target="land-check",
+        does=(
+            "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
+            "--changed`, the static delta, the pins re-derived and `tip-audit --require-tip`, "
+            "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing/not a sha)"
+        ),
+        because=(
+            "an alias of the existing verbs whose answer is their own exit codes printed one line "
+            "per step; it adds no measurement of its own and its receipt check lives in tip-audit"
+        ),
+    ),
+    NonGate(
         target="land-suite",
         does=(
             "runs `uv run pytest scripts/tests -q --junitxml=...` on a clean tree and writes "

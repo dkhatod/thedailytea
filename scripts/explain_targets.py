@@ -129,24 +129,6 @@ ALIASES: tuple[Alias, ...] = (
         ),
     ),
     Alias(
-        target="land-check",
-        composes=("verify-changed", "verify-static-delta", "check-sizes-changed", "tip-audit"),
-        proves=(
-            "nothing of its own: it sequences the existing verbs -- the owner tests by the diff, "
-            "the parity trio, `check_sizes --changed`, the static delta, the pins re-derived and "
-            "`tip-audit --require-tip` -- printing one line per step; exit 0 only if all green, "
-            "exit 2 NOT MEASURED when BASE is missing or is not a sha"
-        ),
-        cost=(
-            "the sum of the steps it runs: seconds on a clean tip, the suite only when the "
-            "diff owns it"
-        ),
-        when=(
-            "at the merged tip or pre-merge, when one command must refuse if anything is red; "
-            "`make land-suite` is the full-suite receipt the audit reads"
-        ),
-    ),
-    Alias(
         target="impact-base",
         composes=("impact",),
         proves=(

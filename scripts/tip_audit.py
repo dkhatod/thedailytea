@@ -44,6 +44,7 @@ Six checks, one verdict each -- red means a certificate in somebody's report is 
   pin of 280. A lane that adds a live module without its pin bump is red here, at its own tip.
 - **suite** -- `evidence/suite_green.json`'s digest must equal this tree's `git ls-files -s`
   (receipt excluded), else red naming `make land-suite`; local digest compare, no wall inputs.
+  It is a digest compare over the tracked tree, so it adds nothing to a wall's input closure.
 
 **One line per wall: `wall · number · sha`** -- the metrology point of the review, and the shape
 the repo already has (`expires` in `evidence/reds.jsonl`, the claim base in

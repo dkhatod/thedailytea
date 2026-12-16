@@ -146,6 +146,7 @@ def _audit() -> tip_audit.Audit:
     tip_audit.agree(audit)
     tip_audit.shared(audit)
     tip_audit.reachability(audit)
+    tip_audit.suite_green(audit)
     tip_audit.certs(audit)
     return audit
 

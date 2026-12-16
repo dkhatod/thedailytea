@@ -132,7 +132,8 @@ def test_walls_clean_page_equals_the_recorded_baseline() -> None:
 def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
     """`--json` prints the rows as data: one parseable object per line, stable keys."""
     ran = _run("scripts/view.py", name, "--json")
-    assert ran.code == 0, ran.stderr
+    want = 0 if name == "census" else _run("scripts/tip_audit.py").code
+    assert ran.code == want, ran.stderr
     lines = ran.stdout.splitlines()
     assert lines, f"view {name} --json printed no rows"
     rows = [json.loads(line) for line in lines]
