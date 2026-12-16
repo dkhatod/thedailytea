@@ -65,3 +65,18 @@ plan) and all 565 owning tests pass.
 - Added `tests-fe` non-gate + provenance rows (`explain_non_gates.py`, `explain_provenance.py`) and
   three sabotage catalogue mutations for the new verify-changed guards (sabotage 41/41 BITE).
 - Walls re-read at `1eb2de283`: sabotage 41/41, knob-proofs 17/17, scenarios 49 cases, parity 76.
+
+## Pass 2 — sweep test, fallback cost, rebase onto land/final5 (16 Dec)
+
+- **Sweep test** `test_every_tracked_frontend_input_selects_tests_or_a_named_fallback` walks the real
+  tracked tree (611 source files under `frontend/src` + `frontend/tests`, 6 configs under
+  `frontend/`), calls `impact_frontend.select` with vitest injected empty, and requires tests or a
+  fallback naming the file (mutual exclusion too). CSS/docs/assets excluded by suffix. Red with the
+  `unplaced` + `not tests` guards removed; green at tip (7 tests, 0.9 s).
+- **Fallback cost in words**: docstring, Makefile `tests-fe` comment, `explain_non_gates.py` row all
+  state vitest ~7 s + 11 `@smoke` ~16 s (~23 s); floor measured 21.4 s, 11 smokes 14.5 s.
+- **Minor**: Makefile `unit` grep now `\.(test|spec)\.(ts|js)$` matching `_VITEST_SUFFIXES`/`_universe`.
+- **Rebase onto `97479997c`**: 6 conflict files resolved honestly; census/reachable/EXPECTED/doc/
+  view baseline re-derived on the merged tree (universe 94, EXPECTED 170, live 292, map 18 261 B,
+  catalogue 109/71, consumers explain/tip-audit corrected, impact.py 543, verify_changed 335, 63 checks).
+  Both walls re-signed at the rebased tip: 63/63 tip-audit, 0 stale, tree clean.

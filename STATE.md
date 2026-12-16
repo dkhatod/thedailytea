@@ -1,32 +1,34 @@
-# STATE — lane/fe-impact
+# STATE — lane/fe-impact (pass 2)
 
-**Base:** `cb5ccbd8b` (`land/final5`). **HEAD:** see `git log -1`. **Unpushed.**
+**Base:** rebased onto `origin/land/final5` = `97479997c` (merge lane/reorg-paths). **Unpushed.**
 
-**What changed.** Wired frontend tests into impact-based selection: `scripts/impact_frontend.py`
-returns the same `Selection` shape (`runner="frontend"`) for Svelte/TS changes; `verify_changed.py`
-runs python and frontend selections side by side (`make tests-fe FILES=…`) and `--plan` prints both;
-Makefile target `tests-fe` runs vitest files then playwright files, or with no FILES the frontend
-floor (vitest suite + 11 `@smoke` playwright tests).
+**Pass 2 added.** (1) The invariant sweep test in `scripts/tests/test_impact_frontend.py`: walks all
+611 tracked `frontend/src` + `frontend/tests` source files and 6 `frontend/` configs (617 walked;
+CSS/docs/static excluded by suffix), feeds each to `impact_frontend.select` with vitest injected
+empty, and asserts tests or a named fallback naming the file — red with the `unplaced` + `not tests`
+guards removed, green at tip (7 passed, 0.9 s). (2) Fallback cost written in shipped words:
+`impact_frontend.py` docstring, Makefile `tests-fe` comment, `explain_non_gates.py` row — vitest
+~7 s + 11 `@smoke` ~16 s (~23 s measured; floor ran 21.4 s, 11 @smoke passed 14.5 s, exit 0).
+(3) Makefile `unit` grep aligned to `\.(test|spec)\.(ts|js)$` with `_VITEST_SUFFIXES`/`_universe`.
 
-**Measured layout (16 Dec):** 30 `*.e2e.ts` under `frontend/src/routes` (8 dirs: home 11, sources 7,
-papers 7, routes root 1, archive/login/profile/recipes 1 each), 32 `*.e2e.ts` under `frontend/tests`
-(62 total), 171 vitest `*.test.ts` (1708 tests). Timings: `vitest --run` 7.0 s; `vitest list
---changed origin/land/final5 --filesOnly` 0.8 s (4 files for `src/lib/paper/types.ts`); `playwright
-test --grep @smoke` 16.3 s (11 passed); `make tests-fe` archive selection (1 e2e + 1 vitest) 16.0 s.
+**Rebase conflicts resolved (6 files).** `STATE.md` (lane-owned), `scripts/tip_stamps.json`
+(re-signed at rebased tip), `scripts/view.py` baseline (`full_budget_bytes` 18 261),
+`evidence/projection/census.json`, `scripts/reachable_pins.json`, `docs/projection-layer-design.md`
+(re-derived: universe 94, EXPECTED 170, reachable live 292, explain catalogue 109 targets / 71
+non-gate, consumers explain 83/12, tip-audit 47/3/10, scenarios paths 125, `impact.py` 543 L,
+`verify_changed.py` 335 L, 63 checks, explain map 18 261 B).
 
-**Verified:**
+**Verified at tip:**
 
-    uv run pytest scripts/tests/test_impact_frontend.py scripts/tests/test_impact_base.py \
-        scripts/tests/test_verify_changed.py harness/tests/test_visibility*.py -q   # 565 passed, 1 skipped
-    uv run pytest scripts/tests/test_explain_targets.py scripts/tests/test_static_argv_parity.py \
-        harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q  # 89 passed (parity trio 76 in the trio)
-    make verify-static-changed BASE=HEAD   # green, 6 files, ruff/format/pyrefly/vocabulary 0 red
-    uv run python scripts/check_sizes.py --changed HEAD  # 6 files, 0 over budget, 0 over ceiling
-    make verify-changed BASE=cb5ccbd8b     # see report
-    make walls-refresh  # signed at 1eb2de283: sabotage 41/41, knob-proofs 17/17, scenarios 49 cases, parity 76
-    make tip-audit ARGS=--require-tip  # 63/63 checks, 0 red, 0 stale, tree clean
-    uv run pytest scripts/tests/test_projection_census.py scripts/tests/test_view.py -q  # 39 passed, 1 skipped (dirty)
-    uv run python scripts/reachable.py --check  # live 289 = pinned
+    uv run pytest scripts/tests/test_impact_frontend.py scripts/tests/test_verify_changed.py \
+        scripts/tests/test_impact_base.py scripts/tests/test_explain_targets.py \
+        scripts/tests/test_script_cli_imports.py scripts/tests/test_reachable.py \
+        scripts/tests/test_projection_census.py scripts/tests/test_view.py -q   # 112 passed
+    uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py \
+        harness/tests/test_primitive_duplication.py -q   # parity trio 76 passed
+    make verify-static-changed BASE=origin/land/final5   # green, 13 files, ruff/format/pyrefly/vocab 0 red
+    uv run python scripts/check_sizes.py --changed origin/land/final5   # 0 over budget, census 929 debt
+    make tests-fe   # floor: vitest suite + 11 @smoke passed, exit 0, 21.4 s
+    make tip-audit ARGS=--require-tip   # 63/63 checks, 0 red, 0 of 4 stale, tree clean
 
-**Known gap:** `vitest list --changed` is asked once for the change set (not per file); a route change
-selects its route directory's e2e files (top segment under `routes/`), a superset by design.
+**Known gap:** `vitest list --changed` is asked once per change set; route e2e is per top route dir.
