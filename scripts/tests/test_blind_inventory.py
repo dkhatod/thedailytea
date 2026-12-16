@@ -15,10 +15,13 @@ count, because the list may only shrink.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
+import pytest
 from harness.core import proc  # pyrefly: ignore[missing-import]
-from scripts import impact
+from scripts import impact, verify_changed
+from scripts.impact import Selection
 
 ROOT = Path(__file__).resolve().parents[2]
 PINS = ROOT / "scripts" / "blind_pins.json"
@@ -143,3 +146,131 @@ def test_blind_files_names_the_unreached_and_skips_declared_imported_and_tests(
         },
     )
     assert impact.blind_files(root) == ["scripts/lonely.py"]
+
+
+# --- the `declared` rung, in the selection and in `verify-changed`'s plan ----------------------
+
+EDGE = (
+    '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+    '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+    'tests = ["scripts/tests/test_mod.py"]\n'
+    'why = "written by scripts/census.py and opened by path in the test; nothing imports it"\n'
+)
+
+
+def test_a_declared_data_file_change_selects_the_test_that_opens_it(tmp_path: Path) -> None:
+    root = _tree(tmp_path, **{"harness__harness.toml": EDGE})
+    _write(root, "evidence/projection/census.json", '{"counts": {}}\n')
+    found = impact.select(root, "HEAD")
+    assert found.changed == (), found.changed
+    assert found.data == ("evidence/projection/census.json",), found.data
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert found.rule.startswith("declared"), found.rule
+
+
+def test_a_declared_python_writer_selects_its_test_instead_of_falling_back(tmp_path: Path) -> None:
+    writer = EDGE.replace("census.json", "census.py")
+    root = _tree(
+        tmp_path,
+        **{
+            "harness__harness.toml": writer,
+            "evidence__projection__census.py": "VALUE = 1\n",
+        },
+    )
+    _write(root, "evidence/projection/census.py", "VALUE = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == ("evidence/projection/census.py",), found.changed
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert found.rule.startswith("declared"), found.rule
+
+
+def test_the_blind_fallback_names_the_file_and_the_declared_edge_fix(tmp_path: Path) -> None:
+    root = _tree(
+        tmp_path,
+        **{
+            "harness__harness.toml": (
+                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+            )
+        },
+    )
+    _write(root, "evidence/projection/lonely.py", "VALUE = 1\n")
+    found = impact.select(root, "HEAD")
+    assert found.fallback.startswith("no importer:"), found.fallback
+    assert "evidence/projection/lonely.py" in found.fallback, found.fallback
+    assert "[[visibility.data_edges]]" in found.fallback, found.fallback
+    assert "scripts/blind_pins.json" in found.fallback, found.fallback
+
+
+class _Run:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+
+    def __call__(
+        self, argv: tuple[str, ...], **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append(tuple(argv))
+        return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
+
+
+def _selection(**overrides: object) -> Selection:
+    base: dict[str, object] = {
+        "base": "HEAD",
+        "changed": ("scripts/mod.py",),
+        "tests": ("scripts/tests/test_mod.py",),
+        "universe": 2,
+        "importers": 1,
+    }
+    base.update(overrides)
+    return Selection(**base)  # type: ignore[arg-type]
+
+
+def _doc_only(_root: Path, _base: str) -> Selection:
+    return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
+
+
+def test_a_declared_edge_change_is_selected_for_a_writer_and_a_data_file(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rule = "declared (1 changed file(s), 1 declared test(s))"
+    for declared in (
+        _selection(changed=("evidence/projection/census.py",), rule=rule),
+        _selection(changed=(), data=("evidence/projection/census.json",), rule=rule),
+    ):
+        run = _Run()
+        code = verify_changed.main(
+            ["--base", "HEAD"], run=run, select_fe=_doc_only, select=lambda _r, _b, d=declared: d
+        )
+        out = capsys.readouterr().out
+        assert code == 0, code
+        assert run.calls == [
+            ("make", "verify-static-changed", "BASE=HEAD"),
+            ("make", "tests", "FILES=scripts/tests/test_mod.py"),
+        ], run.calls
+        assert "selected by declared" in out, out
+        assert "no python changed" not in out, out
+
+
+def test_the_plan_on_a_declared_writer_names_its_test_and_exits_zero(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    writer = _selection(changed=("evidence/projection/census.py",), rule="declared (1, 1)")
+    assert verify_changed.print_plan(writer) == 0
+    assert "scripts/tests/test_mod.py" in capsys.readouterr().out
+
+
+def test_the_plan_on_a_blind_file_names_the_file_the_fix_and_exits_one(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    blind = _selection(
+        changed=("evidence/projection/census.py",),
+        tests=(),
+        fallback="no importer: nothing static reaches evidence/projection/census.py — declare"
+        " in [[visibility.data_edges]] or pin in scripts/blind_pins.json",
+    )
+    assert verify_changed.print_plan(blind) == 1
+    out = capsys.readouterr().out
+    assert "evidence/projection/census.py" in out, out
+    assert "[[visibility.data_edges]]" in out, out
+    assert "whole suite" in out, out
