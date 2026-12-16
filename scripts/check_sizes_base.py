@@ -10,11 +10,16 @@ also points this at the same repo.
 from __future__ import annotations
 
 import shutil
-import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-import check_sizes  # pyrefly: ignore[missing-import] - a sibling script
+HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+
+import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core import proc  # noqa: E402 - after the repo root is on sys.path
 
 
 def lines_at_ref(ref: str) -> dict[str, int]:
@@ -28,14 +33,8 @@ def lines_at_ref(ref: str) -> dict[str, int]:
     root = check_sizes.ROOT
     worktree = Path(tempfile.mkdtemp(prefix="size-base-"))
     try:
-        add = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", "worktree", "add", "--detach", str(worktree), ref],  # noqa: S607 - git is on PATH
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if add.returncode != 0:
+        add = proc.run(["git", "worktree", "add", "--detach", str(worktree), ref], cwd=root)
+        if add.code != 0:
             raise SystemExit(f"size: git worktree add {ref} failed: {add.stderr.strip()}")
         counts: dict[str, int] = {}
         for rel, _size, _ceiling in check_sizes.tracked_files(root=worktree):
@@ -46,10 +45,5 @@ def lines_at_ref(ref: str) -> dict[str, int]:
                 continue
         return counts
     finally:
-        subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["git", "worktree", "remove", "--force", str(worktree)],  # noqa: S607 - git is on PATH
-            cwd=root,
-            capture_output=True,
-            check=False,
-        )
+        proc.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=root)
         shutil.rmtree(worktree, ignore_errors=True)

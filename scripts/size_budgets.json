@@ -1535,7 +1535,6 @@
   "scripts/check_examples.py": 679,
   "scripts/check_page_contract.py": 489,
   "scripts/check_sizes.py": 446,
-  "scripts/check_sizes_base.py": 55,
   "scripts/check_sizes_write.py": 88,
   "scripts/concept_scan.py": 174,
   "scripts/concepts.py": 698,
