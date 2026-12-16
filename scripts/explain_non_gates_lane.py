@@ -65,7 +65,8 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         does=(
             "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
             "--changed`, the static delta, the pins re-derived and `tip-audit --require-tip`, "
-            "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing/not a sha)"
+            "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing or "
+            "is not a sha)"
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
