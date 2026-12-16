@@ -79,7 +79,11 @@ def render(report: Report, *, brief: bool = False) -> str:
     plural = "" if len(rows) == 1 else "s"
     head = (
         f"selftest: {len(rows)} instrument{plural} · {answered} answer · {refused} refuse"
-        + (f" ({manual} manual, reasons printed)" if manual else "")
+        + (
+            f" ({manual} manual)"
+            if manual and brief
+            else (f" ({manual} manual, reasons printed)" if manual else "")
+        )
         + f" · {invoked} invoked · {report.seconds:.1f} s"
         + (
             f" · {len(report.manifest.registered)} registered, not judged"
@@ -89,11 +93,16 @@ def render(report: Report, *, brief: bool = False) -> str:
     )
     lines = [head]
     shown = [r for r in rows if r.reds or r.unmeasured] if brief else rows
-    cap = 44 if brief else 150
+    cap = 30 if brief else 150
     for outcome in shown:
         flag = ""
+        # The row's own column already says `answer ✗`; repeating it in the flag spends bytes that
+        # the cause needs, and the cause is the part a reader cannot deduce from the columns.
+        cause = outcome.reds[0] if outcome.reds else ""
+        if brief and cause.startswith("answer ✗ "):
+            cause = cause.removeprefix("answer ✗ ")
         if outcome.reds:
-            flag = "  <-- " + outcome.reds[0][:cap]
+            flag = "  <-- " + cause[:cap]
         elif outcome.unmeasured:
             # Its own class, in its own words: this row did not find a broken tree, it could not
             # look. Painted as a red it read exactly like `answer ✗` (the review's finding).
@@ -151,9 +160,9 @@ def render(report: Report, *, brief: bool = False) -> str:
     if brief:
         kinds = []
         if report.manifest.unlanded:
-            kinds.append(f"NOT ON THIS TREE {len(report.manifest.unlanded)}")
+            kinds.append(f"{len(report.manifest.unlanded)} not on this tree")
         if report.manifest.excluded:
-            kinds.append(f"EXCLUDED {len(report.manifest.excluded)} globs")
+            kinds.append(f"{len(report.manifest.excluded)} excluded")
         if kinds:
-            lines.append(f"selftest: {', '.join(kinds)} on the full page: ARGS=--full")
+            lines.append(f"selftest: {' · '.join(kinds)}: ARGS=--full")
     return "\n".join(lines)
