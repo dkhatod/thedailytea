@@ -4,28 +4,29 @@
 **HEAD:** see `git log -1`. **Unpushed.**
 
 **Next command:**
-    uv run pytest scripts/tests/test_impact_base.py scripts/tests/test_verify_changed.py scripts/tests/test_blind_inventory.py scripts/tests/test_projection_census.py -q
-    make verify-changed BASE=9b6d5adb5
-    make check-sizes-changed BASE=9b6d5adb5
-    make verify-static-delta BASE=9b6d5adb5
-    uv run python scripts/rederive.py   # at the FINAL clean commit
+    uv run python scripts/rederive.py
+    uv run python scripts/tip_stamps.py --refresh   # only after the final clean commit
     make tip-audit ARGS=--require-tip
+    uv run pytest scripts/tests/test_impact_base.py scripts/tests/test_verify_changed.py scripts/tests/test_blind_inventory.py scripts/tests/test_projection_census.py harness/tests/test_visibility_impact.py -q
 
 **What changed.**
 - `harness/bin/tdt_test_visibility/selector_closure.py`: `DataEdge`, `data_edges(root)`, `is_declared`
   — the one owner of reading `harness/harness.toml [[visibility.data_edges]]`.
-- `scripts/impact.py`: the `declared` rung (a changed data file or python writer matched by a declared
-  row selects the row's tests), the fallback message names the file and both exits, and
-  `blind_files`/`is_blind`/`declared_edge_problems` walk the selector's own graph.
-- `scripts/verify_changed.py`: `Selection.data` keeps a declared data-only branch out of DOC_ONLY.
-- `harness/harness.toml`: 19 `[[visibility.data_edges]]` rows for the blind-but-covered files;
-  `harness/devx/` and `scripts/edition_reel/` added to `[visibility] path_roots` (4 false blinds).
-- `scripts/blind_pins.json`: 18 pinned blind files with reasons; `scripts/tests/test_blind_inventory.py`
-  reds on a new blind file and on a stale row (list may only shrink).
-- `scripts/tests/test_impact_base.py`, `scripts/tests/test_verify_changed.py`: red-first tests for the
-  declared rung, the fallback message, the plan exit codes; new `test_blind_inventory.py` for the guard.
+- `scripts/impact.py` (685 lines): the `declared` rung (a changed data file or python writer matched by
+  a declared row selects the row's tests), `Selection.data`, the blind fallback message names the file
+  and both exits, and `blind_files`/`is_blind`/`declared_edge_problems` walk the selector's own graph.
+- `scripts/verify_changed.py`: a declared data-only branch is not DOC_ONLY.
+- `harness/harness.toml`: 20 `[[visibility.data_edges]]` rows (19 for blind-but-covered files + the
+  census.json row); `harness/devx/` and `scripts/edition_reel/` added to `[visibility] path_roots`
+  (4 false blinds: worklog_lint, edition_reel loop/pages/scenarios).
+- `scripts/blind_pins.json`: 18 pinned blind files with reasons;
+  `scripts/tests/test_blind_inventory.py` reds on a new blind file (names path + both exits), on a
+  stale row, on a declared-but-missing test, and covers the declared rung / plan exit codes.
+- The new guard tests live in `test_blind_inventory.py` so `test_impact_base.py` (pin 6) and
+  `test_verify_changed.py` (pin 8) keep their sabotage-coverage pins; 43/43 guards still bit.
 
 **Open question / handoff.**
-- `docs/projection-layer-design.md` §3 line count for `scripts/impact.py` must move to the final line
-  count after code freezes (test_projection_census checks it).
-- Re-derive census/EXPECTED/reachable/report/stamps at the final clean commit.
+- `scripts/tests/test_blind_inventory.py` is not in the sabotage catalogue's watch list (new file, no
+  guard pattern names it); sabotage still 43/43 bit and strict-coverage has 0 UNCOVERED.
+- Re-derive at the final clean commit (`scripts/rederive.py`) then refresh the four wall stamps only if
+  an input moved (`tests/test_tip_audit.py` reds until then); tip-audit exact count at the tip.

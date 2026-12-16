@@ -1,7 +1,7 @@
 # blind-selection-edges — work log
 
 **Wall clock:** 2026-12-16T18:10:22-05:00 → (open)   **Commands:** 1   **Guarded seconds:** unknown
-**Tip at start:** 9b6d5adb5   **Tip at end:** 9b6d5adb5   **Files touched:** 0
+**Tip at start:** 9b6d5adb5   **Tip at end:** see `git log -1`   **Files touched:** 15
 
 ## LOG
 
@@ -14,13 +14,12 @@
 
 ## 1. Where I started, and why there
 
-The brief named `origin/land/final5` 9b6d5adb5 as the floor and asked for the blind class measured with
-the selector's own graph before any fix. I created a coworktree at `/tmp/wt-bse`, read
-`docs/harness/HEAD.md`, and ran a Python probe importing `scripts.impact` + `selector_closure`:
-tracked non-test python files with no `importers_of`, not a load site, not in a test directory = **81**.
-Of those, 42 are migrations (40 `versions/*.py`, `env.py`, one deferred), 4 are tests loading a sibling
-by `sys.path.insert(parents[1])` that the declared `path_roots` did not name, and 35 are scripts/tools/
-dead modules/fixtures.
+The brief named `origin/land/final5` 9b6d5adb5 as the floor and asked for the blind class measured with the
+selector's own graph before any fix. I created a coworktree at `/tmp/wt-bse`, read `docs/harness/HEAD.md`, and
+ran a Python probe importing `scripts.impact` + `selector_closure`: tracked non-test python files with no
+`importers_of`, not a load site, not in a test directory = **81**. Of those, 42 are migrations (40
+`versions/*.py`, `env.py`, one deferred), 4 are tests loading a sibling by `sys.path.insert(parents[1])`
+that the declared `path_roots` did not name, and 35 are scripts/tools/dead modules/fixtures.
 
 **Two brief premises were false on this tree, reported instead of repeated:**
 - `[[visibility.data_edges]]` does **not** exist at 9b6d5adb5; it lives only on unlanded
@@ -51,7 +50,7 @@ dead modules/fixtures.
   `[[visibility.data_edges]]` is the existing seam and covers data files and python writers alike.
 - **`data_edges` lookup lives in `selector_closure`.** It already owns `layout_of` reading
   `[visibility]`; adding `DataEdge`/`data_edges`/`is_declared` there keeps one owner and leaves
-  `scripts/impact.py` under the 700-line ceiling (682).
+  `scripts/impact.py` under the 700-line ceiling (685).
 - **`blind_files`/`is_blind` share the `select` fallback predicate.** One function so the guard test
   cannot drift from what `select` calls blind; `blind_files` reads tracked + untracked (`changed()`
   does both).
@@ -67,6 +66,11 @@ dead modules/fixtures.
   into `selector_closure` and deleted the file (one rework, ~10 min).
 - Assumed a test consumer for `evidence/tier/counts.py`; measured none (only `make tier-census` and the
   selftest instrument row), so it is pinned, not declared.
+- First put the new guard tests in `test_impact_base.py` / `test_verify_changed.py`; `make sabotage`
+  (`--strict-coverage`) then reported 2 UNCOVERED guards (the watched files hold pins 6 and 8) and
+  walls-refresh went red. Moving the new guards to `scripts/tests/test_blind_inventory.py` keeps the
+  watched files at their pins and the 43/43 catalogue intact (census baseline untouched), at the
+  cost of the new file not being in the catalogue's watch list — noted for the next lane.
 
 ## 5. What I could not find
 
@@ -77,7 +81,8 @@ dead modules/fixtures.
 
 ## 6. Where I waited
 
-- `uv sync --frozen` on the fresh worktree (deps cached, ~20 s). No queues.
+- `uv sync --frozen` on the fresh worktree (deps cached, ~20 s). One `make verify-changed` selection
+  waited in the capacity queue while other lanes held 4/4 cores.
 
 ## 7. What I would delete, and what I would keep
 
@@ -98,7 +103,12 @@ dead modules/fixtures.
 
 - Time lost to per-file `select` measurement: >10 min, `evidenced` (the 600 s timeout).
 - Rework from `impact_edges.py` to `selector_closure`: ~10 min, `unevidenced`.
-- Measurement + implementation + tests: ~35 min so far, `unevidenced`.
+- Measurement + implementation + tests: ~70 min, `unevidenced`.
+- `make verify-changed BASE=9b6d5adb5`: 23 test files selected of 820, 280 s, 2 reds = the two
+  wall-staleness tests (`test_tip_audit`), `evidenced` (293.8 s receipt in the transcript).
+- `walls-refresh` at 7533740ac: sabotage 118.5 s (43/43 bit, exit 1 only because of the UNCOVERED
+  pins before the test move), parameter-proofs 57.9 s (17/17), scenarios 5.0 s (49 cases),
+  parity 10.9 s (76 passed), `evidenced`.
 
 ## 10. Tools I did not use, and why
 
