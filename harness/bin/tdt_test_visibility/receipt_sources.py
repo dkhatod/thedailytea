@@ -18,17 +18,28 @@ import json
 from pathlib import Path
 from typing import Any
 
-#: The one DDL statement that creates the index. Here, not in `schema.py`'s manifest: this table is
-#: not per-run and never federates, so `TABLES` (which drives both) is the wrong owner for it.
+#: The statements that create the index and bring an older one forward. Here, not in `schema.py`'s
+#: manifest: this table is not per-run and never federates, so `TABLES` (which drives both) is the
+#: wrong owner for it. Two statements, not one: a lake made before `runs_indexed` existed gets the
+#: column added, because the accounting check reads it and a NULL would be a silent zero.
 DDL = (
     "CREATE TABLE IF NOT EXISTS receipt_sources (path VARCHAR PRIMARY KEY, bytes BIGINT,"
-    " sha256 VARCHAR, rows BIGINT, unparsed BIGINT, first_ts VARCHAR, last_ts VARCHAR,"
-    " ingested_at TIMESTAMP)"
+    " sha256 VARCHAR, rows BIGINT, unparsed BIGINT, runs_indexed BIGINT, first_ts VARCHAR,"
+    " last_ts VARCHAR, ingested_at TIMESTAMP)",
+    "ALTER TABLE receipt_sources ADD COLUMN IF NOT EXISTS runs_indexed BIGINT",
 )
 
 
-def record_source(conn: Any, source: Path, parsed: list[dict[str, Any]], unparsed: int) -> None:
-    """Write the index row for the file just read: identity, size, rows, and the lines it lost.
+def record_source(
+    conn: Any, source: Path, parsed: list[dict[str, Any]], unparsed: int, runs_indexed: int
+) -> None:
+    """Write the index row for the file just read: identity, size, rows, what it lost, what landed.
+
+    `runs_indexed` is how many distinct runs the lake holds for this file *now* -- counted from the
+    lake after the insert, not derived from the file, because byte-identical receipts fold into one
+    run and the fold is the lake's own rule. It is the number the report checks `rows_stored`
+    against: if a prune, a delete or a partial ingest leaves fewer receipt rows than the index says
+    it wrote, the page refuses instead of dividing by what is left.
 
     An index, never a copy: the receipts stay in the append-only JSONL the guard writes, and this
     row says what was read *of* it, so a report over the lake can print the same denominator and
@@ -41,14 +52,15 @@ def record_source(conn: Any, source: Path, parsed: list[dict[str, Any]], unparse
         return
     conn.execute(
         "INSERT OR REPLACE INTO receipt_sources"
-        " (path, bytes, sha256, rows, unparsed, first_ts, last_ts, ingested_at)"
-        " VALUES (?,?,?,?,?,?,?, now())",
+        " (path, bytes, sha256, rows, unparsed, runs_indexed, first_ts, last_ts, ingested_at)"
+        " VALUES (?,?,?,?,?,?,?,?, now())",
         [
             str(source),
             len(raw),
             hashlib.sha256(raw).hexdigest(),
             len(parsed),
             unparsed,
+            runs_indexed,
             min(stamps) if stamps else None,
             max(stamps) if stamps else None,
         ],

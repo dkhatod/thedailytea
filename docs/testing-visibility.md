@@ -428,7 +428,13 @@ died with the worktree (measured 15 Dec). What the row still cannot see: a lane 
 `MEMGUARD_RECEIPTS` points elsewhere, and a checkout whose lake belongs to another clone — the row
 is written, but not in the file the reader counts.
 
-**The row now says what it printed and what kind of run it was — and the lake is audited.** Two
+**The row now says what it printed and what kind of run it was — and the lake is audited.**
+Receipt rows are **never pruned** by `prune_lake` ([decision](../decisions.md)): an `observe ingest`
+pruned 794 of 994 receipt rows on 16 Dec and the adoption denominator fell from 89 sessions to 34
+while the append-only JSONL still held all 89. Retention bounds what a run *wrote*; a receipt is
+~600 bytes and the index of a record nothing prunes. `receipt_sources.runs_indexed` records how many
+runs an ingest left in the lake, and the report refuses if `rows_stored` ever drops below it — so
+the policy can change back only loudly. Two
 fields the guard writes at the call site, because no later reader can know either: **`class`**
 (`lane`/`review`/`gate`/`build`; `TDT_CLASS` when a caller sets it, else `gate` when the capacity
 policy put the run behind the gate rung, else `lane`) and **`bytes_out`** (the child's stdout length,
@@ -436,8 +442,9 @@ measured as the redirect target's growth through a copy of fd 1 — `null`, neve
 terminal or a pipe, because wrapping the child's stdout would change what it sees). `gate` as
 "which make target ran, or `manual`" is **not** a new field: `kit` already owns that fact and the
 row's `gate` is the capacity rung's boolean, and a third owner for one fact is the defect this page
-keeps recording. The report prints it as `gate_target` (`kit` or `manual`), derived from the one
-field that owns it.
+keeps recording. An intermediate `gate_target` (`kit` or `manual`) was written and then deleted —
+the eight rows the gate rung actually touched all carry `kit: null`, so calling them "manual" was a
+second name for a fact `kit` owns, and the wrong question. `gate` is stored as the boolean it is.
 
 The audit itself: **`make lake ADOPTION_ARGS="--since <iso> --until <iso>"`** prints the fraction and
 its denominator for a *stated* window — rows and their period, sessions, sessions with a

@@ -270,7 +270,7 @@ def statements() -> tuple[str, ...]:
     """
     # The receipt index never federates and is not per-run, so it is not in TABLES: its DDL and its
     # writer are `receipt_sources.py`'s. It still has to exist on every lake.
-    return tuple(table.ddl for table in TABLES) + MIGRATIONS + INDEXES + (RECEIPT_SOURCES,)
+    return tuple(table.ddl for table in TABLES) + MIGRATIONS + INDEXES + RECEIPT_SOURCES
 
 
 def merge_tables() -> tuple[tuple[str, tuple[str, ...]], ...]:

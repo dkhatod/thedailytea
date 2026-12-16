@@ -186,6 +186,18 @@ source commit's message with `Slice of <sha>.`, and **fails loudly (exit 3) on a
 a split that drops a file is worse than an unsplit diff. The rules are data
 (`scripts/stack_rules.json`), so a disagreement with one of the ~30 judged paths is a one-line edit.
 
+**Confirmed — retention never prunes receipt rows (16 December 2026).** `prune_lake` keeps the newest
+200 runs and drops anything older than 90 days, and on 16 Dec an `observe ingest` pruned **794 of
+994** receipt rows in one pass; the adoption report's denominator fell from **89 sessions to 34**
+while `receipts.jsonl` still held all 89, and the page printed it with exit 0. Retention exists to
+bound a lake that copies what a run *wrote* — hundreds of rows and megabytes of log per suite run.
+A receipt row is ~600 bytes, one per guarded command, and the only row in the lake whose question
+(`adoption`) is all-time by construction. So `prune_lake` excludes `stage = 'receipt'` by count and
+by age, `receipt_sources.runs_indexed` records how many runs an ingest left, and `receipt-adoption`
+refuses when `rows_stored` drops below it — the policy can be changed back only loudly. **Provisional**
+until a second reader of the lake wants an old receipt gone: nothing today does, and the JSONL it
+indexes is never pruned either.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
