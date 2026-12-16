@@ -104,19 +104,66 @@ def test_the_kill_map_line_names_reach_and_per_module_counts_so_a_zero_is_bounde
 ) -> None:
     """ "0 killed in editions" read alone invites "the editions tests are worthless". The header
     must say the map came from importers (no per-line coverage rows), give each module's
-    killed/survived/invalid, and THE FINDING must say a survivor is bounded by the map's reach."""
+    killed/survived/invalid, how many test files it actually selected (a lake flip selects 0
+    and must read `0 files selected`), the skipped tail, and THE FINDING must say a survivor
+    is bounded by the map's reach."""
     one = kill_map("backend/app/one.py", mutants=[mutant("cmp@10#0", killers=["t/a.py::test_one"])])
     one.update({"judged": 1, "killed": 1, "survived": 0, "invalid": 0, "source": "importers"})
-    two = kill_map("backend/app/api/v1/two.py", mutants=[mutant("cmp@20#0", verdict="survived")])
-    two.update({"judged": 1, "killed": 0, "survived": 1, "invalid": 0, "source": "importers"})
+    two = kill_map(
+        "backend/app/api/v1/two.py",
+        mutants=[mutant("cmp@20#0", verdict="survived", files=())],
+    )
+    two.update({"judged": 1, "killed": 0, "survived": 1, "invalid": 0, "source": "lake"})
     three = kill_map("backend/app/three.py", mutants=[mutant("cmp@30#0")])
-    three.update({"judged": 2, "killed": 1, "survived": 0, "invalid": 1, "source": "importers"})
+    three.update(
+        {
+            "judged": 10,
+            "killed": 1,
+            "survived": 0,
+            "invalid": 1,
+            "skipped": 8,
+            "source": "importers",
+        }
+    )
     report = measured(tmp_path, [one, two, three], collected=["t/a.py::test_one"])
     page = value_report.render(report)
     line = next(row for row in page.splitlines() if row.startswith("kill maps: "))
-    assert "3/3 source=importers (no per-line coverage rows read)" in line
-    assert "one 1/0" in line and "api/v1/two 0/1" in line and "three 1/0/1" in line
+    assert "2/3 source=importers (no per-line coverage rows read)" in line
+    assert "1/3 source=lake" in line
+    assert "one 1/0 (1 files selected)" in line
+    assert "api/v1/two 0/1 (0 files selected)" in line, "a lake flip selecting 0 files must say so"
+    assert "three 1/0/1 (8 skipped, 1 files selected)" in line
     assert "a survivor is bounded by the map's reach" in page
+
+
+def test_the_nightly_primes_both_signals_a_fresh_runner_lacks_and_reads_advisory() -> None:
+    """A fresh runner has no kill maps and no `memory.jsonl`: the report exits 2 on `kill-map`,
+    and with maps present it still exits 2 on `cost` (no `peak_mb` row) -- nothing else in the
+    job writes one, because `.cache/` is gitignored. Both primes must precede the report, must
+    not gate (continue-on-error, no *_RC var), the lake artifact must carry the memory rows to
+    the next night, and the deadline must cover `main`'s measured 174.82 s."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "nightly.yml").read_text())
+    steps = workflow["jobs"]["coverage"]["steps"]
+    named = {str(step.get("name", "")): step for step in steps}
+    order = [str(step.get("name", "")) for step in steps]
+    mates = "Prime kill maps (advisory, never blocks)"
+    memory = "Prime memory rows (advisory, never blocks)"
+    worth = "Worth report (advisory, never blocks)"
+    assert mates in named and memory in named and worth in named
+    for name in (mates, memory, worth):
+        assert named[name].get("continue-on-error") is True, f"{name} must not block the night"
+        assert "_RC" not in str(named[name].get("run", "")), f"{name} must not feed the verdict"
+    assert order.index(mates) < order.index(worth)
+    assert order.index(memory) < order.index(worth)
+    assert "scripts/test_value.py --kill-map" in str(named[mates]["run"])
+    assert "--deadline 240" in str(named[mates]["run"]), "120 s truncated main's 174.82 s"
+    assert "scripts/mem_profile.py" in str(named[memory]["run"])
+    upload = named["Upload accumulated nightly lake"]["with"]["path"]
+    assert "memory.jsonl" in str(upload), "the next night would start with no memory rows"
+    assert "prev-lake/memory.jsonl" in str(named["Merge previous lake with tonight"]["run"])
 
 
 def test_out_writes_the_record_and_a_missing_signal_still_writes_why(

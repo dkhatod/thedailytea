@@ -514,6 +514,13 @@ def measure(
                     "survived": int(one.get("survived") or 0),
                     "invalid": int(one.get("invalid") or 0),
                     "skipped": int(one.get("skipped") or 0),
+                    "files": len(
+                        {
+                            str(name)
+                            for mutant in one.get("mutants", [])
+                            for name in (mutant.get("files") or [])
+                        }
+                    ),
                     "seconds": one.get("seconds"),
                     "source": str(one.get("source") or "unknown"),
                 }

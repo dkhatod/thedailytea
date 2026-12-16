@@ -307,6 +307,13 @@ jobs:
             echo "no previous lake restored; tonight becomes the fresh chain head"
             cp tonight-lake.duckdb .cache/tdt-visibility/visibility.duckdb
           fi
+          # The memory rows ride the same chain as the lake: without this a night starts
+          # with a fresh memory.jsonl and the worth report exits 2 on `cost` before it
+          # reaches a single class.
+          if [ -f prev-lake/memory.jsonl ]; then
+            cp prev-lake/memory.jsonl .cache/tdt-visibility/memory.jsonl
+            echo "restored previous memory rows: $(wc -l < .cache/tdt-visibility/memory.jsonl) line(s)"
+          fi
       # The --from merge path does not prune, so prune the accumulated
       # lake explicitly (and checkpoint, so the uploaded file is never
       # a torn main-file-plus-WAL pair).
@@ -329,13 +336,30 @@ jobs:
           finally:
               conn.close()
           "
+      # Memory rows for the worth report's `cost` signal. `test_value.py` refuses to report
+      # without a peak_mb row ("an absent signal is not a zero") and nothing else a fresh
+      # runner runs writes one: `mem_profile.py` appends to
+      # `.cache/tdt-visibility/memory.jsonl`, which is gitignored. One bounded shard -- 10 of
+      # 584 backend test files (measured 3-8 s each, ~241 MB for test_config.py) -- is enough
+      # for the signal to be read honestly, and the artifact below carries the rows to the
+      # next night so peak MB accumulates instead of starting from zero. Advisory:
+      # continue-on-error, no *_RC var, the coverage verdict never reads it.
+      - name: Prime memory rows (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: >-
+          uv run python scripts/mem_profile.py --globs 'backend/tests/test_*.py'
+          --shard 1/60 --cap-s 45
       - name: Upload accumulated nightly lake
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-lake-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-visibility/visibility.duckdb
+          path: |
+            .cache/tdt-visibility/visibility.duckdb
+            .cache/tdt-visibility/memory.jsonl
           if-no-files-found: warn
           retention-days: 90
       # Prime the kill maps the worth report reads. The maps are machine-local by design
@@ -346,15 +370,20 @@ jobs:
       # the whole importer set. The three modules are the ones chosen by test files naming
       # them x commits touching them in 180 days, with a <=40 importer-file filter
       # (services/compose 343, main 319, api/v1/editions 215; docs/test-value.md).
-      # Advisory and bounded: --max 12 --deadline 120 --timeout 30, continue-on-error, no
+      # Advisory and bounded: --max 12 --deadline 240 --timeout 30, continue-on-error, no
       # *_RC var; a module that fails to build simply leaves its map missing and the report
-      # says so.
+      # says so. `--deadline 120` was below `main`'s measured 174.82 s of mutation (211 s
+      # wall, one mutant hung past two 60 s attempts), so a fresh runner would have
+      # truncated it; 240 covers the measured worst case and the outer timeout
+      # (deadline + 120 s) still bounds the step, with `--timeout 30` capping the overshoot
+      # at two retries. A cold runner that still runs past the deadline gets a smaller map
+      # and the report's `skipped` count says so.
       - name: Prime kill maps (advisory, never blocks)
         if: always()
         continue-on-error: true
         run: |
           for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
-            uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 120 --timeout 30 || true
+            uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 240 --timeout 30 || true
           done
       # Worth report, advisory (docs/test-value.md). The four measured signals (kill map,
       # defect corpus, refusal codes, cost) joined into the class table, written to a file
@@ -367,8 +396,11 @@ jobs:
       # 16 Dec) -- a blocking gate over 10 % coverage would be a lie with a check attached.
       # Blocking would need unmeasured below half the collected tests (far more modules
       # mapped than the three primed above) AND two consecutive green nights -- reachable
-      # now that the priming step gives a fresh runner maps -- and only on a count
-      # regression, never as a deletion tool.
+      # now that the two priming steps above give a fresh runner both things the report
+      # refuses to run without: three kill maps (else exit 2 on `kill-map`) and a peak_mb
+      # row in memory.jsonl (else exit 2 on `cost` -- the lake alone is not enough, and
+      # nothing else in this job writes memory.jsonl) -- and only on a count regression,
+      # never as a deletion tool.
       - name: Worth report (advisory, never blocks)
         if: always()
         continue-on-error: true

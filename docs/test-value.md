@@ -100,16 +100,18 @@ second line says to treat an edge as ± the local offset.
   survivor is bounded by that set's reach, not a verdict on the module's tests (`0 killed` in a
   module whose importers never execute those endpoints says nothing about the endpoints). The
   `kill maps:` header line prints the reach beside the count — `3/3 source=importers (no per-line
-  coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 · main 8/3/1 ·
-  services/compose 1/11` — and `THE FINDING` adds one line saying so. Prime per-line coverage
-  with `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> -- uv run pytest
-  <files>`.
+  coverage rows read); killed/survived[/invalid]: api/v1/editions 0/12 (10 files selected) ·
+  main 8/3/1 (12 files selected) · services/compose 1/11 (37 files selected)` — with the selected
+  file count and the `skipped` tail per module, and `THE FINDING` adds one line saying so. Prime
+  per-line coverage with `TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run <stage> --
+  uv run pytest <files>`.
 - **A map's `source` can change under it without a word.** `has_lake_rows` is true as soon as the
   lake holds **one** row for the module, so a partial coverage run (or a copied lake with a
   fixture's rows — measured 16 Dec: `main.py`'s four rows in a sibling's lake) flips the next map
   from `importers` to `lake`, which then selects only the tests those rows recorded and reads as
-  `0 killed`. The reach in the `kill maps:` line makes the flip visible; check `source` in the map
-  (and its `file_sha256`) before comparing two counts.
+  `0 files selected` / `0 killed` (seen live: `main 0/12 (0 files selected)`). The reach in the
+  `kill maps:` line makes the flip visible; check `source` in the map (and its `file_sha256`)
+  before comparing two counts.
 
 ## What this cannot see, and will not pretend to
 
@@ -127,22 +129,40 @@ second line says to treat an edge as ± the local offset.
 ## The nightly record, advisory until `unmeasured` is a minority
 
 `.github/workflows/nightly.yml`'s `coverage` job (the one that builds the accumulated lake, so
-the cost signal exists) primes the maps and then runs, after the lake is uploaded:
+the cost signal exists) primes **both** signals a fresh runner lacks, then runs the report:
 
 ```sh
 # Prime kill maps (advisory, never blocks) -- the maps are machine-local by design, so a
 # fresh runner has none; the lake this job just built carries per-line coverage, so each
 # mutant runs only the test files that executed the mutated line (source=lake).
 for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
-  uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 120 --timeout 30 || true
+  uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 240 --timeout 30 || true
 done
+# Prime memory rows (advisory, never blocks) -- one bounded shard of the test files:
+# without a peak_mb row the report exits 2 on `cost`, not on `kill-map`.
+uv run python scripts/mem_profile.py --globs 'backend/tests/test_*.py' --shard 1/60 --cap-s 45
 # Worth report (advisory, never blocks)
 uv run python scripts/test_value.py --report --out harness/report/test-value.md
 ```
 
+Why two primes: with maps present and no `memory.jsonl` the report **still exits 2** — `signal:
+cost … has no peak_mb row` — because nothing else in the job writes one (`.cache/` is gitignored;
+the lake artifact carried only `visibility.duckdb`). Measured on 16 Dec from a fresh state: the
+kill-map loop took 163 s (compose 37 importer files, editions 10, main flipped to `source=lake` on
+four fixture rows and read `0 files selected`), the memory shard took 156 s for 10 files (3 killed
+at the guard's 45 s cap, still measured), and the report then exited **0**. The memory rows ride
+the `nightly-lake-*` artifact (`memory.jsonl` beside `visibility.duckdb`) and the merge step
+restores them, so peak MB accumulates instead of starting from zero each night.
+
+The kill-map prime's `--deadline 240` covers `main`'s measured **174.82 s** of mutation (211 s
+wall, one mutant hung past two 60 s attempts) — at 120 s a fresh runner would have truncated it;
+the outer timeout is deadline + 120 s and `--timeout 30` caps a retry at 60 s, so the step stays
+bounded. A cold runner that still runs past the deadline gets a smaller map, and the report's
+`skipped` count in the reach line says so.
+
 `--out PATH` writes the same page it prints to a path that outlives the run (the missing-signal
 page too — which signal was absent is that night's finding). The workflow uploads that file as
-the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). Both steps are
+the `nightly-test-value-<run_id>-<run_attempt>` artifact (90 days). All three steps are
 `continue-on-error: true` and write no `*_RC` variable: **a failure here is a report, not a merge
 gate.**
 
@@ -150,9 +170,9 @@ gate.**
 7 995 with the taxonomy lane's 5, both 16 Dec): a blocking gate over 10 % coverage would be a lie
 with a check attached. What would justify blocking: `unmeasured` below half the collected tests —
 which needs kill maps over far more than the three modules the nightly primes — *and* the report
-green on two consecutive nightly runs, which the priming step makes reachable (before it, a fresh
-runner exited 2 naming `kill-map` every night); even then the gate may only fail on a
-**regression in the count**, never be a deletion tool.
+green on two consecutive nightly runs, which the two primes make reachable (before them a fresh
+runner exited 2 on `kill-map`, and after a map prime alone it exited 2 on `cost`); even then the
+gate may only fail on a **regression in the count**, never be a deletion tool.
 
 The kill maps are machine-local by design (`.cache/tdt-visibility/test-value/kill-map/`), so a
 fresh CI runner has none until the priming step builds them; if that step fails for a module, its

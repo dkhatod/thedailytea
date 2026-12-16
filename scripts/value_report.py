@@ -10,7 +10,7 @@ about a blind spot is the one thing this tool must never print.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # the judging module imports *this* one, never the reverse
     from test_value import Report  # pyrefly: ignore[missing-import] - a sibling script
@@ -67,8 +67,10 @@ def _kill_map_reach(report: Report) -> str:
     A module mapped `source=lake` runs only the tests that executed the mutated line; one mapped
     `source=importers` (the lake had no rows for it) runs the whole importer set for every mutant.
     "0 killed" in the second case says the importers notice none of these breaks, never that the
-    module's tests are worthless. The per-module killed/survived/invalid belongs next to the
-    total, or a reader cannot tell which module the zero is in.
+    module's tests are worthless. The per-module killed/survived[/invalid] and the number of test
+    files it actually selected belong next to the total: a map flipped to `source=lake` by a
+    fixture-row lake selects **0 files** and must read as `0 files selected`, not as a quiet
+    verdict — and a `skipped` tail must not vanish behind the `12 mutants` header.
     """
     maps = report.signals["kill-map"].get("maps") or []
     if not maps:
@@ -85,13 +87,20 @@ def _kill_map_reach(report: Report) -> str:
         parts.append(f"{from_lake}/{len(maps)} source=lake")
     if other:
         parts.append(f"{other}/{len(maps)} source=unknown")
-    counts = " · ".join(
-        f"{_map_name(str(one.get('module') or '?'))} "
-        f"{one.get('killed', 0)}/{one.get('survived', 0)}"
-        + (f"/{one['invalid']}" if one.get("invalid") else "")
-        for one in maps
-    )
+    counts = " · ".join(_map_counts(one) for one in maps)
     return f"; {'; '.join(parts)}; killed/survived[/invalid]: {counts}"
+
+
+def _map_counts(one: dict[str, Any]) -> str:
+    """`main 8/3/1 (12 files selected)` — skipped and the selected-file count are not optional."""
+    counts = f"{one.get('killed', 0)}/{one.get('survived', 0)}"
+    if one.get("invalid"):
+        counts += f"/{one['invalid']}"
+    bits = []
+    if one.get("skipped"):
+        bits.append(f"{one['skipped']} skipped")
+    bits.append(f"{one.get('files', 0)} files selected")
+    return f"{_map_name(str(one.get('module') or '?'))} {counts} ({', '.join(bits)})"
 
 
 def _measured_lines(report: Report) -> list[str]:
