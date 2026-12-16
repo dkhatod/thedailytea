@@ -145,7 +145,7 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
         "signup_mode": "invite",
         "allowed_origins": "https://tea.example.com",
         "timezone": "Europe/Paris",
-        "performance_dir": "/tmp/tdt-performance",
+        "performance_dir": str(tmp_path / "performance"),
         "public_base_url": "https://tea.example.com",
         "spotify_client_id": "moved-spotify-client",
         "spotify_client_secret": "moved-spotify-secret",
