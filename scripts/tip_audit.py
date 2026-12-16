@@ -179,9 +179,8 @@ READ = {
     "scenarios": "make scenarios",
     # The wall certifies that the Makefile, selftest.toml and the explain tables agree — which is
     # what these three test files assert, in 8 s. `make verify-fast` was the old reading, and no
-    lane
-    # may run it, so a Makefile edit left the certificate unclearable by rule. A reading must be
-    # a command the lane that moved the input may run (measured 15 Dec).
+    # lane may run it, so a Makefile edit left the certificate unclearable by rule. A reading must
+    # be a command the lane that moved the input may run (measured 15 Dec).
     "parity": (
         "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py "
         "harness/tests/test_primitive_duplication.py -q"
