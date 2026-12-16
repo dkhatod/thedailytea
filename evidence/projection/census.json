@@ -1899,11 +1899,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 82,
+   "total": 81,
    "code": 40,
    "docs": 11,
    "tests": 20,
-   "records": 11,
+   "records": 10,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1970,11 +1970,11 @@
    ]
   },
   "selftest": {
-   "total": 82,
+   "total": 81,
    "code": 28,
-   "docs": 7,
-   "tests": 22,
-   "records": 25,
+   "docs": 8,
+   "tests": 21,
+   "records": 24,
    "code_files": [
     ".github/workflows/nightly.yml",
     "Makefile",
@@ -2022,7 +2022,6 @@
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
-    "scripts/tests/test_explain_setup_steps.py",
     "scripts/tests/test_kit_receipts.py",
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2031,9 +2030,9 @@
    ]
   },
   "tip-audit": {
-   "total": 45,
+   "total": 46,
    "code": 24,
-   "docs": 2,
+   "docs": 3,
    "tests": 10,
    "records": 9,
    "code_files": [
