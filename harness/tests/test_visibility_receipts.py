@@ -37,10 +37,12 @@ ROW: dict[str, object] = {
     "cmd": "uv run python scripts/pytest_counts.py harness/tests/test_gate.py -q ",
 }
 
+
 def a_receipts_file(tmp_path: Path, rows: list[dict[str, object]] | None = None) -> Path:
     path = tmp_path / "receipts.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows or [ROW]))
     return path
+
 
 def a_lake() -> object:
     import duckdb
@@ -48,6 +50,7 @@ def a_lake() -> object:
     conn = duckdb.connect(":memory:")
     lake.ensure_schema(conn)
     return conn
+
 
 def test_one_receipt_becomes_one_run_row_with_its_numbers(tmp_path: Path) -> None:
     """Before this, a lane's suite run left no row at all: the lake could only say "no evidence"."""
@@ -73,6 +76,7 @@ def test_one_receipt_becomes_one_run_row_with_its_numbers(tmp_path: Path) -> Non
     ).fetchone()
     assert stamps[0] is not None and stamps[1] > stamps[0], stamps
 
+
 def test_a_receipt_writes_no_per_test_rows_because_it_knows_none(tmp_path: Path) -> None:
     """The contract: a receipt is evidence that something ran, never evidence of what passed."""
     conn = a_lake()
@@ -82,6 +86,7 @@ def test_a_receipt_writes_no_per_test_rows_because_it_knows_none(tmp_path: Path)
     assert conn.execute("SELECT count(*) FROM test_results").fetchone()[0] == 0  # type: ignore[attr-defined]
     signatures = conn.execute("SELECT count(*) FROM signatures").fetchone()[0]  # type: ignore[attr-defined]
     assert signatures == 0, "a receipt states no failure, so it may not invent a signature"
+
 
 def test_the_same_receipts_file_folds_once_however_often_it_is_read(tmp_path: Path) -> None:
     """`observe ingest` and `make tests` both fold: the second one must insert nothing."""
@@ -93,6 +98,7 @@ def test_the_same_receipts_file_folds_once_however_often_it_is_read(tmp_path: Pa
 
     assert (first, second) == (1, 0)
     assert conn.execute("SELECT count(*) FROM runs").fetchone()[0] == 1  # type: ignore[attr-defined]
+
 
 def test_two_different_runs_are_two_rows(tmp_path: Path) -> None:
     """Idempotence is by content, not by file: a second run of the same command is its own row."""
@@ -107,6 +113,7 @@ def test_two_different_runs_are_two_rows(tmp_path: Path) -> None:
         1,
     ]
 
+
 def test_a_half_written_line_is_skipped_and_read_whole_next_time(tmp_path: Path) -> None:
     """Two guards append at once, so the last line of a read can be torn. Skipped, not fatal."""
     conn = a_lake()
@@ -118,8 +125,10 @@ def test_a_half_written_line_is_skipped_and_read_whole_next_time(tmp_path: Path)
     path.write_text(whole)
     assert lake_receipts.ingest_receipts(conn, path) == 1
 
+
 def test_a_missing_file_is_zero_rows_and_not_an_error(tmp_path: Path) -> None:
     assert lake_receipts.ingest_receipts(a_lake(), tmp_path / "absent.jsonl") == 0
+
 
 def test_the_receipts_file_is_beside_the_run_dirs_the_observer_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -128,6 +137,7 @@ def test_the_receipts_file_is_beside_the_run_dirs_the_observer_reads(
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
 
     assert lake_receipts.receipts_path() == tmp_path / "runs" / "receipts.jsonl"
+
 
 def test_a_receipt_whose_tree_it_could_not_inspect_says_so(tmp_path: Path) -> None:
     """`dirty: null` is "not known", and it must not be read as a clean tree."""

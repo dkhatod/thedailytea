@@ -15,12 +15,6 @@
 # suppression of the same kind in the same file is a mismatch, not headroom.
 
 [[suppression]]
-file = "scripts/adoption.py"
-kind = "(bare)"
-count = 2
-reason = "a bare ignore on the two `from harness…` imports after the same `sys.path` insert the house pattern covers: the kind was left off when the file was written, which is the only part that is not the rig's fault, and naming it would mean editing a landed file for cosmetics."
-
-[[suppression]]
 file = "scripts/knob_inputs.py"
 kind = "missing-attribute"
 count = 3

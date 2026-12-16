@@ -43,7 +43,3 @@ reason = "the `quick` recipe's legend still prints `2 = dirty tree` while `scrip
 [[red]]
 id = "scripts/tests/test_report.py::test_the_committed_page_is_current"
 reason = "harness/report prints 3 live values that moved with no committed change (static delta 13 introduced vs 12 committed, 1944 files vs 1877, 93 make targets vs 75); the committed page is another lane's snapshot to regenerate"
-
-[[red]]
-id = "scripts/tests/test_static_argv_parity.py::test_a_suppression_is_the_house_pattern_or_carries_a_reason"
-reason = "3 `# pyrefly: ignore[missing-attribute]` in scripts/knob_inputs.py carry no row in scripts/tests/pyrefly_suppressions.toml; each needs its reason, which only the knob-inputs owner can write"

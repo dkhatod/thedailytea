@@ -484,6 +484,32 @@ def test_a_silenced_finding_in_a_new_file_is_red(tmp_path: Path) -> None:
     )
 
 
+def test_the_registry_refuses_a_mismatch_and_a_row_left_behind(tmp_path: Path) -> None:
+    """Both refusal branches on fixtures: a stated count is exact, and a stale row is red too."""
+    module = tmp_path / "scripts" / "held.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("value = 1  # pyrefly: ignore[bad-argument-type]\n", encoding="utf-8")
+    reason = "a reason long enough to pass the registry reader's own floor of sixty chars"
+    headroom = _suppression_refusals(
+        _suppressions(tmp_path), {("scripts/held.py", "bad-argument-type"): (2, reason)}
+    )
+    assert len(headroom) == 1 and "states 2" in headroom[0], (
+        "a registry count above the site's suppressions was accepted as headroom: the table is "
+        f"an exact count, not a ceiling — {headroom}"
+    )
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    stale = _suppression_refusals(
+        _suppressions(empty), {("scripts/gone.py", "(bare)"): (1, reason)}
+    )
+    assert (
+        len(stale) == 1 and "gone.py" in stale[0] and "no such suppression is left" in stale[0]
+    ), (
+        "a registry row with no suppression left was accepted: the table can then hold a reason "
+        f"for a finding that is gone — {stale}"
+    )
+
+
 def test_the_house_pattern_is_not_a_kind_wide_exemption(tmp_path: Path) -> None:
     """`missing-import` in product code is a broken import, not the rig: it needs a reason."""
     module = tmp_path / "backend" / "app" / "broken.py"
