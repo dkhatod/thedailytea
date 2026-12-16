@@ -1,7 +1,7 @@
 # law-log-reds — work log
 
 **Wall clock:** 2026-12-16T13:46:45-05:00 → (open)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 314f05206   **Tip at end:** see `git log -1`   **Files touched:** see report
+**Tip at start:** 314f05206   **Tip at end:** see `git log -1`   **Files touched:** 31 (29 logs + LAW-QUEUE + STATE + this log)
 
 ## LOG
 
@@ -11,6 +11,12 @@
 {"t": null, "stamp": "none", "cmd": "make law-check", "exit": 1, "why": "before: 1 red — LAW-QUEUE.md:588 §82 NOT PRESENT AT 9c0ab736f: scripts/probes/engine_ab.py"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 2, "why": "before (make rc): §10 28 red of 47 enforced; LOG 22 red of 49 enforced"}
 {"t": null, "stamp": "none", "cmd": "make lane-start LANE=law-log-reds", "exit": 0, "why": "opening row at 13:46:45"}
+{"t": null, "stamp": "none", "cmd": "make law-check", "exit": 0, "why": "after: 0 red, 54 audited = 18 LANDED + 2 UNMERGED + 21 PROSE + 9 dated + 4 terminal"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "after: §10 48 enforced 0 red; LOG 50 enforced 0 red"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest harness/devx/tests/test_worklog_lint.py scripts/tests/test_law_check.py scripts/tests/test_law_absence.py scripts/tests/test_evidence_lane_start.py -q", "exit": 0, "why": "owning tests 115 passed in 17.44s"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=314f05206", "exit": 0, "why": "no python changed; doc sweeps green; static stage 10.5 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree; walls-refresh 0 of 4"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "65/65, 0 red, 0 of 4 STALE"}
 ```
 
 ## 1. Where I started, and why there
@@ -42,6 +48,9 @@ tracked logs in the baseline; the two pinned lists are separate and the LOG list
 ## 4. Dead ends, with their price
 
 None: the brief's log-lint counts were 28/22 at this tip, not 26/21 — re-derived before editing.
+`make verify-docs BASE=314f05206` exits 2 on 4 pre-existing scrub findings (home paths in
+`arm-b1.md:23`, `scripts-roles.md:4`, `test-value-queue.md:111`, `scripts/tests/test_arm_trace.py:75`);
+each line is byte-identical at the base, and none is this change's.
 
 ## 5. What I could not find
 
@@ -70,7 +79,9 @@ red.
 ## 9. Honest numbers
 
 Before: law-check 1 red; log-lint §10 28 red / 47 enforced and LOG 22 red / 49 enforced (both
-reproduced at 314f05206). After: see the report and the final LOG rows.
+reproduced at 314f05206). After: law-check 0 reds; log-lint §10 48 enforced 0 red, LOG 50 enforced
+0 red (60 logs counted because the untracked corpus had one log in this worktree); owning tests 115
+passed; static_delta PASS; tip-audit 65/65.
 
 ## 10. Tools I did not use, and why
 
