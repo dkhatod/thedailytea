@@ -56,7 +56,17 @@ documented in the trial doc).
   `gh workflow run` with GITHUB_TOKEN actions:write is documented GitHub behaviour (events and
   token docs) but this lane did not push to main to observe it.
 
-## 4. Three lines for the next lane
+## 4. Checks at the final tree (052175464 + this log)
+
+- `make verify-changed BASE=7d95332c6`: green, 471 passed, 0 failed (static 6.9 s + tests 158.9 s; 27 files selected).
+- `make tip-audit ARGS=--require-tip`: 65/65 checks, 0 red, 0 of 4 walls STALE.
+- `uv run pytest` owning set (bombadil trial, explain x4, workflow contexts, nightly jobs): 59 passed.
+- `make walls-refresh`: parity re-read green 76 passed in 9.14 s (scripts/explain_gates.py moved its input).
+- `make verify-docs BASE=7d95332c6`: clean until pre-existing `harness scrub` findings (4 home paths in four base files, identical on 7d95332c6); its remaining stages run separately and are green: check_doc_citations, adr_index --check, harness_docs, vocab.
+- `make quick BASE=7d95332c6`: static/sizes green; shape reds `page-currency` (docs/art-direction.md stale at base) and `ledger` (1) reproduce on a base worktree at 7d95332c6.
+- `make check BASE=`: target absent on this tree (MAP.md records it as planned); `make verify-changed BASE=<sha>` is the verb.
+
+## 5. Three lines for the next lane
 
 - The delete-date guard is date-based; do not add a night ledger that can extend the deadline.
 - Any new workflow step on land/final5 needs (a) a STEP_RULES classification and (b) an
