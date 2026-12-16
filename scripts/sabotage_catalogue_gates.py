@@ -203,4 +203,181 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "times: the script stays on the tree and the registry stops knowing it, and only the "
         "two-direction check names the file to add.",
     ),
+    # --- `verify-changed`'s base and plan: the twelve guards past the pin ----------------
+    #
+    # `scripts/tests/test_verify_changed.py` grew twelve guards past `UNPROVED_IN_FILE`'s pin of
+    # 8, and the wall's rule is that a lane which adds a guard writes its mutation in the same
+    # lane -- a pin names debt, it is never widened. These rows pay it down; the pin comes down
+    # with them, not with the count going quiet.
+    Entry(
+        name="verify-changed-base-resolver",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_the_base_is_resolved_by_the_one_module_that_owns_it",
+        target=VERIFY_CHANGED,
+        find="        default=None,",
+        replace='        default="origin/main",  # sabotaged: the guessed default, back',
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_the_base_is_resolved_by_the_one_module_that_owns_it -q",
+        expect="a guessed upstream default is a second opinion",
+        note="the guard reads the source for the default this target used to carry: `origin/main` "
+        "on a stacked branch is the guessed base `static_changed` refuses, so a composed gate "
+        "graded other lanes' work. Put the guessed default back and the guard must be red.",
+    ),
+    Entry(
+        name="verify-changed-empty-base-refused",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_an_empty_base_is_not_given_and_the_resolver_answers",
+        target=VERIFY_CHANGED,
+        find="    chosen = verdict_base.resolve(args.base)\n",
+        replace="    chosen = verdict_base.resolve(args.base)\n"
+        '    if not args.base:  # sabotaged: the bare target\'s "" read as a base to refuse\n'
+        '        print("verify-changed: exit 2 — NOT MEASURED: the base is empty")\n'
+        "        return 2\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_an_empty_base_is_not_given_and_the_resolver_answers -q",
+        expect="assert 2 == 0",
+        note='the target\'s recipe spells `--base "$(BASE)"` and nothing else, so an empty argv '
+        "value is the bare target, not a caller asking for no base: the resolver answers and a "
+        "near base measures. Refuse it and `make verify-changed` becomes the guessed-base trap "
+        "`static_changed` already stopped being.",
+    ),
+    Entry(
+        name="verify-changed-second-closure",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_the_gate_is_the_selection_impact_prints",
+        target=VERIFY_CHANGED,
+        find="    found = select(ROOT, base)\n",
+        replace="    found = select(ROOT, base)\n"
+        "    from scripts.impact import graph as _graph  # sabotaged: a second selection path\n"
+        "    _second = _graph.reverse_closure(tuple(found.tests))  # sabotaged: second closure\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_the_gate_is_the_selection_impact_prints -q",
+        expect="a second closure here is the second selection path",
+        note="one selection path: the command `impact-base` prints is the one the target runs. A "
+        "closure computed here would pass every behavioural test above and disagree with "
+        "`make impact-base` the day one of them moved, which is why the guard reads the source.",
+    ),
+    Entry(
+        name="verify-changed-doc-only-silent",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_a_doc_only_change_runs_no_suite_and_says_so",
+        target=VERIFY_CHANGED,
+        find='"verify-changed: no python changed against the base — the suite is not run, and the"',
+        replace='"verify-changed: nothing to run here — the"',
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_doc_only_change_runs_no_suite_and_says_so -q",
+        expect="verify-changed: nothing to run here",
+        note="a doc-only branch runs no suite and says so: running nothing is only honest when it "
+        "is visible. Rot the sentence and the same green carries no answer a reader can check.",
+    ),
+    Entry(
+        name="verify-changed-plan-not-the-run",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_the_plan_names_exactly_the_files_the_run_ran",
+        target=VERIFY_CHANGED,
+        find='    code, tests_seconds = _run(["tests", found.files_arg()], run)',
+        replace="    code, tests_seconds = _run(  # sabotaged: the run is handed another argv\n"
+        '        ["tests", found.files_arg().replace(" ", ",")], run\n    )',
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_the_plan_names_exactly_the_files_the_run_ran -q",
+        expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",
+        note="the plan and the run are one `Selection`: the child gets the argv the plan names. "
+        "Hand it a different one and the receipt still reads the planned files while the run got "
+        "another list -- the lie with a friendly face this guard exists to refuse.",
+    ),
+    Entry(
+        name="verify-changed-plan-pipe-line",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_plan_only_prints_the_plan_and_spends_no_child",
+        target=VERIFY_CHANGED,
+        find="    for line in plan_lines(found):\n        print(line)\n"
+        "    return 0 if route(found) == SELECTED else 1",
+        replace='    print(f"  verify-changed: base {found.base}")  # sabotaged: not alone\n'
+        "    for line in plan_lines(found):\n        print(line)\n"
+        "    return 0 if route(found) == SELECTED else 1",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_plan_only_prints_the_plan_and_spends_no_child -q",
+        expect="verify-changed: base origin/main",
+        note="`--plan` is for piping: the plan alone, exit 0, no stage paid for. One receipt- "
+        "shaped line in that block and every pipe reads a header it did not ask for.",
+    ),
+    Entry(
+        name="verify-changed-empty-plan-exit",
+        guard=f"{VERIFY_CHANGED_TESTS}"
+        "::test_plan_with_nothing_attributable_says_so_and_exits_non_zero",
+        target=VERIFY_CHANGED,
+        find="    return 0 if route(found) == SELECTED else 1",
+        replace="    return 0  # sabotaged: an empty plan that exits 0 reads as a pass",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_plan_with_nothing_attributable_says_so_and_exits_non_zero -q",
+        expect="an empty plan that exits 0 reads as a pass",
+        note='never an empty success: a pipe must tell "nothing to run" from "nothing wrong". '
+        "Exit 0 on a plan that names no test and the two answer alike.",
+    ),
+    Entry(
+        name="verify-changed-plan-budget",
+        guard=f"{VERIFY_CHANGED_TESTS}"
+        "::test_a_selection_over_the_block_budget_still_names_every_file",
+        target=VERIFY_CHANGED,
+        find='        lines = [f"plan: {scope} — one command, the one this gate runs:", '
+        'f"  {found.command()}"]',
+        replace="        lines = [  # sabotaged: the command shortened to fit the ten lines\n"
+        '            f"plan: {scope} — one command, the one this gate runs:",\n'
+        '            "  make tests FILES=" + " ".join(found.tests[:PLAN_FILES]),\n'
+        "        ]",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_selection_over_the_block_budget_still_names_every_file -q",
+        expect="Extra items in the right set",
+        note="the cap is on lines, not on the set: over the block's budget the plan prints the one "
+        "command that names every file. Shorten that command to the first `PLAN_FILES` and the "
+        "plan fits its ten lines while hiding four files the run executed.",
+    ),
+    Entry(
+        name="verify-changed-subject-verb",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_an_unclear_subject_names_the_index_verb",
+        target=VERIFY_CHANGED,
+        find="    if len(areas) > 1:\n",
+        replace="    if len(areas) > 0:  # sabotaged: one area is a subject too\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_an_unclear_subject_names_the_index_verb -q",
+        expect="'make owns TERM=' not in",
+        note="a change spread over areas has no subject in this view and the index verb is named; "
+        "a change in one area has one, and naming the verb there sends the reader to "
+        "`make owns TERM=` for nothing.",
+    ),
+    Entry(
+        name="verify-changed-plan-before-refusal",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_plan_mode_keeps_the_refusal_before_any_plan",
+        target=VERIFY_CHANGED,
+        find="    if refusal := base_refusal.stale_guess(chosen):\n",
+        replace="    if refusal := base_refusal.stale_guess(chosen):\n"
+        "        print(plan_lines(select(ROOT, chosen.ref))[0])  # sabotaged: a refused base\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_plan_mode_keeps_the_refusal_before_any_plan -q",
+        expect="a refused base has no plan to print",
+        note="the same refusal in both modes: a plan scoped against a guessed base is the trap one "
+        "layer up. Print the plan before refusing and the reader keeps a file list for a base the "
+        "target then refuses.",
+    ),
+    Entry(
+        name="verify-changed-plan-on-static-red",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_no_plan_is_printed_where_no_selection_ran",
+        target=VERIFY_CHANGED,
+        find="        return static_code\n",
+        replace="        print(plan_lines(select(ROOT, base))[0])  # sabotaged: plan on red\n"
+        "        return static_code\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_no_plan_is_printed_where_no_selection_ran -q",
+        expect="static red ran files the plan did not name",
+        note="the counterexample to the set equality: a static red, a doc-only branch and the "
+        "whole-suite fallback all run files the plan never named. Print a plan on the red static "
+        "stage and the promise outlives the run it described.",
+    ),
+    Entry(
+        name="verify-changed-fallback-tests",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_a_fallback_with_tests_left_intact_names_no_file",
+        target=VERIFY_CHANGED,
+        find="    kind = route(found)\n",
+        replace="    kind = SELECTED if found.tests else route(found)  # sabotaged: tests alone\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_fallback_with_tests_left_intact_names_no_file -q",
+        expect="scripts/tests/test_mod.py — make tests FILES=scripts/tests/test_mod.py",
+        note="`impact.select` leaves `tests` intact on three rungs that refuse the change, and the "
+        "gate reads `fallback` first. A plan that reads `tests` alone names a file from a run that "
+        "executed none of it -- the lie this lane was written to refuse, one branch over.",
+    ),
 )
