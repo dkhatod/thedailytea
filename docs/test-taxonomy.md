@@ -45,6 +45,15 @@ never a measure of suite quality.
 
 ## The kill map is the bottleneck, and it is machine-local
 
+**The map is reproducible, which is why its denominator can be quoted.** Two independent runs of
+the `matte.py` probe — one at an older commit, one on this tree — produced identical verdicts and
+identical killer lists for all twelve mutants (82.8 s and 88.7 s). Two of the twelve are excluded as
+`invalid` because the mutant stops the module importing, so the denominator is **10 judged of 12
+catalogued**. Every map records the sha256 of the file it measured, and a test asserts it still
+matches: if `matte.py` changes and nobody re-probes, the queue's denominator becomes expired
+evidence — which nothing else would notice, because the ratchet reads the queue without touching the
+module.
+
 `make test-value` exits 2 in a fresh worktree: no kill map was found. Mapping is deliberately not
 automatic — `mutation_probe.py` writes files in place and restores them by sha — and the maps live
 under `.cache/tdt-visibility/`, which git does not carry. The maps that *do* travel with the repo
