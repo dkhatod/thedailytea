@@ -57,6 +57,7 @@ WINDOW_REPORTS = (
     "mttc",
     "route-risk",
     "suite-wall",
+    "selection-cost",
 )
 
 MODAL = '{"workers": 4}'

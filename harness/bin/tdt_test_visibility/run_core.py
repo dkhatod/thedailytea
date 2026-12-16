@@ -6,9 +6,7 @@ a pytest run never loads Playwright or Vitest code.
 
 from __future__ import annotations
 
-import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -29,7 +27,6 @@ from .binding import (
 from .collection import not_measured_line
 from .common import (
     HEARTBEAT_SECONDS,
-    RUN_DIR_NAME,
     TOOL_DIR,
     EventWriter,
     atomic_write_text,
@@ -46,6 +43,7 @@ from .home import run_root
 from .killer import for_child
 from .manifest import build as build_manifest
 from .options import RunOptions, parse_run_options
+from .pointers import protected_run_paths, publish_run_id, write_last_pointer
 from .progress import finish as finish_progress
 from .progress import note_kill
 from .progress import start as start_progress
@@ -68,8 +66,6 @@ USAGE = (
     "       observe digest|brief [file ...]|quarantine|run-health|friction|pr-comment [flags]"
 )
 
-LAST_DIR = "last"
-
 GENERIC_COUNTS = {
     "passed": 0,
     "failed": 0,
@@ -91,6 +87,8 @@ OBSERVER_OWNED_TDT_ENV = (
     "TDT_BINDING_ID",
     "TDT_STAGE",
     "TDT_ATTEMPT",
+    "TDTOBS_RUN_ID_OUT",
+    "TDTOBS_TESTS_OBSERVE",
 )
 
 
@@ -119,69 +117,6 @@ def _heartbeat(writer: EventWriter, stop: threading.Event) -> None:
             writer.emit("heartbeat")
         except OSError:
             return
-
-
-def last_pointer_path(root: Path, stage: str) -> Path:
-    """Map a stage name to one stable pointer without allowing path escape."""
-    safe = re.sub(r"[^A-Za-z0-9_-]", "_", stage)
-    return root / LAST_DIR / f"{safe or 'unknown'}.json"
-
-
-def write_last_pointer(
-    root: Path,
-    stage: str,
-    *,
-    run_id: str,
-    verdict: str,
-    rc: int | None,
-    started_utc: str,
-    ended_utc: str | None,
-    run_path: Path,
-    native_path: Path,
-) -> dict[str, Any]:
-    """Publish the newest run for a stage; never rewrite an older run dir."""
-    pointer = {
-        "schema": 1,
-        "stage": stage,
-        "run": run_id,
-        "verdict": verdict,
-        "rc": rc,
-        "started_utc": started_utc,
-        "ended_utc": ended_utc,
-        "summary_path": str(run_path / "summary.json"),
-        "native_junit_path": str(native_path),
-    }
-    path = last_pointer_path(root, stage)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json(path, pointer)
-    return pointer
-
-
-def protected_run_paths(root: Path, run_path: Path) -> list[Path]:
-    """Read every published pointer so retention cannot break its own links."""
-    names = {run_path.name}
-    pointers = [root / "CURRENT"]
-    last_dir = root / LAST_DIR
-    if last_dir.is_dir():
-        pointers.extend(sorted(last_dir.glob("*.json")))
-    for pointer in pointers:
-        try:
-            text = pointer.read_text(encoding="utf-8").strip()
-        except OSError:
-            continue
-        if not text or len(text) > 4096 or "\n" in text:
-            continue
-        if text.startswith("{"):
-            try:
-                value = json.loads(text)
-            except ValueError:
-                continue
-            candidate = value.get("run") if isinstance(value, dict) else None
-        else:
-            candidate = text
-        if isinstance(candidate, str) and RUN_DIR_NAME.fullmatch(candidate):
-            names.add(candidate)
-    return [root / name for name in sorted(names) if RUN_DIR_NAME.fullmatch(name)]
 
 
 def compact_failure(summary: dict[str, Any], summary_path: Path) -> str:
@@ -229,6 +164,7 @@ def run_command(args: list[str]) -> int:
     root = run_root()
     run_id, run_path = new_run_dir(run_root())
     started_utc = utc_now()
+    publish_run_id(run_id)
     native_path = run_path / "native" / "pytest.xml"
     # Publish first: a setup error or a later kill must not leave the prior
     # green run at CURRENT.

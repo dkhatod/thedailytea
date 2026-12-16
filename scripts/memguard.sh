@@ -7,9 +7,6 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
-#        MEMGUARD_ROW_COPY=<path>  also write this run's exact JSON row to <path> (overwrite), a
-#                                 private copy for a caller that must correlate the row with the
-#                                 command it wrapped; the receipts.jsonl append is unchanged.
 #        MEMGUARD_KIT=<target>    the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
 #                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
@@ -250,10 +247,6 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
     "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE")
   printf '%s\n' "$ROW" >> "$RECEIPTS" 2>/dev/null || :
-  if [ -n "${MEMGUARD_ROW_COPY:-}" ]; then
-    mkdir -p "$(dirname "$MEMGUARD_ROW_COPY")" 2>/dev/null || :
-    printf '%s\n' "$ROW" > "$MEMGUARD_ROW_COPY" 2>/dev/null || :
-  fi
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
 # The helper is the branch's own module (`$CPY`, chosen above with the lake's resolver) and this
