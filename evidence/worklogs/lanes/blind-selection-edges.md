@@ -104,11 +104,25 @@ that the declared `path_roots` did not name, and 35 are scripts/tools/dead modul
 - Time lost to per-file `select` measurement: >10 min, `evidenced` (the 600 s timeout).
 - Rework from `impact_edges.py` to `selector_closure`: ~10 min, `unevidenced`.
 - Measurement + implementation + tests: ~70 min, `unevidenced`.
-- `make verify-changed BASE=9b6d5adb5`: 23 test files selected of 820, 280 s, 2 reds = the two
-  wall-staleness tests (`test_tip_audit`), `evidenced` (293.8 s receipt in the transcript).
+- `make verify-changed BASE=9b6d5adb5`: first run 23 of 820, 293.8 s, 2 reds = the two wall-staleness
+  tests (`test_tip_audit`) before walls-refresh, `evidenced`. Final run at the tip: 24 of 820,
+  static 10.3 s + tests 319.7 s = 334.9 s, green (370 passed, 1 skipped), selected by imports +
+  pytest (2 changed test files) + declared (1 changed file: census.json -> test_projection_census),
+  `evidenced`.
+- `static_delta --base 9b6d5adb5`: PASS, 0 introduced (ruff 0 · format 0 · pyrefly 0 · sizes 0),
+  `evidenced`. `check_sizes --changed 9b6d5adb5`: 5 files, 0 over budget/ceiling (`impact.py`
+  685/700, `selector_closure.py` 652/700), `evidenced`.
+- Real-tree fallback proof: touching the pinned `scripts/adr_index.py` -> `verify_changed --plan`
+  exits 1 and prints the file, both exits and `the gate runs the whole suite instead: make
+  verify-fast`, `evidenced` (/tmp/plan-blind.out).
 - `walls-refresh` at 7533740ac: sabotage 118.5 s (43/43 bit, exit 1 only because of the UNCOVERED
   pins before the test move), parameter-proofs 57.9 s (17/17), scenarios 5.0 s (49 cases),
-  parity 10.9 s (76 passed), `evidenced`.
+  parity 10.9 s (76 passed), `evidenced`. Final sabotage re-read at cd1474285: 111.2 s, green
+  43/43 guards bit, exit 0, `evidenced`.
+- `rederive` at fefdb61cf: every pin unchanged/green, report `--check` green, 0 of 4 walls to
+  re-read, `evidenced`. `tip-audit --require-tip` at fefdb61cf: 65/66 checks pass, 1 red = the
+  suite receipt stale (read at 5624084ece9d; `make land-suite` not run in this lane), 0 of 4
+  walls STALE, `evidenced`.
 
 ## 10. Tools I did not use, and why
 
