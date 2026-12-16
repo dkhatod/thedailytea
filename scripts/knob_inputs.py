@@ -567,12 +567,16 @@ def an_owner_moves_the_owns_page() -> str:
     owners, kinds = _owns_census(term)
     if not kinds.get("constant"):
         raise ProofFailed(f"`owns {term}` printed no `constant` row to grow: {kinds}")
-    knob = b"\n\n# knob proof: a constant whose own name carries the term\nENLARGED_PROOF_KNOB = 1\n"
+    knob = (
+        b"\n\n# knob proof: a constant whose own name carries the term\nENLARGED_PROOF_KNOB = 1\n"
+    )
     with restored(path):
         path.write_bytes(path.read_bytes() + knob)
         grown, after = _owns_census(term)
     if grown != owners + 1:
-        raise ProofFailed(f"one more constant moved the owner count {owners} \u2192 {grown}, not +1")
+        raise ProofFailed(
+            f"one more constant moved the owner count {owners} \u2192 {grown}, not +1"
+        )
     if after.get("constant") != kinds["constant"] + 1:
         raise ProofFailed(
             f"the new constant landed in {after.get('constant')} `constant` row(s), not "
@@ -580,9 +584,12 @@ def an_owner_moves_the_owns_page() -> str:
         )
     back, _kinds = _owns_census(term)
     if back != owners:
-        raise ProofFailed(f"the tree did not come back: {owners} owner(s) \u2192 {grown} \u2192 {back}")
+        raise ProofFailed(
+            f"the tree did not come back: {owners} owner(s) \u2192 {grown} \u2192 {back}"
+        )
     return (
-        f"owner(s) {owners} \u2192 {grown} with one more constant ({target}) \u2192 {back} restored;"
+        f"owner(s) {owners} \u2192 {grown} with one more constant ({target}) "
+        f"\u2192 {back} restored;"
         f" constant {kinds['constant']} \u2192 {after['constant']}"
     )
 
