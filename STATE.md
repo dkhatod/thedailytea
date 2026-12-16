@@ -1,12 +1,8 @@
-# Lane land-q52 — state
+# Lane telemetry-default-on — state
 
-Landing `lane/impact-fix` @ 0b59b3ec0 (recall's two false negatives: `harness/tests/test_core_ids.py` static import so
-`ids.py` selection contains its killing test 22/813; `scripts/impact.py` `_test_directories()` subtracts
-`graph.layout.scan_roots` so `seam_impact.py` is not a test helper and falls back `no importer` 0/813; sabotage catalogue
-rows for both guards; census/doc re-derived).
-Rebased onto `origin/land/final5` = 4aee42709 (moved from b2830ef7c → 3771fc6f1 by land queue 51): census re-derived
-(orphan_lines 38492, impact.py 549 lines), stamps re-signed at the rebased tree (`make walls-refresh`: sabotage 43/43
-guards bit, parameter-proofs 17/17, scenarios 49, parity kept at its own sha), tip-audit 65/65 checks · 0 red · 0 of 4
-STALE · exit 0; the tip-audit baseline pin moved 63 → 65 checks (it was latent: the test skips unless all four walls
-sign green) and the projection doc rows follow it.
-Next command: `make verify-changed BASE=origin/land/final5`.
+Branch `lane/telemetry-default-on` off `origin/land/final5` (7d95332c6). Implemented: Settings
+`telemetry` (on) / `telemetry_dir` (default `<repo>/harness-local/performance`) / `telemetry_kinds`;
+config mixins; telemetry kinds + socket report split; worker ingest hooks via `worker_refresh`;
+lake spans PK includes `source_id` (SCHEMA_VERSION 4, guarded rebuild); compose-stages EMPTY_NOTES;
+docs updated. Tests green in owning files. Next: commit, `make verify-changed BASE=7d95332c6`,
+`check_sizes --changed`, `static_delta --base`, rederive at final commit, tip-audit --require-tip.

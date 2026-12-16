@@ -1,10 +1,10 @@
-"""HTTP request spans: opt-in, one row per request, bounded cardinality.
+"""HTTP request spans: default on, one row per request, bounded cardinality.
 
-`TDT_PERFORMANCE_DIR` on the API puts every request into the same local store
-the worker already writes job spans to, so "what is slow in the product, and
-did my change make it worse?" is a query (`observe report product-latency`).
-Unset is the default and must stay free: no directory, no recorder, no
-middleware, no SQL listener, no file.
+`TDT_TELEMETRY_DIR` on the API puts every request into the same store the worker
+writes job spans to, so "what is slow in the product?" is `observe report
+product-latency`. Telemetry is on by default (`harness-local/performance`);
+`TDT_TELEMETRY=false` turns it off and stays free: no directory, no recorder,
+no middleware, no SQL listener, no file.
 
 The span is what a reader of `product-latency` feels: which route (the
 *template*, never the raw path or an id), how long it took, how many queries it
@@ -79,20 +79,20 @@ def perf_dir() -> Iterator[Path]:
         yield Path(name)
 
 
-def test_unset_performance_dir_writes_nothing(perf_dir: Path) -> None:
-    """Disabled is the default and leaves no trace: no file, same response."""
+def test_master_off_writes_nothing(perf_dir: Path) -> None:
+    """Disabled is a choice and leaves no trace: no file, same response."""
     from app.main import create_app
 
-    with TestClient(create_app(make_settings())) as client:
+    with TestClient(create_app(make_settings(telemetry=False, telemetry_dir=str(perf_dir)))) as client:
         response = client.get("/healthz")
         assert response.json() == {"status": "ok"}
-    assert span_files(perf_dir) == []
+    assert span_files(perf_dir) == [] and list(perf_dir.iterdir()) == []
 
 
 def test_request_writes_one_span_naming_the_route_template(perf_dir: Path) -> None:
     from app.main import create_app
 
-    with TestClient(create_app(make_settings(performance_dir=str(perf_dir)))) as client:
+    with TestClient(create_app(make_settings(telemetry_dir=str(perf_dir)))) as client:
         response = client.get("/healthz")
         missing = client.get("/no-such-page")
     assert response.json() == {"status": "ok"}  # enabled changes no body
@@ -117,7 +117,7 @@ def test_path_ids_collapse_to_the_template(perf_dir: Path) -> None:
     """The whole point of a template: two editions are ONE row in a group-by."""
     from app.main import create_app
 
-    with TestClient(create_app(make_settings(performance_dir=str(perf_dir)))) as client:
+    with TestClient(create_app(make_settings(telemetry_dir=str(perf_dir)))) as client:
         first = client.get(f"/v1/editions/{EDITION_A}/cuts")
         second = client.get(f"/v1/editions/{EDITION_B}/cuts")
     assert first.status_code == second.status_code  # same route, same answer
@@ -134,7 +134,7 @@ def test_readyz_counts_the_queries_the_request_ran(perf_dir: Path) -> None:
         pytest.skip("no TEST_DATABASE_URL in .env or the environment")
     from app.main import create_app
 
-    app = create_app(make_settings(database_url=url, performance_dir=str(perf_dir)))
+    app = create_app(make_settings(database_url=url, telemetry_dir=str(perf_dir)))
     with TestClient(app) as client:
         assert client.get("/readyz").status_code in (200, 503)  # head may differ
     spans = [span for span in read_spans(perf_dir) if span["route"] == "/readyz"]

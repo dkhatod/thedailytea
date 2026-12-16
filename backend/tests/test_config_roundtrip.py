@@ -22,7 +22,7 @@ VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
 VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
 
 #: Every field `app/config.py` gives a `validation_alias` instead of its own name.
-ALIASED_FIELDS = ("corpus_dir", "refetched_corpus", "measured_corpus", "performance_dir")
+ALIASED_FIELDS = ("corpus_dir", "refetched_corpus", "measured_corpus", "telemetry_dir")
 
 
 def make_settings(**overrides: Any) -> Settings:
@@ -37,7 +37,7 @@ def aliased_values(root: Path) -> dict[str, Any]:
         "corpus_dir": root / "corpus",
         "refetched_corpus": root / "refetched",
         "measured_corpus": root / "measured",
-        "performance_dir": str(root / "performance"),
+        "telemetry_dir": str(root / "performance"),
     }
 
 

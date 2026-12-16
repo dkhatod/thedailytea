@@ -69,7 +69,7 @@ def app_known_tdt_names() -> set[str]:
         sys.path.append(str(backend))  # a checkout without the editable install
     from app.config import Settings
 
-    return {f"TDT_{field.upper()}" for field in Settings.model_fields}
+    return set(Settings.tdt_env_names())
 
 
 def derived_sources() -> tuple[Path, ...]:
@@ -219,11 +219,11 @@ def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
             monkeypatch.delenv(other)
     app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
     monkeypatch.setenv(name, "verify-fast")
-    assert Settings(performance_dir="", **app_settings).environment == "development"
+    assert Settings(telemetry_dir="", **app_settings).environment == "development"
 
     monkeypatch.setenv("TDT_TYPOED_SETTING_NAME", "x")
     with pytest.raises(ValueError, match="TDT_TYPOED_SETTING_NAME"):
-        Settings(performance_dir="", **app_settings)
+        Settings(telemetry_dir="", **app_settings)
 
 
 def test_every_derived_tdt_name_crosses_only_when_the_guard_says_so(tmp_path: Path) -> None:
@@ -439,7 +439,7 @@ def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path)
         "import json, os, sys\n"
         f"sys.path.insert(0, {str(REPO / 'backend')!r})\n"
         "from app.config import Settings\n"
-        "app = Settings(performance_dir='', database_url='postgresql://dead.invalid/db',"
+        "app = Settings(telemetry_dir='', database_url='postgresql://dead.invalid/db',"
         " secrets_key='k' * 32)\n"
         "print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))\n"
         "print(app.environment)"

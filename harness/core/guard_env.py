@@ -29,9 +29,11 @@ ROOT = Path(__file__).resolve().parents[2]
 _TDT = re.compile(r"(?<![A-Za-z0-9_])TDT_[A-Z0-9_]+")
 
 
-def _class_fields(table: dict[str, Path]) -> dict[str, tuple[set[str], set[str]]]:
-    """Field names and local base-class names for every class in `backend/app/config*.py`."""
-    found: dict[str, tuple[set[str], set[str]]] = {}
+def _class_fields(
+    table: dict[str, Path],
+) -> dict[str, tuple[set[str], set[str], set[str]]]:
+    """Field names, local base names and `TDT_` aliases for classes in `config*.py`."""
+    found: dict[str, tuple[set[str], set[str], set[str]]] = {}
     for path in sorted(table.values()):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -41,6 +43,7 @@ def _class_fields(table: dict[str, Path]) -> dict[str, tuple[set[str], set[str]]
             if not isinstance(node, ast.ClassDef):
                 continue
             fields: set[str] = set()
+            aliases: set[str] = set()
             for stmt in node.body:
                 if not isinstance(stmt, ast.AnnAssign) or not isinstance(stmt.target, ast.Name):
                     continue
@@ -52,13 +55,24 @@ def _class_fields(table: dict[str, Path]) -> dict[str, tuple[set[str], set[str]]
                 ):
                     continue
                 fields.add(stmt.target.id)
+                if isinstance(stmt.value, ast.Call):
+                    for keyword in stmt.value.keywords:
+                        if keyword.arg != "validation_alias":
+                            continue
+                        aliases.update(
+                            child.value.upper()
+                            for child in ast.walk(keyword.value)
+                            if isinstance(child, ast.Constant)
+                            and isinstance(child.value, str)
+                            and child.value.startswith("TDT_")
+                        )
             bases = {base.id for base in node.bases if isinstance(base, ast.Name)}
-            found[node.name] = (fields, bases)
+            found[node.name] = (fields, bases, aliases)
     return found
 
 
 def declared_tdt_names(root: Path = ROOT) -> set[str]:
-    """The `TDT_` names `Settings` declares (its own and inherited local classes)."""
+    """The `TDT_` names `Settings` declares (its fields, aliases and inherited classes)."""
     files = {path.name: path for path in sorted((root / "backend" / "app").glob("config*.py"))}
     classes = _class_fields(files)
 
@@ -66,13 +80,13 @@ def declared_tdt_names(root: Path = ROOT) -> set[str]:
         if name in seen or name not in classes:
             return set()
         seen.add(name)
-        fields, bases = classes[name]
-        out = set(fields)
+        fields, bases, aliases = classes[name]
+        out = {f"TDT_{field.upper()}" for field in fields} | set(aliases)
         for base in bases:
             out |= collect(base, seen)
         return out
 
-    return {f"TDT_{field.upper()}" for field in collect("Settings", set())}
+    return collect("Settings", set())
 
 
 def source_files(root: Path = ROOT) -> tuple[Path, ...]:

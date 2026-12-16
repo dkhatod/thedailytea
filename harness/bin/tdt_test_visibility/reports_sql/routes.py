@@ -21,10 +21,11 @@ reproduce the join by hand.
   any retained coverage row names the module, so retention can bring a module
   back here by pruning the only run that covered it.
 
-Both are read-only, and both are empty when the API never ran with
-`TDT_PERFORMANCE_DIR` set: an empty table means "not measured", never "fast"
-and never "tested". Thresholds are SQL constants (`thresholds` below), changed
-by a reviewed edit to this file, not a parameter — the same rule as `n-plus-one`.
+Both are read-only, and both are empty when the API never ran with telemetry
+on (`TDT_TELEMETRY` off or `TDT_TELEMETRY_DIR` empty): an empty table means
+"not measured", never "fast" and never "tested". Thresholds are SQL
+constants (`thresholds` below), changed by a reviewed edit to this file, not a
+parameter — the same rule as `n-plus-one`.
 """
 
 from __future__ import annotations

@@ -98,8 +98,8 @@ def test_the_runs_home_is_a_name_the_app_accepts(
     app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path))
     with pytest.raises(ValueError, match=r"unknown environment variable\(s\): TDT_VISIBILITY_HOME"):
-        Settings(performance_dir="", **app_settings)
+        Settings(telemetry_dir="", **app_settings)
 
     monkeypatch.delenv("TDT_VISIBILITY_HOME")
     monkeypatch.setenv(home.HOME_ENV, str(tmp_path))
-    assert not hasattr(Settings(performance_dir="", **app_settings), "visibility_home")
+    assert not hasattr(Settings(telemetry_dir="", **app_settings), "visibility_home")

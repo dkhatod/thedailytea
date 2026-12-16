@@ -191,7 +191,7 @@ def test_route_risk_empty_lake_names_the_telemetry_switch(tmp_path: Path) -> Non
     finally:
         conn.close()
     assert "0 rows matched" in md
-    assert "TDT_PERFORMANCE_DIR" in md  # empty means not measured, never "safe"
+    assert "TDT_TELEMETRY_DIR" in md  # empty means not measured, never "safe"
 
 
 def test_blind_spots_ranks_modules_by_routes_they_own(lake_conn) -> None:
@@ -293,7 +293,7 @@ def test_load_app_survives_the_tools_own_tdt_environment(
 
 
 def test_load_app_never_touches_the_operators_telemetry(monkeypatch, tmp_path: Path) -> None:
-    """`observe ingest` usually runs with TDT_PERFORMANCE_DIR set; a report helper
+    """`observe ingest` usually runs with TDT_TELEMETRY_DIR set; a report helper
     that builds the app must not attach the request recorder or create a file."""
     perf = tmp_path / "perf"
     monkeypatch.setenv("TDT_PERFORMANCE_DIR", str(perf))
