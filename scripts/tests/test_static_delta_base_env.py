@@ -76,11 +76,19 @@ def test_the_base_side_measures_the_same_tree_the_current_side_does() -> None:
     """
     if not _working_tree_is_head_where_it_matters():
         pytest.skip("this tree's working copy differs from HEAD in the probed paths")
-    current, cur_code = static_delta.pyrefly_signatures(ROOT, None)
-    with head_checkout() as base:
-        base_sigs, base_code = static_delta.pyrefly_signatures(base, None)
-    # Non-vacuity: this tree is red on purpose, so a probe that could see nothing cannot pass here.
-    assert len(current) >= 5, sorted(current)
+    # Non-vacuity on a green tree: plant the same defect on both sides, so a probe that sees
+    # nothing cannot pass by matching two empty sets.
+    probe = Path("harness/bin/_static_delta_probe.py")
+    defect = 'x: int = "s"\n'
+    (ROOT / probe).write_text(defect, encoding="utf-8")
+    try:
+        current, cur_code = static_delta.pyrefly_signatures(ROOT, None)
+        with head_checkout() as base:
+            (base / probe).write_text(defect, encoding="utf-8")
+            base_sigs, base_code = static_delta.pyrefly_signatures(base, None)
+    finally:
+        (ROOT / probe).unlink(missing_ok=True)
+    assert current == {"harness/bin/_static_delta_probe.py|bad-assignment"}, sorted(current)
     assert cur_code == base_code == 1
     assert base_sigs == current, sorted(base_sigs - current)
 
