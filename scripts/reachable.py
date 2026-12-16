@@ -77,7 +77,9 @@ def inspect(root: Path | None = None) -> list[Verdict]:
     return judged(root)[0]
 
 
-def judged(root: Path | None = None) -> tuple[list[Verdict], set[str]]:
+def judged(
+    root: Path | None = None, entry_targets: Iterable[str] | None = None
+) -> tuple[list[Verdict], set[str]]:
     """Every module's verdict, and the set of modules a live root reaches (tests included)."""
     """Every module, judged. The one function `make reachable` and the guard both call.
 
@@ -95,7 +97,7 @@ def judged(root: Path | None = None) -> tuple[list[Verdict], set[str]]:
         rel: list(code_edges(rel, path.read_text(encoding="utf-8"), names))
         for rel, path in sources.items()
     }
-    roots = roots_of(base, names)
+    roots = roots_of(base, names, entry_targets)
     for rel in sorted(set(sources) - set(files)):
         roots.modules[rel] = "a gate runs pytest, which imports it"
     live = closure(roots.modules, edges=edges, names=names)

@@ -1,0 +1,217 @@
+"""`scripts/reachable_pins.json` is the ratchet, and a scratch tree proves which way it turns.
+
+Three things this file guards, and the third is the one the lane exists for:
+
+1. **the counts and the set hold** on this tree: live, manual and orphan match the pins exactly, so
+   a count that grows is red in words and a row that heals is red too (it must be deleted);
+2. **every `manual` row carries a reason and a date**, and a date in the past is red -- "a person
+   runs this" is a decision with an expiry, not with a memory;
+3. **a module may not be born manual or orphan.** A scratch tree is handed a module nothing names
+   and the guard reds *with its path*; the same module, once a make recipe runs it, comes back
+   `live`. Proving it on the real tree would mean committing a dead module, so the tree is built
+   here -- and the second half of the proof is that this is the only way the answer can change.
+
+The states themselves are `scripts/reachable.py`'s; the graph is `scripts/reachable_graph.py`'s.
+Nothing here re-derives an edge: a guard that reimplements the code it guards cannot see that code
+break. What it does own is the *direction*: false liveness is the expensive mistake, so the tests
+below also pin that a docstring, a comment and a bare `Path("...")` stay out of the graph.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+
+import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
+import reachable_graph  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def _tree(root: Path, modules: dict[str, str], recipes: str = "", pins: dict | None = None) -> Path:
+    """A scratch checkout: `harness.toml` for the roots, a Makefile, and the modules asked for."""
+    (root / "harness").mkdir(parents=True, exist_ok=True)
+    (root / "harness" / "harness.toml").write_text(
+        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    )
+    for rel, text in modules.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    (root / "Makefile").write_text(recipes)
+    if pins is not None:
+        (root / "scripts").mkdir(parents=True, exist_ok=True)
+        (root / "scripts" / "reachable_pins.json").write_text(json.dumps(pins))
+    return root
+
+
+def _pins(live: int, manual: int, orphan: int, **tables: dict) -> dict:
+    return {"pinned": {"live": live, "manual": manual, "orphan": orphan}, **tables}
+
+
+def test_this_tree_is_as_pinned() -> None:
+    """The real tree: no problem line at all. The gate `verify-static` runs, re-stated as a test."""
+    verdicts, live = reachable.judged()
+    assert reachable.check_lines(verdicts, reachable.pins_of(), live) == []
+
+
+def test_every_state_is_counted_and_named() -> None:
+    """Three counts that sum to the universe, and one line per non-live module in the page."""
+    verdicts, live = reachable.judged()
+    table = reachable.counts(verdicts)
+    assert sum(table.values()) == len(reachable_graph.modules())
+    page = reachable.report_lines(verdicts, reachable.pins_of(), live)
+    assert page[0].startswith(f"live {table[reachable.LIVE]}")
+    assert (
+        len(page) - 1
+        == table[reachable.MANUAL] + table[reachable.ORPHAN]
+        == len([line for line in page if line.startswith(("manual ", "orphan "))])
+    )
+
+
+def test_a_module_nothing_names_is_born_dead(tmp_path: Path) -> None:
+    """The planted case, first half: a new module no target runs reds, naming its path."""
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/live_one.py": "",
+            "scripts/born_dead.py": "VALUE = 1\n",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=1, manual=0, orphan=0),
+    )
+    verdicts, live = reachable.judged(root, entry_targets=("gate",))
+    problems = reachable.check_lines(verdicts, reachable.pins_of(root), live)
+    assert any("scripts/born_dead.py" in line for line in problems), problems
+    assert any("born" in line for line in problems), problems
+
+
+def test_a_module_a_target_runs_is_live(tmp_path: Path) -> None:
+    """The planted case, second half: once a gate's recipe runs it, the module is `live` and green.
+
+    The pin is raised by one in the same edit -- that is what a decision looks like on the real
+    tree, and the point of the pair is that the *module* changed nothing about itself.
+    """
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/live_one.py": "",
+            "scripts/born_dead.py": "VALUE = 1\n",
+        },
+        recipes=(
+            "gate:\n\tuv run python scripts/live_one.py\n\tuv run python scripts/born_dead.py\n"
+        ),
+        pins=_pins(live=2, manual=0, orphan=0),
+    )
+    verdicts, live = reachable.judged(root, entry_targets=("gate",))
+    assert reachable.check_lines(verdicts, reachable.pins_of(root), live) == []
+    assert {v.module: v.state for v in verdicts}["scripts/born_dead.py"] == reachable.LIVE
+
+
+def test_prose_is_not_an_invocation(tmp_path: Path) -> None:
+    """The direction that costs: no docstring, comment or `Path("...")` may bless a module."""
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/live_one.py": (
+                '"""Runs next to scripts/quiet.py, which is named here and nowhere else."""\n'
+                "# scripts/quiet.py is the module this comment is about\n"
+                "from pathlib import Path\n"
+                'PATH = Path("scripts/quiet.py")\n'
+                'MESSAGE = "the fix is scripts/quiet.py"\n'
+            ),
+            "scripts/quiet.py": "",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=1, manual=0, orphan=1, orphan_rows={}),
+    )
+    verdicts, _ = reachable.judged(root)
+    states = {v.module: v.state for v in verdicts}
+    assert states["scripts/quiet.py"] == reachable.ORPHAN
+
+
+def test_a_command_line_is_an_invocation(tmp_path: Path) -> None:
+    """The other half: a launcher's argument list is an edge, so a subprocess run is not a death."""
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/live_one.py": (
+                "import subprocess\n"
+                "def go():\n"
+                '    return subprocess.run(["uv", "run", "python", "scripts/quiet.py"])\n'
+            ),
+            "scripts/quiet.py": "",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=2, manual=0, orphan=0),
+    )
+    verdicts, _ = reachable.judged(root, entry_targets=("gate",))
+    assert {v.module: v.state for v in verdicts}["scripts/quiet.py"] == reachable.LIVE
+
+
+def test_a_manual_row_needs_a_date_and_lapses(tmp_path: Path) -> None:
+    """A manual row without an expiry is red, and so is one whose date has passed."""
+    root = _tree(
+        tmp_path,
+        {"scripts/kept.py": ""},
+        recipes="inspect:\n\tuv run python scripts/kept.py\n",
+        pins={
+            "pinned": {"live": 0, "manual": 1, "orphan": 0},
+            "manual": {"scripts/kept.py": {"why": "a person runs `make inspect`"}},
+        },
+    )
+    verdicts, live = reachable.judged(root)
+    problems = reachable.check_lines(verdicts, reachable.pins_of(root), live)
+    assert any("no expiry" in line for line in problems), problems
+
+    pins = reachable.pins_of(root)
+    pins["manual"]["scripts/kept.py"]["expires"] = "2026-12-14"
+    problems = reachable.check_lines(verdicts, pins, live)
+    assert any("expiry 2026-12-14 has passed" in line for line in problems), problems
+
+
+def test_a_declared_row_must_hang_from_a_live_module() -> None:
+    """A dynamic-entry row blesses a module, so the loader it names must be reached by a gate."""
+    pins = reachable.pins_of()
+    pins = {
+        **pins,
+        "declared": {
+            **pins["declared"],
+            "scripts/quiet.py": {
+                "reason": "loaded by importlib",
+                "via": "scripts/nothing_runs_this.py",
+            },
+        },
+    }
+    verdicts, live = reachable.judged()
+    problems = reachable.check_lines(verdicts, pins, live)
+    assert any("scripts/nothing_runs_this.py" in line for line in problems), problems
+
+
+@pytest.mark.parametrize("state", ["manual", "orphan"])
+def test_a_row_for_a_module_that_healed_is_red(state: str) -> None:
+    """The ratchet turns both ways: a row that no longer holds is a stale pin, not a silence."""
+    verdicts, live = reachable.judged()
+    pins = reachable.pins_of()
+    healed = "scripts/nothing_is_here.py"
+    pins = {**pins, state: {**pins[state], healed: {"why": "planted", "expires": "2027-01-01"}}}
+    problems = reachable.check_lines(verdicts, pins, live)
+    assert any(healed in line and "does not hold" in line for line in problems), problems
+
+
+def test_the_pins_name_every_non_live_module() -> None:
+    """A row for every module a gate cannot reach, and none for one it can: no blanket catch-all."""
+    verdicts, _ = reachable.judged()
+    pins = reachable.pins_of()
+    non_live = {v.module for v in verdicts if v.state != reachable.LIVE}
+    assert non_live == set(pins[reachable.MANUAL]) | set(pins[reachable.ORPHAN])
+    assert not non_live & set(pins["declared"])
+
+
+def test_the_expiries_are_dated_ahead() -> None:
+    """No manual row may be late on the tree that lands this: the count that lapses is 0."""
+    assert reachable.expiring_soon(reachable.pins_of()) == []

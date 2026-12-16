@@ -359,8 +359,18 @@ def gate_targets(root: Path) -> set[str]:
     return {gate.id for gate in explain_gates.GATES}
 
 
-def roots_of(root: Path | None = None, names: Name | None = None) -> Roots:
-    """The root set: CI and nightly steps, then every declared gate's recipe, closed over `make`."""
+def roots_of(
+    root: Path | None = None,
+    names: Name | None = None,
+    entry_targets: Iterable[str] | None = None,
+) -> Roots:
+    """The root set: CI and nightly steps, then every gate's recipe, closed over `make`.
+
+    `entry_targets` is what a gate or a job runs, and it defaults to this tree's answer. A test
+    hands in its own, because a scratch tree has no gate table: the *same* module has to be able to
+    come back `live` on a tree where a gate's recipe runs it and `manual` where a person's does,
+    and that difference is the whole guard.
+    """
     base = root if root is not None else ROOT
     table = names if names is not None else Name(modules(base), path_roots(base))
     recipes = makefile_recipes((base / "Makefile").read_text())
@@ -369,7 +379,8 @@ def roots_of(root: Path | None = None, names: Name | None = None) -> Roots:
     # target neither list names is not a root: that is exactly the `manual` state. The instrument
     # and workflow half is read from `explain_queue.derived_invokers`, the tree's one answer to
     # "which targets does something actually run" -- a second reading here is a second truth.
-    wanted: list[str] = [target for target in sorted(_entry_targets(base)) if target in recipes]
+    entries = sorted(_entry_targets(base) if entry_targets is None else entry_targets)
+    wanted: list[str] = [target for target in entries if target in recipes]
     for label, line in ci_lines(base):
         roots.targets |= set(MAKE_CALL.findall(line))
         for hit in MODULE_PATH.findall(line):
