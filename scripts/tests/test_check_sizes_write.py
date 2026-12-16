@@ -1,7 +1,5 @@
-"""`--write` records a split or a shrink, and refuses to raise a recorded budget.
-
-`landing-6` wrote `pieces.py` 694 -> 701 into the budget, so growth read as named debt; a raise
-is now refused mechanically: non-zero, nothing written, the file and both numbers named.
+"""`--write` records a split or a shrink, refuses a raise: `landing-6` wrote `pieces.py`
+694 -> 701 into the budget, so a raise is now non-zero, nothing written, numbers named.
 """
 
 from __future__ import annotations
@@ -20,8 +18,9 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 NO_CLAIM = "no claim was made in this checkout"
-# sha256 of the sorted recorded >= 50 row names; update only when a split adds/removes a row
+# sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "88c265950675d8528056277624302f481c4ea46ae47af0ab495bfbcbf7d3542b"
+PINNED_WRITTEN_50 = "a00da64cf0c6e9f0b07a9fa5a307be94af9a5ec79fb0fa612208399af73f28f3"
 
 
 def git(repo: Path, *args: str) -> None:
@@ -68,8 +67,7 @@ def test_write_with_a_path_filter_leaves_other_budgets_alone(
     assert "1 file(s)" in capsys.readouterr().out  # the other lane's number, untouched
     assert budgets() == both
 
-    # A directory names every file under it, so covering other_lane.py's 120 over the recorded 80
-    # is a raise and refused; back at 80 it records the rest, and a file under 50 still gets none.
+    # Directory filter: other_lane 120 over recorded 80 is a raise, refused; tiny (<50) gets none.
     write(repo, "backend/tests/tiny.py", 20)
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write", "backend/tests"])
@@ -147,7 +145,7 @@ def test_write_records_a_split_that_lowers_the_original_and_adds_the_new_file(
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The dry run writes only a scratch copy; the recorded -> written delta is pinned empty."""
+    """Scratch only: the recorded delta is empty and both >= 50 name sets are pinned."""
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
@@ -161,5 +159,7 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
         r: (o, written.get(r)) for r, o in recorded.items() if o >= small and written.get(r) != o
     }
     assert changed == {}  # no recorded >= 50 row raised, dropped, or lowered
-    names = sorted(r for r, o in recorded.items() if o >= small)
+    names = sorted(r for r, n in recorded.items() if n >= small)
     assert hashlib.sha256("\n".join(names).encode()).hexdigest() == PINNED_ROWS_50
+    names = sorted(r for r, n in written.items() if n >= small)
+    assert hashlib.sha256("\n".join(names).encode()).hexdigest() == PINNED_WRITTEN_50
