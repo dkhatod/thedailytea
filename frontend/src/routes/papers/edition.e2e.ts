@@ -22,7 +22,7 @@ test.describe('without JavaScript', () => {
 	test('an edition is fully readable, in place @smoke', async ({ page }) => {
 		await page.goto('/papers/demo/editions/42');
 		const edition = await visibleEdition(page);
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText("My paper");
 		for (const name of ['Front Page', 'Writing', 'Watch', 'Games & Manga', 'Style']) {
 			await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 		}
@@ -102,7 +102,7 @@ test('opens the past-editions sidebar without leaving the reader', async ({ page
 	await expect(edition.getByRole('link', { name: /No\. 42/ })).toBeVisible();
 
 	await edition.getByRole('link', { name: /No\. 42/ }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText("My paper");
 });
 
 test('the reader wordmark links to home', async ({ page }) => {

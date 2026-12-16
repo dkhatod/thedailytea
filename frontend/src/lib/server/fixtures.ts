@@ -331,7 +331,7 @@ const demoItems: EditionItem[] = [
 ];
 
 export const DEMO: Edition = {
-  paperName: "flipersome's Daily Tea",
+  paperName: "My paper",
   number: 42,
   localDate: "2026-10-12",
   composedAt: "2026-10-12T10:02:00Z",

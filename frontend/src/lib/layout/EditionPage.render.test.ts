@@ -27,7 +27,7 @@ describe('the normal edition', () => {
 
 	it('has one h1 with the paper name', () => {
 		expect([...page.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
-		expect(page).toContain("flipersome's Daily Tea");
+		expect(page).toContain("My paper");
 	});
 
 	it('links the toolbar wordmark to home', () => {
