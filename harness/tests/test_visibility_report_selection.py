@@ -83,7 +83,12 @@ def _seed_selection_lake(conn: Any) -> None:
         base_sha="a" * 40,
         head_sha="b" * 40,
         selected_nodeids=["test_a.py", "test_b.py", "test_d.py", "test_e.py"],
-        reasons=["new-test:test_a.py", "new-test:test_b.py", "new-test:test_d.py", "new-test:test_e.py"],
+        reasons=[
+            "new-test:test_a.py",
+            "new-test:test_b.py",
+            "new-test:test_d.py",
+            "new-test:test_e.py",
+        ],
         changed_files=["app/x.py"],
         mode="verify-changed:selected",
         escaped_nodeids=None,
@@ -112,15 +117,13 @@ def test_selection_cost_join_reports_selected_files_and_cost() -> None:
     got = dict(zip(header, row, strict=True))
     assert got["mode"] == "verify-changed:selected"
     assert got["selected_files"] == "4"
-    assert got["selected_tests"] == "4"  # five timed tests in the run, four selected
+    assert got["selected_tests"] == "5"  # timed selected tests; the skipped one has no timing
     assert got["results"] == "6"  # matched results, including the untimed skipped one
     assert got["selected_ms"] == "191"  # 100 + 50 + 30 + 10 + 1
     assert got["suite_ms"] == "691"  # selected 191 + unselected 500
     assert got["share_pct"] == "27.6"
     # worst 3 only: the 1 ms file is named in selected_files, not in the top three
-    assert got["worst3"] == (
-        "test_a.py 150ms, test_b.py 30ms, test_d.py 10ms"
-    )
+    assert got["worst3"] == ("test_a.py 150ms, test_b.py 30ms, test_d.py 10ms")
 
 
 def test_receipt_only_selection_is_not_counted() -> None:
