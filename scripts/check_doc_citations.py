@@ -13,7 +13,14 @@ Python parse:
   `reads.py` naming four files is a finding rather than a coin toss;
 * **the range** — a cited line range exists in that file;
 * **the symbol** — in the durable form `path.py::symbol`, the symbol appears in the file. This is
-  the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not.
+  the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not;
+* **the whole path** — a record that writes a repository path (`backend/app/core/sources/names.py`)
+  names a file that exists, even with no line number or symbol after it. `_walk` dropped that form
+  because a doc's shorthand (`flow/pour.py`) is resolved by basename, where `reads.py` naming four
+  files is a finding only when the doc meant one of them. A whole path is not shorthand: it
+  asserts a location, so ADR-0095 specified a resolver at a file nobody ever wrote and the sweep
+  read past it for a month. The `docs/adr/` and `docs/harness/` records are where a reader follows
+  a path to a conclusion, so that is where the strict form is held.
 
 Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
 survives only the first two checks, so a moved function inside a surviving file passes it — say
@@ -106,6 +113,20 @@ MAKEFILE = re.compile(
     r"(?<![\w/])Makefile(?:::(?P<target>[A-Za-z0-9_.-]+)(?![:\w])|:(?P<line>\d+)(?!\w))"
 )
 
+#: A whole repository path, as a record writes it. Same group names as `CITATION` so `_check`
+#: reads it with no special case: it simply never carries a symbol or a line.
+#:
+#: `backend/` only, for now, and the reason is counting rather than principle: on 16 Dec the strict
+#: form found 44 dead `backend/` paths and 24 more under `frontend/`, `plugins/`, `harness/` and
+#: `scripts/`, every one of them older than this rule. Widening it is a lane that edits those 24
+#: records, not a suffix added here -- a rule is not made wider by a line in a regex.
+FULL_PATH = re.compile(r"(?<![\w/])(?P<path>backend/[\w./-]+\.py)(?![\w])")
+
+#: The trees whose paths a reader follows to a conclusion: the decision records and the operator
+#: pages. Held here rather than as a suffix, because `docs/adr/` is a record of what was decided on
+#: a date and `docs/schema.md` is a description of today -- only the first may name a file gone.
+RECORD_TREES = ("docs/adr/", "docs/harness/")
+
 
 def _targets(root: Path) -> set[str] | None:
     """Every name `make` accepts here, or None without a readable Makefile.
@@ -150,6 +171,183 @@ HISTORICAL: dict[tuple[str, str], str] = {
         "backend/tests/test_curated_desk_records.py::test_the_six_default_records_reproduce_every_corpus_day",
     ): "named when ADR-0100 was accepted (4345e897) and never written; the claim needs its test",
 }
+
+
+#: The debt the whole-path rule found on its first run, 16 Dec: 40 paths in 18 ADRs, every one of
+#: them naming code that the commit which rewrote the subsystem deleted. Licensed rather than
+#: annotated inside the ADR on purpose -- the entry carries its reason, and "the record keeps what
+#: it decided, not a map" is true of all 40, whereas 40 `(removed)` stamps inside 18 accepted
+#: records would edit the owner's decisions to satisfy a linter.
+#:
+#: This ledger may only shrink. `scripts/tests/test_check_doc_citations.py` reads the tree and
+#: fails on an entry the docs no longer say, so a fixed path cannot leave its licence behind for
+#: the next phantom to spend, and the count below is the size of the debt, printed every run.
+_DELETED = "deleted before 16 Dec, when the whole-path rule first read it"
+
+BARE_PATH_LEDGER: dict[tuple[str, str], str] = {
+    (
+        "docs/adr/0013-rss-extraction-settings-and-config-identity.md",
+        "backend/app/core/sources/extraction.py",
+    ): _DELETED,
+    (
+        "docs/adr/0013-rss-extraction-settings-and-config-identity.md",
+        "backend/tests/test_source_extraction_db.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_candidate_service_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_attempt_service_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_height_service_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_height_boundary_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_band_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_band_resume_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_multi_grid_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0052-placement-aware-claims.md",
+        "backend/tests/test_dk0164_owned_queue_probe.py",
+    ): _DELETED,
+    (
+        "docs/adr/0071-a-composition-stance-proposal.md",
+        "backend/app/composition/stance.py",
+    ): _DELETED,
+    (
+        "docs/adr/0071-a-composition-stance-proposal.md",
+        "backend/app/composition/banker.py",
+    ): _DELETED,
+    (
+        "docs/adr/0072-amendment-02-justified-image-promotion.md",
+        "backend/app/composition/intent/pagination.py",
+    ): _DELETED,
+    (
+        "docs/adr/0072-amendment-02-justified-image-promotion.md",
+        "backend/tests/test_composition_pictures.py",
+    ): _DELETED,
+    (
+        "docs/adr/0075-a-repeat-prints-unless-it-proves-itself-a-divider.md",
+        "backend/tests/test_composition_dividers.py",
+    ): _DELETED,
+    (
+        "docs/adr/0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md",
+        "backend/tests/test_composition_dividers.py",
+    ): _DELETED,
+    (
+        "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md",
+        "backend/tests/test_composition_dividers.py",
+    ): _DELETED,
+    (
+        "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md",
+        "backend/tests/test_composition_identity.py",
+    ): _DELETED,
+    (
+        "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md",
+        "backend/app/composition/intent/trailer.py",
+    ): _DELETED,
+    (
+        "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
+        "backend/tests/test_composition_split_devices.py",
+    ): _DELETED,
+    (
+        "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
+        "backend/app/composition/intent/pagination.py",
+    ): _DELETED,
+    (
+        "docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md",
+        "backend/tests/test_compose_intent.py",
+    ): _DELETED,
+    (
+        "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
+        "backend/app/composition/intent/pagination.py",
+    ): _DELETED,
+    (
+        "docs/adr/0084-a-page-states-its-head-once.md",
+        "backend/app/composition/intent/subheads.py",
+    ): _DELETED,
+    (
+        "docs/adr/0084-a-page-states-its-head-once.md",
+        "backend/tests/test_composition_subheads.py",
+    ): _DELETED,
+    (
+        "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md",
+        "backend/app/composition/intent/trailer.py",
+    ): _DELETED,
+    (
+        "docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md",
+        "backend/tests/test_composition_banners.py",
+    ): _DELETED,
+    (
+        "docs/adr/0086-the-pin-is-this-paper.md",
+        "backend/app/composition/intent/pin.py",
+    ): _DELETED,
+    (
+        "docs/adr/0087-a-page-holds-placements-not-an-item.md",
+        "backend/app/services/compose_intent.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/app/curated/editor/memory.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/migrations/versions/20261124_0900_0024_reader_depth.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/tests/test_curated_memory_repo.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/tests/test_curated_retirement.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/tests/test_curated_tomorrow.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+        "backend/tests/test_read_summary.py",
+    ): _DELETED,
+    (
+        "docs/adr/0096-the-paper-remembers-in-ids.md",
+        "backend/app/curated/editor/memory.py",
+    ): _DELETED,
+    (
+        "docs/adr/0071-a-composition-stance-proposal.md",
+        "backend/app/composition/pages.py",
+    ): _DELETED,
+    (
+        "docs/adr/0071-a-composition-stance-proposal.md",
+        "backend/app/composition/blocks.py",
+    ): _DELETED,
+    (
+        "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
+        "backend/app/composition/intent/plan.py",
+    ): _DELETED,
+    (
+        "docs/adr/0086-the-pin-is-this-paper.md",
+        "backend/app/composition/intent/lead.py",
+    ): _DELETED,
+}
+
+HISTORICAL.update(BARE_PATH_LEDGER)
 
 
 @dataclass(frozen=True)
@@ -231,11 +429,18 @@ def _defines(text: str, symbol: str) -> bool:
 def _walk(root: Path) -> Iterator[tuple[Path, int, re.Match[str]]]:
     """Every citation the sweep reads: the doc, its line number, and the match."""
     for doc in _documents(root):
+        relative = doc.relative_to(root).as_posix()
+        record = relative.startswith(RECORD_TREES)
         text = doc.read_text(encoding="utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), 1):
             for match in CITATION.finditer(line):
                 if match.group("symbol") or match.group("start"):
                     yield doc, number, match
+                elif record:
+                    # The bare form is only a citation where a whole path was written: `names.py`
+                    # alone is shorthand, `backend/app/core/sources/names.py` is a location.
+                    for whole in FULL_PATH.finditer(match.group("path")):
+                        yield doc, number, whole
             for match in MAKEFILE.finditer(line):
                 yield doc, number, match
 
@@ -249,16 +454,19 @@ def _check(
         return None
     if match.re is MAKEFILE:
         return _check_makefile(root, doc, number, match)
+    # `groupdict`, not `group`: a whole-path match (`FULL_PATH`) carries only the path, and the
+    # line and symbol it never has are what the two checks below are written against.
+    groups = match.groupdict()
     path, problem = _resolve(root, index, match.group("path"))
     where = (str(doc.relative_to(root)), number, cited)
     if path is None:
         return Finding(*where, problem)
     text = path.read_text(encoding="utf-8", errors="replace")
-    start = match.group("start")
-    end = match.group("end") or start
+    start = groups.get("start")
+    end = groups.get("end") or start
     if start and (int(end) > len(text.splitlines()) or int(end) < int(start)):
         return Finding(*where, "range past the file")
-    symbol = match.group("symbol")
+    symbol = groups.get("symbol")
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")
     return None
@@ -310,6 +518,22 @@ def format(findings: list[Finding]) -> list[str]:
     return [f"{one.doc}:{one.line}  {one.cited}  — {one.problem}" for one in findings]
 
 
+def read(root: Path = ROOT) -> dict[str, int]:
+    """How many whole repository paths the strict form read, per record tree.
+
+    Printed on every run, green or red: a rule that quietly reads nothing is green, and the count
+    is the only thing that separates "every path exists" from "nobody looked".
+    """
+    counts = dict.fromkeys(RECORD_TREES, 0)
+    for doc, _number, match in _walk(root):
+        if match.re is FULL_PATH:
+            tree = next(
+                tree for tree in RECORD_TREES if doc.relative_to(root).as_posix().startswith(tree)
+            )
+            counts[tree] += 1
+    return counts
+
+
 def main() -> int:
     if problem := reader_floor.blind(
         "doc-citation sweep",
@@ -319,13 +543,15 @@ def main() -> int:
     ):
         print(problem, file=sys.stderr)
         return reader_floor.NOT_MEASURED
+    paths = read()
+    counted = ", ".join(f"{tree}`{count}" for tree, count in paths.items())
     findings = scan()
     if not findings:
-        print("doc citations: every pointer names code that is there")
+        print(f"doc citations: every pointer names code that is there ({counted} whole paths)")
         return 0
     print("\n".join(format(findings)))
     print(
-        f"\n{len(findings)} citations name code that is not there. "
+        f"\n{len(findings)} citations name code that is not there ({counted} whole paths read). "
         "Write the file and the symbol, or `Makefile::target`."
     )
     return 1
