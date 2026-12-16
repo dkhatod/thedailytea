@@ -10,7 +10,7 @@
 ```
 
 **Wall clock:** ~16 Dec pass 2, under 20 min   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** `47c1b7ab0`   **Tip at end:** see `git log -1`   **Files touched:** 5 tracked
+**Tip at start:** `47c1b7ab0`   **Tip at end:** see `git log -1`   **Files touched:** see `git diff --stat cb5ccbd8b..HEAD`
 
 ## 1. Where I started, and why there
 Read `docs/harness/REVIEW.md`, `scripts/review_verdict.py`, `scripts/tests/test_review_verdict.py`.

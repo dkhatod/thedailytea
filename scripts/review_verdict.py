@@ -21,7 +21,7 @@ follow-up rows (`--followups` prints only those rows).
 | exit | means |
 | ---- | ----- |
 | 0 | landable: parses, required keys, landable verdict, `blockers == []`, `lane`/`sha` set |
-| 1 | refused by name: `BAD VERDICT FILE: ...`, `NOT LANDABLE: ...`, `BLOCKED: ...`, or `UNSTATED GAP: ...` |
+| 1 | refused by name: `BAD VERDICT FILE` / `NOT LANDABLE` / `BLOCKED` / `UNSTATED GAP` |
 | 2 | `NOT MEASURED`: the verdict file is absent |
 
 **What it cannot see.** It cannot tell whether a verdict was earned, only that the reviewer signed
@@ -103,10 +103,10 @@ def check(data: dict[str, Any]) -> str:
         )
         raise Refused(f"BLOCKED: blockers non-empty: {claims}")
     gap = data.get("gap")
-    if verdict == GAPFUL and not (data["could_not_check"] or (isinstance(gap, str) and gap.strip())):
-        raise Refused(
-            f"UNSTATED GAP: verdict {GAPFUL} needs could_not_check or gap non-empty"
-        )
+    if verdict == GAPFUL and not (
+        data["could_not_check"] or (isinstance(gap, str) and gap.strip())
+    ):
+        raise Refused(f"UNSTATED GAP: verdict {GAPFUL} needs could_not_check or gap non-empty")
     return f"OK: {data['lane']} @ {data['sha']}: {verdict}"
 
 
