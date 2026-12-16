@@ -9,9 +9,20 @@ is show a mirror count that reads as a verdict on the suite.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+#: The repo root, and the signals module: this module formats what they measured and reads two
+#: facts of its own for `--propose` (git churn and the mutation catalogue's size). It decides
+#: nothing about a test's worth, so it imports neither `test_value` nor `test_health` at runtime.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import value_signals  # noqa: E402 - a sibling script  # pyrefly: ignore[missing-import]
 
 if TYPE_CHECKING:  # `test_taxonomy` imports *this* module, never the reverse
     from collections.abc import Sequence
@@ -61,17 +72,25 @@ def churn(days: int = 180) -> dict[str, int]:
 
 
 def references() -> dict[str, int]:
-    """How many test files name each app module's stem -- the blast radius a map would buy."""
+    """How many test files name each app module -- the blast radius a map would buy.
+
+    Two spellings, because one alone undercounts and the undercount is silent: a test that writes
+    `matte.py` is counted, and so is a test FILE named after the module (`test_retention.py` for
+    `backend/app/core/retention.py`). Without the second, a module whose tests import its symbol
+    rather than its path -- `from app.core.retention import RETENTION_REGISTRY` -- reads as having
+    no tests at all, and `--propose` drops it from the ranking entirely.
+    """
     found: dict[str, int] = {}
     for base in value_signals.TESTS:
         for path in base.rglob("test_*.py"):
+            own = path.stem.removeprefix("test_").split("_")[0]
+            found[own] = found.get(own, 0) + 1
             try:
                 text = path.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
             for stem in set(re.findall(r"\b([a-z][a-z0-9_]{3,})\.py\b", text)):
-                found.setdefault(stem, 0)
-                found[stem] += 1
+                found[stem] = found.get(stem, 0) + 1
     return found
 
 
@@ -102,13 +121,34 @@ def proposal(
                 "test_files_naming_it": reach,
                 "commits_touching_it": commits,
                 "priority": reach * commits,
+                "mutable_constructs": mutable(path),
                 "mapped": document is not None,
                 "measured_seconds": (document or {}).get("seconds"),
                 "judged_mutants": (document or {}).get("judged"),
                 "detector_files": len(detectors([document])) if document else 0,
             }
         )
-    return sorted(rows, key=lambda one: (-one["priority"], one["module"]))
+    # A module with nothing to mutate cannot be measured by line mutation, whatever its churn:
+    # `backend/app/core/retention.py` is a frozenset of table names, and a probe on it returns
+    # 0 of 0 judged. Churn x reach ranks it high; the catalogue is the thing that says no.
+    return sorted(
+        rows,
+        key=lambda one: (one["mutable_constructs"] == 0, -one["priority"], one["module"]),
+    )
+
+
+def mutable(path: Path) -> int:
+    """How many constructs the mutation catalogue can break here. 0 means unmeasurable.
+
+    Read from `mutation_catalogue.mutations`, the probe's own generator, so this cannot drift from
+    what the probe would do -- the same AST walk, run without writing or executing a mutant.
+    """
+    try:
+        from mutation_catalogue import mutations  # pyrefly: ignore[missing-import]
+
+        return len(mutations(path.read_text(encoding="utf-8", errors="ignore")))
+    except (OSError, SyntaxError, ImportError):
+        return 0
 
 
 # --- report ------------------------------------------------------------------------------------

@@ -70,15 +70,23 @@ before acting on it; do not delete a `redundant` row on the strength of a thin m
 ### Which modules to map next
 
 `make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
-touched them in 180 days. The cost column is **measured**, never estimated, because the mapped
-modules differ by two orders of magnitude — an estimate would be wrong for whichever one an owner
-picked first:
+touched them in 180 days, and prints the mutation catalogue's size beside that priority. The cost
+column is **measured**, never estimated, because the mapped modules differ by two orders of
+magnitude — an estimate would be wrong for whichever one an owner picked first:
 
 | module | measured cost | mutants judged | detector files |
 |---|---|---|---|
 | `backend/app/core/matte.py` | 82.8 s | 10 | 3 |
 | `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
 | `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
+
+**Churn is not the whole ranking, and the catalogue is what corrects it.** 34 app modules have
+*nothing the mutation catalogue can break*, so a probe on them returns `0 of 0 judged` and buys
+nothing at any price — `backend/app/core/retention.py` is a `frozenset` of table names and measures
+zero in 33 s. The sharpest example is `backend/app/composition/layout.py`: the highest churn × reach
+in the whole tree (11 test files × 15 commits) and **0 mutable constructs**. `--propose` sorts those
+last and labels them `CANNOT BE MEASURED`, so the top of the list is spent on modules a map can
+actually judge.
 
 A full pass at the top of that ranking is hours, not minutes, and a module that yields one mutant
 buys almost nothing: the denominator is what a map is worth, so prefer fewer modules with denser

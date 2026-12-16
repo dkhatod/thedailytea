@@ -511,9 +511,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if one["mapped"]
                 else "not mapped"
             )
+            cannot = "" if one["mutable_constructs"] else "  CANNOT BE MEASURED: nothing to mutate"
             print(
                 f"{one['priority']:6}  {one['module']:52} {one['test_files_naming_it']:4} test"
-                f" file(s) x {one['commits_touching_it']:4} commit(s)  {mapped}"
+                f" file(s) x {one['commits_touching_it']:4} commit(s)"
+                f"  {one['mutable_constructs']:4} mutable  {mapped}{cannot}"
             )
         return 0
 
