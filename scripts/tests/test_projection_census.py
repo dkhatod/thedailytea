@@ -685,11 +685,11 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
         merges = _git("log", "--merges", "--format=%P\t%s", "land/final5").splitlines()
         named = rf"(?<![A-Za-z0-9_-]){re.escape(lane)}(?![A-Za-z0-9_-])"
         # exact parent first (tip is P2, or P1 swapped), then the lane named at a word edge
-        p = next((q for q in map(str.split, merges) if tip in q[:2]), None)
+        p = next((q for q in map(str.split, reversed(merges)) if tip in q[:2]), None)
         p = p or next((ps.split() for ps in merges if re.search(named, ps)), None)
         base = _git("merge-base", *p[:2]) if p else None
-        base = base or (_git("merge-base", sha, "HEAD") if not merges else "no merge of the lane")
-    assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, f"sha {sha} != fork {base}"
+        base = base or (_git("merge-base", sha, "HEAD") if not merges else f"no merge of {lane}")
+    assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, f"fork {base} (header {sha})"
     assert "52c5eb8ff" not in text, "the doc still quotes the old measurement sha"
     pat = r"(?:(?:Measured|measured)\s+at|clean|(?<![A-Za-z])at)\s+`([0-9a-f]{7,40})`"
     mentions = set(re.findall(pat, text))
