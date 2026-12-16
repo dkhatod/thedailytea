@@ -615,6 +615,14 @@ why = """`make verify-static-delta` — the static delta against a base, and wha
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
+entry = "scripts/tip_stamps.py"
+why = """`make walls-refresh` — re-reads the walls whose certificates are stale and signs only the ones
+that exited 0. Registered rather than judged: its valid input is a clean tree with stale
+certificates and its refusal is a wall that failed, so a probe would either spend the walls' own
+minutes or refuse on the dirty tree `make selftest` runs in. Its seven falsifiers are
+`scripts/tests/test_tip_stamps.py`, and the number it certifies is the `tip-audit` row above."""
+
+[[registered]]
 entry = "scripts/upkeep.py"
 why = """`make upkeep` — the upkeep list: what has no reader left. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
