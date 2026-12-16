@@ -94,9 +94,9 @@ STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
     StepRule(r"scripts/migrate\.py", SETUP, "applies migrations to the disposable database"),
     StepRule(
-        r"\bobserve (?:ingest|report|affected|pr-comment)\b",
+        r"\bobserve (?:ingest|report|affected|pr-comment)\b|scripts/(?:mem_profile|test_value)\.py",
         SETUP,
-        "the visibility lake: reports, ingestion, PR comments; a report never judges",
+        "the visibility lake and worth report: priming, reports; advisory, never blocks",
     ),
     StepRule(
         r"visibility\.duckdb|\bgh api\b|\bgh run download\b",
