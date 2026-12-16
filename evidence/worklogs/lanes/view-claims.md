@@ -20,6 +20,17 @@
 {"t": null, "stamp": "none", "cmd": "make walls-refresh (twice: 4 walls at 41f2e9b0f, then knob-proofs re-read green at dccd2b70f)", "exit": 0, "why": "stamps current; knob-proofs 17/17 proved"}
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/report.py --check", "exit": 0, "why": "report matches"}
 {"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/tip_audit.py --require-tip", "exit": 0, "why": "60/60 pass, 409 B, 0 stale, tree clean"}
+{"t": null, "stamp": "none", "cmd": "git rebase origin/land/final5 (6f6c48204) — 6 commits; conflicts in doc/census.json/census.py/STATE/tip_stamps resolved by re-derive at the rebased tip", "exit": 0, "why": "rebased onto 6f6c48204 (after b2830ef7c), knob->parameter rename kept, generated files re-derived"}
+{"t": null, "stamp": "none", "cmd": "uv run python evidence/projection/census.py", "exit": 0, "why": "IR regex for lanes_ledger narrowed to code references (import/quoted literal), so view.py and evidence.py drop the prose-only hit; claims why kept in the 929-line budget; walls baseline 409->413 after parameter-proofs rename"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/view.py claims --full > /tmp/vc.out; .venv/bin/python harness/bin/claims.py > /tmp/cc.out; cmp /tmp/vc.out /tmp/cc.out; wc -c /tmp/vc.out", "exit": 0, "why": "unchanged: byte-identical 504 B; brief 42 B with newline; json 8 rows"}
+{"t": null, "stamp": "none", "cmd": "temp-root corrupt register probe: harness/bin/claims.py --file exit 2; view claims brief/full/json/map exit 2/2/2/2", "exit": 0, "why": "exit parity unchanged"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest scripts/tests/test_view.py scripts/tests/test_view_failures.py scripts/tests/test_view_claims.py scripts/tests/test_projection_census.py scripts/tests/test_script_cli_imports.py -q", "exit": 0, "why": "62 passed"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q", "exit": 0, "why": "parity trio 76 passed"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pyrefly check . --project-excludes harness-local/** --project-excludes frontend/scripts/**", "exit": 0, "why": "0 / 0 / 0"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed land/final5", "exit": 0, "why": "6 changed files, 0 over budget (census.py 929 recorded ceiling debt)"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "4/4 green at 5f35fb55f: sabotage 41/41, parameter-proofs 17/17, scenarios 49, parity 76"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "63/63 pass, 0 of 4 walls STALE, 413 B"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python scripts/report.py --check", "exit": 0, "why": "report matches this tree"}
 ```
 
 ## 1. Where I started, and why there
@@ -60,6 +71,12 @@ confirmed in a detached worktree before touching anything.
   half stays `make lanes`.
 - `full_budget_bytes=504` pinned to the first measured page; a new register row or a judged
   claim moves it (update the row), the same ratchet `failures` pins at 7051 B.
+- Pass 2 correction: the view always read only `claims.jsonl` (`reads=("claims.jsonl",)`), yet
+  three places said it folded the `scripts/lanes.py` ledger: census `IR` matched prose `tea-lanes`
+  in the docstring, the test docstring, and doc §4's `Folded 2`. Fixed the claims, not the view:
+  `IR["lanes_ledger"]` now matches code references (quoted literal or `lanes_ledger` import), the
+  test docstring and §4 row name the ledger unread, and `Folded 2` is qualified as §4's design
+  grouping of two orphans while `make lanes` stays the ledger's page.
 
 
 ## 4. Dead ends, with their price
