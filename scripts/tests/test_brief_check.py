@@ -67,7 +67,7 @@ def test_an_absent_target_is_refused_and_a_present_one_passes(tmp_path, capsys):
     )
     assert code == 1
     assert lines[0].startswith("ABSENT") and phantom in lines[0], lines
-    assert lines[1].startswith("OK"), lines
+    assert lines[1].startswith("RESOLVES"), lines
 
 
 def test_an_absent_path_is_refused_and_the_neighbour_passes(tmp_path, capsys):
@@ -79,7 +79,7 @@ def test_an_absent_path_is_refused_and_the_neighbour_passes(tmp_path, capsys):
     )
     assert code == 1
     assert lines[0].startswith("ABSENT") and "names.py" in lines[0], lines
-    assert lines[1].startswith("OK") and REAL_PATH in lines[1], lines
+    assert lines[1].startswith("RESOLVES") and REAL_PATH in lines[1], lines
 
 
 def test_a_drifted_number_is_refused_and_the_same_row_true_passes(tmp_path, capsys):
@@ -109,12 +109,12 @@ def test_a_symbol_in_a_docstring_is_not_a_definition(tmp_path, capsys):
     )
     assert code == 1
     assert lines[0].startswith("ABSENT") and "does not define SKIPPED" in lines[0], lines
-    assert lines[1].startswith("OK"), lines
+    assert lines[1].startswith("RESOLVES"), lines
 
 
 def test_a_present_symbol_passes():
     status, shape, detail, _ = brief_check.check(ROOT, "", "`scripts/facts.py::main`")
-    assert (status, shape) == ("OK", "symbol"), detail
+    assert (status, shape) == ("RESOLVES", "symbol"), detail
 
 
 def test_a_failing_command_is_not_a_drift_but_a_refusal(tmp_path, capsys):
@@ -129,11 +129,10 @@ def test_no_table_and_a_table_of_prose_are_both_exit_2(tmp_path, capsys):
     code = brief_check.report(plain, ROOT).code
     assert code == 2, "a brief with no premises is the defect the tool exists for"
 
-    code, lines = _run(
-        tmp_path, capsys, "`same command` | same command |", "`25/26` | the verb itself |"
-    )
+    prose = _brief(tmp_path, "`same command` | same command |", "`25/26` | the verb itself |")
+    code = brief_check.report(prose, ROOT, banner=True).code
     assert code == 2, "a green over an empty set is not a pass"
-    assert "nothing was measured" in lines[-1], lines
+    assert "nothing was measured" in capsys.readouterr().out, "the banner must say why it refused"
 
 
 def test_the_output_is_one_line_per_row_for_a_ten_row_table(tmp_path, capsys):
@@ -141,6 +140,7 @@ def test_the_output_is_one_line_per_row_for_a_ten_row_table(tmp_path, capsys):
     outcome = brief_check.report(_brief(tmp_path, *table), ROOT, banner=True)
     lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert outcome.code == 0
+    assert all(line.startswith("RESOLVES") for line in lines[:-1]), lines
     assert len(lines) == 11 and len(lines) <= 20, f"{len(lines)} lines for 10 rows: {lines}"
 
 
@@ -181,7 +181,7 @@ def test_a_target_green_says_it_proved_a_name_and_never_a_printed_number():
     outcome = brief_check.report(brief, ROOT)
     assert outcome.code == 0, outcome
     assert (outcome.named, outcome.printed) == (1, 0), outcome.summary
-    assert "1 green on a name resolving, 0 on a printed number" in outcome.summary, outcome.summary
+    assert "1 resolve on a name, 0 green on a printed number" in outcome.summary, outcome.summary
 
 
 def test_the_exit_line_carries_the_code_make_would_swallow(tmp_path, capsys):
@@ -196,7 +196,7 @@ def test_the_exit_line_carries_the_code_make_would_swallow(tmp_path, capsys):
     assert outcome.code == 1, outcome
     printed = capsys.readouterr().out.splitlines()[-1]
     assert printed.startswith("brief-check: exit 1 — "), printed
-    assert "1 green on a name resolving, 0 on a printed number" in printed, printed
+    assert "1 resolve on a name, 0 green on a printed number" in printed, printed
     assert "2 refused, 0 prose" in printed, printed
 
 
@@ -227,8 +227,10 @@ def test_the_sweep_is_bounded_and_says_how_many_were_green(capsys):
         assert code == 2, "a checkout with no briefs must refuse, not pass"
         assert "measured nothing" in out[-1], out
         return
-    count = [line for line in out if re.search(r"\d+ of \d+ green", line)]
+    count = [line for line in out if line.startswith(f"{total} briefs: ")]
     assert len(count) == 1, count
-    assert f" of {total} " in count[0], f"the sweep must count the files it read: {count[0]}"
-    assert code == (0 if count[0].startswith(f"{total} of {total} ") else 1)
+    exit_line = [line for line in out if line.startswith("brief-check: exit ")]
+    assert len(exit_line) == 1, exit_line
+    green = re.match(rf"{total} briefs: ({total}) exit 0", count[0])
+    assert code == (0 if green else 1), count[0]
     assert len(out) <= 30, f"{len(out)} lines: the sweep must stay a table, not a transcript"

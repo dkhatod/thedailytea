@@ -19,12 +19,18 @@ four files, and an unanswerable row is a refusal rather than a paragraph nobody 
 -- where a row is **verifiable** when its command cell is exactly one backticked span (`\\|` is
 markdown's escaped pipe; the reader unescapes it) and that span is one of four shapes:
 
-| shape  | command cell | assertion | refusal |
-|--------|--------------|-----------|---------|
-| target | `make explain` | `explain` is a rule in the Makefile | `ABSENT` |
-| path   | `scripts/facts.py` | the path exists | `ABSENT` |
-| symbol | `scripts/impact.py::select` | the path exists and **defines** the name | `ABSENT` |
-| count  | a command, plus a backticked number in the premise | exits 0 and prints it | `DRIFTED` |
+| shape  | command cell | assertion | success | refusal |
+|--------|--------------|-----------|---------|---------|
+| target | `make explain` | `explain` is a rule in the Makefile | `RESOLVES` | `ABSENT` |
+| path   | `scripts/facts.py` | the path exists | `RESOLVES` | `ABSENT` |
+| symbol | `scripts/impact.py::select` | the path **defines** the name | `RESOLVES` | `ABSENT` |
+| count  | a command, plus a backticked number in the premise | prints it | `OK` | `DRIFTED` |
+
+**`RESOLVES`, not `OK`, for the three name shapes.** A status word that reads as success is how
+this repository paid for the premise twice: a lane greps `^OK`, `| grep OK` or checks `$rc`, and a
+qualifier (`OK(name)`) is still an `OK` to all three. So a distinct token, and the summary counts it
+apart -- `1 resolve on a name, 0 green on a printed number` -- which means the sweep line answers
+"how many briefs actually compared a number" without anyone reading a sentence.
 
 The symbol row parses Python with `ast`, so a mention in a comment or a string is not a
 definition. The count row compares after dropping whitespace and thousands separators, so
@@ -94,8 +100,14 @@ from typing import NamedTuple
 
 #: Two columns, the header the manager writes. A table with another header is not a premise table.
 HEADER = ("premise", "command")
-#: The statuses. Three, because a fourth (`SKIPPED`) would let an unmeasured row read as fine.
-OK, ABSENT, DRIFTED = "OK", "ABSENT", "DRIFTED"
+#: The statuses. Four, and the fourth is the point: `RESOLVES` is a *success* that a careless
+#: consumer cannot mistake for a pass, because a lane greps `^OK` or `| grep OK` and a new token is
+#: the only version that grep misses. A name resolving is not the same claim as a printed number.
+#: There is no fifth: a `SKIPPED` status would let an unmeasured row read as fine, so a row the
+#: tool cannot run is counted as prose and the brief refuses at exit 2 instead.
+OK, RESOLVES, ABSENT, DRIFTED = "OK", "RESOLVES", "ABSENT", "DRIFTED"
+#: The suffix a resolving row carries, so the line says its own limit where it is read.
+_RESOLVING = "— a name resolving, not what it prints"
 
 
 class Outcome(NamedTuple):
@@ -226,7 +238,7 @@ def check(root: Path, premise: str, command: str) -> tuple[str, str, str, str | 
     if target:
         name = target.group("target")
         if name in _targets(root):
-            return OK, "target", f"make {name}", None
+            return RESOLVES, "target", f"make {name} {_RESOLVING}", None
         return ABSENT, "target", f"make {name} (no such rule in the Makefile)", None
     symbol = SYMBOL.fullmatch(span)
     if symbol:
@@ -234,7 +246,7 @@ def check(root: Path, premise: str, command: str) -> tuple[str, str, str, str | 
         if not path.exists():
             return ABSENT, "symbol", f"{symbol.group('path')} is not there", None
         if _defines(path, symbol.group("symbol")):
-            return OK, "symbol", span, None
+            return RESOLVES, "symbol", f"{span} {_RESOLVING}", None
         return (
             ABSENT,
             "symbol",
@@ -243,7 +255,7 @@ def check(root: Path, premise: str, command: str) -> tuple[str, str, str, str | 
         )
     if TOKEN.fullmatch(span) and ("/" in span or span.endswith(PATH_SUFFIXES)):
         if (root / span).exists():
-            return OK, "path", span, None
+            return RESOLVES, "path", f"{span} {_RESOLVING}", None
         return ABSENT, "path", f"{span} is not there", None
     stated = NUMBER.search(premise)
     if not stated:
@@ -299,22 +311,22 @@ def report(brief: Path, root: Path, banner: bool = False) -> Outcome:
         if not status:
             skipped += 1
             continue
-        bad += status != OK
-        ok = status == OK
-        named += ok and shape != "count"
-        printed += ok and shape == "count"
+        bad += status in (ABSENT, DRIFTED)
+        named += status == RESOLVES
+        printed += status == OK
         exit_code = "-" if code is None else str(code)
         lines.append(f"{status:<8} row {number:<3} {shape:<6} exit {exit_code:<3} {detail}"[:160])
     for line in lines:
         print(line)
     measured = len(lines)
     counts = (
-        f"{named} green on a name resolving, {printed} on a printed number"
+        f"{named} resolve on a name, {printed} green on a printed number"
         f" · {bad} refused, {skipped} prose"
     )
     if not measured:
         summary = f"{brief.name}: {counts} — nothing was measured, so this is not a pass"
-        print(f"brief-check: exit 2 — {counts} · nothing was measured, so this is not a pass")
+        if banner:
+            print(f"brief-check: exit 2 — {counts} · nothing was measured, so this is not a pass")
         return Outcome(2, summary, refused=bad, prose=skipped)
     code_wanted = 1 if bad else 0
     if banner:
@@ -345,7 +357,7 @@ def main(argv: list[str]) -> int:
     if not briefs:
         print("brief-check: exit 2 — measured nothing: this checkout carries no briefs to check")
         return 2
-    greens = refused = prose = silent = named = printed = 0
+    greens = refused = prose = silent = named = printed = resolved_only = numbered = 0
     for brief in briefs:
         if rows(brief.read_text()) is None:
             silent += 1  # in the count below, not once per file: 174 identical lines is noise
@@ -357,15 +369,17 @@ def main(argv: list[str]) -> int:
         refused += outcome.code == 1
         named += outcome.named
         printed += outcome.printed
+        resolved_only += outcome.code == 0 and outcome.printed == 0
+        numbered += outcome.printed > 0
     measured = len(briefs) - silent
     print(
-        f"\n{greens} of {len(briefs)} green · {prose} table(s) of prose (exit 2) · "
-        f"{silent} with no `| premise | command |` table (exit 2 by rule)"
+        f"\n{len(briefs)} briefs: {greens} exit 0 — {resolved_only} on a name resolving only, "
+        f"{numbered} with a number compared · {prose} table(s) of prose, {silent} with no table"
     )
     print(f"{measured} brief(s) carried a premise table at all; {len(briefs) - measured} did not")
     print(
-        f"brief-check: exit {0 if greens == len(briefs) else 1} — {named} green on a name "
-        f"resolving, {printed} on a printed number · {refused} brief(s) refused, {prose} prose"
+        f"brief-check: exit {0 if greens == len(briefs) else 1} — {named} resolve on a name, "
+        f"{printed} green on a printed number · {refused} brief(s) refused, {prose} prose"
     )
     return 0 if greens == len(briefs) else 1
 

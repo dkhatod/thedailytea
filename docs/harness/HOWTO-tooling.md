@@ -80,20 +80,21 @@ not diligence. `git grep` first — tracked files only, and the fastest of them.
 ## `make brief-check BRIEF=<path>` - a premise row's command is a claim, so run it
 
 A brief's `| premise | command |` table is prose until something runs it. `make brief-check`
-reads that table and answers each row one of three ways: `OK`, `ABSENT` or `DRIFTED`, with the row
-number, the shape it proved, the command and its exit code -- exit 1 on any refusal, exit 2 when
-nothing was verifiable (no table, or a table of prose: a green over an empty set is the defect, not
-the pass). A row is verifiable when its command cell is one backticked span that is `make <target>`,
+reads that table and answers each row one of four ways, with the row number, the shape it proved,
+the command and its exit code: `OK` (a printed number was compared), `RESOLVES` (a name resolves --
+a success, and deliberately **not** the word a lane greps for a pass), `ABSENT`, `DRIFTED`; exit 1
+on any refusal, exit 2 when nothing was verifiable (no table, or a table of prose: a green over an
+empty set is the defect, not the pass). A row is verifiable when its command cell is one backticked span that is `make <target>`,
 a `path`, a `path::symbol`, or a command whose output must print a backticked number from the
 premise. The mark is the backtick pair plus the number; the owner of the detail and of its limits
 (what it cannot express) is `scripts/brief_check.py`.
 
 **Read the tool's last line, never `make`'s `$?`**: `make` reports 2 for any failed recipe, so
 "refused" (1) and "nothing was verifiable" (2) are the same number at this surface, and the tool
-prints `brief-check: exit <code> — <greens on a name resolving>, <greens on a printed number> ·
-<refused>, <prose>` as its last line for exactly that reason. A `target` or `path` green means the
-name resolves; only a `count` green means the command prints what the premise claims. Measured at
-`870136f90`: 3 of 185 briefs green — 3 on a name resolving, 0 on a printed number.
+prints `brief-check: exit <code> — <n> resolve on a name, <n> green on a printed number · <refused>,
+<prose>` as its last line for exactly that reason. `RESOLVES` rows are counted apart and never in
+the green slot: only a `count` row shows the command prints what the premise claims. Measured at
+`870136f90`: 3 of 185 briefs exit 0 -- 3 on a name resolving only, **0 with a number compared**.
 
 ## `make scenarios` - is the instrument right, not only able to refuse
 
