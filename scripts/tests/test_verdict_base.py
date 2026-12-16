@@ -70,6 +70,12 @@ class Tree:
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "the commit this branch forked from")
         git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        # The branch's upstream is the rule's integration ref: configure `origin/main` as the
+        # tracking branch so `@{upstream}` resolves like a lane cut off a remote branch.
+        git(self.root, "config", "remote.origin.url", str(self.root))
+        git(self.root, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+        git(self.root, "config", "branch.main.remote", "origin")
+        git(self.root, "config", "branch.main.merge", "refs/heads/main")
         # The two parameters the tools take for "this checkout" and "this ledger", pointed at a
         # scratch tree so a test can never touch the clone's own ledger (test_lanes.py owns it).
         monkeypatch.setattr(ledger, "ROOT", self.root)
@@ -225,6 +231,39 @@ def test_no_claim_falls_back_to_the_merge_base_and_says_so(tree: Tree) -> None:
     assert "merge base" in chosen.why, chosen.why
 
 
+def test_the_fallback_is_the_upstream_merge_base_not_origin_main(tree: Tree) -> None:
+    """The rule names the branch's upstream (`@{upstream}`); `origin/main` is never the owner.
+
+    Point the branch at `origin/land/final5` and move `origin/main` to HEAD: the fallback must be
+    the merge base with the branch's own upstream, not the unrelated ref.
+    """
+    fork = tree.head()
+    git(tree.root, "update-ref", "refs/remotes/origin/land/final5", fork)
+    tree.commit("this branch moved on")
+    head = tree.head()
+    git(tree.root, "update-ref", "refs/remotes/origin/main", head)
+    git(tree.root, "config", "branch.main.merge", "refs/heads/land/final5")
+
+    chosen = verdict_base.resolve(None)
+
+    assert chosen.ref == fork, f"expected merge-base with @{{upstream}}, got {chosen.ref}"
+    assert chosen.ref != head, "origin/main at HEAD would make the diff empty"
+    assert "merge base" in chosen.why, chosen.why
+
+
+def test_no_upstream_names_no_base_and_never_falls_back_to_origin_main(tree: Tree) -> None:
+    """A branch with no upstream has no base git can name; `origin/main` is not a substitute."""
+    git(tree.root, "config", "--unset", "branch.main.remote")
+    git(tree.root, "config", "--unset", "branch.main.merge")
+    tree.commit("lane work on a branch with no upstream")
+
+    chosen = verdict_base.resolve(None)
+
+    assert chosen.ref == "", f"no upstream must not fall back to a ref: {chosen.ref}"
+    assert "BASE=<sha>" in chosen.why, chosen.why
+    assert "origin/main" not in chosen.why, chosen.why
+
+
 def test_an_explicit_base_is_used_and_says_the_caller_chose_it(tree: Tree) -> None:
     """`--base` still overrides, and line one then says the caller chose it."""
     tree.claim("cover", APP)
@@ -373,6 +412,26 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
     assert "--lane" not in bare, bare
     assert '--base "origin/main"' in make_dry(root, "verdict", "BASE=origin/main")
     assert '--lane "cover"' in make_dry(root, "verdict", "LANE=cover")
+
+
+def test_make_gate_defaults_do_not_print_origin_main() -> None:
+    """The Makefile stops passing a guessed base: gates resolve through `start_sha()`."""
+    root = SCRIPTS.parent
+
+    for target in (
+        "check-sizes-changed",
+        "check-sizes-delta",
+        "verify-static-delta",
+        "verify-changed",
+        "verify-static-changed",
+    ):
+        bare = make_dry(root, target)
+        assert "origin/main" not in bare, f"{target} still defaults to origin/main: {bare}"
+
+    assert "--base 'origin/land/final5'" in make_dry(root, "check-sizes-delta", "BASE=origin/land/final5")
+    assert "--changed 'origin/land/final5'" in make_dry(
+        root, "check-sizes-changed", "BASE=origin/land/final5"
+    )
 
 
 def make_dry(root: Path, *args: str) -> str:

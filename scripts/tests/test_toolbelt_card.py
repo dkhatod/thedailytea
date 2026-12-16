@@ -105,6 +105,27 @@ def test_every_card_command_resolves() -> None:
     assert not dead, f"card rows that do not resolve (edit the row, or the Makefile): {dead}"
 
 
+def test_make_card_is_the_block_and_make_help_adds_exactly_one_pointer() -> None:
+    """The claim is exact: `make card` stdout == the HEAD.md block; `make help` adds one line.
+
+    The card recipe echoed its command on stdout before, so `make card` was not byte-equal to the
+    block it prints; `make help` deliberately adds the inventory pointer line.
+    """
+    make = shutil.which("make")
+    assert make, "make is not on PATH"
+    block = toolbelt_card.block()
+
+    card = proc.run([make, "card"], cwd=REPO, timeout=60)
+    assert card.code == 0, card.stderr
+    assert str(card.stdout) == block + "\n", f"make card stdout is not the block: {card.stdout!r}"
+
+    door = proc.run([make, "help"], cwd=REPO, timeout=60)
+    assert door.code == 0, door.stderr
+    lines = str(door.stdout).splitlines()
+    assert "\n".join(lines[:-1]) == block, door.stdout
+    assert lines[-1].endswith("make explain ARGS=--map"), lines[-1]
+
+
 def test_the_committed_card_is_a_fresh_render() -> None:
     """The block in `HEAD.md` is `make card`'s output, byte for byte: a card that is not generated
     rots silently, which is the whole reason this one is.

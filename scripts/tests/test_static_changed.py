@@ -54,6 +54,14 @@ def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return repo
 
 
+def track(repo: Path, branch: str, upstream: str = "main") -> None:
+    """Make `branch` track `origin/<upstream>`: the rule's own source of a lane base."""
+    git(repo, "config", "remote.origin.url", str(repo))
+    git(repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+    git(repo, "config", f"branch.{branch}.remote", "origin")
+    git(repo, "config", f"branch.{branch}.merge", f"refs/heads/{upstream}")
+
+
 def commit(repo: Path, *paths: str) -> None:
     git(repo, "add", *paths)
     git(repo, "commit", "-qm", "lane work")
@@ -170,7 +178,7 @@ def head(repo: Path) -> str:
 
 
 def far_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str]:
-    """A clone with no claim where git's only base, main's tip, is `STALE_COMMITS+1` commits back.
+    """A clone with no claim where the upstream's merge base is `STALE_COMMITS+1` commits back.
 
     The shape of this feature line, in miniature: origin/main *is* the fork point, so `merge-base`
     answers main itself and the diff is the whole line's work, none of it the lane's own.
@@ -179,10 +187,36 @@ def far_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str
     monkeypatch.setattr(lanes_ledger, "ROOT", repo)
     fork = head(repo)
     git(repo, "update-ref", "refs/remotes/origin/main", fork)
+    track(repo, "main")
     for n in range(verdict_base.STALE_COMMITS + 1):
         (repo / "scripts" / f"work{n}.py").write_text(f"x = {n}\n")
         commit(repo, f"scripts/work{n}.py")
     return repo, fork
+
+
+def test_no_upstream_refuses_with_pass_base_advice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stacked branch with no upstream must refuse, not fall back to origin/main's merge-base.
+
+    `git merge-base HEAD @{upstream}` exits 128 there, so the refusal names `BASE=<sha>` and no
+    command that fails.
+    """
+    repo = make_repo(tmp_path, monkeypatch)
+    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
+    fork = head(repo)
+    git(repo, "update-ref", "refs/remotes/origin/main", fork)
+    (repo / "scripts" / "mine.py").write_text("x = 1\n")
+    commit(repo, "scripts/mine.py")
+
+    assert static_changed.main([]) == 2
+    out, err = capsys.readouterr()
+    assert out == "", out
+    assert "refused, nothing was measured" in err, err
+    assert "NOT MEASURED" in err, err
+    assert "BASE=<sha>" in err, err
+    assert "git merge-base" not in err, f"do not advise a command that exits 128: {err}"
+    assert "origin/main" not in err, err
 
 
 def test_no_claim_and_a_far_base_refuses_instead_of_widening(
@@ -242,6 +276,7 @@ def test_a_nearer_merge_base_is_used_and_keeps_main_off_the_list(
     monkeypatch.setattr(lanes_ledger, "ROOT", repo)
     fork = head(repo)
     git(repo, "update-ref", "refs/remotes/origin/main", fork)
+    track(repo, "main")
     (repo / "scripts" / "mine.py").write_text("x = 1\n")
     commit(repo, "scripts/mine.py")
     git(repo, "checkout", "-q", "-b", "mainline", fork)

@@ -28,6 +28,7 @@ REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared lake fixture, not a package
 
+import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected as qa  # noqa: E402  # pyrefly: ignore[missing-import]
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -627,6 +628,44 @@ def test_a_killed_affected_run_says_the_count_it_could_not_measure(
 
 
 # ------------------------------------------ one legend, one meaning, in all three places (F7)
+
+
+def test_quick_refuses_when_git_cannot_name_a_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stacked branch with no upstream used to fall back to origin/main 1728 behind.
+
+    `start_sha()` returns "" there; `quick` must refuse exit 2 with `pass BASE=<sha>` before any
+    stage runs, never consult verdict_base's stale fallback.
+    """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-qm", "base"),
+    ):
+        done = proc.run(("git", *args), cwd=repo)
+        assert done.ok, done.stderr
+    base = proc.run(("git", "rev-parse", "HEAD"), cwd=repo).stdout.strip()
+    assert proc.run(("git", "update-ref", "refs/remotes/origin/main", base), cwd=repo).ok
+    assert proc.run(("git", "checkout", "-qb", "lane/child"), cwd=repo).ok
+    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
+    monkeypatch.setattr(
+        quick.verdict_base,
+        "resolve",
+        lambda *_a, **_kw: pytest.fail("quick must not fall back to verdict_base"),
+    )
+    for name in ("stage_shape", "stage_static", "stage_sizes", "stage_affected"):
+        monkeypatch.setattr(
+            quick, name, lambda *_a, **_kw: pytest.fail(f"{name} ran without a base")
+        )
+
+    assert quick.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out, out
+    assert "BASE=<sha>" in out, out
+    assert quick.base_refusal.RULE in out, out
+    assert "origin/main" not in out, out
 
 
 def test_the_makefile_legend_does_not_call_exit_2_a_dirty_tree() -> None:
