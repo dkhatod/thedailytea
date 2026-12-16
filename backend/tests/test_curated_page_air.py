@@ -9,8 +9,11 @@ A page may carry air only when it says so (`air`), which is how a cover or a del
 page states the intent; every other page either fills its foot, fills the air with a band, or is
 not opened.
 
-The measure is `tests.page_air`, one instrument for these fixture arms, the frame arm and the
-two measured nights: a share of the page the style's own frame says it is, never of a literal.
+The measure is `app.curated.flow.page_air` (`tests.page_air` re-reads it), one instrument for
+these fixture arms, the frame arm and the two measured nights: a share of the page the style's
+own frame says it is, never of a literal, and the style's own `page.slack_max_share` row as the
+floor. A page the ladder cannot serve is this measure's, not the ladder's — `page_end_hole`
+names those pages (`unserved`) and the air test below holds the law to them.
 
 Falsifier first: the two plans below are real editions, and they fail on page 3 today (46 % and
 42 % air). The pour's fill and the foot's preview grid closed them: both papers now print no body
@@ -22,14 +25,21 @@ from __future__ import annotations
 
 import pytest
 
-from tests.page_air import AIR_SHARE, STATED_ROLES, air_share, height_of, over_air, plan_of
+from tests.page_air import (
+    STATED_ROLES,
+    height_of,
+    law_share,
+    plan_of,
+    sheet_air_share,
+    unstated_air,
+)
 
 
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
 def test_no_page_carries_more_air_than_it_defends(paper: str) -> None:
     plan = plan_of(paper)
-    over = over_air(plan["pages"], height_of(plan))
-    assert not over, f"{paper}: pages with air under the last part: {over}"
+    over = unstated_air(plan["pages"], height_of(plan), law_share())
+    assert not over, f"{paper}: pages with air under the last part: {sorted(over)}"
 
 
 def test_the_measure_sees_the_defect_the_owner_saw() -> None:
@@ -40,10 +50,11 @@ def test_the_measure_sees_the_defect_the_owner_saw() -> None:
     is not the one the reader gets.
     """
     plan = plan_of("artpaper")
+    height = height_of(plan)
     stated = [
         one
         for one in plan["pages"]
-        if air_share(one, height_of(plan)) > AIR_SHARE and one["role"] in STATED_ROLES
+        if sheet_air_share(one, height) > law_share() and one["role"] in STATED_ROLES
     ]
     assert stated, "no page reads as airy: the measure is broken, not the rule"
     for page in stated:

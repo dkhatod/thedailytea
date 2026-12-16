@@ -309,6 +309,7 @@
   "flow.min_text_px": "150",
   "pour.fill_floor": "0.25",
   "pour.max_trailing_slack_px": "220",
+  "page.slack_max_share": "0.25",
   "desk.detail.boards": "{n} to make · {minutes} min{in_more}",
   "coverage.ledger": "From {first} · Also {rest}{more}",
   "coverage.ledger_alone": "Filed by {first}",

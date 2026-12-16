@@ -37,3 +37,16 @@ scripts/memguard.sh` clean.
    closed.
 4. `TDT_CAPACITY_NOWAIT` is read by `capacity_guard.main` as the string `"1"`; any other value
    silently means "wait". Named, not changed (the brief calls it invalid to `Settings`).
+
+## lane/empty-owner — the three measures of "empty"
+Next command: `PYTHONPATH=backend uv run python /tmp/eo-recon/r3.py` to print a4 margins and the sheet-share/slack pair.
+Open question: whether the orphan's finding is wired into compose (not in this pass: sanctioned files carry classification).
+Last thing that worked: `page_holes` refuses p29 (12-01, 0.660 air, slack 637) because `page.desk == ''` — the page is nobody's (cross-desk rundown), so the ladder has no entitled material to offer. The brief's "no body words" gate is not the one that fires.
+
+## lane/empty-owner — landed
+Commit `af675924f` moved the law into `app/curated/flow/page_air.py` (row `page.slack_max_share`)
+and `8?` added `page_end_hole.unserved` + `tests/test_curated_page_air_owner.py`.
+Next command: none pending. Open question for the manager: the plan record itself still says
+`air: false, reasons: [], finding: null` for p29 — wiring a `Page.finding` into compose changes
+every composed plan and is not in this pass.
+Evidence: `harness-local/agent-workflow/evidence/empty-owner/RECON.md` (the who-names-which table).
