@@ -17,7 +17,6 @@ Three of design §2's signals are made here, and none of them invents a word:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
 from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.common import Reason
@@ -25,19 +24,19 @@ from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
-from app.curated.contracts.score import art_capacity
 
 from .batches import aired_by
 from .constants import (
     COMING_UP_KINDS,
     FAST_MINUTES,
-    FEATURES_PER_SITTING,
     GROUP_ORDER,
     PAIRING_ITEMS,
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
 from .eligibility import eligibility_of
+from .lead import LeadChoice as LeadChoice
+from .lead import eligible_leads as eligible_leads
 from .modes import minutes, printed_cost
 from .signals import pool_cadence, score
 from .treatment import may_feature, row_reason
@@ -308,78 +307,6 @@ def coming_up_items(
         and item.item_id not in featured
         and may_feature(item, edition)
     ]
-
-
-@dataclass(frozen=True)
-class LeadChoice:
-    """One placement the cover may lead with, and the typed reason it qualifies."""
-
-    item_id: str
-    reason: Reason
-
-
-def eligible_leads(
-    placements: Sequence[Placement], eligibility: EligibilityRules | None = None
-) -> tuple[LeadChoice, ...]:
-    """Every placement the lead cascade would consider, in alcove-score order.
-
-    Length does not decide the lead (owner decision 4, amendment 10). When a day
-    has reading features or a notice the reader marked, all of them are eligible; a
-    day of unmarked notices opens on a pictured one if it has one, else on the
-    heaviest. The judge may choose any of these placements; the record states the
-    item, the rule that admitted it, its weight and its minutes, so a lighter lead
-    is visible rather than hidden by a floor. The long sitting's feature count is
-    the one bound on how many choices one day emits.
-    """
-    if not placements:
-        raise ValueError("an edition with no feature has no lead")
-    marked = {"favourite", "continuity"}
-    reading = [placement for placement in placements if placement.mode != "notice"]
-    noticed = [
-        placement
-        for placement in placements
-        if placement.mode == "notice" and any(reason.code in marked for reason in placement.reasons)
-    ]
-    if reading or noticed:
-        pool, rule = reading + noticed, "reading_or_marked"
-    elif any(
-        placement.item.picture is not None
-        and eligibility_of(placement.item, eligibility).picture_ok
-        for placement in placements
-    ):
-        pool = [
-            placement
-            for placement in placements
-            if placement.item.picture is not None
-            and eligibility_of(placement.item, eligibility).picture_ok
-        ]
-        rule = "pictured_notice"
-    else:
-        pool, rule = list(placements), "heaviest_notice"
-    cap = FEATURES_PER_SITTING["long"]
-    # One authority owns the alcove item. The art director owns its treatment, but a
-    # story with an honest plate earns more affordance than the same words without one.
-    scored = [(placement, art_capacity(placement.item.picture)) for placement in pool]
-    scored.sort(key=lambda one: (-(one[0].weight * one[1]), one[0].item.item_id))
-    return tuple(
-        LeadChoice(
-            item_id=placement.item.item_id,
-            reason=Reason(
-                kind="editor",
-                code="editor.lead_eligible",
-                params={
-                    "item": placement.item.item_id,
-                    "rule": rule,
-                    "weight": placement.weight,
-                    "minutes": minutes(placement.item),
-                    "worth": placement.weight,
-                    "art_capacity": capacity,
-                    "score": placement.weight * capacity,
-                },
-            ),
-        )
-        for placement, capacity in scored[:cap]
-    )
 
 
 def by_weight(placements: Sequence[Placement]) -> list[Placement]:

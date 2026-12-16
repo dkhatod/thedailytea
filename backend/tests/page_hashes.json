@@ -6,7 +6,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "a0b9702e067812a0",
-      "findings": "5f33bcb5ad1cd6db",
+      "findings": "e9e846519eca3205",
       "frame_id": "265c582caf9beaa3",
       "ledger": "11d00fd8ee7ab864",
       "native_face": "74234e98afe7498f",
@@ -42,7 +42,7 @@
        "digest": "eb0de838422ef997"
       }
      ],
-     "sha256": "824424050c19ac22f3a929d8ba1a35d5a9434cc3b39006f2d0de7c0da8f8e445"
+     "sha256": "bec32b0e257e1b41e61e10da7dc033a25e85bfbb3bbdaaa088d1a388c12c01f7"
     }
    },
    "phone": {
@@ -50,7 +50,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "a0b9702e067812a0",
-      "findings": "729042b54e3f5be0",
+      "findings": "480443eb397fb8a4",
       "frame_id": "d5511d58ae89a513",
       "ledger": "11d00fd8ee7ab864",
       "native_face": "74234e98afe7498f",
@@ -94,7 +94,7 @@
        "digest": "310e13c29f1def73"
       }
      ],
-     "sha256": "9a8bac027d72838d9d0571f9ae8a074fbf6df35ddface6f5953cf6a0735a20ba"
+     "sha256": "28dd181bf4566cc057d9d6bfff3c3771a4f7ff47813e2f00ff5e862add01682f"
     }
    }
   },
@@ -104,7 +104,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "932a2c4c2dc24990",
-      "findings": "1873e07c79ba85dd",
+      "findings": "12ce957da67be1c1",
       "frame_id": "265c582caf9beaa3",
       "ledger": "5e581e2ceff5ef8c",
       "native_face": "74234e98afe7498f",
@@ -116,7 +116,7 @@
       "reading_order": "dbf291e886c68d5b",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
-      "score": "92a5668af1be5edc"
+      "score": "73405e3be0f728c3"
      },
      "pages": [
       {
@@ -136,7 +136,7 @@
        "digest": "96773dd3e3d9d29d"
       }
      ],
-     "sha256": "91ab1609ce08f33707cfe20e4ae1a0a51fa43e676da426597dc6ae1d9de2b6c9"
+     "sha256": "65d1e55162e01802a9a6b361ae186070a57762810bb0c96b63c5dafc6be3e340"
     }
    },
    "phone": {
@@ -144,7 +144,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "932a2c4c2dc24990",
-      "findings": "d858b6c048fe9a92",
+      "findings": "0e5b1d9fbf062dd6",
       "frame_id": "d5511d58ae89a513",
       "ledger": "32218ec37e5d2f4d",
       "native_face": "74234e98afe7498f",
@@ -156,7 +156,7 @@
       "reading_order": "ff548da55d90f931",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
-      "score": "891886ddb8fcb765"
+      "score": "ec742ac41ebae3f3"
      },
      "pages": [
       {
@@ -176,7 +176,7 @@
        "digest": "97f5341cb08f7b0b"
       }
      ],
-     "sha256": "8fe1ded842fad61425b120df281b2ef2c9eac20a4e4a5a26e67e59c81ac93462"
+     "sha256": "75eb6eb4d0bd35d545fc47b5146eb683070d4e473568d2c34ede5a04c9fd82a9"
     }
    }
   },
@@ -186,7 +186,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "fd51ac49941bb31d",
-      "findings": "d0688773f1de0b53",
+      "findings": "b5c8f2dc860ab387",
       "frame_id": "265c582caf9beaa3",
       "ledger": "038a8125470019fb",
       "native_face": "74234e98afe7498f",
@@ -198,7 +198,7 @@
       "reading_order": "0518feb9864591da",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
-      "score": "4927e953cbb9389b"
+      "score": "534ff9aae62ede76"
      },
      "pages": [
       {
@@ -230,7 +230,7 @@
        "digest": "7f990eb110849e84"
       }
      ],
-     "sha256": "2a360c7b197aefaf9172ccc3ab3fea034a8fc8573071f8a6dab1a813f852ecb4"
+     "sha256": "191733da9b1709072d02499116901e47889e7719b774e97771f197a289f04a0d"
     }
    },
    "phone": {
@@ -238,7 +238,7 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "fd51ac49941bb31d",
-      "findings": "76143899a28bd81f",
+      "findings": "fc127a68becd965b",
       "frame_id": "d5511d58ae89a513",
       "ledger": "de4b6387c9d4b02f",
       "native_face": "74234e98afe7498f",
@@ -250,7 +250,7 @@
       "reading_order": "3946ebd5c7525399",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
-      "score": "7477d29c20147ece"
+      "score": "8f8404d697c0e28f"
      },
      "pages": [
       {
@@ -294,7 +294,7 @@
        "digest": "f5e1353dbb24cc26"
       }
      ],
-     "sha256": "e15238a6a269f906a636823ac534432197d03bcd70d4075b1760957d1789e9a8"
+     "sha256": "d7128c3d6e67c686db1b833d963496645cbab951ca6dd6d3c7e6937a24559b7e"
     }
    }
   }

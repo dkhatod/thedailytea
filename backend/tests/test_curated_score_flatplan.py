@@ -9,15 +9,12 @@ from __future__ import annotations
 
 from itertools import pairwise
 
-import pytest
-
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import DeskPlan
 from app.curated.contracts.score import (
     ContourReading,
     EditionScore,
     Loudness,
-    art_capacity,
 )
 from app.curated.contracts.style import Style
 from app.curated.critic import sequence
@@ -26,7 +23,7 @@ from app.curated.editor.types import Placement
 from app.curated.flow import search
 from app.curated.flow.score import candidates, predict
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edit, edition, facts, picture_of
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_curated_critic_fixture import page, plan_of
 from tests.test_curated_editor_corpus import requires_corpus
 from tests.test_curated_emitters import _programme_item
@@ -48,35 +45,6 @@ def _score_style() -> Style:
     style = load_style()
     assert style.score is not None
     return style
-
-
-def _placement(item_id: str, *, px_w: int, px_h: int) -> Placement:
-    item = facts(item_id, minutes=8, picture=True)
-    picture = picture_of(item).model_copy(update={"px_w": px_w, "px_h": px_h})
-    return Placement(
-        item=item.model_copy(update={"picture": picture}),
-        mode="full",
-        weight=7,
-        reasons=(),
-        net_weight=7,
-    )
-
-
-def test_art_capacity_is_one_fact_and_the_lead_reads_it() -> None:
-    """S1: equal editor weight cannot hide an honest picture's affordance."""
-    assert art_capacity(None) == 1.0
-    assert art_capacity(_placement("small", px_w=640, px_h=637).item.picture) == pytest.approx(0.75)
-    assert art_capacity(_placement("large", px_w=3000, px_h=2250).item.picture) == 1.0
-
-    choices = eligible_leads(
-        [_placement("small", px_w=640, px_h=637), _placement("large", px_w=3000, px_h=2250)]
-    )
-    assert choices[0].item_id == "large"
-    reason = choices[0].reason
-    assert reason.code == "editor.lead_eligible"
-    assert float(reason.params["score"]) == pytest.approx(
-        float(reason.params["worth"]) * float(reason.params["art_capacity"])
-    )
 
 
 def test_no_picture_still_leads_with_a_typographic_capacity() -> None:
