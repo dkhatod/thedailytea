@@ -421,15 +421,15 @@ def test_the_real_tree_has_no_stale_anchor() -> None:
 def test_every_wall_names_a_remedy_any_lane_may_run() -> None:
     """The refusal prints a command, so every wall needs one -- and one no lane is forbidden.
 
-    `make verify-fast` was parity's old reading and no lane may run it, so a Makefile edit left a
-    certificate nobody could clear by rule. That is the defect the one-string temptation repeats: the
-    fix is *not* to derive the input set from the widest reading, because parity's third test file
-    drags its import closure (`backend/app/`, `pyproject.toml`) into a wall that certifies the
-    Makefile, and every backend commit would re-stale it. Two facts on the row, and the one row that
-    needs them to differ says why. **Known gap, named:** that third file is not in `parity.declared`,
-    so a change to it keeps a green parity stamp; declaring it reddens
-    `test_replacement_is_refused_on_measurement_not_on_taste`, and that file is at its size budget
-    (218/218), so the fix wants that measurement split first.
+    `make verify-fast` was parity's old reading and no lane may run it, so a Makefile edit left
+    a certificate nobody could clear by rule. That is the defect the one-string temptation repeats:
+    the fix is *not* to derive the input set from the widest reading, because parity's third test
+    file drags its import closure (`backend/app/`, `pyproject.toml`) into a wall that certifies the
+    Makefile, and every backend commit would re-stale it. Two facts on the row, and the one row
+    that needs them to differ says why. **Known gap, named:** that third file is not in
+    `parity.declared`, so a change to it keeps a green parity stamp; declaring it reddens
+    `test_replacement_is_refused_on_measurement_not_on_taste`, and that file is at its size
+    budget (218/218), so the fix wants that measurement split first.
     """
     for wall in tip_audit.WALLS:
         assert wall.remedy, f"{wall.name} has no remedy: the refusal would print nothing to run"
