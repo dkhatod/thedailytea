@@ -1,6 +1,6 @@
 """Three states of reachability for every module under `scripts/` and `harness/`.
 
-`live`, `manual` and `orphan`, one per module, and the machine that decides which.
+`live`, `manual`, `one-shot` and `orphan`, one per module, and the machine that decides which.
 
 The tree could answer "does anything run this module?" for a *make target* (`make explain`'s census,
 0 unclassified) and for a *file size*, but not for a module. `scripts/test_value.py` is the module
@@ -15,13 +15,20 @@ Three states, one owner each:
   and every module that one reaches through an import or an argv string;
 * **manual** - a make target or a registry row names it and nothing live does. It needs a reason
   and an expiry, because "a person runs this sometimes" is a decision with a date on it;
+* **one-shot** - a document tells a human to run it, and nothing else reaches it: a rebuild path or
+  a one-time fetch, typed once and documented. Reason and expiry, as `manual` has, because it is
+  still a person's judgement call and not a gate's;
 * **orphan** - nothing in the tree names it. The deletion queue.
 
-**A name in prose is not an invocation.** The edges are AST imports (`import x`, `from x import y`,
-relative forms) and string literals in an *argv position* - the argument list of a process launcher,
-`subprocess.run([...])` and friends. A docstring, a comment, a message string and a `Path("...")`
-are none of those, because every one of them is how an orphan gets blessed as live: one lane's audit
-reported a module live because a *note about its retirement* still spelled its name.
+**A name in prose is not an invocation.** An edge is an AST import (`import x`, `from x import y`,
+relative forms) or a command line in an *argv position*: the argument list of a process launcher,
+and that launcher is identified by its *origin* (`subprocess`'s starters, and every entry
+`harness/core/proc.py` exports, under whatever name a caller imported it as), not by a name list.
+A module-level path constant a launcher passes is that same command one variable later
+(`SCRIPT = REPO / "scripts" / "x.py"`, then `subprocess.run([sys.executable, str(SCRIPT)])`).
+A docstring, a comment, a message string and a `Path("...")` are none of those, because every one of
+them is how an orphan gets blessed as live: one lane's audit reported a module live because a *note
+about its retirement* still spelled its name.
 
 `scripts/reachable_graph.py` is the machine -- what counts as a module, an edge and a root -- and
 this module only judges what it finds. The direction that costs is false liveness: a rule that errs
@@ -31,7 +38,8 @@ of non-live modules, the check reds in both directions (a count that grows, a pi
 heals), and the price of a new module is a reason that an expiry cannot cover up.
 
 Run it for the report (`make reachable`); `--check` is what `verify-static` runs. Measured 15 Dec on
-this tree: 1.0 s including `uv run`, 0.9 s of it parsing 546 files.
+this tree: 1.6 s including `uv run`, 1.4 s of it parsing 557 files (288 judged modules and
+269 test sources, the tree having grown since the pass's first measurement).
 """
 
 from __future__ import annotations
@@ -45,14 +53,16 @@ from pathlib import Path
 
 # The machine, in full: the universe, the edges, the roots. Nothing here decides a state; the
 # split is the 700-line budget's and it puts every "what names what" in one readable file.
+from reachable_edges import code_edges  # pyrefly: ignore[missing-import]
 from reachable_graph import (  # pyrefly: ignore[missing-import]
     LIVE,
     MANUAL,
+    ONE_SHOT,
     ORPHAN,
     Name,
     closure,
-    code_edges,
     modules,
+    named_by_docs,
     named_by_targets,
     path_roots,
     roots_of,
@@ -102,6 +112,7 @@ def judged(
         roots.modules[rel] = "a gate runs pytest, which imports it"
     live = closure(roots.modules, edges=edges, names=names)
     manual = closure(named_by_targets(base, names), edges=edges, names=names)
+    one_shot = closure(named_by_docs(base, names), edges=edges, names=names)
     pinned = pins_of(root)
     declared = dict(pinned.get("declared", {}))
     verdicts: list[Verdict] = []
@@ -111,6 +122,8 @@ def judged(
             verdicts.append(Verdict(rel, LIVE, reason))
         elif rel in manual:
             verdicts.append(Verdict(rel, MANUAL, manual[rel]))
+        elif rel in one_shot:
+            verdicts.append(Verdict(rel, ONE_SHOT, one_shot[rel]))
         else:
             verdicts.append(Verdict(rel, ORPHAN, "nothing names it"))
     return verdicts, set(live)
@@ -126,7 +139,7 @@ def pins_of(root: Path | None = None) -> dict:
 
 def counts(verdicts: Iterable[Verdict]) -> dict[str, int]:
     """`live N · manual M · orphan K`, as data."""
-    tally = {LIVE: 0, MANUAL: 0, ORPHAN: 0}
+    tally = {LIVE: 0, MANUAL: 0, ONE_SHOT: 0, ORPHAN: 0}
     for verdict in verdicts:
         tally[verdict.state] += 1
     return tally
@@ -141,7 +154,7 @@ def report_lines(
     declared = pinned.get("declared", {})
     lines = [
         f"live {table[LIVE]} ({len(declared)} declared) · manual {table[MANUAL]} · "
-        f"orphan {table[ORPHAN]}"
+        f"one-shot {table[ONE_SHOT]} · orphan {table[ORPHAN]}"
     ]
     for verdict in verdicts:
         if verdict.state == LIVE:
@@ -157,7 +170,7 @@ def report_lines(
 
 def row_of(pins: dict, module: str) -> dict:
     """The pinned row for a module, from whichever of the two tables holds it."""
-    for table in (MANUAL, ORPHAN):
+    for table in (MANUAL, ONE_SHOT, ORPHAN):
         if module in pins.get(table, {}):
             return dict(pins[table][module])
     return {}
@@ -180,7 +193,7 @@ def _count_problems(verdicts: list[Verdict], pins: dict) -> list[str]:
     """A count grows (a module born dead) or shrinks (an entry healed): both are red, in words."""
     table = counts(verdicts)
     problems: list[str] = []
-    for state in (LIVE, MANUAL, ORPHAN):
+    for state in (LIVE, MANUAL, ONE_SHOT, ORPHAN):
         want = pins.get("pinned", {}).get(state)
         if want is None:
             problems.append(f"pinned.{state} is missing: {table[state]} modules are {state} today")
@@ -209,7 +222,7 @@ def _set_problems(verdicts: list[Verdict], pins: dict) -> list[str]:
                 f"{verdict.module} is {verdict.state} and has no pinned row: a module may not be "
                 "born without an invoker — wire it, or delete it"
             )
-    for state in (MANUAL, ORPHAN):
+    for state in (MANUAL, ONE_SHOT, ORPHAN):
         for module in sorted(set(pins.get(state, {}))):
             if module not in {v.module for v in verdicts if v.state == state}:
                 problems.append(
@@ -223,20 +236,30 @@ def _expiry_problems(pins: dict, today: date | None = None) -> list[str]:
     """A `manual` decision is a decision with a date. Past it, the row is red, not stale."""
     now = today.isoformat() if today is not None else date.today().isoformat()
     problems: list[str] = []
-    for module, row in sorted(pins.get(MANUAL, {}).items()):
+    for module, row in _dated(pins):
         expires = str(row.get("expires") or "")
         if not expires:
             problems.append(
-                f"{module} is manual with no expiry: a module a gate cannot reach needs a date "
-                "by which somebody wires it or deletes it"
+                f"{module} is manual/one-shot with no expiry: a module a gate cannot reach needs "
+                "a date by which somebody wires it or deletes it"
             )
         elif expires <= now:
             problems.append(
-                f"{module}'s manual expiry {expires} has passed: wire it to a gate or delete it"
+                f"{module}'s expiry {expires} has passed: wire it to a gate or delete it"
             )
         if not row.get("why"):
-            problems.append(f"{module} is manual with no reason: 'a person runs it' is not one")
+            problems.append(
+                f"{module} is manual/one-shot with no reason: 'a person runs it' is not one"
+            )
     return problems
+
+
+def _dated(pins: dict) -> list[tuple[str, dict]]:
+    """Every pin row that carries a date: the two states a person's judgement keeps alive."""
+    rows: list[tuple[str, dict]] = []
+    for state in (MANUAL, ONE_SHOT):
+        rows += [(module, row) for module, row in sorted(pins.get(state, {}).items())]
+    return rows
 
 
 def _declared_problems(live: set[str], pins: dict) -> list[str]:
@@ -265,7 +288,7 @@ def expiring_soon(pins: dict, days: int = 7, today: date | None = None) -> list[
     """The `manual` rows whose expiry is within `days`: what a review this week has to settle."""
     now = today if today is not None else date.today()
     soon: list[str] = []
-    for module, row in sorted(pins.get(MANUAL, {}).items()):
+    for module, row in _dated(pins):
         expires = str(row.get("expires") or "")
         if not expires:
             continue
@@ -296,8 +319,8 @@ def main(argv: list[str]) -> int:
         return 1
     table = counts(verdicts)
     print(
-        f"reachable: live {table[LIVE]} · manual {table[MANUAL]} · orphan {table[ORPHAN]}"
-        " — as pinned"
+        f"reachable: live {table[LIVE]} · manual {table[MANUAL]} · one-shot {table[ONE_SHOT]}"
+        f" · orphan {table[ORPHAN]} — as pinned"
     )
     return 0
 

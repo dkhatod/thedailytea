@@ -101,12 +101,14 @@ check-sizes-delta:
 upkeep:
 	uv run python scripts/upkeep.py $(ARGS)
 
-# --- What runs what: three states of reachability, one per module (scripts/reachable.py) ---
+# --- What runs what: the states of reachability, one per module (scripts/reachable.py) ---
 # `live` is reachable from a root a gate, CI or nightly job runs; `manual` is a make target or a
 # registry row and nothing else, kept with a reason and an expiry in `scripts/reachable_pins.json`;
-# `orphan` is nothing at all - the deletion queue. The edges are AST imports and command lines, so
-# a name in a docstring cannot bless a dead module. A reader here; its `--check` is the gate and it
-# rides `verify-static` (0.5 s, whole-tree, no test run).
+# `one-shot` is a document telling a human to run it and nothing else reaching it, kept with a
+# reason and an expiry like `manual`; `orphan` is nothing at all - the deletion queue. An edge is an
+# AST import or a command line a launcher runs (identified by its origin, not its name), so a name
+# in a docstring cannot bless a dead module. A reader here; its `--check` is the gate and it rides
+# `verify-static` (measured 16 Dec: 1.6 s including `uv run`, whole-tree, no test run).
 .PHONY: reachable
 reachable:
 	uv run python scripts/reachable.py $(ARGS)
@@ -227,7 +229,7 @@ ifeq ($(strip $(FILES)),)
 # module is the one thing this stage never looked at: the census counts targets, vulture reads
 # `backend/app`, and a script nothing runs was invisible to both (`scripts/test_value.py` passed
 # every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
-# file list cannot select it. 0.5 s, no suite.
+# file list cannot select it. 1.6 s (557 files parsed), no suite.
 	uv run python scripts/reachable.py --check
 	uv run ruff check .
 	uv run ruff format --check .

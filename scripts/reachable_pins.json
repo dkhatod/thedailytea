@@ -1,10 +1,11 @@
 {
   "pinned": {
-    "live": 265,
-    "manual": 12,
-    "orphan": 5
+    "live": 276,
+    "manual": 9,
+    "one-shot": 1,
+    "orphan": 2
   },
-  "note": "One row per module a gate cannot reach, from `scripts/reachable.py`. `manual` is a module a make target or a registry row names and no gate runs: it keeps a reason AND an expiry, because a person's target is a real invoker a machine cannot vouch for. `orphan` is a module nothing names at all -- the deletion queue, and the only state a row may leave by deletion. `declared` is the dynamic-entry class (importlib, `python -m pkg`, a path assembled from parts): it names the module that enters it, and that module must itself be live, so a declaration cannot bless a dead file. A row is never added to quiet a count: a new module must be wired to a gate, and a row is deleted when its module heals.",
+  "note": "One row per module a gate cannot reach, from `scripts/reachable.py`. `manual` is a module a make target or a registry row names and no gate runs. `one-shot` is a module a *document* tells a human to run and nothing else reaches -- a one-time fetch or a rebuild path, typed once. Both keep a reason AND an expiry, because a person's judgement is not a gate's. `orphan` is a module no recipe, registry row, import, command line or doc command names: the deletion queue, and the only state a row leaves by deletion. `declared` is the dynamic-entry class (importlib, `python -m pkg`, a path assembled from parts): it names the module that enters it, and that module must itself be live, so a declaration cannot bless a dead file. A row is never added to quiet a count: a new module must be wired to a gate, and a row is deleted when its module heals.",
   "manual": {
     "harness/scorecard/__main__.py": {
       "why": "`make scorecard` writes the usage page a person reads; no gate reads it",
@@ -41,35 +42,20 @@
     "scripts/plan_reader.py": {
       "why": "imported by scripts/page_end.py, which only the target above runs",
       "expires": "2027-03-01"
-    },
-    "scripts/setup.py": {
-      "why": "`make setup` runs it through scripts/setup.sh: an install step, and `make setup-check` only reports what it would create",
+    }
+  },
+  "one-shot": {
+    "scripts/fetch_models.py": {
+      "why": "`backend/app/core/models/README.md:55` tells a human to run `uv run python scripts/fetch_models.py --all`: the 1.4 GB model files are not in git, so this is a one-time fetch that verifies each md5 against tools.json, and no gate can own it",
       "expires": "2027-06-30"
-    },
-    "scripts/test_health.py": {
-      "why": "`make test-health` joins worth with validity and freshness; it names the stale goldens and no gate reads the join",
-      "expires": "2027-01-05"
-    },
-    "scripts/test_health_signals.py": {
-      "why": "imported by scripts/test_health.py, which is the row above: a real reader, behind a target no gate runs",
-      "expires": "2027-01-05"
     }
   },
   "orphan": {
     "scripts/check_page_contract.py": {
-      "why": "no tracked file names it by path, by import or on a command line: the contract it checked now lives in backend/tests"
-    },
-    "scripts/fetch_models.py": {
-      "why": "named only in a docstring of backend/app/core/matte.py, as the tool that verifies the committed model assets; nothing runs it"
+      "why": "named only in `evidence/reds.jsonl`, `evidence/tier/table.tsv`, a comment in `frontend/src/lib/server/fixtures.ts` and its own docstring; no recipe, registry row, import, command line or doc command runs it, and the conformance check it made reads editions from a database no gate has"
     },
     "scripts/gen_font_metrics.py": {
-      "why": "named only in comments in backend/app/composition/typography.py; the metric table it emitted is committed data now"
-    },
-    "scripts/pytest_counts.py": {
-      "why": "named only in comments and in a classification constant in harness/core/capacity_report.py: a command string is not a command"
-    },
-    "scripts/seam_impact.py": {
-      "why": "named only in docstrings that describe harness/bin/seams.py doing the same matching itself"
+      "why": "named only in comments and one error message in `backend/app/composition/typography.py`, in two design paragraphs and in `evidence/tier/table.tsv`; no recipe, registry row, import, command line or doc command runs it, and the metric table it emitted is committed data"
     }
   },
   "declared": {

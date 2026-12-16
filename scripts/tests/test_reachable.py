@@ -49,8 +49,11 @@ def _tree(root: Path, modules: dict[str, str], recipes: str = "", pins: dict | N
     return root
 
 
-def _pins(live: int, manual: int, orphan: int, **tables: dict) -> dict:
-    return {"pinned": {"live": live, "manual": manual, "orphan": orphan}, **tables}
+def _pins(live: int, manual: int, orphan: int, one_shot: int = 0, **tables: dict) -> dict:
+    return {
+        "pinned": {"live": live, "manual": manual, "one-shot": one_shot, "orphan": orphan},
+        **tables,
+    }
 
 
 def test_this_tree_is_as_pinned() -> None:
@@ -60,17 +63,16 @@ def test_this_tree_is_as_pinned() -> None:
 
 
 def test_every_state_is_counted_and_named() -> None:
-    """Three counts that sum to the universe, and one line per non-live module in the page."""
+    """Four counts that sum to the universe, and one line per non-live module in the page."""
     verdicts, live = reachable.judged()
     table = reachable.counts(verdicts)
     assert sum(table.values()) == len(reachable_graph.modules())
     page = reachable.report_lines(verdicts, reachable.pins_of(), live)
     assert page[0].startswith(f"live {table[reachable.LIVE]}")
-    assert (
-        len(page) - 1
-        == table[reachable.MANUAL] + table[reachable.ORPHAN]
-        == len([line for line in page if line.startswith(("manual ", "orphan "))])
-    )
+    named = ("manual ", "one-shot ", "orphan ")
+    non_live = table[reachable.MANUAL] + table[reachable.ONE_SHOT] + table[reachable.ORPHAN]
+    assert non_live == len([line for line in page if line.startswith(named)])
+    assert len(page) - 1 == non_live
 
 
 def test_a_module_nothing_names_is_born_dead(tmp_path: Path) -> None:
@@ -208,8 +210,101 @@ def test_the_pins_name_every_non_live_module() -> None:
     verdicts, _ = reachable.judged()
     pins = reachable.pins_of()
     non_live = {v.module for v in verdicts if v.state != reachable.LIVE}
-    assert non_live == set(pins[reachable.MANUAL]) | set(pins[reachable.ORPHAN])
+    pinned = (
+        set(pins[reachable.MANUAL]) | set(pins[reachable.ONE_SHOT]) | set(pins[reachable.ORPHAN])
+    )
+    assert non_live == pinned
     assert not non_live & set(pins["declared"])
+
+
+def test_a_launcher_is_followed_by_origin_not_by_name(tmp_path: Path) -> None:
+    """`from harness.core.proc import run as proc_run` is a launcher under any name, the alias read.
+
+    `scripts/tests/test_tests_cmd.py` runs `scripts/pytest_counts.py` through exactly that alias,
+    and a hardcoded name list put a live module in the deletion queue -- with a reason (`a command
+    string is not a command`) that the tree then refuted.
+    """
+    root = _tree(
+        tmp_path,
+        {
+            "harness/core/proc.py": "def run(argv):\n    return argv\n",
+            "scripts/live_one.py": (
+                "from harness.core.proc import run as proc_run\n"
+                "def go():\n"
+                '    return proc_run(["uv", "run", "python", "scripts/quiet.py"])\n'
+            ),
+            "scripts/quiet.py": "",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=2, manual=0, orphan=0),
+    )
+    verdicts, _ = reachable.judged(root, entry_targets=("gate",))
+    assert {v.module: v.state for v in verdicts}["scripts/quiet.py"] == reachable.LIVE
+
+
+def test_a_module_level_path_constant_a_launcher_passes_is_an_edge(tmp_path: Path) -> None:
+    """`SCRIPT = REPO / "scripts" / "x.py"`, then `subprocess.run([..., str(SCRIPT)])`: an edge.
+
+    That is `harness/tests/test_seam_impact.py` verbatim, and it is the same class as a path built
+    inside a call -- so the constant is read, and a constant no launcher passes is still not one.
+    """
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/live_one.py": (
+                "import subprocess\nfrom pathlib import Path\nREPO = Path(__file__).parents[1]\n"
+                'SCRIPT = REPO / "scripts" / "quiet.py"\n'
+                'def go():\n    return subprocess.run(["uv", "run", "python", str(SCRIPT)])\n'
+            ),
+            "scripts/quiet.py": "",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=2, manual=0, orphan=0),
+    )
+    verdicts, _ = reachable.judged(root, entry_targets=("gate",))
+    assert {v.module: v.state for v in verdicts}["scripts/quiet.py"] == reachable.LIVE
+
+
+def test_a_doc_command_is_one_shot_and_still_needs_a_date(tmp_path: Path) -> None:
+    """A document telling a human to run a module is a state of its own, dated like a manual row.
+
+    `backend/app/core/models/README.md` tells a human to fetch 1.4 GB of models with
+    `scripts/fetch_models.py`. No gate can own that, and "nothing names it" was not true either:
+    the row is pinned, carries a reason, and lapses.
+    """
+    root = _tree(
+        tmp_path,
+        {"scripts/quiet.py": "", "README.md": "fetch once: `uv run python scripts/quiet.py`\n"},
+        recipes="",
+        pins=_pins(live=0, manual=0, orphan=1),
+    )
+    verdicts, live = reachable.judged(root, entry_targets=())
+    states = {v.module: v.state for v in verdicts}
+    assert states["scripts/quiet.py"] == reachable.ONE_SHOT
+    problems = reachable.check_lines(verdicts, reachable.pins_of(root), live)
+    assert any("scripts/quiet.py is one-shot" in line for line in problems), problems
+    dated = {
+        "pinned": {"live": 0, "manual": 0, "one-shot": 1, "orphan": 0},
+        "one-shot": {"scripts/quiet.py": {"why": "docs say so", "expires": "2026-12-14"}},
+        "declared": {},
+    }
+    problems = reachable.check_lines(verdicts, dated, live)
+    assert any("expiry 2026-12-14 has passed" in line for line in problems), problems
+
+
+def test_a_doc_that_only_discusses_a_module_is_not_a_command(tmp_path: Path) -> None:
+    """The other side of that line: prose about a file is not a doc telling anyone to run it."""
+    root = _tree(
+        tmp_path,
+        {
+            "scripts/quiet.py": "",
+            "NOTES.md": "`scripts/quiet.py` emitted the table that is committed in the repo.\n",
+        },
+        recipes="",
+        pins=_pins(live=0, manual=0, orphan=1),
+    )
+    verdicts, _ = reachable.judged(root, entry_targets=())
+    assert {v.module: v.state for v in verdicts}["scripts/quiet.py"] == reachable.ORPHAN
 
 
 def test_the_expiries_are_dated_ahead() -> None:

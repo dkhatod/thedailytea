@@ -21,44 +21,27 @@ Three decisions live here, and each is a place a reachability pass can lie:
 
 from __future__ import annotations
 
-import ast
+import os
 import re
 import sys
 import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import makefile_census  # pyrefly: ignore[missing-import]  # the owner of make's grammar
+
+if TYPE_CHECKING:  # the edge type lives in reachable_edges; edges read the universe, not this way
+    from reachable_edges import Edge
 
 ROOT = Path(__file__).resolve().parents[1]
 #: The two directories whose modules are judged, and the one directory name that is never judged.
 SCANNED = ("scripts", "harness")
 TESTS = "tests"
 #: The three states. Named here because every table below is keyed by one of them.
-LIVE, MANUAL, ORPHAN = "live", "manual", "orphan"
+LIVE, MANUAL, ONE_SHOT, ORPHAN = "live", "manual", "one-shot", "orphan"
 PINS = ROOT / "scripts" / "reachable_pins.json"
-#: `scripts/tests/` run *because* a gate runs pytest, so making them live would bless every fixture
-#: helper they happen to import.
-#: The callables whose arguments are a command line. A string near one of these is an invocation;
-#: a string anywhere else is a message, and a message is what a retired script leaves behind.
-LAUNCHERS = frozenset(
-    {
-        "Popen",
-        "call",
-        "check_call",
-        "check_output",
-        "execv",
-        "execve",
-        "execvp",
-        "execvpe",
-        "run",
-        "spawnl",
-        "spawnv",
-        "spawnvp",
-        "system",
-    }
-)
 #: A module path as the tree spells one: `scripts/edition_reel/loop.py`.
 MODULE_PATH = re.compile(r"\b((?:scripts|harness)/[A-Za-z0-9_/]+\.py)\b")
 #: A make invocation inside a recipe: `$(MAKE) verify-fast`, `$(MK) card`, `make lanes`.
@@ -187,112 +170,6 @@ def names_of(rel: str, roots: Iterable[str]) -> Iterator[str]:
             parts = parts[:-1]
         if parts:
             yield ".".join(parts)
-
-
-# --- edges ---------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Edge:
-    """One reason module `dst` is reachable from `src`. `kind` is what the report prints."""
-
-    src: str
-    dst: str
-    kind: str
-
-
-def _launcher(node: ast.Call) -> bool:
-    func = node.func
-    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-    return str(name) in LAUNCHERS
-
-
-def _argv_strings(call: ast.Call) -> Iterator[str]:
-    """Every string constant in a launcher's arguments, at any depth (a list, a tuple, a join)."""
-    for arg in [*call.args, *(kw.value for kw in call.keywords)]:
-        for node in ast.walk(arg):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                yield node.value
-
-
-def _imports(tree: ast.AST, rel: str, names: Name) -> Iterator[str]:
-    """The modules one file imports: absolute and relative `import`/`from ... import` statements."""
-    own = names.dotted(rel)
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                found |= names.resolve(alias.name, rel)
-        elif isinstance(node, ast.ImportFrom):
-            base = _absolute_module(node, own, package_file=rel.endswith("/__init__.py"))
-            if base is None:
-                continue
-            resolved: set[str] = set()
-            for alias in node.names:
-                # `from pkg import name` is a module import only when `pkg.name` IS a module: the
-                # same statement imports a function far more often, and guessing invents edges.
-                dotted = f"{base}.{alias.name}" if base else alias.name
-                resolved |= names.resolve(dotted, rel)
-            # A function imported from a module (`from seams import cmd_check`) makes the *module*
-            # live -- the importer executes it. Without this line the only evidence was the name.
-            found |= resolved or names.resolve(base, rel)
-    yield from sorted(found)
-
-
-def _absolute_module(node: ast.ImportFrom, own: str, *, package_file: bool) -> str | None:
-    """`node`'s module as a dotted absolute name; `None` when a relative import climbs out.
-
-    `own` is the file's own name, which for an `__init__.py` *is* its package: `from .budget import
-    X` inside `reports_sql/__init__.py` means `reports_sql.budget`, and reading it as a sibling of
-    the package put six real report modules in the deletion queue.
-    """
-    if not node.level:
-        return node.module or ""
-    package = own if package_file else own.rsplit(".", 1)[0]
-    for _ in range(node.level - 1):
-        if "." not in package:
-            package = ""
-            break
-        package = package.rsplit(".", 1)[0]
-    if not node.module:
-        return package
-    return f"{package}.{node.module}" if package else node.module
-
-
-def code_edges(rel: str, source: str, names: Name) -> Iterator[Edge]:
-    """The edges out of one module: its imports, then the command lines it builds.
-
-    The AST is parsed once and never executed: a module that is not imported by anything is still
-    importable, and something that only runs at import time is not a fact this tool may rely on.
-    """
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:  # pragma: no cover - a tree that does not parse fails pyrefly first
-        return
-    seen: set[tuple[str, str]] = set()
-    for dst in _imports(tree, rel, names):
-        if dst != rel and (dst, "import") not in seen:
-            seen.add((dst, "import"))
-            yield Edge(rel, dst, "import")
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not _launcher(node):
-            continue
-        for text in _argv_strings(node):
-            for dst in _strings_to_modules(text, names):
-                if dst != rel and (dst, "argv") not in seen:
-                    seen.add((dst, "argv"))
-                    yield Edge(rel, dst, "argv")
-
-
-def _strings_to_modules(text: str, names: Name) -> set[str]:
-    """The modules a string denotes: a path into the tree, or a dotted name that resolves."""
-    found: set[str] = set()
-    for hit in MODULE_PATH.findall(text):
-        if hit in names.paths:
-            found.add(hit)
-    if not found and " " not in text and DOTTED.match(text):
-        found = set(names.resolve(text))
-    return found
 
 
 # --- roots ---------------------------------------------------------------------------------
@@ -481,6 +358,57 @@ def named_by_targets(root: Path | None = None, names: Name | None = None) -> dic
             if entry in table.paths:
                 found.setdefault(entry, f"`harness/selftest.toml` row for `{row.get('command')}`")
     return found
+
+
+#: What turns a file's mention of a module path into a *command* a human is told to run: a doc line
+#: that spells both. `backend/app/core/models/README.md` says "fetch them once with
+#: `uv run python scripts/fetch_models.py --all`" -- that is an invoker, and a person reads it.
+#: A doc that merely discusses the file ("`scripts/gen_font_metrics.py` emitted this table") is
+#: prose, and prose is not an edge -- which is the whole reason the two are told apart by a line.
+COMMAND_WORDS = ("python", "uv run", "make ", "bash ", "sh ")
+
+
+def named_by_docs(root: Path | None = None, names: Name | None = None) -> dict[str, str]:
+    """Modules a *document* tells a human to run, one line each: the seeds of `one-shot`.
+
+    Not a fourth flavour of live: nothing executes this on a schedule, no gate reads its answer, and
+    a person has to type it. It is the state the machine did not have, and its absence is why two
+    runnable, documented tools sat in a deletion queue with a reason that was not true. The row is
+    pinned and dated exactly as `manual` is, so the state blesses nothing on its own.
+
+    `harness-local/` is never read: it is gitignored manager scratch, and a path a note happens to
+    spell there is not something a reader of this repository is told to run.
+    """
+    base = root if root is not None else ROOT
+    table = names if names is not None else Name(modules(base), path_roots(base))
+    found: dict[str, str] = {}
+    for path in sorted(_markdown(base)):
+        rel = path.relative_to(base).as_posix()
+        for number, line in enumerate(
+            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1
+        ):
+            if not any(word in line for word in COMMAND_WORDS):
+                continue
+            for hit in MODULE_PATH.findall(line):
+                if hit in table.paths:
+                    found.setdefault(hit, f"`{rel}:{number}` tells a human to run it")
+    return found
+
+
+#: Directories a document scan never enters: `node_modules` and `.venv` are 40 000 files of other
+#: people's READMEs, and `harness-local/` is gitignored manager scratch (a path a note spells there
+#: is not something a reader of this repository is told to run). Pruning at the walk is the cost --
+#: 0.66 s of `rglob` over the whole checkout, against 0.03 s walked this way.
+SKIP_DIRS = frozenset({"node_modules", ".venv", ".git", "__pycache__", "harness-local"})
+
+
+def _markdown(base: Path) -> Iterator[Path]:
+    """Every `.md` under `base` that a reader of this repository can open, without the junk."""
+    for directory, subdirs, files in os.walk(base):
+        subdirs[:] = [d for d in subdirs if d not in SKIP_DIRS]
+        for name in files:
+            if name.endswith(".md"):
+                yield Path(directory) / name
 
 
 def _shell_named(base: Path, line: str, names: Name, target: str) -> dict[str, str]:
