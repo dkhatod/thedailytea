@@ -265,6 +265,46 @@ def test_a_backtick_that_never_pairs_is_unclassifiable_and_counted(tmp_path: Pat
     assert any("backtick" in reason for reason in got.why), got.why
 
 
+def test_an_unpaired_backtick_inside_a_quoted_bash_c_script_is_unclassifiable_and_counted(
+    tmp_path: Path,
+) -> None:
+    """The `-c` word is re-read by a shell that never saw the outer quotes, so its backticks are
+    live: an unmatched one errors that shell, and the row is counted rather than called piped."""
+    unpaired = "bash -c 'uv run python scripts/knob_proofs.py --dir `ls scripts | head -1'"
+    assert piped.instrument(piped._body(piped.adoption.words(unpaired)), piped.recipes()) == (
+        "scripts/knob_proofs.py"
+    ), unpaired
+    state, consumers, why = piped.pipe_state(unpaired)
+    assert (state, consumers) == (piped.UNKNOWN, []), (state, consumers, why)
+    assert "backtick" in why, why
+    path = lake(
+        tmp_path,
+        _receipt(unpaired, lane="inner-unpaired"),
+        _receipt("uv run python scripts/knob_proofs.py", lane="whole"),
+    )
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 0, 1, 1), got.why
+    assert any("backtick" in reason for reason in got.why), got.why
+
+
+def test_a_pipe_inside_a_quoted_bash_c_substitution_is_not_a_pipe_of_the_instrument(
+    tmp_path: Path,
+) -> None:
+    """`bash -c '… `ls | head -1`'` and its double-quoted spelling: the pipe is inside the
+    substitution the inner shell runs, so the instrument's own page never reaches it."""
+    paired = "bash -c 'uv run python scripts/knob_proofs.py --dir `ls scripts | head -1`'"
+    assert piped.pipe_state(paired) == (piped.UNPIPED, [], ""), paired
+    doubled = 'bash -c "uv run python scripts/knob_proofs.py --dir \\`ls scripts | head -1\\`"'
+    assert piped.pipe_state(doubled) == (piped.UNPIPED, [], ""), doubled
+    path = lake(
+        tmp_path,
+        _receipt(paired, lane="inner-paired"),
+        _receipt("uv run python scripts/knob_proofs.py | tail -3", lane="slicer"),
+    )
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
+
+
 def test_an_unbalanced_quote_inside_a_quoted_bash_c_script_is_counted_not_dropped(
     tmp_path: Path,
 ) -> None:

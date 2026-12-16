@@ -301,7 +301,9 @@ def pipes(cmd: str, depth: int = 0) -> tuple[str, list[str], str]:
         for index, part in enumerate(tokens):
             outer = tokens[index - 1].split("/")[-1] if index else ""
             if part == "-c" and outer in _LAUNCHERS and index + 1 < len(tokens):
-                state, inner, why = pipes(tokens[index + 1], depth + 1)
+                # the -c word is re-read by a shell that never saw the outer quotes: unmask it
+                script = tokens[index + 1].replace("\\" + _LITERAL, "`").replace(_LITERAL, "`")
+                state, inner, why = pipes(script, depth + 1)
                 if state == UNKNOWN:
                     return UNKNOWN, [], f"inside its {outer} -c script: {why}"
                 if state == PIPED:
