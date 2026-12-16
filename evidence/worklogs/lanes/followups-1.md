@@ -135,3 +135,15 @@ tracked parse from this lane, and took upstream's census numbers to be re-derive
 `scripts/rederive.py` (the 36->38 tip-audit move is re-measured on the new base, not hand-kept).
 
 **Adoption README 20 of 30 stands** (review confirmed; FOLLOWUPS "28" was the stale count).
+
+**Checks on the rebased tip.** Parity trio (`test_static_argv_parity.py`,
+`harness/tests/test_selftest.py`, `harness/tests/test_primitive_duplication.py`) 76 passed;
+`test_complement_walk.py` 4 passed; neighbours (`test_projection_census.py`,
+`test_reader_floor.py`, `test_check_sizes_delta.py`, `test_script_cli_imports.py`) 37 passed
+(59 with parity, 41 with complement); adoption 30 passed; census re-derived 38 -> 40
+(`docs/projection-layer-design.md` §6 sum 80 + 74 + 40 + 43 = 237) and green; ruff check 0;
+format 0; pyrefly 0 errors (`--project-excludes 'harness-local/**' --project-excludes
+'frontend/scripts/**'`); `check_sizes --changed origin/land/final5` 0 over budget; walls-refresh
+0 of 4 stale; tip-audit `--require-tip` 60/60, 0 stale. The remaining base red is
+`test_view.py::test_walls_clean_page_equals_the_recorded_baseline` (407 != 409), fixed by
+unlanded `9a34bfdc`, untouched here.

@@ -29,4 +29,7 @@
 
 **Open question:** none. The two base reds on `ec681a919` (2 unregistered `# type: ignore` in
 `scripts/tests/test_view.py:35,117`; raw `subprocess` in `suppression_ratchet.py`) are fixed on
-`land/final5` `45e0668f2` and the lane is rebased on it.
+`land/final5` `45e0668f2` and the lane is rebased on it. The **other base red still shows** after
+the rebase: `scripts/tests/test_view.py::test_walls_clean_page_equals_the_recorded_baseline`
+asserts the tip-audit page is the pinned `409 B` and reads `407` (24 other tests in that file
+pass); it is waiting on `9a34bfdc` and this lane touches neither the page nor its baseline.
