@@ -294,9 +294,15 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["scorecard json"]["min"],
         base["scorecard json"]["max"],
     ]
-    assert bytes_in(baseline_cells["test-taxonomy `--report`"]) == [base["test-taxonomy report"]]
+    assert ranges_in(baseline_cells["test-taxonomy `--report`"]) == [
+        base["test-taxonomy report"]["min"],
+        base["test-taxonomy report"]["max"],
+    ]
     assert ranges_in(baseline_cells["quick"]) == [base["quick"]["min"], base["quick"]["max"]]
-    assert bytes_in(baseline_cells["value_report"]) == [base["value-report refusal"]]
+    assert ranges_in(baseline_cells["value_report"]) == [
+        base["value-report refusal"]["min"],
+        base["value-report refusal"]["max"],
+    ]
 
 
 def test_the_doc_quotes_the_consumer_counts_the_census_holds() -> None:

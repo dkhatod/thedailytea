@@ -132,11 +132,13 @@
    "ir": [
     "explain_tables",
     "knob_proofs",
+    "pins",
+    "receipts",
     "reds",
     "registry",
     "tip_stamps"
    ],
-   "lines": 588,
+   "lines": 613,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1115,9 +1117,12 @@
    "prints": 4,
    "targets": [
     "reachable",
+    "tip-audit",
     "verify-static"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/tip_audit.py"
+   ],
    "ir": [
     "pins"
    ],
@@ -2790,17 +2795,23 @@
    "max": 5067
   },
   "tip-audit": 407,
-  "tip-audit checks": 46,
+  "tip-audit checks": 47,
   "scorecard json": {
    "min": 8600,
    "max": 8710
   },
-  "test-taxonomy report": 2235,
+  "test-taxonomy report": {
+   "min": 2235,
+   "max": 2243
+  },
   "quick": {
    "min": 35900,
    "max": 36400
   },
-  "value-report refusal": 461,
+  "value-report refusal": {
+   "min": 461,
+   "max": 465
+  },
   "explain brief": 378,
   "explain map": 18228,
   "explain one gate": 1337

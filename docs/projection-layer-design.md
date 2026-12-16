@@ -7,9 +7,9 @@ this checkout and a proposal that cannot be committed cannot be reviewed. The en
 the one-command re-derivation are in `evidence/projection/` (`census.py`, `census.json`). Nothing
 in this document changes a contract today.
 
-Measured at `882825f7d` (lane `lane/projection-design` off `land/final5`; the census, the live
+Measured at `22407a7ee` (lane `lane/projection-design` off `land/final5`; the census, the live
 `explain` bytes, the recorded page baselines and the wall inputs were re-read from a clean
-`882825f7d` worktree).
+`22407a7ee` worktree).
 
 ## 1. The honest population, the criterion, and what the falsifier says
 
@@ -96,9 +96,9 @@ which is why the name rule alone undercounted the page population.
 | Tool | Entry (owned modules) | What it prints | What it reads | Shape today | Measured bytes |
 |---|---|---|---|---|---|
 | **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 45 gates, 105 targets, 35 with an entry, 3 aliases, **67 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 18 228 B map / 1 337 B one gate (`sabotage`) (measured) |
-| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `882825f7d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 46 checks | `scripts/tip_stamps.json`, `harness/knob_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 407 B (measured) |
-| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `882825f7d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it) |
+| **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `22407a7ee`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 47 checks | `scripts/tip_stamps.json`, `harness/knob_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 407 B (measured) |
+| **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `22407a7ee`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
 places already — `scripts/explain_brief.py` (brief default, `--map` long) and
@@ -123,7 +123,7 @@ named patterns.
 | `scripts/knob_proofs.py` | 463 | renderer | knob-proofs,tip-audit | knob_proofs,registry | knob_proofs.toml + selftest.toml -> per-number proof |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
 | `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
-| `scripts/reachable.py` | 329 | printer | reachable,verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
+| `scripts/reachable.py` | 329 | printer | reachable,tip-audit,verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
 | `scripts/reds.py` | 692 | printer | reds | reds,reviews | evidence/reds.jsonl -> the failures page |
 | `scripts/report.py` | 507 | renderer | report | report_sources | seven facts from harness/report/sources -> the report page |
 | `scripts/reviews.py` | 615 | printer | crit,reviews | reds,reviews | evidence/reviews.jsonl -> the reviews page |
@@ -283,7 +283,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 76 | 38 | 11 | 18 | 9 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 72 | 27 | 7 | 16 | 22 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 33 | 21 | 1 | 9 | 2 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `explain_shapes.py:122-123`; witness strings `scripts/knob_proofs.py:27,213,218`; 9 test files (165 matching lines: `test_tip_audit.py` 79, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, six smaller files 12) |
+| tip-audit | 33 | 21 | 1 | 9 | 2 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 9 test files (165 matching lines: `test_tip_audit.py` 79, `test_tip_stamps.py` 47, `test_tip_inputs.py` 27, six smaller files 12) |
 | scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -339,26 +339,28 @@ one-offs), the **4 different-things' renderers** (223 lines), and the **987 logi
 and one test — and `verdict_answer` 283 are measured logic that stays).
 
 **Byte baselines — recorded where cheap, stated where not.** `--full` byte-identity has no
-recorded baseline for `ops_page` or `static_delta_page`; the rest are measured at `882825f7d`
-(page bytes in clean worktrees; where a page prints its own timings or reads `harness-local/`,
-the note says what moves it, and the baseline is a range observed across clean worktrees of the
-same sha — a single number would read as a false mismatch in a second worktree):
+recorded baseline for `ops_page` or `static_delta_page`; the rest are measured at `22407a7ee`
+(page bytes in coworktree-style clean worktrees that carry `harness-local/`; where a page prints
+its own timings or the repo path, or reads `harness-local/`, the note says what moves it, and the
+baseline is a range observed across clean worktrees of the same sha — a single number would read
+as a false mismatch in a second worktree; a bare `git worktree add` without `harness-local/` gives
+scorecard 7 904 B, below its floor):
 
 | Page | Baseline | Note |
 |---|---:|---|
 | explain brief / `--map` | 378 B / 18 228 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
 | selftest brief / `--full` | 630–858 B / 4 702–5 067 B | observed range across clean worktrees (exit 1, 5 reds): brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound is the green-trial-report reading 630/4 702; `e201aa01f` recorded 5 108 B |
-| tip-audit | 407 B | measured (46/46 checks, exit 0) — exact across clean worktrees |
-| scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second) |
-| test-taxonomy `--report` | 2 235 B | measured (5 s, exit 0, collection UNMEASURED; a few bytes move run to run) |
+| tip-audit | 407 B | measured (47/47 checks, exit 0) — exact across clean worktrees |
+| scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second; assumes a coworktree-style clean worktree — a bare `git worktree add` without `harness-local/` gives 7 904 B) |
+| test-taxonomy `--report` | 2 235–2 243 B | observed range across clean worktrees (5 s, exit 0, collection UNMEASURED); the report prints the repo path, so it moves with path length (2 235 B here, 2 243 B with a 4-char-longer path); a few bytes move run to run |
 | quick | 35 900–36 400 B | observed range (`make quick` output, exit 1; timings and red rows move it: 36 336 B here, 35 935 B in a second clean worktree) |
-| value_report | 461 B refusal | **no page baseline**: `scripts/test_value.py --report` refuses without a kill map / `collected.json`, and the refusal prints the repo path (exit 2; path length moves it) |
+| value_report | 461–465 B refusal | **no page baseline**: `scripts/test_value.py --report` refuses without a kill map / `collected.json`, and the refusal prints the repo path (exit 2; path length moves it: 461 B here, 465 B with a 4-char-longer path) |
 | ops_page | **not recorded** | runs the night's instruments (300 s budget) |
 | static_delta_page | **not recorded** | checks out the base and runs four toolchains |
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `882825f7d`: sabotage 33,
+The four validation walls and their derived+declared input sets at `22407a7ee`: sabotage 33,
 knob-proofs 66, scenarios 123, parity 39 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
@@ -404,7 +406,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   deterministic and its `unclassified` count moves when a module is added.
 - **Counts without a count:** the buckets above are printed by that one command; the consumer
   splits come from `git grep -l -E <pattern>` (patterns in `evidence/projection/census.py::tool_caps`);
-  wall inputs from `tip_inputs.wall_inputs` at `882825f7d`.
+  wall inputs from `tip_inputs.wall_inputs` at `22407a7ee`.
 - **Proved here:** population 91 = 8 tool modules + 83 orphans (31 renderer + 52 printer);
   classes 20 view / 27 one-off / 36 different, `unclassified: 0`, `views_without_ir: 0`;
   the 12-view grouping; four tools' shapes and measured page bytes; 20 `--json` flags, no
@@ -429,15 +431,18 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   parsing-site line citations and matching-line breakdowns; §7's limits narrative; §8's build
   sketch prose. **Recorded, not live-measured:** the `scorecard`, `test-taxonomy`, `quick`,
   `test_value --report` refusal and `tip-audit` baselines are pinned to `census.py`'s recorded
-  constants (`RECORDED_BASELINES`), not re-run on every census. Four are stored as **observed
-  ranges across clean worktrees of the same sha** rather than one number, because they are
-  host-dependent by construction: `scorecard` (8 600–8 710 B; `harness-local/` worklogs), `quick`
-  (35 900–36 400 B; timings and red rows), `selftest` brief 630–858 B and `--full` 4 702–5 067 B
-  (red rows and timings). The three that reproduce exactly in any clean worktree stay single
-  numbers: `tip-audit` 407 B / 46 checks, `test-taxonomy --report` 2 235 B, `test_value --report`
-  refusal 461 B. All six were re-read by hand in two clean worktrees at the header sha
-  (`882825f7d`). Caveat: worklogs, host timings and red rows move the ranged ones between clean
-  worktrees, so compare against the range, not a remembered byte count.
+  constants (`RECORDED_BASELINES`), not re-run on every census. Five are stored as **observed
+  ranges across clean worktrees of the same sha** rather than one number: `scorecard` (8 600–8 710 B;
+  `harness-local/` worklogs move it — the range assumes a coworktree-style clean worktree that
+  carries `harness-local/`, and a bare `git worktree add` without it gives 7 904 B, below the
+  floor), `quick` (35 900–36 400 B; timings and red rows), `selftest` brief 630–858 B and `--full`
+  4 702–5 067 B (red rows and timings), `test-taxonomy --report` 2 235–2 243 B and `test_value
+  --report` refusal 461–465 B (both print the repo path, so their byte count moves with path
+  length — the observed spread was a 4-char-longer path). **Only `tip-audit` 407 B / 47 checks
+  reproduces exactly in any clean worktree.** All six were re-read by hand in two clean worktrees
+  at the header sha (`22407a7ee`). Caveat: worklogs, host timings, repo path length and red rows
+  move the ranged ones between clean worktrees, so compare against the range, not a remembered
+  byte count.
 
 ## 8. Build sketch (if approved — not this lane)
 

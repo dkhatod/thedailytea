@@ -353,22 +353,25 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; `tip-audit` is recorded here and is
-#: exact wherever the tree is clean; `scorecard` reads `harness-local/` worklogs, `test-taxonomy`
-#: takes ~5 s, `quick` ~15 s and moves with red rows and timings, `test_value --report`'s refusal
-#: prints the repo path, and `selftest` (~60 s) moves with red rows and timings — so those are
-#: **observed ranges across clean worktrees** (scorecard 8 673/8 704 B, quick 35 935/36 336 B,
-#: selftest brief 636/743-858 B, `--full` 4 842-5 067 B), not single numbers. Caveat: worklogs,
-#: host timings and red rows move them between clean worktrees of the same sha.
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (407 B / 47
+#: checks) is exact wherever the tree is clean; every other baseline below is an **observed range
+#: across clean worktrees**. `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes
+#: a coworktree-style clean worktree that carries `harness-local/`; a bare `git worktree add`
+#: without it gives 7 904 B, below the floor), `test-taxonomy --report` (2 235 B here, 2 243 B
+#: with a 4-char-longer path) and `test_value --report`'s refusal (461/465 B likewise) print the
+#: repo path, so they move with path length; `quick` ~15 s and `selftest` (~60 s) move with red
+#: rows and timings (quick 35 935/36 336 B, selftest brief 636/743-858 B, `--full` 4 842-5 067
+#: B). Caveat: worklogs, host timings, repo path length and red rows move them between clean
+#: worktrees of the same sha.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 407,
-    "tip-audit checks": 46,
+    "tip-audit checks": 47,
     "scorecard json": {"min": 8600, "max": 8710},
-    "test-taxonomy report": 2235,
+    "test-taxonomy report": {"min": 2235, "max": 2243},
     "quick": {"min": 35900, "max": 36400},
-    "value-report refusal": 461,
+    "value-report refusal": {"min": 461, "max": 465},
 }
 
 
