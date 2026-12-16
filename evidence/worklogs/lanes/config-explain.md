@@ -108,3 +108,10 @@ everything else was seconds.
   30 s; no suite ran without a cap.
 - `make verdict` — `not_run`: this branch is not merged; the brief says do not merge or push.
 - `make lanes` — `not_used`: single lane in one worktree, no shared-file conflict expected.
+
+## 11. Final state
+
+- `make walls-refresh` at `668a7b040`: 4 of 4 walls re-read, all green (sabotage 38/38 bit,
+  knob-proofs 17/17 proved, scenarios 49 cases, parity 76 passed).
+- Commit `668a7b040` carries the selftest row, reachable pin 285, the suppression_ratchet
+  `proc.run` fix, this work log and `STATE.md`.
