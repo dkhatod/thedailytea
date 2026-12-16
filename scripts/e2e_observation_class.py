@@ -60,8 +60,8 @@ if str(SCRIPTS) not in sys.path:  # read as a script and imported from any cwd
     sys.path.insert(0, str(SCRIPTS))
 
 from e2e_observation_rules import (  # noqa: E402
-    CLASSES,
     CANDIDATE,
+    CLASSES,
     DOM,
     PIXELS,
     PLAN,
@@ -74,6 +74,7 @@ from e2e_observation_rules import (  # noqa: E402
     classify,
     parse_tests,
 )
+
 
 # --------------------------------------------------------------------------------------
 def signature(result: Classified) -> frozenset[str]:
@@ -101,12 +102,15 @@ def find_cover(me: Classified, others: list[Classified]) -> list[str]:
         if other is me or not other.test.sound:
             continue
         theirs = signature(other)
-        if len(theirs) >= len(mine) and mine <= theirs:
-            if len(theirs) > len(mine) or (other.test.file, other.test.line) < (
-                me.test.file,
-                me.test.line,
-            ):
-                return [f"{other.test.file}::{other.test.title}"]
+        if (
+            len(theirs) >= len(mine)
+            and mine <= theirs
+            and (
+                len(theirs) > len(mine)
+                or (other.test.file, other.test.line) < (me.test.file, me.test.line)
+            )
+        ):
+            return [f"{other.test.file}::{other.test.title}"]
     # Union of the other tests in the same file, minus this one.
     same_file = [
         o
@@ -126,12 +130,11 @@ def find_cover(me: Classified, others: list[Classified]) -> list[str]:
 # --------------------------------------------------------------------------------------
 # Twins: real titles from the vitest and python suites, upgraded by shared literals.
 # --------------------------------------------------------------------------------------
-STOP = set(
-    """a an the and or of to in on at by for with from is are was were be been it its this that
-    that's into as not no do does did can may must will would should new old all some any each
-    per via when while after before then than so if else only just also very more most less
-    test tests page pages""".split()
-)
+STOP_TEXT = """a an the and or of to in on at by for with from is are was were be been it its
+this that that's into as not no do does did can may must will would should new old all some
+any each per via when while after before then than so if else only just also very more most
+less test tests page pages"""
+STOP = set(STOP_TEXT.split())
 
 
 def tokens(text: str) -> set[str]:
@@ -140,7 +143,13 @@ def tokens(text: str) -> set[str]:
 
 def corpus() -> list[tuple[str, str, str]]:
     files = subprocess.run(
-        ["git", "ls-files", "frontend/**/*.test.ts", "frontend/**/*.spec.ts", "backend/**/*.py"],
+        [  # noqa: S607 - git is on PATH
+            "git",
+            "ls-files",
+            "frontend/**/*.test.ts",
+            "frontend/**/*.spec.ts",
+            "backend/**/*.py",
+        ],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -268,7 +277,11 @@ def fold_helpers(text: str, body: str) -> str:
 
 def collect() -> list[Classified]:
     files = subprocess.run(
-        ["git", "ls-files", "*.e2e.ts"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "*.e2e.ts"],  # noqa: S607 - git is on PATH
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
     on_disk = [f for f in files if (ROOT / f).exists()]
     results: list[Classified] = []
@@ -297,6 +310,21 @@ def disabled(test: Test) -> bool:
     return test.declared_as not in ("test", "it")
 
 
+def mark_candidates(results: list[Classified]) -> None:
+    """Mark review candidates; `final` stays the class. Largest assertion set first,
+    so two tests cannot witness each other, and an unsound parse can neither witness nor
+    be witnessed."""
+    kept: list[Classified] = []
+    for result in sorted(
+        results, key=lambda r: (-len(signature(r)), r.test.file, r.test.line)
+    ):
+        result.covering_witness = find_cover(result, kept)
+        result.delete_candidate = bool(result.covering_witness)
+        result.final = result.cls
+        if not result.delete_candidate:
+            kept.append(result)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--json", action="store_true", help="machine-readable output")
@@ -307,19 +335,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     results = collect()
-
-    # `delete-candidate` is a review flag, never a final class. Tests are checked against
-    # the kept set (largest assertion set first) so two tests cannot witness each other, and
-    # an unsound parse (a nested test(/it( in the body) can neither witness nor be witnessed.
-    kept: list[Classified] = []
-    for result in sorted(
-        results, key=lambda r: (-len(signature(r)), r.test.file, r.test.line)
-    ):
-        result.covering_witness = find_cover(result, kept)
-        result.delete_candidate = bool(result.covering_witness)
-        result.final = result.cls
-        if not result.delete_candidate:
-            kept.append(result)
+    mark_candidates(results)
 
     if args.file:
         for result in results:
@@ -364,7 +380,8 @@ def main(argv: list[str]) -> int:
             if result.sequence_markers:
                 print(f"     markers {result.sequence_markers}")
             if result.covering_witness:
-                print(f"     witness {result.covering_witness[0]} (shared {len(signature(result))})")
+                witness = result.covering_witness[0]
+                print(f"     witness {witness} (shared {len(signature(result))})")
         return 0
 
     table = defaultdict(lambda: Counter())
@@ -427,7 +444,10 @@ def main(argv: list[str]) -> int:
         )
         return 0
 
-    print("per-file table — tests · class counts · delete candidates (review only) · dominant class\n")
+    print(
+        "per-file table — tests · class counts · delete candidates (review only)"
+        " · dominant class\n"
+    )
     header = (
         f"{'file':58} {'n':>3}  "
         + " ".join(f"{c.split('-')[0][:5]:>5}" for c in CLASSES)
@@ -459,11 +479,17 @@ def main(argv: list[str]) -> int:
     seq_active = sum(1 for r in active if r.final == SEQUENCE)
     print("\ncounts (final classes; delete-candidate is a review flag, not subtracted)")
     print(f"  tests             {total} in {len(table)} files")
-    print(f"    active          {len(active)}  (move {move_active}, stay {stay_active}, hand {seq_active})")
+    print(
+        f"    active          {len(active)}  "
+        f"(move {move_active}, stay {stay_active}, hand {seq_active})"
+    )
     print(f"    test.fixme etc  {len(disabled_rows)}  "
           f"({', '.join(sorted({r.test.declared_as for r in disabled_rows})) or 'none'})")
     print(f"  move (plan-level) {votes[PLAN]}")
-    print(f"  stay (DOM+pixels) {votes[DOM] + votes[PIXELS]}  ({votes[DOM]} DOM, {votes[PIXELS]} pixels)")
+    print(
+        f"  stay (DOM+pixels) {votes[DOM] + votes[PIXELS]}  "
+        f"({votes[DOM]} DOM, {votes[PIXELS]} pixels)"
+    )
     print(f"  hand to Bombadil  {votes[SEQUENCE]}")
     print(f"  delete-candidate  {len(candidates)}  (review only; classes unchanged)")
     print(f"  loop/template-expanded declarations: {len(expanded)} "
@@ -499,22 +525,34 @@ def main(argv: list[str]) -> int:
     print(f"  nightly.yml (CI-eligible, not @smoke) {total - len(smoke) - len(ineligible)}")
     print(f"  never in CI (playwright.config.ts testIgnore) {len(ineligible)}")
     print(f"  runs nowhere but a developer machine: {sorted({r.test.file for r in ineligible})}")
-    print(f"  conditionally skipped in body (corpus/env): {sum(1 for r in results if r.test.conditional_skip)}")
+    conditional = sum(1 for r in results if r.test.conditional_skip)
+    print(f"  conditionally skipped in body (corpus/env): {conditional}")
 
     print("\n(b) duplicated by an existing vitest/python test")
     literal_asserted = [k for k, v in twin_map.items() if v["kind"] == "literal-in-assertion"]
     name_only = [k for k, v in twin_map.items() if v["kind"] == "name-only"]
     print(f"  candidate by title tokens: {len(twin_map)} of {total}")
-    print(f"    literal in twin assertion (candidate, still not coverage proof): {len(literal_asserted)}")
+    print(
+        "    literal in twin assertion (candidate, still not coverage proof): "
+        f"{len(literal_asserted)}"
+    )
     print(f"    name-only (candidate, not a proof):                              {len(name_only)}")
     for key in literal_asserted:
-        print(f"    {key[:78]}\n      -> {twin_map[key]['twin']} ({twin_map[key]['score']}, {twin_map[key]['literal_shared']})")
+        twin = twin_map[key]
+        print(
+            f"    {key[:78]}\n      -> {twin['twin']} "
+            f"({twin['score']}, {twin['literal_shared']})"
+        )
     if args.twins:
         for key in name_only:
-            print(f"    {key[:78]}\n      -> {twin_map[key]['twin']} ({twin_map[key]['score']}, name-only)")
+            twin = twin_map[key]
+            print(f"    {key[:78]}\n      -> {twin['twin']} ({twin['score']}, name-only)")
 
-    print(f"\nconfidence: {sum(1 for r in results if r.margin > 0)} of {total} decided outright, "
-          f"{sum(1 for r in results if r.margin == 0)} on a tie (tie-break order {', '.join(TIE_ORDER)})")
+    print(
+        f"\nconfidence: {sum(1 for r in results if r.margin > 0)} of {total} decided outright, "
+        f"{sum(1 for r in results if r.margin == 0)} on a tie "
+        f"(tie-break order {', '.join(TIE_ORDER)})"
+    )
     print(f"rules fired: {dict(Counter(h.rule for r in results for h in r.hits).most_common())}")
     return 0
 

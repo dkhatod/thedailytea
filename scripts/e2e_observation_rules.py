@@ -188,11 +188,29 @@ class Test:
 
 
 TEST_DECL = re.compile(r"^[ \t]*(test|it)(\.(?:fixme|skip|only|slow|fail))?[ \t]*\(", re.M)
-# A nested declaration has a title string; `test.skip(condition, 'why')` inside a body is a guard.
-NESTED_TEST = re.compile(
-    r"(?:^|[;{}\n])[ \t]*(?:test|it)(?:\.(?:fixme|skip|only|slow|fail))?[ \t]*\(\s*(['\"`])",
-    re.M,
+NESTED_DECL = re.compile(
+    r"(?:test|it)(?:\.(?:fixme|skip|only|slow|fail))?[ \t]*\(\s*(['\"`])"
 )
+
+
+def _has_nested_test(body: str) -> bool:
+    """Any `test('title', …)` / `it('title', …)` in code — inline after `if` or `=>` too."""
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if ch in "\"'`" or ch == "/":
+            j = _skip_code_token(body, i)
+            if j != i + 1:
+                i = j
+                continue
+        if (
+            body.startswith(("test", "it"), i)
+            and (i == 0 or not (body[i - 1].isalnum() or body[i - 1] in "_$."))
+            and NESTED_DECL.match(body, i)
+        ):
+            return True
+        i += 1
+    return False
 
 
 def parse_tests(path: str) -> list[Test]:
@@ -213,7 +231,7 @@ def parse_tests(path: str) -> list[Test]:
         line = text.count("\n", 0, match.start()) + 1
         body_line = line + body[:0].count("\n")
         smoke = "@smoke" in title
-        sound = NESTED_TEST.search(body) is None
+        sound = not _has_nested_test(body)
         skips = re.findall(r"test\.skip\(\s*([^,)]{1,80})", body)
         tests.append(
             Test(
@@ -264,7 +282,9 @@ PLAN_RECEIVER = re.compile(
     r"|(?:await\s+)?[\w.]+\.(?:account|prefs|preferences|state|store|bundle|report)\b"
     r")"
 )
-PLAN_CALL = re.compile(r"\b(?:request|page\.request)\s*\.\s*(?:get|post|put|patch|delete|fetch)\s*\(")
+PLAN_CALL = re.compile(
+    r"\b(?:request|page\.request)\s*\.\s*(?:get|post|put|patch|delete|fetch)\s*\("
+)
 VALUE_MATCHER = {
     "toBe",
     "toEqual",
@@ -286,7 +306,13 @@ VALUE_MATCHER = {
     "toMatch",
     "toBeInstanceOf",
 }
-TEXT_MATCHERS = {"toHaveText", "toContainText", "toHaveValue", "toHaveTitle", "toHaveAccessibleName"}
+TEXT_MATCHERS = {
+    "toHaveText",
+    "toContainText",
+    "toHaveValue",
+    "toHaveTitle",
+    "toHaveAccessibleName",
+}
 DOM_MATCHER = {
     "toBeVisible",
     "toBeHidden",
@@ -442,9 +468,20 @@ def classify_assertion(
             for name, pattern in (
                 ("screenshot", r"toHaveScreenshot|toMatchSnapshot|screenshot\s*\("),
                 ("computed-style", r"getComputedStyle|toHaveCSS"),
-                ("geometry", r"boundingBox|getBoundingClientRect|clientWidth|offsetWidth|scrollHeight"),
-                ("media-query", r"matchMedia|prefers-reduced-motion|deviceScaleFactor|visualViewport"),
-                ("paint", r"contrast|opacity|transform|boxShadow|textShadow|borderRadius|backdropFilter|backgroundColor|animationName|transitionDuration|clipPath|caretColor|columnCount"),
+                (
+                    "geometry",
+                    r"boundingBox|getBoundingClientRect|clientWidth|offsetWidth|scrollHeight",
+                ),
+                (
+                    "media-query",
+                    r"matchMedia|prefers-reduced-motion|deviceScaleFactor|visualViewport",
+                ),
+                (
+                    "paint",
+                    r"contrast|opacity|transform|boxShadow|textShadow|borderRadius"
+                    r"|backdropFilter|backgroundColor|animationName|transitionDuration"
+                    r"|clipPath|caretColor|columnCount",
+                ),
                 ("type-metrics", r"fontSize|lineHeight|letterSpacing|fontFamily|hyphens|textWrap"),
                 ("pixel-token", r"."),
             )
@@ -523,10 +560,13 @@ def sequence_markers(body: str, units: list[tuple[str, int]]) -> list[str]:
             key = re.sub(r"\s+", " ", unit.split(".", 1)[0])[:120]
             expected = unit[unit.rfind("(") + 1 :].strip()
             seen[key].add(expected)
-            if len(seen[key]) >= 2 and any(a < offset for a in assert_at if a != offset):
-                if any(i for i in interactions if min(assert_at) < i < offset):
-                    markers.append("two-state")
-                    break
+            if (
+                len(seen[key]) >= 2
+                and any(a < offset for a in assert_at if a != offset)
+                and any(i for i in interactions if min(assert_at) < i < offset)
+            ):
+                markers.append("two-state")
+                break
         if not markers and len(interactions) >= 4 and interleavings >= 3:
             markers.append("multi-step-state")
     return sorted(set(markers))

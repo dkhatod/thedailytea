@@ -1,4 +1,4 @@
-"""The browser-test classifier: the scanner it trusts, the witnesses it refuses, the report it prints.
+"""The browser-test classifier: the scanner it trusts and the witnesses it refuses.
 
 `e2e_observation_rules` scans TypeScript without a compiler and `e2e_observation_class` turns that
 into a table and deletion *candidates*. Both halves are pinned here: a regex literal cannot
@@ -149,3 +149,36 @@ def test_cli_json_splits_active_and_fixme_and_never_makes_delete_a_class(capsys)
     assert all(row["sound"] for row in data["rows"])
     fixme = [row for row in data["rows"] if row["declared_as"] == "test.fixme"]
     assert len(fixme) == data["disabled"]
+
+
+def test_corpus_overrun_witnesses_and_inline_nested_declarations(
+    tmp_path, monkeypatch
+) -> None:
+    for path, line in (
+        ("frontend/tests/curated-review.e2e.ts", 367),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 92),
+    ):
+        matched = next(t for t in rules.parse_tests(path) if t.line == line)
+        assert matched.sound
+    rows = obs.collect()
+    obs.mark_candidates(rows)
+    for path, line in (
+        ("frontend/tests/curated-review.e2e.ts", 399),
+        ("frontend/tests/curated-review.e2e.ts", 446),
+        ("frontend/tests/curated-review.e2e.ts", 518),
+        ("frontend/tests/curated-review.e2e.ts", 527),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 123),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 135),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 143),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 153),
+    ):
+        row = next(r for r in rows if r.test.file == path and r.test.line == line)
+        assert not row.delete_candidate
+    monkeypatch.setattr(rules, "ROOT", tmp_path)
+    inline = "inline.e2e.ts"
+    (tmp_path / inline).write_text(
+        "test('one', () => {\n  if (on) test('inner', () => {});\n});\n"
+        "test('two', () => {\n  xs.forEach(x => test(`c ${x}`, () => {}));\n});\n",
+        encoding="utf-8",
+    )
+    assert not any(t.sound for t in rules.parse_tests(inline))
