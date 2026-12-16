@@ -101,6 +101,16 @@ check-sizes-delta:
 upkeep:
 	uv run python scripts/upkeep.py $(ARGS)
 
+# --- What runs what: three states of reachability, one per module (scripts/reachable.py) ---
+# `live` is reachable from a root a gate, CI or nightly job runs; `manual` is a make target or a
+# registry row and nothing else, kept with a reason and an expiry in `scripts/reachable_pins.json`;
+# `orphan` is nothing at all - the deletion queue. The edges are AST imports and command lines, so
+# a name in a docstring cannot bless a dead module. A reader here; its `--check` is the gate and it
+# rides `verify-static` (0.5 s, whole-tree, no test run).
+.PHONY: reachable
+reachable:
+	uv run python scripts/reachable.py $(ARGS)
+
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
 # Attribution base. Defaults to the integration ref, because HEAD only
 # answers "is this red mine compared with my last commit?" and silently
@@ -212,6 +222,13 @@ ifeq ($(strip $(FILES)),)
 # that: measured adoption was 0 of 92 runs (`harness/scorecard/scorecard.md`). A gate nobody runs is
 # decoration. This one reads the whole tree in 0.2 s, so it belongs in the stage verify-fast runs.
 	uv run python scripts/vocab.py
+# Reachability: every module under scripts/ and harness/ is live, manual-with-an-expiry, or a
+# named orphan, and `scripts/reachable_pins.json` pins the exact set. It belongs here because a
+# module is the one thing this stage never looked at: the census counts targets, vulture reads
+# `backend/app`, and a script nothing runs was invisible to both (`scripts/test_value.py` passed
+# every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
+# file list cannot select it. 0.5 s, no suite.
+	uv run python scripts/reachable.py --check
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
