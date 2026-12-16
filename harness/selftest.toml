@@ -313,6 +313,22 @@ invoker = "the Makefile's `verify-static-changed` calls it twice: once for the b
 valid = { args = ["--base", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"], expect = "text" }
 invalid = { args = ["--base", "no-such-ref"], expect = "refuses" }
 
+# `scripts/escapes.py` is the second number `recon/GAMEPLAN.md` opens with, and `make escapes` is the
+# recipe that calls it. Both probes answer on this tree: the valid one prints the reading over the
+# window the reds ledger covers (a line carrying the numerator, the denominator and the rate), and a
+# window no row can fall in exits 2 with `empty window asked for by hand, not a finding — nothing
+# measured`, which is the refusal the absence of a number has to sound like. `2099-01-01` as the
+# since bound rather than `2026-12-16`, because a fixed date rots the moment the ledger opens a row
+# past it and this refusal has to stay a refusal.
+[[instrument]]
+name = "escapes"
+entry = "scripts/escapes.py"
+command = "make escapes"
+timeout = 25
+invoker = "the second number: `make escapes` reads escapes per landed gate per week over the window the reds ledger covers, and `make selftest` (the nightly instrument step) runs this row"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--since 2099-01-01"], expect = "refuses" }
+
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
 [[registered]]

@@ -218,6 +218,20 @@ PROVENANCE: tuple[Provenance, ...] = (
         "it creates are the record, and no code consumes them",
     ),
     Provenance(
+        "escapes",
+        "none",
+        1,
+        "gate:selftest",
+        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs "
+        "`make escapes` and requires a line carrying the reading (valid) and an exit 2 on "
+        "`ARGS=--since 2099-01-01` (invalid), so `make selftest` is the invoker and its grading "
+        "is the code reader. It is no gate itself - it measures the ledgers and git rather than "
+        "judging the product, and stays a declared non-gate in the census; exits 2 when nothing "
+        "it read was decidable. No card row: the card is the day-one questions, and 'has a class "
+        "of defect outrun its gate' is asked after the gates have landed, not before the first "
+        "grep",
+    ),
+    Provenance(
         "explain",
         "none",
         1,

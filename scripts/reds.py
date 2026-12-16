@@ -436,6 +436,19 @@ def _resolves(reference: str, root: Path) -> bool:
     return False
 
 
+def citations(found_by: str) -> list[str]:
+    """Every citation in a `found_by`, in the spellings the ledger accepts; backticks too.
+
+    A parenthesised citation is often prose with a backticked path, which that branch captures
+    with its backticks, so that path was never tried (measured twice, 15-16 Dec). `escapes.py`
+    imports this one owner, so the rule cannot drift between the refusing reader and the blamer.
+    """
+    found = [one or two for one, two in CITATION.findall(found_by)]
+    for one in list(found):
+        found += [span for span in re.findall(r"`([^`]+)`", one) if span != one]
+    return [said.strip() for said in found if said.strip()]
+
+
 def _found_by_problem(found_by: str, root: Path) -> str:
     """Why a `found_by` cites nothing this repo can check, or `""` when one citation resolves."""
     if _date(found_by[:10]) is None:
@@ -443,18 +456,13 @@ def _found_by_problem(found_by: str, root: Path) -> str:
             f"review row whose found_by {found_by!r} does not open with the date it was found: "
             "say 'YYYY-MM-DD <which review> (<citation>)'"
         )
-    citations = [one or two for one, two in CITATION.findall(found_by)]
-    # A parenthesised citation is often prose containing a backticked path, and that branch captures
-    # the prose with its backticks, so the path inside was never tried (measured twice, 15-16 Dec).
-    # Every backticked span inside a captured citation is a candidate too.
-    for one in list(citations):
-        citations += [span for span in re.findall(r"`([^`]+)`", one) if span != one]
-    if not citations:
+    found = citations(found_by)
+    if not found:
         return f"review row whose found_by {found_by!r} cites nothing: name {CITATION_FORMS}"
-    if not any(_resolves(one, root) for one in citations):
+    if not any(_resolves(one, root) for one in found):
         return (
             f"review row whose found_by {found_by!r} cites nothing that resolves: none of"
-            f" {citations} is {CITATION_FORMS}"
+            f" {found} is {CITATION_FORMS}"
         )
     return ""
 

@@ -153,3 +153,11 @@ command = "make adoption"
 number = "sessions that used a scoped command, of the sessions in the lake"
 proves = "the rate counts sessions and not invocations: one lane's one bare-pytest row reads `0 of 1`, the same row spelled `make tests` reads `1 of 1`, and a lake with no row at all is `0 of 0 measured` rather than the same green zero"
 proof = "a_scoped_command_moves_the_rate"
+
+[[instrument]]
+name = "escapes"
+entry = "scripts/escapes.py"
+command = "make escapes"
+number = "decidable defects, the escapes among them, and escapes per landed gate per week"
+proves = "the escapes are derived from evidence/reds.jsonl and git, not a typed count: one more reds row naming a guard that already existed at its entry sha is one more escape and one more decidable defect, and deleting it puts the reading back"
+proof = "a_phantom_red_moves_the_escape_count"
