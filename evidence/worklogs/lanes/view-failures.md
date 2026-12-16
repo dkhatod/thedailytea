@@ -145,4 +145,8 @@ matches (7 rows, 4 re-measured live); `tip-audit --require-tip` 60/60, 0 red, 0 
 `cmp` `view failures --full` and `--map` vs `scripts/escapes.py` byte-identical 7051 B; the
 temp-root corrupt-`reds.jsonl` probe: `escapes.py --root tmp` exit 2 and `view failures` exit 2
 in brief/full/json/map; the four test files 50 passed; ruff/format/pyrefly 0; `check_sizes
---changed land/final5`: 0 over budget, 0 over ceiling.
+--changed land/final5`: 4 changed files, 0 over budget, 1 over the hard ceiling
+(`evidence/projection/census.py`, named debt, not growth — the 407 B re-derive was written
+to keep it at its 929-line budget; `report.py --check` went red at 931 lines and green at 929).
+The 50-passed run was repeated in a detached `git coworktree` at the same sha because a second
+process kept running the same tests in this worktree.
