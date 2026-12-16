@@ -8,7 +8,7 @@ rebased onto the floor tip `origin/land/final5` (see below).
 ```jsonl
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_measure_cells.py backend/tests/test_curated_page_air.py backend/tests/test_curated_page_air_measured.py -q", "exit": 0, "why": "after restoring plan_demo.json + plan_artpaper.json: 13 passed (was 8 failed, 5 passed)"}
 {"t": null, "stamp": "none", "cmd": "PREVIEW_PORT=4393 FAKE_API_PORT=4390 npx playwright test (11 fixture-slug specs)", "exit": 1, "why": "107 passed, 4 failed, 1 skipped (same 4 at base 8c4d8e04f)"}
-{"t": null, "stamp": "none", "cmd": "PREVIEW_PORT=4493 FAKE_API_PORT=4490 npx playwright test (11 fixture-slug specs) at 8c4d8e04f", "exit": 1, "why": "base run for the census"}
+{"t": null, "stamp": "none", "cmd": "PREVIEW_PORT=4493 FAKE_API_PORT=4490 npx playwright test (11 fixture-slug specs) at 8c4d8e04f", "exit": 1, "why": "106 passed, 5 failed, 1 skipped: the same 4 reds + magazine-motion:99 load flake (12 passed alone)"}
 {"t": null, "stamp": "none", "cmd": "npx vitest --run src/lib/layout/adapt.test.ts src/lib/layout/fixture-roundtrip.test.ts ...", "exit": 0, "why": "touched unit tests"}
 {"t": null, "stamp": "none", "cmd": "npx vitest --run", "exit": 0, "why": "172 files / 1714 tests"}
 {"t": null, "stamp": "none", "cmd": "npm run check", "exit": 0, "why": "svelte-check 0 errors, 3 pre-existing warnings"}
@@ -68,7 +68,22 @@ Not caused by the lane, but the lane's "59 passed and 2 base-red" was wrong; cor
 - **Left for the manager:** `adapt.ts` maps no `notices` (pre-existing at base; review followup), and the
   stand-in mirror gaps above.
 
-## 4. Three lines for the next lane
+## 4. Rebase and re-derive
+
+- Rebased `lane/demo-sample-removal-pass2` onto the floor tip `origin/land/final5` = `9b6d5adb5`
+  (25 commits ahead of the lane's `8c4d8e04f`). `STATE.md` conflicted once (took the lane's then rewrote it);
+  the two census-only commits and the old walls commit were skipped because they are derived (`census.json`,
+  `tip_stamps.json`) and both bases had moved them — re-deriving at the new tip replaced them.
+- `scripts/rederive.py` at `a2880f116`: census updated (`check_sizes` 439→438, `tip-audit` consumer 59→60,
+  `orphan_lines` 38936→38935), EXPECTED 169 and reachable counts unchanged, report page unchanged (--check green),
+  4 of 4 walls stale because our `Makefile` and `scripts/check_sizes.py` moved their inputs; walls refreshed with
+  their own commands: sabotage 43/43 (120.3 s), parameter-proofs 17/17 (61.6 s), scenarios 49 (5.3 s), parity 76
+  (10.7 s). First rederive attempt ran all four but **refused to record** because a worklog edit made the tree
+  dirty mid-run: 200 s of wall commands spent for no stamp; commit before refreshing.
+- `make quick` / final checks: recorded below and in the report. `verify-changed --plan` at base `9b6d5adb5`
+  still routes to the whole suite (deleted `_beat_demo.py` + Playwright configs), so it was not started per HEAD.
+
+## 5. Three lines for the next lane
 
 - `plan_of()` builds `plan_{name}.json`; grep for fixture names must include f-string prefixes, and deleting
   `backend/tests/fixtures/*` needs a reader check, not a literal grep.
