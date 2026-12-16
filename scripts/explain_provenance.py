@@ -321,7 +321,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "so the lander types it after a merge",
     ),
     Provenance("land-check", "none", 0, "manual"),
-    Provenance("land-suite", "evidence/suite_green.json", 1, "manual"),
+    Provenance("land-suite", "the suite-green receipt it writes", 1, "manual"),
     Provenance(
         "lake",
         "none",
