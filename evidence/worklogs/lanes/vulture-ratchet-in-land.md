@@ -56,10 +56,39 @@ finding(s), 0 new, 0 removed vs baseline (482 entries)`; `verify-static-changed`
 ## Measured cost (warm, this machine, 16 Dec 2026)
 
 - `uv run python scripts/vulture_ratchet.py`: **1.36–1.42 s** (user 1.28–1.33 s).
-- `make verify-static-changed BASE=…`, 4 changed scripts/harness files (ratchet skipped): **10.1 s**.
-- Same with one `backend/app` change (ratchet runs): **11.4 s** → **+1.3–1.4 s**.
-- Docs-only branch: 0-changed arm, ratchet skipped (the `git diff … -- backend/app` test is one
-  git call); delta **0 s** vs the same arm before this change.
+- `make verify-static-changed BASE=8c4d8e04f` at the final commit (8 changed .py files, ratchet
+  skipped because none is under `backend/app`): **10.2 s**.
+- Same with one `backend/app` change (ratchet runs, probe def): **11.4 s** → **+1.3–1.4 s**.
+- Docs-only shape (`make verify-static-changed BASE=HEAD` on a clean tree, 0-changed arm): **7.2 s**,
+  `vulture @60 ratchet skipped — the diff touches nothing under backend/app`; delta **0 s**.
+
+## Final checks at the final commit (a450ad5ef, and the commit after it)
+
+- `rederive.py` at the final commit: census unchanged (95 in universe), EXPECTED 169, reachable
+  live 296 · manual 9 · one-shot 1 · orphan 2. `scripts/view.py` full_budget_bytes 18291 → 18372
+  (the explain-map text grew with the three explain_gates rows); census.py stayed at 929 lines by
+  adding the CLASSES row and reflowing its 15-line `#:` block to 14 lines.
+- `make walls-refresh` (via rederive): sabotage 43/43 green, parameter-proofs 17/17, scenarios 49
+  cases, parity 76 passed; at 3ce7d04cf; `make tip-audit ARGS=--require-tip`: **65/65 checks pass,
+  0 red, 0 of 4 STALE**, tree clean at a450ad5ef.
+- `make static_delta.py --base 8c4d8e04f` (static_delta): PASS — 0 introduced, 0 pre-existing,
+  0 fixed (ruff/format/pyrefly/sizes all 0).
+- `make verify-changed BASE=8c4d8e04f`: static stage green (10.2 s); the suite half correctly
+  falls back to the whole suite because `evidence/projection/census.py` has **no static importer**
+  (`--plan`: "no importer: nothing static reaches evidence/projection/census.py … the gate runs
+  the whole suite instead: make verify-fast") — that whole suite was not run in this lane per the
+  lane rule (`make verify-fast` proves other lanes' commits). The attributable tests were run
+  directly instead: `test_vulture_ratchet`, `test_verification_workflow`, `test_static_changed`,
+  `test_static_argv_parity`, `test_selftest`, `test_primitive_duplication`, `test_explain`,
+  `test_explain_targets`, `test_tool_inventory`, `test_projection_census`,
+  `test_script_cli_imports`, `test_view`, `test_tip_audit`.
+- Pre-existing red at the base, reproduced on this tree and not ours:
+  `scripts/tests/test_check_sizes_write_tree.py::test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget`
+  fails because `backend/tests/test_layout_look_width.py` (332 lines vs budget 337) and
+  `backend/tests/test_picture_facts_10.py` (131 vs 159) are identical to the base while their
+  recorded budgets are higher (git show 8c4d8e04f).
+- Land path ran the ratchet for real on a `backend/app` diff (the probe) and skipped it on the
+  scripts-only diff, as designed.
 
 ## Dead ends / waits
 
@@ -68,8 +97,19 @@ finding(s), 0 new, 0 removed vs baseline (482 entries)`; `verify-static-changed`
   was overwritten by another lane's `verify-fast` — use a worktree-named log).
 - Two line-budget reds from `check_sizes --changed` (explain_gates 945 vs 935, workflow test 786
   vs 782) — fixed by making the prose edits line-neutral, not by raising a ceiling.
-- `tip-audit` at the tip: all 4 walls STALE because the Makefile moved (parity also
-  `scripts/explain_gates.py`); `rederive.py` at the final commit re-reads and re-signs them.
+- Census refused the new script as a page-orphan (`CLASSES` row required); `census.py` sits at
+  929/929 exactly. Added the one row and reflowed its 15-line `#:` comment to 14 lines (same
+  wording, ≤100 cols) to hold the line count; no budget raised.
+- `harness/selftest.toml` red on the first rederive: a make recipe ran a script with no manifest
+  row, which also showed as the one `BASELINE RED` guard in `make sabotage` (42/43) and as the
+  parity wall's 2 failures. Fixed with an `[[excluded]]` row saying why (the ratchet's valid input
+  is the live tree, so a selftest probe would red the instrument gate whenever the ratchet is
+  correctly red); re-read gave sabotage 43/43 and parity 76 passed.
+- `tip-audit` at the pre-wall tip: all 4 walls STALE because the Makefile moved (parity also
+  `scripts/explain_gates.py`); `rederive.py` at the final commit re-read and re-signed them.
+- `verify-changed` without `--plan` fell back to the whole suite (see Final checks): the fallback
+  is correct but means the composed gate cannot be finished in a lane once `census.py` is in the
+  diff; `--plan` names the file and the reason in 0.1 s.
 
 ## The one deletion I believe in
 
