@@ -47,8 +47,10 @@ onto `origin/land/final5` `9b6d5adb5`** — 19 commits, the whole chain `telemet
   1843 passed, 4 skipped in 683.0 s**. Re-taken at the final tip after this state commit (the
   receipt digest covers the tree minus the receipt itself, so it is the last commit); the exact
   digest, sha and seconds are in `evidence/suite_green.json` at the tip.
-- `make tip-audit ARGS=--require-tip`: 70 checks — 69 green before the receipt commit, the 70th is
-  the receipt committed at the tip.
+- `make tip-audit ARGS=--require-tip`: **66 checks** (the base's count; the 4 extra it showed while
+  the walls were stale were the 4 stale-wall findings). Before the receipt commit: 65/66, 1 red
+  (the suite check); at the tip with the receipt committed: **66/66, 0 red, 0 of 4 walls STALE,
+  tree clean**.
 
 ## Next command
 

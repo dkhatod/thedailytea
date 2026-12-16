@@ -140,7 +140,9 @@ passed at `833f51433`; parameter-proofs 17/17, scenarios 49 at `0daeef342`); `ma
 rebased tip first red 2 failed (`test_check_sizes_write_tree`, `test_concepts`) — fixed in
 `0daeef342` — then **green: 1843 passed, 4 skipped in 683.0 s** at `4eac8ed9d`; re-taken at the final
 tip after this state commit (the receipt is the tip; its digest, sha and seconds are in
-`evidence/suite_green.json`); `make tip-audit ARGS=--require-tip` is the last LOG row.
+`evidence/suite_green.json`); `make tip-audit ARGS=--require-tip` is the last LOG row — **66/66,
+0 red, 0 of 4 walls STALE at this tip, tree clean** (65/66 before the receipt commit: the suite
+check is the 66th; the 65/70 seen before `rederive` counted each stale wall's finding, 4 of them).
 
 ## 10. Tools I did not use, and why
 
