@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1460 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2625 either way.
+- **1164 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1456 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2620 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -39,7 +39,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 31 | 335 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
@@ -1243,7 +1243,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
-| `run_root` | `harness/bin/tdt_test_visibility/home.py::run_root` | Every run dir the observer writes and reads: `HOME_ENV`, else the shared one. | 8 | 6 |
 | `flakes` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 6 | 39 |
 | `build_summary` | `harness/bin/tdt_test_visibility/summary.py::build_summary` | — | 5 | 294 |
 | `connect` | `harness/bin/tdt_test_visibility/lake.py::connect` | Open the lake, creating the schema on a writable connect. | 5 | 19 |
