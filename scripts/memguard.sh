@@ -280,6 +280,18 @@ case "$OUT_BYTES_0" in ''|*[!0-9]*) OUT_BYTES_0="" ;; esac
 HELPER=no
 HELPER_SRC='import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[0]] + sys.argv[2:]; runpy.run_module("harness.core.capacity", run_name="__main__")'
 SCRUB_SRC='import sys; sys.path.insert(0, sys.argv[1]); from harness.core.guard_env import main; raise SystemExit(main(sys.argv[2:]))'
+# Both unqueued launch paths start the child here. The scrub still needs an interpreter that *runs*:
+# a PATH `python3` can be a 3.9 (fine -- `guard_env` is stdlib only) or a stub that exits 1 (the
+# fresh-tree test's fake 3.9), and a guard that fails instead of measuring is the one thing it may
+# never be. Probe once; if no interpreter answers, run the command itself.
+launch_child() { # start "$@" as $PID, scrubbed via guard_env when an interpreter runs
+  if { [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; } \
+    && "$CPY" $PYRUN -c 'import sys' >/dev/null 2>&1; then
+    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" 8>&- & PID=$!
+  else
+    "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
+  fi
+}
 rm -rf "$PLAN_DIR" 2>/dev/null || :; mkdir -p "$PLAN_DIR" 2>/dev/null || :
 # Why the helper cannot run, in the one line a lane reads: each cause has a different next command.
 CAP_WHY=
@@ -301,11 +313,7 @@ else
   say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
   # No hand list: `guard_env.py` pops every `TDT_` name the tree's non-test sources mention that
   # `Settings` does not declare; the helper path applies the same rule in `capacity_guard`.
-  if [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; then
-    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" 8>&- & PID=$!
-  else
-    "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
-  fi
+  launch_child "$@"
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
   [ "$HELPER" = yes ] || return 0
@@ -370,11 +378,7 @@ if [ "$HELPER" = yes ] && [ ! -f "$PLAN" ] && ! kill -0 "$PID" 2>/dev/null; then
   wait "$PID" 2>/dev/null
   say "MEMGUARD: capacity helper died before it could plan (interpreter: $CAP_PICK): running the command without the queue"
   HELPER=no; CAP_STATE=inert
-  if [ -x "$CPY" ] || command -v "$CPY" >/dev/null 2>&1; then
-    "$CPY" $PYRUN -c "$SCRUB_SRC" "$GUARD_ROOT" "$@" & PID=$!
-  else
-    "$@" & PID=$!
-  fi
+  launch_child "$@"
 fi
 start=$(date +%s); peak=0
 while kill -0 $PID 2>/dev/null; do

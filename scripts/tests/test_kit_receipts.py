@@ -367,13 +367,21 @@ def test_a_nested_guard_keeps_the_callers_own_knobs_in_the_inner_row(tmp_path: P
     512 60 sh scripts/memguard.sh 512 60 true` lost lane/class/weight and recorded
     capacity=held in the inner row, because the outer guard popped its own TDT_-prefixed knobs
     before launching the inner guard. The base (0947fc175) kept all four.
+
+    The guard picks its helper as `.venv/bin/python`, else `uv run python`, else `python3` on
+    PATH; a restricted PATH alone found `/usr/bin/python3` (3.9, no `tomllib`), so the helper
+    never ran and the row read `capacity=unknown`. The stub `python3` is this pytest interpreter,
+    so the test proves the nested row in a fresh worktree with no `.venv` and no `uv` on PATH.
     """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "python3").symlink_to(sys.executable)
     rows = tmp_path / "receipts.jsonl"
     env = {
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
         "MEMGUARD_RECEIPTS": str(rows),
         "MEMGUARD_QUIET": "1",
-        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "PATH": f"{bin_dir}:/usr/bin:/bin:/usr/sbin:/sbin",
         "MEMGUARD_CAPACITY": "0",
         "MEMGUARD_WEIGHT": "7",
         "MEMGUARD_LANE": "probe",

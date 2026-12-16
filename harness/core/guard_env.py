@@ -10,7 +10,9 @@ The guard has no hand-maintained list of knobs to strip. The rule is derived fro
 
 Everything in that difference is popped from the child's environment. A name nobody in the tree
 mentions (a reader's typo such as a mis-typed setting) is not popped, so `Settings` still refuses
-it. Adding a new reader is covered without editing a list: this module is also the CLI the shell
+it; a typo whose spelling *is* mentioned somewhere in-tree (`TDT_MODEL_DIR`, one letter off
+`TDT_MODELS_DIR`) is popped, so that guarantee covers only names no non-test source mentions.
+Adding a new reader is covered without editing a list: this module is also the CLI the shell
 fallback launches (`python -c ... main(sys.argv[1:])`), so both launch paths obey the same rule.
 """
 
