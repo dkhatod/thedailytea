@@ -371,6 +371,20 @@ def test_python_m_pytest_and_unittest_run_the_file() -> None:
     assert not escapes._executed("python -m py_compile scripts/x.py", "scripts/x.py")
 
 
+def test_uv_run_m_module_is_the_python_m_rule() -> None:
+    """uv's own `-m <module>` runner: unittest and pytest run the file, py_compile reads it."""
+    rows = [
+        (["uv", "run", "-m", "unittest", "scripts/x.py"], False),
+        (["uv", "run", "--with", "pkg", "-m", "pytest", "scripts/x.py"], False),
+        (["uv", "run", "-m", "py_compile", "scripts/x.py"], True),
+    ]
+    for words, read_only in rows:
+        assert makefile_census.reads_only(words) is read_only, words
+    assert escapes._executed("uv run -m unittest scripts/x.py", "scripts/x.py")
+    assert escapes._executed("uv run --with pkg -m pytest scripts/x.py", "scripts/x.py")
+    assert not escapes._executed("uv run -m py_compile scripts/x.py", "scripts/x.py")
+
+
 def test_a_shell_c_payload_is_classified_by_what_it_runs() -> None:
     """`sh -c "python x.py"` runs the script; `sh -c "bash -n x.py"` only checks it."""
     assert not makefile_census.reads_only(["sh", "-c", "python scripts/x.py"])

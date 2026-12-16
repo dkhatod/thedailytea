@@ -254,7 +254,11 @@ def _python_reads_only(args: Sequence[str]) -> bool:
 
 
 def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
-    """The tool words `uv run` invokes after its flags, or None when this is not `uv run`."""
+    """The tool words `uv run` invokes after its flags, or None when this is not `uv run`.
+
+    `-m`/`--module` is uv's own Python module runner (`uv run -m unittest x.py`), so it becomes
+    the `python -m <module>` form and is judged by the same read-only rule.
+    """
     if "run" not in args:
         return None
     rest = list(args)[args.index("run") + 1 :]
@@ -265,6 +269,16 @@ def _uv_run_tool(args: Sequence[str]) -> list[str] | None:
             return rest[index + 1 :]
         if not one.startswith("-"):
             return rest[index:]
+        module = None
+        if one in ("-m", "--module"):
+            module = rest[index + 1] if index + 1 < len(rest) else ""
+            index += 1
+        elif one.startswith("--module="):
+            module = one.split("=", 1)[1]
+        elif one.startswith("-m") and not one.startswith("--"):
+            module = one[2:]
+        if module is not None:
+            return ["python", "-m", module, *rest[index + 1 :]]
         index += 2 if one in _UV_RUN_VALUE_FLAGS else 1
     return []
 
