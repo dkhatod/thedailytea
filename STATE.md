@@ -1,35 +1,25 @@
-# STATE — lane/review-verdict
+# STATE — lane/nightly-reds
 
-**Base:** `fbd312df5` (`origin/land/final5`; rebased from `cb5ccbd8b` onto the moved base).
-**HEAD:** see `git log -1`. **Unpushed.**
+**Base:** `origin/land/final5` = `522b01138` (rebased from `941748db6`; the lane was 56 behind at landing).
+**Branch:** `lane/nightly-reds`, landed via `lane/land-q41` (merge commit on `land/final5`).
 
-**Next command:** nothing owed; pins re-derived, walls refreshed and tip-audit run on the rebased tip.
+**Next command:** nothing owed; owner may dispatch the next nightly if desired (not run here).
 
-    make tip-audit ARGS=--require-tip
+**Pass 2 (16 Dec), rebase onto moved `land/final5` `522b01138`.**
 
-**Pass 3 (16 Dec), rebase onto moved `land/final5` `fbd312df5`.**
+- Rebased the 6 commits onto `522b01138` (base had moved from `941748db6`; 56 commits behind).
+  Conflicts: `scripts/tip_stamps.json` (generated, twice) resolved to the base and re-read at the
+  merged tip with `make walls-refresh`; `STATE.md` this file. No `EXPECTED` collision:
+  `scripts/tests/test_script_cli_imports.py` stays at 169 (this lane adds no `scripts/*.py`).
 
-- Rebased cleanly onto `fbd312df5` (the census commit dropped as already upstream);
-  `test_script_cli_imports.py` EXPECTED = **169** measured at the merged tree (`scripts/*.py` minus
-  `__init__.py`: 168 landed + `review_verdict.py`).
-- `uv run python scripts/rederive.py` at the merged tree: reachable live 290→**291**;
-  census tip-audit 44→**45**, records 7→**8**; report re-derived at the clean tip.
+**Last thing that worked:** `uv run python -m harness.core.selftest --only trial-report` (0.2 s,
+exit 0), `--only knob-proofs` (54.2 s, exit 0), `--only measure` (4.8 s, exit 0); vulture ratchet
+0 new / 0 removed vs baseline (482/482); ruff check 0, format 0, pyrefly 0; `check_sizes --changed
+origin/land/final5` 0 over budget; `make walls-refresh` then `tip-audit --require-tip` exit 0;
+`pytest harness/tests/test_nightly_jobs.py harness/tests/test_verification_workflow.py
+harness/tests/test_workflow_contexts_are_valid.py harness/tests/test_nightly_lake.py` 45 passed;
+`pytest scripts/tests/test_trial_report.py` 19 passed; backend touched-module tests 49 passed.
 
-**Pass 2 (16 Dec), two blind-review gaps closed.**
-
-- `docs/harness/REVIEW.md` flow table: the `before a land` cell now requires
-  `scripts/review_verdict.py --check <verdict.json>` exiting 0 (landable verdict, `blockers: []`,
-  and a recorded gap for `trustworthy with the stated gap`), and says exit ≠ 0 refuses the landing.
-  The verdict-file shape names the optional `gap` string key (separate from `could_not_check`:
-  a named limitation need not be a check that could not run).
-- `scripts/review_verdict.py`: `trustworthy with the stated gap` refuses with
-  `UNSTATED GAP: verdict trustworthy with the stated gap needs could_not_check or gap non-empty`
-  (exit 1) unless `could_not_check` is non-empty or `gap` is a non-empty string; plain
-  `trustworthy` needs no gap. `gap` must be a string if present.
-- `scripts/tests/test_review_verdict.py`: three new cases — gapful with no gap / whitespace `gap`
-  refused (parametrized, red-before: 2 failed / 18 passed), plain `trustworthy` with empty
-  `could_not_check` accepted, gapful with a `gap` string accepted. Green: 20 passed.
-- Rebase onto `cb5ccbd8b` resolved `test_script_cli_imports.py` (EXPECTED 168→169 for
-  `scripts/review_verdict.py`); rederive moved reachable live 289→290; walls refreshed at the tip.
-
-**Open question:** none.
+**Open question:** full `make selftest` on this box is load-flaky at the 90 s budget (load avg
+~11); the rows changed here are green alone. Coverage job of run 49819398551 finished red
+(`NIGHTLY_COVERAGE_RC: 1`); not diagnosed here.
