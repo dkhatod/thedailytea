@@ -1640,7 +1640,7 @@
   "scripts/tests/test_static_delta.py": 249,
   "scripts/tests/test_test_health.py": 232,
   "scripts/tests/test_tests_cmd.py": 305,
-  "scripts/tests/test_tip_inputs.py": 218,
+  "scripts/tests/test_tip_inputs.py": 196,
   "scripts/tests/test_tool_inventory.py": 171,
   "scripts/tests/test_tree_source.py": 125,
   "scripts/tests/test_verdict.py": 674,

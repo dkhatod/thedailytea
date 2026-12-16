@@ -16,12 +16,13 @@ failing suite writes no receipt at all, and a dirty tree is refused with exit 2 
 started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
 and lives here because this module owns the receipt's shape and digest rule.
 
-`--lane <lane>` (`make land-check BASE=<sha> ARGS='--lane <lane>'`) adds the review-verdict rule
-in front of the six stages: a diff that touches code (not docs/config only) needs
-`harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and `blockers: []`,
-read through `scripts/review_verdict.py` (the validator that already owns the shape). The file is
-untracked and local, so a missing one is exit 2 NOT MEASURED; the default path (no `--lane`)
-never asks for it and CI never passes it.
+`--lane <lane>` (`make land-check BASE=<sha> LANE=<lane>`, or `ARGS='--lane <lane>'`) adds the
+review-verdict rule in front of the six stages: a diff that touches code (not docs/config only)
+needs `harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and
+`blockers: []`, read through `scripts/review_verdict.py` (the validator that already owns the
+shape). A workflow YAML under `.github/workflows/` is code too: a change there moves the gate
+itself, so it owes a verdict like a script. The file is untracked and local, so a missing one is
+exit 2 NOT MEASURED; the default path (no `--lane`) never asks for it and CI never passes it.
 """
 
 from __future__ import annotations
@@ -54,7 +55,9 @@ SHA = re.compile(r"^[0-9a-f]{7,40}$")
 #: JSON per lane, named by the lane's branch without its `lane/` prefix.
 REVIEWS = Path("harness-local/agent-workflow/reviews")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
-#: evidence owes no verdict; anything a reader runs does.
+#: evidence owes no verdict; anything a reader runs does. A GitHub Actions workflow is the gate
+#: itself, so `.github/workflows/*.yml` is code even though it is YAML; `pyproject.toml`,
+#: `harness/harness.toml` and `openapi.json` stay config (a contract change, not a gate change).
 CODE_SUFFIXES = (
     ".py",
     ".pyi",
@@ -72,6 +75,7 @@ CODE_SUFFIXES = (
     ".jinja",
 )
 CODE_NAMES = ("Makefile", "Dockerfile")
+CODE_PATTERNS = (re.compile(r"^\.github/workflows/[^/]+\.ya?ml$"),)
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
@@ -214,7 +218,11 @@ def pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
 
 def is_code(path: str) -> bool:
     """Whether a changed path owes a review verdict: code, not docs/config/evidence."""
-    return path.endswith(CODE_SUFFIXES) or Path(path).name in CODE_NAMES
+    return (
+        path.endswith(CODE_SUFFIXES)
+        or Path(path).name in CODE_NAMES
+        or any(pattern.match(path) for pattern in CODE_PATTERNS)
+    )
 
 
 def lane_stem(lane: str) -> str:
@@ -424,8 +432,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--lane",
         metavar="LANE",
-        help="the lane's name: a diff touching code then needs a landable verdict in "
-        "harness-local/agent-workflow/reviews/<lane>.json (docs/config only owes none)",
+        help="the lane's name: a diff touching code (including .github/workflows/*.yml) then "
+        "needs a landable verdict in harness-local/agent-workflow/reviews/<lane>.json "
+        "(docs/config only owes none)",
     )
     parser.add_argument(
         "--suite", action="store_true", help="run scripts/tests and write the receipt"

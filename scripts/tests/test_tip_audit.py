@@ -621,3 +621,57 @@ def test_every_wall_names_a_remedy_any_lane_may_run() -> None:
         "only the row whose canonical command a lane may not run keeps two strings; a second one "
         "is a table nobody maintains"
     )
+
+
+def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The tip-inputs lane's whole purpose, end to end: forget an input on purpose, and the stamp
+    must move. A wall whose declared table names only the script it runs while that script *counts*
+    a budget file: read green at one tree, then the budget moves and the merge must refuse -- on
+    the table alone this stays green, which is the bug. Lives here (not in test_tip_inputs.py,
+    which is at its 218-line budget) because it judges a certificate, not a derivation.
+    """
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "Makefile").write_text("wall:\n\tuv run python scripts/wall.py\n", encoding="utf-8")
+    (root / "scripts" / "wall.py").write_text(
+        "from pathlib import Path\n"
+        "ROOT = Path(__file__).resolve().parents[1]\n"
+        'BUDGETS = ROOT / "scripts" / "size_budgets.json"\n'
+        "def count() -> int:\n"
+        "    return len(BUDGETS.read_text().split())\n",
+        encoding="utf-8",
+    )
+    (root / "scripts" / "size_budgets.json").write_text('{"a": 1}\n', encoding="utf-8")
+    for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
+        tip_audit.git(*args, root=root)
+    _commit(root, "the wall and the budget it counts")
+
+    # The declared table forgets the budget on purpose: that is the defect, reproduced.
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (tip_audit.Wall("wall", "a number", ("scripts/wall.py",), "make wall"),),
+    )
+    monkeypatch.setattr(tip_audit.tip_stamps, "STAMPS", tmp_path / "tip_stamps.json")
+    assert tip_audit.tip_stamps.record(root) == 2  # a hand signature cannot sign a moved wall
+    assert tip_audit.tip_stamps.record(root, states={"wall": "green"}) == 0
+    assert _refusals(root) == [], "a certificate read at this tree must pass on this tree"
+
+    (root / "scripts" / "size_budgets.json").write_text('{"a": 1, "b": 2}\n', encoding="utf-8")
+    _commit(root, "a budget moved and the wall was not re-read")
+
+    red = _refusals(root)
+    assert len(red) == 1, red
+    assert red[0].startswith("wall:"), red[0]
+    assert "1 of 3 input(s)" in red[0], f"the refusal must quantify what moved: {red[0]}"
+    assert "scripts/size_budgets.json" in red[0], f"and name it: {red[0]}"
+
+
+def _refusals(root: Path) -> list[str]:
+    """What the merge step says about `root`: the refusal lines only, `wall: why`."""
+    audit = tip_audit.Audit()
+    audit.walls = tip_audit.walls(root)
+    tip_audit.certs(audit, root)
+    return [f"{one.subject}: {one.why}" for one in audit.failures]

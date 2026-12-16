@@ -358,6 +358,23 @@ def test_review_gate_refuses_a_lane_name_that_escapes_the_reviews_dir(tmp_path: 
     assert code == 2 and "not a lane name" in why, why
 
 
+def test_a_workflow_change_is_code_and_owes_a_verdict(tmp_path: Path) -> None:
+    """A workflow YAML is the gate, not a config file: changing it alters what CI checks, so it
+    owes the same review verdict as a script. Contract files stay config."""
+    assert land_check.is_code(".github/workflows/verify.yml")
+    assert land_check.is_code(".github/workflows/nightly.yaml")
+    for config in ("pyproject.toml", "harness/harness.toml", "openapi.json", "README.md"):
+        assert not land_check.is_code(config), config
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "verify.yml").write_text("name: v\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the gate moved")
+    code, why = land_check.review_gate(base, "lane/workflow", root)
+    assert code == 2 and "NOT MEASURED" in why and "workflow.json" in why, why
+
+
 def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
