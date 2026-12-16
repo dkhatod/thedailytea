@@ -271,9 +271,14 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
     """
     knobs = derived_tdt_names()
     assert knobs, "the scan found no TDT_ names; it is not reading its sources"
+    rows = tmp_path / "receipts.jsonl"
     plan = tmp_path / "plan"
     stats = tmp_path / "stats"
     env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "MEMGUARD_KIT": "verify-fast",
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         **{name: knob_value(name) for name in knobs},
     }
@@ -310,6 +315,16 @@ def test_the_capacity_helper_strips_every_derived_knob_before_the_child(tmp_path
     assert done.stdout.strip().splitlines()[-1] == "[]", (done.stdout, done.stderr)
     assert "capacity=" in plan.read_text(encoding="utf-8"), plan.read_text(encoding="utf-8")
     assert "cpu_s=" in stats.read_text(encoding="utf-8"), stats.read_text(encoding="utf-8")
+    guarded = proc.run(
+        ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
+        env=env,
+        cwd=REPO,
+        timeout=60,
+    )
+    assert guarded.code == 0, (guarded.code, guarded.stderr[-800:])
+    assert guarded.stdout.strip().splitlines()[-1] == "[]", (guarded.stdout, guarded.stderr)
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["kit"] == "verify-fast" and row["exit"] == 0, row
 
 
 def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: Path) -> None:
