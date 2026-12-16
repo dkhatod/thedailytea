@@ -81,6 +81,53 @@ mutants between them). What the queue therefore cannot see, stated precisely:
 * any break in a mapped module that its own mutants do not express — `matte.py` has 12 catalogued
   of which 10 are judgeable, because two stop the module importing.
 
+### Which modules to map next
+
+`make test-taxonomy ARGS=--propose` ranks app modules by test files that name them × commits that
+touched them in 180 days, and prints the mutation catalogue's size beside that priority. The cost
+column is **measured**, never estimated, because the mapped modules differ by two orders of
+magnitude — an estimate would be wrong for whichever one an owner picked first:
+
+| module | measured cost | mutants judged | detector files |
+|---|---|---|---|
+| `backend/app/core/matte.py` | 82.8 s | 10 | 3 |
+| `backend/app/services/picture_scope.py` | 22.3 s | 10 (8 killed, 80 %) | 1 |
+| `backend/app/services/source_tag_report.py` | 14.2 s | 10 | 0 |
+| `backend/app/core/weather_prefs.py` | 1.9 s | 1 | 1 |
+| `backend/app/core/item_versions.py` | ~0 s | 1 | 0 |
+
+**Churn is not the whole ranking, and the catalogue is what corrects it.** 34 app modules have
+*nothing the mutation catalogue can break*, so a probe on them returns `0 of 0 judged` and buys
+nothing at any price — `backend/app/core/retention.py` is a `frozenset` of table names and measures
+zero in 33 s. The sharpest example is `backend/app/composition/layout.py`: the highest churn × reach
+in the whole tree (11 test files × 15 commits) and **0 mutable constructs**. `--propose` sorts those
+last and labels them `CANNOT BE MEASURED`, so the top of the list is spent on modules a map can
+actually judge.
+
+A full pass at the top of that ranking is hours, not minutes, and a module that yields one mutant
+buys almost nothing: the denominator is what a map is worth, so prefer fewer modules with denser
+mutation sets over more modules with `--max 1`.
+
+**And the baseline is the second gate.** A probe first runs every test that imports the module, to
+prove the tree is green before it breaks anything. Two of the four modules measured here never got
+that far — `pytest exit 124`, the baseline timed out — so a map was impossible at any `--max`:
+
+| module | test files importing it | outcome |
+|---|---|---|
+| `backend/app/core/weather_prefs.py` | 2 | green, 1.9 s, 1 mutant judged |
+| `backend/app/core/matte.py` | 12 | green, 82.8 s, 10 judged |
+| `backend/app/curated/flow/book.py` | 89 | **baseline timeout** (`exit 124`) |
+| `backend/app/curated/contracts/facts.py` | 247 | **baseline timeout** (`exit 124`) |
+
+So a module is worth a map when it has something to mutate **and** few enough importers to baseline
+green inside `--timeout` (default 60 s) — that is the flag `mutation_probe.baseline` is given;
+`--deadline` bounds the mutation loop that follows, so raising it does not rescue a baseline that
+overruns. The `exit 124` above is our own sentinel (`proc.TIMEOUT`, the value coreutils' `timeout`
+uses), not a pytest exit code. Both failures restored their bytes and left no residue. The practical
+target is a module under roughly a dozen importers — which is why both maps that exist are in
+`backend/app/core/`: the modules with the most churn in this repo are the ones a line-mutation probe
+cannot measure cheaply, and that, not the arithmetic, is why 94 % of the suite is unmeasured.
+
 ### The denominator breathes; the pin does not
 
 Two things move the nodeid total, and neither is the suite changing. Both were measured here.
