@@ -248,6 +248,10 @@ class Selection:
     #: Python files this tree deleted against the base: a removal is part of the change even
     #: though `changed()` cannot see it, so the verdict line names them.
     removed: tuple[str, ...] = ()
+    #: Which runner owns `tests`: `pytest` (`make tests`, the python closure) or `frontend`
+    #: (`make tests-fe`, the vitest/playwright selection). One field, so the command the gate
+    #: runs and the command `--plan` prints are read from the same value.
+    runner: str = "pytest"
 
     def cap_cost(self) -> str:
         """The depth cap's cost in the words the verdict line prints, including a zero.
@@ -277,7 +281,8 @@ class Selection:
         and the executed one does not. Two joins would be two renderings, and the day they
         disagreed a lane would be shown a command that is not the gate.
         """
-        return 'make tests FILES="' + " ".join(self.tests) + '"' if self.tests else ""
+        target = "tests-fe" if self.runner == "frontend" else "tests"
+        return f'make {target} FILES="' + " ".join(self.tests) + '"' if self.tests else ""
 
 
 #: A `conftest.py` is loaded by pytest for every test under it and no import statement names it, so

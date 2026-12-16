@@ -270,9 +270,9 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="verify-changed-plan-not-the-run",
         guard=f"{VERIFY_CHANGED_TESTS}::test_the_plan_names_exactly_the_files_the_run_ran",
         target=VERIFY_CHANGED,
-        find='    code, tests_seconds = _run(["tests", found.files_arg()], run)',
+        find="    code, tests_seconds = _run([_tests_target(found), found.files_arg()], run)",
         replace="    code, tests_seconds = _run(  # sabotaged: the run is handed another argv\n"
-        '        ["tests", found.files_arg().replace(" ", ",")], run\n    )',
+        '        [_tests_target(found), found.files_arg().replace(" ", ",")], run\n    )',
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_the_plan_names_exactly_the_files_the_run_ran -q",
         expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",
@@ -284,11 +284,9 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="verify-changed-plan-pipe-line",
         guard=f"{VERIFY_CHANGED_TESTS}::test_plan_only_prints_the_plan_and_spends_no_child",
         target=VERIFY_CHANGED,
-        find="    for line in plan_lines(found):\n        print(line)\n"
-        "    return 0 if route(found) == SELECTED else 1",
+        find="    stages = [found]\n",
         replace='    print(f"  verify-changed: base {found.base}")  # sabotaged: not alone\n'
-        "    for line in plan_lines(found):\n        print(line)\n"
-        "    return 0 if route(found) == SELECTED else 1",
+        "    stages = [found]\n",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_plan_only_prints_the_plan_and_spends_no_child -q",
         expect="verify-changed: base origin/main",
@@ -300,7 +298,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard=f"{VERIFY_CHANGED_TESTS}"
         "::test_plan_with_nothing_attributable_says_so_and_exits_non_zero",
         target=VERIFY_CHANGED,
-        find="    return 0 if route(found) == SELECTED else 1",
+        find="    return 0 if any(kind == SELECTED for kind in kinds) else 1",
         replace="    return 0  # sabotaged: an empty plan that exits 0 reads as a pass",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_plan_with_nothing_attributable_says_so_and_exits_non_zero -q",
@@ -379,5 +377,42 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="`impact.select` leaves `tests` intact on three rungs that refuse the change, and the "
         "gate reads `fallback` first. A plan that reads `tests` alone names a file from a run that "
         "executed none of it -- the lie this lane was written to refuse, one branch over.",
+    ),
+    Entry(
+        name="frontend-selected-target",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_a_frontend_selection_runs_tests_fe_and_prints_its_plan",
+        target=VERIFY_CHANGED,
+        find='    return "tests-fe" if found.runner == "frontend" else "tests"\n',
+        replace='    return "tests"  # sabotaged: frontend selection runs the python target\n',
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_frontend_selection_runs_tests_fe_and_prints_its_plan -q",
+        expect="tests FILES=frontend/src/routes/home/covers.e2e.ts",
+        note="a frontend Selection carries runner=frontend: run it through `make tests` and the "
+        "python target cannot execute vitest/playwright files, while the plan still names them.",
+    ),
+    Entry(
+        name="frontend-fallback-floor",
+        guard=f"{VERIFY_CHANGED_TESTS}"
+        "::test_a_frontend_fallback_runs_the_frontend_floor_not_an_empty_pass",
+        target=VERIFY_CHANGED,
+        find='    return "tests-fe" if found.runner == "frontend" else "verify-fast"\n',
+        replace='    return "verify-fast"  # sabotaged: frontend fallback runs the python suite\n',
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_frontend_fallback_runs_the_frontend_floor_not_an_empty_pass -q",
+        expect="tests-fe",
+        note="an unattributable frontend change hands back the frontend floor (vitest suite + "
+        "`@smoke` playwright), never the python suite and never an empty pass.",
+    ),
+    Entry(
+        name="frontend-plan-printed",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_plan_prints_the_frontend_selection_beside_the_python_one",
+        target=VERIFY_CHANGED,
+        find="    if frontend is not None and route(frontend) != DOC_ONLY:\n",
+        replace="    if False:  # sabotaged: the frontend plan is dropped\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_plan_prints_the_frontend_selection_beside_the_python_one -q",
+        expect="1 == 0",
+        note="`--plan` prints the frontend selection beside the python one: a plan that omits "
+        "the frontend files the gate will run is a plan that disagrees with the run.",
     ),
 )

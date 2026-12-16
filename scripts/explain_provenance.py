@@ -617,6 +617,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("test-value", "evidence/test-value", 1, "manual"),
     Provenance("test-visible", "none", 1, "manual"),
     Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
+    Provenance("tests-fe", "receipt + lake run row", 3, "ci:verify.yml"),
     Provenance(
         "tier-census",
         "none",
