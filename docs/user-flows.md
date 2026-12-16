@@ -1,3 +1,8 @@
+---
+governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py
+verified: 2026-12-16
+---
+
 # User flows
 
 | | |
@@ -55,7 +60,8 @@ sequenceDiagram
     W->>A: GET /v1/onboarding/paper (prepare; a GET that writes)
     A->>DB: BEGIN; SELECT user FOR UPDATE
     A->>DB: SELECT or create first paper (My paper, front_page layout, curated composer, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same preset)
-    A->>DB: INSERT starter sources and profile_sources once, if the paper never had a source (6 Substack + configured YouTube, news, RSS, recipe = 14)
+    A->>DB: INSERT 6 Substack publication starters once, if the paper never had a source
+    A->>DB: reconcile 8 configured defaults idempotently while onboarded_at is null (14 total)
     A->>DB: COMMIT
     A-->>W: {profile_id, name}
     W->>A: GET /v1/profiles/{profile_id}/sources
@@ -74,7 +80,7 @@ sequenceDiagram
     alt job is active or succeeded
         A->>A: reuse job_id
     else no job, or it failed or is dead
-        A->>DB: INSERT compose job (slot onboarding, trigger manual, first_edition true, run_at now)
+        A->>DB: INSERT compose job (dedupe key: compose:{user}:{profile}:onboarding; payload: trigger manual, first_edition true; run_at now)
     end
     A->>DB: UPDATE users SET onboarded_at = COALESCE(onboarded_at, now()); COMMIT
     A-->>W: 202 (200 when the job was reused) {profile_id, job_id}
@@ -101,14 +107,19 @@ sequenceDiagram
 ```
 
 **Why this matters for review.** Onboarding is two idempotent calls, not one:
-`GET /v1/onboarding/paper` writes the paper, its default schedule and its
-starter links (14, followed once — a source the reader removes stays removed);
-`POST /v1/onboarding` unlinks only displayed, unticked sources from this paper,
-reuses an active or successful onboarding compose, queues one otherwise, and
-sets `onboarded_at` in the same transaction. The compose payload carries
-`slot=onboarding`, `trigger=manual` and `first_edition=true`; because of the
-manual trigger the worker refreshes before composing, and the edition's date is
-the paper's local calendar day at compose time, not the request time. Test the
+`GET /v1/onboarding/paper` writes the paper, its default schedule and its 14
+starter links — the 6 Substack publication starters followed once, if the paper
+never had a source, and the 8 configured defaults reconciled idempotently on
+every prepare while `onboarded_at` is null (a source the reader removes stays
+removed); `POST /v1/onboarding` unlinks only displayed, unticked sources from
+this paper, reuses an active or successful onboarding compose, queues one
+otherwise, and sets `onboarded_at` in the same transaction. The onboarding
+job's dedupe key carries `slot=onboarding`
+(`compose:{user}:{profile}:onboarding`); its payload carries only `profile_id`,
+`trigger=manual` and `first_edition=true` — the worker would parse a payload
+`slot` as an ISO datetime. Because of the manual trigger the worker refreshes
+before composing, and the edition's date is the paper's local calendar day at
+compose time, not the request time. Test the
 prepare/creation split, retry idempotency, the selection bounds (a selected id
 outside `shown`, or a shown id not on the paper, is a 404), user scoping, and
 that a failing or slow source leaves its own run row and still lets the edition
