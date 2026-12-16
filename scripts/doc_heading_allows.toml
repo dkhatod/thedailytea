@@ -1,0 +1,22 @@
+# A heading that a doc legitimately lost, recorded with its reason.
+#
+# `scripts/check_doc_headings.py` reads this file on every run — `make verify-static` (both forms),
+# `make verify-static-changed` (both branches), `make quick`, `make verify-docs` and CI — so a
+# correction survives the invocation that made it, and a fresh clone reads the same decisions as
+# the runner. It is a file and not a `--allow` flag for a measured reason: on 16 Dec a lane
+# corrected ADR-0095's heading, ran the sweep with `--allow`, went green, and left the tip red for
+# everyone else, because the gate calls the script bare.
+#
+# A row is a *decision*, not a suppression. The heading's identity is its words — the text after
+# the hashes, whitespace-collapsed and case-folded, at any level — so write the words, not the
+# `#`s. Every row this run honours is printed with its `why`; a row that matches nothing is named
+# on the last lines and does not fail, because a correction can land before or after the doc edit
+# that needs it, and making the merge order a red would be a new defect. Delete a row when the
+# heading is back or when the base no longer holds it.
+
+[[allow]]
+doc = "docs/adr/0095-a-source-has-one-name.md"
+heading = "backend/app/core/sources/names.py — pure: no database, no network, no imports from app.*"
+why = """the resolver moved to backend/app/curated/contracts/facts.py, so the heading's path was
+  wrong and the section was retitled. The words died with the path; the section did not. Recorded
+  from the tip that reds on this row alone (16 Dec)."""

@@ -532,3 +532,118 @@ def test_the_walk_reads_at_least_the_suppressions_this_tree_holds() -> None:
         f"{FLOOR_SUPPRESSIONS}: a spelling moved under it, and every refusal below is then a "
         "blind reader passing"
     )
+
+
+# --- The two guards no linter and no file list selects ---------------------------------------
+# The card is a page generated from `scripts/explain_targets.py`; the census is a table about this
+# Makefile. Each was the defect behind a lane's lost hour on 16 Dec - a `cp` from an older checkout
+# put a stale card block back (3 tests red, no gate ran them), and a merge classified `find` and
+# `measure` twice (`make explain` then had to choose). Both are now stages of `verify-static` and
+# both had to run *ahead of the linters*, because this tree's pyrefly was red at base (49
+# `missing-import` errors) and a guard behind that red is a guard a landing never reads.
+#
+# A guard an agent can delete with nothing going red is a comment. So the membership *and* the
+# order are asserted here: this file already owns "the recipe must carry X, asserted where it is
+# written", and it is read by the merge gate rather than by the stage it is pinning (a pin inside
+# `test_tool_inventory` would run only on the line whose deletion it would have to report).
+
+CARD_VARIABLE = "CARD_CHECK"
+CARD_SCRIPT = "scripts/toolbelt_card.py --check"
+CENSUS_TEST = "scripts/tests/test_explain_targets.py"
+INVENTORY_TEST = "scripts/tests/test_tool_inventory.py"
+SPAWN_PIN = "harness/tests/test_primitive_duplication.py"
+RUFF_ALL = "uv run ruff check ."
+PYREFLY_RECIPE = "uv run pyrefly check"
+
+
+def _recipe(target: str) -> list[str]:
+    """One target's tab-indented recipe lines in order, every `ifeq` arm in file order.
+
+    Comments, blank lines and `make` conditionals pass through: the recipe of `verify-static` is
+    two arms spelled between `ifeq` and `endif`, and a reader that stopped at `else` would see one
+    form and call the other missing.
+    """
+    lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
+    assert f"{target}:" in lines, f"there is no `{target}:` line in the Makefile"
+    body: list[str] = []
+    for line in lines[lines.index(f"{target}:") + 1 :]:
+        if line.startswith("\t"):
+            body.append(line[1:])
+        elif line.strip() and not line.startswith(("#", "ifeq", "else", "endif")):
+            break
+    assert body, f"`{target}` has no recipe lines"
+    return body
+
+
+def _at(recipe: list[str], marker: str) -> int:
+    """The one recipe line carrying `marker`, as an index: a second match is a decoy, not a pass."""
+    hits = [index for index, line in enumerate(recipe) if marker in line]
+    assert len(hits) == 1, (
+        f"`{marker}` appears on {len(hits)} recipe lines, not one:\n  "
+        + "\n  ".join(recipe)
+        + "\nthis file reads the single match; a second is a decoy, so name the one that runs."
+    )
+    return hits[0]
+
+
+def test_verify_static_carries_the_card_and_the_census_ahead_of_the_linters() -> None:
+    """Both forms of the stage run both guards, and neither can sit behind a linter's red."""
+    assert CARD_SCRIPT in _makefile_variable(CARD_VARIABLE), (
+        f"`{CARD_VARIABLE}` no longer runs `{CARD_SCRIPT}`, so `docs/harness/HEAD.md` can drift "
+        "from `scripts/explain_targets.py` again with every gate green - the 16 Dec shape, where "
+        "a stale `cp` took the card block out of the page and 3 tests red outside any stage"
+    )
+    recipe = _recipe("verify-static")
+    calls = [index for index, line in enumerate(recipe) if f"$({CARD_VARIABLE})" in line]
+    assert len(calls) == 2, (
+        f"`verify-static` carries the card check on {len(calls)} of its two forms, not two:\n  "
+        + "\n  ".join(recipe)
+    )
+    ruff = _at(recipe, RUFF_ALL)
+    scoped_lint = _at(recipe, "SCOPED_STATIC,$(FILES)")
+    assert calls[0] < ruff and calls[1] < scoped_lint, (
+        "a form of `verify-static` runs the card check after its linters: a pyrefly red at base "
+        "(49 errors on 16 Dec) then hides a page fact behind a type count that has nothing to "
+        "do with it"
+    )
+
+    census = _at(recipe, f"pytest {INVENTORY_TEST} {CENSUS_TEST}")
+    assert census < _at(recipe, PYREFLY_RECIPE), (
+        "the census runs after pyrefly in `verify-static`: on 16 Dec this tree was red at base "
+        "with 49 `missing-import` errors, so a duplicate `NonGate` row reached a merge and the "
+        "log never named `test_explain_targets`. Move the pytest line up beside the card check"
+    )
+
+
+def test_verify_static_changed_carries_the_card_and_the_census_in_both_its_branches() -> None:
+    """The lane's own gate: both branches, one process each, and the census ahead of the linters."""
+    recipe = _recipe("verify-static-changed")
+    cards = [index for index, line in enumerate(recipe) if f"$({CARD_VARIABLE})" in line]
+    assert len(cards) == 2, (
+        "`verify-static-changed` carries the card check on "
+        f"{len(cards)} of its two branches (the 0-changed branch and the python-changed one), "
+        "not two:\n  " + "\n  ".join(recipe)
+    )
+    census = [
+        (index, line)
+        for index, line in enumerate(recipe)
+        if CENSUS_TEST in line and "pytest" in line
+    ]
+    assert len(census) == 2, (
+        f"`verify-static-changed` runs `{CENSUS_TEST}` on {len(census)} of its two branches, not "
+        "two - a lane that changed a python file is exactly the lane that edits a census row:\n  "
+        + "\n  ".join(recipe)
+    )
+    for _, line in census:
+        assert INVENTORY_TEST in line or SPAWN_PIN in line, (
+            "the census test runs in a pytest process of its own: "
+            f"{line.strip()}\n0.12 s of test behind 0.8 s of startup - fold it into a pytest "
+            "this branch already runs"
+        )
+    scoped = [index for index, line in enumerate(recipe) if "SCOPED_STATIC,$$files" in line]
+    assert scoped, "the python-changed branch no longer calls SCOPED_STATIC: this reader is blind"
+    assert census[1][0] < scoped[0], (
+        "the census runs after the scoped linters: pyrefly red at base (49 `missing-import` "
+        "errors, 16 Dec) then reports a duplicate classification as nothing at all. The pair is "
+        "one process either way, so this move costs no seconds - only the order of a red"
+    )

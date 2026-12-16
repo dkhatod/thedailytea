@@ -27,6 +27,17 @@ making that fatal would need 262 allow-lines and the gate would be switched off 
 week. Exit 1 is reserved for a section lost from a document that survives — the incident's
 shape.
 
+**A recorded decision is a tracked file, not a flag.** `--allow` dies with the invocation that
+typed it: on 16 Dec a lane corrected ADR-0095's heading (the resolver it named had moved, so the
+section was retitled), ran with `--allow`, went green, and left every other caller red — the
+gate runs the script bare from `Makefile`'s scoped static line, from the 0-changed branch of
+`verify-static-changed`, from `make quick` and from CI. So the decisions live in
+`scripts/doc_heading_allows.toml`, read on every run, tracked in git: a fresh clone and CI honour
+the same rows and nobody has to remember a flag. A row carries its `why`, the run prints each
+row it honoured, and a row that matches nothing is *named* and does not fail — a correction can
+land before or after the doc edit that needs it, and a red there would make the merge order a
+gate. `--allow` stays for the one-off measurement.
+
     uv run python scripts/check_doc_headings.py [--base origin/main] [--all] [--allow FILE:HEADING]
 
 | exit | means |
@@ -44,6 +55,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,6 +101,58 @@ class Scope:
     #: (path, headings that went with the file) — one line each, never fatal (see above).
     deleted: tuple[tuple[str, int], ...] = ()
     allowed: tuple[str, ...] = ()
+    #: Recorded rows this run did not need: named, never fatal (the merge-order case).
+    unmatched: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Allow:
+    """One recorded heading correction: the doc, the dead heading's words, and why it died."""
+
+    doc: str
+    heading: str
+    why: str
+
+
+#: The tracked file the decisions live in, relative to the measured root. Tracked rather than
+#: passed, because the flag is exactly what did not survive 16 Dec (see the module docstring).
+ALLOWS_FILE = Path("scripts") / "doc_heading_allows.toml"
+
+
+def allow_rows(root: Path) -> tuple[Allow, ...]:
+    """The tracked allow file's rows, or none when this tree has recorded no correction.
+
+    A malformed file is `Unmeasurable`, never an empty list: a sweep that silently ignored a
+    broken record would be a gate switched off by a typo, and the exit would read as a pass.
+    """
+    path = root / ALLOWS_FILE
+    if not path.is_file():
+        return ()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as why:
+        raise Unmeasurable(f"{ALLOWS_FILE} is not TOML: {why}") from why
+    rows = data.get("allow", [])
+    if not isinstance(rows, list):
+        raise Unmeasurable(f"`[[allow]]` rows must be a list of tables in {ALLOWS_FILE}")
+    found: list[Allow] = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise Unmeasurable(f"row {index} in {ALLOWS_FILE} is not a table")
+        missing = [key for key in ("doc", "heading", "why") if not str(row.get(key, "")).strip()]
+        if missing:
+            raise Unmeasurable(
+                f"row {index} in {ALLOWS_FILE} has no {', '.join(missing)}: a recorded removal is "
+                "a decision, and a decision says why"
+            )
+        found.append(
+            Allow(
+                doc=str(row["doc"]).strip(),
+                heading=str(row["heading"]).strip(),
+                why=" ".join(str(row["why"]).split()),
+            )
+        )
+    return tuple(found)
 
 
 def _key(heading: str) -> str:
@@ -223,7 +287,11 @@ def scan(
     tracked = tracked_docs(root)
     if not before and not tracked:
         raise Unmeasurable(f"no tracked *.md in {root}")
-    allowed = _allow_keys(allow)
+    rows = allow_rows(root)
+    allowed = _allow_keys([f"{row.doc}:{row.heading}" for row in rows] + list(allow))
+    #: (doc, heading key) -> why, for the rows this run honours: the reason is the report.
+    reason = {(row.doc, _key(row.heading)): row.why for row in rows}
+    honoured: set[tuple[str, str]] = set()
 
     if everything:
         at_head = {
@@ -248,8 +316,12 @@ def scan(
         compared += 1
         keep = allowed.get(head_path, set()) | allowed.get(base_path, set())
         for heading in compare(base_text, head_text):
-            if _key(heading) in keep:
-                recorded.append(f"{head_path}: {heading}")
+            key = _key(heading)
+            if key in keep:
+                for path in (head_path, base_path):
+                    honoured.add((path, key))
+                why = reason.get((head_path, key)) or reason.get((base_path, key))
+                recorded.append(f"{head_path}: {heading}" + (f" — {why}" if why else ""))
             else:
                 losses.append(Loss(head_path, heading))
 
@@ -261,6 +333,11 @@ def scan(
         added=added,
         deleted=tuple((path, len(headings(before[path]))) for path in deleted if path in before),
         allowed=tuple(recorded),
+        unmatched=tuple(
+            f"{row.doc}: {row.heading}"
+            for row in rows
+            if (row.doc, _key(row.heading)) not in honoured
+        ),
     )
     return scope, losses
 
@@ -281,6 +358,12 @@ def format(scope: Scope, losses: list[Loss]) -> list[str]:
         gone = sum(count for _, count in rest)
         lines.append(f"deleted {len(rest)} more doc(s) whole: {gone} heading(s) went with them")
     lines += [f"recorded {one}" for one in scope.allowed]
+    if scope.unmatched:
+        lines.append(
+            f"doc-headings: {len(scope.unmatched)} recorded correction(s) did not apply to this "
+            f"tree ({'; '.join(scope.unmatched)}) — the heading is back, or this base predates "
+            "the edit that needs it. Named, not fatal: `scripts/doc_heading_allows.toml`"
+        )
     for loss in losses:
         lines.append(f'{loss.doc}: heading removed with no replacement: "{loss.heading}"')
         lines.append(f"  to record the decision: {_allow_hint(loss)}")
