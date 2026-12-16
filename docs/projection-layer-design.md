@@ -132,7 +132,7 @@ named patterns.
 | `scripts/test_health.py` | 342 | renderer | test-health,test-taxonomy | collected | taxonomy queue + collected.json -> test health |
 | `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected,taxonomy | taxonomy queue -> the deletion-queue page |
 | `scripts/toolbelt_card.py` | 202 | printer | card,help | card_doc,explain_tables | explain_tables PROVENANCE -> the toolbelt card |
-| `scripts/trial_report.py` | 694 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
+| `scripts/trial_report.py` | 695 | renderer | trial-report | receipts,registry,taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation,explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 316 | renderer | view | explain_tables,parameter_proofs,reds,registry,reviews,tip_stamps | the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews ledgers -> failures) |
@@ -286,8 +286,8 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 | Tool | Files naming it | code | docs | tests | records | Sites that parse the **printed page** |
 |---|---:|---:|---:|---:|---:|---|
 | explain | 82 | 40 | 11 | 20 | 11 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
-| selftest | 82 | 28 | 7 | 22 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/knob_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 45 | 24 | 2 | 10 | 9 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/knob_proofs.py:27,213,218`; 10 test files (196 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 19, six smaller files 12) |
+| selftest | 82 | 28 | 7 | 22 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
+| tip-audit | 47 | 24 | 3 | 10 | 10 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 10 test files (196 matching lines: `test_tip_audit.py` 88, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 19, six smaller files 12) |
 | scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -295,7 +295,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-82 + 82 + 45 + 43 = 252 file mentions.
+82 + 82 + 47 + 43 = 254 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 

@@ -811,7 +811,7 @@ jobs:
         with:
           persist-credentials: false
           # Full history: `make selftest` runs the git-history instruments (impact-base, life,
-          # knob-proofs, escapes) whose answers read commits a default shallow checkout does not
+          # parameter-proofs, escapes) whose answers read commits a default shallow checkout does not
           # have (nightly 49819398551). verify.yml's backend job asks for the same for its seam.
           fetch-depth: 0
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =

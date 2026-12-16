@@ -5,7 +5,7 @@ these are the facts about the *runner* that made a green tree red in CI (nightly
 
 - the postgres service creates only `POSTGRES_DB=dailytea`, while `drills` D4 and
   `schemathesis`'s provision/mint connect through `TEST_DATABASE_URL` (`.../dailytea_test`);
-- `guards`' `make selftest` reads git history (`impact-base`, `life`, `knob-proofs`,
+- `guards`' `make selftest` reads git history (`impact-base`, `life`, `parameter-proofs`,
   `escapes`) and runs `search-selftest`, which shells out to `rg` — a default depth-1
   checkout on a runner with no ripgrep failed on the runner, not the tree.
 """
