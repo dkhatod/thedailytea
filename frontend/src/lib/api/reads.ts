@@ -69,26 +69,3 @@ export async function markRead(
 ): Promise<boolean> {
 	return recordRead(editionId, itemId, { opened: true, generation, paper_generation: paperGeneration });
 }
-
-/** "Forget what I opened": clear the reading, keep the pieces the reader set aside. */
-export async function forgetOpens(): Promise<boolean> {
-	try {
-		const response = await fetch('/api/reads', { method: 'DELETE' });
-		return response.ok;
-	} catch {
-		return false;
-	}
-}
-
-/** Forget one recorded open. The Memory panel's control calls this per row it forgets. */
-export async function forgetRead(editionId: string, itemId: string): Promise<boolean> {
-	try {
-		const response = await fetch(
-			`/api/editions/${encodeURIComponent(editionId)}/reads/${encodeURIComponent(itemId)}`,
-			{ method: 'DELETE' }
-		);
-		return response.ok;
-	} catch {
-		return false;
-	}
-}

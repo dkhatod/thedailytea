@@ -23,7 +23,6 @@ async def read_prefs(
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> WeatherPrefsResponse:
-    request.state.audit_user = str(user.id)
     saved, prefs = await service.read_prefs(session, user_id=user.id)
     response.headers["Cache-Control"] = "private, no-store"
     return WeatherPrefsResponse(
@@ -57,7 +56,6 @@ async def save_prefs(
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> WeatherPrefsResponse | JSONResponse:
-    request.state.audit_user = str(user.id)
     expected_token = session_write_token(request, b"weather-write-v1")
     supplied_token = request.headers.get("X-Weather-Token", "")
     if not supplied_token.isascii() or not hmac.compare_digest(supplied_token, expected_token):

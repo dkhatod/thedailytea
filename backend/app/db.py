@@ -27,18 +27,16 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
-from sqlalchemy import Connection, create_engine
+from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 
@@ -156,25 +154,6 @@ class Database:
     async def dispose(self) -> None:
         await self.engine.dispose()
 
-    @contextmanager
-    def sync_engine(self) -> Iterator[Any]:
-        """A short-lived sync engine on DATABASE_DIRECT_URL (§13).
-
-        Intended for the worker's migration check and for scripts. Not for
-        request handling.
-        """
-        engine = create_sync_engine_from_settings(self.settings)
-        try:
-            yield engine
-        finally:
-            engine.dispose()
-
-    @contextmanager
-    def direct_connection(self) -> Iterator[Connection]:
-        """A sync connection on the direct URL. Used by the migration runner."""
-        with self.sync_engine() as engine, engine.connect() as connection:
-            yield connection
-
     async def session(self) -> AsyncIterator[AsyncSession]:
         """Yield a session, rolling back on error.
 
@@ -187,8 +166,3 @@ class Database:
             except Exception:
                 await session.rollback()
                 raise
-
-
-def make_session_factory(settings: Settings) -> sessionmaker[Session]:
-    """A sync session factory for scripts that cannot use async (Alembic)."""
-    return sessionmaker(bind=create_sync_engine_from_settings(settings))

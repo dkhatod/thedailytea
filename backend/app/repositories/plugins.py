@@ -29,16 +29,6 @@ async def upsert_loaded(
     )
 
 
-async def get_config_schema(session: AsyncSession, plugin_id: str) -> dict[str, Any] | None:
-    """A loaded plugin's parsed config schema; `None` when unknown or absent."""
-    row = await session.execute(
-        text("SELECT manifest -> 'config_schema' FROM plugins WHERE id = :id AND loaded"),
-        {"id": plugin_id},
-    )
-    schema = row.scalar_one_or_none()
-    return schema if isinstance(schema, dict) else None
-
-
 async def get_manifest(session: AsyncSession, plugin_id: str) -> dict[str, Any] | None:
     """A loaded plugin's recorded manifest; `None` when unknown or not loaded."""
     row = await session.execute(

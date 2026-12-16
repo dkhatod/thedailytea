@@ -5,7 +5,6 @@ import {
 	decideWrites,
 	emptyIndex,
 	rewriteLinks,
-	vaultFilename,
 	type VaultIndex,
 	type VaultNote
 } from './vaultWriter';
@@ -168,13 +167,4 @@ export async function readExternalChanges(dir: string): Promise<ExternalChange[]
 		changes.push({ id: recorded.id, title: file.replace(/\.md$/, ''), path: file, content });
 	}
 	return changes;
-}
-
-/** One note back out of the vault, for round-trip checks. */
-export async function readVaultNote(dir: string, note: VaultNote): Promise<string | undefined> {
-	try {
-		return await readFile(join(dir, vaultFilename(note)), 'utf8');
-	} catch {
-		return undefined;
-	}
 }

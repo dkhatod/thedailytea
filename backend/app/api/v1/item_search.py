@@ -21,7 +21,6 @@ async def search_items(
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ItemSearchResponse:
-    request.state.audit_user = str(user.id)
     result = await service.search(session, user_id=user.id, request=body)
     response.headers["Cache-Control"] = "private, no-store"
     return result

@@ -25,7 +25,6 @@ async def get_version(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ItemVersionOut:
-    request.state.audit_user = str(user.id)
     row = await service.get_version(session, user_id=user.id, version_id=item_version_id)
     response.headers["Cache-Control"] = "private, no-store"
     return ItemVersionOut.model_validate(row)
@@ -39,7 +38,6 @@ async def latest_version(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ItemVersionOut:
-    request.state.audit_user = str(user.id)
     row = await service.latest_version(session, user_id=user.id, item_id=item_id)
     response.headers["Cache-Control"] = "private, no-store"
     return ItemVersionOut.model_validate(row)

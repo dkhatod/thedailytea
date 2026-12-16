@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.plugins.sdk import PluginManifest
-from app.repositories.plugins import get_config_schema, get_manifest, list_loaded, upsert_loaded
+from app.repositories.plugins import get_manifest, list_loaded, upsert_loaded
 
 
 class SettingsUnavailableError(AppError):
@@ -41,14 +41,6 @@ async def record_loaded_plugins(session: AsyncSession, manifests: Iterable[Plugi
             version=manifest.version,
             manifest=dataclasses.asdict(manifest),
         )
-
-
-async def config_schema_for(session: AsyncSession, plugin_id: str) -> dict[str, Any]:
-    """The plugin's config schema, or `SettingsUnavailableError`."""
-    schema = await get_config_schema(session, plugin_id)
-    if schema is None:
-        raise SettingsUnavailableError()
-    return schema
 
 
 async def plugin_detail(session: AsyncSession) -> list[dict[str, Any]]:

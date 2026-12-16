@@ -14,12 +14,6 @@
 
 export type FaceRole = 'display' | 'numeral' | 'billing' | 'native' | 'body' | 'furniture';
 
-/** The roles a movement may bring its own cut for. The house hand owns the other two. */
-export const MOVEMENT_ROLES = ['display', 'numeral', 'billing', 'native'] as const;
-
-/** The roles the house hand owns. No page overrides them (`contracts/faces.py` pins them). */
-export const HOUSE_ROLES = ['body', 'furniture'] as const;
-
 /**
  * The scopes a page's section resolves through, narrowest first.
  *

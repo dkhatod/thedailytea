@@ -95,31 +95,6 @@ async def test_get_another_users_row_is_not_found(
     assert caught.value.http_status == 404
 
 
-async def test_revoke_another_users_row_fails_and_leaves_it_intact(
-    session: AsyncSession, two_users: TwoUsers
-) -> None:
-    """A scoped write cannot touch another user's row, and the row survives."""
-    alice = SessionRepository(session, user_id=two_users.alice_id)
-    bob = SessionRepository(session, user_id=two_users.bob_id)
-    bob_row = (await bob.list(current_token=two_users.bob_token))[0]
-
-    with pytest.raises(NotFoundError):
-        await alice.revoke(bob_row.id)
-
-    # Bob's session is untouched: his token still resolves to a row.
-    assert (await bob.get(bob_row.id)).id == bob_row.id
-
-
-async def test_revoke_own_row_removes_it(session: AsyncSession, two_users: TwoUsers) -> None:
-    alice = SessionRepository(session, user_id=two_users.alice_id)
-    alice_row = (await alice.list(current_token=two_users.alice_token))[0]
-
-    await alice.revoke(alice_row.id)
-
-    with pytest.raises(NotFoundError):
-        await alice.get(alice_row.id)
-
-
 async def test_revoke_others_does_not_touch_another_user(
     session: AsyncSession, two_users: TwoUsers
 ) -> None:

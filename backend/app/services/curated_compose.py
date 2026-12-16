@@ -107,7 +107,7 @@ STYLE_NAME = "magazine"
 #: How far back the editor remembers (plan §8.0): the last week's paper and reads.
 HISTORY_DAYS = 7
 
-#: Every reason about which engine decided uses this kind (`composer_record.REASON_KIND`).
+#: Every reason about which engine decided uses this kind.
 REASON_KIND = "composer"
 
 #: The group a notice prints in: the plan's "still to come" section (`RundownGroup`).

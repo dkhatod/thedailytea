@@ -242,8 +242,3 @@ export function sceneAt(e: Evidence, facts: Facts, lay: Layout, idx: Index, at: 
 	return { at, edition, sources, rivers: rivers.slice(0, opt.maxRivers ?? 6), keeps, shelves, ghosts };
 }
 
-/** Every river that exists at `at`, uncapped, for lookup by id. */
-export function allRivers(e: Evidence, facts: Facts, lay: Layout, idx: Index, at: number, planted: Thing[]): RiverMark[] {
-	return sceneAt(e, facts, lay, idx, at, { planted, maxRivers: 9999 }).rivers;
-}
-
