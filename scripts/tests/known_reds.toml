@@ -25,12 +25,15 @@
 # floor fix is the commit itself — which is exactly the class of red a nightly ratchet would have
 # surfaced a day earlier.
 #
-# **Empty since 16 Dec.** All five frozen rows went green and were deleted, each in the commit that
-# made its test green: `test_static_argv_parity.py` in `81f9ffcae`; `test_check_doc_freshness.py` in
-# `lane/doc-freshness` (its six stale pages re-read against the files that moved); `test_concepts.py`
-# and `test_quick.py` in `lane/base-drift` (the ledger regenerated, the quick legend fixed); and
-# `test_report.py` in `lane/report-structural` and `lane/base-er` (the report page re-derived and its
-# sizes counts unpinned). An empty list is legal only once the suite is green: from here
+# **Empty since 16 Dec.** The parity row was deleted in `81f9ffcae`; the four rows that remained
+# (freshness, concepts, quick, report) were all deleted together in `e4b11dd43`. That commit's
+# subject says "delete the last frozen row" and that every test was green at `3e74fe70b`, but both
+# overstate it and the subject cannot be edited: `test_concepts.py`, `test_quick.py` and
+# `test_report.py` were already green at `3e74fe70b` (their fixes landed through `lane/base-drift`,
+# `lane/report-structural` and `lane/base-er`, none of which touched this file, so those rows sat
+# on the list until `e4b11dd43` removed them), while `test_check_doc_freshness.py` was red at
+# `3e74fe70b` (six stale pages) and went green only in `c3092ef54` on `lane/doc-freshness`, the
+# commit before the deletion. An empty list is legal only once the suite is green: from here
 # `known_reds.py` refuses any red as `NEW RED` until a row names why it is red, and
 # `test_known_reds.py` proves the `FIXED` refusal on a synthetic list rather than a shipped row.
 #

@@ -54,6 +54,9 @@ def _report(tmp_path: Path, results: dict[str, bool]) -> Path:
 
 def test_the_shipped_list_reads_green_against_a_report_of_itself(tmp_path: Path) -> None:
     known = known_reds.load()
+    # `assert known, "an empty list is legal only once the suite is green; then this test says so"`
+    # was dropped in `e4b11dd43` because the list is empty since 16 Dec and this test still has to
+    # read the shipped empty list green; the nightly's `NEW RED` plus a full green suite replace it.
     report = _report(
         tmp_path, dict.fromkeys(known, False) | {"scripts/tests/test_x.py::test_ok": True}
     )
