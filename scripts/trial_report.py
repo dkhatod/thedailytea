@@ -57,6 +57,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / "harness" / "bin"))
+from tdt_test_visibility.home import run_root  # noqa: E402 - after the path insert
 if str(ROOT) not in sys.path:
     # Read as a script *and* imported by a test: `harness.*` must resolve either way.
     sys.path.insert(0, str(ROOT))
@@ -346,6 +349,13 @@ def blind(lane: str, briefs: Path = BRIEFS) -> tuple[bool, str]:
     """
     stem = lane.split("/")[-1]
     page = briefs / f"{stem}.md"
+    # The manager writes briefs in the SHARED checkout, and `.worktreeinclude` copies that directory
+    # once at creation — so a brief written after this worktree was made is not here, and the lane
+    # reads "no brief" (measured 16 Dec: blind-13, the arm's first scorable session). The shared
+    # checkout is the owner of `harness-local/`, so it is asked second, never instead.
+    if not page.is_file():
+        shared = run_root().parents[2] / "harness-local" / "agent-workflow" / "briefs" / f"{stem}.md"
+        page = shared if shared.is_file() else page
     if not page.is_file():
         return False, "no brief"
     try:
