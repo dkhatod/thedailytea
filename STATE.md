@@ -3,8 +3,8 @@
 **Base:** `f96998ca6` (`origin/land/final5`). **Branch:** `lane/prune-2` in `/tmp/wt-prune2`.
 **Unpushed, unmerged.**
 
-**Next command:** nothing owed; the three commits are the lane. `make tip-audit ARGS=--require-tip`
-at the tip commit.
+**Next command:** nothing owed. Tip-audit 60/60 green at `d8b1f0328` (walls re-read at
+`52edbc37a`).
 
 ## What exists
 
