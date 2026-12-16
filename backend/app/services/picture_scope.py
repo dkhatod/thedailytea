@@ -36,7 +36,7 @@ _WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5}
 def width_in(url: str) -> int | None:
     """The width this address asks a resampling host for, or `None` when it names none."""
     matches = list(_WIDTH_DIRECTIVE.finditer(url))
-    if not matches:
+    if not (not matches):
         return None
     return int(matches[-1].group("width"))
 

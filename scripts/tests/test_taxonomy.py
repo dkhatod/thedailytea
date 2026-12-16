@@ -359,3 +359,39 @@ def test_a_declared_test_is_never_queued_even_when_it_asserts_nothing_measured()
         test_health.Health(rows={declared.nodeid: declared}), []
     )
     assert not queue
+
+
+# --- the map the queue rests on is reproducible, and still measures today's file ----------------
+
+
+def test_the_committed_map_still_measures_todays_file() -> None:
+    """A map is evidence about an exact file. Edited code makes it expired evidence, not history.
+
+    `mutation_probe` writes the module's sha256 into every map. If `matte.py` changes and nobody
+    re-probes, every "no unique kill" in the committed queue is a claim about a file the repo no
+    longer has — and nothing else in the tree would notice, because the queue is a committed file
+    the ratchet reads without touching the module.
+    """
+    import hashlib
+
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        module = ROOT / str(document["module"])
+        assert module.is_file(), f"{path.name} names {document['module']}, which is gone"
+        measured = hashlib.sha256(module.read_bytes()).hexdigest()
+        assert measured == document["file_sha256"], (
+            f"{path.name} was measured against a different {module.name} -- the queue's"
+            " denominator is expired evidence. Re-probe it: uv run python"
+            f" scripts/mutation_probe.py {document['module']} --keep-kills"
+            f" {test_taxonomy.COMMITTED_MAPS}"
+        )
+
+
+def test_the_maps_declare_a_denominator_that_would_notice_a_stop_first_failure_run() -> None:
+    """`all_killers` false means 'only this test noticed' would be alphabetical order."""
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        assert document.get("all_killers"), f"{path.name} was built with a stop-at-first-failure run"
+        assert document.get("judged", 0) > 0, (
+            f"{path.name} judged no mutant: it buys nothing for the queue's denominator"
+        )
