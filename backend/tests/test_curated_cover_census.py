@@ -93,16 +93,17 @@ def _page_sound(page: Page, lead: ItemFacts, stated: Reason) -> bool:
     ]
     if lead_printed or (stated.params["deck"] == "summary") != bool(decks):
         return False
-    stated_words = " ".join(
-        " ".join(
-            [
-                lead.deck or "",
-                *(block.text or "" for block in lead.body if block.kind == "paragraph"),
-            ]
-        ).split()
-    )
+    stated_sentences = {
+        sentence
+        for fact in [
+            lead.deck or "",
+            *(block.text or "" for block in lead.body if block.kind == "paragraph"),
+        ]
+        for sentence in SENTENCE.split(" ".join(fact.split()))
+        if sentence
+    }
     return all(
-        sentence in stated_words
+        sentence in stated_sentences
         for deck in decks
         for sentence in SENTENCE.split(" ".join(deck.split()))
         if sentence
