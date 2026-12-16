@@ -87,3 +87,14 @@ A `selftest.toml` row for `scripts/check_doc_headings.py` (it is `[[excluded]]`)
   `scripts/tests/test_harness_docs.py::test_map_page_exists_and_is_routed` (page on disk + README
   still routes to it); deleting MAP.md reds it. Follow-up: no check resolves the README router's
   bare `*.md` names in general.
+
+## 12. Landing (land-queue 43)
+
+- Rebased the three commits onto `origin/land/final5` `9ee33fc8d` (moved from `fbd312df5`; 25 commits,
+  `scripts/review_verdict.py` landed). Conflict: `STATE.md` took the lane's file.
+- Numbers re-measured at the merged tree: 169 top-level `scripts/*.py` (170 with `__init__.py`), **92**
+  named nowhere (rule unchanged); `Makefile` 108 targets / 189 target-and-`.PHONY` lines / 10 `KIT_GUARD`
+  recipes held; `harness/selftest.toml:527` `[[registered]]` held.
+- `scripts/rederive.py` re-derived census (MAP.md adds page mentions): the three §6 consumer rows'
+  docs/records counts moved (records +1, -1, +1) and `docs/projection-layer-design.md` §6 rows plus the
+  252-mention sum were updated to the census; `EXPECTED` 169, reachable live 291 unchanged.

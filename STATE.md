@@ -1,6 +1,11 @@
 # STATE — lane/org-map
 
-**Base:** `origin/land/final5` `fbd312df5`. **HEAD:** see `git log -1`. **Unpushed.** **Not merged.**
+**Base:** rebased onto `origin/land/final5` `9ee33fc8d` (land-queue 43, landing lane). **HEAD:** see `git log -1`. **Merged into `land/final5`.**
+
+Landing pass: `STATE.md` conflict took the lane's; numbers moved at `9ee33fc8d` (`scripts/review_verdict.py`
+landed) so MAP.md re-measured 168/91 -> **169/92** (170 with `__init__.py`; 108 targets / 189 lines / 10
+KIT_GUARD held); census re-derived (the three §6 consumer rows' docs/records counts moved; 252-mention sum held) and
+`docs/projection-layer-design.md` §6 updated; `EXPECTED` 169 held; reachable live 291 unchanged.
 
 Pass 2: probe contract fixed (a probe's `selftest.toml` row is `[[registered]]`, never a gate row),
 named-nowhere re-measured 92 → 91 with the rule stated in MAP.md, MAP.md guarded by
