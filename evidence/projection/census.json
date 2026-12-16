@@ -765,7 +765,7 @@
    "module": "scripts/impact.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 44,
+   "prints": 40,
    "targets": [
     "impact",
     "impact-base",
@@ -777,7 +777,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 644,
+   "lines": 549,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -831,25 +831,6 @@
    "tool": "",
    "cls": "one-off",
    "why": "argument (PLAN=): the critic's numbers for one stored plan"
-  },
-  {
-   "module": "scripts/land_check.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 9,
-   "targets": [
-    "land-check",
-    "land-suite",
-    "tip-audit"
-   ],
-   "importers": [
-    "scripts/tip_audit.py"
-   ],
-   "ir": [],
-   "lines": 348,
-   "tool": "",
-   "cls": "different",
-   "why": "gate runner: land-check sequences the existing verbs"
   },
   {
    "module": "scripts/land_gate.py",
@@ -1663,7 +1644,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 338,
+   "lines": 335,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1747,7 +1728,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 406,
+   "lines": 405,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -2054,11 +2035,11 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
-   "code": 25,
-   "docs": 3,
-   "tests": 11,
-   "records": 22,
+   "total": 55,
+   "code": 24,
+   "docs": 2,
+   "tests": 10,
+   "records": 19,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2072,7 +2053,6 @@
     "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
-    "scripts/land_check.py",
     "scripts/measure.py",
     "scripts/parameter_proofs.py",
     "scripts/reader_floor.py",
@@ -2089,7 +2069,6 @@
    "test_files": [
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
-    "scripts/tests/test_land_check.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2621,7 +2600,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 35,
+   "paths": 33,
    "universe": 5,
    "command": "make sabotage",
    "declared": [
@@ -2637,7 +2616,6 @@
     "backend/tests/test_architecture.py",
     "docs/README.md",
     "docs/extension-seams.md",
-    "evidence/projection/census.json",
     "harness/__init__.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/reason_codes.py",
@@ -2645,7 +2623,6 @@
     "harness/core/__init__.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
-    "harness/harness.toml",
     "harness/parameter_proofs.toml",
     "harness/selftest.toml",
     "harness/tests/test_parameter_guards.py",
@@ -2959,7 +2936,7 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 70,
+  "tip-audit checks": 65,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -2977,32 +2954,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18291,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 111,
+  "targets": 109,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 71,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 94,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 86,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 36,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.267,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 52
   },
-  "orphan_lines": 39034,
+  "orphan_lines": 38587,
   "views_without_ir": 0
  }
 }
