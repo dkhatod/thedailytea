@@ -260,9 +260,7 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
         base["selftest full"]["min"],
         base["selftest full"]["max"],
     ), "§2's selftest bytes drifted"
-    got = re.search(
-        r"`--json` (\d[\d ]*)[\u2013-](\d[\d ]*) B", rows["scorecard"][-1]
-    )
+    got = re.search(r"`--json` (\d[\d ]*)[\u2013-](\d[\d ]*) B", rows["scorecard"][-1])
     assert got and tuple(_int(g) for g in got.groups()) == (
         base["scorecard json"]["min"],
         base["scorecard json"]["max"],

@@ -358,7 +358,7 @@ EXPLAIN_GATE = "sabotage"
 #: takes ~5 s, `quick` ~15 s and moves with red rows and timings, `test_value --report`'s refusal
 #: prints the repo path, and `selftest` (~60 s) moves with red rows and timings — so those are
 #: **observed ranges across clean worktrees** (scorecard 8 673/8 704 B, quick 35 935/36 336 B,
-#: selftest brief 636/743–858 B, `--full` 4 842–5 067 B), not single numbers. Caveat: worklogs,
+#: selftest brief 636/743-858 B, `--full` 4 842-5 067 B), not single numbers. Caveat: worklogs,
 #: host timings and red rows move them between clean worktrees of the same sha.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
