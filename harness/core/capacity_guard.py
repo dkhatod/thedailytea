@@ -73,6 +73,19 @@ TICK_S = 0.2
 CENSUS_EVERY = 5
 EARLY_TICKS = (2, 4)  # 0.4 s and 0.8 s after the fork: where xdist brings its workers up
 
+#: `scripts/memguard.sh`'s own knobs, and `capacity.py`'s `TDT_CAPACITY_POLICY`, share the app's
+#: `TDT_` prefix; `Settings` refuses every unknown `TDT_` name. They are read here or in the shell
+#: for the run, never by the child, so they are popped from the child's environment before `execvp`.
+GUARD_ENV_KNOBS = (
+    "TDT_LANE",
+    "TDT_WEIGHT",
+    "TDT_LABEL",
+    "TDT_CAPACITY",
+    "TDT_CAPACITY_NOWAIT",
+    "TDT_CLASS",
+    "TDT_CAPACITY_POLICY",
+)
+
 
 def _flat(value: Any) -> str:
     """One line, whatever the value: a newline in a command must not forge a second key."""
@@ -211,6 +224,8 @@ def _spawn(command: Sequence[str], *, policy: Policy, stats: Path | None) -> int
     pid = os.fork()
     if pid == 0:  # pragma: no cover - the child
         try:
+            for knob in GUARD_ENV_KNOBS:
+                os.environ.pop(knob, "")
             if policy.nice:
                 os.nice(policy.nice)
             os.execvp(command[0], list(command))  # noqa: S606 - argv, never a shell

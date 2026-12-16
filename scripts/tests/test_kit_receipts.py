@@ -55,6 +55,21 @@ KIT = (
     "verify-fast",
 )
 
+#: Every `TDT_` knob the guard reads for itself, with the value a lane would set. Six are documented
+#: in `scripts/memguard.sh`'s Env block (`TDT_LANE`, `TDT_WEIGHT`, `TDT_LABEL`, `TDT_CAPACITY`,
+#: `TDT_CAPACITY_NOWAIT`, `TDT_CLASS`); `TDT_CAPACITY_POLICY` is the seventh, documented in
+#: `harness/core/capacity.py` and read by the helper. All seven share the app's `TDT_` prefix, so
+#: the guarded child's `Settings` refuses any one of them; none may reach the child.
+GUARD_KNOBS = (
+    ("TDT_LANE", "probe"),
+    ("TDT_WEIGHT", "1"),
+    ("TDT_LABEL", "kgc-knob"),
+    ("TDT_CAPACITY", "0"),
+    ("TDT_CAPACITY_NOWAIT", "1"),
+    ("TDT_CLASS", "review"),
+    ("TDT_CAPACITY_POLICY", "/nonexistent/kgc-policy.toml"),
+)
+
 #: A target at column zero: `name:`, not an assignment (`:=`, `?=`, `+=`).
 _TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*):(?!=)")
 
@@ -167,6 +182,81 @@ def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
     monkeypatch.setenv("TDT_TYPOED_SETTING_NAME", "x")
     with pytest.raises(ValueError, match="TDT_TYPOED_SETTING_NAME"):
         Settings(performance_dir="", **app_settings)
+
+
+@pytest.mark.parametrize(("knob", "value"), GUARD_KNOBS, ids=[name for name, _ in GUARD_KNOBS])
+def test_no_guard_knob_reaches_the_child_and_kill_collection(
+    tmp_path: Path, knob: str, value: str
+) -> None:
+    """Measured 16 Dec: six documented knobs each made the guarded suite uncollectable, exit 2.
+
+    `Settings` refuses every unknown `TDT_` name, and the guard's own knobs lived under that
+    prefix. The guard unsets them before launching the child (and the helper strips them before
+    `execvp`), so the guarded run collects and passes all seven tests while the knob still
+    configures the guard's own row. A mis-typed setting still raises: see
+    `test_the_kit_verb_crosses_under_a_name_the_app_does_not_police`.
+    """
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "MEMGUARD_KIT": "verify-fast",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        knob: value,
+    }
+    suite = REPO / "harness" / "tests" / "test_schemathesis_app.py"
+    done = proc.run(
+        ["sh", str(GUARD), "512", "60", sys.executable, "-m", "pytest", str(suite), "-q"],
+        env=env,
+        cwd=tmp_path,
+        timeout=120,
+    )
+    assert done.code == 0, (knob, done.code, done.stderr[-800:])
+    assert "7 passed" in done.stdout, (knob, done.stdout[-400:])
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["kit"] == "verify-fast" and row["exit"] == 0, row
+    keeps = {"TDT_LANE": "lane", "TDT_WEIGHT": "weight", "TDT_LABEL": "label", "TDT_CLASS": "class"}
+    if knob in keeps:
+        field = keeps[knob]
+        assert str(row[field]) == value, (knob, row)
+
+
+def test_the_capacity_helper_strips_the_knobs_and_keeps_the_run_it_was_told(
+    tmp_path: Path,
+) -> None:
+    """The helper forks the child, so it is the second launch path that must strip them too.
+
+    Run from the checkout root so the guard takes the helper path (its `.venv` is picked by
+    absolute path); the child prints the `TDT_` names it inherited. The row still records every
+    knob the caller set.
+    """
+    if not (REPO / ".venv" / "bin" / "python").exists():
+        pytest.skip("no .venv in this checkout: the guard falls back to the unqueued path")
+    rows = tmp_path / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "MEMGUARD_KIT": "verify-fast",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        **dict(GUARD_KNOBS),
+    }
+    probe = (
+        "import json, os; "
+        "print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))"
+    )
+    done = proc.run(
+        ["sh", str(GUARD), "512", "60", sys.executable, "-c", probe],
+        env=env,
+        cwd=REPO,
+        timeout=60,
+    )
+    assert done.code == 0, (done.code, done.stderr[-800:])
+    assert done.stdout.strip().splitlines()[-1] == "[]", (done.stdout, done.stderr)
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert (row["lane"], row["weight"], row["label"]) == ("probe", 1, "kgc-knob"), row
+    assert (row["class"], row["capacity"], row["bypass"]) == ("review", "off", False), row
 
 
 def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:

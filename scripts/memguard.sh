@@ -160,6 +160,9 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || BRANCH=""
 # count a verb the lane never typed, which is the lie the `kit` field exists to end.
 KIT=${MEMGUARD_KIT:-}
 LANE=${TDT_LANE:-}
+# `class` is captured before the child launches: the guard's `TDT_` knobs must not reach the child
+# (`Settings` refuses them), and the row still records the class the caller set.
+CLS=${TDT_CLASS:-}
 LANE_SRC=
 if [ -n "$LANE" ]; then
   LANE_SRC=env
@@ -224,7 +227,6 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   # `class`: what the caller said, else the one fact the guard measured about the run it just
   # watched. `lane` is the fallback and not a claim -- the page prints the class counts, so a value
   # nobody uses shows up as absent instead of being spread over `lane`.
-  CLS=${TDT_CLASS:-}
   if [ -z "$CLS" ]; then if [ "$CAP_GATE" = true ]; then CLS=gate; else CLS=lane; fi; fi
   BYTES=null
   if [ -n "$OUT_BYTES_0" ]; then
@@ -294,6 +296,9 @@ if [ -z "$CAP_WHY" ]; then
     --weight "$CAP_WEIGHT" --label "$CAP_LABEL" $NOWAIT -- "$@" 8>&- & PID=$!
 else
   say "MEMGUARD: capacity helper unavailable, running without the queue: $CAP_WHY"
+  # The guard's own knobs live under the app's `TDT_` prefix; `Settings` refuses them, so the child
+  # starts without them. The helper path strips the same names in `capacity_guard` before `execvp`.
+  unset TDT_LANE TDT_WEIGHT TDT_LABEL TDT_CAPACITY TDT_CAPACITY_NOWAIT TDT_CLASS TDT_CAPACITY_POLICY
   "$@" 8>&- & PID=$!   # 8>&-: the measurement's copy of stdout is not part of the child's world
 fi
 plan_wait() { # the queue happens before the clock starts: `seconds` is the run, not the wait
@@ -359,6 +364,7 @@ if [ "$HELPER" = yes ] && [ ! -f "$PLAN" ] && ! kill -0 "$PID" 2>/dev/null; then
   wait "$PID" 2>/dev/null
   say "MEMGUARD: capacity helper died before it could plan (interpreter: $CAP_PICK): running the command without the queue"
   HELPER=no; CAP_STATE=inert
+  unset TDT_LANE TDT_WEIGHT TDT_LABEL TDT_CAPACITY TDT_CAPACITY_NOWAIT TDT_CLASS TDT_CAPACITY_POLICY
   "$@" & PID=$!
 fi
 start=$(date +%s); peak=0
