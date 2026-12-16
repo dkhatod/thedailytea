@@ -18,6 +18,8 @@ from typing import Any
 
 import pytest
 
+from app.curated.contracts.absence import stem
+from app.curated.contracts.blocks import BodyBlock
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
@@ -175,6 +177,48 @@ def test_a_video_preview_prints_no_reader_tail() -> None:
         assert not [line for line in lines if READER_TAIL in line]
     watch = str(length_label(STYLE, facts[VIDEO]))
     assert not [line for line in lines if line.startswith(watch) and READER_TAIL in line]
+
+
+def test_a_plateless_notice_lead_is_a_type_front_with_a_standfirst() -> None:
+    """Owner ruling (16 Dec): a notice lead with no drawable still is a type front.
+
+    The family stays `video-lead` (the rank binds, `covers_for` unchanged), but with no honest
+    plate the front sets the lead in type: the lead's own opening prints as a standfirst and
+    the colophon states `layout.cover.type_led`.
+    """
+    plan, facts = video_lead()
+    lead_id = str(plan.lead)
+    lead = facts[lead_id]
+    assert lead.picture is not None and lead.picture.url
+    opening = (
+        "The door had held for a year, and the repair was one quiet afternoon's work "
+        "with a screwdriver and a spare hinge."
+    )
+    told = {
+        **facts,
+        lead_id: lead.model_copy(
+            update={"body": [BodyBlock(kind="paragraph", text=opening, words=len(opening.split()))]}
+        ),
+    }
+    composed = compose(style=STYLE, plan=plan, facts=told, cannot_serve={stem(lead.picture.url)})
+    cover = composed.pages[0]
+    assert not [
+        part
+        for part in cover.primitives
+        if part.type == "picture" and str(part.picture_item_id or part.item_id) == lead_id
+    ], "a plateless front printed a frame"
+    reasons = [one for one in composed.findings if one.code == "layout.cover.type_led"]
+    assert len(reasons) == 1, "the plateless notice lead is not stated as a type front"
+    assert reasons[0].params["family"] == "video-lead"
+    assert reasons[0].params["deck"] == "summary"
+    standfirst = [
+        part
+        for part in cover.primitives
+        if part.type == "text" and part.role == "deck" and part.lines
+    ]
+    assert standfirst, "the type front printed a headline and nothing under it"
+    printed = " ".join(line.text for part in standfirst for line in part.lines)
+    assert "quiet afternoon" in printed
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
