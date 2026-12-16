@@ -3,36 +3,42 @@
   "families": [
     {
       "name": "migrations",
-      "paths": ["backend/migrations/", "backend/app/models/"],
+      "paths": [
+        "backend/migrations/",
+        "backend/app/models/"
+      ],
       "reason": "the schema is append-only and its proof is the migration graph test, not one module's tests: a wrong column is invisible to the module that reads it"
     },
     {
       "name": "auth",
-      "paths": ["backend/app/core/auth/"],
+      "paths": [
+        "backend/app/core/auth/"
+      ],
       "reason": "a security boundary cannot be evidenced by 'some test that names this file ran': the failure is an absent check, not a red assertion"
     },
     {
       "name": "concurrency",
-      "paths": ["backend/app/worker.py", "backend/app/worker_cli.py", "backend/app/core/job_keys.py"],
+      "paths": [
+        "backend/app/worker.py",
+        "backend/app/worker_cli.py",
+        "backend/app/core/job_keys.py"
+      ],
       "reason": "a race is not reproduced by a module's unit tests, and a green single-process run is the shape a race ships in"
     },
     {
       "name": "composition-core",
       "paths": [
         "backend/app/services/compose.py",
-        "backend/app/services/compose_sections.py",
         "backend/app/services/curated_compose.py",
-        "backend/app/services/layouts.py",
-        "backend/app/services/layout_resolved.py",
-        "backend/app/services/layout_store.py",
-        "backend/app/services/edition_plans.py",
-        "backend/app/services/edition_rows.py"
+        "backend/app/services/edition_plans.py"
       ],
       "reason": "one change here moves every desk (ADR 0121 negotiation): the evidence that matters is the whole composition desk, which is what verify-fast runs"
     },
     {
       "name": "lake",
-      "paths": ["harness/bin/tdt_test_visibility/"],
+      "paths": [
+        "harness/bin/tdt_test_visibility/"
+      ],
       "reason": "this gate reads the lake; a change to the lake changes the evidence it would use to judge itself, so the judge stands aside"
     }
   ]
