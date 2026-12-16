@@ -289,9 +289,9 @@ on a stale file — it compares committed numbers with committed pins, and both 
 lands. That is not hypothetical: `picture_scope.py` landed a second map, a fresh measurement read 34
 mirrors against a pin of 22, and `--check` still said green until the audit was added.
 
-**The pin has fallen once.** `417 -> 416` on 16 Dec:
-`backend/tests/test_layout_height.py::test_a_legacy_block_without_a_height_still_saves` was deleted
-as an exact duplicate of `backend/tests/test_layout_service.py::test_the_default_preset_is_valid`
+**The pin has fallen once.** `417 -> 416` on 16 Dec: the legacy-height duplicate in
+`backend/tests/test_layout_height.py` was deleted as an exact duplicate of
+`test_the_default_preset_is_valid` in `backend/tests/test_layout_service.py`
 (both call `validate_layout(DEFAULT_LAYOUT)`; a third copy remains in `test_layout_look_width.py`),
 and its `KNOWN_UNASSERTED` census entry went with it. The pin in `scripts/test_taxonomy.py`, the
 committed queue and `make test-taxonomy ARGS=--check` all moved together; the suite stayed green.

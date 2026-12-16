@@ -48,8 +48,10 @@ No twin pair in the committed queue; no already-lowered pin in history (22â†’34â
 
 ## 6. Where I waited
 
-On the nodeid collection (`value_signals.collect`) to regenerate the committed queue after the
-deletion; the queue file itself is committed and the ratchet reads it without the cache.
+On the nodeid collection (`value_signals.collect`, 0.9 MB) to regenerate the committed queue
+after the deletion; the queue file itself is committed and the ratchet reads it without the cache.
+Regenerated queue: count 416, pinned 416, redundant 148, unproven 268, weak_evidence 201, cuts
+416/215/83/19; `test_taxonomy --check` green, 184 owning tests passed.
 
 ## 7. What I would delete, and what I would keep
 
