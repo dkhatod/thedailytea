@@ -19,6 +19,7 @@ below also pin that a docstring, a comment and a bare `Path("...")` stay out of 
 
 from __future__ import annotations
 
+import ast
 import json
 import sys
 from pathlib import Path
@@ -29,6 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
+import reachable_edges  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_graph  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
@@ -232,6 +234,63 @@ def test_a_launcher_is_followed_by_origin_not_by_name(tmp_path: Path) -> None:
                 "from harness.core.proc import run as proc_run\n"
                 "def go():\n"
                 '    return proc_run(["uv", "run", "python", "scripts/quiet.py"])\n'
+            ),
+            "scripts/quiet.py": "",
+        },
+        recipes="gate:\n\tuv run python scripts/live_one.py\n",
+        pins=_pins(live=2, manual=0, orphan=0),
+    )
+    verdicts, _ = reachable.judged(root, entry_targets=("gate",))
+    assert {v.module: v.state for v in verdicts}["scripts/quiet.py"] == reachable.LIVE
+
+
+def test_every_callable_proc_py_exports_is_a_launcher_by_construction(tmp_path: Path) -> None:
+    """The launcher list is *read* from `harness/core/proc.py`, so a second entry point is an edge
+    the day it lands rather than a literal somebody has to remember to add.
+
+    Two halves: the set this tool holds equals the module's public callables (parsed, never
+    imported -- the tool does not execute what it scans), and each one, imported under an alias this
+    test invents, is an argv edge. The frozen `{"run"}` this replaces was a comment that happened to
+    be true: the review found it with `proc_run` in `tests_cmd.py`'s argv the whole time.
+    """
+    source = (REPO / "harness" / "core" / "proc.py").read_text(encoding="utf-8")
+    exported = {
+        node.name
+        for node in ast.parse(source).body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and not node.name.startswith("_")
+    }
+    assert exported, "harness/core/proc.py defines no public callable the scan could read"
+    assert set(reachable_edges.LAUNCHER_ORIGINS["harness.core.proc"]) == exported
+    for name in sorted(exported):
+        root = _tree(
+            tmp_path / name,
+            {
+                "scripts/live_one.py": (
+                    f"from harness.core.proc import {name} as whatever\n"
+                    "def go():\n"
+                    '    return whatever(["uv", "run", "python", "scripts/quiet.py"])\n'
+                ),
+                "scripts/quiet.py": "",
+            },
+            recipes="gate:\n\tuv run python scripts/live_one.py\n",
+            pins=_pins(live=2, manual=0, orphan=0),
+        )
+        verdicts, _ = reachable.judged(root, entry_targets=("gate",))
+        states = {v.module: v.state for v in verdicts}
+        assert states["scripts/quiet.py"] == reachable.LIVE, name
+
+
+def test_a_launcher_through_the_full_dotted_path_is_an_edge(tmp_path: Path) -> None:
+    """`import harness.core.proc`, then `harness.core.proc.run([...])`: the attribute form."""
+    root = _tree(
+        tmp_path,
+        {
+            "harness/core/proc.py": "def run(argv):\n    return argv\n",
+            "scripts/live_one.py": (
+                "import harness.core.proc\n"
+                "def go():\n"
+                '    return harness.core.proc.run(["uv", "run", "python", "scripts/quiet.py"])\n'
             ),
             "scripts/quiet.py": "",
         },

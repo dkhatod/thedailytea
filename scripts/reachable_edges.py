@@ -22,8 +22,9 @@ import ast
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 
-from reachable_graph import DOTTED, MODULE_PATH, Name
+from reachable_graph import DOTTED, MODULE_PATH, ROOT, Name
 
 SUBPROCESS_LAUNCHERS = frozenset(
     {
@@ -42,15 +43,43 @@ SUBPROCESS_LAUNCHERS = frozenset(
         "system",
     }
 )
-#: The one wrapper this tree runs children through (`harness/core/proc.py`): every entry point it
-#: exports is a launcher, whatever a caller aliases it to. Read from the module instead of copied
-#: here, so a second primitive added there is an edge the day it lands. A hardcoded name set is how
+#: The file whose module-level callables are launchers, and its dotted name: the one wrapper this
+#: tree runs children through. Read from the *source* and parsed, never imported: this tool's whole
+#: promise is that it does not execute what it scans, and a launcher list copied by hand is how
 #: `from harness.core.proc import run as proc_run` hid `scripts/pytest_counts.py` behind a literal
-#: that was sitting in an argv the whole time.
-PROC_LAUNCHERS = frozenset({"run"})
+#: that was sitting in an argv the whole time. A second primitive added there is an edge the day it
+#: lands -- `test_reachable.py` reads the same file and fails if this list is not exactly its
+#: public callables.
+PROC_MODULE = "harness.core.proc"
+PROC_FILE = ("harness", "core", "proc.py")
+
+
+def proc_launchers(root: Path | None = None) -> frozenset[str]:
+    """Every public module-level callable `harness/core/proc.py` defines: the wrapper's surface.
+
+    A missing file answers with the empty set: no wrapper, no wrapper edge. That is the safe
+    direction -- a module reached only through a launcher this cannot name lands in `manual` or the
+    `declared` class, never silently `live`, and `manual` is what a human reviews.
+    """
+    base = root if root is not None else ROOT
+    try:
+        tree = ast.parse((base.joinpath(*PROC_FILE)).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return frozenset()
+    return frozenset(
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and not node.name.startswith("_")
+    )
+
+
 #: A `subprocess` import that reaches a starter: `import subprocess as sp` binds `sp`; this is the
 #: attribute name it must then be called by, and `from subprocess import run` binds the starter.
-LAUNCHER_ORIGINS = {"subprocess": SUBPROCESS_LAUNCHERS, "harness.core.proc": PROC_LAUNCHERS}
+LAUNCHER_ORIGINS: dict[str, frozenset[str]] = {
+    "subprocess": SUBPROCESS_LAUNCHERS,
+    PROC_MODULE: proc_launchers(),
+}
 #: A make invocation inside a recipe: `$(MAKE) verify-fast`, `$(MK) card`, `make lanes`.
 MAKE_CALL = re.compile(r"(?:\$\((?:MAKE|MK)\)|\bmake)\s+([A-Za-z0-9_.-]+)")
 #: A recipe line: tab-led and not a commented-out one -- the census's rule, for its reason.
@@ -77,32 +106,34 @@ def _launchers_of(tree: ast.AST) -> set[str]:
     """
     names: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and not node.level:
-            origin = node.module or ""
-            allowed = LAUNCHER_ORIGINS.get(origin)
-            if allowed is None:
-                continue
-            for alias in node.names:
-                if alias.name in allowed:
-                    names.add(alias.asname or alias.name)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                # `import subprocess as sp` -> `sp`, which `_launcher` checks against the origin.
-                if alias.name in LAUNCHER_ORIGINS:
-                    names.add(alias.asname or alias.name)
+        if not isinstance(node, ast.ImportFrom) or node.level:
+            continue
+        allowed = LAUNCHER_ORIGINS.get(node.module or "")
+        if allowed is None:
+            continue
+        for alias in node.names:
+            if alias.name in allowed:
+                names.add(alias.asname or alias.name)
     return names
 
 
 def _module_aliases(tree: ast.AST) -> dict[str, str]:
-    """Local name -> dotted origin module, for the two prefixes a launcher can come through."""
+    """Dotted prefix -> the origin module it names, for every prefix a launcher can come through.
+
+    Three spellings, one rule: `import subprocess as sp` binds `sp`; `import harness.core.proc`
+    binds the whole path (`harness.core.proc.run(...)`), and binds `harness` too so
+    `harness.core.proc.run` can be rewritten from its first segment; `from harness.core import proc`
+    binds `proc`. Whatever the caller wrote, the *prefix* resolves to an origin and the attribute
+    is checked against that origin's callables.
+    """
     found: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name in LAUNCHER_ORIGINS:
                     found[alias.asname or alias.name] = alias.name
+                    found[alias.name] = alias.name
         elif isinstance(node, ast.ImportFrom) and not node.level:
-            # `from harness.core import proc` -> `proc.run(...)`: the attribute is the wrapper's.
             for alias in node.names:
                 dotted = f"{node.module}.{alias.name}" if node.module else alias.name
                 if dotted in LAUNCHER_ORIGINS:
@@ -110,24 +141,44 @@ def _module_aliases(tree: ast.AST) -> dict[str, str]:
     return found
 
 
+def _dotted(node: ast.expr) -> str | None:
+    """`a.b.c` as a string, or `None` when the chain is not a bare name all the way down."""
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
 def _launcher(node: ast.Call, aliases: set[str], modules: dict[str, str]) -> bool:
-    """Is this call a process launcher, by what its callee *is* rather than what it is called?"""
+    """Is this call a process launcher, by what its callee *is* rather than what it is called?
+
+    One rule for every spelling. A bare name is a launcher when an `ImportFrom` bound it to one
+    (`from harness.core.proc import run as proc_run`); an attribute call is a launcher when the
+    dotted prefix before the attribute resolves to an origin module and the attribute is one of
+    that origin's launchers (`subprocess.run`, `sp.check_output`, `proc.run`,
+    `harness.core.proc.run`). Nothing here matches on a function name alone.
+    """
     func = node.func
     if isinstance(func, ast.Name):
-        return func.id in aliases or func.id in {
-            name for name in LAUNCHER_ORIGINS["subprocess"] if name in aliases
-        }
+        return func.id in aliases
     if not isinstance(func, ast.Attribute):
         return False
-    origin = modules.get(getattr(func.value, "id", ""))
-    if origin is not None and func.attr in LAUNCHER_ORIGINS[origin]:
-        return True
-    # `harness.core.proc.run(...)` spelled out, with no alias in between: the tail is the origin.
-    return bool(
-        isinstance(func.value, ast.Attribute)
-        and getattr(func.value.value, "id", "") == "proc"
-        and func.attr in PROC_LAUNCHERS
-    )
+    chain = _dotted(func.value)
+    if chain is None:
+        return False
+    origin = modules.get(chain)
+    if origin is None:
+        # `import harness.core.proc` binds `harness`; rewrite the first segment through the alias.
+        head, _, rest = chain.partition(".")
+        bound = modules.get(head)
+        origin = f"{bound}.{rest}" if bound and rest else None
+    if origin is None:
+        return False
+    return func.attr in LAUNCHER_ORIGINS.get(origin, frozenset())
 
 
 def _argv_strings(call: ast.Call) -> Iterator[str]:
