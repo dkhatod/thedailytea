@@ -29,7 +29,9 @@ NEW = "backend/app/api/errors.py:99: unused function 'brand_new_dead' (60% confi
 GONE = "backend/app/api/old.py:12: unused function 'long_gone' (60% confidence)"
 
 
-def runner(stdout: str, rc: int, stderr: str = "") -> Callable[..., subprocess.CompletedProcess[str]]:
+def runner(
+    stdout: str, rc: int, stderr: str = ""
+) -> Callable[..., subprocess.CompletedProcess[str]]:
     """A fake `subprocess.run`: what vulture printed and its rc, nothing else."""
 
     def fake(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:

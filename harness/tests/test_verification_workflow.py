@@ -507,18 +507,14 @@ VULTURE_STEP = "Vulture @60 vs baseline (ratchet)"
 
 
 def test_nightly_vulture_triage_job_is_a_baseline_ratchet() -> None:
-    # Dead-code ratchet: vulture @60 measured ~30% precision on backend/app
-    # (spike verdict, 530 findings on the clean tree), far too noisy to gate
-    # PRs -- @100 already does that in verify-static. @60's value here is
-    # triage without FP-gate noise: the job fails ONLY on findings new vs the
-    # committed baseline, so the known-dead set is tolerated (and shrinkable)
-    # while new dead code turns the night red. The compare has ONE owner,
-    # scripts/vulture_ratchet.py (exit 0 green / 1 new / 2 NOT MEASURED); the
-    # land path calls the same script, and its own tests cover the states and
-    # the annotations (scripts/tests/test_vulture_ratchet.py). Its own job,
-    # parallel like drills/schemathesis: folding it into coverage would tangle
-    # a second verdict into that job's observed-rc gate and extend its
-    # critical path for a seconds-long scan.
+    # Dead-code ratchet: @60 measured ~30% precision on backend/app (spike
+    # verdict, 530 findings), too noisy to gate PRs -- @100 already does that in
+    # verify-static. The job fails ONLY on findings new vs the committed baseline,
+    # so the known-dead set is tolerated (and shrinkable) while new dead code
+    # turns the night red. One owner: scripts/vulture_ratchet.py (exit 0/1/2,
+    # states tested in scripts/tests/test_vulture_ratchet.py); the land path
+    # calls it too. Its own job, parallel like drills/schemathesis: folding it
+    # into coverage would tangle a second verdict into that job's observed-rc gate.
     section = _nightly_job("vulture-triage")
     assert "timeout-minutes: 10" in section
     # Same pinned setup as the coverage job (file-wide SHA pinning is
