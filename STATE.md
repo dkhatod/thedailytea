@@ -23,12 +23,12 @@
 
 ## Next command
 
-Re-derive the moved pins at the rebased tip (`uv run python scripts/rederive.py`), then `make tip-audit
-ARGS=--require-tip`, `check_sizes --changed BASE=9b6d5adb5`, `static_delta --base 9b6d5adb5`, the restored
-backend modules + touched vitest + `npm run check` + `edition.e2e.ts`.
+Done: re-derived at the rebased tip (`a2880f116`), walls refreshed and recorded (`f0f4a9710`), suite receipt
+written at this tree; `make tip-audit ARGS=--require-tip` is 66/66. Handoff: the manager's blind review and
+land step; no merge/push from the lane.
 
 ## Last thing that worked
 
-`git rebase origin/land/final5` clean after skipping the two census-only commits and the old walls commit
-(derived files re-derived at the new tip); vitest 172 files / 1714 passed, `npm run check` 0 errors, 3 warnings,
-`edition.e2e.ts` 19 passed, the 3 backend page-air modules 13 passed.
+`make walls-refresh` recorded all four walls at `f0f4a9710` (sabotage 43/43, parameter-proofs 17/17,
+scenarios 49, parity 76) and `make land-suite` wrote the receipt; restored backend modules 13 passed,
+vitest 172 files / 1714 passed, `npm run check` 0 errors / 3 warnings, `edition.e2e.ts` 19 passed.

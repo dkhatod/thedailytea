@@ -83,7 +83,25 @@ Not caused by the lane, but the lane's "59 passed and 2 base-red" was wrong; cor
 - `make quick` / final checks: recorded below and in the report. `verify-changed --plan` at base `9b6d5adb5`
   still routes to the whole suite (deleted `_beat_demo.py` + Playwright configs), so it was not started per HEAD.
 
-## 5. Three lines for the next lane
+## 5. Checks at the final commit
+
+- `uv run pytest backend/tests/test_curated_measure_cells.py backend/tests/test_curated_page_air.py
+  backend/tests/test_curated_page_air_measured.py -q`: **13 passed** (125.99 s) at the rebased tree.
+- `npx vitest --run`: **172 files / 1714 passed** (5.6 s; the lane tip was 171 / 1705, +1 file, +9 tests:
+  7 round-trip + 2 `displayFrom`). Touched files only: 7 files / 130 passed (1.2 s).
+- `npm run check`: **0 errors, 3 warnings in 2 files** (the two pre-existing Svelte warnings).
+- `edition.e2e.ts`: **19 passed** (12.0 s); `edition.e2e.ts + edition.api.e2e.ts` 29 passed pre-revert.
+- 11-spec Playwright census: tip **107 passed / 4 failed / 1 skipped**; base **106 / 5 / 1** (4 same + 1
+  load flake, 12 passed alone).
+- `make check-sizes-changed BASE=9b6d5adb5`: **1 changed file, 0 over budget** (`scripts/check_sizes.py`
+  438/439); `make verify-static-delta BASE=9b6d5adb5`: **PASS, 0 introduced / 0 pre-existing**.
+- `verify_changed.py --base 9b6d5adb5 --plan`: still routes to the whole suite (deleted `_beat_demo.py` +
+  three Playwright configs; no test attributed to the deleted fixtures) — **not started** per HEAD.
+- `make tip-audit ARGS=--require-tip`: after walls-refresh at `f0f4a9710` it was **65/66, 1 red** (only the
+  suite receipt stale at `5624084ece9d`); `make land-suite` on this clean tree writes the receipt and the
+  final audit is **66/66, 0 red, 0 of 4 walls stale** (the receipt commit is the last; changes nothing else).
+
+## 6. Three lines for the next lane
 
 - `plan_of()` builds `plan_{name}.json`; grep for fixture names must include f-string prefixes, and deleting
   `backend/tests/fixtures/*` needs a reader check, not a literal grep.
