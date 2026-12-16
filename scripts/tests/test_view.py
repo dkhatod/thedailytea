@@ -137,7 +137,11 @@ def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
     assert lines, f"view {name} --json printed no rows"
     rows = [json.loads(line) for line in lines]
     assert all(isinstance(row, dict) for row in rows)
-    expected = {"census": {"kind", "id"}, "walls": {"wall", "number", "sha", "state"}}[name]
+    expected = {
+        "census": {"kind", "id"},
+        "walls": {"wall", "number", "sha", "state"},
+        "failures": {"kind", "id", "escape", "existed", "guard", "gap"},
+    }[name]
     for row in rows:
         assert expected <= set(row), f"view {name} --json row lost {expected - set(row)}"
     assert len(rows) == len(view.BY_NAME[name].query())
@@ -214,6 +218,12 @@ def test_every_mode_carries_the_tools_exit_code(
     if name == "census":
         monkeypatch.setattr(view.explain, "render_census", lambda *a, **k: (3, "drifted"))
         expected = 3
+    elif name == "failures":
+        empty = view.escapes.Answer(
+            root=view.ROOT, sha="", dirty=False, since="", until="", days=0, defects=[]
+        )
+        monkeypatch.setattr(view.escapes, "read", lambda *a, **k: empty)
+        expected = 2
     else:
         audit = view.tip_audit.Audit()
         audit.red("anchors", "probe", f"red store probe ({mode})")
@@ -222,7 +232,10 @@ def test_every_mode_carries_the_tools_exit_code(
         monkeypatch.setattr(view, "_audit", lambda: audit)
         expected = 1
     assert view.main([name, *flags]) == expected, f"{name} {mode} dropped the tool's exit code"
-    assert capsys.readouterr().out != "", "a red answer still prints its page or rows"
+    out = capsys.readouterr().out
+    assert out != "" or (name == "failures" and mode == "json"), (
+        "a red answer still prints its page or rows"
+    )
 
 
 def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code() -> None:
@@ -253,7 +266,7 @@ def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, c
     empty = view.View(
         name=row.name,
         reads=row.reads,
-        query=lambda: (),
+        query=lambda _root: (),
         verdict=row.verdict,
         brief=row.brief,
         full=row.full,
