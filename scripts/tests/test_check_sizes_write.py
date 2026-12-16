@@ -1,9 +1,7 @@
 """`--write` records a split or a shrink, and refuses to raise a recorded budget.
 
-The brief's example is the legitimate shape: a split lowers the original (973 -> 782) and adds
-the new file (`test_nightly_lake.py` 215) at its own size. A raise (`pieces.py` 694 -> 701
-written into the budget by `landing-6`, so growth read as named debt) is refused mechanically:
-non-zero, nothing written, the file and both numbers named.
+`landing-6` wrote `pieces.py` 694 -> 701 into the budget, so growth read as named debt; a raise
+is now refused mechanically: non-zero, nothing written, the file and both numbers named.
 """
 
 from __future__ import annotations
@@ -24,10 +22,7 @@ NO_CLAIM = "no claim was made in this checkout"
 
 
 def git(repo: Path, *args: str) -> None:
-    done = proc.run(
-        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
-        cwd=repo,
-    )
+    done = proc.run(("git", "-c", "user.email=t@t", "-c", "user.name=t", *args), cwd=repo)
     assert done.ok, f"git {' '.join(args)} failed: {done.output}"
 
 
@@ -50,6 +45,10 @@ def write(repo: Path, rel: str, count: int) -> None:
     path.write_text("".join(f"x{index} = {index}\n" for index in range(count)))
 
 
+def budgets() -> dict[str, int]:
+    return json.loads(check_sizes.BUDGETS.read_text())
+
+
 def test_write_with_a_path_filter_leaves_other_budgets_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -60,31 +59,23 @@ def test_write_with_a_path_filter_leaves_other_budgets_alone(
     check_sizes.BUDGETS.write_text(
         json.dumps({"backend/tests/other_lane.py": 80}), encoding="utf-8"
     )
+    both = {"backend/tests/mine.py": 60, "backend/tests/other_lane.py": 80}
 
     assert check_sizes.main(["--write", "backend/tests/mine.py"]) == 0
-    assert "1 file(s)" in capsys.readouterr().out
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/mine.py": 60,
-        "backend/tests/other_lane.py": 80,  # the other lane's number, untouched
-    }
+    assert "1 file(s)" in capsys.readouterr().out  # the other lane's number, untouched
+    assert budgets() == both
 
     # A directory names every file under it, so covering other_lane.py's 120 over the recorded
-    # 80 is a raise and refused; back at its recorded 80, the directory records the rest, and a
-    # file under 50 lines is named by it but still gets no budget.
+    # 80 is a raise and refused; back at 80 it records the rest, and a file under 50 lines is
+    # named by it but still gets no budget.
     write(repo, "backend/tests/tiny.py", 20)
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write", "backend/tests"])
     assert exit_info.value.code != 0
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/mine.py": 60,
-        "backend/tests/other_lane.py": 80,
-    }
+    assert budgets() == both
     write(repo, "backend/tests/other_lane.py", 80)
     assert check_sizes.main(["--write", "backend/tests"]) == 0
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/mine.py": 60,
-        "backend/tests/other_lane.py": 80,
-    }
+    assert budgets() == both
 
 
 def test_write_with_a_path_it_cannot_measure_fails_loudly(
@@ -93,10 +84,8 @@ def test_write_with_a_path_it_cannot_measure_fails_loudly(
     """A typo in the filter must not record nothing and read as success."""
     repo = make_repo(tmp_path, monkeypatch)
     write(repo, "docs/note.md", 2)
-
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write", "docs"])
-
     assert "no file in scope" in str(exit_info.value)
     assert not check_sizes.BUDGETS.exists()
 
@@ -113,10 +102,8 @@ def test_write_refuses_to_raise_a_recorded_budget(
         encoding="utf-8",
     )
     original = check_sizes.BUDGETS.read_text()
-
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write", "backend/tests/mine.py"])
-
     assert exit_info.value.code != 0
     assert "backend/tests/mine.py: recorded budget 60, now 61 lines" in capsys.readouterr().err
     assert check_sizes.BUDGETS.read_text() == original  # nothing was written
@@ -124,10 +111,8 @@ def test_write_refuses_to_raise_a_recorded_budget(
     # The whole-tree form checks every covered file, so another lane's raise refuses too.
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write"])
-
     assert exit_info.value.code != 0
-    err = capsys.readouterr().err
-    assert "backend/tests/theirs.py: recorded budget 80, now 120 lines" in err
+    assert "backend/tests/theirs.py: recorded budget 80, now 120 lines" in capsys.readouterr().err
     assert "records a split or a shrink, never growth" in str(exit_info.value)
     assert check_sizes.BUDGETS.read_text() == original
 
@@ -137,31 +122,33 @@ def test_write_records_a_split_that_lowers_the_original_and_adds_the_new_file(
 ) -> None:
     """The legitimate shape: the original goes down, the new file gets its own size."""
     repo = make_repo(tmp_path, monkeypatch)
-    write(repo, "backend/tests/nightly.py", 782)
-    write(repo, "backend/tests/nightly_lake.py", 215)
-    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/nightly.py": 973}), encoding="utf-8")
+    nightly, lake = "backend/tests/nightly.py", "backend/tests/nightly_lake.py"
+    write(repo, nightly, 782)
+    write(repo, lake, 215)
+    check_sizes.BUDGETS.write_text(json.dumps({nightly: 973}), encoding="utf-8")
+    split = {nightly: 782, lake: 215}
 
-    assert (
-        check_sizes.main(["--write", "backend/tests/nightly.py", "backend/tests/nightly_lake.py"])
-        == 0
-    )
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/nightly.py": 782,
-        "backend/tests/nightly_lake.py": 215,
-    }
-
+    assert check_sizes.main(["--write", nightly, lake]) == 0
+    assert budgets() == split
     # Equal to the recorded budget is accepted too; only a raise is refused.
-    assert check_sizes.main(["--write", "backend/tests/nightly_lake.py"]) == 0
-    assert json.loads(check_sizes.BUDGETS.read_text()) == {
-        "backend/tests/nightly.py": 782,
-        "backend/tests/nightly_lake.py": 215,
-    }
+    assert check_sizes.main(["--write", lake]) == 0
+    assert budgets() == split
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The real table must already obey the guard; the dry run writes only a scratch copy."""
+    """The real table obeys the guard; the dry run writes only a scratch copy.
+
+    The whole recorded -> written delta is asserted, not the rows the guard filters on:
+    filtering with the implementation's own predicate (`old >= SMALL_FILE_LINES`) is a test
+    that agrees with the code it checks. Under `SMALL_FILE_LINES` a recorded number is ignored
+    by the gate (`check_sizes.py` falls back to the ceiling), so `--write` replaces a stale
+    sub-50 row rather than ratcheting it, and refusing there would let one stale tiny entry
+    block a whole-tree write. The real tree's whole increase is named below: a second one
+    cannot pass here as "raises nothing".
+    """
+    small = check_sizes.SMALL_FILE_LINES
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
@@ -170,9 +157,9 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
 
     assert check_sizes.main(["--write"]) == 0
     written = json.loads(scratch.read_text())
-    raised = {
-        rel: (old, written[rel])
-        for rel, old in recorded.items()
-        if old >= check_sizes.SMALL_FILE_LINES and written.get(rel, 0) > old
-    }
-    assert raised == {}
+    increased = {r: (o, written[r]) for r, o in recorded.items() if written.get(r, 0) > o}
+    # No recorded budget of 50 lines or more moved up: the guard's claim, on the whole delta.
+    assert {r: pair for r, pair in increased.items() if pair[0] >= small} == {}
+    # The one increase the tree does make: a stale sub-50 row replaced at its measured size,
+    # which is past the rule's line and so a live ratchet where the 38 was ignored by the gate.
+    assert increased == {"backend/app/export_openapi.py": (38, 52)}
