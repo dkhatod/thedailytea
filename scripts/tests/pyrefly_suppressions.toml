@@ -1,15 +1,25 @@
-# Every `# pyrefly: ignore[...]` in the tree that is NOT the house pattern, with the reason it
-# cannot be fixed. `scripts/tests/test_static_argv_parity.py` reads this file: a suppression that
-# is not listed here is red, and a listed one that no longer exists is red too, so this table is a
-# table of reasons and never a budget. Lowering it means deleting a row, which means the removal
-# is visible in the diff — the same shape as `backend/vulture_whitelist.py` one mechanism up.
+# Every `# pyrefly: ignore[...]` and `# type: ignore[...]` in the walked trees that is NOT the
+# house pattern, with the reason it cannot be fixed. `scripts/tests/test_static_argv_parity.py`
+# reads this file: a suppression that is not listed here is red, and a listed one that no longer
+# exists is red too, so this table is a table of reasons and never a budget. Lowering it means
+# deleting a row, which means the removal is visible in the diff — the same shape as
+# `backend/vulture_whitelist.py` one mechanism up.
+#
+# `tool` is omitted for a `# pyrefly: ignore[...]` row (the default, `pyrefly`) and is `type` for a
+# `# type: ignore[...]` one, so the two spellings in one file can never share a row. pyrefly honours
+# both (`# type: ignore[arg-type]` on a bad call reports 0 errors), so a lane could swap one for
+# the other; the walk classifies `# type: ignore[...]` under `scripts/`, `harness/` and `evidence/`
+# — the trees its registry governs (612 pyrefly suppressions, all under scripts/ or harness/) —
+# and deliberately not `backend/`, where 382 legacy mypy-era ignores across 151 files would be
+# 151 invented reasons rather than measured ones. That scope is `_TYPE_IGNORE_DIRS` in the test
+# file, and the excluded trees are stated there, not hidden.
 #
 # The house pattern is free and needs no row: `# pyrefly: ignore[missing-import]` in `scripts/`
 # or `harness/`, where code runs by path rather than by package, so pyrefly cannot resolve the
 # import and the ignore names the rig instead of hiding a finding. Nothing else is free — a
 # narrowed type, a silenced attribute or a bare ignore is a finding someone chose to stop seeing,
 # and `reason` is where they say why. One sentence, at most one file per row copy: if two rows
-# share a file they differ in `kind`, and the shared cause belongs in one of them.
+# share a file they differ in `kind` or `tool`, and the shared cause belongs in one of them.
 #
 # `count` is the exact number of tokenized comments at that site, not a ceiling: a second
 # suppression of the same kind in the same file is a mismatch, not headroom.
@@ -67,3 +77,234 @@ file = "harness/tests/test_capacity_profile.py"
 kind = "bad-argument-type"
 count = 4
 reason = "the hook is called with None on purpose: three sites prove it reads no config, one proves the refusal"
+
+[[suppression]]
+file = "evidence/projection/census.py"
+tool = "type"
+kind = "dict-item"
+count = 1
+reason = "`measure_pages` returns `dict[str, object]`, so `pages[\"bytes\"]` is typed `object`; at run time it is the measured `dict[str, int]` byte table, and removing this ignore gives 1 pyrefly error at :884, `Expected a mapping, got object`, which is a typing artifact over a correct merge."
+
+[[suppression]]
+file = "harness/bin/tdt_test_visibility/agentloop_sections.py"
+tool = "type"
+kind = "no-redef"
+count = 2
+reason = "both imports are the package-relative-first, bare-second fallback for running this tool by path, so the second binding of the same sibling module name is what `no-redef` flags"
+
+[[suppression]]
+file = "harness/bin/tdt_test_visibility/reports.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`value` is `Any` from an untyped lake row, and the `int(value)` conversion's failure is caught right below and turned into the caller's default"
+
+[[suppression]]
+file = "harness/core/capacity.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`pid` is read from the untyped lock-file `meta` dict, so the ternary's `isinstance(pid, int)` narrowing is not carried into `seen.add(key)` by pyrefly"
+
+[[suppression]]
+file = "harness/tests/test_session_report.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`row()` returns its fixture from a raw JSON-shaped dict typed `dict[str, object]`, so `row()[\"source\"]` is `object`; `dict(...)` copies the mapping the fixture stored there"
+
+[[suppression]]
+file = "harness/tests/test_visibility_receipt_adoption.py"
+tool = "type"
+kind = "attr-defined"
+count = 8
+reason = "`a_lake()` is annotated `-> object`, so its duckdb connection's `.execute` is an unknown attribute to pyrefly at each site that runs SQL over that in-memory lake"
+
+[[suppression]]
+file = "harness/tests/test_visibility_receipts.py"
+tool = "type"
+kind = "attr-defined"
+count = 10
+reason = "`a_lake()` is annotated `-> object`, so its duckdb connection's `.execute` is an unknown attribute to pyrefly at each site that runs SQL over that in-memory lake"
+
+[[suppression]]
+file = "harness/tests/test_visibility_reports.py"
+tool = "type"
+kind = "assignment"
+count = 1
+reason = "`every(nodeid, total, **overrides: object)` receives its run tuples as `object` values, so unpacking `overrides.get(...)` into four names is the caller's tuple at run time only"
+
+[[suppression]]
+file = "harness/tests/test_visibility_reports.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`outcome` and `sig` come out of the same `object`-typed `**overrides` tuple, and `add(...)` is handed the tuple the caller wrote at the call site"
+
+[[suppression]]
+file = "harness/tests/test_visibility_reports.py"
+tool = "type"
+kind = "attr-defined"
+count = 4
+reason = "the fixture replaces the real `lake` module with a `types.ModuleType` and assigns `lake_path`/`connect` onto it, so those attributes exist at run time only"
+
+[[suppression]]
+file = "harness/tests/test_visibility_secrecy.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`config=None` is the documented no-config default `VisibilityPlugin` accepts, and this fixture passes it on purpose to test with no config file"
+
+[[suppression]]
+file = "harness/tests/test_visibility_skip_reason.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`config=None` is the documented no-config default the plugin reads; this test pins the open-phase skip reason with no config present"
+
+[[suppression]]
+file = "harness/tests/test_visibility_terminal.py"
+tool = "type"
+kind = "attr-defined"
+count = 2
+reason = "the fixture builds a `types.ModuleType` and assigns `lake_path` and `connect` onto it before substituting it for the real `lake` module, so they exist only at run time"
+
+[[suppression]]
+file = "scripts/cover.py"
+tool = "type"
+kind = "arg-type"
+count = 2
+reason = "`inputs` is the one `dict[str, object]` where the cache-key fields are assembled, and `input_key(**inputs)` takes them as named, typed parameters"
+
+[[suppression]]
+file = "scripts/edition_reel/grab_watching.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`SOURCES` is an untyped literal table, so `source[\"config\"]` is `object`; `dict(...)` copies the mapping the table holds so the zone can be read without mutating it"
+
+[[suppression]]
+file = "scripts/edition_reel/release_checks.py"
+tool = "type"
+kind = "return-value"
+count = 1
+reason = "`tuple(int(primitive[key]) for key in keys)` builds the fixed four-tuple the signature names, but a generator gives pyrefly a variable-length tuple"
+
+[[suppression]]
+file = "scripts/edition_reel/tests/test_page_shots.py"
+tool = "type"
+kind = "union-attr"
+count = 3
+reason = "`plan`/`page` are `dict[str, object]` fixtures, so `plan[\"frames\"]` and `page[\"primitives\"]` are `object` values that hold lists of dicts at run time"
+
+[[suppression]]
+file = "scripts/engine_ab.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`raw` is the decoded changes.json object, so `between` is `tuple[Any, ...]`; the `(*between, \"\", \"\")[:2]` pad is what makes it the two-slot shape `Space` declares"
+
+[[suppression]]
+file = "scripts/mem_profile.py"
+tool = "type"
+kind = "union-attr"
+count = 1
+reason = "`line` was filtered by `_VERDICT.match` one line up, but pyrefly does not carry that comprehension's match into `_VERDICT.match(line).group(1)`"
+
+[[suppression]]
+file = "scripts/mutation_catalogue.py"
+tool = "type"
+kind = "attr-defined"
+count = 2
+reason = "`node` is typed `ast.AST`, which has no column offset; only the `ast.expr`/`ast.stmt` subclasses the parser actually yields carry `col_offset`/`end_col_offset`"
+
+[[suppression]]
+file = "scripts/mutation_select.py"
+tool = "type"
+kind = "attr-defined"
+count = 4
+reason = "`_harness()` hands back the `lake` module untyped, so `connect`/`ensure_schema` and the duckdb connection's `execute` are unknown attributes to pyrefly"
+
+[[suppression]]
+file = "scripts/page_end.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`paper` is `PagePlan | None`; the `listed = ... if paper is not None else ()` guard empties the loop when it is None, and pyrefly does not carry that into the call"
+
+[[suppression]]
+file = "scripts/quarantine.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`raw` is `str | None` from the environment, so `int(raw)` is the validation itself: the `except (TypeError, ValueError)` below turns a None or non-number into a Refusal"
+
+[[suppression]]
+file = "scripts/sabotage_selftest.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`fields` is a `dict[str, object]` of fixture values merged with the caller's overrides, and `Entry(**fields)` is where the dataclass checks their shape"
+
+[[suppression]]
+file = "scripts/tests/test_flake_hunt.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`record`'s `**kwargs: object` hook captures the timeout the runner passes, and `seen` is a `list[float]` the test compares against the value it asked for"
+
+[[suppression]]
+file = "scripts/tests/test_plan_reader.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`plan` is a `dict[str, object]` fixture, so `plan[\"pages\"]` is `object`; it is the list of pages the test wrote one line up and `len()` measures it"
+
+[[suppression]]
+file = "scripts/tests/test_verdict.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`facts` is a `dict[str, object]` of fixture values merged with the caller's overrides, and `Basis(**facts)` is where the dataclass checks their shape"
+
+[[suppression]]
+file = "scripts/tests/test_verdict_base.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`facts` is a `dict[str, object]` of fixture values merged with the caller's overrides, and `Basis(**facts)` is where the dataclass checks their shape"
+
+[[suppression]]
+file = "scripts/tests/test_verify_changed.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`base` is a `dict[str, object]` of fixture values merged with overrides, and `Selection(**base)` is where the dataclass checks their shape"
+
+[[suppression]]
+file = "scripts/verdict.py"
+tool = "type"
+kind = "arg-type"
+count = 1
+reason = "`row` is a decoded lake row typed `dict[str, object]`, so `int(row.get(\"peak_mb\") or 0)` is flagged though the value is a JSON number at run time"
+
+[[suppression]]
+file = "scripts/verdict.py"
+tool = "type"
+kind = "override"
+count = 1
+reason = "argparse types `error` as `NoReturn` because it exits; `Usage.error` raises `SystemExit(USAGE)` but declares `-> None`, and that return mismatch is the override pyrefly flags"
+
+[[suppression]]
+file = "scripts/verdict_lake.py"
+tool = "type"
+kind = "attr-defined"
+count = 3
+reason = "`open_lake` is annotated `-> object`, so the duckdb connection's `.execute`/`.close` are unknown attributes to pyrefly at all three sites"
+
+[[suppression]]
+file = "scripts/verdict_sources.py"
+tool = "type"
+kind = "attr-defined"
+count = 1
+reason = "`_rows` takes `conn: object`, so its `.execute` is an unknown attribute to pyrefly; every caller passes a duckdb connection"
