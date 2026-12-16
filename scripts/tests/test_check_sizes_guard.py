@@ -96,3 +96,14 @@ def test_the_real_census_row_carries_its_written_reason() -> None:
     """Existing named debt keeps its reason: `evidence/projection/census.py` 929."""
     reasons = json.loads((SCRIPTS / REASONS).read_text(encoding="utf-8"))
     assert "CLASSES map" in reasons["evidence/projection/census.py"]
+
+
+def test_every_written_reason_names_a_file_currently_over_its_ceiling() -> None:
+    """A stale or renamed path may not park a permanent silent exemption."""
+    reasons = json.loads((SCRIPTS / REASONS).read_text(encoding="utf-8"))
+    over = {rel for rel, size, ceiling in check_sizes.tracked_files() if size > ceiling}
+    stale = sorted(set(reasons) - over)
+    assert not stale, (
+        f"scripts/{REASONS} names {stale} which no longer name an in-scope file over its "
+        "ceiling; remove the stale key or fix the path"
+    )

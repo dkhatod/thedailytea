@@ -112,8 +112,6 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("session-report", ("make session-report",)),
     ("adoption", ("make adoption",)),
     ("reviews", ("make reviews",)),
-    ("escapes", ("make escapes",)),
-    ("view", ("make view",)),
     ("life", ("make life",)),
     ("card", ("make card",)),
     ("scorecard", ("make scorecard",)),

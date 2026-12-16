@@ -20,9 +20,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, get_args
 
 import pytest
+from pydantic import SecretStr
 from pydantic_core import PydanticUndefined
 
 REPO = Path(__file__).resolve().parents[2]
@@ -134,33 +135,105 @@ def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
     assert "TDT_SECRETS_KEY" not in out
 
 
-def test_the_printed_env_names_are_the_ones_settings_reads(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Honour the claim against the real model: the printed names set the field, `TDT_` does not."""
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/db")
-    monkeypatch.setenv("SECRETS_KEY", "x" * 32)
-    for name in (
-        "EDITION_PAGES_MAX",
-        "TDT_EDITION_PAGES_MAX",
-        "TDT_PERFORMANCE_DIR",
-        "PERFORMANCE_DIR",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("EDITION_PAGES_MAX", "7")
-    assert Settings(_env_file=None).edition_pages_max == 7
-    monkeypatch.delenv("EDITION_PAGES_MAX")
-    monkeypatch.setenv("TDT_EDITION_PAGES_MAX", "7")
-    assert Settings(_env_file=None).edition_pages_max == 100, "TDT_EDITION_PAGES_MAX is not read"
-    monkeypatch.delenv("TDT_EDITION_PAGES_MAX")
-    for name in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
-        monkeypatch.setenv(name, f"/{name}")
-        assert Settings(_env_file=None).performance_dir == f"/{name}"
-        monkeypatch.delenv(name)
-    printed = config_explain._env_names(
-        "edition_pages_max", Settings.model_fields["edition_pages_max"]
-    )
-    assert printed == ["EDITION_PAGES_MAX"]
-    aliased = config_explain._env_names("performance_dir", Settings.model_fields["performance_dir"])
-    assert aliased == ["PERFORMANCE_DIR", "TDT_PERFORMANCE_DIR"]
+def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
+    """A valid env value for the field that differs from its default."""
+    explicit: dict[str, str] = {
+        "database_url": "postgresql://u:p@localhost/moved",
+        "secrets_key": "y" * 40,
+        "database_direct_url": "postgresql://u:p@localhost/moved-direct",
+        "test_database_url": "postgresql://u:p@localhost/moved-test",
+        "signup_mode": "invite",
+        "allowed_origins": "https://tea.example.com",
+        "timezone": "Europe/Paris",
+        "performance_dir": "/tmp/tdt-performance",
+        "public_base_url": "https://tea.example.com",
+        "spotify_client_id": "moved-spotify-client",
+        "spotify_client_secret": "moved-spotify-secret",
+        "environment": "test",
+    }
+    if key in explicit:
+        return explicit[key]
+    annotation = field.annotation
+    if annotation is int:
+        return str(field.default + 1)
+    if annotation is Path or Path in get_args(annotation):
+        return str(tmp_path)
+    if annotation is str:
+        return f"moved-{key}"
+    raise AssertionError(f"no env value rule for Settings field {key!r} ({annotation!r})")
+
+
+def _value_of(settings: Settings, key: str) -> Any:
+    """Comparable value: secrets unwrapped, paths/URLs/enums as strings, ints as ints."""
+    value = getattr(settings, key)
+    if isinstance(value, SecretStr):
+        return value.get_secret_value()
+    if value is None or isinstance(value, int):
+        return value
+    return str(value)
+
+
+def test_the_printed_env_names_are_the_ones_settings_reads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Honour the claim against every field of the real model.
+
+    For each field, every env name `config_explain._env_names` prints sets the field from its
+    env var, and an unprinted `TDT_<FIELD>` does not. A field the helper gives no env name is
+    skipped by the helper's own rule.
+    """
+    required = {
+        "DATABASE_URL": "postgresql://u:p@localhost/db",
+        "SECRETS_KEY": "x" * 32,
+    }
+
+    def restore(name: str) -> None:
+        if name in required:
+            monkeypatch.setenv(name, required[name])
+        else:
+            monkeypatch.delenv(name, raising=False)
+
+    for key, field in Settings.model_fields.items():
+        for name in set(config_explain._env_names(key, field)) | {f"TDT_{key.upper()}"}:
+            monkeypatch.delenv(name, raising=False)
+    for name, value in required.items():
+        monkeypatch.setenv(name, value)
+    baseline = Settings(_env_file=None)
+
+    checked = 0
+    skipped: list[str] = []
+    for key, field in Settings.model_fields.items():
+        printed = config_explain._env_names(key, field)
+        if not printed:
+            skipped.append(key)
+            continue
+        checked += 1
+        moved = _moved_env_value(key, field, tmp_path)
+        expected = field.default + 1 if field.annotation is int else moved
+        for env_name in printed:
+            monkeypatch.setenv(env_name, moved)
+            try:
+                settings = Settings(_env_file=None)
+            finally:
+                restore(env_name)
+            assert _value_of(settings, key) == expected, (
+                f"{key}: printed env name {env_name} did not set the field to {expected!r}"
+            )
+            assert _value_of(settings, key) != _value_of(baseline, key), (
+                f"{key}: printed env name {env_name} did not move the field off its baseline"
+            )
+        unprinted = f"TDT_{key.upper()}"
+        if unprinted not in printed:
+            monkeypatch.setenv(unprinted, moved)
+            try:
+                ignored = Settings(_env_file=None)
+            finally:
+                restore(unprinted)
+            assert _value_of(ignored, key) == _value_of(baseline, key), (
+                f"{key}: unprinted {unprinted} changed the field"
+            )
+    assert checked + len(skipped) == len(Settings.model_fields)
+    assert checked > 0
 
 
 def test_an_unknown_key_exits_one_and_is_not_a_model_failure() -> None:
