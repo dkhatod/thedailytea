@@ -61,8 +61,11 @@ EVIDENCE_PATHS: tuple[str, ...] = (
 
 #: The integration tip. Commits and diff are measured from the merge-base with this ref, never
 #: from a caller-supplied base that may be behind it: a lane sitting on the tip has 0 commits and
-#: an empty diff whichever `--base` was named. `--base` is only a fallback if this ref is absent.
+#: an empty diff whichever `--base` was named. `origin/land/final5` is preferred when it exists
+#: so a stale local `refs/heads/land/final5` cannot inflate a lane's commit count; the local ref
+#: is the fallback, and `--base` is used only if neither ref resolves.
 INTEGRATION = "land/final5"
+ANCHOR_REFS: tuple[str, ...] = ("origin/land/final5", "land/final5")
 
 #: The machine-readable field the template asks for, on its own line: `First move: <command>`.
 #: Parsed before any prose so a score never depends on a heading an agent happened to write.
@@ -222,16 +225,15 @@ def looks_like_command(value: str, *, path_ok: bool = True) -> bool:
         return False
     if head in COMMANDS:
         return True
-    if EXEC_PATH.match(head) and (path_ok or rest):
+    if not EXEC_PATH.match(head):
+        return False
+    if path_ok or rest:
         return True
     return bool(FLAG.search(rest) or SHELL_OP.search(line))
 
 
-def section_under(text: str, heading: re.Pattern[str]) -> str:
+def section_at(text: str, match: re.Match[str]) -> str:
     """The matched heading line and everything up to the next heading of any level."""
-    match = heading.search(text)
-    if match is None:
-        return ""
     following = NEXT_HEADING.search(text, match.end())
     end = following.start() if following else len(text)
     return text[match.start() : end]
@@ -263,16 +265,19 @@ def command_in_section(section: str) -> bool:
 
 def first_move_record(text: str) -> tuple[str, bool]:
     """The usable first-move source, and whether a record exists but names no command."""
-    field = FIRST_MOVE_FIELD.search(text)
-    if field is not None and looks_like_command(field.group(1)):
-        return "field", False
-    heading = FIRST_MOVE.search(text)
-    if heading is not None and command_in_section(section_under(text, FIRST_MOVE)):
-        return "legacy heading", False
-    log = LOG_HEADING.search(text)
-    if log is not None and command_in_section(section_under(text, LOG_HEADING)):
-        return "legacy LOG row", False
-    recognised = field is not None or heading is not None or log is not None
+    fields = list(FIRST_MOVE_FIELD.finditer(text))
+    for field in fields:
+        if looks_like_command(field.group(1)):
+            return "field", False
+    headings = list(FIRST_MOVE.finditer(text))
+    for heading in headings:
+        if command_in_section(section_at(text, heading)):
+            return "legacy heading", False
+    logs = list(LOG_HEADING.finditer(text))
+    for log in logs:
+        if command_in_section(section_at(text, log)):
+            return "legacy LOG row", False
+    recognised = bool(fields or headings or logs)
     return "", recognised
 
 
@@ -324,7 +329,16 @@ class LaneTrace:
         return "unscorable: no commits and no first-move record"
 
 
-def trace(lane: str, base: str) -> LaneTrace:
+def resolve_anchor(base: str) -> tuple[str, bool]:
+    """The ref commits/diff are measured from, and whether `base` was used as a fallback."""
+    for ref in ANCHOR_REFS:
+        code, _ = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if code == 0:
+            return ref, False
+    return base, True
+
+
+def trace(lane: str, base: str, anchor: str | None = None) -> LaneTrace:
     branch = f"lane/{lane}"
     code, _ = git("show-ref", "--verify", "--quiet", f"refs/heads/{branch}")
     if code != 0:
@@ -336,10 +350,8 @@ def trace(lane: str, base: str) -> LaneTrace:
     # Branch-only commits and diff against the merge-base with the integration tip. A caller base
     # behind the tip must not credit the lane with commits already landed; a lane sitting on the
     # tip has an empty range here under any `--base`.
-    anchor = INTEGRATION
-    code, _ = git("rev-parse", "--verify", "--quiet", f"{INTEGRATION}^{{commit}}")
-    if code != 0:
-        anchor = base
+    if anchor is None:
+        anchor, _fallback = resolve_anchor(base)
     code, merge_base = git("merge-base", anchor, branch)
     commits = 0
     diff_hits: tuple[str, ...] = ()
@@ -377,7 +389,13 @@ def trace(lane: str, base: str) -> LaneTrace:
     )
 
 
-def render(traces: Sequence[LaneTrace], base: str) -> str:
+def render(
+    traces: Sequence[LaneTrace],
+    base: str,
+    anchor: str = INTEGRATION,
+    *,
+    fallback: bool = False,
+) -> str:
     rows = [
         (
             "lane",
@@ -402,7 +420,17 @@ def render(traces: Sequence[LaneTrace], base: str) -> str:
             )
         )
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
-    lines = [f"arm trace (git only, no lake) · base {base} · {len(traces)} lane(s)", ""]
+    if fallback:
+        anchor_line = f"anchor: merge-base(branch, {anchor}) (fallback --base; no land/final5 ref)"
+    elif base not in (anchor, INTEGRATION):
+        anchor_line = f"anchor: merge-base(branch, {anchor}) (--base {base} ignored)"
+    else:
+        anchor_line = f"anchor: merge-base(branch, {anchor})"
+    lines = [
+        f"arm trace (git only, no lake) · {len(traces)} lane(s)",
+        anchor_line,
+        "",
+    ]
     for index, row in enumerate(rows):
         cells = [cell.ljust(widths[i]) for i, cell in enumerate(row)]
         lines.append("  ".join(cells).rstrip())
@@ -466,7 +494,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if code != 0:
         print(f"arm-trace: base {opts.base!r} is not a commit in this tree", file=sys.stderr)
         return 2
-    print(render([trace(lane, opts.base) for lane in lanes], opts.base))
+    anchor, fallback = resolve_anchor(opts.base)
+    print(
+        render(
+            [trace(lane, opts.base, anchor=anchor) for lane in lanes],
+            opts.base,
+            anchor,
+            fallback=fallback,
+        )
+    )
     return 0
 
 
