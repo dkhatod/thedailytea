@@ -56,7 +56,14 @@ class Report:
         return 0
 
 
-def render(report: Report) -> str:
+def render(report: Report, *, brief: bool = False) -> str:
+    """The page, and with `brief` the grep a reader actually runs.
+
+    A brief page carries the header, then only rows that are red or could not look, then the names
+    of the manual rows - never the green rows and never a manual reason, because six reasons are
+    over a kilobyte and the reader who wants one asks for the page that prints it. Red text is
+    clipped shorter here, and the full page keeps it at the length it always had.
+    """
     if report.dirty:
         named = "\n".join(f"  {path}" for path in report.dirty[:10])
         more = "" if len(report.dirty) <= 10 else f"\n  (+{len(report.dirty) - 10} more)"
@@ -81,14 +88,16 @@ def render(report: Report) -> str:
         )
     )
     lines = [head]
-    for outcome in rows:
+    shown = [r for r in rows if r.reds or r.unmeasured] if brief else rows
+    cap = 90 if brief else 150
+    for outcome in shown:
         flag = ""
         if outcome.reds:
-            flag = "  <-- " + outcome.reds[0][:150]
+            flag = "  <-- " + outcome.reds[0][:cap]
         elif outcome.unmeasured:
             # Its own class, in its own words: this row did not find a broken tree, it could not
             # look. Painted as a red it read exactly like `answer ✗` (the review's finding).
-            flag = "  <-- NOT MEASURED (not a red): " + outcome.unmeasured[0][:130]
+            flag = "  <-- NOT MEASURED (not a red): " + outcome.unmeasured[0][:cap]
         slow = " slow:" if outcome.seconds > 20 else ""
         invoker = f"manual: {outcome.accepted}" if outcome.accepted else (outcome.invoked or "—")
         refused = "accepted" if outcome.row.invalid.triggered else ("✓" if outcome.refuse else "✗")
@@ -105,6 +114,10 @@ def render(report: Report) -> str:
             lines.append(
                 f"  {'':<18}{'':>7}  refuse accepted (no cheap falsifier): {outcome.refuse_note}"
             )
+    if brief:
+        manuals = [r.row.name for r in rows if r.accepted]
+        if manuals:
+            lines.append(f"  manual, reasons on --full: {', '.join(manuals)}")
     if report.manifest.unlanded:
         lines.append(f"  NOT ON THIS TREE ({len(report.manifest.unlanded)}):")
         for absent in report.manifest.unlanded:

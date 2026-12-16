@@ -649,6 +649,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", default=str(ROOT), help="the tree the commands run in")
     parser.add_argument("--only", default=None, help="one row by name, for a builder's own check")
     parser.add_argument(
+        "--full",
+        action="store_true",
+        help="every row and every manual reason; the page as it printed before",
+    )
+    parser.add_argument(
         "--allow-dirty",
         action="store_true",
         help="skip the exit 2 on a modified tree (this tool's tests only; the gate never uses it)",
@@ -660,7 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"selftest: CONFIG — {err}", file=sys.stderr)
         return 1
     report = audit(manifest, root=Path(args.root), allow_dirty=args.allow_dirty, only=args.only)
-    print(render(report))
+    print(render(report, brief=not args.full))
     return report.exit_code()
 
 
