@@ -1,0 +1,67 @@
+{
+  "pinned": {
+    "live": 278,
+    "manual": 9,
+    "one-shot": 1,
+    "orphan": 2
+  },
+  "note": "One row per module a gate cannot reach, from `scripts/reachable.py`. `manual` is a module a make target or a registry row names and no gate runs. `one-shot` is a module a *document* tells a human to run and nothing else reaches -- a one-time fetch or a rebuild path, typed once. Both keep a reason AND an expiry, because a person's judgement is not a gate's. `orphan` is a module no recipe, registry row, import, command line or doc command names: the deletion queue, and the only state a row leaves by deletion. `declared` is the dynamic-entry class (importlib, `python -m pkg`, a path assembled from parts): it names the module that enters it, and that module must itself be live, so a declaration cannot bless a dead file. A row is never added to quiet a count: a new module must be wired to a gate, and a row is deleted when its module heals.",
+  "manual": {
+    "harness/scorecard/__main__.py": {
+      "why": "`make scorecard` writes the usage page a person reads; no gate reads it",
+      "expires": "2027-06-30"
+    },
+    "scripts/brief_check.py": {
+      "why": "`make brief-check` is the refusal a manager runs on a brief before handing it out",
+      "expires": "2027-01-05"
+    },
+    "scripts/cover.py": {
+      "why": "`make cover` prints one front's band count, display step and rung; an inspection",
+      "expires": "2027-03-01"
+    },
+    "scripts/gen_schema_doc.py": {
+      "why": "`make schema-doc` regenerates docs/schema.md from a live database; `ARGS=--check` is its drift form, and no gate passes it",
+      "expires": "2027-06-30"
+    },
+    "scripts/instruments.py": {
+      "why": "`make instruments` prints what each instrument's green is worth; the table is the answer",
+      "expires": "2027-06-30"
+    },
+    "scripts/judge.py": {
+      "why": "`make judge` prints a stored plan's badness, one decision row per `{kind, code, params}`",
+      "expires": "2027-03-01"
+    },
+    "scripts/land_gate.py": {
+      "why": "`make land-gate` re-runs the static gate at a merge sha and records the lake row",
+      "expires": "2027-06-30"
+    },
+    "scripts/page_end.py": {
+      "why": "`make page-end` prints, per page and frame, why the page ended where it did",
+      "expires": "2027-03-01"
+    },
+    "scripts/plan_reader.py": {
+      "why": "imported by scripts/page_end.py, which only the target above runs",
+      "expires": "2027-03-01"
+    }
+  },
+  "one-shot": {
+    "scripts/fetch_models.py": {
+      "why": "`backend/app/core/models/README.md:55` tells a human to run `uv run python scripts/fetch_models.py --all`: the 1.4 GB model files are not in git, so this is a one-time fetch that verifies each md5 against tools.json, and no gate can own it",
+      "expires": "2027-06-30"
+    }
+  },
+  "orphan": {
+    "scripts/check_page_contract.py": {
+      "why": "named only in `evidence/reds.jsonl`, `evidence/tier/table.tsv`, a comment in `frontend/src/lib/server/fixtures.ts` and its own docstring; no recipe, registry row, import, command line or doc command runs it, and the conformance check it made reads editions from a database no gate has"
+    },
+    "scripts/gen_font_metrics.py": {
+      "why": "named only in comments and one error message in `backend/app/composition/typography.py`, in two design paragraphs and in `evidence/tier/table.tsv`; no recipe, registry row, import, command line or doc command runs it, and the metric table it emitted is committed data"
+    }
+  },
+  "declared": {
+    "scripts/export_tokens.py": {
+      "reason": "loaded by `spec_from_file_location` on a path assembled from parts, so no import statement and no command line spells the file",
+      "via": "backend/tests/test_curated_tokens.py"
+    }
+  }
+}

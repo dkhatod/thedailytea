@@ -256,6 +256,17 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="reachable",
+        does=(
+            "prints, per module under `scripts/` and `harness/`, whether a gate reaches it, a "
+            "person's target does, or nothing does"
+        ),
+        because=(
+            "the page is the answer and it always prints one; its `--check` is the gate, and that "
+            "rides `verify-static`, where a module nothing names is red"
+        ),
+    ),
+    NonGate(
         target="reds",
         does=(
             "runs the two suites that can report reds, then reads `evidence/reds.jsonl`: one row "
