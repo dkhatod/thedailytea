@@ -1,5 +1,10 @@
 # HOWTO-tooling — the commands, the reds, the reads
 
+**TL;DR:** four answers a lane actually needs — `make search TERM=<pattern>` (resolves a binary by running it and
+refuses rather than answering empty), `make brief-check BRIEF=<path>` (exit 2 means *nothing was checkable*, not a pass),
+`make verify-changed BASE=<sha>` (only the tests your diff owns), and the **material map** at the bottom: machine-readable
+printed issues live in `harness-local/cache/compose/`, and everything under `corpus/` is a *pool*, not an issue.
+
 Moved verbatim from `HEAD.md` on 2026-12-14 (the 8.8 KB split). `HEAD.md` is still the
 law; this is the detail it points at.
 
