@@ -5,8 +5,10 @@ The rule lives in `docs/harness/REVIEW.md`: a landing proceeds only with verdict
 to `FOLLOWUPS.md`. `trustworthy with the stated gap` must record its gap (`could_not_check`
 non-empty or a non-empty `gap` key), while plain `trustworthy` needs none. This file pins each
 refusal by the CLI's real exit code and named reason: a blocker (1), a non-landable verdict (1),
-an unstated gap (1), a malformed/missing-key/empty-field verdict file (1), and an absent file (2,
-NOT MEASURED). The happy path exits 0 and prints the follow-up row.
+an unstated gap (1), a malformed/missing-key/empty-field verdict file (1), a follow-up without
+exactly one class marker `class: <name>` or `one-off: <why>` (1), a follow-up naming a class with
+no row in `scripts/defect_classes.json` (1, CLASS WITHOUT A ROW), and an absent file (2, NOT
+MEASURED). The happy path exits 0 and prints the follow-up row.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ def _verdict(**changes: Any) -> dict[str, Any]:
                 "finding": "the comment says 167 while the pin holds 168",
                 "owner": "scripts owner",
                 "reversal": "trivial (one comment line)",
+                "one-off": "a single stale comment in one file",
             }
         ],
         "could_not_check": ["fresh-clone adoption proof"],
@@ -168,3 +171,54 @@ def test_the_gap_key_records_the_stated_gap(tmp_path: Path) -> None:
     path = _write(tmp_path, data)
     done = _run("--check", str(path))
     assert done.code == 0, f"stdout={done.stdout!r} stderr={done.stderr!r}"
+
+
+def test_a_one_off_followup_exits_0(tmp_path: Path) -> None:
+    path = _write(tmp_path, _verdict())
+    done = _run("--check", str(path))
+    assert done.code == 0, f"stdout={done.stdout!r} stderr={done.stderr!r}"
+
+
+def test_a_followup_naming_a_class_with_a_row_exits_0(tmp_path: Path) -> None:
+    followup = {
+        "finding": "a queue built without the cost signal wrote null rows",
+        "owner": "taxonomy owner",
+        "reversal": "revert the guard row",
+        "class": "cost-signal-lost",
+    }
+    path = _write(tmp_path, _verdict(followups=[followup]))
+    done = _run("--check", str(path))
+    assert done.code == 0, f"stdout={done.stdout!r} stderr={done.stderr!r}"
+
+
+def test_a_followup_naming_a_class_without_a_row_reds(tmp_path: Path) -> None:
+    followup = {
+        "finding": "a failure no gate names",
+        "owner": "scripts owner",
+        "reversal": "add the row",
+        "class": "a-class-nobody-filed",
+    }
+    path = _write(tmp_path, _verdict(followups=[followup]))
+    done = _run("--check", str(path))
+    assert done.code == 1
+    assert "CLASS WITHOUT A ROW: followup 0 names class a-class-nobody-filed" in done.stderr
+
+
+@pytest.mark.parametrize("marker", [{}, {"class": "cost-signal-lost", "one-off": "why"}])
+def test_a_followup_without_exactly_one_class_marker_reds(
+    tmp_path: Path, marker: dict[str, str]
+) -> None:
+    followup = {"finding": "f", "owner": "o", "reversal": "r", **marker}
+    path = _write(tmp_path, _verdict(followups=[followup]))
+    done = _run("--check", str(path))
+    assert done.code == 1
+    assert "followup 0 needs exactly one of class or one-off" in done.stderr
+
+
+@pytest.mark.parametrize("marker", ["class", "one-off"])
+def test_an_empty_class_marker_reds(tmp_path: Path, marker: str) -> None:
+    followup = {"finding": "f", "owner": "o", "reversal": "r", marker: "   "}
+    path = _write(tmp_path, _verdict(followups=[followup]))
+    done = _run("--check", str(path))
+    assert done.code == 1
+    assert f"followup 0 empty {marker}" in done.stderr

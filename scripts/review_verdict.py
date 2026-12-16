@@ -6,14 +6,17 @@ closing block) writes `harness-local/agent-workflow/reviews/<lane>.json`:
     {"lane": "lane/x", "sha": "<reviewed tip>",
      "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",
      "blockers": [{"claim": "...", "command": "...", "exit": 1}],
-     "followups": [{"finding": "...", "owner": "...", "reversal": "..."}],
+     "followups": [{"finding": "...", "owner": "...", "reversal": "...",
+                    "class": "<name>" | "one-off": "<why>"}],
      "could_not_check": ["..."], "gap": "..."}
 
 A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
 `blockers: []`. `trustworthy with the stated gap` must record its gap in `could_not_check`
 (non-empty) or the optional `gap` string (non-empty); plain `trustworthy` needs none. Any blocker
-reopens the lane; every follow-up is appended to `FOLLOWUPS.md`. The validator prints the
-follow-up rows (`--followups` prints only those rows).
+reopens the lane; every follow-up is appended to `FOLLOWUPS.md`. Each follow-up carries exactly
+one class marker: `class: <name>` must name a row in `scripts/defect_classes.json` (otherwise
+`--check` reds `CLASS WITHOUT A ROW`), while `one-off: <why>` stays in `FOLLOWUPS.md`. The
+validator prints the follow-up rows (`--followups` prints only those rows).
 
     uv run python scripts/review_verdict.py --check <verdict.json>
     uv run python scripts/review_verdict.py --followups <verdict.json>
@@ -21,7 +24,8 @@ follow-up rows (`--followups` prints only those rows).
 | exit | means |
 | ---- | ----- |
 | 0 | landable: parses, required keys, landable verdict, `blockers == []`, `lane`/`sha` set |
-| 1 | refused by name: `BAD VERDICT FILE` / `NOT LANDABLE` / `BLOCKED` / `UNSTATED GAP` |
+| 1 | refused by name: `BAD VERDICT FILE` / `NOT LANDABLE` / `BLOCKED` / `CLASS WITHOUT A ROW` |
+|   | `UNSTATED GAP` |
 | 2 | `NOT MEASURED`: the verdict file is absent |
 
 **What it cannot see.** It cannot tell whether a verdict was earned, only that the reviewer signed
@@ -44,6 +48,8 @@ GAPFUL = "trustworthy with the stated gap"
 NOT_LANDABLE = "not yet worth reading"
 BLOCKER_KEYS = ("claim", "command", "exit")
 FOLLOWUP_KEYS = ("finding", "owner", "reversal")
+MARKERS = ("class", "one-off")
+ROSTER = Path(__file__).resolve().parent / "defect_classes.json"
 
 
 class Refused(Exception):
@@ -79,6 +85,7 @@ def load(path: Path) -> dict[str, Any]:
         _require_shape(blocker, BLOCKER_KEYS, f"blocker {index}")
     for index, followup in enumerate(data["followups"]):
         _require_shape(followup, FOLLOWUP_KEYS, f"followup {index}")
+        _require_marker(followup, index)
     return data
 
 
@@ -90,7 +97,30 @@ def _require_shape(entry: object, keys: tuple[str, ...], label: str) -> None:
             raise Refused(f"BAD VERDICT FILE: {label} missing key {key}")
 
 
-def check(data: dict[str, Any]) -> str:
+def _require_marker(entry: dict[str, Any], index: int) -> None:
+    present = [key for key in MARKERS if key in entry]
+    if len(present) != 1:
+        raise Refused(f"BAD VERDICT FILE: followup {index} needs exactly one of class or one-off")
+    value = entry[present[0]]
+    if not isinstance(value, str) or not value.strip():
+        raise Refused(f"BAD VERDICT FILE: followup {index} empty {present[0]}")
+
+
+def roster_classes(path: Path = ROSTER) -> set[str]:
+    """The class names in `scripts/defect_classes.json`, refusing a missing or malformed roster."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise Refused(f"BAD ROSTER: {path.name}: {exc}") from exc
+    rows = data.get("classes") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise Refused(f"BAD ROSTER: {path.name}: classes must be a list")
+    return {
+        row["class"] for row in rows if isinstance(row, dict) and isinstance(row.get("class"), str)
+    }
+
+
+def check(data: dict[str, Any], *, roster: Path = ROSTER) -> str:
     """Return the OK line, or raise `Refused` with the refusal a lander acts on."""
     verdict = data["verdict"]
     if verdict == NOT_LANDABLE:
@@ -102,6 +132,15 @@ def check(data: dict[str, Any]) -> str:
             str(blocker.get("claim", "unnamed blocker")) for blocker in data["blockers"]
         )
         raise Refused(f"BLOCKED: blockers non-empty: {claims}")
+    named = [(index, row["class"]) for index, row in enumerate(data["followups"]) if "class" in row]
+    if named:
+        known = roster_classes(roster)
+        for index, name in named:
+            if name not in known:
+                raise Refused(
+                    f"CLASS WITHOUT A ROW: followup {index} names class {name} with no row in "
+                    "scripts/defect_classes.json"
+                )
     gap = data.get("gap")
     if verdict == GAPFUL and not (
         data["could_not_check"] or (isinstance(gap, str) and gap.strip())

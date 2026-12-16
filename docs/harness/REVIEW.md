@@ -1,5 +1,10 @@
 # Blind review — the seventh artefact, and the only one that can overrule the author
 
+**TL;DR:** a review overrules the author only with the five independence conditions and a named
+sha; its verdict is a fixed JSON file, `scripts/review_verdict.py --check` gates the land, every
+follow-up goes to `FOLLOWUPS.md`, and a follow-up that is a *class* also gets a guarded row in
+`scripts/defect_classes.json` (`scripts/tests/test_defect_classes.py`).
+
 **Why it belongs in the kit.** Every other artefact measures; this one **disagrees**. Tonight it found what no metric did: seven
 checks running in no workflow, an `AGENTS.md` claim that was false in three copies, six instruments invoked by nothing, a
 `capacity-report` printing `—` with exit 0. In each case the author's own summary was confident and wrong.
@@ -61,6 +66,19 @@ could not run. `trustworthy with the stated gap` is refused unless the gap is re
 
 **Rule.** A landing may proceed only with verdict `trustworthy` or `trustworthy with the stated gap` AND
 `blockers: []`; every `followups` entry is appended to `FOLLOWUPS.md`; `blockers` non-empty reopens the lane.
+
+**A follow-up that is a class gets a defect row.** The manager classifies each `followups` entry
+with one marker: `"class": "<name>"` or `"one-off": "<why>"`. A `class` must name a row in
+`scripts/defect_classes.json` — otherwise `scripts/review_verdict.py --check` exits 1
+(`CLASS WITHOUT A ROW`); a `one-off` stays in `FOLLOWUPS.md`. A row is
+`{class, finding, guard, since, owner}`, where `since` is the ISO date the class was first
+identified, the document's `measured` is `{at, base}` (the date and sha the roster was last
+re-measured at), and `guard` is a real pytest nodeid (`<path>.py::test_name`).
+`scripts/tests/test_defect_classes.py` reds if a row has no guard, a class is duplicated,
+`measured` or `since` is missing/malformed, or a guard nodeid names no unskipped test; it runs
+every guard green. It cannot tell whether the guard is the *right* test for the class — that is
+the manager's review of the row.
+
 The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>` before merging; exit ≠ 0 refuses the
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
 prints the rows ready to append.
@@ -71,6 +89,7 @@ prints the rows ready to append.
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
 **before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing |
+**on a review follow-up** | a one-off goes to `FOLLOWUPS.md`; a class also gets a row in `scripts/defect_classes.json` with a real, unskipped guard (`scripts/tests/test_defect_classes.py`) |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |
 
