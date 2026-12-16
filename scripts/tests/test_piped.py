@@ -228,6 +228,62 @@ def test_a_pipe_inside_a_command_substitution_is_not_a_pipe_of_the_instrument(
     assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 1, 1, 0), got.why
 
 
+def test_a_literal_backtick_is_an_argument_and_the_pipe_after_it_is_still_a_pipe(
+    tmp_path: Path,
+) -> None:
+    """One literal backtick used to hide every real pipe after it: bash reads it as a character.
+    A single-quoted or escaped backtick is an argument; a double-quoted one still substitutes.
+    """
+    quoted = "uv run python scripts/knob_proofs.py --pattern 'a\\`b' | tail -3"
+    assert piped.pipe_state(quoted) == (piped.PIPED, ["tail"], ""), quoted
+    escaped = "uv run python scripts/knob_proofs.py --pattern a\\`b | tail -3"
+    assert piped.pipe_state(escaped) == (piped.PIPED, ["tail"], ""), escaped
+    live = 'uv run python scripts/knob_proofs.py --dir "`ls scripts | head -3`"'
+    assert piped.pipe_state(live)[0] == piped.UNPIPED, live
+    path = lake(tmp_path, _receipt(quoted, lane="literal"))
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (1, 1, 0, 0), got.why
+    code, out, err = _run(["--path", str(path)])
+    assert code == 0, (code, out, err)
+    assert "1 of 1 instrument invocations" in out, out
+
+
+def test_a_backtick_that_never_pairs_is_unclassifiable_and_counted(tmp_path: Path) -> None:
+    """`shlex` reads a backtick as an ordinary character, so an unmatched one printed unpiped:
+    where its pipe sits is unknown, and the row is counted with its reason instead."""
+    unpaired = "uv run python scripts/knob_proofs.py --dir `ls scripts | head -1"
+    state, consumers, why = piped.pipe_state(unpaired)
+    assert (state, consumers) == (piped.UNKNOWN, []), (state, consumers, why)
+    assert "backtick" in why, why
+    path = lake(
+        tmp_path,
+        _receipt(unpaired, lane="unpaired"),
+        _receipt("uv run python scripts/knob_proofs.py", lane="whole"),
+    )
+    got = answer(path)
+    assert (got.invocations, got.piped, got.unpiped, got.unknown) == (2, 0, 1, 1), got.why
+    assert any("backtick" in reason for reason in got.why), got.why
+
+
+def test_an_unbalanced_quote_inside_a_quoted_bash_c_script_is_counted_not_dropped(
+    tmp_path: Path,
+) -> None:
+    """The entry is named before the quote that will not close, so the row is unclassifiable in
+    the denominator — not a row that leaves it, which printed `0 of 0` and exited 2."""
+    broken = "bash -c 'uv run python scripts/knob_proofs.py --pattern \"unterminated | tail -3'"
+    assert piped.instrument(piped._body(piped.adoption.words(broken)), piped.recipes()) == (
+        "scripts/knob_proofs.py"
+    ), broken
+    state, _, why = piped.pipe_state(broken)
+    assert state == piped.UNKNOWN and "unbalanced quote" in why, (state, why)
+    path = lake(tmp_path, _receipt(broken, lane="inner"))
+    got = answer(path)
+    assert (got.invocations, got.unknown, got.piped) == (1, 1, 0), got.why
+    assert got.measured() is True
+    code, _, err = _run(["--path", str(path)])
+    assert code == 0, ("counted unclassifiable, not MEASURED NOTHING", err)
+
+
 def test_an_unbalanced_quote_is_unclassifiable_and_never_guessed_into_a_column(
     tmp_path: Path,
 ) -> None:

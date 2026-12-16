@@ -23,10 +23,12 @@ own tokenising: a bare `|` token is a pipe, and a `|` inside a quoted argument
 (`grep -E 'a|b'`, `pytest -k 'a or b'`) is not — a substring test calls that piped and reads a page
 a lane consumed whole. A pipe inside a `$(...)` or backtick substitution pipes that command's
 own output into an argument (`cmd --dir $(ls | head -1)` pipes `ls`), not the instrument's page
-to a reader, so it is not a pipe here. A string `shlex` cannot parse (an unbalanced quote), or
-one at the guard's 160-byte cut with no pipe visible (`memguard.sh`: `cut -c1-160` — a pipe typed
-after the cut is invisible), is **unclassifiable**: counted, printed with its reason, never
-guessed into a column.
+to a reader, so it is not a pipe here — and a backtick the shell reads as a *literal*
+(single-quoted or backslash-escaped, `--pattern 'a`b'`) is an argument, not a substitution.
+A string `shlex` cannot parse (an unbalanced quote), one whose backticks never pair, or one at
+the guard's 160-byte cut with no pipe visible (`memguard.sh`: `cut -c1-160` — a pipe typed after
+the cut is invisible), is **unclassifiable**: counted, printed with its reason, never guessed
+into a column.
 
 Two rules the sibling `scripts/adoption.py` settled and this page keeps rather than re-derives:
 
@@ -176,7 +178,7 @@ def instrument(
             # A quoted script (`bash -c 'uv run python scripts/x.py | tail -3'`) reaches the
             # guard as one argv word; the shell re-tokenises it before running, so the instrument
             # is at the head only after the same split. Read unsplit, the row left the denominator.
-            script = (_tokens(script[0]) or [script[0]]) + script[1:]
+            script = (_tokens(script[0], partial=True) or [script[0]]) + script[1:]
         return instrument(script, table, depth + 1)
     if head == "make":
         target = _target(body)
@@ -202,24 +204,54 @@ def instrument(
     return body[0] if _harness_entry(body[0]) else None
 
 
-def _tokens(cmd: str) -> list[str] | None:
-    """The shell's own tokenising of `cmd`, or None when it is not a shell string shlex can read."""
-    lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+#: A backtick the shell reads as a literal stands in as this word character (`_masked`).
+_LITERAL = "\x01"
+
+
+def _masked(cmd: str) -> str:
+    """`cmd` with each backtick the shell reads as a literal replaced by `_LITERAL`.
+    Single quotes and a backslash escape make a backtick a literal; double quotes do not. Masked,
+    `--pattern 'a`b' | tail -3` keeps its pipe instead of losing it to one literal backtick."""
+    out: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(cmd):
+        char = cmd[index]
+        after = cmd[index + 1] if index + 1 < len(cmd) else ""
+        if char == "\\" and quote != "'" and after:
+            out += [char, _LITERAL if after == "`" else after]
+            index += 2
+            continue
+        if char == quote:
+            quote = ""
+        elif not quote and char in "'\"":
+            quote = char
+        out.append(_LITERAL if char == "`" and quote == "'" else char)
+        index += 1
+    return "".join(out)
+
+
+def _tokens(cmd: str, partial: bool = False) -> list[str] | None:
+    """The shell's own tokenising of `cmd`, or None when it is not a shell string shlex can read.
+    `partial` keeps the tokens `shlex` read before it choked: enough to name what a
+    `bash -c '… "unterminated` script runs, so that row is `unclassifiable` in the denominator
+    and not a row the page drops."""
+    lexer = shlex.shlex(_masked(cmd), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.wordchars += _LITERAL
+    out: list[str] = []
     try:
-        return list(lexer)
+        out.extend(lexer)
     except ValueError:  # an unbalanced quote
-        return None
+        return out if partial else None
+    return out
 
 
-def _substituted(tokens: list[str]) -> list[bool]:
-    """True for each token the shell reads as inside a `$(...)` or backtick substitution.
-
-    `shlex` hands `$(` over as a `$` (or `x=$`) token followed by `(`, so the region is a depth
-    count; a backtick substitution stays inside words (`\\`ls`, `head``), so it is counted by
-    parity. A `|` there is the substituted command's own reader (`cmd --dir $(ls | head -1)`) and
-    never a reader of the instrument's output — counting it called a whole page read piped.
-    """
+def _substituted(tokens: list[str]) -> list[bool] | None:
+    """True for each token the shell reads as inside a `$(...)` or backtick substitution; None
+    when the backticks do not pair, so where a `|` sits is unknown rather than unpiped. `$(` is a
+    `$` token followed by `(` (a depth count); a backtick stays inside words (`\\`ls`, `head``),
+    counted by parity over the backticks `_masked` left."""
     inside: list[bool] = []
     parens = 0
     ticks = 0
@@ -232,12 +264,14 @@ def _substituted(tokens: list[str]) -> list[bool]:
         else:
             ticks += part.count("`")
         inside.append(bool(parens) or ticks % 2 == 1)
-    return inside
+    return None if ticks % 2 else inside
 
 
-def _consumers(tokens: list[str]) -> list[str]:
-    """The command words that read the stream after each `|`: `tail`, `head`, `grep`, no args."""
+def _consumers(tokens: list[str]) -> list[str] | None:
+    """The word that reads the stream after each `|`; None when the backticks do not pair."""
     inner = _substituted(tokens)
+    if inner is None:
+        return None
     out: list[str] = []
     for index, part in enumerate(tokens):
         if part != "|" or inner[index]:
@@ -250,45 +284,43 @@ def _consumers(tokens: list[str]) -> list[str]:
     return out
 
 
-def pipes(cmd: str, depth: int = 0) -> tuple[bool | None, list[str]]:
-    """`(piped, consumers)` for a shell string. None means the string could not be parsed.
-
-    Recurses into `sh -c '<script>'` / `bash -c '<script>'`, because that is where tonight's pipes
-    are: a wrapper makes the whole script one argv word to any non-recursive parser.
-    """
+def pipes(cmd: str, depth: int = 0) -> tuple[str, list[str], str]:
+    """`(state, consumers, why)` for a shell string: PIPED, UNPIPED, or UNKNOWN when the string
+    cannot be read — an unbalanced quote or an unmatched backtick — never guessed unpiped.
+    Recurses into `sh -c '<script>'` / `bash -c '<script>'`: a wrapper makes the whole script one
+    argv word to any non-recursive parser, and that is where tonight's pipes are."""
     tokens = _tokens(cmd)
     if tokens is None:
-        return None, []
-    found = _consumers(tokens)
-    if found:
-        return True, found
+        return UNKNOWN, [], "not a shell string shlex can parse (unbalanced quote)"
+    consumers = _consumers(tokens)
+    if consumers is None:
+        return UNKNOWN, [], "a backtick that never pairs: where its `|` sits is unknown"
+    if consumers:
+        return PIPED, consumers, ""
     if depth < 3:
         for index, part in enumerate(tokens):
             outer = tokens[index - 1].split("/")[-1] if index else ""
             if part == "-c" and outer in _LAUNCHERS and index + 1 < len(tokens):
-                inner, inner_found = pipes(tokens[index + 1], depth + 1)
-                if inner is None:
-                    return None, []
-                if inner:
-                    return True, inner_found
-    return False, []
+                state, inner, why = pipes(tokens[index + 1], depth + 1)
+                if state == UNKNOWN:
+                    return UNKNOWN, [], f"inside its {outer} -c script: {why}"
+                if state == PIPED:
+                    return PIPED, inner, ""
+    return UNPIPED, [], ""
 
 
 def pipe_state(cmd: object) -> tuple[str, list[str], str]:
     """`(state, consumers, why)` for one row's recorded command.
-
-    Three states, never two, and the third is not a silent one: a command this parser cannot read,
-    or one the guard cut at 160 bytes with no pipe visible, is `unclassifiable` with its reason.
-    A cut row is not `unpiped`: the pipe this page measures is usually typed *after* the command,
-    which is exactly the tail the cut removes.
-    """
+    Three states, never two, and the third is not a silent one: a command this parser cannot read
+    (an unbalanced quote or backtick), or one the guard cut at 160 bytes with no pipe visible, is
+    `unclassifiable` with its reason. A cut row is not `unpiped`: the pipe this page measures is
+    usually typed *after* the command, which is exactly the tail the cut removes."""
     if not isinstance(cmd, str) or not cmd.strip():
         return UNKNOWN, [], "no command recorded"
-    tokens = _tokens(cmd)
-    if tokens is None:
-        return UNKNOWN, [], "not a shell string shlex can parse (unbalanced quote)"
-    found, consumers = pipes(cmd)
-    if found:
+    state, consumers, why = pipes(cmd)
+    if state == UNKNOWN:
+        return UNKNOWN, [], why
+    if state == PIPED:
         return PIPED, consumers, ""
     if len(cmd) == CUT:
         return UNKNOWN, [], f"cmd is the guard's {CUT}-byte cut; a pipe after it is invisible"
@@ -554,7 +586,9 @@ def caveats(answer: Answer) -> list[str]:
         "`bash -c` scripts (`bash -c 'uv run python scripts/x.py | tail -3'` is a quoted script, "
         "re-tokenised like the shell would); a `|` inside a quoted argument (`grep -E 'a|b'`, "
         "`pytest -k 'a or b'`) is not one, and neither is a pipe inside a `$(...)` or backtick "
-        "substitution (`cmd --dir $(ls | head -1)` pipes `ls`, not the instrument)"
+        "substitution (`cmd --dir $(ls | head -1)` pipes `ls`, not the instrument); a backtick "
+        "the shell reads as a literal (`--pattern 'a`b'`) is an argument, not a substitution, "
+        "and one that never pairs leaves the row unclassifiable"
     )
     notes.append(
         "an instrument invoked *inside* a substitution (`echo $(uv run python scripts/x.py | "
