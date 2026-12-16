@@ -462,14 +462,16 @@ def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
 # --- why the detector gate is file-granular, kept honest ---------------------------------------
 
 
-def test_the_gate_is_file_granular_only_because_no_real_line_ranges_exist() -> None:
-    """A deliberate limitation, not an unnoticed one.
+def test_a_map_uses_the_coverage_when_the_coverage_exists() -> None:
+    """The gate is file-granular only while no real line ranges exist -- and it has now expired.
 
-    `detectors` is file-granular because a *test*-granular gate needs `test_coverage.line_ranges`,
-    and the lake holds only synthetic fixtures there. If that ever changes, this test goes red: the
-    rows marked `judged by: ... ×1` could then be judged by the test that actually ran the line,
-    and the pin at 208 should fall. Skipped when there is no lake at all -- a missing lake is not
-    evidence that the coverage is absent.
+    `mutation_probe` chooses the tests a mutant is run against from `test_coverage.line_ranges` when
+    the mutated module has rows, and falls back to "every file that imports it" otherwise. The
+    fallback is what makes `detectors` file-granular, so a map taken after coverage lands must be
+    re-taken: built from importers it measures a neighbourhood, not a test.
+
+    Coverage arrived in this lane -- 1 645 rows over 191 passing picture tests -- so the invariant
+    is no longer "there are no ranges" but "no committed map ignored the ranges there are".
     """
     lake = ROOT / ".cache" / "tdt-visibility" / "visibility.duckdb"
     if not lake.is_file():
@@ -485,18 +487,24 @@ def test_the_gate_is_file_granular_only_because_no_real_line_ranges_exist() -> N
         }
         if "test_coverage" not in tables:
             pytest.skip("this lake predates test_coverage")
-        rows = conn.execute("select nodeid, line_ranges from test_coverage").fetchall()
+        covered = {
+            str(row[0])
+            for row in conn.execute(
+                "select distinct source_file from test_coverage where line_ranges is not null"
+            ).fetchall()
+        }
     finally:
         conn.close()
-    # fixtures only: no nodeid that looks like a real test, or none with ranges at all
-    real = [
-        nodeid
-        for nodeid, ranges in rows
-        if ranges and ("/" in str(nodeid) or "test_" in str(nodeid))
-    ]
-    assert not real, (
-        f"{len(real)} real nodeid(s) now carry line ranges ({real[:3]}) -- the detector gate can be"
-        " narrowed from file to test, so the ×1 rows in the committed queue are no longer forced."
-        " Re-map with source=lake, regenerate the queue, and lower the pin by what the stricter gate"
-        " removes"
+    if not covered:
+        pytest.skip("no real line ranges yet: the importer fallback is the only option")
+    stale = []
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if str(document["module"]) in covered and document.get("source") != "lake":
+            stale.append(f"{document['module']} (source={document.get('source')})")
+    assert not stale, (
+        f"{stale} were built from importers although the lake now holds line ranges for them --"
+        " they measured every file that imports the module instead of the tests that ran it."
+        " Re-take them (the probe picks source=lake), regenerate the queue with"
+        " `make test-taxonomy ARGS=--queue`, and lower the pin by what the sharper gate removes"
     )

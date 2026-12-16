@@ -108,9 +108,20 @@ Do not add `-p no:cacheprovider` to that pytest call. It disables the plugin tha
 `ERROR: Unknown config option: cache_dir` — `exit 4`, 191 tests `not_run`, nothing measured. That
 is how the first attempt here failed.
 
-Until ranges exist, `×1` is deliberate and the pin at 208 carries the caveat rather than hiding it.
-A test guards the other direction: the moment a real nodeid carries a range, it goes red and says to
-re-map with `source=lake`, regenerate, and lower the pin by what the stricter gate removes.
+**They exist now, for 248 modules.** A coverage run over the fifteen `picture_quality` detector
+files recorded **1 645 rows over 248 modules** — every test that executed a line of a module, which
+is the map `detectors` was missing. The observer wrapping the run still reported `unknown`
+(`observation_not_green`, exit 2) while all **191 tests passed** and the ranges landed: the wrapper
+refused to certify its own observation, so read the table, not the exit code.
+
+Consequence for this queue: a map taken *before* that run chose its tests by "every file that
+imports the module"; a map taken *after* chooses the tests that executed the mutated line. Those are
+not the same measurement, so a committed map whose module now has ranges is **stale** and must be
+re-taken. A test enforces exactly that: it reads the lake and, for any covered module whose committed
+map still says `source=importers`, goes red with the re-take instruction. The limitation announced its
+own expiry — within a minute of the ranges landing, on the map that dominates this queue.
+
+Until the re-take lands, `×1` is deliberate and the pin carries the caveat rather than hiding it.
 
 ### Which modules to map next
 

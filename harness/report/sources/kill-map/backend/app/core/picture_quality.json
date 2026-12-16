@@ -1,10 +1,10 @@
 {
  "tool": "mutation_probe",
  "module": "backend/app/core/picture_quality.py",
- "sha": "973c9cd40ee06718214d68b1ffdd5216dc64ddb8",
+ "sha": "30bfb3c30ce20c510417c439bf27c777b53bffce",
  "file_sha256": "cbb5e65a0d004524029e91caa180c0ba83c95c533002dbc508f36d89e627ef93",
- "at": "2026-12-16T04:16:15+00:00",
- "source": "importers",
+ "at": "2026-12-16T04:23:36+00:00",
+ "source": "lake",
  "all_killers": true,
  "mutants": [
   {
@@ -14,13 +14,9 @@
    "note": "> -> >=",
    "verdict": "killed",
    "detail": "backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames",
-   "seconds": 11.33,
+   "seconds": 10.23,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -29,15 +25,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": [
     "backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames"
@@ -50,13 +43,9 @@
    "note": "or -> and",
    "verdict": "killed",
    "detail": "backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames",
-   "seconds": 12.52,
+   "seconds": 10.89,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -65,15 +54,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": [
     "backend/tests/test_picture_kind.py::test_an_animation_is_measured_from_the_files_own_frames"
@@ -86,13 +72,9 @@
    "note": "width <= 0 or height <= 0 -> not (width <= 0 or height <= 0)",
    "verdict": "killed",
    "detail": "backend/tests/test_curated_release_page_port.py::test_the_ingest_picture_desk_measures_the_extra_large_cover",
-   "seconds": 7.94,
+   "seconds": 6.42,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -101,15 +83,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": [
     "backend/tests/test_curated_release_page_port.py::test_the_ingest_picture_desk_measures_the_extra_large_cover",
@@ -177,32 +156,9 @@
    "kind": "early-return",
    "note": "return None -> pass",
    "verdict": "survived",
-   "detail": "",
-   "seconds": 11.7,
-   "files": [
-    "backend/tests/test_curated_picture_refusal.py",
-    "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
-    "backend/tests/test_picture_accent.py",
-    "backend/tests/test_picture_bands.py",
-    "backend/tests/test_picture_facts_10.py",
-    "backend/tests/test_picture_facts_9.py",
-    "backend/tests/test_picture_facts_family.py",
-    "backend/tests/test_picture_forms.py",
-    "backend/tests/test_picture_kind.py",
-    "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
-    "backend/tests/test_picture_quality.py",
-    "backend/tests/test_picture_quality_palette_tones.py",
-    "backend/tests/test_picture_sizes.py",
-    "backend/tests/test_picture_treatments.py",
-    "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
-   ],
+   "detail": "no covering test",
+   "seconds": 0.0,
+   "files": [],
    "killers": []
   },
   {
@@ -211,32 +167,9 @@
    "kind": "literal",
    "note": "256 -> 257",
    "verdict": "survived",
-   "detail": "",
-   "seconds": 11.78,
-   "files": [
-    "backend/tests/test_curated_picture_refusal.py",
-    "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
-    "backend/tests/test_picture_accent.py",
-    "backend/tests/test_picture_bands.py",
-    "backend/tests/test_picture_facts_10.py",
-    "backend/tests/test_picture_facts_9.py",
-    "backend/tests/test_picture_facts_family.py",
-    "backend/tests/test_picture_forms.py",
-    "backend/tests/test_picture_kind.py",
-    "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
-    "backend/tests/test_picture_quality.py",
-    "backend/tests/test_picture_quality_palette_tones.py",
-    "backend/tests/test_picture_sizes.py",
-    "backend/tests/test_picture_treatments.py",
-    "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
-   ],
+   "detail": "no covering test",
+   "seconds": 0.0,
+   "files": [],
    "killers": []
   },
   {
@@ -246,13 +179,9 @@
    "note": "max -> min",
    "verdict": "killed",
    "detail": "backend/tests/test_picture_quality.py::test_a_void_is_a_frame_with_no_range",
-   "seconds": 12.3,
+   "seconds": 10.98,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -261,15 +190,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": [
     "backend/tests/test_picture_quality.py::test_a_void_is_a_frame_with_no_range"
@@ -282,13 +208,9 @@
    "note": "<= -> <",
    "verdict": "survived",
    "detail": "",
-   "seconds": 11.39,
+   "seconds": 9.98,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -297,15 +219,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": []
   },
@@ -316,13 +235,9 @@
    "note": "or -> and",
    "verdict": "survived",
    "detail": "",
-   "seconds": 11.65,
+   "seconds": 10.11,
    "files": [
-    "backend/tests/test_curated_picture_refusal.py",
     "backend/tests/test_curated_release_page_port.py",
-    "backend/tests/test_cutout_hit_provenance.py",
-    "backend/tests/test_matte.py",
-    "backend/tests/test_page_accent.py",
     "backend/tests/test_picture_accent.py",
     "backend/tests/test_picture_bands.py",
     "backend/tests/test_picture_facts_10.py",
@@ -331,15 +246,12 @@
     "backend/tests/test_picture_forms.py",
     "backend/tests/test_picture_kind.py",
     "backend/tests/test_picture_owed.py",
-    "backend/tests/test_picture_poster_facts.py",
     "backend/tests/test_picture_quality.py",
     "backend/tests/test_picture_quality_palette_tones.py",
     "backend/tests/test_picture_sizes.py",
     "backend/tests/test_picture_treatments.py",
     "backend/tests/test_picture_unmeasured.py",
-    "backend/tests/test_subject_mask.py",
-    "backend/tests/test_upscale.py",
-    "scripts/tests/test_measure_printed.py"
+    "backend/tests/test_upscale.py"
    ],
    "killers": []
   }
@@ -349,5 +261,5 @@
  "survived": 4,
  "invalid": 0,
  "skipped": 0,
- "seconds": 90.6
+ "seconds": 58.61
 }
